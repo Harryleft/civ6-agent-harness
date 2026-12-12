@@ -163,7 +163,7 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
         row = _compact_row(u.unit_id, u.unit_index, u.name, u.unit_type, [u.x, u.y], f"{number(u.combat_strength)}/{number(u.ranged_strength)}", moves, ready, details.strip()) if compact else (
             f"  {u.name} ({u.unit_type}) at ({u.x},{u.y}) —{strength} moves {moves}{details} [id:{u.unit_id}, idx:{u.unit_index}]"
         )
-        return [row, section(None, u.targets or [], lambda tgt: f"    >> CAN ATTACK: {tgt}"), fragment(f"    >> Can build: {', '.join(u.valid_improvements or [])}", bool(u.valid_improvements))]
+        return [row, section(None, u.targets or [], lambda tgt: f"    >> ATTACKABLE TILE (visible hostile occupants): {tgt}"), fragment(f"    >> Can build: {', '.join(u.valid_improvements or [])}", bool(u.valid_improvements))]
 
     def threat_blocks():
         if not threats:

@@ -244,6 +244,26 @@ def test_adjacent_ranged_target_still_requires_native_attack_eligibility():
     assert conn.operations==[]
 
 
+def test_unit_advice_shows_one_attackable_tile_for_a_visible_stack():
+    conn = CandidateAttackConn()
+    conn.lua.execute("""
+local original = Map.GetUnitsAt
+allowed.range=true
+GameInfo.Units[3]={UnitType='UNIT_BUILDER'}
+local civilian = setmetatable({GetType=function() return 3 end,GetDamage=function() return 0 end}, {__index=enemy})
+Map.GetUnitsAt=function(x,y)
+ if not original(x,y) then return nil end
+ return {Units=function()
+  local stack,i={civilian,enemy},0
+  return function() i=i+1; return stack[i] end
+ end}
+end
+""")
+    targets = asyncio.run(state_for(conn).get_units())[0].targets
+    assert len(targets) == 1
+    assert targets[0].count("@19,16") == 2
+
+
 @pytest.mark.parametrize(('domain', 'distance', 'operation', 'permitted'), [
     ('DOMAIN_LAND', 1, 'range', False),
     ('DOMAIN_LAND', 2, 'range', True),

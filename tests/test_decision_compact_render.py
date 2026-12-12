@@ -21,7 +21,7 @@ def test_unit_compact_distinguishes_readiness_and_keeps_qualification_details():
     assert rows(result)[0][2] == 'A|"\nB'
     assert "unknown" in result and "false" in result
     for fact in ("42/100", "1.5/2", "NEEDS PROMOTION", "target unknown; 0g",
-                 "CAN ATTACK: native target", "IMPROVEMENT_FARM", "no moves"):
+                 "ATTACKABLE TILE (visible hostile occupants): native target", "IMPROVEMENT_FARM", "no moves"):
         assert fact in result
     assert nr.narrate_units(units) == nr.narrate_units(units, compact=False)
 

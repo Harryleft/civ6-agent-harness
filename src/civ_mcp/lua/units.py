@@ -126,18 +126,21 @@ for _,u in Players[id]:GetUnits():Members() do
    for dy=-rng,rng do for dx=-rng,rng do
     local tx,ty=x+dx,y+dy; local d=Map.GetPlotDistance(x,y,tx,ty)
     if d>=1 and d<=rng and PlayersVisibility[id]:IsVisible(tx,ty)==true then
+     local occupants,losOK={},nil
      local pu=Map.GetUnitsAt(tx,ty); if pu then for other in pu:Units() do
       local oo=other:GetOwner()
       if observed(function() return PlayersVisibility[id]:IsUnitVisible(other) end)==true and oo~=id and (oo==63 or Players[id]:GetDiplomacy():IsAtWarWith(oo)) then
-       local losOK
-       if mode=="MELEE" then losOK=meleeAttackEligibility(u,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty,[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK})==nil
-       else
-        local op=mode=="AIR" and UnitOperationTypes.AIR_ATTACK or UnitOperationTypes.RANGE_ATTACK
-        losOK=observed(function() return UnitManager.CanStartOperation(u,op,nil,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty}) end)==true
+       if losOK==nil then
+        if mode=="MELEE" then losOK=meleeAttackEligibility(u,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty,[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK})==nil
+        else
+         local op=mode=="AIR" and UnitOperationTypes.AIR_ATTACK or UnitOperationTypes.RANGE_ATTACK
+         losOK=observed(function() return UnitManager.CanStartOperation(u,op,nil,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty}) end)==true
+        end
        end
-       if losOK then local eI=GameInfo.Units[other:GetType()]; targets[#targets+1]=(eI and eI.UnitType or "UNKNOWN").."@"..tx..","..ty.."("..(other:GetMaxDamage()-other:GetDamage()).."hp)" end
+       if losOK then local eI=GameInfo.Units[other:GetType()]; occupants[#occupants+1]=(eI and eI.UnitType or "UNKNOWN").."@"..tx..","..ty.."("..(other:GetMaxDamage()-other:GetDamage()).."hp)" end
       end
      end end
+     if #occupants>0 then targets[#targets+1]=table.concat(occupants,", ") end
     end
    end end
   end
