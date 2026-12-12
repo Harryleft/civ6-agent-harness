@@ -216,7 +216,7 @@ DealOptions = _dto('DealOptions', (
     'other_player_id: int; other_civ_name: str; our_gold: int = 0; our_gpt: int = 0; our_favor: int = 0; their_gold: int = 0; '
     'their_gpt: int = 0; their_favor: int = 0; our_luxuries: list[str] = []; our_strategics: list[str] = []; '
     'their_luxuries: list[str] = []; their_strategics: list[str] = []; our_cities: list[TradeableCity] = []; '
-    'their_cities: list[TradeableCity] = []; has_open_borders: bool = False; alliance_eligible: bool = False; '
+    'their_cities: list[TradeableCity] = []; has_open_borders: bool | None = None; alliance_eligible: bool = False; '
     'current_alliance: str | None = None'
 ))
 TestTradeItem = _dto('TestTradeItem', 'side: str; item_type: str; amount: int; duration: int; value_id: str; subtype_id: str')

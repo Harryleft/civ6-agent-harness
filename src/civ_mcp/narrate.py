@@ -577,13 +577,14 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
         (opts.alliance_eligible, "  Alliance: at least one native type is eligible; form_alliance checks the selected type"),
         default="  Alliance: no currently verified eligible native type",
     )
+    borders = {True: "active", False: "not active", None: "unknown"}[opts.has_open_borders]
     return render_lines(
         f"Trade options with {opts.other_civ_name} (player {opts.other_player_id}):", "\nEconomy:",
         f"  Our gold: {opts.our_gold} ({opts.our_gpt:+d}/turn) | Favor: {opts.our_favor}",
         f"  Their gold: {opts.their_gold} ({opts.their_gpt:+d}/turn) | Favor: {opts.their_favor}",
         res_sec("Our", opts.our_luxuries, opts.our_strategics), res_sec("Their", opts.their_luxuries, opts.their_strategics),
         city_sec("Our", opts.our_cities), city_sec("Their", opts.their_cities),
-        "\nAgreements:", f"  Open borders: {'active' if opts.has_open_borders else 'not active (available)'}", alliance,
+        "\nAgreements:", f"  Open borders from {opts.other_civ_name}: {borders}", alliance,
     )
 
 

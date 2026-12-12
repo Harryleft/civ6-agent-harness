@@ -129,3 +129,16 @@ GameInfo.DiplomaticActions_XP1.DIPLOACTION_ALLIANCE_MILITARY={DiplomaticActionTy
     assert asyncio.run(state.form_alliance(2,"MILITARY"))=="ACCEPTED|MILITARY alliance formed with Brazil"
     assert conn.lua.eval("submitted_alliance")==9
     assert conn.lua.eval("#friendship_requests")==1
+
+
+@pytest.mark.parametrize(('native_result', 'expected'), [('false', False), ('true', True), ('nil', None)])
+def test_visibility_does_not_grant_open_borders_or_confirm_a_deal(native_result, expected):
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute('local d=Players[0]:GetDiplomacy(); d.GetVisibilityOn=function() return 3 end; '
+                     f'd.HasOpenBordersFrom=function() return {native_result} end')
+    state = GameState(conn)
+    assert asyncio.run(state.get_deal_options(2)).has_open_borders is expected
+    report = asyncio.run(server.get_trade_options(make_ctx(game=state),2))
+    assert 'not active (available)' not in report
+    assert {None: 'unknown', True: 'active', False: 'not active'}[expected] in report.split('Open borders from ')[1]

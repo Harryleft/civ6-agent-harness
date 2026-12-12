@@ -293,7 +293,8 @@ for row in GameInfo.Resources() do
  local oA,tA=Players[me]:GetResources():GetResourceAmount(row.Index),Players[target]:GetResources():GetResourceAmount(row.Index)
  if oA>0 or tA>0 then emit("RES",Locale.Lookup(row.Name):gsub("|","/"),row.ResourceType,row.ResourceClassType or "",oA,tA) end
 end
-emit("OB",observed(function() return pDiplo:HasOpenBordersFrom(target) end) or observed(function() return pDiplo:GetVisibilityOn(target)>=2 end) or false)
+local borders=observed(function() return pDiplo:HasOpenBordersFrom(target) end)
+if type(borders)~="boolean" then borders=nil end; emit("OB",borders)
 local stIdx=Players[target]:GetDiplomaticAI():GetDiplomaticStateIndex(me); local curA=""
 if stIdx==0 then local aT=observed(function() return pDiplo:GetAllianceType(target) end); if aT and aT>=0 then curA=({"RESEARCH","CULTURAL","ECONOMIC","MILITARY","RELIGIOUS"})[aT+1] or "" end end
 emit("ALLIANCE",anyNativeAllianceEligible(pDiplo,me,target),curA)
@@ -318,7 +319,7 @@ def parse_deal_options_response(lines: list[str]) -> DealOptions:
                     lbl = f"{name} x{amt}" if amt > 1 else name
                     (lux if "LUXURY" in rc else strat if "STRATEGIC" in rc else []).append(lbl)
         elif tag == "OB" and len(parts) >= 2:
-            opts.has_open_borders = parts[1] is True
+            opts.has_open_borders = parts[1] if type(parts[1]) is bool else None
         elif tag == "ALLIANCE" and len(parts) >= 3:
             opts.alliance_eligible = parts[1] is True
             if parts[2]:
