@@ -416,6 +416,15 @@ for _,d in pCity:GetDistricts():Members() do
  if tag==nil then {_bail("ERR:TARGETS_UNKNOWN|Cannot verify district condition")} end
  if tag then
   local x,y,op=d:GetX(),d:GetY(),CityOperationTypes
+  if pCity:GetBuildQueue():GetCurrentProductionTypeHash()==dist.Hash then
+   {_production_head("DISTRICT", district_type)}
+   local head=productionHead()
+   if not head or not head.Location then {_bail("ERR:TARGETS_UNKNOWN|Inconsistent district queue")} end
+   if head.Location.x==x and head.Location.y==y then
+    print("DACTIVE|"..x..","..y);print("DACTIVE_TOTAL|1");print("{SENTINEL}");return
+   end
+   if dist.OnePerCity==true then {_bail("ERR:TARGETS_UNKNOWN|District queue site changed")} end
+  end
   local params={{[op.PARAM_DISTRICT_TYPE]=dist.Hash,[op.PARAM_INSERT_MODE]=op.VALUE_EXCLUSIVE,
    [op.PARAM_X]=x,[op.PARAM_Y]=y}}
   local ok,allowed=pcall(CityManager.CanStartOperation,pCity,op.BUILD,params,true)
@@ -611,14 +620,14 @@ def _placement_rows(lines: list[str], tag: str, width: int):
 
 def parse_district_advisor_response(lines: list[str]) -> list[DistrictPlacement]:
     results = []
-    for tag in ("DRESUME", "DREPAIR"):
+    for tag in ("DRESUME", "DREPAIR", "DACTIVE"):
         if not any(line.startswith(tag + "|") for line in lines):
             continue
         rows = list(_placement_rows(lines, tag, 2))
         if len(rows) != 1:
             raise ValueError("Ambiguous existing district placement")
         (x, y), _ = rows[0]
-        return [DistrictPlacement(x, y, {}, None, "", resume=tag == "DRESUME", repair=tag == "DREPAIR")]
+        return [DistrictPlacement(x, y, {}, None, "", resume=tag == "DRESUME", repair=tag == "DREPAIR", active=tag == "DACTIVE")]
     for (x, y), p in _placement_rows(lines, "DPLOT", 12):
         vals = zip(("science", "production", "gold", "faith", "culture", "food"), [*p[2:7], p[9]])
         adj = {k: v for k, raw in vals if (v := _float(raw)) is None or v != 0}

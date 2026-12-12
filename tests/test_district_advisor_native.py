@@ -24,7 +24,7 @@ Locale={Lookup=function(text) return text end}
 CityOperationTypes={BUILD=1,PARAM_DISTRICT_TYPE=2}
 CityOperationResults={PLOTS=1933683541,BLOCKED_PLOTS=745888826}
 can_produce=true
-local queue={CanProduce=function(_,hash,check)
+local queue={GetCurrentProductionTypeHash=function()return 0 end,CanProduce=function(_,hash,check)
  assert((hash==10 or hash==11) and check==true)
  return can_produce
 end,CreateIncompleteDistrict=native_request,Add=native_request}
@@ -188,7 +188,7 @@ end
 
 @pytest.mark.parametrize("allowed,damage,expected", [
     ("true", "true", "Repair"), ("false", "true", "CANNOT_START"),
-    ("true", "0", "TARGETS_UNKNOWN"), ("true", "false", "NO_TILES"),
+    ("false", "true", "already"), ("true", "0", "TARGETS_UNKNOWN"), ("true", "false", "NO_TILES"),
 ])
 def test_singleton_district_repairs_use_the_native_site_and_permission(allowed, damage, expected):
     from civ_api import narrate_district_advisor
@@ -208,8 +208,17 @@ CityManager.CanStartOperation=function(c,op,p,check)
  return {allowed}
 end
 """)
+    if expected == "already":
+        conn.lua.execute("""
+local q=city:GetBuildQueue()
+q.GetCurrentProductionTypeHash=function()return 10 end
+q.GetSize=function()return 1 end
+q.GetAt=function()return {Directive=3,DistrictType=2,Location={x=12,y=8}} end
+CityProductionDirectives={ZONE=3}
+GameInfo.Districts.DISTRICT_HARBOR.DistrictType="DISTRICT_HARBOR"
+""")
     result = conn.advice()
-    if expected == "Repair":
+    if expected in ("Repair", "already"):
         assert not isinstance(result, str)
         result = narrate_district_advisor(result, "DISTRICT_HARBOR")
         assert "(12,8)" in result and "Resume" not in result
