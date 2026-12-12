@@ -130,3 +130,48 @@ owned[1].GetDistricts=function()return {Members=function()return ipairs({distric
         assert city.completed_districts is None
     expected = ["DISTRICT_HARBOR@38,6"] if damage == "true" else None
     assert city.damaged_district_sites == expected
+
+
+@pytest.mark.parametrize("result", ["0", "nil", "'false'", "error('unknown')", "false", "true"])
+def test_native_building_inventory_requires_actual_boolean_membership(result):
+    conn = MajorityConn("""
+GameInfo.Buildings=rows({{Index=1,Hash=7,BuildingType='BUILDING_BANK'}})
+owned[1].GetBuildings=function() return {
+ HasBuilding=function()return RESULT end,IsPillaged=function()return false end} end
+""".replace("RESULT", result))
+    values, _ = asyncio.run(GameState(conn).get_cities())
+    city = values[0]
+    if result in ("true", "false"):
+        assert city.buildings == (["BANK"] if result == "true" else [])
+        assert city.building_damage_known
+    else:
+        assert city.buildings is None and not city.building_damage_known
+    assert values[1].buildings == []
+
+
+def test_absent_building_cannot_be_certified_as_pillaged():
+    rows = live_city_rows()
+    detail = next(row for row in rows if row[:2] == ["CITYBLDG", 131073])
+    detail[2] = [b for b in detail[2] if b != "RESEARCH_LAB"]
+    snapshot, _ = cities.parse_cities_response(frame(rows))
+    city = next(c for c in snapshot if c.city_id == 131073)
+    assert not city.building_damage_known and city.buildings is None
+
+
+def test_conversion_and_inventory_share_one_building_observation():
+    conn = MajorityConn("""
+GameInfo.Buildings=rows({{Index=1,Hash=7,BuildingType='BUILDING_COAL_POWER_PLANT'}})
+GameInfo.Buildings.BUILDING_COAL_POWER_PLANT=GameInfo.Buildings[1]
+GameInfo.Projects=rows({{Index=2,Hash=17,ProjectType='PROJECT_CONVERT'}})
+GameInfo.Projects_XP2={PROJECT_CONVERT={CreateBuilding='BUILDING_OIL_POWER_PLANT'}}
+GameInfo.Project_BuildingCosts=rows({{ProjectType='PROJECT_CONVERT',ConsumedBuildingType='BUILDING_COAL_POWER_PLANT'}})
+owned[1].GetBuildQueue=function()return {GetSize=function()return 1 end,
+ GetCurrentProductionTypeHash=function()return 17 end,GetTurnsLeft=function()return 2 end} end
+calls=0
+owned[1].GetBuildings=function()return {HasBuilding=function()calls=calls+1;return calls==1 end,
+ IsPillaged=function()return false end} end
+""")
+    values, _ = asyncio.run(GameState(conn).get_cities())
+    assert values[0].buildings == ["COAL_POWER_PLANT"]
+    assert values[0].project_conversion == ("BUILDING_COAL_POWER_PLANT", "BUILDING_OIL_POWER_PLANT")
+    assert conn.lua.eval("calls") == 1

@@ -89,13 +89,18 @@ for _,c in Players[me]:GetCities():Members() do
    elseif pillaged~=false then damageKnown=false end
   else completeKnown=false;damageKnown=false end
  end
- local pBuildings,buildingDamageKnown=c:GetBuildings(),true
- for bldg in GameInfo.Buildings() do if pBuildings:HasBuilding(bldg.Index) then
-  allBuildings[#allBuildings+1]=(bldg.BuildingType:gsub("BUILDING_",""))
-  local damaged=observed(function() return pBuildings:IsPillaged(bldg.Index) end)
-  if damaged==true then pillBuildings[#pillBuildings+1]=bldg.BuildingType
-  elseif damaged~=false then buildingDamageKnown=false end
- end end
+ local pBuildings=observed(function() return c:GetBuildings() end)
+ local inventoryKnown,buildingDamageKnown,built=pBuildings~=nil,true,{}
+ for bldg in GameInfo.Buildings() do
+  local present=observed(function() return pBuildings:HasBuilding(bldg.Index) end)
+  if present==true then
+   built[bldg.BuildingType]=true
+   allBuildings[#allBuildings+1]=(bldg.BuildingType:gsub("^BUILDING_",""))
+   local damaged=observed(function() return pBuildings:IsPillaged(bldg.Index) end)
+   if damaged==true then pillBuildings[#pillBuildings+1]=bldg.BuildingType
+   elseif damaged~=false then buildingDamageKnown=false end
+  elseif present~=false then inventoryKnown=false end
+ end
  local unimproved,archaeology,resourceVisibilityKnown,pillImprov,occupied={},{},true,{},{}
  local cx2,cy2=c:GetX(),c:GetY()
  local territory,territoryKnown=cityTerritory(c)
@@ -134,14 +139,13 @@ for _,c in Players[me]:GetCities():Members() do
  emit("CITYATTACKS",c:GetID(),cityTargetsKnown); emit("CITYRESOURCES",c:GetID(),resourceVisibilityKnown)
  if #archaeology>0 then emit("CITYSITES",c:GetID(),A(archaeology)) end
  if #unimproved>0 or #pillImprov>0 then emit("CITYTILES",c:GetID(),A(unimproved),A(pillImprov),A(occupied)) end
- emit("CITYBLDG",c:GetID(),A(allBuildings),buildingDamageKnown)
- if producing:sub(1,8)=="PROJECT_" then pcall(function()
+ if inventoryKnown then emit("CITYBLDG",c:GetID(),A(allBuildings),buildingDamageKnown) end
+ if inventoryKnown and producing:sub(1,8)=="PROJECT_" then pcall(function()
   local project=GameInfo.Projects_XP2 and GameInfo.Projects_XP2[producing]
   if not project or not project.CreateBuilding then return end
   local source=nil
   for row in GameInfo.Project_BuildingCosts() do if row.ProjectType==producing then
-   local building=GameInfo.Buildings[row.ConsumedBuildingType]
-   if building and pBuildings:HasBuilding(building.Index) then
+   if built[row.ConsumedBuildingType] then
     if source then return end
     source=row.ConsumedBuildingType
    end
@@ -633,8 +637,16 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
                     city.unimproved_resources, city.pillaged_improvements = _tile_hints(parts[2]), _tile_hints(parts[3])
                     if len(parts) == 5:
                         city.occupied_repairs = [v for v in _tile_hints(parts[4]) if v in city.pillaged_improvements]
-                elif tag == "CITYBLDG" and len(parts) >= 3:
-                    city.buildings = _string_list(parts[2])
+                elif tag == "CITYBLDG" and len(parts) in (3, 4):
+                    if len(parts) == 4 and type(parts[3]) is not bool: continue
+                    buildings = _string_list(parts[2])
+                    if len(set(buildings)) != len(buildings) or any(not re.fullmatch(r"[A-Z0-9_]+", b) for b in buildings):
+                        continue
+                    # Absence is completion evidence only for a consistent inventory.
+                    damaged = city.pillaged_buildings
+                    if len(set(damaged)) != len(damaged) or not set(damaged) <= {"BUILDING_" + b for b in buildings}:
+                        continue
+                    city.buildings = buildings
                     city.building_damage_known = len(parts) == 4 and parts[3] is True
             except ValueError: pass
         elif tag == "CITYCONVERSION":

@@ -194,6 +194,7 @@ def _city_row():
         10, 20, 2, 4.0, 3.0, 2.0, 1.0, 1.0, 0.5, 6.0, 1, 5,
         "BUILDING_MONUMENT", 3,
     ]
+    row[32] = []  # The shared fixture assumes a damaged granary, absent from this capital.
     return row
 
 
@@ -769,3 +770,25 @@ def test_newly_owned_city_does_not_establish_founding_or_population_growth_in_an
     events = GameState._diff_snapshots(before, after)
     assert any("Transferred" in e.message for e in events)
     assert all("grew" not in e.message and "founded" not in e.message for e in events)
+
+
+@pytest.mark.parametrize("inventory", [
+    None, ["CITYBLDG", 123, None], ["CITYBLDG", 123, [""]], ["CITYBLDG", 123, ["BANK", "BANK"]],
+    ["CITYBLDG", 123, [], True, "extra"], ["CITYBLDG", 123, ["PALACE"], 1],
+    ["CITYBLDG", 123, [], True],
+])
+def test_missing_or_corrupt_inventory_cannot_turn_a_queue_change_into_completion(inventory):
+    details = [] if inventory is None else [inventory]
+    gs, _ = _gs([
+        ("write", _OVERVIEW_LINE), ("write", _UNIT_LINE),
+        ("write", _cities_response(["CITYFACTS", 123, 0, "CIVILIZATION_ROME", 42, []], *details)),
+        ("write", []),
+    ])
+    run(gs.get_game_overview())
+    before = gs._last_snapshot.cities[123]
+    after = _city(123, x=10, y=20, owner_id=0, game_identity=("rome", 42), buildings=["BUILDING_MONUMENT"])
+    event, = GameState._diff_snapshots(_snap(cities={123: before}), _snap(cities={123: after}))
+    if inventory == ["CITYBLDG", 123, [], True]:
+        assert "finished building BUILDING_MONUMENT" in event.message
+    else:
+        assert before.buildings is None and "completion unconfirmed" in event.message

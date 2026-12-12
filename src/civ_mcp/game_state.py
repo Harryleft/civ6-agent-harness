@@ -1398,7 +1398,8 @@ class GameState:
             turn=overview.turn, units={u.unit_id: u for u in units_list},
             cities={c.city_id: lq.CitySnapshot(
                 city_id=c.city_id, name=c.name, population=c.population, currently_building=c.currently_building, x=c.x, y=c.y,
-                owner_id=c.owner_id, game_identity=c.game_identity, buildings=["BUILDING_" + b for b in c.buildings] if c.game_identity is not None else None,
+                owner_id=c.owner_id, game_identity=c.game_identity,
+                buildings=["BUILDING_" + b for b in c.buildings] if c.game_identity is not None and c.buildings is not None else None,
                 pillaged_buildings=c.pillaged_buildings if c.building_damage_known else None, project_conversion=c.project_conversion,
                 completed_districts=c.completed_districts, damaged_district_sites=c.damaged_district_sites,
                 food_surplus=c.food_surplus, turns_to_grow=c.turns_to_grow, loyalty=c.loyalty, loyalty_per_turn=c.loyalty_per_turn,
