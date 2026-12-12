@@ -106,3 +106,16 @@ local function foundedReligionName(id)
     return "Unknown"
 end
 """
+
+
+LUA_GOVERNOR_COUNTDOWN = """
+local function governorCountdown(governor)
+    local ok, total, elapsed = pcall(function()
+        return governor:GetTurnsToEstablish(), governor:GetTurnsOnSite()
+    end)
+    if ok and type(total) == "number" and type(elapsed) == "number"
+            and total%1 == 0 and elapsed%1 == 0 and elapsed >= 0 and total >= elapsed then
+        return total - elapsed
+    end
+end
+"""

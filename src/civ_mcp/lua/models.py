@@ -243,7 +243,7 @@ GovernorPromotion = _dto('GovernorPromotion', (
     'promotion_type: str; name: str; description: str; level: int = 0; column: int = 0; can_earn: bool | None = None'
 ))
 AppointedGovernor = _dto('AppointedGovernor', (
-    'governor_type: str; name: str; assigned_city_id: int; assigned_city_name: str; is_established: bool; turns_to_establish: int = 0; '
+    'governor_type: str; name: str; assigned_city_id: int; assigned_city_name: str; is_established: bool; turns_to_establish: int | None = 0; '
     'available_promotions: list[GovernorPromotion] = []'
 ))
 GovernorStatus = _dto('GovernorStatus', (

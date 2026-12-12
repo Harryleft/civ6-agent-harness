@@ -1,3 +1,4 @@
+from civ_mcp.lua._query_lib import LUA_GOVERNOR_COUNTDOWN
 from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, one_row
 
 
@@ -113,17 +114,17 @@ local ok,detail=pcall(function()
   local reportOK,established,turns=pcall(function()
    local established=governor:IsEstablished()
    assert(type(established)=="boolean")
-   return established,established and 0 or integer(governor:GetTurnsToEstablish())
+   return established,established and 0 or governorCountdown(governor)
   end)
   assert(sameScope(r),"ASSIGNMENT_SCOPE_CHANGED")
   return "target_owner:"..r.targetOwner..",city:"..r.city..",established:"..(reportOK and tostring(established) or "unknown")
-   ..",turns:"..(reportOK and tostring(turns) or "unknown")
+   ..",turns:"..(reportOK and turns~=nil and tostring(turns) or "unknown")
  end
  return "spent:"..spent
 end)
 if ok then print("GOVERNOR_CONFIRMED|"..r.token.."|"..r.operation.."|"..r.governor.."|"..tostring(r.noop).."|"..detail)
 else print("GOVERNOR_OBSERVED|{token}|"..tostring(detail)) end
-''', _CONTEXT)
+''', _CONTEXT + LUA_GOVERNOR_COUNTDOWN)
 
 
 def parse_governor_confirmation(lines: list[str], operation: str, governor_type: str, token: str) -> str | None:

@@ -639,7 +639,7 @@ def narrate_governors(gov: lq.GovernorStatus) -> str:
             promotion.can_earn is True for governor in gov.appointed for promotion in governor.available_promotions
         )),
         section(f"\nAppointed ({len(gov.appointed)}):", gov.appointed, lambda g: [
-            f"  {g.name} ({g.governor_type}) — {g.assigned_city_name}" + (" (established)" if g.is_established else f" ({g.turns_to_establish} turns to establish)")
+            f"  {g.name} ({g.governor_type}) — {g.assigned_city_name}" + (" (established)" if g.is_established else f" ({number(g.turns_to_establish)} turns to establish)")
             if g.assigned_city_id >= 0 else f"  {g.name} ({g.governor_type}) — Unassigned",
             fragment("    Unacquired promotions with native eligibility:", bool(g.available_promotions)),
             section(None, g.available_promotions or [], lambda p: f"      {p.name} ({p.promotion_type}): {p.description}; native can earn {yes_no_unknown(p.can_earn)}"),

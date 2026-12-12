@@ -45,3 +45,18 @@ points,spent=8,7
     conn.lua.execute("governors[102]=nil")
     status = asyncio.run(GameState(conn).get_governors())
     assert status.can_appoint and "Can appoint a new governor" in narrate_governors(status)
+
+
+def test_establishment_counts_down_across_turns_instead_of_repeating_total_duration():
+    conn = GovernorConn()
+    conn.lua.execute("""
+local g=addGovernor(101)
+g.assigned=cities[65537]
+g.GetTurnsOnSite=function()return turnsOnSite end
+""")
+    for elapsed, remaining in [(0, 5), (3, 2), (None, None)]:
+        conn.lua.globals().turnsOnSite = elapsed
+        status = asyncio.run(GameState(conn).get_governors())
+        assert status.appointed[0].turns_to_establish == remaining
+        display = str(remaining) if remaining is not None else "unknown"
+        assert f"{display} turns to establish" in narrate_governors(status)
