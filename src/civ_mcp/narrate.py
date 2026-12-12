@@ -219,7 +219,7 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
         gar = c.garrison_unit.replace("UNIT_", "") if c.garrison_unit else "none"
         defense += f" Gar:{gar}" if defense else f" | Gar:{gar}"
         loy = f" | !! Loyalty: {c.loyalty:.0f}/{c.loyalty_max:.0f} ({c.loyalty_per_turn:+.1f}/turn{_w(c.turns_to_loyalty_flip > 0, f', flips in {c.turns_to_loyalty_flip} turns')})" if c.loyalty_per_turn < 0 or c.loyalty < 75 else ""
-        rate = f"{c.food_surplus:+g} food/t"
+        rate = f"food surplus {'+' if c.food_surplus >= 0 else ''}{number(c.food_surplus)}"
         if c.food_surplus < 0:
             if c.turns_to_starvation is None:
                 forecast = "population-loss forecast unknown"
@@ -229,7 +229,9 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
                 forecast = f"population loss in {c.turns_to_starvation}t"
             growth = f"food deficit ({rate}; {number(c.food_stored)} stored; {forecast})"
         elif c.turns_to_grow > 0:
-            growth = f"{number(c.food_stored)}/{c.growth_threshold} food ({c.turns_to_grow}t, {rate})"
+            gain = None if c.growth_multiplier is None else c.food_surplus * c.growth_multiplier
+            signed_gain = ('+' if gain is not None and gain >= 0 else '') + number(gain)
+            growth = f"{number(c.food_stored)}/{c.growth_threshold} food ({c.turns_to_grow}t, growth food/t {signed_gain}, {rate})"
         else:
             growth = f"no growth currently predicted ({rate})"
         rel = "none (id:-1)" if c.religion_majority_id == -1 else (f"{c.religion_majority_name or 'name unknown'} (id:{c.religion_majority_id})" if c.religion_majority_id is not None else "unknown")

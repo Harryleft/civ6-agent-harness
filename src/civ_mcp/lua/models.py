@@ -72,7 +72,7 @@ CityInfo = _dto('CityInfo', (
     'game_identity: tuple[str, int] | None = None; completed_districts: list[str] | None = None; '
     'resource_visibility_known: bool | None = None; archaeology_sites: list[str] = []; religion_majority_id: int | None = None; '
     'religion_majority_name: str | None = None; religion_majority_source: str | None = None; turns_to_starvation: int | None = None; '
-    'building_damage_known: bool = False; project_conversion: tuple[str, str] | None = None'
+    'building_damage_known: bool = False; project_conversion: tuple[str, str] | None = None; growth_multiplier: float | None = None'
 ))
 PurchaseQuote = _dto('PurchaseQuote', (
     'currency: str; cost: float | None; balance: float | None; can_purchase: bool | None; visible: bool | None; reasons: list[str] = []'
@@ -133,7 +133,7 @@ CitySnapshot = _dto('CitySnapshot', (
     'city_id: int; name: str; population: int; currently_building: str; food_surplus: float = 0.0; turns_to_grow: int = 0; '
     'loyalty: float = 100.0; loyalty_per_turn: float = 0.0; x: int | None = None; y: int | None = None; owner_id: int | None = None; '
     'game_identity: tuple[str, int] | None = None; buildings: list[str] | None = None; completed_districts: list[str] | None = None; '
-    'pillaged_buildings: list[str] | None = None; project_conversion: tuple[str, str] | None = None'
+    'pillaged_buildings: list[str] | None = None; project_conversion: tuple[str, str] | None = None; growth_multiplier: float | None = None'
 ))
 TurnSnapshot = _dto('TurnSnapshot', (
     'turn: int; units: dict[int, UnitInfo]; cities: dict[int, CitySnapshot]; current_research: str; current_civic: str; '

@@ -54,3 +54,16 @@ def test_placed_district_and_completed_district_are_distinct():
         report = narrate_cities(cities, compact=compact)
         assert "SUGUBA(22,28) [complete]" in report
         assert "CAMPUS(22,29) [completion unconfirmed]" in report
+
+
+def test_growth_progress_separates_food_surplus_from_modified_storage_rate():
+    from civ_api import narrate_cities
+    from city_fixtures import city_row, frame
+
+    row = city_row()
+    row[14], row[29:32] = 1, [11, 62.328125, 76]
+    for multiplier, expected in [(1.296875, '+14.265625'), (None, 'unknown')]:
+        cities, _ = lq.parse_cities_response(frame([row + [-1, multiplier]]))
+        for compact in (False, True):
+            report = narrate_cities(cities, compact=compact)
+            assert f'growth food/t {expected}' in report and 'food surplus +11' in report
