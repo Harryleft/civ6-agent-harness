@@ -132,6 +132,8 @@ def test_unreadable_native_candidate_facts_remain_unknown_not_empty(native_failu
     frame(['TDEST_STATUS', 'EMPTY', ''], ['TDEST', 'Known', 'Civ1', '20,20', False]),
     frame(['TDEST_STATUS', 'AVAILABLE', ''], ['TDEST', 'Known', 'Civ1', 'bad coordinates', False]),
     frame(['TDEST_STATUS', 'EMPTY', ''], ['TDEST_STATUS', 'AVAILABLE', '']),
+    frame(['TDEST', 'Known', 'Civ1', '20,20', False, False, False, False, 0, '', 0, '', '', '']),
+    frame(['TDEST_STATUS', 'AVAILABLE', ''], ['TDEST', 'Known', 'Civ1', '20,20', False]),
 ])
 def test_incomplete_or_conflicting_query_receipt_is_not_a_legal_empty_list(response):
     from test_game_state import FakeConn

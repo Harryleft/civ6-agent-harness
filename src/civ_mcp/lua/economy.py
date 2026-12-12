@@ -279,12 +279,10 @@ def _trade_facts(parts: list, start: int) -> dict:
 
 
 def _destination(parts: list) -> TradeDestination:
-    if len(parts) < 5 or len(parts[3].split(",")) != 2:
+    if len(parts) != 14 or len(parts[3].split(",")) != 2:
         raise ValueError("Malformed destination row")
     x, y = _xy(parts[3])
     base = {"city_name": parts[1], "owner_name": parts[2], "x": x, "y": y}
-    if len(parts) < 14:
-        return TradeDestination(**base, is_domestic=_flag(parts[4]))
     return TradeDestination(
         **base, has_trading_post=_flag(parts[7]), **_trade_facts(parts, 4)
     )
@@ -321,18 +319,16 @@ def parse_trade_destinations_response(lines: list[str]) -> list[TradeDestination
     except ValueError as exc:
         raise ValueError(f"TRADE_DESTINATIONS_UNKNOWN|{exc}") from exc
     receipts = [parts for parts in records if parts[0] == "TDEST_STATUS"]
-    if len(receipts) > 1:
-        raise ValueError("TRADE_DESTINATIONS_UNKNOWN|Conflicting native query receipts")
-    status = None
-    if receipts:
-        parts = receipts[0]
-        status = parts[1] if len(parts) > 1 else ""
-        reason = ("|".join(str(value) for value in parts[2:]) if len(parts) > 2
-                  else "Native candidate facts are unknown")
-        if status == "UNAVAILABLE":
-            raise ValueError("TRADE_DESTINATIONS_UNAVAILABLE|" + reason)
-        if status not in {"AVAILABLE", "EMPTY"}:
-            raise ValueError("TRADE_DESTINATIONS_UNKNOWN|" + reason)
+    if len(receipts) != 1:
+        raise ValueError("TRADE_DESTINATIONS_UNKNOWN|Expected one native query receipt")
+    parts = receipts[0]
+    status = parts[1] if len(parts) > 1 else ""
+    reason = ("|".join(str(value) for value in parts[2:]) if len(parts) > 2
+              else "Native candidate facts are unknown")
+    if status == "UNAVAILABLE":
+        raise ValueError("TRADE_DESTINATIONS_UNAVAILABLE|" + reason)
+    if status not in {"AVAILABLE", "EMPTY"}:
+        raise ValueError("TRADE_DESTINATIONS_UNKNOWN|" + reason)
     results: list[TradeDestination] = []
     try:
         results = [_destination(parts) for parts in records if parts[0] == "TDEST"]
