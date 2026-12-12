@@ -494,3 +494,12 @@ def test_wonder_and_project_popups_cover_first_contact_until_dismissed(clock):
     gs.conn.diplomacy_probe = ["DIPLOMACY_NONE"]
     assert "Turn 50 -> 51" in play(gs)
     assert len(gs.conn.requests) == 1
+
+
+def test_idle_governor_blocker_points_to_assignments_without_sending_turn(clock):
+    gs = FakeGameState()
+    gs.conn.blocking = ["BLOCKING|ENDTURN_BLOCKING_GOVERNOR_IDLE|总督闲置"]
+    result = play(gs)
+    assert result.outcome["data"]["next_command"] == "governor list"
+    assert "governor list" in result
+    assert not gs.conn.requests

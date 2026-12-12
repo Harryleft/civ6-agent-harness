@@ -142,3 +142,11 @@ def test_artifact_decision_points_to_the_native_choice_reader():
     rows = notification_rows("NOTIFICATION_CHOOSE_ARTIFACT_PLAYER", "选择文物")
     notifications = asyncio.run(GameState(FakeConn([("write", rows)])).get_notifications())
     assert "unit artifact-choices" in narrate_notifications(notifications)
+
+
+def test_idle_governor_notification_points_to_current_assignments():
+    from test_game_state import FakeConn
+
+    rows = notification_rows("NOTIFICATION_GOVERNOR_IDLE", "总督闲置")
+    notifications = asyncio.run(GameState(FakeConn([("write", rows)])).get_notifications())
+    assert "governor list" in narrate_notifications(notifications)
