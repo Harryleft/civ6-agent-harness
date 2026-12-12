@@ -136,3 +136,16 @@ def test_delayed_liberation_uses_original_owner_snapshot_even_after_old_entity_d
     conn.lua.execute('Events.CityTransfered.Fire(3,196609)')
     assert asyncio.run(state.resolve_city_capture(65537,'liberate_previous')).startswith('LIBERATE_PREVIOUS|')
     assert conn.lua.eval('#submissions')==1
+
+
+@pytest.mark.parametrize('change',[
+    'captured={second}',
+    'first.allowed=false',
+    'busy=true',
+])
+def test_city_must_still_be_pending_and_eligible_after_observer_registration(change):
+    conn=DecisionConn();state=GameState(conn)
+    conn.lua.execute('local add=Events.CityCommandStarted.Add;Events.CityCommandStarted.Add=function(h) add(h);'+change+' end')
+    result=asyncio.run(state.resolve_city_capture(65537,'raze'))
+    assert 'CITY_DECISION_REFUSED' in result and 'OUTCOME_UNKNOWN' not in result
+    assert conn.lua.eval('#submissions')==0

@@ -15,7 +15,7 @@ end
 
 def build_city_decision(city_id: int, action: str, token: str) -> str:
     return emit(f'''
-local ok,r,selected=pcall(function()
+local ok,r=pcall(function()
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  local owner=Game.GetLocalPlayer()
  local city,source=nil,nil
@@ -57,7 +57,7 @@ local ok,r,selected=pcall(function()
   x=x,y=y,plot=integer(plot:GetIndex()),command=command,params=params,handlers={{}},
   expectedOwner=expectedOwner,founder=founder,transferredIds={{}}}}
  wScope(owner,r)
- return r,city
+ return r
 end)
 if not ok then print("ERR:CITY_DECISION_REFUSED|"..tostring(r));print("{SENTINEL}");return end
 wRetire(__civmcpCityDecision)
@@ -79,6 +79,16 @@ if r.expectedOwner~=nil then
 end
 local armed=wArm(r)
 if not armed then wRetire(r);print("ERR:CITY_DECISION_REFUSED|COMMAND_OBSERVER_UNAVAILABLE");print("{SENTINEL}");return end
+local ready,selected=pcall(function()
+ assert(sameScope(r) and UI.IsGameCoreBusy()==false,"CITY_SCOPE_CHANGED")
+ local city=pendingCity(r.owner,r.source)
+ assert(city and city:GetID()==r.id and city:GetOwner()==r.owner and city:GetX()==r.x and city:GetY()==r.y,"PENDING_CITY_CHANGED")
+ if r.founder then assert(city:GetOriginalOwner()==r.founder,"CITY_FOUNDER_CHANGED") end
+ if r.action=="liberate_previous" then assert(city:GetOwnerBeforeOccupation()==r.expectedOwner,"PREVIOUS_OWNER_CHANGED") end
+ assert(CityManager.CanStartCommand(city,r.command,r.params)==true,"CANNOT_{action.upper()}")
+ return city
+end)
+if not ready then wRetire(r);print("ERR:CITY_DECISION_REFUSED|"..tostring(selected));print("{SENTINEL}");return end
 r.entered=true
 CityManager.RequestCommand(selected,r.command,r.params)
 r.returned=true
