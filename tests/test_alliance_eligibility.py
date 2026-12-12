@@ -142,3 +142,29 @@ def test_visibility_does_not_grant_open_borders_or_confirm_a_deal(native_result,
     report = asyncio.run(server.get_trade_options(make_ctx(game=state),2))
     assert 'not active (available)' not in report
     assert {None: 'unknown', True: 'active', False: 'not active'}[expected] in report.split('Open borders from ')[1]
+
+
+def test_trade_resource_options_use_directional_native_limits_without_reading_rival_stock():
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute("""
+local iron={Index=3,Name="Iron",ResourceType="RESOURCE_IRON",ResourceClassType="RESOURCECLASS_STRATEGIC"}
+GameInfo.Resources=setmetatable({[3]=iron},{__call=function()
+ local rows={iron};return function() return table.remove(rows) end end})
+for _,id in ipairs({0,2}) do
+ Players[id].GetResources=function() return {GetResourceAmount=function() return 12 end} end
+end
+DealDirection={OUTGOING=1};DealItemTypes.RESOURCES=3
+DealManager.GetWorkingDeal=function(direction,me,other) assert(direction==1 and me==0 and other==2);return {} end
+DealManager.GetPossibleDealItems=function(source,dest,kind,deal)
+ assert(source~=dest and kind==3 and type(deal)=='table')
+ if source==0 then return {{ForType=3,MaxAmount=2}} end
+ return {}
+end
+""")
+    state = GameState(conn)
+    options = asyncio.run(state.get_deal_options(2))
+    assert options.our_strategics == ["Iron x2"] and options.their_strategics == []
+    conn.lua.execute("DealManager.GetPossibleDealItems=nil")
+    report = asyncio.run(server.get_trade_options(make_ctx(game=state),2))
+    assert "resource eligibility unknown" in report and "Iron x12" not in report

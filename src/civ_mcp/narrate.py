@@ -570,7 +570,11 @@ def narrate_pending_deals(context: lq.DiplomacyContext) -> str:
 
 
 def narrate_deal_options(opts: lq.DealOptions) -> str:
-    res_sec = lambda side, lux, strat: [f"\n{side} tradeable resources:", fragment(f"  Luxuries: {', '.join(lux)}", bool(lux)), fragment(f"  Strategics: {', '.join(strat)}", bool(strat))] if (lux or strat) else None
+    def res_sec(side, lux, strat, known):
+        title = f"{side} tradeable resources" if known else f"{side} resource eligibility unknown"
+        return [f"\n{title}:", fragment(f"  Luxuries: {', '.join(lux)}", bool(lux)),
+                fragment(f"  Strategics: {', '.join(strat)}", bool(strat)),
+                fragment("  None currently offered.", known and not (lux or strat))]
     city_sec = lambda side, cities: section(f"\n{side} cities ({len(cities)}):", cities, lambda c: f"  {c.name} (id={c.city_id}, pop {c.population}){_w(c.is_capital, ' (CAPITAL)')}", when=bool(cities))
     alliance = match(
         (bool(opts.current_alliance), lambda: f"  Alliance: {opts.current_alliance} (active)"),
@@ -582,7 +586,8 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
         f"Trade options with {opts.other_civ_name} (player {opts.other_player_id}):", "\nEconomy:",
         f"  Our gold: {opts.our_gold} ({opts.our_gpt:+d}/turn) | Favor: {opts.our_favor}",
         f"  Their gold: {opts.their_gold} ({opts.their_gpt:+d}/turn) | Favor: {opts.their_favor}",
-        res_sec("Our", opts.our_luxuries, opts.our_strategics), res_sec("Their", opts.their_luxuries, opts.their_strategics),
+        res_sec("Our", opts.our_luxuries, opts.our_strategics, opts.our_resource_offers_known),
+        res_sec("Their", opts.their_luxuries, opts.their_strategics, opts.their_resource_offers_known),
         city_sec("Our", opts.our_cities), city_sec("Their", opts.their_cities),
         "\nAgreements:", f"  Open borders from {opts.other_civ_name}: {borders}", alliance,
     )

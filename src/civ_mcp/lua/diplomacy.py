@@ -5,7 +5,7 @@ import re
 
 from civ_mcp.lua._helpers import SENTINEL, _bail, _bail_lua
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
-from civ_mcp.lua._query_lib import LUA_CITY_CENTER, LUA_CIV_IDS, LUA_INT, LUA_READ_SAFE, end_lua
+from civ_mcp.lua._query_lib import LUA_CITY_CENTER, LUA_CIV_IDS, LUA_DENSE_LEN, LUA_INT, LUA_READ_SAFE, end_lua
 from civ_mcp.lua.models import (AgendaInfo, CivInfo, DealItem, DealOptions, DiplomacyContext,
                                 DiplomacyModifier, DiplomacySession, PendingDeal, TestTradeItem,
                                 TestTradeResult, TradeableCity, VisibleCity)
@@ -285,13 +285,24 @@ def build_deal_options_query(other_player_id: int) -> str:
     hdr = (f'\nlocal me=Game.GetLocalPlayer(); local target={other_player_id}; local pDiplo=Players[me]:GetDiplomacy()\n'
            f'if not Players[target] or not Players[target]:IsAlive() then {_bail(f"ERR:INVALID_PLAYER|Player {other_player_id} not found")} end\n'
            f'if not pDiplo:HasMet(target) then {_bail(f"ERR:NOT_MET|Have not met player {other_player_id}")} end')
-    return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + _LUA_READ + hdr + """
+    return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + LUA_DENSE_LEN + _LUA_READ + hdr + """
 emit("CIV",target,(Locale.Lookup(PlayerConfigurations[target]:GetCivilizationShortDescription()):gsub("|","/")))
 local function econ(p) local t=Players[p]:GetTreasury(); return math.floor(t:GetGoldBalance()),math.floor(t:GetGoldYield()-t:GetTotalMaintenance()),observed(function() return math.floor(Players[p]:GetFavor() or 0) end) or 0 end
 local og,ogpt,ofav=econ(me); local tg,tgpt,tfav=econ(target); emit("ECON",og,ogpt,ofav,tg,tgpt,tfav)
-for row in GameInfo.Resources() do
- local oA,tA=Players[me]:GetResources():GetResourceAmount(row.Index),Players[target]:GetResources():GetResourceAmount(row.Index)
- if oA>0 or tA>0 then emit("RES",Locale.Lookup(row.Name):gsub("|","/"),row.ResourceType,row.ResourceClassType or "",oA,tA) end
+local deal=observed(function()
+ if type(DealManager.GetPossibleDealItems)=="function" then return DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target) end
+end)
+for _,source in ipairs({me,target}) do
+ local ours=source==me; local dest=ours and target or me
+ local offers=deal and observed(function() return DealManager.GetPossibleDealItems(source,dest,DealItemTypes.RESOURCES,deal) end)
+ local count=_denseLen(offers); local known=count~=nil
+ for index=1,count or 0 do
+  local entry=offers[index]; local row=type(entry)=="table" and entry.ForType and GameInfo.Resources[entry.ForType]
+  local amount=type(entry)=="table" and entry.MaxAmount
+  if not row or type(amount)~="number" or amount<0 or amount>=math.huge or amount~=math.floor(amount) then known=false
+  elseif amount>0 then emit("RES",Locale.Lookup(row.Name),row.ResourceType,row.ResourceClassType or "",ours and amount or 0,ours and 0 or amount) end
+ end
+ emit("RES_KNOWN",ours and "OURS" or "THEIRS",known)
 end
 local borders=observed(function() return pDiplo:HasOpenBordersFrom(target) end)
 if type(borders)~="boolean" then borders=nil end; emit("OB",borders)
@@ -318,6 +329,9 @@ def parse_deal_options_response(lines: list[str]) -> DealOptions:
                 if amt > 0:
                     lbl = f"{name} x{amt}" if amt > 1 else name
                     (lux if "LUXURY" in rc else strat if "STRATEGIC" in rc else []).append(lbl)
+        elif tag == "RES_KNOWN" and len(parts) == 3:
+            if parts[1] == "OURS": opts.our_resource_offers_known = parts[2] is True
+            elif parts[1] == "THEIRS": opts.their_resource_offers_known = parts[2] is True
         elif tag == "OB" and len(parts) >= 2:
             opts.has_open_borders = parts[1] if type(parts[1]) is bool else None
         elif tag == "ALLIANCE" and len(parts) >= 3:
