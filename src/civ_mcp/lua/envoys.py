@@ -123,7 +123,7 @@ def parse_envoy_confirmation(lines: list[str], token: str, owner: int, target: i
     except ValueError:
         return None
     if tokens_before - tokens_after == 1 and received_after > received_before:
-        return f'ENVOY_SENT|player:{target}|remaining:{row[5]}|envoys:{row[6]}->{row[7]}'
+        return f'ENVOY_SENT|player:{target}|remaining:{row[5]}|spent:1|effective_envoys:{row[6]}->{row[7]}'
     return None
 
 

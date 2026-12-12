@@ -110,7 +110,7 @@ def test_city_state_readback_uses_engine_counts_when_ui_cache_is_stale():
     assert asyncio.run(state.send_envoy(3)).startswith("ENVOY_SENT|")
     status = asyncio.run(state.get_city_states())
     assert status.tokens_available == 2
-    assert next(city for city in status.city_states if city.player_id == 3).envoys_sent == 3
+    assert next(city for city in status.city_states if city.player_id == 3).effective_envoys == 3
     assert conn.lua.eval("#submissions") == 1
 
 
@@ -159,3 +159,16 @@ def test_stale_empty_ui_cannot_prove_ineligibility_with_positive_core_balance():
     status = asyncio.run(GameState(conn).get_city_states())
     assert status.tokens_available == 3
     assert all(c.can_send_envoy is None for c in status.city_states)
+
+
+def test_bonus_influence_is_not_a_second_spent_token():
+    from civ_api import narrate_city_states
+
+    conn = EnvoyConn()
+    conn.lua.execute("bonus=2")
+    state = GameState(conn)
+    receipt = asyncio.run(state.send_envoy(3))
+    assert "spent:1|effective_envoys:2->4" in receipt
+    status = asyncio.run(state.get_city_states())
+    assert status.tokens_available == 2
+    assert "4 effective envoys" in narrate_city_states(status)
