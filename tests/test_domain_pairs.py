@@ -103,11 +103,14 @@ def timelines(*, terminal=False):
     if terminal:
         # Same world, different checkpoint branches. Never pair a donor from
         # the T237 ballot replay with a target in the separate T250 reload.
-        for name in ("ballot-mali.json", "branch-mali.json"):
+        for name in ("ballot-mali.json", "branch-mali.json", "geneva-mali.json", "two-routes-mali.json"):
             points = json.loads(SAMPLE.with_name(name).read_text())
             if name == "branch-mali.json":
                 assert points[-1]["source"] == "EV211"
                 points[-1]["final"] = True  # EV203 and EV217
+            if name == "geneva-mali.json":
+                assert points[-1]["source"] == "EX211"
+                points[-1]["final"] = True
             yield points
 
 

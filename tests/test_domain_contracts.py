@@ -16,7 +16,7 @@ from test_domain_transitions import EGYPT_CITIES
 def observations():
     yield "CY251", capture()
     for path in [*sorted(SAMPLE.parent.glob("domain-*.json")),
-                 *(SAMPLE.with_name(f"{name}-mali.json") for name in ("ballot", "branch", "geneva", "terminal"))]:
+                 *(SAMPLE.with_name(f"{name}-mali.json") for name in ("ballot", "branch", "geneva", "two-routes", "voting", "terminal"))]:
         for entry in json.loads(path.read_text()):
             yield entry["source"], entry["frames"]
 

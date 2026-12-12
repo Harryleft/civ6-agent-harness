@@ -102,6 +102,10 @@ BALLOT_POINTS = [("EV", n) for n in (311, 374, 388)]
 BRANCH_MALI = SAMPLE.with_name("branch-mali.json")
 BRANCH_POINTS = [("EV", n) for n in (107, 188, 211)]
 BRANCH_ITEMS = (*SPAIN_ITEMS, "UNIT_SETTLER", "PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB")
+VOTING = SAMPLE.with_name("voting-mali.json")
+VOTING_POINTS = [("EZ", n) for n in (187, 196, 210, 280)]
+TWO_ROUTES = SAMPLE.with_name("two-routes-mali.json")
+TWO_ROUTE_POINTS = [("EY", n) for n in (35, 58, 69, 80)] + [("EZ", n) for n in (10, 30, 56, 67, 96, 110)]
 GENEVA = SAMPLE.with_name("geneva-mali.json")
 GENEVA_POINTS = [("EW", n) for n in (50, 73, 265, 314, 383, 431, 510, 595)]
 GENEVA_POINTS.extend(("EX", n) for n in (30, 136, 188, 211))
@@ -924,6 +928,47 @@ def test_geneva_two_spies_one_plot_and_owner_scoped_governor():
     assert states["EX188"]["queues"][196610] == ("BUILDING_MARKET", 1)
 
 
+def test_two_trade_bonuses_and_one_manual_envoy_while_aid_is_suspended():
+    states = mali_states(TWO_ROUTES, TWO_ROUTE_POINTS, [1, 2, 3])
+    for key, routes, tokens, brussels, geneva in (
+            ("EY35", 1, 16, 10, 12), ("EY58", 1, 16, 10, 12), ("EY69", 2, 16, 10, 13),
+            ("EY80", 2, 15, 11, 13), ("EZ67", 3, 15, 12, 13), ("EZ110", 3, 15, 12, 13)):
+        state = states[key]
+        envoys = state["envoys"]
+        assert state["routes"].active_count == routes and envoys.tokens_available == tokens
+        assert {(c.player_id, c.capital_city_id): c.effective_envoys for c in envoys.city_states} == {
+            (4, 65536): brussels, (9, 65536): geneva}
+    for key, state in states.items():
+        spy, = state["spies"]
+        assert (spy.city_owner, spy.unit_id) == (9, 2359296)
+        assert spy.mission_end_turn == (None if key == "EY35" else 254)
+        assert state["trade_2"].current_alliance == "RESEARCH"
+        assert not next(c for c in state["diplomacy"] if c.player_id == 3).has_embassy
+        orders = {o.item_name: o for o in state["production_196610"]}
+        assert orders["PROJECT_SEND_AID"].production_progress == 67
+        repaired = key in {"EZ96", "EZ110"}
+        assert orders["BUILDING_MARKET"].can_produce is repaired
+        assert state["congress"].favor == (93 if repaired else 88)
+    assert states["EZ10"]["queues"][196610] == ("PROJECT_SEND_AID", 3)
+    assert states["EZ30"]["queues"][196610] == ("DISTRICT_SUGUBA", 1)
+    assert states["EZ96"]["queues"][196610] == ("nothing", 0)
+    assert states["EZ110"]["queues"][196610] == ("PROJECT_SEND_AID", 2)
+
+
+def test_voting_with_split_city_orders_and_envoy_spent():
+    states = mali_states(VOTING, VOTING_POINTS, [1, 2, 3])
+    assert [v["envoys"].tokens_available for v in states.values()] == [14, 14, 13, 13]
+    assert [v["congress"].favor for v in states.values()] == [73, 73, 73, 74]
+    before, after = states["EZ210"], states["EZ280"]
+    for city, item, turns in ((65536, "PROJECT_SEND_AID", 4),
+                              (131073, "PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB", 10)):
+        assert before["queues"][city] == (item, turns)
+        assert after["queues"][city] == (item, turns - 1)
+    spy = next(s for s in after["spies"] if s.unit_id == 2293766)
+    assert spy.status == "idle" and spy.city_owner == 9
+    assert next(c for c in after["envoys"].city_states if c.player_id == 9).effective_envoys == 11
+
+
 def replay_spy_notice(index):
     from civ_api import GameState, lua
     states = mali_states(GENEVA, GENEVA_POINTS, [1, 2, 3])
@@ -954,6 +999,8 @@ if __name__ == "__main__":
                          (INDONESIA, project(index, INDONESIA_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (SESSION, project(index, SESSION_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (BENTZ, project(index, BENTZ_POINTS, LATE_MALI_ITEMS, CITIES, [2], routes=True, governors=True, queues=True)),
+                         (VOTING, project(index, VOTING_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
+                         (TWO_ROUTES, project(index, TWO_ROUTE_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (GENEVA, project(index, GENEVA_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (BALLOT_MALI, project(index, BALLOT_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (BRANCH_MALI, project(index, BRANCH_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
@@ -1005,6 +1052,8 @@ if __name__ == "__main__":
     test_congress_aid_alliance_expiry_and_commerce()
     test_final_trade_replacement_and_mission_beyond_terminal_turn()
     test_geneva_two_spies_one_plot_and_owner_scoped_governor()
+    test_two_trade_bonuses_and_one_manual_envoy_while_aid_is_suspended()
+    test_voting_with_split_city_orders_and_envoy_spent()
     replay_spy_notice(index)
     test_new_ballot_branch_and_arriving_spy()
     test_changed_envoy_and_production_survive_score_boundary()
