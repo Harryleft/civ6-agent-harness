@@ -145,7 +145,7 @@ local ok,r=pcall(function()
  wCheckEv({{"UnitOperationStarted","UnitOperationAdded","UnitOperationDeactivated","UnitChargesChanged","UnitRemovedFromMap"}},"OPERATION_OBSERVER_UNAVAILABLE")
  local r={{token={j(token)},requested={unit_id},kind={j(kind)},improvement={j(improvement)},label={j(label)},
   owner=owner,id=unit:GetID(),noop=noop,actorX=actorX,actorY=actorY,x=x,y=y,plot=integer(plot:GetIndex()),plotOwner=plot:GetOwner(),
-  before=before,target=target.Index,charges=charges,cost=cost,routes=routes,op=op.Hash,params=params,handlers={{}}}}
+  before=before,target=target.Index,charges=charges,cost=cost,routes=routes,op=op.Hash,opIndex=op.Index,params=params,handlers={{}}}}
  wScope(owner,r)
  return r
 end)
@@ -157,7 +157,9 @@ local function matches(owner,id)
  return wEvent(r,__civmcpTileAction,owner,id)
 end
 r.handlers.UnitOperationStarted=function(owner,id,op) if matches(owner,id) and op==r.op then r.started=true end end
-r.handlers.UnitOperationAdded=r.handlers.UnitOperationStarted
+r.handlers.UnitOperationAdded=function(owner,id,slot,index)
+ if matches(owner,id) and scopeIndex(slot) and scopeIndex(index) and index==r.opIndex then r.started=true end
+end
 r.handlers.UnitOperationDeactivated=function(owner,id,op) if matches(owner,id) and op==r.op then r.ended=true end end
 r.handlers.UnitChargesChanged=function(owner,id,after,before)
  if matches(owner,id) then r.chargeBefore=before;r.chargeAfter=after end

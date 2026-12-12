@@ -274,3 +274,18 @@ def test_repair_plot_change_alone_cannot_supply_operation_completion():
     conn.lua.execute('Events.UnitOperationDeactivated.Fire(0,u.id,32)')
     assert asyncio.run(state.repair_improvement(196608)).startswith('REPAIRED|')
     assert conn.lua.eval('#submissions')==1
+
+
+@pytest.mark.parametrize("slot,index,confirmed", [(0, 6, True), (31, 7, False)])
+def test_queued_construction_is_bound_to_native_operation_index(slot, index, confirmed):
+    conn = TileActionConn()
+    conn.lua.execute(f"""
+GameInfo.UnitOperations.UNITOPERATION_BUILD_IMPROVEMENT.Index=6
+function applyTile(op,params)
+ Events.UnitOperationAdded.Fire(0,u.id,{slot},{index})
+ plot.improvement=6;u.charges=2
+end
+""")
+    result = asyncio.run(GameState(conn).improve_tile(196608, "IMPROVEMENT_FARM"))
+    assert result.outcome["status"] == ("confirmed" if confirmed else "unknown")
+    assert conn.lua.eval("#submissions") == 1
