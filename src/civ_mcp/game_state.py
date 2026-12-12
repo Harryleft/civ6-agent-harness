@@ -535,7 +535,7 @@ end
     async def get_artifact_choices(self) -> str: return "\n".join(await self._query(archaeology.build_choices()))
     async def get_dedications(self) -> lq.DedicationStatus: return await self._query(lq.build_dedications_query(), lq.parse_dedications_response)
     async def get_district_advisor(self, city_id: int, district_type: str) -> list[lq.DistrictPlacement] | str: return await self._query(lq.build_district_advisor_query(city_id, district_type), lq.parse_district_advisor_response, err_mode="return")
-    async def get_wonder_advisor(self, city_id: int, wonder_name: str) -> list[lq.WonderPlacement] | str: return await self._query(lq.build_wonder_advisor_query(city_id, wonder_name), lq.parse_wonder_advisor_response, err_mode="return")
+    async def get_wonder_advisor(self, city_id: int, wonder_name: str) -> list[lq.WonderPlacement] | lq.WonderResume | str: return await self._query(lq.build_wonder_advisor_query(city_id, wonder_name), lq.parse_wonder_advisor_response, err_mode="return")
     async def get_purchasable_tiles(self, city_id: int) -> list[lq.PurchasableTile] | str: return await self._query(lq.build_purchasable_tiles_query(city_id), lq.parse_purchasable_tiles_response, err_mode="return")
     async def get_great_people(self) -> list[lq.GreatPersonInfo]: return await self._query(lq.build_great_people_query(), lq.parse_great_people_response, err_mode="raise")
     async def get_great_people_report(self, individual_id=None, class_type=None): return await self._query(great_people.build_great_people_query(individual_id, class_type), great_people.parse_great_people_report, err_mode="raise")

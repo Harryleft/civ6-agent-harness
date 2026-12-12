@@ -1,6 +1,8 @@
 """Wonder candidates come only from the native available placement array."""
 import asyncio
 
+import pytest
+
 from civ_api import GameState
 from civ_api import narrate_wonder_advisor
 from test_district_advisor_native import DistrictAdvisorConn
@@ -9,6 +11,8 @@ from test_district_advisor_native import DistrictAdvisorConn
 def connection():
     conn = DistrictAdvisorConn()
     conn.lua.execute('''
+city.GetOwner=function()return 0 end
+city:GetBuildQueue().HasBeenPlaced=function(_,h)assert(h==11);return false end
 GameInfo.Buildings={BUILDING_EIFFEL_TOWER={Hash=11,IsWonder=true}}
 GameInfo.Terrains[0].TerrainType="TERRAIN_COAST"
 GameInfo.Terrains[1].TerrainType="TERRAIN_PLAINS"
@@ -45,3 +49,30 @@ def test_empty_site_has_no_displacement_warning():
     text = narrate_wonder_advisor(read(connection()), "BUILDING_EIFFEL_TOWER")
     assert "!!" not in text
     assert text.endswith("coast")
+
+
+def test_paused_wonder_needs_no_new_placement_even_when_no_new_tiles_exist():
+    conn = connection()
+    conn.lua.execute("""
+targets={}
+city:GetBuildQueue().HasBeenPlaced=function(_,h)assert(h==11);return true end
+city:GetBuildQueue().CanProduce=function(_,hash) return hash==11 end
+""")
+    result = read(conn)
+    assert not isinstance(result, str)
+    text = narrate_wonder_advisor(result, "BUILDING_EIFFEL_TOWER")
+    assert "Resume" in text and "without coordinates" in text
+    assert conn.lua.eval("native_requests") == 0
+
+
+@pytest.mark.parametrize("fault", [
+    "city:GetBuildQueue().HasBeenPlaced=function()return 0 end",
+    "city.GetOwner=function()return 2 end", "can_produce=0",
+    "targets={[1933683541]={[1]=1776,[3]=1659}}",
+])
+def test_invalid_wonder_facts_never_offer_a_new_site(fault):
+    conn = connection()
+    conn.lua.execute(fault)
+    result = read(conn)
+    assert isinstance(result, str) and result.startswith("ERR:")
+    assert conn.lua.eval("native_requests") == 0

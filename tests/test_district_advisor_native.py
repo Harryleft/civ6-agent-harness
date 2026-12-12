@@ -28,7 +28,7 @@ local queue={CanProduce=function(_,hash,check)
  assert((hash==10 or hash==11) and check==true)
  return can_produce
 end,CreateIncompleteDistrict=native_request,Add=native_request}
-city={GetDistricts=function() return {Members=function() return ipairs({}) end} end,GetID=function() return 65536 end,GetBuildQueue=function() return queue end}
+city={GetOwner=function() return 0 end,GetDistricts=function() return {Members=function() return ipairs({}) end} end,GetID=function() return 65536 end,GetBuildQueue=function() return queue end}
 targets={[1933683541]={1776},[745888826]={1659},[123]={1700}}
 CityManager={GetCity=function(owner,index) assert(owner==0 and index==0); return city end,
  GetOperationTargets=function(c,op,params)

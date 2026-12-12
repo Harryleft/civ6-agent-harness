@@ -5,10 +5,10 @@ import re
 
 from civ_mcp.lua._helpers import _LUA_KNOWN_RESOURCE, _LUA_VISIBLE_UNIT, SENTINEL, _bail, _bail_lua, _lua_get_city, _lua_get_unit
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
-from civ_mcp.lua._query_lib import _BOOL, LUA_CLEAN_BAR, end_lua
+from civ_mcp.lua._query_lib import _BOOL, LUA_CLEAN_BAR, LUA_DENSE_LEN, LUA_INT, end_lua
 from civ_mcp.lua.models import (
     DistrictPlacement, FogBoundary, NearbyResource, OwnedResource, PurchasableTile,
-    ResourceStockpile, SettleCandidate, StrategicMapData, TileInfo, UnclaimedResource, WonderPlacement,
+    ResourceStockpile, SettleCandidate, StrategicMapData, TileInfo, UnclaimedResource, WonderPlacement, WonderResume,
 )
 from civ_mcp.lua.notifications import LUA_TURN_WORLD
 from civ_mcp.lua.resource_facts import LUA_RESOURCE_FACTS
@@ -365,10 +365,13 @@ def _placement_targets(call_lua: str, plots_key: str, *, allow_empty: bool = Fal
     bad_targets = f"ERR:TARGETS_UNKNOWN|{label}" if allow_empty else f"ERR:TARGETS_UNKNOWN|{label} result is unavailable"
     bad_plots = f"ERR:TARGETS_UNKNOWN|{label}" if allow_empty else f"ERR:TARGETS_UNKNOWN|{label} plots are unavailable"
     empty_clause = "if indices==nil then indices={} end" if allow_empty else f'if indices==nil or #indices==0 then {_bail("ERR:NO_TILES|No valid placement tiles found")} end'
-    return f"""local targets={call_lua}
+    return LUA_DENSE_LEN + LUA_INT + f"""local targets={call_lua}
 if targets==nil then {_bail(no_targets)} end; if type(targets)~="table" then {_bail(bad_targets)} end
 local indices=targets[{plots_key}]
-if indices~=nil and type(indices)~="table" then {_bail(bad_plots)} end
+if indices~=nil then
+ if not _denseLen(indices) then {_bail(bad_plots)} end
+ for _,id in ipairs(indices) do if not integer(id) or id<0 then {_bail(bad_plots)} end end
+end
 {empty_clause}"""
 
 
@@ -391,7 +394,8 @@ def build_district_advisor_query(city_id: int, district_type: str) -> str:
     return LUA_CLEAN_BAR + _PLACEMENT_CONTENTS + end_lua(f"""{_lua_get_city(city_id)}
 local me=Game.GetLocalPlayer(); local dist=GameInfo.Districts["{district_type}"]
 if dist==nil then {_bail(f"ERR:DISTRICT_NOT_FOUND|{district_type}")} end
-if not pCity:GetBuildQueue():CanProduce(dist.Hash,true) then {_bail(f"ERR:CANNOT_PRODUCE|{district_type} cannot be produced in this city")} end
+if pCity:GetOwner()~=me then {_bail("ERR:CITY_NOT_OWNED")} end
+if pCity:GetBuildQueue():CanProduce(dist.Hash,true)~=true then {_bail(f"ERR:CANNOT_PRODUCE|{district_type} cannot be produced in this city")} end
 -- A paused district already occupies its site. Placement targets list new sites only.
 for _,d in pCity:GetDistricts():Members() do
  if d:GetType()==dist.Index and d:GetOwner()==me and d:IsComplete()==false then
@@ -429,8 +433,16 @@ def build_wonder_advisor_query(city_id: int, wonder_name: str) -> str:
     return _PLACEMENT_CONTENTS + end_lua(f"""{_lua_get_city(city_id)}
 local brow=GameInfo.Buildings["{wonder_name}"]
 if brow==nil then {_bail(f"ERR:WONDER_NOT_FOUND|{wonder_name}")} end
-if not brow.IsWonder then {_bail(f"ERR:NOT_A_WONDER|{wonder_name} is not a wonder")} end
-if not pCity:GetBuildQueue():CanProduce(brow.Hash,true) then {_bail(f"ERR:CANNOT_PRODUCE|{wonder_name} cannot be produced in this city")} end
+if pCity:GetOwner()~=me then {_bail("ERR:CITY_NOT_OWNED")} end
+if brow.IsWonder~=true and brow.IsWonder~=1 then {_bail(f"ERR:NOT_A_WONDER|{wonder_name} is not a wonder")} end
+local queue=pCity:GetBuildQueue()
+if queue:CanProduce(brow.Hash,true)~=true then {_bail(f"ERR:CANNOT_PRODUCE|{wonder_name} cannot be produced in this city")} end
+local known,placed=pcall(function() return queue:HasBeenPlaced(brow.Hash) end)
+if not known or type(placed)~="boolean" then {_bail("ERR:TARGETS_UNKNOWN|Wonder placement status unavailable")} end
+if placed then
+ if queue:CanProduce(brow.Hash,false,true)~=true then {_bail("ERR:CANNOT_START|Cannot resume this wonder now")} end
+ print("WRESUME");print("{SENTINEL}");return
+end
 {_placement_targets(f'CityManager.GetOperationTargets(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_BUILDING_TYPE]=brow.Hash}})', 'CityOperationResults.PLOTS')}
 for _,pIdx in ipairs(indices) do
     local plot=Map.GetPlotByIndex(pIdx); if not plot then {_bail("ERR:TARGETS_UNKNOWN|A native placement plot could not be read")} end
@@ -591,7 +603,9 @@ def parse_district_advisor_response(lines: list[str]) -> list[DistrictPlacement]
     return results
 
 
-def parse_wonder_advisor_response(lines: list[str]) -> list[WonderPlacement]:
+def parse_wonder_advisor_response(lines: list[str]) -> list[WonderPlacement] | WonderResume:
+    if [line for line in lines if line != SENTINEL] == ["WRESUME"]:
+        return WonderResume()
     return [WonderPlacement(x, y, p[2], p[3], p[4] == "true", p[5] == "true", p[6], p[7], int(p[8]))
             for (x, y), p in _placement_rows(lines, "WPLOT", 9)]
 

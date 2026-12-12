@@ -375,7 +375,15 @@ def build_produce_item(city_id: int, item_type: str, item_name: str, target_x: i
     table_name, param_key = _ITEM_TABLE_MAP[itype], _ITEM_PARAM_MAP[itype]
     if itype == "DISTRICT" and (target_x is None or target_y is None):
         return end_lua(f'print("ERR:MISSING_COORDS|{item_name} is a district and requires target_x/target_y for placement. Use get_district_advisor(city_id, \'{item_name}\') to find the best tile.")')
-    xy_params = f"tParams[CityOperationTypes.PARAM_X]={target_x}; tParams[CityOperationTypes.PARAM_Y]={target_y}" if target_x is not None and target_y is not None else ""
+    positioned = target_x is not None and target_y is not None
+    xy_params = ""
+    if positioned:
+        xy_params = f"""
+local xKey,yKey=CityOperationTypes.PARAM_X,CityOperationTypes.PARAM_Y
+if xKey==nil or yKey==nil or xKey==yKey or tParams[xKey]~=nil or tParams[yKey]~=nil then
+ {_bail("ERR:PREFLIGHT_UNAVAILABLE|Invalid production coordinate parameters")}
+end
+tParams[xKey]={target_x}; tParams[yKey]={target_y}"""
     field = _ORDER_FIELDS[itype][1]
     site = ""
     if itype == "BUILDING" and target_x is not None and target_y is not None:
@@ -395,8 +403,18 @@ if not safe or not valid then {_bail("ERR:PREFLIGHT_UNAVAILABLE|City or game sta
 __civmcpProduction=placement
 placement.returned=CityManager.RequestOperation(pCity, CityOperationTypes.BUILD, tParams)~=false
 if not placement.returned then {_bail("ERR:OUTCOME_UNKNOWN|Native production returned false after entry")} end"""
-    wonder_chk = ("" if itype != "BUILDING" or (target_x is not None and target_y is not None) else
-                  f'if item.IsWonder then {_bail(f"ERR:MISSING_COORDS|{item_name} is a wonder and requires target_x/target_y for placement. Use get_wonder_advisor(city_id, \'{item_name}\') to find valid tiles.")} end')
+    wonder_chk = ""
+    if itype == "BUILDING":
+        # Native BuildBuilding omits coordinates for a wonder already placed.
+        # CanStartOperation alone also accepts unrelated coordinates in this state.
+        wonder_chk = f"""
+local positioned={str(positioned).lower()}
+if item.IsWonder==true or item.IsWonder==1 then
+ local known,placed=pcall(function() return bq:HasBeenPlaced(item.Hash) end)
+ if not known or type(placed)~="boolean" then {_bail("ERR:PREFLIGHT_UNAVAILABLE|Wonder placement status unavailable")} end
+ if placed and positioned then {_bail("ERR:ALREADY_PLACED|Resume this wonder without coordinates")} end
+ if not placed and not positioned then {_bail(f"ERR:MISSING_COORDS|Use get_wonder_advisor to select a new site for {item_name}")} end
+elseif positioned then {_bail("ERR:INVALID_TARGET|Only a new wonder needs building coordinates")} end"""
     target_tag = f"target:{target_x},{target_y}|" if target_x is not None and target_y is not None else ""
     return end_lua(f"""{_lua_get_city(city_id)}
 if pCity:GetOwner()~=me then {_bail("ERR:CITY_NOT_OWNED")} end
@@ -493,7 +511,9 @@ local function pending(reason) print("BUILDING_PLACEMENT_UNCONFIRMED|"..reason);
 if pCity:GetOwner()~=me then return pending("owner") end
 local request=__civmcpProduction; if not request or request.token~={json.dumps(token)} or request.returned~=true then return pending("request") end
 {_production_head("BUILDING", item_name)}
-if not productionHead() then return pending("queue") end
+local head=productionHead()
+if not head then return pending("queue") end
+if head.Location and (head.Location.x~={x} or head.Location.y~={y}) then return pending("queue_plot") end
 if item.IsWonder==true or item.IsWonder==1 then
  local plot=Map.GetPlot({x},{y}); if not plot or plot:GetX()~={x} or plot:GetY()~={y} or plot:GetOwner()~=me then return pending("plot") end
  local typeKnown,placed=pcall(function() return GameInfo.Buildings[plot:GetWonderType()] end)

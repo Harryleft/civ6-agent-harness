@@ -22,6 +22,7 @@ CityOperationTypes.PARAM_BUILDING_TYPE="building"
 CityOperationTypes.PARAM_X="x"; CityOperationTypes.PARAM_Y="y"
 local queue=city:GetBuildQueue()
 CityProductionDirectives.CONSTRUCT=1
+queue.HasBeenPlaced=function(_,hash)assert(hash==19);return already==true end
 queue.GetAt=function()return {Directive=1,BuildingType=4} end
 queue.GetCurrentProductionTypeHash=function() return 19 end
 city.GetBuildQueue=function() return queue end
@@ -133,3 +134,47 @@ def test_wonder_plot_and_hash_cannot_override_a_different_head(change, fast_acti
     result = produce(make_ctx(game=state), 11)
     assert result.outcome["status"] == "unknown" and state.pending_action_summary
     assert conn.lua.eval("#submissions==1")
+
+
+def test_resume_preplaced_wonder_uses_native_order_without_a_second_plot(fast_action_confirmation):
+    conn = WonderConn(old_site=11, fault="after")
+    conn.lua.execute("""
+already=true
+CityManager.RequestOperation=function(_,_,p)
+ assert(p.x==nil and p.y==nil and p.building==19)
+ table.insert(submissions,p.building)
+end
+""")
+    state = GameState(conn)
+    ctx = make_ctx(game=state)
+    def resume():
+        return asyncio.run(server.set_city_production(ctx, 65537, "BUILDING", "BUILDING_PYRAMIDS"))
+
+    assert resume().outcome["status"] == "unknown"
+    assert resume().outcome["status"] == "confirmed"
+    assert not state.pending_action_summary
+    assert conn.lua.eval("#submissions==1")
+
+
+@pytest.mark.parametrize("change", [
+    "already=true",
+    "city:GetBuildQueue().HasBeenPlaced=function()return 1 end",
+    "GameInfo.Buildings[4].IsWonder=false",
+    "CityOperationTypes.PARAM_X=CityOperationTypes.PARAM_BUILDING_TYPE",
+    "CityOperationTypes.PARAM_Y=CityOperationTypes.PARAM_X",
+])
+def test_invalid_or_redundant_position_never_reaches_native_build(change, fast_action_confirmation):
+    conn = WonderConn(old_site=10, fault=None)
+    conn.lua.execute(change)
+    state = GameState(conn)
+    result = produce(make_ctx(game=state), 11)
+    assert result.outcome["status"] != "confirmed" and not state.pending_action_summary
+    assert conn.lua.eval("#submissions==0")
+
+
+def test_wonder_queue_on_another_plot_cannot_confirm_placement(fast_action_confirmation):
+    conn = WonderConn(old_site=10, fault=None)
+    conn.lua.execute("city:GetBuildQueue().GetAt=function()return {Directive=1,BuildingType=4,Location={x=10,y=15}} end")
+    state = GameState(conn)
+    assert produce(make_ctx(game=state), 11).outcome["status"] == "unknown"
+    assert conn.lua.eval("#submissions==1") and state.pending_action_summary

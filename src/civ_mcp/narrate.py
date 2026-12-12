@@ -860,7 +860,9 @@ def narrate_district_advisor(placements: list[lq.DistrictPlacement], district_ty
     )
 
 
-def narrate_wonder_advisor(placements: list[lq.WonderPlacement], wonder_name: str) -> str:
+def narrate_wonder_advisor(placements: list[lq.WonderPlacement] | lq.WonderResume, wonder_name: str) -> str:
+    if isinstance(placements, lq.WonderResume):
+        return f"Resume {wonder_name} at its existing site without coordinates."
     def row(ip):
         i, p = ip
         tags = fields(fragment("river", p.has_river), fragment("coastal", p.is_coastal), sep=", ")
