@@ -666,3 +666,54 @@ def test_trade_unknown_partner_preserves_working_deal(change, quick_trade):
     result = asyncio.run(state.propose_trade(1, [{"type": "GOLD", "amount": 20}], []))
     assert conn.lua.eval("requests")==0 and conn.lua.eval("#working_outgoing")==1
     assert "TARGET" in result
+
+
+def test_open_borders_preview_identifies_both_directions_from_native_enum(quick_trade):
+    conn = OpenBordersTradeConn()
+    terms = [{"type": "AGREEMENT", "subtype": "OPEN_BORDERS"}]
+    result = asyncio.run(GameState(conn).test_trade(1, terms, terms))
+    assert "TERMS_MATCH" in result
+    assert "We give: Open Borders (duration=25 turns)" in result
+    assert "They give: Open Borders (duration=25 turns)" in result
+
+
+def test_preview_uses_returned_resource_not_the_offer(quick_trade):
+    class ChangedResource(ResourceConn):
+        def response_event(self, action):
+            return super().response_event(action) + "\nworking_incoming[1].value=40"
+
+    conn = ChangedResource()
+    conn.setup('GameInfo.Resources[40]={Index=40,ResourceType="RESOURCE_JADE"}')
+    result = asyncio.run(GameState(conn).test_trade(1, [{"type": "RESOURCE", "name": "RESOURCE_NITER"}], []))
+    assert "counter-offer" in result and "We give: Jade" in result and "Niter" not in result
+
+
+def test_preview_reads_displayed_amount_from_the_fingerprinted_items(quick_trade):
+    class Unstable(TradeConn):
+        def response_event(self, action):
+            return super().response_event(action) + """
+local item=working_incoming[1]
+reads=0
+item.GetAmount=function(self)
+ reads=reads+1
+ if reads==1 then return self.amount end
+ return 999
+end"""
+
+    state = GameState(Unstable())
+    result = asyncio.run(state.test_trade(1, [{"type": "GOLD", "amount": 10}], []))
+    assert "999 gold" not in result
+    assert "TERMS_MATCH" not in result or "We give: 10 gold" in result
+
+
+def test_unrelated_player_in_counter_is_not_the_counterparty(quick_trade):
+    class Unrelated(TradeConn):
+        def response_event(self, action):
+            return super().response_event(action) + "\nworking_incoming[1].owner=3"
+
+    conn = Unrelated()
+    state = GameState(conn)
+    for _ in range(2):
+        result = asyncio.run(state.test_trade(1, [{"type": "GOLD", "amount": 10}], []))
+        assert "OUTCOME_UNKNOWN" in result and "They give:" not in result
+    assert state.diplomacy_pending and conn.lua.eval("#sent_actions") == 1

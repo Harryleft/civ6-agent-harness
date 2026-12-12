@@ -140,13 +140,15 @@ def build_trade_session(nonce: str, token: str) -> str:
     return _trade(nonce, token) + 'local sid=DiplomacyManager.FindOpenSessionID(me,target); if sid==nil or sid<0 then print(trade.closed and "TRADE_SESSION|CLOSED" or "TRADE_SESSION|WAITING"); return end\nlocal info=DiplomacyManager.GetSessionInfo(sid); if not info or info.FromPlayer~=me or info.ToPlayer~=target or (trade.sid and trade.sid~=sid) then print("TRADE_SESSION|UNKNOWN"); return end\ntrade.sid=sid; print("TRADE_SESSION|BOUND|"..sid)\n'
 
 def _fingerprint() -> str:
-    return '''local function fingerprint(deal,goldAmounts)
+    return '''local function fingerprint(deal,goldAmounts,describe)
  local count=deal and deal:GetItemCount(); if type(count)~="number" then return nil end; local rows={}
  for item in deal:Items() do
   local v={item:GetFromPlayerID(),item:GetType(),item:GetValueType(),item:GetSubType(),item:GetAmount(),item:GetDuration()}
   if goldAmounts and v[2]==DealItemTypes.GOLD then if type(v[6])~="number" then return nil end; local amts=goldAmounts[v[1]]; if amts and amts[v[6]>0]~=nil then v[5]=amts[v[6]>0] end end
+  local war=DealAgreementTypes and v[2]==DealItemTypes.AGREEMENTS and v[4]~=nil and (v[4]==DealAgreementTypes.JOINT_WAR or v[4]==DealAgreementTypes.THIRD_PARTY_WAR)
+  if describe and not describe(v) then return nil end
   for i=1,6 do v[i]=v[i]==nil and "?" or tostring(v[i]) end; local entry=table.concat(v,",")
-  if DealAgreementTypes and item:GetType()==DealItemTypes.AGREEMENTS and (item:GetSubType()==DealAgreementTypes.JOINT_WAR or item:GetSubType()==DealAgreementTypes.THIRD_PARTY_WAR) then
+  if war then
    local ok,wt=pcall(function() return item:GetParameterValue("WarType") end); if not ok or (wt~=nil and type(wt)~="number") then return nil end; entry=entry..",WarType="..tostring(wt)
   end; rows[#rows+1]=entry
  end
@@ -304,14 +306,27 @@ if (trade.incoming and (record.from~=target or record.to~=me)) or observer.recor
 if DealManager.HasPendingDeal(me,target)~=false then print("TRADE_RESPONSE|WAITING"); return end
 local action="UNKNOWN"; for k,v in pairs(DealProposalAction) do if v==record.variant.DealAction then action=k end end
 local subtype,deal=DiplomacyManager.GetKeyName(record.variant.StatementSubType),DealManager.GetWorkingDeal(DealDirection.INCOMING,me,target)
-local sig=fingerprint(deal); if sig==nil then print("TRADE_RESPONSE|UNKNOWN"); return end
+-- The deal is mutable. Display precisely the terms used to compute the signature.
+local items={}
+local function describe(v)
+ local owner,t,value,sub,amount,duration=v[1],v[2],v[3],v[4],v[5],v[6]
+ if owner~=me and owner~=target then return false end
+ local kind="UNKNOWN"
+ if t==DealItemTypes.GOLD then kind="GOLD" elseif t==DealItemTypes.RESOURCES then kind="RESOURCE" elseif t==DealItemTypes.AGREEMENTS then kind="AGREEMENT" elseif t==DealItemTypes.FAVOR then kind="FAVOR" elseif t==DealItemTypes.CITIES then kind="CITY" elseif t==DealItemTypes.GREATWORK then kind="GREAT_WORK" end
+ if kind=="AGREEMENT" and DealAgreementTypes and sub~=nil and sub==DealAgreementTypes.OPEN_BORDERS then
+  sub="OPEN_BORDERS"
+ elseif kind=="RESOURCE" and type(value)=="number" then
+  local resource=GameInfo and GameInfo.Resources and GameInfo.Resources[value]
+  if resource and resource.Index==value and type(resource.ResourceType)=="string"
+   and resource.ResourceType:match("^RESOURCE_[A-Z0-9_]+$") then value=resource.ResourceType end
+ end
+ items[#items+1]="ITEM|"..(owner==me and "US" or "THEM").."|"..kind.."|"..(amount or 0).."|"..(duration or 0).."|"..tostring(value or "UNKNOWN").."|"..tostring(sub or "UNKNOWN")
+ return true
+end
+local sig=fingerprint(deal,nil,describe); if sig==nil then print("TRADE_RESPONSE|UNKNOWN"); return end
 print("TRADE_RESPONSE|KNOWN|"..action.."|"..tostring(subtype).."|"..record.seq); print("TRADE_COUNTER|"..sig)
 print("CIV|"..target.."|"..Locale.Lookup(PlayerConfigurations[target]:GetCivilizationShortDescription()):gsub("|","/")); print("AI_COUNTER")
-for item in deal:Items() do
- local t,kind=item:GetType(),"UNKNOWN"
- if t==DealItemTypes.GOLD then kind="GOLD" elseif t==DealItemTypes.RESOURCES then kind="RESOURCE" elseif t==DealItemTypes.AGREEMENTS then kind="AGREEMENT" elseif t==DealItemTypes.FAVOR then kind="FAVOR" elseif t==DealItemTypes.CITIES then kind="CITY" elseif t==DealItemTypes.GREATWORK then kind="GREAT_WORK" end
- print("ITEM|"..(item:GetFromPlayerID()==me and "US" or "THEM").."|"..kind.."|"..(item:GetAmount() or 0).."|"..(item:GetDuration() or 0).."|"..tostring(item:GetValueType() or "UNKNOWN").."|"..tostring(item:GetSubType() or "UNKNOWN"))
-end
+for _,line in ipairs(items) do print(line) end
 '''
 
 
