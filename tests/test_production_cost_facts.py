@@ -98,3 +98,47 @@ city.GetBuildings=function() return b end
 """.replace("BAD",bad))
         with pytest.raises(ValueError):
             asyncio.run(GameState(conn).list_city_production(65537, "BUILDING", "BUILDING_MONUMENT"))
+
+
+@pytest.mark.parametrize("unique,allowed", [(True, True), (True, False), (False, False)])
+def test_district_repair_is_scoped_to_its_tile_without_inventing_a_second_site(unique, allowed):
+    conn = QuoteConn()
+    conn.lua.globals().unique = unique
+    conn.lua.globals().allowedRepair = allowed
+    conn.lua.execute("""
+local d={Index=9, Hash=9001, DistrictType=unique and 'DISTRICT_HARBOR' or 'DISTRICT_NEIGHBORHOOD',
+         OnePerCity=unique, Cost=54}
+GameInfo.Districts=rows({d});GameInfo.Districts[9]=d
+CityOperationTypes.PARAM_DISTRICT_TYPE='district';CityOperationTypes.PARAM_X='x';CityOperationTypes.PARAM_Y='y'
+city.GetDistricts=function() return {Members=function() return ipairs({{
+ IsPillaged=function() return true end, GetType=function() return 9 end,
+ GetX=function() return 38 end, GetY=function() return 6 end}}) end} end
+CityManager.CanStartOperation=function(_,_,params)
+ if not params.district then return true end
+ assert(params.district==9001 and params.x==38 and params.y==6)
+ return allowedRepair
+end
+""")
+    items = asyncio.run(GameState(conn).list_city_production(65537))
+    districts = [o for o in items if o.category == "DISTRICT"]
+    assert len(districts) == (1 if unique else 2)
+    repair, = (o for o in districts if o.is_repair)
+    assert (repair.repair_x, repair.repair_y, repair.can_produce) == (38, 6, allowed)
+    assert (repair.turns is not None) == allowed
+    if not unique:
+        new, = (o for o in districts if not o.is_repair)
+        assert new.can_produce and new.turns == 3
+
+
+@pytest.mark.parametrize("row", [
+    "DISTRICT|DISTRICT_HARBOR|1|1|-1|REPAIR|-1,6",
+    "PROJECT|PROJECT_TEST|10|1|-1|REPAIR",
+    "UNIT|UNIT_TEST|20|1|-1|extra",
+])
+def test_production_suffix_cannot_relabel_normal_orders(row):
+    kind, name = row.split("|")[:2]
+    rows = [row, f"PRODUCTION_FACTS|{kind}|{name}|40|0", f"PRODUCIBLE|{kind}|{name}|true"]
+    if kind == "UNIT":
+        rows += [f"PURCHASE|{kind}|{name}|YIELD_{c}|nil|nil|false|false|" for c in ("GOLD", "FAITH")]
+    with pytest.raises(ValueError):
+        lua.parse_city_production_response(rows + ["PRODUCTION_COUNT|7|1"], expected_city=7)

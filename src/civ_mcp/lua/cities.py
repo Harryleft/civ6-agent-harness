@@ -323,12 +323,29 @@ if filterName then
 else for u in GameInfo.Units() do candidate("UNIT",u) end; for b in GameInfo.Buildings() do candidate("BUILDING",b) end end
 if productionReadUnknown then print("ERR:PRODUCTION_OPTIONS_INCOMPLETE"); print("{SENTINEL}"); return end
 if not filterName then
- local function listOrders(label,kind,items)
-  print(label)
+ local function repairFlag(value)
+  if type(value)~="boolean" then productionReadUnknown=true; return false end
+  return value
+ end
+ -- CanProduce by hash includes repairs. A unique damaged site cannot
+ -- simultaneously be a new build; repeatable districts can have both.
+ local uniqueRepair={{}}
+ print("DISTRICTS:")
+ for _,d in pCity:GetDistricts():Members() do if repairFlag(d:IsPillaged()) then local di=GameInfo.Districts[d:GetType()]
+  if not di then productionReadUnknown=true
+  elseif di.DistrictType~="DISTRICT_CITY_CENTER" then
+   if di.OnePerCity==true then uniqueRepair[di.Hash]=true end
+   local x,y=d:GetX(),d:GetY()
+   local allowed=repairFlag(CityManager.CanStartOperation(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_DISTRICT_TYPE]=di.Hash,[CityOperationTypes.PARAM_X]=x,[CityOperationTypes.PARAM_Y]=y}},true))
+   printProduction('DISTRICT',di,allowed,-1,true,x,y)
+   print("PRODUCIBLE|DISTRICT|"..di.DistrictType.."|"..tostring(allowed))
+  end
+ end end
+ local function listOrders(kind,items)
   for item in items() do
    local visible=bq:CanProduce(item.Hash,true)
    if type(visible)~="boolean" then error("Native production visibility unavailable") end
-   if visible then
+   if visible and not (kind=="DISTRICT" and uniqueRepair[item.Hash]) then
     local ok,allowed=pcall(function() return bq:CanProduce(item.Hash,false,true) end)
     if not ok or type(allowed)~="boolean" then allowed=nil end
     printProduction(kind,item,allowed,-1)
@@ -336,19 +353,10 @@ if not filterName then
    end
   end
  end
- listOrders("DISTRICTS:","DISTRICT",GameInfo.Districts)
- listOrders("PROJECTS:","PROJECT",GameInfo.Projects)
+ listOrders("DISTRICT",GameInfo.Districts)
+ print("PROJECTS:")
+ listOrders("PROJECT",GameInfo.Projects)
  print("REPAIRS:"); local pB=pCity:GetBuildings()
- local function repairFlag(value)
-  if type(value)~="boolean" then productionReadUnknown=true; return false end
-  return value
- end
- for _,d in pCity:GetDistricts():Members() do if repairFlag(d:IsPillaged()) then local di=GameInfo.Districts[d:GetType()]
-  if not di then productionReadUnknown=true
-  elseif di.DistrictType~="DISTRICT_CITY_CENTER" and repairFlag(CityManager.CanStartOperation(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_DISTRICT_TYPE]=di.Hash,[CityOperationTypes.PARAM_X]=d:GetX(),[CityOperationTypes.PARAM_Y]=d:GetY()}},true)) then
-   printProduction('DISTRICT',di,true,-1,true,d:GetX(),d:GetY())
-  end
- end end
  for b in GameInfo.Buildings() do if repairFlag(pB:HasBuilding(b.Index)) and repairFlag(pB:IsPillaged(b.Index)) and repairFlag(CityManager.CanStartOperation(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_BUILDING_TYPE]=b.Hash}},true)) then
   printProduction('BUILDING',b,true,-1,true)
  end end
@@ -714,13 +722,16 @@ def _check_production_rows(lines):
             raise ValueError("Duplicate production option")
         seen.add(identity)
         count += 1
+        valid_repair = fields[5:6] == ["REPAIR"] and (
+            (kind == "BUILDING" and len(fields) == 6)
+            or (kind == "DISTRICT" and len(fields) == 7 and re.fullmatch(r"[0-9]+,[0-9]+", fields[6])))
+        if len(fields) != 5 and not valid_repair:
+            raise ValueError("Invalid production suffix")
         if not repairs:
             if kind in ("UNIT", "BUILDING"):
                 pending.extend(["PURCHASE|" + key + "|YIELD_FAITH", "PURCHASE|" + key + "|YIELD_GOLD"])
             pending.append("PRODUCIBLE|" + key)
-        elif (fields[4:6] != ["-1", "REPAIR"] or not (
-                (kind == "BUILDING" and len(fields) == 6)
-                or (kind == "DISTRICT" and len(fields) == 7 and re.fullmatch(r"[0-9]+,[0-9]+", fields[6])))):
+        elif fields[4] != "-1" or not valid_repair:
             raise ValueError("Invalid production repair")
         pending.append("PRODUCTION_FACTS|" + key)
     if pending:
@@ -794,10 +805,7 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
                 turns=int(parts[3]) if len(parts) > 3 and re.fullmatch(r"\d+", parts[3]) else None,
                 gold_cost=gold, is_repair=is_repair, repair_x=rx, repair_y=ry)
             options.append(opt)
-            if is_repair:
-                indexed.setdefault((opt.category, opt.item_name), opt)
-            else:
-                indexed[(opt.category, opt.item_name)] = opt
+            indexed[(opt.category, opt.item_name)] = opt
     return options
 
 
