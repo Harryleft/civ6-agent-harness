@@ -237,3 +237,13 @@ end
     assert destinations[0].origin_yields == ""
     assert destinations[0].dest_yields is None
     assert "destination yields unknown" in narrate_trade_destinations(destinations)
+
+
+def test_missing_foreign_civilization_name_never_labels_international_route_domestic():
+    from civ_api import narrate_trade_destinations
+    conn = TradeConn()
+    conn.lua.execute("PlayerConfigurations={}")
+    destinations = conn.query()
+    assert not destinations[0].is_domestic
+    assert destinations[0].owner_name == "Player 1"
+    assert "Known (Player 1)" in narrate_trade_destinations(destinations)

@@ -23,7 +23,11 @@ local function routeFacts(player, city)
     local domestic = player == me
     local owner, cityState, quest, tradingPost = "Domestic", false, false, false
     if not domestic then
-        pcall(function() owner = Locale.Lookup(PlayerConfigurations[player]:GetCivilizationShortDescription()) end)
+        owner = "Player " .. player
+        local ok, name = pcall(function()
+            return Locale.Lookup(PlayerConfigurations[player]:GetCivilizationShortDescription())
+        end)
+        if ok and type(name) == "string" and name ~= "" then owner = name end
     end
     pcall(function() cityState = Players[player]:GetInfluence():CanReceiveInfluence() end)
     if cityState and tradeQuestIndex >= 0 then
