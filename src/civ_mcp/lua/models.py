@@ -55,6 +55,7 @@ UnitInfo = _dto('UnitInfo', (
     "needs_promotion: bool | None = None; can_upgrade: bool = False; upgrade_target: str = ''; upgrade_cost: int = 0; "
     "valid_improvements: list[str] = []; religion: str = ''; ready_to_move: bool | None = None; action_charges: int | None = None"
 ))
+CapturedSpy = _dto('CapturedSpy', 'owner: int; holder: int; name: str; name_index: int; rank: int; local_player_id: int')
 SpyInfo = _dto('SpyInfo', (
     'unit_id: int | None; unit_index: int | None; name: str; x: int; y: int; rank: int; xp: int | None; moves: int | None; '
     "city_name: str; city_owner: int; available_ops: list[str]; current_mission: str = 'none'; is_escaping: bool = False; "
@@ -219,7 +220,8 @@ DealOptions = _dto('DealOptions', (
     'their_gpt: float = 0; their_favor: int = 0; our_luxuries: list[str] = []; our_strategics: list[str] = []; '
     'their_luxuries: list[str] = []; their_strategics: list[str] = []; our_cities: list[TradeableCity] = []; '
     'their_cities: list[TradeableCity] = []; has_open_borders: bool | None = None; alliance_eligible: bool = False; '
-    'current_alliance: str | None = None; our_resource_offers_known: bool = False; their_resource_offers_known: bool = False'
+    'current_alliance: str | None = None; our_resource_offers_known: bool = False; their_resource_offers_known: bool = False; '
+    'our_captive_offers: list[str] | None = None; their_captive_offers: list[str] | None = None'
 ))
 TestTradeItem = _dto('TestTradeItem', 'side: str; item_type: str; amount: int; duration: int; value_id: str; subtype_id: str')
 TestTradeResult = _dto('TestTradeResult', (

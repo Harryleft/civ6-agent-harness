@@ -201,3 +201,21 @@ def test_nonordinal_allied_state_is_consistent_across_diplomacy_and_trade(index,
     options = asyncio.run(state.get_deal_options(2))
     assert civ.diplomatic_state == "ALLIED"
     assert civ.alliance_type == options.current_alliance == kind
+
+
+def test_captive_trade_options_require_valid_directional_offer_even_when_max_amount_zero():
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute("""
+DealDirection={OUTGOING=1};DealItemTypes.CAPTIVE=-1666338544
+DealManager.GetWorkingDeal=function() return {} end
+DealManager.GetPossibleDealItems=function(src,dest,kind,deal)
+ if kind~=DealItemTypes.CAPTIVE then return {} end
+ return {{IsValid=src==0,Type=kind,ForType=20,ForTypeName=src==0 and "Andrei" or "Hidden",MaxAmount=0}}
+end
+""")
+    ctx = make_ctx(game=GameState(conn))
+    text = asyncio.run(server.get_trade_options(ctx, 2))
+    assert 'We can return: Andrei (name index 20)' in text and 'Hidden' not in text
+    conn.lua.execute("DealManager.GetPossibleDealItems=function() return nil end")
+    assert 'captive eligibility unknown' in asyncio.run(server.get_trade_options(ctx, 2))

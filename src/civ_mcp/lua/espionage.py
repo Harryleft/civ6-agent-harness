@@ -5,7 +5,7 @@ import json
 from civ_mcp.lua._helpers import SENTINEL, _int
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import LUA_NOTIFICATION_IDS
-from civ_mcp.lua.models import SpyInfo
+from civ_mcp.lua.models import CapturedSpy, SpyInfo
 from civ_mcp.lua.spy_roster import SPY_ROSTER
 from civ_mcp.operations import SPY_ESCAPE_DISTRICTS
 
@@ -86,7 +86,31 @@ end
 '''.replace("__ESCAPE_DISTRICTS__", routes)
 
 
-def build_get_spies_query() -> str:
+_CAPTIVES = """
+if Game.GetPlayers then
+ local count=0
+ local ours=Players[me]:GetDiplomacy()
+ for _,p in ipairs(Game.GetPlayers()) do
+  local holder=p:GetID()
+  if holder==me or (p:IsMajor() and ours:HasMet(holder)) then
+   local dip=p:GetDiplomacy()
+   local n=dip:GetNumSpiesCaptured()
+   assert(n>=0 and n==math.floor(n))
+   for j=0,n-1 do
+    local s=dip:GetNthCapturedSpy(holder,j)
+    if holder==me or s.OwningPlayer==me then
+     emit("CAPTIVE",s.OwningPlayer,holder,Locale.Lookup(s.Name),s.NameIndex,s.Level)
+     count=count+1
+    end
+   end
+  end
+ end
+ emit("CAPTIVE_COUNT",count)
+end
+"""
+
+
+def build_get_spies_query(*, include_captives: bool = False) -> str:
     op_entries = ", ".join(
         f"{name}={json.dumps(key)}" for name, key in SPY_OPERATIONS.items()
     )
@@ -211,7 +235,7 @@ else
   end
  end
 end
-print("SPY_JSON|"..encode({{schema_version=1,rows=rows}}))
+{_CAPTIVES if include_captives else ""}print("SPY_JSON|"..encode({{schema_version=1,rows=rows}}))
 print("{sentinel}")
 """
 
@@ -249,11 +273,25 @@ def _validate_spies(records):
             raise ValueError("Conflicting spy operations")
 
 
-def parse_spies_response(lines: list[str]) -> list[SpyInfo]:
+def parse_spies_response(lines: list[str]) -> list[SpyInfo | CapturedSpy]:
     spies = []
     records = decode_rows([line for line in lines if line not in _SPY_UNKNOWN_MARKERS], "SPY_JSON")
     owners = [r[1] for r in records if len(r) == 2 and r[0] == "SPY_OWNER"]
     owner = owners[0] if len(owners) == 1 and type(owners[0]) is int and 0 <= owners[0] < 64 else None
+    captives = [r for r in records if r[0] == "CAPTIVE"]
+    counts = [r for r in records if r[0] == "CAPTIVE_COUNT"]
+    if counts or captives:
+        if owner is None or counts != [["CAPTIVE_COUNT", len(captives)]] or type(counts[0][1]) is not int:
+            raise ValueError("Incomplete captive spy roster")
+        seen = set()
+        for row in captives:
+            if (len(row) != 6 or any(type(row[i]) is not int or row[i] < 0 for i in (1, 2, 4, 5))
+                    or max(row[1:3]) >= 64 or owner not in row[1:3] or row[1] == row[2]
+                    or not isinstance(row[3], str) or not row[3].strip() or (row[1], row[4]) in seen):
+                raise ValueError("Invalid captive spy")
+            seen.add((row[1], row[4]))
+            spies.append(CapturedSpy(*row[1:], owner))
+        records = [r for r in records if r[0] not in ("CAPTIVE", "CAPTIVE_COUNT")]
     if any(r[0] == "SPY_OWNER" for r in records):
         if owner is None or sum(r[0] == "SPY_OWNER" for r in records) != 1:
             raise ValueError("Invalid or duplicate spy owner")

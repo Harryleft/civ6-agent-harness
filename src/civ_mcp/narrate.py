@@ -112,8 +112,10 @@ def narrate_overview(ov: lq.GameOverview) -> str:
     )
 
 
-def narrate_spies(spies: list[lq.SpyInfo]) -> str:
-    if not spies:
+def narrate_spies(roster: list[lq.SpyInfo | lq.CapturedSpy]) -> str:
+    spies = [s for s in roster if not isinstance(s, lq.CapturedSpy)]
+    captives = [s for s in roster if isinstance(s, lq.CapturedSpy)]
+    if not roster:
         return "No spies available yet."
 
     def spy_row(s: lq.SpyInfo) -> str:
@@ -145,7 +147,12 @@ def narrate_spies(spies: list[lq.SpyInfo]) -> str:
         actions.append("  Mission: spy_action(unit_id, action=MISSION_TYPE, target_x, target_y) — spy must already be in target city")
     if actions:
         actions.insert(0, "\nActions:")
-    return render_lines(f"Spies ({len(spies)}):", section(None, spies, spy_row), actions)
+    def captive_row(s):
+        prefix = "Held by us" if s.holder == s.local_player_id else f"Our spy held by player {s.holder}"
+        return f"  {prefix}: {s.name} (owner {s.owner}, name index {s.name_index}, rank {s.rank})"
+
+    return render_lines(f"Spies ({len(spies)}):", section(None, spies, spy_row), actions,
+                        section("Captured spies:", captives, captive_row))
 
 
 def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None = None, trade_status: lq.TradeRouteStatus | None = None, *, compact: bool = False) -> str:
@@ -607,6 +614,9 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
         f"  Their gold: {number(opts.their_gold)} ({'+' if opts.their_gpt >= 0 else ''}{number(opts.their_gpt)}/turn) | Favor: {opts.their_favor}",
         res_sec("Our", opts.our_luxuries, opts.our_strategics, opts.our_resource_offers_known),
         res_sec("Their", opts.their_luxuries, opts.their_strategics, opts.their_resource_offers_known),
+        "\nCaptured spies (read only):",
+        "  Our captive eligibility unknown" if opts.our_captive_offers is None else "  We can return: " + (", ".join(opts.our_captive_offers) or "none"),
+        "  Their captive eligibility unknown" if opts.their_captive_offers is None else "  They can return: " + (", ".join(opts.their_captive_offers) or "none"),
         city_sec("Our", opts.our_cities), city_sec("Their", opts.their_cities),
         "\nAgreements:", f"  Open borders from {opts.other_civ_name}: {borders}", alliance,
     )

@@ -319,6 +319,27 @@ for _,source in ipairs({me,target}) do
   elseif amount>0 then emit("RES",Locale.Lookup(row.Name),row.ResourceType,row.ResourceClassType or "",ours and amount or 0,ours and 0 or amount) end
  end
  emit("RES_KNOWN",ours and "OURS" or "THEIRS",known)
+ local captives=deal and observed(function()
+  if DealItemTypes.CAPTIVE==nil then return nil end
+  local items=DealManager.GetPossibleDealItems(source,dest,DealItemTypes.CAPTIVE,deal)
+  local n=_denseLen(items)
+  if not n then return nil end
+  local names,seen=A(),{}
+  for i=1,n do
+   local item=items[i]
+   if type(item)~="table" or type(item.IsValid)~="boolean" then return nil end
+   -- A captive is identified by name index, even when MaxAmount is zero.
+   if item.IsValid then
+    local k=item.ForType
+    if item.Type~=DealItemTypes.CAPTIVE or type(k)~="number" or k<0 or k~=math.floor(k) or seen[k]
+     or type(item.ForTypeName)~="string" or item.ForTypeName=="" then return nil end
+    seen[k]=true
+    names[#names+1]=Locale.Lookup(item.ForTypeName).." (name index "..k..")"
+   end
+  end
+  return names
+ end)
+ emit("CAPTIVES",ours and "OURS" or "THEIRS",captives or nil)
 end
 local borders=observed(function() return pDiplo:HasOpenBordersFrom(target) end)
 if type(borders)~="boolean" then borders=nil end; emit("OB",borders)
@@ -332,6 +353,7 @@ print("DEAL_OPTIONS_JSON|"..encode({schema_version=1,rows=rows}))""")
 
 def parse_deal_options_response(lines: list[str]) -> DealOptions:
     opts = DealOptions(other_player_id=0, other_civ_name="")
+    captive_sides = set()
     for parts in decode_rows(lines, "DEAL_OPTIONS_JSON"):
         tag = parts[0]
         if tag == "CIV" and len(parts) >= 3:
@@ -344,6 +366,16 @@ def parse_deal_options_response(lines: list[str]) -> DealOptions:
                 if amt > 0:
                     lbl = f"{name} x{amt}" if amt > 1 else name
                     (lux if "LUXURY" in rc else strat if "STRATEGIC" in rc else []).append(lbl)
+        elif tag == "CAPTIVES":
+            if (len(parts) != 3 or parts[1] not in ("OURS", "THEIRS") or parts[1] in captive_sides
+                    or parts[2] is not None and (not isinstance(parts[2], list)
+                        or not all(isinstance(s, str) and s.strip() for s in parts[2]))):
+                raise ValueError("Invalid captive trade offers")
+            captive_sides.add(parts[1])
+            if parts[1] == "OURS":
+                opts.our_captive_offers = parts[2]
+            else:
+                opts.their_captive_offers = parts[2]
         elif tag == "RES_KNOWN" and len(parts) == 3:
             if parts[1] == "OURS": opts.our_resource_offers_known = parts[2] is True
             elif parts[1] == "THEIRS": opts.their_resource_offers_known = parts[2] is True

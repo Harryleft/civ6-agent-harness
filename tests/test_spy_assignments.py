@@ -434,3 +434,38 @@ end
     assert "SIPHON_FUNDS" in text
     assert "eligibility unknown: GAIN_SOURCES" in text
     assert "Travel: spy_action" not in text
+
+
+def test_captive_spies_in_both_directions_are_separate_from_commandable_units():
+    from civ_api import narrate_spies
+
+    conn = AssignmentConn()
+    conn.lua.execute("""
+units={}
+Locale={Lookup=function(text) return text end}
+EndTurnBlockingTypes={ENDTURN_BLOCKING_SPY_CHOOSE_ESCAPE_ROUTE=7}
+NotificationManager={GetList=function() return {} end}
+local ours=Players[0]:GetDiplomacy()
+ours.HasMet=function(_,id) return id==1 end
+ours.GetNumSpiesCaptured=function() return 1 end
+ours.GetNthCapturedSpy=function(_,holder,index)
+ assert(holder==0 and index==0)
+ return {OwningPlayer=1,Name='Andrei',NameIndex=20,Level=1}
+end
+Players[0].GetDiplomacy=function() return ours end
+Players[0].GetID=function() return 0 end
+local rival={GetID=function() return 1 end,IsMajor=function() return true end,
+ GetDiplomacy=function() return {
+ GetNumSpiesCaptured=function() return 2 end,
+ GetNthCapturedSpy=function(_,id,i)
+  assert(id==1)
+  if i==1 then return {OwningPlayer=2,Name='Unrelated',NameIndex=11,Level=1} end
+  return {OwningPlayer=0,Name='Agent',NameIndex=20,Level=2}
+ end} end}
+Game.GetPlayers=function() return {Players[0],rival} end
+""")
+    spies = asyncio.run(GameState(conn).get_spies())
+    report = narrate_spies(spies)
+    assert 'Held by us: Andrei' in report and 'Our spy held by player 1: Agent' in report
+    assert 'Unrelated' not in report and 'spy_action' not in report and 'id:' not in report
+    assert conn.lua.eval('#submissions') == 0
