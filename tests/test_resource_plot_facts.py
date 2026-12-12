@@ -67,7 +67,11 @@ def test_missing_native_pillage_is_unknown_instead_of_unpillaged():
     assert d['data']['locations'][0]['pillaged'] is None
 
 
-def test_empire_details_preserve_foreign_vs_unclaimed_and_nearest_geometry():
+import pytest
+
+
+@pytest.mark.parametrize("wrapped", [False, True])
+def test_empire_details_preserve_foreign_vs_unclaimed_and_nearest_geometry(wrapped):
     lua,output=engine('''
 local tea={Index=1,ResourceType='RESOURCE_TEA',Name='茶',ResourceClassType='RESOURCECLASS_LUXURY'}
 GameInfo.Resources=setmetatable({[1]=tea},{__call=function()local i=0;return function()i=i+1;if i==1 then return tea end end end})
@@ -84,8 +88,15 @@ Map={GetGridSize=function()return 5,1 end,GetPlotDistance=function(a,b,c,d)retur
  GetResourceType=function()return 1 end,GetImprovementType=function()if x==4 then error('fog read')end;return x==2 and -1 or 1 end,
  IsImprovementPillaged=function()return true end}end}
 ''')
+    if wrapped:
+        lua.execute("""
+local getPlot = Map.GetPlot
+Map.GetPlot=function(x,y)return getPlot(x%5,y)end
+Map.GetPlotDistance=function(a,b,c,d) local dx=math.abs(a-c)%5;return math.min(dx,5-dx)+math.abs(b-d)end
+""")
     lua.execute(lq.build_empire_resources_query())
     stock,owned,nearby,lux=lq.parse_empire_resources_response(output)
+    assert sorted(r.x for r in nearby) == [1, 2, 3, 4]
     assert owned[0].pillaged is True and owned[0].owner_id==0
     foreign=next(r for r in nearby if r.x==1);unclaimed=next(r for r in nearby if r.x==2);fog=next(r for r in nearby if r.x==4)
     assert foreign.owner_id==1 and unclaimed.owner_id==-1 and fog.owner_id is None

@@ -160,7 +160,9 @@ PlayerConfigurations[1].GetCivilizationShortDescription=function()return 'Rome' 
     for reveal, resource in ((False, None), (True, 'RESOURCE_ANTIQUITY_SITE')):
         conn.lua.globals().canSee = reveal
         tiles = asyncio.run(GameState(conn).get_map_area(4, 5, radius=1))
-        assert next(t for t in tiles if t.y == 5).resource == resource
+        tile = next(t for t in tiles if t.y == 5)
+        assert tile.resource == resource
+        assert tile.resource_class == ("artifact" if reveal else None)
         rows = asyncio.run(conn.execute_read(lq.build_post_move_visibility_query(4, 5, radius=1)))
         assert next(t for _, y, t in lq.parse_post_move_visibility(rows) if y == 5)['resource'] == resource
 

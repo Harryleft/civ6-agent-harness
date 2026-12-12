@@ -324,8 +324,12 @@ for x=0,mapW-1 do for y=0,mapH-1 do local plot=Map.GetPlot(x,y); if plot and plo
         emit("OWNED",(rE.ResourceType:gsub("RESOURCE_","")),classMap[rE.ResourceClassType] or "unknown",improved,x,y); emitResourceFacts("owned",plot,f); seen[x..","..y]=true
     end
 end end end
-for _,city in ipairs(myCities) do for dy=-5,5 do for dx=-5,5 do local tx,ty=city.x+dx,city.y+dy; local key=tx..","..ty; if not seen[key] then
-    local tPlot=Map.GetPlot(tx,ty); if tPlot and vis:IsRevealed(tPlot:GetIndex()) and tPlot:GetOwner()~=me then
+for _,city in ipairs(myCities) do for dy=-5,5 do for dx=-5,5 do
+    local tPlot=Map.GetPlot(city.x+dx,city.y+dy)
+    if tPlot then
+        local tx,ty=tPlot:GetX(),tPlot:GetY()
+        local key=tx..","..ty
+        if not seen[key] and vis:IsRevealed(tPlot:GetIndex()) and tPlot:GetOwner()~=me then
         local rIdx=knownResourceIndex(me,tPlot); if rIdx==nil then resourceObservationKnown=false end
         if rIdx and rIdx>=0 then
             local rE=GameInfo.Resources[rIdx]; local consumable=rE.ResourceClassType=="RESOURCECLASS_BONUS" or resourceWorkUnit(rE)=="UNIT_ARCHAEOLOGIST"
@@ -414,9 +418,6 @@ def _json_rows(lines: list[str], prefix: str, ignore=()) -> list[list]:
     return decode_rows([line for line in lines if not line.startswith(ignore)], prefix)
 
 
-_RESOURCE_CLASSES = {"RESOURCECLASS_STRATEGIC": "strategic", "RESOURCECLASS_LUXURY": "luxury", "RESOURCECLASS_BONUS": "bonus"}
-
-
 def _float(value) -> float | None:
     try: n = float(value); return n if math.isfinite(n) else None
     except (IndexError, TypeError, ValueError): return None
@@ -432,7 +433,10 @@ def _map_tile(values: list) -> TileInfo:
         except (TypeError, ValueError, OverflowError) as exc:
             raise ValueError("Invalid native map yields") from exc
         if not all(math.isfinite(v) for v in values[12]): raise ValueError("Nonfinite native map yield")
-    values[15] = _RESOURCE_CLASSES.get(values[15])
+    if isinstance(values[15], str) and values[15].startswith("RESOURCECLASS_"):
+        values[15] = values[15].removeprefix("RESOURCECLASS_").lower()
+    else:
+        values[15] = None
     return TileInfo(*values)
 
 
