@@ -95,7 +95,9 @@ CM=.scratch/civ6/AdvancedSeven-20261212-CM/debug.jsonl
 CN=.scratch/civ6/AdvancedSeven-20261212-CN/debug.jsonl
 CT=.scratch/civ6/AdvancedSeven-20261212-CT/debug.jsonl
 CY=.scratch/civ6/AdvancedSeven-20261212-CY/debug.jsonl
-.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 --verify "$CY" --first 147
+snapshot=$(mktemp -d)
+git archive 850da9ac src tests | tar -x -C "$snapshot"
+PYTHONPATH="$snapshot/src" .venv/bin/python "$snapshot/tests/test_domain_batch.py" 65536 131073 196610 --verify "$CY" --first 147
 .venv/bin/python tests/test_domain_invariants.py
 v223=$(mktemp -d)
 git archive 650f82ec src tests | tar -x -C "$v223"
@@ -104,7 +106,9 @@ snap=$(mktemp -d)
 git archive 5bbeefbc src tests | tar -x -C "$snap"
 PYTHONPATH="$snap/src" .venv/bin/python "$snap/tests/test_domain_batch.py" 65536 131073 196610 --verify "$CM" --unpacked --first 23
 PYTHONPATH="$snap/src" .venv/bin/python "$snap/tests/test_domain_batch.py" 65536 131073 196610 --verify "$CM" --first 99
-.venv/bin/python tests/test_production_batch.py "$CN" --batches 451 455 459 463 467 471 475 479 483 487 491
+snapshot=$(mktemp -d)
+git archive 11e7101b src tests | tar -x -C "$snapshot"
+PYTHONPATH="$snapshot/src" .venv/bin/python "$snapshot/tests/test_production_batch.py" "$CN" --batches 451 455 459 463 467 471 475 479 483 487 491
 ```
 
 新局按当时城市编号运行 test_domain_batch.py，去掉 --verify 参数只生成调试命令。--section 可指定 diplomacy、spies、envoys、congress 或 production_城市编号进行分查。test_production_batch.py 省略 --batches 时从先前的结构化查询生成本局候选的只读命令。两个脚本均不主动连接游戏。处理未决请求后，才在当前已授权的调试会话采集。
@@ -190,8 +194,57 @@ PYTHONPATH="$snapshot/src" .venv/bin/python "$snapshot/tests/test_domain_batch.p
 - 第一版复用耗时 36.8 ms，约 69.90 倍。缓存相同输入并限制重查范围后达到上表速度。未测得真实整局或独立问题发现速度提高 100 倍。
 
 ```sh
-.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 --partners 2 --routes --governors --json-call --first 18 --verify .scratch/civ6/AdvancedSeven-20261212-DV/debug.jsonl
+snapshot=$(mktemp -d)
+git archive 08afdd4a src tests | tar -x -C "$snapshot"
+PYTHONPATH="$snapshot/src" .venv/bin/python "$snapshot/tests/test_domain_batch.py" 65536 131073 196610 --partners 2 --routes --governors --json-call --first 18 --verify .scratch/civ6/AdvancedSeven-20261212-DV/debug.jsonl
 .venv/bin/python tests/test_domain_transitions.py
 .venv/bin/python tests/test_domain_interactions.py
 .venv/bin/pytest -q tests/test_domain*.py
+```
+
+## 印度尼西亚 T226–250 的跨领域验证
+
+[新增的 38 个时点](domain-indonesia-flood.json)来自同一世界的实机记录，包含重载分支和同回合不同操作。每个样本保留原始回执行的 SHA-256。先校验完整读数，再投影到有关的生产条目。早期样本的条目集合不同，分开计时，以免把未采集的项目误判为失去生产资格。
+
+1. 每次修改局面后重新查询。只复用世界、回合和内容都已核对的读数做本地重放。
+2. 将一个时点的完整分区换到另一个时点，保留替换方向，跳过原文相同的替换。完整重算版每次重新解析全部分区。快速版缓存相同分区的解析值，仅检查替换影响的共享事实。
+3. 外交关系和交易共同核对交战、联盟、文明身份。交易、议会和城市报价共同核对外交支持及余额。商路和生产按全部商人数检查容量，包含尚未上路的空闲商人。满员不能再买或训练，未满员也可能因其他原因受阻。
+4. 特征组合另外记录所有接触对象、各城邦使者与宗主、间谍任务与驻地、商路两端、总督、议会结果、分城生产投入及维修坐标。未出现过的组合用于安排实机验证。人为混合产生的矛盾只用于检验检测器。
+
+|对照范围|逐项基线|优化后|结论|
+|---|---:|---:|---|
+|DY133–193，T238 实机十项|758.75 ms|524.98 ms|1.45 倍，11 次合查逐项相同|
+|EB33–93，T244 实机十项|711.70 ms|510.62 ms|1.39 倍，11 次合查逐项相同，另注入 1,820 次删行或重复|
+|新增 38 个时点的 12,050 次替换|5714.8 ms|26.3 ms|217.58 倍，7,462 个共享事实冲突，3,479 个含新组合，1,109 个仅含已见组合|
+|早期 26 个时点的 5,898 次替换|2451.5 ms|15.3 ms|160.38 倍|
+|埃及 2,414 次替换|804.7 ms|5.9 ms|136.46 倍|
+
+后三行均在本地交替执行各 3 次，按未取整中位数计算，逐项比较完整输出。计时包含解析，不含读取文件、游戏采集和过回合。没有测得实机过回合或独立问题发现速度提升 100 倍。
+
+复现时，实机指令逐字比对需要生成时的 Git 版本和本机原始日志。提交中的时点样本可以脱离原始日志运行 pytest 及跨时点对照。
+
+```sh
+.venv/bin/python tests/test_domain_interactions.py --late
+.venv/bin/python tests/test_domain_interactions.py
+.venv/bin/python tests/test_domain_splices.py
+.venv/bin/python tests/test_domain_transitions.py
+for pair in f169bb73:DY:133 9d75c7df:EB:33; do
+    revision=${pair%%:*}
+    suffix=${pair#*:}
+    snapshot=$(mktemp -d)
+    git archive "$revision" src tests | tar -x -C "$snapshot"
+    PYTHONPATH="$snapshot/src" .venv/bin/python "$snapshot/tests/test_domain_batch.py" 65536 131073 196610 --partners 2 --routes --governors --json-call --first "${pair##*:}" --verify ".scratch/civ6/AdvancedSeven-20261212-${suffix%:*}/debug.jsonl"
+done
+```
+
+## 马里双模式的队列核对
+
+新增 `--queues` 将每座城市的原生当前队列与城市生产候选放入同一条只读查询。队列未知时保留未知，不能从候选列表反推当前项目。[20 个实机时点](domain-mali-queues.json)覆盖同回合切换、占用导致停工、复工、首次训练间谍、前往布鲁塞尔和世界博览会投票。三位对手均未接触，本组不读取其交易条件。
+
+EC633–693 在 T166 的十项分查共 779.04 ms，11 次合查中位 553.21 ms，实机 1.41 倍。删除或重复记录共 1548 个反例，全部检出。其中 8 个针对 3 座城市的队列主行与城市计数，未将可选城市附加信息纳入这一项。
+
+```sh
+snapshot=$(mktemp -d)
+git archive c7d2093d src tests | tar -x -C "$snapshot"
+PYTHONPATH="$snapshot/src" .venv/bin/python "$snapshot/tests/test_domain_batch.py" 65536 131073 196610 --routes --governors --queues --json-call --first 633 --verify .scratch/civ6/AdvancedSeven-20261212-EC/debug.jsonl
 ```
