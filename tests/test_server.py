@@ -988,3 +988,15 @@ def test_unconfirmed_turn_cannot_publish_final_great_person_prices_or_city_yield
         assert "Provisional" in report and report.outcome["status"] == "unknown"
         assert report.outcome["data"]["next_command"] == "turn status"
     assert game.turn_pending and not game.called("end_turn")
+
+
+def test_turn_pending_trade_options_cannot_mix_an_old_balance_with_new_favor():
+    from civ_api import lua as lq
+    ctx = make_ctx()
+    game = app_of(ctx).game
+    game._pending_end_turn = True
+    game.script["get_deal_options"] = lq.DealOptions(3, "Spain", 1026.2109375, 42.42578125, 5)
+    report = run(server.get_trade_options(ctx, 3))
+    assert "1026.2109375" in report and "Provisional" in report
+    assert report.outcome["status"] == "unknown" and game.turn_pending
+    assert not game.called("end_turn")

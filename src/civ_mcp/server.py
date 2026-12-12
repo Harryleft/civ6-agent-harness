@@ -164,7 +164,7 @@ def _finish_request(app, tool: str, result: str, tracker: SubmissionTracker, bef
 # unit arrivals settle. Keep these reads available while the original turn is pending.
 _TURN_REPORTS = {
     "get_game_overview", "get_cities", "get_units", "get_spies", "get_diplomacy",
-    "get_city_states", "get_city_production", "get_trade_routes",
+    "get_city_states", "get_city_production", "get_trade_routes", "get_trade_options",
     "get_tech_civics", "get_dedications", "get_governors", "get_great_people", "get_gp_advisor",
 }
 
