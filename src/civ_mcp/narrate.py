@@ -743,6 +743,7 @@ def narrate_city_states(status: lq.EnvoyStatus) -> str:
             f"{_w(cs.can_send_envoy is None, ' [envoy eligibility unknown]')}"
             f" [player {cs.player_id}] [capital city id:{cs.capital_city_id if cs.capital_city_id is not None else 'unknown'}]"
         ), when=bool(cs_list)),
+        fragment(f"If the envoy reminder is blocking the turn, city-state keep {status.tokens_available} retains all unspent tokens.", status.tokens_available > 0),
         fragment("\nUse send_envoy(player_id) to send an envoy.", status.tokens_available > 0 and any(cs.can_send_envoy for cs in cs_list)),
     )
 

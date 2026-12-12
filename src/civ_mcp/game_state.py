@@ -62,7 +62,7 @@ _AUDITED_GAME_METHODS = frozenset({
     "queue_wc_votes", "rebase_unit", "recruit_great_person", "reject_great_person", "religious_attack",
     "reload_game_save", "remove_feature", "remove_heresy", "remove_improvement", "repair_improvement",
     "resolve_city_capture", "respond_to_deal", "return_to_main_menu", "sacrifice_builder_charges",
-    "send_diplomatic_action", "send_envoy", "set_city_focus", "set_city_production", "set_civic", "set_policies",
+    "send_diplomatic_action", "send_envoy", "keep_envoys", "set_city_focus", "set_city_production", "set_civic", "set_policies",
     "set_research", "skip_remaining_units", "skip_unit", "sleep_unit", "spread_religion", "spy_escape", "spy_mission",
     "spy_travel", "submit_congress", "teleport_to_city", "test_trade", "upgrade_unit", "vote_world_congress", "wake_unit",
 })
@@ -1058,6 +1058,29 @@ class GameState:
     async def assign_governor(self, governor_type: str, city_id: int, target_owner: int | None = None) -> str: return await self._governor_action("assign_governor", governor_type, city_id=city_id, target_owner=target_owner)
     @_guard_pending_mutation
     async def promote_governor(self, governor_type: str, promotion_type: str) -> str: return await self._governor_action("promote_governor", governor_type, promotion_type=promotion_type)
+
+    @_guard_pending_mutation
+    async def keep_envoys(self, expected_tokens: int) -> str:
+        if _bad_ints(expected_tokens) or not expected_tokens:
+            return "Error: KEEP_ENVOYS_REFUSED|Expected a positive balance from city-state list."
+
+        async def setup(scope, token):
+            query = lq.build_keep_envoys_balance(scope.owner, scope.civilization, scope.seed, scope.turn, token)
+            args = token, scope.owner, expected_tokens
+            try:
+                before = await self._query(query, context="read")
+            except (OSError, TimeoutError, LuaError, ValueError) as error:
+                return f"Error: KEEP_ENVOYS_REFUSED|{error}"
+            if not lq.keep_envoys_verified(before, *args, before=True):
+                return "Error: KEEP_ENVOYS_REFUSED|Balance or turn changed. Check city-state list."
+            return _plan(
+                "keep_envoys", ("player", scope.owner), lq.build_keep_envoys_query(token),
+                lambda rows, _: f"ENVOYS_KEPT|remaining:{expected_tokens}|spent:0" if lq.keep_envoys_verified(rows, *args) else None,
+                tag="KEEP_ENVOYS", intent=(expected_tokens,), details={"witness_token": token},
+                gamecore_query=query, guidance="Repeat keep_envoys with the original balance to confirm only. ",
+            ), lq.build_keep_envoys(expected_tokens, token)
+
+        return await self._submit_witness("keep_envoys", None, intent=(expected_tokens,), setup=setup)
 
     @_guard_pending_mutation
     async def send_envoy(self, city_state_player_id: int) -> str:

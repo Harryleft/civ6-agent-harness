@@ -42,6 +42,7 @@ CASES = [
     ('policy set "0=POLICY_AGOGE, 1=NONE" --dry-run','set_policies',{'assignments':'0=POLICY_AGOGE,1=NONE'},True),
     ('policy set 0=POLICY_AGOGE, 1=NONE --dry-run','set_policies',{'assignments':'0=POLICY_AGOGE,1=NONE'},True),
     ('city-state list','get_city_states',{},False),
+    ('city-state keep 13 --dry-run','keep_envoys',{'expected_tokens':13},True),
     ('city-state envoy 5 --dry-run','send_envoy',{'player_id':5},True),
     ('governor list','get_governors',{},False),
     ('governor appoint GOVERNOR_THE_EDUCATOR --dry-run','appoint_governor',{'governor_type':'GOVERNOR_THE_EDUCATOR'},True),

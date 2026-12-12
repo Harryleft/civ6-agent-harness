@@ -210,3 +210,70 @@ def test_conflicting_envoy_evidence_does_not_retire_the_request(extra):
     game = GameState(conn)
     assert 'OUTCOME_UNKNOWN' in asyncio.run(game.send_envoy(3))
     assert game.pending_action_kind == 'envoy' and conn.lua.eval('#submissions') == 1
+
+
+def review_state(setup=""):
+    conn = EnvoyConn()
+    conn.lua.execute("""
+considered=false; blocker=7; reviews=0
+EndTurnBlockingTypes={ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN=7,NO_ENDTURN_BLOCKING=0}
+NotificationManager={GetFirstEndTurnBlocking=function(m) assert(m==0);return blocker end}
+local i=Players[0]:GetInfluence()
+i.IsGivingTokensConsidered=function() return considered end
+i.SetGivingTokensConsidered=function(_,v)
+ assert(not in_core and v==true)
+ reviews=reviews+1
+ if not deferred then considered=true;blocker=0 end
+ if refused then return false end
+end
+""" + setup)
+    return conn, GameState(conn)
+
+
+@pytest.mark.parametrize("setup", [
+    "blocker=0", "blocker=nil", "blocker=8", "considered=true", "considered=nil",
+    "tokens=2", "tokens=0", "busy=true", "busy=nil", "core_seed=9000",
+    "cache_lag=true;uiTokens=2", "cache_lag=true;uiTokens=3;tokens=2",
+    "Players[0]:GetInfluence().SetGivingTokensConsidered=nil",
+])
+def test_keep_envoys_refuses_stale_or_unrelated_review(setup):
+    conn, game = review_state(setup)
+    assert "KEEP_ENVOYS_REFUSED" in asyncio.run(game.keep_envoys(3))
+    assert game.pending_action_summary is None
+    assert conn.lua.eval("reviews+#submissions") == 0
+
+
+def test_keep_envoys_checks_native_balance_without_spending_or_repeating():
+    conn, game = review_state()
+    assert asyncio.run(game.keep_envoys(3)) == "ENVOYS_KEPT|remaining:3|spent:0"
+    assert conn.lua.eval("considered and tokens==3 and reviews==1 and #submissions==0")
+    assert "KEEP_ENVOYS_REFUSED" in asyncio.run(game.keep_envoys(3))
+    assert conn.lua.eval("reviews")==1
+
+
+@pytest.mark.parametrize("tamper", [
+    "blocker=7", "blocker=nil", "considered=false", "tokens=2",
+    "cache_lag=true;uiTokens=3;tokens=2", "turn=42", "core_seed=9000",
+    "__civmcpKeepEnvoys=nil", "__civmcpKeepEnvoys.token='stale'",
+])
+def test_unverified_keep_never_reissues_or_unlocks_other_envoy_actions(tamper):
+    conn, game = review_state("deferred=true")
+    assert "OUTCOME_UNKNOWN" in asyncio.run(game.keep_envoys(3))
+    conn.lua.execute("considered=true;blocker=0;" + tamper)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(game.keep_envoys(3))
+    assert game.pending_action_summary
+    assert conn.lua.eval("reviews==1 and #submissions==0")
+
+
+def test_keep_envoys_late_native_review_confirms_original_request_only():
+    conn, game = review_state("deferred=true")
+    assert "OUTCOME_UNKNOWN" in asyncio.run(game.keep_envoys(3))
+    conn.lua.execute("considered=true;blocker=0")
+    assert asyncio.run(game.keep_envoys(3)) == "ENVOYS_KEPT|remaining:3|spent:0"
+    assert game.pending_action_summary is None and conn.lua.eval("reviews")==1
+
+
+def test_keep_envoys_explicit_false_cannot_confirm_even_if_state_changed():
+    conn, game = review_state("refused=true")
+    assert "OUTCOME_UNKNOWN" in asyncio.run(game.keep_envoys(3))
+    assert game.pending_action_summary and conn.lua.eval("reviews")==1

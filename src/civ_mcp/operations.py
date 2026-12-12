@@ -31,7 +31,7 @@ _READERS = _w(
     "get_trade_options get_turn_status get_trade_routes get_trade_destinations get_district_advisor get_wonder_advisor get_purchasable_tiles "
     "get_great_people get_gp_advisor get_world_congress get_victory_progress get_religion_defense get_religion_spread list_saves")
 _MUTATIONS = _w(
-    "ack_runtime_result set_unit_formation spy_action appoint_governor assign_governor promote_governor promote_unit send_envoy choose_pantheon "
+    "ack_runtime_result set_unit_formation spy_action appoint_governor assign_governor promote_governor promote_unit send_envoy keep_envoys choose_pantheon "
     "choose_artifact found_religion upgrade_unit choose_dedication respond_to_trade negotiate_incoming_trade propose_trade propose_peace "
     "set_policies respond_to_diplomacy close_diplomacy_session send_diplomatic_action form_alliance city_action unit_action skip_remaining_units "
     "set_city_production purchase_item set_research end_turn purchase_tile change_government recruit_great_person patronize_great_person "

@@ -140,3 +140,59 @@ do
  end
 end
 ''' + build_city_states_query(owner, eligibility)
+
+
+def build_keep_envoys_balance(owner: int, civ: str, seed: int, turn: int, token: str) -> str:
+    return emit(f'''
+local ok,balance=pcall(function()
+ local r={{owner={owner},civ={j(civ)},seed={seed},turn={turn}}}
+ assert(coreScope(r))
+ return Players[r.owner]:GetInfluence():GetTokensToGive()
+end)
+if ok then print("KEEP_BALANCE|{token}|{owner}|"..tostring(balance))
+else print("ERR:KEEP_BALANCE_UNKNOWN") end
+''', W_CORE_SCOPE)
+
+
+def build_keep_envoys(expected: int, token: str) -> str:
+    return emit(f'''
+local ok,r=pcall(function()
+ local me=Game.GetLocalPlayer()
+ local i=Players[me]:GetInfluence()
+ local blocker=EndTurnBlockingTypes.ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN
+ assert(UI.IsGameCoreBusy()==false,"BUSY")
+ assert(scopeInteger(blocker) and NotificationManager.GetFirstEndTurnBlocking(me)==blocker,"NO_ENVOY_REVIEW")
+ assert(i:IsGivingTokensConsidered()==false and type(i.SetGivingTokensConsidered)=="function","REVIEW_UNAVAILABLE")
+ assert(i:GetTokensToGive()=={expected},"BALANCE_CHANGED")
+ return wScope(me,{{token={j(token)},tokens={expected}}})
+end)
+if not ok then print("ERR:KEEP_ENVOYS_REFUSED|"..tostring(r));print("{SENTINEL}");return end
+if not (__civmcpKeepEnvoys and __civmcpKeepEnvoys.token==r.token) then
+ __civmcpKeepEnvoys=r
+ r.returned=Players[r.owner]:GetInfluence():SetGivingTokensConsidered(true)~=false
+end
+print("OK:KEEP_ENVOYS_REQUESTED|{token}")
+''', W_CORE)
+
+
+def build_keep_envoys_query(token: str) -> str:
+    return emit(f'''
+local r=__civmcpKeepEnvoys
+local ok=pcall(function()
+ assert(r and r.token=={j(token)} and r.returned==true and sameScope(r))
+ assert(UI.IsGameCoreBusy()==false)
+ local i=Players[r.owner]:GetInfluence()
+ local current=NotificationManager.GetFirstEndTurnBlocking(r.owner)
+ local review=EndTurnBlockingTypes.ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN
+ assert(scopeInteger(current) and scopeInteger(review) and current~=review)
+ assert(i:IsGivingTokensConsidered()==true and i:GetTokensToGive()==r.tokens)
+end)
+if ok then print("KEEP_REVIEWED|"..r.token.."|"..r.owner.."|"..r.tokens)
+else print("KEEP_UNVERIFIED|{token}") end
+''', W_CORE)
+
+
+def keep_envoys_verified(rows: list[str], token: str, owner: int, expected: int, *, before: bool = False) -> bool:
+    facts = [r for r in rows if not r.startswith("ACTION_IDENTITY|") and r != SENTINEL]
+    value = f"{token}|{owner}|{expected}"
+    return facts == ([f"KEEP_BALANCE|{value}"] if before else [f"KEEP_REVIEWED|{value}", f"KEEP_BALANCE|{value}"])
