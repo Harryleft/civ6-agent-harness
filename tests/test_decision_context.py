@@ -91,7 +91,7 @@ def test_pending_refuses_before_any_transport_and_preserves_owner(flag, view):
 
 
 def test_unowned_production_city_is_unknown_not_an_empty_candidate_set():
-    value, _, _ = read(response({"production_7": ["UNITS:", "BUILDINGS:", "DISTRICTS:"]}), city_ids=[7])
+    value, _, _ = read(response({"production_7": ["DISTRICTS:", "PROJECTS:", "REPAIRS:", "PRODUCTION_COUNT|7|0"]}), city_ids=[7])
     assert value["status"] == "unknown"
     assert "owned-city" in value["sections"]["production_7"]["error"]
     assert "data" not in value["sections"]["production_7"]

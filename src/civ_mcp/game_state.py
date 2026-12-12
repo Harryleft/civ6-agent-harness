@@ -484,7 +484,8 @@ class GameState:
         if (_bad_ints(city_id) or (item_type is None) != (item_name is None)
                 or (item_type is not None and (item_type not in {"UNIT", "BUILDING"} or not isinstance(item_name, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]*", item_name)))):
             raise ValueError("Provide a full city ID; item_type UNIT/BUILDING and item_name must be paired.")
-        return await self._query(lq.build_city_production_query(city_id, item_type, item_name), lq.parse_city_production_response)
+        return await self._query(lq.build_city_production_query(city_id, item_type, item_name),
+                                 lambda rows: lq.parse_city_production_response(rows, expected_city=city_id))
 
     async def get_unit_promotions(self, unit_id: int) -> lq.UnitPromotionStatus:
         try: return unit_promotions.parse(await self.conn.execute_in_named_state("InGame", unit_promotions.build(unit_id)), unit_id)

@@ -131,3 +131,27 @@ def test_spy_roster_cannot_claim_conflicting_facts(change):
 def test_congress_requires_consistent_phase_prices_and_resolution_ids(change):
     with pytest.raises(ValueError):
         lua.parse_world_congress_response(replace_json(sample()['congress'], change))
+
+
+@pytest.mark.parametrize("change", [
+    lambda r: r.__delitem__(slice(0, 5)),
+    lambda r: r.extend(r[:5]),
+    lambda r: r.pop(1),
+    lambda r: r.pop(2),
+    lambda r: r.pop(3),
+    lambda r: r.insert(4, r[3]),
+    lambda r: r.__setitem__(3, r[3].replace("|135|", "|nan|")),
+    lambda r: r.__setitem__(3, r[3].replace("|135|", "|-1|")),
+    lambda r: r.append("PRODUCTION_COUNT|65536|50"),
+])
+def test_production_cannot_silently_change_stock_or_quotes(change):
+    rows = sample()["production_65536"] + ["PRODUCTION_COUNT|65536|50"]
+    change(rows)
+    with pytest.raises(ValueError):
+        lua.parse_city_production_response(rows)
+
+
+def test_spliced_production_does_not_belong_to_the_requested_city():
+    rows = sample()["production_65536"] + ["PRODUCTION_COUNT|65536|50"]
+    with pytest.raises(ValueError):
+        lua.parse_city_production_response(rows, expected_city=131073)

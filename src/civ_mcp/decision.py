@@ -37,7 +37,8 @@ def readers(include=(), city_ids=()):
         if type(city_id) is not int or city_id < 0:
             raise ValueError("Production city IDs must be nonnegative native integers")
         result[f"production_{city_id}"] = (lq.build_city_production_query(city_id),
-                                          observed(lq.parse_city_production_response), nr.narrate_city_production)
+                                          observed(lambda rows, city=city_id: lq.parse_city_production_response(rows, expected_city=city)),
+                                          nr.narrate_city_production)
     return result
 
 

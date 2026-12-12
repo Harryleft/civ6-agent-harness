@@ -236,7 +236,9 @@ local bq,filterKind,filterName,productionReadUnknown=pCity:GetBuildQueue(),{json
 local function productionNumber(fn,isInt) local ok,v=pcall(fn); if ok and finiteNonnegative(v) and (not isInt or integer(v)) then return v end end
 local function productionWire(v) return v==nil and 'nil' or string.format('%.17g',v) end
 local pPfx,pNam={{UNIT='Unit',BUILDING='Building',DISTRICT='District',PROJECT='Project'}},{{UNIT='UnitType',BUILDING='BuildingType',DISTRICT='DistrictType',PROJECT='ProjectType'}}
+local optionCount=0
 local function printProduction(kind,item,canProduce,goldCost,repair,x,y)
+ optionCount=optionCount+1
  local pfx,name=pPfx[kind],item[pNam[kind]]
  local cost=productionNumber(function() return bq['Get'..pfx..'Cost'](bq,item.Index) end)
  local progress=productionNumber(function() return bq['Get'..pfx..'Progress'](bq,item.Index) end)
@@ -298,7 +300,8 @@ if not filterName then
  for b in GameInfo.Buildings() do if pB:HasBuilding(b.Index) and pB:IsPillaged(b.Index) and CityManager.CanStartOperation(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_BUILDING_TYPE]=b.Hash}},true) then
   printProduction('BUILDING',b,true,-1,true)
  end end
-end""")
+end
+print("PRODUCTION_COUNT|"..pCity:GetID().."|"..optionCount)""")
 
 
 def build_produce_item(city_id: int, item_type: str, item_name: str, target_x: int | None = None,
@@ -577,7 +580,51 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
     return Observation((cities, distances), tuple(problems))
 
 
-def parse_city_production_response(lines: list[str]) -> list[ProductionOption]:
+def _check_production_rows(lines):
+    # Each item is emitted as one ordered group. Never attach a later quote
+    # to an earlier item with the same name (e.g. a district repair).
+    seen, pending, count, repairs = set(), [], 0, False
+    for line in lines:
+        if line.startswith("ERR:"):
+            raise ValueError(line)
+        if pending:
+            if not line.startswith(pending.pop() + "|"):
+                raise ValueError("Incomplete or mismatched production detail")
+            continue
+        if line in ("DISTRICTS:", "PROJECTS:", "REPAIRS:"):
+            repairs = line == "REPAIRS:"
+            continue
+        fields = line.split("|")
+        if fields[0] not in ("UNIT", "BUILDING", "DISTRICT", "PROJECT") or len(fields) < 5:
+            raise ValueError("Unexpected production row")
+        kind, name = fields[:2]
+        key = "|".join((kind, name))
+        identity = (key, *fields[5:])
+        if identity in seen:
+            raise ValueError("Duplicate production option")
+        seen.add(identity)
+        count += 1
+        if not repairs:
+            if kind in ("UNIT", "BUILDING"):
+                pending.extend(["PURCHASE|" + key + "|YIELD_FAITH", "PURCHASE|" + key + "|YIELD_GOLD"])
+            pending.append("PRODUCIBLE|" + key)
+        elif fields[5:6] != ["REPAIR"]:
+            raise ValueError("Invalid production repair")
+        pending.append("PRODUCTION_FACTS|" + key)
+    if pending:
+        raise ValueError("Missing production detail")
+    return count
+
+
+def parse_city_production_response(lines: list[str], *, expected_city: int | None = None) -> list[ProductionOption]:
+    lines = [line for line in lines if line != SENTINEL]
+    if expected_city is not None or any(line.startswith("PRODUCTION_COUNT|") for line in lines):
+        if not lines or not lines[-1].startswith("PRODUCTION_COUNT|"):
+            raise ValueError(next((l for l in lines if l.startswith("ERR:")), "Missing production count"))
+        _, city, count = lines.pop().split("|")
+        if (not re.fullmatch(r"[0-9]+", city) or (expected_city is not None and city != str(expected_city))
+                or count != str(_check_production_rows(lines))):
+            raise ValueError("Mismatched production city or count")
     options, indexed, tristate = [], {}, {"true": True, "false": False, "nil": None}
     def number(v):
         try: r = float(v); return r if math.isfinite(r) and r >= 0 else None
@@ -593,6 +640,9 @@ def parse_city_production_response(lines: list[str]) -> list[ProductionOption]:
         elif parts[0] == "PRODUCIBLE": indexed[(parts[1], parts[2])].can_produce = tristate[parts[3]]
         elif parts[0] == "PURCHASE":
             if len(parts) != 9: raise ValueError("Malformed purchase quote")
+            if ((parts[4] != "nil" and number(parts[4]) is None)
+                    or (parts[5] != "nil" and not math.isfinite(float(parts[5])))):
+                raise ValueError("Invalid purchase amount")
             indexed[(parts[1], parts[2])].purchases.append(PurchaseQuote(
                 currency=parts[3], cost=float(parts[4]) if parts[4] != "nil" else None,
                 balance=float(parts[5]) if parts[5] != "nil" else None, can_purchase=tristate[parts[6]],
