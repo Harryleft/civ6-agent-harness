@@ -621,18 +621,21 @@ def _describe_trade_item(item: lq.TestTradeItem) -> str:
     return {"FAVOR": f"{item.amount} diplomatic favor", "CITY": f"City (id={item.value_id})", "GREAT_WORK": f"Great Work (id={item.value_id or 'UNKNOWN'})"}.get(item.item_type, f"{item.item_type} ({item.amount})")
 
 
-def narrate_test_trade(result: lq.TestTradeResult, *, preview: bool = True, include_guidance: bool = True) -> str:
-    side = lambda items, owner: [i for i in items if i.side == owner]
-    offer = lambda lbl, items: fragment(f"  {lbl}: {', '.join(_describe_trade_item(i) for i in items)}", bool(items))
-    key = lambda items: sorted((i.side, i.item_type, i.amount, i.duration) for i in items)
+def narrate_test_trade(result: lq.TestTradeResult, *, same_terms: bool, preview: bool) -> str:
+    # Native replies contain only the returned items. Compare full fingerprints upstream.
+    def offer(label, side):
+        items = [_describe_trade_item(i) for i in result.counter if i.side == side]
+        return fragment(f"  {label}: {', '.join(items)}", bool(items))
+
     response = (
-        "\nAI response: REJECTED — these terms were not accepted" if result.rejected
-        else "\nAI response: ACCEPTABLE — this deal would be accepted as-is" if key(result.proposed) == key(result.counter)
-        else ["\nAI counter-offer (what they consider fair):", offer("We give", side(result.counter, "US")), offer("They give", side(result.counter, "THEM")), fragment("\nAdjust your proposal to match or exceed the counter-offer, then use mode='send' to commit.", include_guidance)]
+        "AI response: REJECTED — these terms were not accepted" if result.rejected
+        else "AI response: no comparable terms returned. Acceptance unknown." if not result.counter
+        else "AI response: ACCEPTABLE — these terms match the offer" if same_terms
+        else "AI counter-offer (what they consider fair):"
     )
     return render_lines(
         f"{'Trade test' if preview else 'Native trade response'} with {result.other_civ_name} (player {result.other_player_id}):",
-        fragment("\nYour proposal:", bool(result.proposed)), offer("We offer", side(result.proposed, "US")), offer("We request", side(result.proposed, "THEM")), response,
+        response, offer("We give", "US"), offer("They give", "THEM"),
     )
 
 

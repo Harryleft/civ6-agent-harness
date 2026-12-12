@@ -548,3 +548,20 @@ def test_open_borders_unavailable_native_direction_refuses_evaluation_and_closes
     assert 'NOT_SUBMITTED' in result and 'cleanup confirmed' in result
     assert list(conn.lua.globals().sent_actions.values())==[]
     assert not state.diplomacy_pending
+
+
+@pytest.mark.parametrize("change,expected", [
+    ("", "ACCEPTABLE"), ("working_incoming[1].amount=25", "counter-offer"),
+    ("working_incoming={}", "no comparable terms"),
+])
+def test_trade_preview_compares_original_with_returned_terms(quick_trade, change, expected):
+    class Preview(TradeConn):
+        def response_event(self, action):
+            return super().response_event(action) + "\n" + change
+
+    state = GameState(Preview())
+    report = asyncio.run(state.test_trade(1, [{"type": "FAVOR", "amount": 20}], [{"type": "GOLD", "amount": 10}]))
+    assert expected in report and "ACCEPTED|" not in report
+    assert ("ACCEPTABLE" in report) == (not change)
+    if not change:
+        assert "20 diplomatic favor" in report and "10 gold" in report

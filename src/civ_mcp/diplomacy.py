@@ -41,11 +41,11 @@ def _trade_response(rows: list[str]):
         return None
     return action, subtype, signatures[0]
 
-def _parse_trade_eval(rows: list[str], *, preview: bool):
+def _parse_trade_eval(rows: list[str]):
     if (response := _trade_response(rows)) is None: return None
     action, subtype, signature = response
     parsed = lq.parse_test_trade_response(rows); parsed.rejected = _is_rejected(action, subtype)
-    return action, subtype, signature, parsed, narrate_test_trade(parsed, include_guidance=False, preview=preview)
+    return action, subtype, signature, parsed
 
 @dataclass
 class IncomingAttempt:
@@ -198,8 +198,8 @@ class DiplomacyProgress:
                         self._finish_incoming(attempt); return "ERR:NOT_SUBMITTED|Native edit was rejected and the original draft restored; no evaluation sent."
                     if status != "INCOMING_RECEIPT|SENT" or len(proposals := tagged_values(receipt, "INCOMING_PROPOSAL|")) != 1: return self.trade_summary()
                     if (rows := await self._incoming_call(gs, _ACTION_VIEW, native.build_trade_response(self.nonce, attempt.token, incoming=True))) is None: return self.trade_summary()
-                    if (evaled := _parse_trade_eval(rows, preview=True)) is None: await asyncio.sleep(TRADE_POLL_SECONDS); continue
-                    action, subtype, sig, parsed, _ = evaled
+                    if (evaled := _parse_trade_eval(rows)) is None: await asyncio.sleep(TRADE_POLL_SECONDS); continue
+                    action, subtype, sig, parsed = evaled
                     quote = await self.incoming_quote(gs.conn, attempt.sid, attempt.target, gs=gs)
                     if quote is None or not gs.allows_incoming_trade_world(quote["scope"]) or quote["original"] != sig or quote["current"] != sig: return self.trade_summary()
                     if _is_rejected(action, subtype): outcome = "REJECTED"
@@ -208,8 +208,7 @@ class DiplomacyProgress:
                     else: return self.trade_summary()
                     if not await self._finish_incoming_call(gs, attempt): return self.trade_summary()
                     self._finish_incoming(attempt)
-                    if outcome == "WILLING": parsed.proposed = list(parsed.counter)
-                    return f"{outcome}|Native {attempt.action} evaluation; deal not concluded.\n{narrate_test_trade(parsed, include_guidance=False, preview=True)}\nfingerprint={quote['fingerprint']}\nUse a fresh query for another explicit offer or final response."
+                    return f"{outcome}|Native {attempt.action} evaluation; deal not concluded.\n{narrate_test_trade(parsed, same_terms=outcome == 'WILLING', preview=True)}\nfingerprint={quote['fingerprint']}\nUse a fresh query for another explicit offer or final response."
         except (OSError, TimeoutError, LuaError, ValueError, IndexError): return self.trade_summary()
 
     async def respond(self, conn, sid: int, target: int, response: str) -> str:
@@ -337,8 +336,10 @@ class DiplomacyProgress:
                                 return attempt.result + "\nRun diplomacy pending and inspect the current native choices. No response was chosen."
                             if ",WarType=" in attempt.counter and await war_popup(confirm=True) != ["TRADE_WAR_POPUP|ENTERED"]:
                                 return self.trade_summary()
-                        if (evaled := _parse_trade_eval(await _act(gs.conn, native.build_trade_response(self.nonce, attempt.token)), preview=attempt.preview)) is None: await asyncio.sleep(TRADE_POLL_SECONDS); continue
-                        action, subtype, signature, _, report = evaled
+                        if (evaled := _parse_trade_eval(await _act(gs.conn, native.build_trade_response(self.nonce, attempt.token)))) is None: await asyncio.sleep(TRADE_POLL_SECONDS); continue
+                        action, subtype, signature, parsed = evaled
+                        expected = attempt.counter if attempt.phase == "ACCEPT_WAIT" else attempt.original
+                        report = narrate_test_trade(parsed, same_terms=signature == expected, preview=attempt.preview)
                         if attempt.phase == "ACCEPT_WAIT" and signature != attempt.counter:
                             return self.trade_summary()
                         attempt.counter = signature
