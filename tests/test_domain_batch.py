@@ -3,6 +3,11 @@ import argparse
 import json
 from pathlib import Path
 import shlex
+from datetime import datetime
+from statistics import median
+from time import perf_counter_ns
+
+import pytest
 
 from civ_mcp import decision, lua
 from civ_mcp.end_turn import _world_observation
@@ -22,8 +27,13 @@ def readers(cities):
     return selected
 
 
-def command(selected):
+def command(selected, *, packed=True):
     code = decision.build_query({key: (src, parser, None) for key, (src, parser) in selected.items()})
+    if packed:
+        # Avoid hundreds of separate FireTuner messages. Keep every row and
+        # delimiter identical to the independent section calls.
+        code = ('local flush,buffer=print,{}; local function print(row) '
+                'buffer[#buffer+1]=row end; ' + code + r' flush(table.concat(buffer,"\n"))')
     code = code.replace('print("' + lua.SENTINEL + '")', 'do end')
     code = ' '.join(s.strip() for s in code.splitlines() if not s.lstrip().startswith('--'))
     return "developer lua " + shlex.quote(code) + " --context ingame --execute"
@@ -51,15 +61,6 @@ def test_lua_batch_compiles_before_submission():
     assert '\n' not in code and lua.SENTINEL not in code
     assert not any(s in code for s in ("RequestOperation(", "RequestCommand(", "RequestPlayerOperation("))
     LuaRuntime().compile(code)
-
-
-if __name__ == "__main__":
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("cities", type=int, nargs="*")
-    cli.add_argument('--section')
-    args = cli.parse_args()
-    selected = readers(args.cities)
-    print(command({args.section: selected[args.section]} if args.section else selected))
 
 
 SAMPLE = Path(__file__).resolve().parents[1] / "docs/acceptance/2026-12-12-advanced-seven/CL260.txt"
@@ -93,14 +94,11 @@ def test_diplomacy_parent_order_does_not_change_relations():
 
 
 def test_conflicting_diplomacy_parent_cannot_replace_a_known_player():
-    import pytest
     rows = sample()["diplomacy"]
     duplicate = replace_json(rows, lambda rs: rs.append(["CIV", 1, *next(r[2:] for r in rs if r[:2] == ["CIV", 2])]))
     with pytest.raises(ValueError):
         lua.parse_diplomacy_response(duplicate)
 
-
-import pytest
 
 
 @pytest.mark.parametrize("change", [
@@ -155,3 +153,110 @@ def test_spliced_production_does_not_belong_to_the_requested_city():
     rows = sample()["production_65536"] + ["PRODUCTION_COUNT|65536|50"]
     with pytest.raises(ValueError):
         lua.parse_city_production_response(rows, expected_city=131073)
+
+
+def parse_sections(selected, frames):
+    values = {}
+    for name, rows in frames.items():
+        if name.startswith('production_'):
+            city = int(name.split('_')[1])
+            values[name] = lua.parse_city_production_response(rows, expected_city=city)
+        else:
+            values[name] = selected[name][1](rows)
+    return values
+
+
+def verify(path, cities, first, repeats, packed):
+    events = {e["sequence"]: e for e in map(json.loads, path.read_text().splitlines())}
+    selected = readers(cities)
+    scope, oracle, singles = None, {}, {}
+
+    def read(i, selection):
+        nonlocal scope
+        event, start = events[i], events[i-3]
+        assert start['input'] == command(selection, packed=packed)
+        assert event['tool'] == 'run_lua' and event['request'] == i-1 and not event['is_error']
+        text = event['result']['content'][0]['text']
+        here, frames = unpack(text, selection)
+        if scope is None:
+            scope = here
+        assert here == scope
+        elapsed = datetime.fromisoformat(event["timestamp"]) - datetime.fromisoformat(start["timestamp"])
+        return frames, elapsed.total_seconds() * 1000, text
+
+    for index, (key, reader) in enumerate(selected.items()):
+        rows, singles[key], _ = read(first + index * 4, {key: reader})
+        oracle.update(rows)
+    expected = parse_sections(selected, oracle)
+    durations = []
+    for n in range(repeats):
+        rows, ms, text = read(first + (len(selected) + n) * 4, selected)
+        assert rows == oracle and parse_sections(selected, rows) == expected
+        durations.append(ms)
+    print(scope, "single reads ms", {k: round(t, 2) for k,t in singles.items()})
+    total = sum(singles.values())
+    print(f"{repeats} batches identical, singles {total:.2f}, batch median {median(durations):.2f} ms "
+          f"({total / median(durations):.2f}x)")
+    replay_times = []
+    for _ in range(101):
+        start = perf_counter_ns()
+        here, frames = unpack(text, selected)
+        assert here == scope and frames == oracle and parse_sections(selected, frames) == expected
+        replay_times.append((perf_counter_ns() - start) / 1e6)
+    print(f"Saved snapshot unpack, parse and compare median {median(replay_times):.3f} ms")
+    return oracle
+
+
+def damaged_lines(rows):
+    for i, row in enumerate(rows):
+        if row.endswith(':'):
+            continue
+        yield rows[:i] + rows[i+1:]
+        yield rows[:i] + [row] + rows[i:]
+
+
+def exercise(frames):
+    counts = {}
+    for key, rows in frames.items():
+        if key == "envoys":
+            parse = lua.parse_city_states_response
+        elif key.startswith("production_"):
+            def parse(lines):
+                return lua.parse_city_production_response(lines, expected_city=int(key.split('_')[1]))
+        else:
+            continue
+        parse(rows)
+        counts[key] = 0
+        for variant in damaged_lines(rows):
+            try:
+                parse(variant)
+            except ValueError:
+                counts[key] += 1
+            else:
+                raise AssertionError(f"Unnoticed corruption in {key} at case {counts[key]+1}")
+    return counts
+
+
+def test_every_lost_or_repeated_option_detail_and_envoy_row():
+    frames = sample()
+    for key, count in zip(CITIES, [50, 49, 55]):
+        frames[f'production_{key}'].append(f'PRODUCTION_COUNT|{key}|{count}')
+    assert sum(exercise(frames).values()) > 1300
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("cities", type=int, nargs="*")
+    cli.add_argument('--section')
+    cli.add_argument('--unpacked', action='store_true')
+    cli.add_argument('--verify', type=Path)
+    cli.add_argument('--first', type=int, default=99)
+    cli.add_argument('--repeats', type=int, default=11)
+    args = cli.parse_args()
+    selected = readers(args.cities)
+    if args.verify:
+        data = verify(args.verify, args.cities, args.first, args.repeats, not args.unpacked)
+        start = perf_counter_ns()
+        print(exercise(data), f"{(perf_counter_ns()-start)/1e6:.2f} ms")
+    else:
+        print(command({args.section: selected[args.section]} if args.section else selected, packed=not args.unpacked))
