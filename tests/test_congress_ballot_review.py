@@ -171,3 +171,24 @@ def test_generic_proposal_review_has_targetplayer_and_no_sender(extra, expected)
         TargetPlayer=-1,""" + extra + """PlayerVotes={{PlayerType=0,Votes=2}}}}}}
     """)
     assert after_review(state, conn).vote_review[1].status == expected
+
+
+@pytest.mark.parametrize('count,expected', [(0, 'RECORDED'), (1, 'UNKNOWN')])
+def test_only_an_empty_pre_vote_slot_can_lack_an_option(count, expected):
+    conn = ProposalConn()
+    conn.lua.globals().count = count
+    conn.lua.execute("""
+        review={Resolutions={{Type=13,PlayerSelections={{PlayerID=0,Votes=count,OptionChosen=0}}}},Discussions={}}
+        Game.GetWorldCongress().GetReview=function() return review end
+    """)
+    state = GameState(conn)
+    run(state.queue_wc_votes([RES_VOTE, PROP_VOTE]))
+    conn.lua.execute("""
+        review.Resolutions[1].PlayerSelections={{PlayerID=0,OptionChosen=1,Votes=3,ResolutionTarget="YIELD_SCIENCE"}}
+    """)
+    result = after_review(state, conn)
+    assert result.vote_review[0].status == expected
+    if count == 0:
+        assert next(f for f in result.review_facts if f.kind == 'target').status != 'UNKNOWN'
+    conn.lua.execute('review.Resolutions[1].PlayerSelections[1]={PlayerID=0,Votes=0,OptionChosen=0}')
+    assert after_review(state, conn).vote_review[0].status == 'UNKNOWN'

@@ -74,7 +74,7 @@ local function activeRules(wc, owner)
     end)
     if ok then return active, turns end
 end
-local function ballotReview(wc, owner)
+local function ballotReview(wc, owner, baseline)
     local ok, review = pcall(function() return wc:GetReview(owner) end)
     if not ok or type(review)~="table" then return {} end
     local function localVote(votes, proposal, targetType)
@@ -90,7 +90,14 @@ local function ballotReview(wc, owner)
                 assert(ballotInteger(count,proposal and -2147483647 or 0,2147483647))
                 local option = vote.OptionChosen
                 if proposal then option = count>0 and 1 or (count<0 and 2 or 0) end
-                assert(ballotInteger(option,proposal and 0 or 1,2),"Invalid vote option")
+                -- During voting GetReview may already contain a local slot with no votes.
+                -- A zero baseline proves a later positive count changed, never a final vote.
+                if baseline and not proposal and count==0 then
+                    option=0
+                else
+                    assert(ballotInteger(option,proposal and 0 or 1,2),
+                        "Invalid vote option "..tostring(option).." for count "..count)
+                end
                 found = {option=option,count=math.abs(count),
                     target=not proposal and reviewTarget(targetType,vote.ResolutionTarget) or nil}
             end
@@ -193,7 +200,7 @@ local function printBallotReview(wc, owner)
             if ballot.kind=="resolution" then
                 local target = "?"
                 if slots[key]==1 and observed and observed.target and ballot.before~=nil
-                    and (ballot.before==false or (ballot.before.target and
+                    and (ballot.before==false or ballot.before.count==0 or (ballot.before.target and
                         (observed.target~=ballot.before.target or observed.option~=ballot.before.option
                             or observed.count~=ballot.before.count))) then
                     target=observed.target

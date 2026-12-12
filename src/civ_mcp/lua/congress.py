@@ -440,7 +440,7 @@ local function handler(eventPlayer)
     end
     if not ownsStage() then stop("Request scope changed during validation"); return end
     local function canContinue() if ownsStage() then return true end; print("ERR:OUTCOME_UNKNOWN|WC_REQUEST|"..q.state.."|Request scope changed during submission"); return false end
-    local priorReview=ballotReview(wc,me); q.ballots={{}}; q.priorRules=priorReview.rules; q.priorReviewError=priorReview.resolutionError
+    local priorReview=ballotReview(wc,me,true); q.ballots={{}}; q.priorRules=priorReview.rules; q.priorReviewError=priorReview.resolutionError
     for _,item in ipairs(plan) do if item.ruleType=="WC_RES_BORDER_CONTROL" then q.borderBefore=borderRuleInstance(me); break end end
     if #plan>0 then q.favorCost=spent; local bl=congressFavor(me); if bl==startingFavor and ownsStage() then q.favorBefore=bl end end
     __civmcp_wc_ballots=__civmcp_wc_ballots or {{}}; __civmcp_wc_ballots[nowStage]=q; q.state = "VOTES_REQUESTED"; cleanup()
