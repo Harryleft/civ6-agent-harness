@@ -44,6 +44,7 @@ GameInfo={};for tab,values in pairs(source)do
 end
 GameInfo.Policies.POLICY_RATIONALISM.Index=9;GameInfo.Policies.POLICY_RATIONALISM.Hash=109
 GameInfo.Yields={};for i,name in ipairs({'FOOD','PRODUCTION','GOLD','SCIENCE','CULTURE','FAITH'})do GameInfo.Yields['YIELD_'..name]={Index=i-1}end
+GameInfo.DistrictReplaces={}
 GameInfo.Districts={[0]={Index=0,DistrictType='DISTRICT_CAMPUS'}}
 GameInfo.Buildings=rows({{Index=1,BuildingType='BUILDING_LIBRARY',PrereqDistrict='DISTRICT_CAMPUS'}})
 turn=200;population=14;adjacency=3.5;complete=true;pillaged=false;slotted=true;unlocked=true;cityOwner=0;campus=true
@@ -245,3 +246,22 @@ def test_unselected_policy_needs_only_one_transport_request():
     conn=NativeConn();conn.lua.execute('slotted=false')
     result,_,_=read(conn,view='structured')
     assert result['status']=='ready' and len(conn.calls)==1 and 'engine' not in result
+
+
+def test_unique_campus_and_its_buildings_count_for_rationalism():
+    conn = NativeConn()
+    conn.lua.execute("""
+GameInfo.Districts[0].DistrictType='DISTRICT_SEOWON'
+GameInfo.DistrictReplaces={DISTRICT_SEOWON={ReplacesDistrictType='DISTRICT_CAMPUS'}}
+GameInfo.Buildings[1].PrereqDistrict='DISTRICT_SEOWON'
+adjacency=4
+nativeMet[10]=true
+""")
+    result, _, _ = read(conn, view='structured')
+    city = result['cities'][0]
+    assert city['campus_status'] == 'complete'
+    assert city['districts'][0]['district_type'] == 'DISTRICT_SEOWON'
+    assert city['campus_buildings'][0]['building_type'] == 'BUILDING_LIBRARY'
+    branch = next(c for c in city['policy_conditions'] if c['modifier_id'].endswith('HIGH_ADJACENCY'))
+    assert branch['observed'] == 4 and branch['meets_observed_threshold'] is True
+    assert branch['native_effect_confirmed'] is True

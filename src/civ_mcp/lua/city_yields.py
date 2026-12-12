@@ -87,6 +87,11 @@ local function read(fn) local ok,v=pcall(fn);if ok then return v end end
 local function finite(v) if type(v)=='number' and v==v and math.abs(v)<math.huge then return v end;return nil end
 local function boolean(v) if type(v)=='boolean' then return v end end
 local owner=Players[me]
+local function baseDistrict(kind)
+ if not kind then return nil end
+ local replacement=GameInfo.DistrictReplaces[kind]
+ return replacement and replacement.ReplacesDistrictType or kind
+end
 local found,count=false,0
 local scan,scanError=pcall(function()
  for _,city in owner:GetCities():Members() do
@@ -101,7 +106,7 @@ local scan,scanError=pcall(function()
     local did=d:GetID();local info=GameInfo.Districts[d:GetType()]
     assert(info and type(did)=='number','DISTRICT_IDENTITY_UNKNOWN')
     emit('CY_DISTRICT',id,did,info.DistrictType,d:GetX(),d:GetY(),
-     boolean(read(function()return d:IsComplete()end)),boolean(read(function()return d:IsPillaged()end)))
+     boolean(read(function()return d:IsComplete()end)),boolean(read(function()return d:IsPillaged()end)),baseDistrict(info.DistrictType))
     for _,name in ipairs({'FOOD','PRODUCTION','GOLD','SCIENCE','CULTURE','FAITH'}) do
      local key='YIELD_'..name
      local idx=read(function()return GameInfo.Yields[key].Index end)
@@ -114,7 +119,7 @@ local scan,scanError=pcall(function()
    local b=city:GetBuildings()
    for row in GameInfo.Buildings() do
     if b:HasBuilding(row.Index) then
-     emit('CY_BUILDING',id,row.BuildingType,row.PrereqDistrict,boolean(read(function()return b:IsPillaged(row.Index)end)))
+     emit('CY_BUILDING',id,row.BuildingType,row.PrereqDistrict,boolean(read(function()return b:IsPillaged(row.Index)end)),baseDistrict(row.PrereqDistrict))
      for _,name in ipairs({'FOOD','PRODUCTION','GOLD','SCIENCE','CULTURE','FAITH'}) do
       local key='YIELD_'..name
       emit('CY_BUILDING_YIELD',id,row.BuildingType,key,finite(read(function()return city:GetBuildingYield(row.Index,key)end)))
@@ -226,7 +231,7 @@ def parse_response(rows):
             cid, did = int(p[1]), int(p[2])
             if (cid, did) in districts:
                 raise ValueError('Duplicate district observation')
-            d = dict(district_id=did, district_type=p[3], x=int(p[4]), y=int(p[5]),
+            d = dict(district_id=did, district_type=p[3], base_district_type=p[8] if len(p)>8 else p[3], x=int(p[4]), y=int(p[5]),
                      complete=scalar(p[6]), pillaged=scalar(p[7]), adjacency={}, yields={})
             districts[cid, did] = d; cities[cid]['districts'].append(d)
         elif tag == 'CY_YIELD':
@@ -239,7 +244,7 @@ def parse_response(rows):
             key = (int(p[1]), p[2])
             if key in buildings:
                 raise ValueError('Duplicate building observation')
-            b = dict(building_type=p[2], district_type=p[3], pillaged=scalar(p[4]), yields={})
+            b = dict(building_type=p[2], district_type=p[3], base_district_type=p[5] if len(p)>5 else p[3], pillaged=scalar(p[4]), yields={})
             buildings[key] = b
             cities[key[0]]['buildings'].append(b)
         elif tag == 'CY_BUILDING_YIELD':

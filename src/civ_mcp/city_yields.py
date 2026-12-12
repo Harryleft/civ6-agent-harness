@@ -82,7 +82,7 @@ def compare_conditions(data):
                       comparison_supported=bool(supported))
         modifiers.append(branch)
         for city in data['cities']:
-            campuses = [d for d in city['districts'] if d['district_type'] == 'DISTRICT_CAMPUS']
+            campuses = [d for d in city['districts'] if d['base_district_type'] == 'DISTRICT_CAMPUS']
             observed = city['population'] if shape == 'REQUIREMENT_CITY_HAS_X_POPULATION' else (
                 campuses[0]['plot_adjacency'].get('YIELD_SCIENCE') if len(campuses) == 1 else None)
             met = observed >= threshold if supported and _number(observed) else None
@@ -98,10 +98,10 @@ def compare_conditions(data):
                 native_effect_confirmed=None))
     data['modifiers'] = modifiers
     for city in data['cities']:
-        campus = [d for d in city['districts'] if d['district_type'] == 'DISTRICT_CAMPUS']
+        campus = [d for d in city['districts'] if d['base_district_type'] == 'DISTRICT_CAMPUS']
         city['campus_status'] = 'absent' if not campus and data['scan_complete'] else (
             'complete' if len(campus) == 1 and campus[0]['complete'] is True and campus[0]['pillaged'] is False else 'unavailable_or_unknown')
-        city['campus_buildings'] = [b for b in city['buildings'] if b['district_type'] == 'DISTRICT_CAMPUS']
+        city['campus_buildings'] = [b for b in city['buildings'] if b['base_district_type'] == 'DISTRICT_CAMPUS']
     return data
 
 
