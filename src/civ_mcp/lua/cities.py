@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 import json
 import math
 import re
@@ -114,7 +115,7 @@ for _,c in Players[me]:GetCities():Members() do
  emit("CITYATTACKS",c:GetID(),cityTargetsKnown); emit("CITYRESOURCES",c:GetID(),resourceVisibilityKnown)
  if #archaeology>0 then emit("CITYSITES",c:GetID(),A(archaeology)) end
  if #unimproved>0 or #pillImprov>0 then emit("CITYTILES",c:GetID(),A(unimproved),A(pillImprov)) end
- if #allBuildings>0 then emit("CITYBLDG",c:GetID(),A(allBuildings),buildingDamageKnown) end
+ emit("CITYBLDG",c:GetID(),A(allBuildings),buildingDamageKnown)
  if producing:sub(1,8)=="PROJECT_" then pcall(function()
   local project=GameInfo.Projects_XP2 and GameInfo.Projects_XP2[producing]
   if not project or not project.CreateBuilding then return end
@@ -140,7 +141,7 @@ end
 for i=1,#cityCoords do for j=i+1,#cityCoords do
  emit("DIST",cityCoords[i].name,cityCoords[j].name,Map.GetPlotDistance(cityCoords[i].x,cityCoords[i].y,cityCoords[j].x,cityCoords[j].y))
 end end
-emit("CITY_COUNT",cityCount); print("CITY_JSON|"..encode({schema_version=1,rows=rows}))""")
+emit("CITY_COUNT",cityCount); print("CITY_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows}))""")
 
 
 def build_city_attack(city_id: int, target_x: int, target_y: int, *, witness_token: str | None = None) -> str:
@@ -537,8 +538,20 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
     try: records = decode_rows(lines, "CITY_JSON")
     except (ValueError, TypeError, OverflowError): return Observation(([], []), ("City response contains an invalid JSON frame",))
     cities, distances, problems, city_by_id, counts = [], [], [], {}, []
-    for parts in records:
+    details = {"CITYATTACKS", "CITYRESOURCES", "CITYSITES", "CITYTILES", "CITYBLDG", "CITYCONVERSION", "CITYFACTS"}
+    occurrences = Counter((r[0], _city_id(r)) for r in records if r[0] in details)
+    # A missing world identity is optional. If all copies lack one, keep the basic census.
+    located = {_city_id(r) for r in records if r[0] == "CITYFACTS" and len(r) == 6 and r[4] is not None}
+    # Bind by full city ID, not by adjacency. Ignore every copy of ambiguous evidence.
+    for parts in sorted(records, key=lambda r: r[0] != "CITY"):
         tag = parts[0]
+        if tag in details:
+            cid = _city_id(parts)
+            if tag == "CITYFACTS" and cid in city_by_id and cid not in located:
+                continue
+            if cid not in city_by_id or occurrences[tag, cid] != 1:
+                problems.append(f"City response has ambiguous or unbound {tag} for {cid}")
+                continue
         if tag == "CITY_COUNT":
             try:
                 if len(parts) != 2 or (cnt := _json_int(parts[1])) < 0: raise ValueError("Invalid city count")
@@ -548,7 +561,6 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
         elif tag == "DIST":
             if len(parts) >= 4: distances.append(f"{parts[1]} <-> {parts[2]}: {parts[3]} tiles")
         elif tag in ("CITYATTACKS", "CITYRESOURCES", "CITYSITES", "CITYTILES", "CITYBLDG"):
-            if (cid := _city_id(parts)) not in city_by_id: continue
             city = city_by_id[cid]
             try:
                 if tag == "CITYATTACKS" and len(parts) == 3: city.attack_targets_known = parts[2] if type(parts[2]) is bool else None
@@ -591,6 +603,12 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
                 if any(type(v) is not str for v in (city.name, city.currently_building, city.garrison_unit)): raise ValueError("City JSON text field is invalid")
             except (ValueError, TypeError, OverflowError):
                 problems.append("City response contains invalid city fields"); continue
+            if min(city.city_id, city.x, city.y, city.population) < 0:
+                problems.append("City identity, position or population is negative")
+                continue
+            if not (0 <= city.garrison_hp <= city.garrison_max_hp and 0 <= city.wall_hp <= city.wall_max_hp):
+                problems.append("City defenses are outside observed bounds")
+                continue
             if city.city_id in city_by_id:
                 problems.append(f"City response repeats city ID {city.city_id}"); continue
             city_by_id[city.city_id] = city; cities.append(city)

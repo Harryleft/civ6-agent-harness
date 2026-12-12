@@ -386,12 +386,13 @@ class TestDiffSnapshots:
         assert "City Capital was lost!" in events[0].message
 
     def test_city_growth_and_new_city(self):
-        before = _snap(cities={5: _city(5, pop=2)})
-        after = _snap(cities={5: _city(5, pop=4), 6: _city(6, name="Colony")})
+        facts = dict(x=10, y=20, owner_id=0, game_identity=("rome", 42))
+        before = _snap(cities={5: _city(5, pop=2, **facts)})
+        after = _snap(cities={5: _city(5, pop=4, **facts), 6: _city(6, name="Colony")})
         events = self.diff(before, after)
         messages = [e.message for e in events]
         assert any("grew to population 4" in m for m in messages)
-        assert any("New city founded: Colony!" in m for m in messages)
+        assert any("Newly in your city list: Colony (id:6)." in m for m in messages)
 
     def test_population_decrease_is_reported_for_the_same_city_without_assuming_a_cause(self):
         facts = dict(x=26, y=15, owner_id=0, game_identity=("germany", 91))
@@ -745,3 +746,12 @@ class TestSaveCheckpoint:
         gs, _, saves = self.prepare(monkeypatch, tmp_path, identities=[("unknown", 0)])
         assert run(gs.save_game("checkpoint")).startswith("Error:")
         assert saves == []
+
+
+def test_newly_owned_city_does_not_establish_founding_or_population_growth_in_another_city():
+    facts = dict(owner_id=0, x=34, y=6, game_identity=("gran_colombia", -435812224))
+    before = _snap(cities={5: _city(5, pop=2, **facts)})
+    after = _snap(cities={5: _city(5, pop=8, **(facts | {"x": 36})), 6: _city(6, name="Transferred", pop=15)})
+    events = GameState._diff_snapshots(before, after)
+    assert any("Transferred" in e.message for e in events)
+    assert all("grew" not in e.message and "founded" not in e.message for e in events)

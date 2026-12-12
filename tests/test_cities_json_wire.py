@@ -54,3 +54,56 @@ def test_json_majority_ambiguity_or_identity_mismatch_stays_unknown(tamper):
     assert values[0].population == 3
     assert values[0].religion_majority_id is None
     assert values[0].religion_majority_name is None
+
+
+def live_city_rows():
+    from pathlib import Path
+    file = Path(__file__).resolve().parents[1] / "docs/acceptance/2026-12-12-advanced-seven/CV78.txt"
+    return decode_rows([file.read_text()], "CITY_JSON")
+
+
+def test_late_game_city_details_do_not_depend_on_parent_order():
+    rows = live_city_rows()
+    original = cities.observe_cities_response(frame(rows), require_count=True).require_complete()
+    rows.sort(key=lambda row: row[0] == "CITY")
+    assert cities.observe_cities_response(frame(rows), require_count=True).require_complete() == original
+
+
+@pytest.mark.parametrize("change", [
+    ["CITYFACTS", 131073, 2, "CIVILIZATION_SCOTLAND", 55, []],
+    ["CITYBLDG", 131073, ["GRANARY"], True],
+    ["CITYRESOURCES", 131073, False],
+    ["CITYATTACKS", 131073, False],
+    ["CITYTILES", 999, ["HORSES@0,1"], []],
+])
+def test_conflicting_or_orphaned_city_evidence_never_certifies_inventory(change):
+    rows = live_city_rows() + [change]
+    result = cities.observe_cities_response(frame(rows), require_count=True)
+    assert not result.complete
+    city = next(c for c in result.value[0] if c.city_id == 131073)
+    if change[0] == "CITYFACTS":
+        assert city.game_identity is None
+    if change[0] == "CITYBLDG":
+        assert not city.building_damage_known
+
+
+@pytest.mark.parametrize("i,value", [
+    (1, -1), (3, -1), (4, -1), (5, -1), (18, 210), (20, -3), (21, 399),
+])
+def test_city_census_rejects_impossible_identity_population_and_defense(i, value):
+    rows = live_city_rows()
+    city = next(row for row in rows if row[:2] == ["CITY", 131073])
+    city[i] = value
+    assert not cities.observe_cities_response(frame(rows), require_count=True).complete
+
+
+def test_repair_in_progress_is_not_listed_as_waiting_for_repair():
+    from civ_api import narrate_cities
+    snapshot, _ = cities.parse_cities_response(frame(live_city_rows()))
+    city = next(c for c in snapshot if c.city_id == 131073)
+    for compact in (False, True):
+        report = narrate_cities([city], compact=compact)
+        assert "Repair in progress: RESEARCH_LAB" in report
+        assert "repair via set_city_production" not in report
+    city.pillaged_buildings.append("BUILDING_BANK")
+    assert "PILLAGED: BANK (repair via set_city_production)" in narrate_cities([city])

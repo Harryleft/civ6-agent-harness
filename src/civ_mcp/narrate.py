@@ -271,7 +271,9 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
             return label + " [complete]"
 
         dists = " ".join(district_label(location) for location in c.districts or [])
-        pillaged = [v.replace("DISTRICT_", "") for v in (c.pillaged_districts or [])] + [v.replace("BUILDING_", "") for v in (c.pillaged_buildings or [])]
+        repairing = c.currently_building if c.currently_building in (c.pillaged_buildings or []) else None
+        pillaged = [v.removeprefix("DISTRICT_") for v in (c.pillaged_districts or [])]
+        pillaged.extend(v.removeprefix("BUILDING_") for v in (c.pillaged_buildings or []) if v != repairing)
         p_tiles = [v.replace("@", " (") + ")" for v in (c.pillaged_improvements or [])]
         res = [v.replace("@", " (") + ")" for v in (c.unimproved_resources or [])]
         tgt_lbl = "RANGED TARGET TILE (visible hostile occupants)" if c.attack_targets_known is True else "UNVERIFIED TARGET TILE"
@@ -281,6 +283,7 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
             section(None, c.attack_targets or [], lambda t: f"    >> {tgt_lbl}: {t}"),
             fragment(f"    Districts: {dists}", bool(c.districts)),
             fragment(f"    Buildings: {', '.join(c.buildings or [])}", bool(c.buildings)),
+            fragment(f"    Repair in progress: {(repairing or '').removeprefix('BUILDING_')}", bool(repairing)),
             fragment(f"    !! PILLAGED: {', '.join(pillaged)} (repair via set_city_production)", bool(pillaged)),
             fragment(f"    !! PILLAGED TILES: {', '.join(p_tiles)} (send builder to repair)", bool(c.pillaged_improvements)),
             fragment("    Resource advice incomplete: native resource visibility unknown.", c.resource_visibility_known is False),

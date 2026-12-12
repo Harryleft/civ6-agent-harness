@@ -1388,7 +1388,7 @@ class GameState:
                     and cb.owner_id == ca.owner_id and cb.x is not None and cb.y is not None and (cb.x, cb.y) == (ca.x, ca.y))
             if same and ca.population < cb.population:
                 add(2, "city", f"{ca.name} population fell from {cb.population} to {ca.population}.")
-            if ca.population > cb.population: add(3, "city", f"{ca.name} grew to population {ca.population}.")
+            if same and ca.population > cb.population: add(3, "city", f"{ca.name} grew to population {ca.population}.")
             item = cb.currently_building
             witnessed = same and before.completed_after.get(cid) == item
             if item not in PRODUCTION_STATUS_TEXT and (ca.currently_building != item or witnessed):
@@ -1412,7 +1412,7 @@ class GameState:
                 add(2, "city", f"{ca.name} finished building {item}. Now: {now}." if completed
                     else f"{ca.name} production queue changed from {item}; completion unconfirmed. Now: {now}.")
         for cid, ca in after.cities.items():
-            if cid not in before.cities: add(2, "city", f"New city founded: {ca.name}!")
+            if cid not in before.cities: add(2, "city", f"Newly in your city list: {ca.name} (id:{cid}).")
         for cat, label, prev, curr in (("research", "Research", before.current_research, after.current_research),
                                        ("civic", "Civic", before.current_civic, after.current_civic)):
             if prev != "None" and curr != prev: add(2, cat, f"{label} complete: {prev}! Now: {curr}.")
