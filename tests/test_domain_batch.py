@@ -10,7 +10,7 @@ from time import perf_counter_ns
 
 import pytest
 
-from civ_api import decision, end_turn, lua, narrate
+from civ_api import decision, decode_rows, end_turn, lua, narrate
 
 
 def read_queues(rows):
@@ -63,6 +63,10 @@ def command(selected, *, packed=True, json_call=False):
 def unpack(report, selected):
     lines = report.splitlines()
     scope = end_turn._world_observation(lines)
+    (civ, seed, owner), turn = scope
+    observed = [line for line in lines if line.startswith("TURN_WORLD_SEEN|")]
+    if observed != [f"TURN_WORLD_SEEN|{civ}|{seed}|{owner}|{turn}"] * 2:
+        raise ValueError("World changed during batch")
     frames = decision.unpack_sections(lines, selected)
     if set(frames) != set(selected) or not all(f['complete'] for f in frames.values()):
         raise ValueError("Incomplete probe")
@@ -72,6 +76,12 @@ def unpack(report, selected):
         if not rows or any(r.startswith(('ERR:', 'SPY_ESCAPE_QUERY_UNKNOWN', 'SPY_TRAVEL_QUERY_UNKNOWN',
                                          'SPY_ONMAP_QUERY_UNKNOWN', 'DECISION_ERROR|')) for r in rows):
             raise ValueError(f"Unavailable: {name}")
+        if name == "congress" and lua.parse_congress_phase(rows)[2] != turn:
+            raise ValueError("Congress from another turn")
+        if name == "spies":
+            owners = [r for r in decode_rows(rows, "SPY_JSON") if r[0] == "SPY_OWNER"]
+            if owners != [["SPY_OWNER", owner]] or type(owners[0][1]) is not int:
+                raise ValueError("Spies from another player")
         result[name] = rows
     return scope, result
 
@@ -441,3 +451,15 @@ def test_queue_probe_rejects_missing_cities_and_preserves_unknown_orders():
     assert queues[196610] == ("QUEUE_CURRENT_ITEM_UNKNOWN", -1)
     with pytest.raises(AssertionError, match="matching city"):
         check_shared_facts({"queues": queues, "production_262147": []})
+
+
+@pytest.mark.parametrize("old,new", [
+    ("TURN_WORLD_SEEN|CIVILIZATION_GRAN_COLOMBIA", "TURN_WORLD_SEEN|CIVILIZATION_MALI"),
+    ("WC_PHASE|false|NONE|227|", "WC_PHASE|false|NONE|226|"),
+    ('["SPY_OWNER",0]', '["SPY_OWNER",1]'),
+])
+def test_scope_cannot_be_overridden_by_a_single_clean_footer(old, new):
+    report = SAMPLE.with_name("CY251.txt").read_text()
+    assert old in report
+    with pytest.raises(ValueError):
+        unpack(report.replace(old, new, 1), readers(CITIES))

@@ -8,8 +8,9 @@ import json
 from statistics import median
 from time import perf_counter
 
-from test_domain_batch import CITIES, SAMPLE, readers
+from test_domain_batch import SAMPLE, readers
 from test_domain_invariants import capture
+from test_domain_transitions import EGYPT_CITIES
 
 
 def observations():
@@ -91,7 +92,7 @@ def changes(key, lines):
 
 
 def audit(samples, *, fast):
-    selected = readers(CITIES)
+    selected = readers(EGYPT_CITIES)
     counts, missed = Counter(), {}
     verified = {}
 

@@ -60,6 +60,7 @@ MALI = SAMPLE.with_name("domain-mali-queues.json")
 MALI_POINTS = [("EC", n) for n in (587, 597, 607, 663, 720, 747, 788, 813, 829, 858, 872, 913,
                                     978, 1018, 1057, 1084, 1119, 1171, 1235, 1254)]
 MALI_POINTS += [('ED', n) for n in (10, 22, 72, 87, 101, 111)]
+MALI_POINTS += [("EE", n) for n in (116, 154, 170, 217)]
 MALI_ITEMS = ("DISTRICT_SUGUBA", "UNIT_SPY", "BUILDING_STOCK_EXCHANGE", "BUILDING_BANK", "PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB")
 SESSION_ITEMS = ("UNIT_SPY", "UNIT_SETTLER", "UNIT_BUILDER", "UNIT_MEDIC")
 
@@ -575,6 +576,14 @@ def test_mali_orders_are_independent_of_prices_and_keep_progress_after_occupatio
             for v in (e, f)] == [(11, 6), (10, 7)]
     for before, after, changed in ((a,b,"spies"), (c,d,"spies"), (d,e,"queues"), (e,f,"envoys")):
         assert {k for k in before if before[k] != after[k]} == {changed}
+
+    before, after, next_turn = (states[k] for k in ("EE154", "EE170", "EE217"))
+    assert {k for k in before if before[k] != after[k]} == {"envoys"}
+    assert [v["envoys"].tokens_available for v in (before, after, next_turn)] == [12, 11, 11]
+    geneva = [next(c for c in v["envoys"].city_states if c.player_id == 9)
+              for v in (before, after, next_turn)]
+    assert [(v.effective_envoys, v.suzerain_id) for v in geneva] == [(2, -1), (3, 0), (3, 0)]
+    assert [v["congress"].favor for v in (states["EE116"], before, after, next_turn)] == [47, 50, 50, 54]
 
 
 if __name__ == "__main__":
