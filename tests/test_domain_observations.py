@@ -87,7 +87,7 @@ def test_native_notification_entry_failure_cannot_certify_an_empty_list(failure)
     (['CULTURE_DOMINANCE', 0, 1, True], ['CULTURE_DOMINANCE', 0, 1, False], 'culture_dominance'),
 ])
 def test_conflicting_victory_facts_for_one_subject_are_excluded(first, second, attribute):
-    from civ_mcp.lua.victory import parse_victory_progress_response
+    from civ_api import lua as lq
 
     rows = [
         ['VICTORY_CONTEXT', 12, 0], ['VICTORY_ENABLED_KNOWN', True],
@@ -99,4 +99,4 @@ def test_conflicting_victory_facts_for_one_subject_are_excluded(first, second, a
     assert not observed.complete and not observed.value.complete
     assert getattr(observed.value, attribute) == {}
     with pytest.raises(ValueError):
-        parse_victory_progress_response(payload)
+        lq.parse_victory_progress_response(payload)
