@@ -182,7 +182,7 @@ def _overview_response(turn=12, player_id=0, num_cities=1, *extra_rows):
 def _unit_row():
     row = _json_unit_row()
     row[1:22] = [
-        65536, 1, "Warrior", "UNIT_WARRIOR", 10, 20, 2.0, 2.0, 100, 100,
+        65536, 0, "Warrior", "UNIT_WARRIOR", 10, 20, 2.0, 2.0, 100, 100,
         0, 0, 0, [], False, False, "", 0, [], "", None,
     ]
     return row
