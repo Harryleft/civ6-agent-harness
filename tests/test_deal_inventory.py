@@ -1,0 +1,130 @@
+"""Compare allowed, directed deal terms with the roster and treasury."""
+import asyncio
+import json
+
+import pytest
+
+from civ_api import GameState, lua, narrate
+from test_alliance_eligibility import EligibleAllianceConn
+
+
+def egypt():
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute("""
+DealDirection={OUTGOING=1}
+DealItemTypes.RESOURCES=3; DealItemTypes.CITIES=4
+DealManager.GetWorkingDeal=function() return {} end
+GameInfo.Resources={[3]={Name="Niter",ResourceType="RESOURCE_NITER",ResourceClassType="RESOURCECLASS_STRATEGIC"}}
+ours={Type=3,ForType=3,IsValid=true,MaxAmount=25}
+theirs={Type=3,ForType=3,IsValid=false,MaxAmount=12}
+town={Type=4,ForType=131073,ForTypeName="Town",IsValid=true,MaxAmount=0}
+DealManager.GetPossibleDealItems=function(source,dest,kind)
+ if kind==3 then return {source==0 and ours or theirs} end
+ if kind==4 then return {town} end
+ return {}
+end
+PlayersVisibility={[0]={IsRevealed=function() return false end}}
+for _,id in ipairs({0,2}) do
+ local function city(n)
+  return {GetID=function() return n end,GetName=function() return n==65536 and "Capital" or "Town" end,
+    GetPopulation=function() return 14 end,IsCapital=function() return n==65536 end,
+    GetX=function()return 10 end,GetY=function()return 10 end}
+ end
+ Players[id].GetCities=function()return {Members=function()return ipairs({city(65536),city(131073)}) end} end
+end
+""")
+    return conn
+
+
+def read(conn):
+    return asyncio.run(GameState(conn).get_deal_options(2))
+
+
+def test_egypt_di65_positive_maximum_does_not_override_directional_refusal():
+    conn = egypt()
+    opts = read(conn)
+    assert opts.our_strategics == ["Niter x25"] and opts.their_strategics == []
+    assert opts.their_resource_offers_known
+    conn.lua.execute("ours.IsValid=false;theirs.IsValid=true")
+    opts = read(conn)
+    assert opts.their_strategics == ["Niter x12"] and opts.our_strategics == []
+
+
+@pytest.mark.parametrize("change", ["ours.IsValid=nil", "ours.Type=4", "ours.IsValid=1", "ours.MaxAmount=0"])
+def test_unverified_resource_is_never_advertised(change):
+    conn = egypt()
+    conn.lua.execute(change)
+    opts = read(conn)
+    assert not opts.our_resource_offers_known and not opts.our_strategics
+    assert opts.their_resource_offers_known
+
+
+def test_city_offers_come_from_the_chooser_even_when_max_amount_is_zero():
+    conn = egypt()
+    opts = read(conn)
+    assert [c.city_id for c in opts.our_cities] == [131073]
+    assert [c.city_id for c in opts.their_cities] == [131073]
+    assert opts.our_cities[0].population == 14
+    assert opts.their_cities[0].population is None
+    conn.lua.execute("town.IsValid=false")
+    assert read(conn).their_cities == []
+    conn.lua.execute("town.IsValid=true;town.ForType=262147")
+    assert "Their city eligibility unknown" in narrate.narrate_deal_options(read(conn))
+
+
+@pytest.mark.parametrize("expr", ["nil", "false", "0/0", "-1", "3.75"])
+def test_unobservable_favor_is_not_zero_or_rounded(expr):
+    conn = egypt()
+    conn.lua.execute("Players[2].GetFavor=function() return " + expr + " end")
+    opts = read(conn)
+    assert opts.our_favor == 0 and opts.their_favor is None
+    assert "Favor: unknown" in narrate.narrate_deal_options(opts)
+
+
+def frame(records):
+    return ["DEAL_OPTIONS_JSON|" + json.dumps(dict(schema_version=2, row_count=len(records), rows=records))]
+
+
+ROWS = [
+    ["CIV", 2, "Brazil"], ["ECON", 112.33203125, -11.359375, 88, 388.625, 90.6796875, 84],
+    ["RES", "Niter", "RESOURCE_NITER", "RESOURCECLASS_STRATEGIC", 25, 0],
+    ["OB", False], ["ALLIANCE", False, ""],
+    *[[tag, side, value] for tag, value in (("RES_KNOWN", True), ("CAPTIVES", []), ("CITY_KNOWN", True))
+      for side in ("OURS", "THEIRS")],
+    ["CITY", "OURS", 131073, "Town", 9, False], ["CITY", "THEIRS", 131073, "Town", 5, False],
+]
+
+
+@pytest.mark.parametrize("tag,index,bad", [
+    ("CIV",1,True), ("CIV",1,63), ("CIV",2,False), ("ECON",1,True), ("ECON",2,"0"),
+    ("ECON",3,-1), ("ECON",6,4.5), ("RES",4,0.5), ("RES",4,-2), ("RES",5,4),
+    ("RES",3,"NOT_LUXURY"), ("RES_KNOWN",1,"LOCAL"), ("RES_KNOWN",2,1),
+    ("CAPTIVES",2,["A","A"]), ("CITY",1,"OTHER"), ("CITY",2,1.5), ("CITY",4,0), ("CITY",5,1),
+    ("OB",1,"false"), ("ALLIANCE",1,1), ("ALLIANCE",2,True),
+])
+def test_trade_corruption_at_constant_size(tag, index, bad):
+    rows = [list(r) for r in ROWS]
+    next(row for row in rows if row[0] == tag)[index] = bad
+    with pytest.raises(ValueError):
+        lua.parse_deal_options_response(frame(rows))
+
+
+def test_each_directed_identity_is_unique_and_summary_is_mandatory():
+    forward = lua.parse_deal_options_response(frame(ROWS))
+    assert forward == lua.parse_deal_options_response(frame(ROWS[::-1]))
+    for i, row in enumerate(ROWS):
+        with pytest.raises(ValueError):
+            lua.parse_deal_options_response(frame([*ROWS, row]))
+        if row[0] not in ("CITY", "RES"):
+            with pytest.raises(ValueError):
+                lua.parse_deal_options_response(frame([*ROWS[:i], *ROWS[i+1:]]))
+
+
+def test_public_query_rejects_a_complete_response_for_a_different_civilization():
+    conn = egypt()
+    async def wrong(*args, **kwargs):
+        return frame([["CIV", 1, "China"], *ROWS[1:]])
+    conn.execute_write = wrong
+    with pytest.raises(ValueError):
+        read(conn)

@@ -158,7 +158,7 @@ DealDirection={OUTGOING=1};DealItemTypes.RESOURCES=3
 DealManager.GetWorkingDeal=function(direction,me,other) assert(direction==1 and me==0 and other==2);return {} end
 DealManager.GetPossibleDealItems=function(source,dest,kind,deal)
  assert(source~=dest and kind==3 and type(deal)=='table')
- if source==0 then return {{ForType=3,MaxAmount=2}} end
+ if source==0 then return {{Type=kind,IsValid=true,ForType=3,MaxAmount=2}} end
  return {}
 end
 """)

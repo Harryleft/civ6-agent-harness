@@ -214,14 +214,15 @@ DiplomacyContext = _dto('DiplomacyContext', (
     "status: str = 'UNKNOWN'; reason: str = ''; sessions: list[DiplomacySession] = []; deals: list[PendingDeal] = []; "
     "outgoing_summary: str = ''; negotiation_fingerprint: str = ''; negotiation_phase: str = 'UNKNOWN'; negotiation_summary: str = ''"
 ))
-TradeableCity = _dto('TradeableCity', 'city_id: int; name: str; population: int; is_capital: bool')
+TradeableCity = _dto('TradeableCity', 'city_id: int; name: str; population: int | None; is_capital: bool')
 DealOptions = _dto('DealOptions', (
-    'other_player_id: int; other_civ_name: str; our_gold: float = 0; our_gpt: float = 0; our_favor: int = 0; their_gold: float = 0; '
-    'their_gpt: float = 0; their_favor: int = 0; our_luxuries: list[str] = []; our_strategics: list[str] = []; '
+    'other_player_id: int; other_civ_name: str; our_gold: float = 0; our_gpt: float = 0; our_favor: int | None = None; their_gold: float = 0; '
+    'their_gpt: float = 0; their_favor: int | None = None; our_luxuries: list[str] = []; our_strategics: list[str] = []; '
     'their_luxuries: list[str] = []; their_strategics: list[str] = []; our_cities: list[TradeableCity] = []; '
     'their_cities: list[TradeableCity] = []; has_open_borders: bool | None = None; alliance_eligible: bool = False; '
     'current_alliance: str | None = None; our_resource_offers_known: bool = False; their_resource_offers_known: bool = False; '
-    'our_captive_offers: list[str] | None = None; their_captive_offers: list[str] | None = None'
+    'our_captive_offers: list[str] | None = None; their_captive_offers: list[str] | None = None; '
+    'our_city_offers_known: bool = False; their_city_offers_known: bool = False'
 ))
 TestTradeItem = _dto('TestTradeItem', 'side: str; item_type: str; amount: int; duration: int; value_id: str; subtype_id: str')
 TestTradeResult = _dto('TestTradeResult', (

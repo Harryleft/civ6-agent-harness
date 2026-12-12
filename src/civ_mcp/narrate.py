@@ -608,7 +608,11 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
         return [f"\n{title}:", fragment(f"  Luxuries: {', '.join(lux)}", bool(lux)),
                 fragment(f"  Strategics: {', '.join(strat)}", bool(strat)),
                 fragment("  None currently offered.", known and not (lux or strat))]
-    city_sec = lambda side, cities: section(f"\n{side} cities ({len(cities)}):", cities, lambda c: f"  {c.name} (id={c.city_id}, pop {c.population}){_w(c.is_capital, ' (CAPITAL)')}", when=bool(cities))
+    def city_sec(side, cities, known):
+        if not known:
+            return f"\n{side} city eligibility unknown"
+        return [f"\n{side} eligible cities ({len(cities)}):",
+                *(f"  {c.name} (id={c.city_id}, pop {number(c.population)})" for c in cities)]
     alliance = match(
         (bool(opts.current_alliance), lambda: f"  Alliance: {opts.current_alliance} (active)"),
         (opts.alliance_eligible, "  Alliance: at least one native type is eligible; form_alliance checks the selected type"),
@@ -617,14 +621,15 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
     borders = {True: "active", False: "not active", None: "unknown"}[opts.has_open_borders]
     return render_lines(
         f"Trade options with {opts.other_civ_name} (player {opts.other_player_id}):", "\nEconomy:",
-        f"  Our gold: {number(opts.our_gold)} ({'+' if opts.our_gpt >= 0 else ''}{number(opts.our_gpt)}/turn) | Favor: {opts.our_favor}",
-        f"  Their gold: {number(opts.their_gold)} ({'+' if opts.their_gpt >= 0 else ''}{number(opts.their_gpt)}/turn) | Favor: {opts.their_favor}",
+        f"  Our gold: {number(opts.our_gold)} ({'+' if opts.our_gpt >= 0 else ''}{number(opts.our_gpt)}/turn) | Favor: {number(opts.our_favor)}",
+        f"  Their gold: {number(opts.their_gold)} ({'+' if opts.their_gpt >= 0 else ''}{number(opts.their_gpt)}/turn) | Favor: {number(opts.their_favor)}",
         res_sec("Our", opts.our_luxuries, opts.our_strategics, opts.our_resource_offers_known),
         res_sec("Their", opts.their_luxuries, opts.their_strategics, opts.their_resource_offers_known),
         "\nCaptured spies (read only):",
         "  Our captive eligibility unknown" if opts.our_captive_offers is None else "  We can return: " + (", ".join(opts.our_captive_offers) or "none"),
         "  Their captive eligibility unknown" if opts.their_captive_offers is None else "  They can return: " + (", ".join(opts.their_captive_offers) or "none"),
-        city_sec("Our", opts.our_cities), city_sec("Their", opts.their_cities),
+        city_sec("Our", opts.our_cities, opts.our_city_offers_known),
+        city_sec("Their", opts.their_cities, opts.their_city_offers_known),
         "\nAgreements:", f"  Open borders from {opts.other_civ_name}: {borders}", alliance,
     )
 

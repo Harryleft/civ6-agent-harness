@@ -303,91 +303,150 @@ def build_deal_options_query(other_player_id: int) -> str:
            f'if not pDiplo:HasMet(target) then {_bail(f"ERR:NOT_MET|Have not met player {other_player_id}")} end')
     return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + LUA_DENSE_LEN + _LUA_READ + hdr + """
 emit("CIV",target,(Locale.Lookup(PlayerConfigurations[target]:GetCivilizationShortDescription()):gsub("|","/")))
-local function econ(p) local t=Players[p]:GetTreasury(); return t:GetGoldBalance(),t:GetGoldYield()-t:GetTotalMaintenance(),observed(function() return math.floor(Players[p]:GetFavor() or 0) end) or 0 end
+local function econ(p)
+ local t=Players[p]:GetTreasury()
+ local favor=observed(function() return Players[p]:GetFavor() end)
+ if not integer(favor) or favor<0 then favor=nil end
+ return t:GetGoldBalance(),t:GetGoldYield()-t:GetTotalMaintenance(),favor
+end
 local og,ogpt,ofav=econ(me); local tg,tgpt,tfav=econ(target); emit("ECON",og,ogpt,ofav,tg,tgpt,tfav)
 local deal=observed(function()
  if type(DealManager.GetPossibleDealItems)=="function" then return DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target) end
 end)
-for _,source in ipairs({me,target}) do
- local ours=source==me; local dest=ours and target or me
- local offers=deal and observed(function() return DealManager.GetPossibleDealItems(source,dest,DealItemTypes.RESOURCES,deal) end)
- local count=_denseLen(offers); local known=count~=nil
- for index=1,count or 0 do
-  local entry=offers[index]; local row=type(entry)=="table" and entry.ForType and GameInfo.Resources[entry.ForType]
-  local amount=type(entry)=="table" and entry.MaxAmount
-  if not row or type(amount)~="number" or amount<0 or amount>=math.huge or amount~=math.floor(amount) then known=false
-  elseif amount>0 then emit("RES",Locale.Lookup(row.Name),row.ResourceType,row.ResourceClassType or "",ours and amount or 0,ours and 0 or amount) end
+-- MaxAmount is a limit, not eligibility. A valid city or captive can have a zero limit.
+local function choices(source,dest,kind)
+ if not deal or not kind then return nil end
+ local items=DealManager.GetPossibleDealItems(source,dest,kind,deal)
+ local n=_denseLen(items)
+ if not n then return nil end
+ local result,seen={},{}
+ for i=1,n do
+  local item=items[i]
+  if type(item)~="table" or item.Type~=kind or type(item.IsValid)~="boolean" then return nil end
+  if item.IsValid then
+   if not integer(item.ForType) or seen[item.ForType] then return nil end
+   seen[item.ForType]=true
+   result[#result+1]=item
+  end
  end
- emit("RES_KNOWN",ours and "OURS" or "THEIRS",known)
+ return result
+end
+for _,source in ipairs({me,target}) do
+ local ours=source==me; local dest=ours and target or me; local side=ours and "OURS" or "THEIRS"
+ local offers=observed(function()
+  local result={}
+  local items=choices(source,dest,DealItemTypes.RESOURCES)
+  if not items then return nil end
+  for _,item in ipairs(items) do
+   local row=GameInfo.Resources[item.ForType]
+   if not row or not integer(item.MaxAmount) or item.MaxAmount<=0 then return nil end
+   result[#result+1]={Locale.Lookup(row.Name),row.ResourceType,row.ResourceClassType,item.MaxAmount}
+  end
+  return result
+ end)
+ emit("RES_KNOWN",side,offers~=nil)
+ for _,r in ipairs(offers or {}) do emit("RES",r[1],r[2],r[3],ours and r[4] or 0,ours and 0 or r[4]) end
+ local towns=observed(function()
+  local items=choices(source,dest,DealItemTypes.CITIES)
+  if not items then return nil end
+  local byId,result={},{}
+  for _,c in Players[source]:GetCities():Members() do byId[c:GetID()]=c end
+  for _,item in ipairs(items) do
+   local city=byId[item.ForType]
+   if not city or city:IsCapital()~=false or type(item.ForTypeName)~="string" or item.ForTypeName=="" then return nil end
+   local population=nil
+   if ours or PlayersVisibility[me]:IsRevealed(city:GetX(),city:GetY())==true then population=city:GetPopulation() end
+   result[#result+1]={item.ForType,item.ForTypeName,population}
+  end
+  return result
+ end)
+ emit("CITY_KNOWN",side,towns~=nil)
+ for _,town in ipairs(towns or {}) do emit("CITY",side,town[1],town[2],town[3],false) end
  local captives=deal and observed(function()
-  if DealItemTypes.CAPTIVE==nil then return nil end
-  local items=DealManager.GetPossibleDealItems(source,dest,DealItemTypes.CAPTIVE,deal)
-  local n=_denseLen(items)
-  if not n then return nil end
-  local names,seen=A(),{}
-  for i=1,n do
-   local item=items[i]
-   if type(item)~="table" or type(item.IsValid)~="boolean" then return nil end
-   -- A captive is identified by name index, even when MaxAmount is zero.
-   if item.IsValid then
-    local k=item.ForType
-    if item.Type~=DealItemTypes.CAPTIVE or type(k)~="number" or k<0 or k~=math.floor(k) or seen[k]
-     or type(item.ForTypeName)~="string" or item.ForTypeName=="" then return nil end
-    seen[k]=true
-    names[#names+1]=Locale.Lookup(item.ForTypeName).." (name index "..k..")"
-   end
+  local names=A()
+  local items=choices(source,dest,DealItemTypes.CAPTIVE)
+  if not items then return nil end
+  for _,item in ipairs(items) do
+   if item.ForType<0 or type(item.ForTypeName)~="string" or item.ForTypeName=="" then return nil end
+   names[#names+1]=Locale.Lookup(item.ForTypeName).." (name index "..item.ForType..")"
   end
   return names
  end)
- emit("CAPTIVES",ours and "OURS" or "THEIRS",captives or nil)
+ emit("CAPTIVES",side,captives or nil)
 end
 local borders=observed(function() return pDiplo:HasOpenBordersFrom(target) end)
 if type(borders)~="boolean" then borders=nil end; emit("OB",borders)
 local curA=currentAlliance(pDiplo,target,nativeRelationship(target,me)) or ""
 emit("ALLIANCE",anyNativeAllianceEligible(pDiplo,me,target),curA)
-for _,s in ipairs({{"OURS",me},{"THEIRS",target}}) do
- for _,c in Players[s[2]]:GetCities():Members() do emit("CITY",s[1],c:GetID(),Locale.Lookup(c:GetName()):gsub("|","/"),c:GetPopulation(),c:IsCapital()) end
-end
 print("DEAL_OPTIONS_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows}))""")
 
 
-def parse_deal_options_response(lines: list[str]) -> DealOptions:
-    opts = DealOptions(other_player_id=0, other_civ_name="")
-    captive_sides = set()
-    for parts in decode_rows(lines, "DEAL_OPTIONS_JSON"):
-        tag = parts[0]
-        if tag == "CIV" and len(parts) >= 3:
-            opts.other_player_id, opts.other_civ_name = int(parts[1]), parts[2]
-        elif tag == "ECON" and len(parts) >= 7:
-            opts.our_gold, opts.our_gpt, opts.our_favor, opts.their_gold, opts.their_gpt, opts.their_favor = parts[1:7]
-        elif tag == "RES" and len(parts) >= 6:
-            name, rc, oa, ta = parts[1], parts[3], int(parts[4]), int(parts[5])
-            for amt, lux, strat in ((oa, opts.our_luxuries, opts.our_strategics), (ta, opts.their_luxuries, opts.their_strategics)):
-                if amt > 0:
-                    lbl = f"{name} x{amt}" if amt > 1 else name
-                    (lux if "LUXURY" in rc else strat if "STRATEGIC" in rc else []).append(lbl)
-        elif tag == "CAPTIVES":
-            if (len(parts) != 3 or parts[1] not in ("OURS", "THEIRS") or parts[1] in captive_sides
-                    or parts[2] is not None and (not isinstance(parts[2], list)
-                        or not all(isinstance(s, str) and s.strip() for s in parts[2]))):
-                raise ValueError("Invalid captive trade offers")
-            captive_sides.add(parts[1])
-            if parts[1] == "OURS":
-                opts.our_captive_offers = parts[2]
-            else:
-                opts.their_captive_offers = parts[2]
-        elif tag == "RES_KNOWN" and len(parts) == 3:
-            if parts[1] == "OURS": opts.our_resource_offers_known = parts[2] is True
-            elif parts[1] == "THEIRS": opts.their_resource_offers_known = parts[2] is True
-        elif tag == "OB" and len(parts) >= 2:
-            opts.has_open_borders = parts[1] if type(parts[1]) is bool else None
-        elif tag == "ALLIANCE" and len(parts) >= 3:
-            opts.alliance_eligible = parts[1] is True
-            if parts[2]:
-                opts.current_alliance = parts[2]
-        elif tag == "CITY" and len(parts) >= 6:
-            (opts.our_cities if parts[1] == "OURS" else opts.their_cities).append(
-                TradeableCity(int(parts[2]), parts[3], int(parts[4]), parts[5] is True))
+def parse_deal_options_response(lines: list[str], *, expected_player: int | None = None) -> DealOptions:
+    singles, directional = {}, {}
+    offers, towns = {}, {}
+    for tag, *fields in decode_rows(lines, "DEAL_OPTIONS_JSON"):
+        if tag in ("CIV", "ECON", "OB", "ALLIANCE"):
+            if tag in singles:
+                raise ValueError("Repeated trade header")
+            singles[tag] = fields
+        elif tag in ("CAPTIVES", "RES_KNOWN", "CITY_KNOWN"):
+            if len(fields) != 2 or fields[0] not in ("OURS", "THEIRS") or (tag, fields[0]) in directional:
+                raise ValueError("Invalid trade direction or repeated summary")
+            side, value = fields
+            if tag == "CAPTIVES":
+                if value is not None and (not isinstance(value, list)
+                        or not all(isinstance(s, str) and s.strip() for s in value) or len(set(value)) != len(value)):
+                    raise ValueError("Invalid captive trade offers")
+            elif type(value) is not bool:
+                raise ValueError("Invalid trade eligibility")
+            directional[tag, side] = value
+        elif tag == "RES":
+            if not valid_cells(fields, "sssii"):
+                raise ValueError("Malformed trade resource")
+            name, resource, kind, ours, theirs = fields
+            side = "OURS" if ours else "THEIRS"
+            if (not name or not resource.startswith("RESOURCE_") or (side, resource) in offers
+                    or kind not in ("RESOURCECLASS_LUXURY", "RESOURCECLASS_STRATEGIC")
+                    or min(ours, theirs) != 0 or max(ours, theirs) <= 0):
+                raise ValueError("Invalid directional resource offer")
+            offers[side, resource] = name, kind, max(ours, theirs)
+        elif tag == "CITY":
+            if not valid_cells(fields[:3], "sis") or len(fields) != 5:
+                raise ValueError("Malformed trade city")
+            side, city, name, pop, capital = fields
+            if (side not in ("OURS", "THEIRS") or city < 0 or not name or (side, city) in towns
+                    or capital is not False or (pop is not None and (type(pop) is not int or pop < 1))):
+                raise ValueError("Invalid trade city identity or population")
+            towns[side, city] = TradeableCity(city, name, pop, capital)
+        else:
+            raise ValueError("Unknown trade option")
+    if len(singles) != 4 or len(directional) != 6:
+        raise ValueError("Incomplete trade summaries")
+    civ, econ = singles["CIV"], singles["ECON"]
+    if (not valid_cells(civ, "is") or not 0 <= civ[0] <= 62 or not civ[1]
+            or (expected_player is not None and civ[0] != expected_player)):
+        raise ValueError("Wrong trade partner")
+    if (len(econ) != 6 or not valid_cells(econ[:2] + econ[3:5], "nnnn")
+            or any(v is not None and (type(v) is not int or v < 0) for v in econ[2::3])):
+        raise ValueError("Invalid trade economy")
+    if not valid_cells(singles["OB"], "B") or not valid_cells(singles["ALLIANCE"], "bs"):
+        raise ValueError("Invalid agreement state")
+    opts = DealOptions(*civ, *econ, has_open_borders=singles["OB"][0],
+                       alliance_eligible=singles["ALLIANCE"][0], current_alliance=singles["ALLIANCE"][1] or None,
+                       our_resource_offers_known=directional["RES_KNOWN", "OURS"],
+                       their_resource_offers_known=directional["RES_KNOWN", "THEIRS"],
+                       our_city_offers_known=directional["CITY_KNOWN", "OURS"],
+                       their_city_offers_known=directional["CITY_KNOWN", "THEIRS"],
+                       our_captive_offers=directional["CAPTIVES", "OURS"], their_captive_offers=directional["CAPTIVES", "THEIRS"])
+    for (side, _), (name, kind, amount) in offers.items():
+        if not directional["RES_KNOWN", side]:
+            raise ValueError("Unverified resource offers")
+        lux, strat = (opts.our_luxuries, opts.our_strategics) if side == "OURS" else (opts.their_luxuries, opts.their_strategics)
+        (lux if kind == "RESOURCECLASS_LUXURY" else strat).append(f"{name} x{amount}" if amount > 1 else name)
+    for (side, _), town in towns.items():
+        if not directional["CITY_KNOWN", side]:
+            raise ValueError("Unverified city offers")
+        (opts.our_cities if side == "OURS" else opts.their_cities).append(town)
     return opts
 
 
