@@ -65,7 +65,18 @@ local ok,unitID,pointsNetChange=pcall(function()
  for id,u in pairs(ownedUnits(r.owner)) do if not r.ids[id] then local gp=u:GetGreatPerson();if gp and gp:GetIndividual()==r.individual then assert(found==nil);found=id end end end
  if r.kind=="reject_great_person" then
   reason="ORIGINAL_REJECTION_UNCONFIRMED";local gp=Game.GetGreatPeople()
-  assert(found==nil and gp:CanRejectPerson(r.owner,r.individual)==false and gp:CanRecruitPerson(r.owner,r.individual)==false);return -1
+  assert(found==nil and gp:CanRejectPerson(r.owner,r.individual)==false and gp:CanRecruitPerson(r.owner,r.individual)==false)
+  if r.cost==0 then
+   -- A rival taking the candidate also disables both actions, with no local point change.
+   local offered=0
+   for _,e in ipairs(timeline(gp)) do
+    if e.Individual==r.individual then
+     assert(e.Class==r.class and (e.Claimant==nil or e.Claimant==-1 or e.Claimant==r.owner));offered=offered+1
+    end
+   end
+   assert(offered==1)
+  end
+  return -1
  end
  assert(found~=nil)
  if not exactCost then

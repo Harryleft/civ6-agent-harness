@@ -218,3 +218,23 @@ function applyPool(op,p) apply(op,p);current[3]={Individual=146,Class=4,Cost=114
     conn.lua.execute('current[3]=nil')
     assert asyncio.run(state.recruit_great_person(146)).startswith('RECRUITED|')
     assert conn.lua.eval('#submissions')==1
+
+
+def test_another_player_claiming_a_free_pass_candidate_does_not_prove_our_rejection():
+    conn=GreatPeopleConn();state=GameState(conn)
+    conn.lua.execute("""
+rejectCost=0
+function applyPool(op,p)
+ assert(op==12 and p.individual==42)
+ current={{Individual=43,Class=3,Cost=200}}
+end
+gp.GetPastTimeline=function() return {{Individual=42,Class=3,Claimant=1}} end
+""")
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.reject_great_person(42))
+    assert conn.lua.eval('#submissions')==1 and not conn.lua.eval('passed[42]')
+
+
+def test_confirm_free_pass_with_the_original_candidate_still_in_the_pool():
+    conn=GreatPeopleConn();state=GameState(conn);conn.lua.execute('rejectCost=0')
+    assert asyncio.run(state.reject_great_person(42)).startswith('REJECTED|')
+    assert conn.lua.eval('passed[42] and #submissions==1')
