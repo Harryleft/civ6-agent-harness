@@ -111,3 +111,10 @@ end
     text = narrate.narrate_trade_routes(status)
     assert 'free route slot' not in text
     assert 'needs trade_route' not in text
+
+
+def test_free_route_slot_does_not_imply_permission_to_build_another_trader():
+    status = asyncio.run(GameState(RouteConn()).get_trade_routes())
+    text = narrate.narrate_trade_routes(status)
+    assert '1 free route slot' in text
+    assert 'build/buy' not in text
