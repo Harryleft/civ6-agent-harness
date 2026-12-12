@@ -135512,6 +135512,15 @@
           },
           "target": "LEADER_CATHERINE_DE_MEDICI",
           "type": "owned_by"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 7,
+            "table": "DiplomaticVisibilitySources"
+          },
+          "target": "SOURCE_TRAIT",
+          "type": "visibility_source"
         }
       ],
       "rule": {
@@ -135606,6 +135615,27 @@
             "source_ref": {
               "row": 581,
               "table": "TraitModifiers"
+            }
+          },
+          {
+            "facts": {
+              "ActionDescription": "LOC_VIZSOURCE_ACTION_TRAIT",
+              "Ally": 0,
+              "Delegate": 0,
+              "Description": "LOC_VIZSOURCE_TRAIT",
+              "FromCitizen": 1,
+              "GossipString": "LOC_GOSSIP_SOURCE_TRAIT",
+              "GreatPersonIndividualType": null,
+              "LevelRequired": 0,
+              "PrereqTech": null,
+              "Spy": 0,
+              "Trader": 0,
+              "TraitType": "FLYING_SQUADRON_TRAIT",
+              "VisibilitySourceType": "SOURCE_TRAIT"
+            },
+            "source_ref": {
+              "row": 7,
+              "table": "DiplomaticVisibilitySources"
             }
           },
           {
@@ -136044,6 +136074,10 @@
         {
           "row": 581,
           "table": "TraitModifiers"
+        },
+        {
+          "row": 7,
+          "table": "DiplomaticVisibilitySources"
         },
         {
           "row": 2376,
@@ -272492,6 +272526,15 @@
           },
           "target": "TRAIT_LEADER_MAJOR_CIV",
           "type": "inherited_trait"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 7,
+            "table": "DiplomaticVisibilitySources"
+          },
+          "target": "SOURCE_TRAIT",
+          "type": "visibility_source"
         }
       ],
       "rule": {
@@ -273249,6 +273292,27 @@
             "source_ref": {
               "row": 581,
               "table": "TraitModifiers"
+            }
+          },
+          {
+            "facts": {
+              "ActionDescription": "LOC_VIZSOURCE_ACTION_TRAIT",
+              "Ally": 0,
+              "Delegate": 0,
+              "Description": "LOC_VIZSOURCE_TRAIT",
+              "FromCitizen": 1,
+              "GossipString": "LOC_GOSSIP_SOURCE_TRAIT",
+              "GreatPersonIndividualType": null,
+              "LevelRequired": 0,
+              "PrereqTech": null,
+              "Spy": 0,
+              "Trader": 0,
+              "TraitType": "FLYING_SQUADRON_TRAIT",
+              "VisibilitySourceType": "SOURCE_TRAIT"
+            },
+            "source_ref": {
+              "row": 7,
+              "table": "DiplomaticVisibilitySources"
             }
           },
           {
@@ -280152,6 +280216,10 @@
         {
           "row": 581,
           "table": "TraitModifiers"
+        },
+        {
+          "row": 7,
+          "table": "DiplomaticVisibilitySources"
         },
         {
           "row": 245,
@@ -1155248,6 +1155316,15 @@
           },
           "target": "UNIT_SULEIMAN_JANISSARY",
           "type": "unique_content"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 6,
+            "table": "Governors"
+          },
+          "target": "GOVERNOR_IBRAHIM",
+          "type": "unique_content"
         }
       ],
       "rule": {
@@ -1156209,6 +1156286,86 @@
             "source_ref": {
               "row": 7,
               "table": "UnitAbilityModifiers"
+            }
+          },
+          {
+            "facts": {
+              "AssignCityState": 1,
+              "Description": "LOC_GOVERNOR_IBRAHIM_DESCRIPTION",
+              "GovernorType": "GOVERNOR_IBRAHIM",
+              "IdentityPressure": 8,
+              "Image": "GOVERNOR_IBRAHIM",
+              "Name": "LOC_GOVERNOR_IBRAHIM_NAME",
+              "PortraitImage": "GovernorNormalXP2_GrandVisier",
+              "PortraitImageSelected": "GovernorSelectedXP2_GrandVisier",
+              "ShortTitle": "LOC_GOVERNOR_IBRAHIM_SHORT_TITLE",
+              "Title": "LOC_GOVERNOR_IBRAHIM_TITLE",
+              "TraitType": "TRAIT_LEADER_SULEIMAN_GOVERNOR",
+              "TransitionStrength": 150
+            },
+            "source_ref": {
+              "row": 6,
+              "table": "Governors"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_CAPOU_AGHA",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 8,
+              "table": "GovernorPromotionSets"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_GRAND_VISIER",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 24,
+              "table": "GovernorPromotionSets"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_HEAD_FALCONER",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 25,
+              "table": "GovernorPromotionSets"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_KHASS_ODA_BASHI",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 26,
+              "table": "GovernorPromotionSets"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_PASHA",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 36,
+              "table": "GovernorPromotionSets"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_SERASKER",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 45,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -1162884,6 +1163041,21 @@
               "table": "Units"
             },
             "trait": "TRAIT_LEADER_UNIT_SULEIMAN_JANISSARY"
+          },
+          {
+            "entity_type": "Governors",
+            "id": "GOVERNOR_IBRAHIM",
+            "names": {
+              "en_US": "Ibrahim",
+              "zh_Hans_CN": "易卜拉欣"
+            },
+            "prerequisites": {},
+            "replaces": [],
+            "source_ref": {
+              "row": 6,
+              "table": "Governors"
+            },
+            "trait": "TRAIT_LEADER_SULEIMAN_GOVERNOR"
           }
         ],
         "unlocks": [],
@@ -1163221,6 +1163393,34 @@
         {
           "row": 7,
           "table": "UnitAbilityModifiers"
+        },
+        {
+          "row": 6,
+          "table": "Governors"
+        },
+        {
+          "row": 8,
+          "table": "GovernorPromotionSets"
+        },
+        {
+          "row": 24,
+          "table": "GovernorPromotionSets"
+        },
+        {
+          "row": 25,
+          "table": "GovernorPromotionSets"
+        },
+        {
+          "row": 26,
+          "table": "GovernorPromotionSets"
+        },
+        {
+          "row": 36,
+          "table": "GovernorPromotionSets"
+        },
+        {
+          "row": 45,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 245,
@@ -1619365,6 +1619565,15 @@
           },
           "target": "LEADER_SULEIMAN",
           "type": "owned_by"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 6,
+            "table": "Governors"
+          },
+          "target": "GOVERNOR_IBRAHIM",
+          "type": "unique_content"
         }
       ],
       "rule": {
@@ -1619429,6 +1619638,86 @@
             "source_ref": {
               "row": 322,
               "table": "TraitModifiers"
+            }
+          },
+          {
+            "facts": {
+              "AssignCityState": 1,
+              "Description": "LOC_GOVERNOR_IBRAHIM_DESCRIPTION",
+              "GovernorType": "GOVERNOR_IBRAHIM",
+              "IdentityPressure": 8,
+              "Image": "GOVERNOR_IBRAHIM",
+              "Name": "LOC_GOVERNOR_IBRAHIM_NAME",
+              "PortraitImage": "GovernorNormalXP2_GrandVisier",
+              "PortraitImageSelected": "GovernorSelectedXP2_GrandVisier",
+              "ShortTitle": "LOC_GOVERNOR_IBRAHIM_SHORT_TITLE",
+              "Title": "LOC_GOVERNOR_IBRAHIM_TITLE",
+              "TraitType": "TRAIT_LEADER_SULEIMAN_GOVERNOR",
+              "TransitionStrength": 150
+            },
+            "source_ref": {
+              "row": 6,
+              "table": "Governors"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_CAPOU_AGHA",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 8,
+              "table": "GovernorPromotionSets"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_GRAND_VISIER",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 24,
+              "table": "GovernorPromotionSets"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_HEAD_FALCONER",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 25,
+              "table": "GovernorPromotionSets"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_KHASS_ODA_BASHI",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 26,
+              "table": "GovernorPromotionSets"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_PASHA",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 36,
+              "table": "GovernorPromotionSets"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_SERASKER",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 45,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -1619528,7 +1619817,23 @@
         ],
         "source_scope": "local_cached_rules_snapshot",
         "traits": [],
-        "unique_content": [],
+        "unique_content": [
+          {
+            "entity_type": "Governors",
+            "id": "GOVERNOR_IBRAHIM",
+            "names": {
+              "en_US": "Ibrahim",
+              "zh_Hans_CN": "易卜拉欣"
+            },
+            "prerequisites": {},
+            "replaces": [],
+            "source_ref": {
+              "row": 6,
+              "table": "Governors"
+            },
+            "trait": "TRAIT_LEADER_SULEIMAN_GOVERNOR"
+          }
+        ],
         "unlocks": [],
         "unresolved_references": []
       },
@@ -1619544,6 +1619849,34 @@
         {
           "row": 322,
           "table": "TraitModifiers"
+        },
+        {
+          "row": 6,
+          "table": "Governors"
+        },
+        {
+          "row": 8,
+          "table": "GovernorPromotionSets"
+        },
+        {
+          "row": 24,
+          "table": "GovernorPromotionSets"
+        },
+        {
+          "row": 25,
+          "table": "GovernorPromotionSets"
+        },
+        {
+          "row": 26,
+          "table": "GovernorPromotionSets"
+        },
+        {
+          "row": 36,
+          "table": "GovernorPromotionSets"
+        },
+        {
+          "row": 45,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 2011,

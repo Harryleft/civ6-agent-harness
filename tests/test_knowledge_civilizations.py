@@ -279,3 +279,14 @@ def test_civilization_displays_leaders_from_other_dlc_as_unapplied_candidates(tm
     assert [r['id'] for r in candidates] == ['LEADER_INSTALLED']
     assert candidates[0]['applied'] is False
     assert all(ref in card['source_refs'] for ref in candidates[0]['source_refs'])
+
+
+def test_leader_trait_specific_governor_and_visibility_source_are_linked(committed_knowledge_root):
+    cards = {r['id']: r for r in json.loads((committed_knowledge_root / 'rules/civilizations.json').read_bytes())['cards']}
+    suleiman = cards['LEADER_SULEIMAN']
+    assert any(item['id'] == 'GOVERNOR_IBRAHIM' for item in suleiman['rule']['unique_content'])
+    catherine = cards['LEADER_CATHERINE_DE_MEDICI']
+    assert any(row['source_ref']['table'] == 'DiplomaticVisibilitySources'
+               and row['facts']['VisibilitySourceType'] == 'SOURCE_TRAIT'
+               and row['facts']['TraitType'] == 'FLYING_SQUADRON_TRAIT' for row in catherine['rule']['related_records'])
+    assert not any(row['source_ref']['table'] == 'DiplomaticVisibilitySources' for row in suleiman['rule']['related_records'])

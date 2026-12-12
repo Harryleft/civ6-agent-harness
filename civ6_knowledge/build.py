@@ -89,6 +89,8 @@ ENTITY_RECORDS = {
     'Alliances': ('AllianceEffects',),
     'Beliefs': ('BeliefModifiers',),
 }
+CIV_UNIQUE_TYPES = [('Units', 'UnitType'), ('Buildings', 'BuildingType'), ('Districts', 'DistrictType'),
+                    ('Improvements', 'ImprovementType'), ('Governors', 'GovernorType')]
 CONTENT_OWNER_KEYS = {
     'UnitReplaces': 'CivUniqueUnitType', 'TypeTags': 'Type',
     'UnitUpgrades': 'Unit', 'Unit_BuildingPrereqs': 'Unit',
@@ -343,8 +345,11 @@ def civilization_records(topics, cards, tables, snapshot, attach, relation):
         for index, row in enumerate(tables['TraitModifiers']):
             if row['TraitType'] in selected_traits:
                 attach(card, 'TraitModifiers', index)
-        for table, id_key in [('Units', 'UnitType'), ('Buildings', 'BuildingType'),
-                              ('Districts', 'DistrictType'), ('Improvements', 'ImprovementType')]:
+        for index, row in enumerate(tables.get('DiplomaticVisibilitySources', [])):
+            if row.get('TraitType') in selected_traits:
+                ref = attach(card, 'DiplomaticVisibilitySources', index)
+                relation(card, 'visibility_source', row['VisibilitySourceType'], ref)
+        for table, id_key in CIV_UNIQUE_TYPES:
             for index, row in enumerate(tables.get(table, [])):
                 if row.get('TraitType') not in selected_traits:
                     continue
@@ -521,7 +526,9 @@ def installed_civilizations(topics, cards, snapshot):
                     for table, key in [('CivilizationTraits', 'CivilizationType'), ('LeaderTraits', 'LeaderType')]:
                         for table_name, index, record in rows(table, 'TraitType', trait):
                             rule['owners'].append({'id': record[key], 'source_ref': source_ref(table_name, index)})
-                for table, id_key in [('Units', 'UnitType'), ('Buildings', 'BuildingType'), ('Districts', 'DistrictType'), ('Improvements', 'ImprovementType')]:
+                for vt, vi, visibility in rows('DiplomaticVisibilitySources', 'TraitType', trait):
+                    relation('visibility_source', visibility['VisibilitySourceType'], source_ref(vt, vi))
+                for table, id_key in CIV_UNIQUE_TYPES:
                     for table_name, index, record in rows(table, 'TraitType', trait):
                         content_id = record.get(id_key)
                         if not content_id:
