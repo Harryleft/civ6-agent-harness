@@ -792,7 +792,9 @@ def narrate_gp_advisor(result: lq.GPAdvisorResult) -> str:
     artistic = result.gp_class in {"GREAT_PERSON_CLASS_WRITER", "GREAT_PERSON_CLASS_ARTIST", "GREAT_PERSON_CLASS_MUSICIAN"}
     return render_lines(
         f"Activation city observations for {result.gp_name} ({_label(result.gp_class, 'GREAT_PERSON_CLASS_')} -> {_label(result.target_district, 'DISTRICT_')}):{_w(result.charges > 0, f' [{result.charges} charge(s)]')}",
-        "Unranked native highlights; current unit readiness and activation effects require separate checks.",
+        "Revealed native activation highlights: " + ("unknown" if result.activation_plots is None else
+            ", ".join(f"({x},{y})" for x,y in result.activation_plots) or "none"),
+        "City observations below cover the class district. Unit readiness and activation effects require separate checks.",
         fragment("City scan: unknown or incomplete.", result.cities_known is not True),
         fragment("  No matching city confirmed in this observation.", not result.cities),
         section(None, enumerate(result.cities or [], 1), lambda ic: (

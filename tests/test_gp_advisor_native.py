@@ -63,3 +63,18 @@ city.GetBuildings=function()return {HasBuilding=function()return true end,
 ''')
     result=read(conn)
     assert (result.cities[0].slots_free,result.cities[0].slots_total)==(8,8)
+
+
+def test_great_person_highlight_outside_class_district_is_available_by_coordinates():
+    conn=connection()
+    conn.lua.execute("""
+local p=unit:GetGreatPerson()
+PlayersVisibility={[0]={IsRevealed=function()return true end}}
+p.GetActivationHighlightPlots=function()return {42}end
+Map.GetPlotByIndex=function(index)return {GetIndex=function()return index end,
+ GetX=function()return 12 end,GetY=function()return 8 end}end
+""")
+    result=read(conn)
+    assert result.cities[0].can_activate is False
+    assert result.activation_plots == [(12, 8)]
+    assert '(12,8)' in narrate_gp_advisor(result)

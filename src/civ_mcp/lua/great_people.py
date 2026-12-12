@@ -267,6 +267,21 @@ local highlightKnown = pcall(function()
     assert(type(plots)=="table")
     for _,index in ipairs(plots) do assert(type(index)=="number");validPlotSet[index]=true end
 end)
+local coords=A()
+local coordsKnown=highlightKnown and pcall(function()
+    local vis=PlayersVisibility[me]
+    for index in pairs(validPlotSet) do
+        local revealed=vis:IsRevealed(index)
+        assert(type(revealed)=="boolean")
+        if revealed then
+            local plot=Map.GetPlotByIndex(index)
+            assert(plot and plot:GetIndex()==index)
+            coords[#coords+1]=A({{plot:GetX(),plot:GetY()}})
+        end
+    end
+    table.sort(coords,function(a,b)return a[2]==b[2] and a[1]<b[1] or a[2]<b[2] end)
+end)
+emit("GP_ACTIVATION_PLOTS",coordsKnown and coords or nil)
 local citiesKnown=true
 local yieldIdx = -1
 if yieldType then pcall(function() yieldIdx = GameInfo.Yields[yieldType].Index end) end
@@ -334,6 +349,7 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
     charges = -1
     cities: list[GPAdvisorCity] = []
     cities_known = None
+    activation_plots = None
     for row in decode_rows(lines, "GP_ADVISOR_JSON"):
         tag = row[0]
         if tag == "GP_INFO":
@@ -341,6 +357,11 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
                 raise ValueError('Malformed GP advisor identity')
             gp_name, gp_class, target_district = row[1:4]
             gp_x, gp_y, charges = int(row[4]), int(row[5]), int(row[6])
+        elif tag == "GP_ACTIVATION_PLOTS":
+            if len(row)!=2 or row[1] is not None and (type(row[1]) is not list or any(
+                type(xy) is not list or not valid_cells(xy, "ii") for xy in row[1])):
+                raise ValueError("Malformed native great person highlights")
+            activation_plots = [tuple(xy) for xy in row[1]] if row[1] is not None else None
         elif tag == "GP_SCAN":
             if len(row) != 2 or type(row[1]) is not bool:
                 raise ValueError('Malformed GP advisor scan marker')
@@ -361,5 +382,5 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
         return None
     return GPAdvisorResult(
         gp_name=gp_name, gp_class=gp_class, target_district=target_district,
-        gp_x=gp_x, gp_y=gp_y, charges=charges, cities=cities, cities_known=cities_known,
+        gp_x=gp_x, gp_y=gp_y, charges=charges, cities=cities, cities_known=cities_known, activation_plots=activation_plots,
     )

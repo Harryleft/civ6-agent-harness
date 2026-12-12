@@ -315,7 +315,7 @@ GPAdvisorCity = _dto('GPAdvisorCity', (
 ))
 GPAdvisorResult = _dto('GPAdvisorResult', (
     'gp_name: str; gp_class: str; target_district: str; gp_x: int; gp_y: int; charges: int; cities: list[GPAdvisorCity]; '
-    'cities_known: bool | None = None'
+    'cities_known: bool | None = None; activation_plots: list[tuple[int, int]] | None = None'
 ))
 TradeDestination = _dto('TradeDestination', (
     'city_name: str; owner_name: str; x: int; y: int; is_domestic: bool; is_city_state: bool = False; has_quest: bool = False; '
