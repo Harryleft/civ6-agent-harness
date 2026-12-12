@@ -61,6 +61,7 @@ def test_unmet_suzerain_is_not_identified_by_city_state_report(owner, met):
     lua.execute("""
 Players[7]:GetInfluence().GetSuzerain=function() return 2 end
 Players[0]:GetDiplomacy().HasMet=function(_,id) return id==7 or met end
+Players[2]={IsAlive=function()return true end,IsMajor=function()return true end}
 PlayerConfigurations[2]={GetCivilizationShortDescription=function() return "Rival" end}
 """)
     lua.globals().met = met
@@ -110,3 +111,17 @@ def test_unknown_minor_identity_never_produces_a_complete_inventory(owner, chang
 def test_unmet_suzerain_cannot_retain_a_numeric_slot_in_an_otherwise_valid_row():
     with pytest.raises(ValueError):
         parse_city_states_response(["TOKENS|1", "CS|7|香港|Industrial|5|2|Unmet Civilization|1|65536", "CS_COUNT|1"])
+
+
+@pytest.mark.parametrize("owner", [None, 0])
+@pytest.mark.parametrize("player", ["nil", "{IsAlive=function()return false end,IsMajor=function()return true end}",
+                                    "Players[62]"])
+def test_stale_configuration_cannot_certify_a_suzerain(owner, player):
+    lua, rows = native()
+    lua.execute("""
+Players[7]:GetInfluence().GetSuzerain=function()return 2 end
+PlayerConfigurations[2]={GetCivilizationShortDescription=function()return 'Old suzerain' end}
+Players[2]=""" + player)
+    lua.execute(build_city_states_query(owner, {7: True}))
+    city, = parse_city_states_response(rows).city_states
+    assert city.suzerain_id is None and city.suzerain_name == "unknown"

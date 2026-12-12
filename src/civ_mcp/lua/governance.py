@@ -174,8 +174,12 @@ for i=0,62 do
                 suzID,suzName="?","unknown"
             elseif suzID>=0 then
                 if suzID~=me and pDiplo:HasMet(suzID)~=true then suzID,suzName="?","Unmet Civilization"
-                elseif PlayerConfigurations[suzID] then suzName=Locale.Lookup(PlayerConfigurations[suzID]:GetCivilizationShortDescription())
-                else suzName="Unknown" end
+                else
+                    local ruler=Players[suzID]
+                    if not ruler or ruler:IsAlive()~=true or ruler:IsMajor()~=true then suzID,suzName="?","unknown"
+                    elseif PlayerConfigurations[suzID] then suzName=Locale.Lookup(PlayerConfigurations[suzID]:GetCivilizationShortDescription())
+                    else suzName="Unknown" end
+                end
             end
             count=count+1
             {can_send}
