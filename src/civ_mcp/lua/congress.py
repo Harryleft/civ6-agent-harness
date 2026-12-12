@@ -325,7 +325,7 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
             ))
     if vote_tokens:
         status.vote_review = parse_ballot_review(lines, vote_tokens)
-        status.review_facts = parse_review_facts(lines, vote_tokens) + parse_numeric_review(lines, vote_tokens)
+        status.review_facts = parse_review_facts(lines, vote_tokens) + parse_numeric_review(lines, vote_tokens, resolutions=resolutions)
     return status
 
 

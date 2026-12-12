@@ -53,7 +53,8 @@ local picked=chosen==1 and "LOC_A" or "LOC_B"
 PlayerConfigurations[0].GetCivilizationShortDescription=function() return "SUMERIA" end
 local function row()
  return {Type=13,TargetType=targetType,PossibleTargets={target},ChosenThing=target,ChosenOption=picked,
-  IsNew=fault~="stale",PlayerSelections={}}
+  -- A vote for the losing option isolates the rule's direct change.
+  IsNew=fault~="stale",PlayerSelections={{PlayerID=0,ResolutionTarget=target,OptionChosen=3-chosen,Votes=3}}}
 end
 local function iterator(values)
  local i=0;return function() i=i+1;return values[i] end

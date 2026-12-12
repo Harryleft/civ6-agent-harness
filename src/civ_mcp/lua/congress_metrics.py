@@ -1,6 +1,7 @@
 from decimal import Decimal, InvalidOperation, localcontext
 import re
 
+from civ_mcp.lua.congress_review import parse_ballot_review, parse_review_facts
 from civ_mcp.lua.models import CongressReviewFact
 
 _METRICS = {"diplomatic_victory_points", "outgoing_trade_capacity", "wildcard_slots",
@@ -102,7 +103,27 @@ end
 '''
 
 
-def parse_numeric_review(lines: list[str], tokens: set[str]) -> list[CongressReviewFact]:
+def _winning_vote_points(lines, token, stage, resolutions):
+    # Gathering Storm grants one point per winning target AND option, regardless
+    # of vote quantity. Use observed local votes only, never the requested plan.
+    votes = {v.key: v.observed for v in parse_ballot_review(lines, {token})
+             if v.stage == stage and v.kind == "resolution"}
+    if set(votes) != {str(key) for key in resolutions}:
+        return None
+    facts = {(f.kind, f.key): f.data for f in parse_review_facts(lines, {token})
+             if f.stage == stage and f.status != "UNKNOWN"}
+    points = 0
+    for key, observed in votes.items():
+        winner = facts.get(("rule", key))
+        target = facts.get(("target", key))
+        if not winner or not observed or observed[1] <= 0 or not target:
+            return None
+        if winner["option"] == observed[0] and winner["target"] == target["observed"]:
+            points += 1
+    return points
+
+
+def parse_numeric_review(lines: list[str], tokens: set[str], *, resolutions=None) -> list[CongressReviewFact]:
     facts, seen = {}, set()
     for line in lines:
         fields = line.split("|")
@@ -130,9 +151,15 @@ def parse_numeric_review(lines: list[str], tokens: set[str]) -> list[CongressRev
                 diff = None if None in (before, after) else after - before
         except InvalidOperation:
             continue
+        breakdown = {}
+        if metric == "diplomatic_victory_points" and resolutions is not None:
+            bonus = _winning_vote_points(lines, token, stage, resolutions) if int(key) in resolutions else None
+            breakdown = {"resolution_change": exp, "winning_vote_points": bonus}
+            wanted = None if wanted is None or bonus is None else wanted + bonus
+            exp = "?" if wanted is None else str(wanted)
         status = "UNKNOWN" if diff is None or wanted is None else "MATCH" if diff == wanted else "MISMATCH"
         facts[slot] = CongressReviewFact(stage, "numeric", key, status, {
-            "metric": metric, "object": obj, "before": a, "after": b,
+            **breakdown, "metric": metric, "object": obj, "before": a, "after": b,
             "expected_change": exp, "observed_change": None if diff is None else str(diff),
         })
     return list(facts.values())

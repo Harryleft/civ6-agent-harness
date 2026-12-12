@@ -294,6 +294,31 @@ def test_post_congress_live_snapshot_rejects_every_single_record_loss_or_repeat(
     }
 
 
+@pytest.mark.parametrize("damage,expected,bonus", [
+    ("none", "MATCH", 3), ("wrong_target", "MISMATCH", 2),
+    ("missing", "UNKNOWN", None), ("foreign", "UNKNOWN", None),
+    ("proposal_missing", "MATCH", 3),
+])
+def test_diplomatic_points_combine_dedicated_resolution_and_all_winning_votes(damage, expected, bonus):
+    _, frames = unpack(SAMPLE.with_name("CT94.txt").read_text(), readers(CITIES))
+    lines = frames['congress']
+    token = next(row.split('|')[1] for row in lines if row.startswith("WC_NUMERIC|"))
+    target = next(row for row in lines if row.startswith('WC_TARGET|') and '|1231809326|' in row)
+    if damage == "wrong_target":
+        lines[lines.index(target)] = target.rsplit('|', 1)[0] + '|K:OTHER'
+    elif damage == "missing":
+        lines.remove(target)
+    elif damage == "foreign":
+        lines[lines.index(target)] = target.replace(token, 'foreign')
+    elif damage == "proposal_missing":
+        lines = [r for r in lines if '|proposal|' not in r]
+    report = lua.parse_world_congress_response(lines, vote_tokens={token})
+    metric, = [f for f in report.review_facts if f.kind == 'numeric']
+    assert metric.status == expected
+    assert metric.data["observed_change"] == "5"
+    assert metric.data["winning_vote_points"] == bonus
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("cities", type=int, nargs="*")
