@@ -427,7 +427,7 @@ class GameState:
             resource_lookup=lookup), lq.parse_strategic_map_response)
     async def get_diplomacy(self) -> list[lq.CivInfo]: return await self._query(lq.build_diplomacy_query(), lq.parse_diplomacy_response)
     async def get_tech_civics(self) -> lq.TechCivicStatus: return await self._query(lq.build_tech_civics_query(), lq.parse_tech_civics_response)
-    async def get_deal_options(self, other_player_id: int) -> lq.DealOptions: return await self._query(lq.build_deal_options_query(other_player_id), lq.parse_deal_options_response)
+    async def get_deal_options(self, other_player_id: int) -> lq.DealOptions: return await self._query(lq.build_deal_options_query(other_player_id), lq.parse_deal_options_response, err_mode="raise")
     async def get_policies(self, policy_type: str | None = None) -> lq.GovernmentStatus: return await self._query(lq.build_policies_query(policy_type), lq.parse_policies_response, err_mode="raise")
     async def get_governors(self, include_ineligible: bool = False) -> lq.GovernorStatus: return await self._query(lq.build_governors_query(include_ineligible), lq.parse_governors_response)
     async def get_pantheon_status(self) -> lq.PantheonStatus: return await self._query(lq.build_pantheon_status_query(), lq.parse_pantheon_status_response)

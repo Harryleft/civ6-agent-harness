@@ -180,3 +180,12 @@ Players[0].GetTreasury=function() return {
 """)
     report = asyncio.run(server.get_trade_options(make_ctx(game=GameState(conn)),2))
     assert 'Our gold: 276.546875 (-4.42578125/turn)' in report
+
+
+@pytest.mark.parametrize(('target', 'reason'), [(0, 'SELF_TARGET'), (2, 'NOT_MET'), (5, 'INVALID_PLAYER')])
+def test_trade_options_preserve_native_target_refusal(target, reason):
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute('Players[0]:GetDiplomacy().HasMet=function() return false end')
+    with pytest.raises(ValueError, match=reason):
+        asyncio.run(GameState(conn).get_deal_options(target))

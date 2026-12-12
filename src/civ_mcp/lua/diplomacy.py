@@ -283,6 +283,7 @@ def build_check_alliance_state(other_player_id: int, owner_id: int, alliance_typ
 
 def build_deal_options_query(other_player_id: int) -> str:
     hdr = (f'\nlocal me=Game.GetLocalPlayer(); local target={other_player_id}; local pDiplo=Players[me]:GetDiplomacy()\n'
+           f'if target==me then {_bail("ERR:SELF_TARGET|Choose another player")} end\n'
            f'if not Players[target] or not Players[target]:IsAlive() then {_bail(f"ERR:INVALID_PLAYER|Player {other_player_id} not found")} end\n'
            f'if not pDiplo:HasMet(target) then {_bail(f"ERR:NOT_MET|Have not met player {other_player_id}")} end')
     return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + LUA_DENSE_LEN + _LUA_READ + hdr + """
