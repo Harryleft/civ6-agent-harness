@@ -902,7 +902,7 @@ def narrate_world_congress(status: lq.WorldCongressStatus) -> str:
                 fragment("Local operations requested, not a receipt of acceptance or meeting completion. Do not repeat votes.", status.local_request in ("VOTES_REQUESTED", "SUBMIT_REQUESTED", "CONTINUE_REQUESTED")),
                 fragment("No local tool request recorded; this is not proof votes are absent. Use queue_wc_votes only for new explicit choices; [] requires a verified no-choice stage.", status.native_stage in ("STAGE1", "STAGE2") and status.local_request == "NONE"),
                 f"Native proposal eligibility: {elig}; no default proposal votes are supplied.",
-            ] if status.is_in_session else ["World Congress: FIRES THIS TURN — use queue_wc_votes() before end_turn()!"],
+            ] if status.is_in_session else ["World Congress: meeting scheduled this turn. Inspect congress show when voting opens."],
             f"Favor: {status.favor} | Resolution vote costs (cumulative): {costs}",
             fragment(f"Proposal details UNKNOWN: {status.proposal_error}", bool(status.proposal_error)),
             fragment(f"Local plan allocation (not acceptance): {status.vote_allocation}", bool(status.vote_allocation)),
@@ -920,7 +920,6 @@ def narrate_world_congress(status: lq.WorldCongressStatus) -> str:
             f"Resolution #{i}: {r.name} (hash: {r.resolution_hash})", f"  Target type: {r.target_kind}",
             fragment(f"  Option A: {r.effect_a}", bool(r.effect_a)), fragment(f"  Option B: {r.effect_b}", bool(r.effect_b)),
             fragment(f"  Targets: {', '.join(tgts)}", bool(r.possible_targets)),
-            f'  -> queue_wc_votes(votes=\'[{{"hash": {r.resolution_hash}, "option": 1or2, "target": 0, "votes": 1}}]\')',
         ]
 
     prop_row = lambda p: [
@@ -934,9 +933,9 @@ def narrate_world_congress(status: lq.WorldCongressStatus) -> str:
     return render_lines(
         vote_review, status_block, fragment("", bool(status.resolutions)),
         section(None, enumerate(status.resolutions, 1), res_row, when=bool(status.resolutions)),
-        fragment(["", "NOTE: Above are ACTIVE EFFECTS from last session. Upcoming resolutions will be different.", "The handler resolves targets at runtime during the WC session.", "", 'To vote: queue_wc_votes(votes=\'[{"hash": <hash>, "option": 1or2, "target": <player_id>, "votes": N}, ...]\')', "Common hashes: Diplomatic Victory = 334823573. Use get_diplomacy for player IDs.", "Then call end_turn() — handler fires during WC processing."], bool(status.resolutions) and imminent),
+        fragment("These are active effects from the last session. Read the new choices when the meeting opens.", bool(status.resolutions) and imminent),
         section("\nProposals:", status.proposals, prop_row, when=bool(status.proposals)),
-        fragment("Provide every eligible resolution/proposal once in one votes array. Reserve every first-vote cost, then allocate extra votes in input order within one favor budget; send resolutions before proposals.", bool(status.proposals)),
+        fragment("Provide every eligible resolution/proposal once in one votes array. For each resolution supply hash, option (1=A or 2=B), target from the listed choices, and votes. A targetless non-player resolution uses 0. Reserve the first-vote costs before allocating extra votes within the shared favor budget.", status.is_in_session and bool(status.proposals or status.resolutions)),
     )
 
 

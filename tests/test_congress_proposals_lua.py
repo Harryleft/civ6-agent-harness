@@ -207,3 +207,11 @@ def test_absent_meeting_schedule_does_not_announce_an_immediate_vote():
     report = narrate_world_congress(status)
     assert "schedule unknown" in report
     assert "FIRES THIS TURN" not in report
+
+
+def test_resolution_instructions_request_one_complete_plan_with_displayed_targets():
+    status = run(GameState(ProposalConn()).get_world_congress())
+    report = narrate_world_congress(status)
+    assert "target from the listed choices" in report
+    assert "1or2" not in report
+    assert "Provide every eligible resolution/proposal once" in report
