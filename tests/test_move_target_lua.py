@@ -199,10 +199,13 @@ PlayersVisibility[0].IsRevealed=function(_,px,py) return px==19 and py==17 end
         assert conn.lua.globals().baseline_reads == 2
 
 
-def test_move_to_visible_barbarian_defender_requires_combat_and_preserves_request_slot():
+@pytest.mark.parametrize("mover", ["UNIT_ROCK_BAND", "UNIT_BUILDER", "UNIT_RANGER"])
+def test_occupied_destination_does_not_recommend_an_impossible_move_or_attack(mover):
     conn = TargetMovementConn()
+    conn.lua.globals().mover = mover
     conn.lua.execute("""
 can_target=true
+GameInfo.Units[1]={UnitType=mover,FormationClass=mover=="UNIT_RANGER" and "FORMATION_CLASS_RECON" or "FORMATION_CLASS_CIVILIAN"}
 GameInfo.Units[2]={UnitType='UNIT_RANGER',FormationClass='FORMATION_CLASS_RECON'}
 PlayersVisibility[0].IsUnitVisible=function()return true end
 local enemy={GetOwner=function()return 63 end,GetType=function()return 2 end}
@@ -213,6 +216,16 @@ end}end
     game = GameState(conn)
     result = run(game.move_unit(6, 20, 17))
     assert 'ENEMY_UNIT_MOVE' in result
+    assert "use unit attack" not in result
+    async def preview(source):
+        conn.rows.clear()
+        conn.lua.execute(source)
+        return [line for line in conn.rows if line != "---END---"]
+
+    conn.execute_write = preview
+    with pytest.raises(ValueError, match="ENEMY_UNIT_MOVE") as error:
+        run(game.get_pathing_estimate(6, 20, 17))
+    assert "use unit attack" not in str(error.value)
     assert game.pending_action_summary is None and conn.lua.eval('submissions') == 0
 
 

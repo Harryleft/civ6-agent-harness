@@ -206,7 +206,7 @@ local function moveOccupants(me,units,x,y)
      local info=GameInfo.Units[other:GetType()]
      assert(info and type(info.FormationClass)=="string","Unit formation class unknown")
      if info.FormationClass~="FORMATION_CLASS_CIVILIAN" and info.FormationClass~="FORMATION_CLASS_SUPPORT" then
-      return nil,"ENEMY_UNIT_MOVE|Visible hostile combat unit occupies the destination; use unit attack."
+      return nil,"ENEMY_UNIT_MOVE|Visible hostile combat unit occupies the destination."
      end
      capture=true
     end
@@ -791,13 +791,14 @@ local function read(fn,valid) local ok,v=pcall(fn); if ok and valid(v) then retu
 local function boolean(v) return type(v)=="boolean" end
 local moves,movement,zoc,busy=read(function() return unit:GetMovesRemaining() end,finiteNonnegative),read(function() return unit:GetMovementMovesRemaining() end,finiteNonnegative),read(function() return unit:HasMovedIntoZOC() end,boolean),read(function() return UI.IsGameCoreBusy() end,boolean)
 local targetOK,targetPlot=pcall(function() return Map.GetPlot({target_x},{target_y}) end)
-local flags,moveRefusal=nil,nil
+local flags,moveRefusal,occupancyUnknown
 local canTarget=read(function()
  local fog=UnitOperationMoveModifiers.MOVE_IGNORE_UNEXPLORED_DESTINATION
  if not integer(fog) or fog<1 or UnitOperationTypes.PARAM_MODIFIERS==nil then return nil end
  local mods=fog
  local known,hostile,reason=pcall(moveOccupants,Game.GetLocalPlayer(),Map.GetUnitsAt({target_x},{target_y}),{target_x},{target_y})
- if not known or reason then moveRefusal=reason or "Native target occupancy or war relationship unavailable"; return nil end
+ if not known then occupancyUnknown=true; return nil end
+ if reason then moveRefusal=reason; return nil end
  if hostile then local atk=UnitOperationMoveModifiers.ATTACK; if not integer(atk) or atk<1 then return nil end; mods=mods+atk end
  flags=mods; return UnitManager.CanStartOperation(unit,UnitOperationTypes.MOVE_TO,nil,{{[UnitOperationTypes.PARAM_X]={target_x},[UnitOperationTypes.PARAM_Y]={target_y},[UnitOperationTypes.PARAM_MODIFIERS]=mods}})
 end,boolean)
@@ -811,7 +812,8 @@ local interpreted=pcall(function()
  if integer(ux) and ux>=0 and integer(uy) and uy>=0 and ux==targetPlot:GetX() and uy==targetPlot:GetY() then
   emit("AT_DESTINATION",moves,movement,zoc);finish();return
  end
- if moveRefusal then unavailable(moveRefusal) return end
+ if occupancyUnknown then unavailable("Native target occupancy or war relationship unavailable") return end
+ if moveRefusal then {_bail_lua('"ERR:"..moveRefusal')} end
  local path=UnitManager.GetMoveToPathEx(unit,targetPlot:GetIndex())
  if type(path)~="table" or type(path.plots)~="table" or type(path.turns)~="table" then unavailable("Native path unavailable") return end
  local count=_denseLen(path.plots)
