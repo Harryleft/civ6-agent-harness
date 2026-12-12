@@ -213,7 +213,7 @@ _SCHEMA = {
 _SINGLETONS = {"VICTORY_CONTEXT", "VICTORY_ENABLED_KNOWN", "VICTORY_CONTACTS_KNOWN", "VICTORY_COMPLETE", "DIPLO_REQUIRED", "RELSLOTS"}
 
 
-def _records(lines, strict=True):
+def _records(lines):
     records = decode_rows(lines, "VICTORY_JSON")
     names = {row[1]: row[2] for row in records
              if row[0] in {"PLAYER", "VFACT"} and len(row) >= 3 and type(row[1]) is int and isinstance(row[2], str)}
@@ -224,12 +224,19 @@ def _records(lines, strict=True):
             row[2] = labels[row[1]]
         elif row[0] in {"CULTURE", "CAPITAL", "RELMAJ", "RELFOUNDED"} and len(row) >= 2 and type(row[1]) is int and row[1] in labels:
             row[1] = labels[row[1]]
-    if strict:
-        if any(row[0] in _SCHEMA and len(row) != len(_SCHEMA[row[0]]) + 1 for row in records): raise ValueError("Native victory JSON contains truncated rows")
-        if any(not _valid_victory_row(row) for row in records): raise ValueError("Native victory JSON contains a malformed row")
-        singletons = [row[0] for row in records if row[0] in _SINGLETONS]
-        if len(set(singletons)) != len(singletons): raise ValueError("Native victory JSON contains a duplicate singleton row")
-    return records
+    accepted, ambiguous, problems = {}, set(), []
+    for row in records:
+        tag = row[0]
+        if not _valid_victory_row(row):
+            problems.append(f"Victory response incomplete: malformed {tag} row")
+            continue
+        key_size = 1 if tag in _SINGLETONS else (3 if tag == "CULTURE_DOMINANCE" else 2)
+        key = tuple(row[:key_size])
+        if key in accepted:
+            ambiguous.add(key)
+            problems.append(f"Victory response incomplete: duplicate {key!r}")
+        accepted[key] = row
+    return [row for key, row in accepted.items() if key not in ambiguous], problems
 
 
 def _parse_records(records) -> VictoryProgress:
@@ -280,7 +287,10 @@ def _parse_records(records) -> VictoryProgress:
         space_projects=space_projects, enabled_victories=enabled_victories)
 
 
-def parse_victory_progress_response(lines: list[str]) -> VictoryProgress: return _parse_records(_records(lines))
+def parse_victory_progress_response(lines: list[str]) -> VictoryProgress:
+    rows, problems = _records(lines)
+    if problems: raise ValueError(problems[0])
+    return _parse_records(rows)
 
 
 def _valid_victory_row(row) -> bool:
@@ -296,17 +306,10 @@ def _valid_victory_row(row) -> bool:
 
 
 def observe_victory_progress_response(lines: list[str]) -> Observation[VictoryProgress]:
-    try: records = _records(lines, strict=False)
+    try: valid, problems = _records(lines)
     except (ValueError, TypeError, IndexError, OverflowError) as exc: return Observation(_parse_records([]), (f"Victory response incomplete: {exc}",))
-    valid, problems, singletons = [], [], set()
-    for row in records:
-        tag = row[0] if row else ""
-        if not _valid_victory_row(row): problems.append(f"Victory response incomplete: malformed {tag} row"); continue
-        if tag in _SINGLETONS:
-            if tag in singletons: problems.append(f"Victory response incomplete: duplicate {tag}")
-            singletons.add(tag)
-        valid.append(row)
     try: value = _parse_records(valid)
     except (ValueError, TypeError, IndexError, OverflowError) as exc: value = _parse_records([]); problems.append(f"Victory response incomplete: {exc}")
+    if problems: value.complete = False
     if not value.complete: problems.append("Victory response incomplete")
     return Observation(value, tuple(problems))

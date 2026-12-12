@@ -79,3 +79,24 @@ def test_native_notification_entry_failure_cannot_certify_an_empty_list(failure)
     observation = observe_notifications_response([row for row in rows if row != SENTINEL])
     assert observation.value == []
     assert not observation.complete
+
+
+@pytest.mark.parametrize(('first','second','attribute'), [
+    (['CAPITAL', 0, True], ['CAPITAL', 0, False], 'capitals_held'),
+    (['CULTURE_NATIVE', 0, 3], ['CULTURE_NATIVE', 0, 30], 'culture_turns_until_victory'),
+    (['CULTURE_DOMINANCE', 0, 1, True], ['CULTURE_DOMINANCE', 0, 1, False], 'culture_dominance'),
+])
+def test_conflicting_victory_facts_for_one_subject_are_excluded(first, second, attribute):
+    from civ_mcp.lua.victory import parse_victory_progress_response
+
+    rows = [
+        ['VICTORY_CONTEXT', 12, 0], ['VICTORY_ENABLED_KNOWN', True],
+        ['VFACT', 0, 'Rome', 0, 33.5, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+        first, second, ['VICTORY_COMPLETE'],
+    ]
+    payload = frame('VICTORY_JSON', rows)
+    observed = observe_victory_progress_response(payload)
+    assert not observed.complete and not observed.value.complete
+    assert getattr(observed.value, attribute) == {}
+    with pytest.raises(ValueError):
+        parse_victory_progress_response(payload)
