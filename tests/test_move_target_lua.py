@@ -214,3 +214,17 @@ end}end
     result = run(game.move_unit(6, 20, 17))
     assert 'ENEMY_UNIT_MOVE' in result
     assert game.pending_action_summary is None and conn.lua.eval('submissions') == 0
+
+
+@pytest.mark.parametrize("formation_count", [1, 2])
+def test_exhausted_escort_member_retains_other_members_movement_option(formation_count):
+    conn = TargetMovementConn()
+    conn.lua.globals().formation_count = formation_count
+    conn.lua.execute("""
+unit.GetFormationUnitCount=function() return formation_count end
+unit.GetMovesRemaining=function() return 0 end
+""")
+    message = run(GameState(conn).move_unit(6, 23, 20))
+    assert "NO_MOVES" in message
+    assert ("another member" in message) == (formation_count > 1)
+    assert conn.lua.eval("submissions") == 0

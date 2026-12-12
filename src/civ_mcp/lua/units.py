@@ -271,7 +271,13 @@ if CityManager and CityManager.GetCityAt then
   if city and city:GetOwner()~=me and Players[me]:GetDiplomacy():IsAtWarWith(city:GetOwner())==true then error("ENEMY_CITY_MOVE") end
  end end) then {_bail("ERR:ENEMY_CITY_MOVE|Enemy city or city eligibility unknown; use unit attack with the same coordinates. No move submitted.")} end
 end
-if unit:GetMovesRemaining()<=0 then {_bail("ERR:NO_MOVES|Unit has no movement points remaining this turn. Use skip or wait until next turn.")} end
+if unit:GetMovesRemaining()<=0 then
+ local count=observed(function() return unit:GetFormationUnitCount() end)
+ if type(count)=="number" and count>1 then
+  {_bail("ERR:NO_MOVES|Selected unit has no movement points. Check unit list for another member of this escort formation with moves remaining and issue the move to that member.")}
+ end
+ {_bail("ERR:NO_MOVES|Unit has no movement points remaining this turn. Use skip or wait until next turn.")}
+end
 if observed(function() return UnitManager.CanStartOperation(unit,UnitOperationTypes.MOVE_TO,nil,true) end)~=true then
  {_bail("ERR:CANNOT_MOVE|Native movement eligibility unavailable or refused; no move submitted.")}
 end
