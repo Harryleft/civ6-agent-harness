@@ -192,3 +192,29 @@ def test_only_an_empty_pre_vote_slot_can_lack_an_option(count, expected):
         assert next(f for f in result.review_facts if f.kind == 'target').status != 'UNKNOWN'
     conn.lua.execute('review.Resolutions[1].PlayerSelections[1]={PlayerID=0,Votes=0,OptionChosen=0}')
     assert after_review(state, conn).vote_review[0].status == 'UNKNOWN'
+
+
+def test_finished_vote_does_not_reopen_while_meeting_counter_settles():
+    conn = ProposalConn()
+    state = GameState(conn)
+    run(state.queue_wc_votes([RES_VOTE, PROP_VOTE]))
+    conn.lua.execute('resolutions[1].ChosenLabel="B"')
+    status = after_review(state, conn)
+    assert status.local_request == "FINISHED" and status.turns_until_next == 0
+    report = narrate_world_congress(status)
+    assert "scheduled this turn" not in report
+    assert "when voting opens" not in report and "when the meeting opens" not in report
+    assert "Resolution vote costs" not in report and "next meeting schedule unknown" in report
+    assert "Resolution — Outcome B" in report and "Local plan allocation" in report
+
+
+def test_proposal_choice_example_round_trips_the_native_key():
+    import json
+    conn = ProposalConn()
+    conn.lua.globals().custom = 'WC_"local"\\test'
+    conn.lua.execute("proposals.Proposals.COMPETITION.ProposalsOfType[1].TypeName=custom")
+    state = GameState(conn)
+    report = narrate_world_congress(run(state.get_world_congress()))
+    choice = json.loads(report.split("(choose option/votes): ")[1].splitlines()[0])
+    assert choice["proposal_key"] == conn.lua.globals().custom + "_-1_NONE"
+    assert "WC_STAGE_CONTINUE_REQUESTED" in run(state.queue_wc_votes([RES_VOTE, choice]))

@@ -980,7 +980,8 @@ def narrate_world_congress(status: lq.WorldCongressStatus) -> str:
         ]
         if status.is_in_session or status.local_request == "CONTINUE_REQUESTED":
             return render_lines(request_review, f"Favor: {status.favor}", vote_review)
-    imminent = not status.is_in_session and status.turns_until_next == 0
+    # The native meeting counter can still read zero immediately after review.
+    imminent = not status.is_in_session and status.turns_until_next == 0 and status.local_request != "FINISHED"
     if status.is_in_session or imminent:
         elig = {"EMPTY": "EMPTY (no eligible proposals)", "CHOICES": "CHOICES (eligible proposals require explicit votes)"}.get(status.proposal_status, "UNKNOWN (eligibility not verified)")
         costs = ", ".join(f"{i+1}={c}" for i, c in enumerate(status.favor_costs)) if status.vote_cost_status == "KNOWN" else "UNKNOWN"
@@ -996,7 +997,7 @@ def narrate_world_congress(status: lq.WorldCongressStatus) -> str:
             fragment(f"Local plan allocation (not acceptance): {status.vote_allocation}", bool(status.vote_allocation)),
         ]
     else:
-        status_block = [f"World Congress: Next session in {status.turns_until_next} turns" if status.turns_until_next >= 0 else "World Congress: next meeting schedule unknown", f"Favor: {status.favor}"]
+        status_block = [f"World Congress: Next session in {status.turns_until_next} turns" if status.turns_until_next > 0 else "World Congress: next meeting schedule unknown", f"Favor: {status.favor}"]
 
     def res_row(ir):
         i, r = ir
@@ -1016,7 +1017,7 @@ def narrate_world_congress(status: lq.WorldCongressStatus) -> str:
         f"  {p.description}",
         f"  Eligible: {p.eligible}; Disabled: {p.disabled}; options: {', '.join(lbl for ok, lbl in ((p.can_upvote, '1=up'), (p.can_downvote, '2=down')) if ok) or 'none'}; restriction: {p.voting_restriction or p.proposal_blocker_type or 'none'} {p.restriction_reason}",
         "  Cumulative favor: " + ", ".join(f"{i+1}={c}" for i, c in enumerate(p.favor_costs)) + f"; max votes: {p.max_votes}",
-        fragment(f'  Explicit choice format (choose option/votes): {{"proposal_key": "{p.proposal_key}", "option": {1 if p.can_upvote else 2}, "votes": 1}}', p.eligible),
+        fragment(f'  Explicit choice format (choose option/votes): {{"proposal_key": {json.dumps(p.proposal_key, ensure_ascii=False)}, "option": {1 if p.can_upvote else 2}, "votes": 1}}', p.eligible),
     ]
     return render_lines(
         request_review, vote_review, status_block, fragment("", bool(status.resolutions)),
