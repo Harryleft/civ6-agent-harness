@@ -929,13 +929,16 @@ print("BUILDERS_JSON|"..encode({schema_version=1,rows=rows}))""")
 
 def parse_builder_tasks(lines: list[str]) -> BuilderTaskReport:
     tasks, builders, visibility = [], [], None
+    rows_complete = True
     for row in decode_rows(lines, "BUILDERS_JSON"):
         try:
             if row[0] == "TASK": tasks.append(BuilderTask(*_wire_row(row, "TASK", ("str", "int", "int", "str", "str", "str", "str", "int", "int", "str"))))
             elif row[0] == "BUILDER": builders.append(BuilderInfo(*_wire_row(row, "BUILDER", ("int", "int", "int", "int", "int", "float", "bool?"))))
-            elif row[0] == "RESOURCE_VISIBILITY" and len(row) == 2 and type(row[1]) is bool: visibility = row[1]
-        except (ValueError, TypeError, IndexError, OverflowError): continue
-    return BuilderTaskReport(tasks, builders, visibility)
+            elif row[0] == "RESOURCE_VISIBILITY" and visibility is None and len(row) == 2 and type(row[1]) is bool: visibility = row[1]
+            else: rows_complete = False
+        except (ValueError, TypeError, IndexError, OverflowError):
+            rows_complete = False
+    return BuilderTaskReport(tasks, builders, visibility, rows_complete and visibility is not None)
 
 
 def confirm_unit_readiness(rows: list[str], kind: str, unit_id: int, owner: int, token: str) -> str | None:

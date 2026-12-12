@@ -368,5 +368,5 @@ BuilderTask = _dto('BuilderTask', (
 ))
 BuilderInfo = _dto('BuilderInfo', 'unit_id: int; unit_index: int; x: int; y: int; charges: int; moves: float; ready: bool | None = None')
 BuilderTaskReport = _dto('BuilderTaskReport', (
-    'tasks: list[BuilderTask]; builders: list[BuilderInfo]; resource_visibility_known: bool | None = None'
+    'tasks: list[BuilderTask]; builders: list[BuilderInfo]; resource_visibility_known: bool | None = None; rows_complete: bool = True'
 ))

@@ -185,13 +185,13 @@ def narrate_builder_tasks(report: lq.BuilderTaskReport) -> str:
     ready = [b for b in builders if b.ready is True]
     builders_sec = section(f"BUILDERS ({len(builders)}):", builders, lambda b: f"  id:{b.unit_id} at ({b.x},{b.y}) — {b.charges} charges, {b.moves:g} moves; native ready {yes_no_unknown(b.ready)}", when=bool(builders) or bool(tasks))
     header = [
-        f"=== BUILDER TASKS ({len(tasks)} tasks, {len(ready)} native-ready builders) ===",
+        f"=== BUILDER TASKS ({len(tasks)} tasks, {len(ready)} native-ready builders) ===" if report.rows_complete else f"Builder report incomplete. Confirmed rows: {len(tasks)} tasks, {len(builders)} builders.",
         fragment("Resource advice incomplete: native resource visibility unknown; safe terrain and repair candidates retained.", report.resource_visibility_known is not True),
         "Advisory candidates; confirm current native eligibility before acting.",
-        fragment("No builders with charges available.", not builders),
+        fragment("No builders with charges available.", report.rows_complete and not builders),
     ]
     if not tasks:
-        return render_lines(header, "No improvement candidates identified in your territory." if report.resource_visibility_known is True else "No confirmed improvement candidates identified; resource advice is incomplete.", fragment("", bool(builders)), builders_sec)
+        return render_lines(header, "No improvement candidates identified in your territory." if report.rows_complete and report.resource_visibility_known is True else "No confirmed improvement candidates identified; resource advice is incomplete.", fragment("", bool(builders)), builders_sec)
     def task_row(t: lq.BuilderTask) -> str:
         act = f"repair {t.resource}" if t.resource_class == "pillaged" else f"{_w(t.resource, f'{t.resource} — ')}build {t.improvement.removeprefix('IMPROVEMENT_')}"
         nearest = f" — nearest builder id:{t.nearest_builder_id}, hex distance {t.distance} (reachability unknown)" if t.nearest_builder_id >= 0 else ""

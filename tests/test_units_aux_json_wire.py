@@ -52,3 +52,12 @@ def test_json_builder_defaults_and_partial_rows_are_retained():
     partial = lq.parse_builder_tasks(frame("BUILDERS_JSON", malformed))
     assert partial.tasks == [] and len(partial.builders) == 1
     assert partial.resource_visibility_known is False
+
+
+def test_malformed_builder_rows_cannot_certify_an_empty_territory():
+    from civ_api import narrate_builder_tasks
+    rows = [["TASK", "truncated"], ["BUILDER", 65537], ["RESOURCE_VISIBILITY", True]]
+    report = narrate_builder_tasks(lq.parse_builder_tasks(frame("BUILDERS_JSON", rows)))
+    assert "incomplete" in report
+    assert "No improvement candidates identified in your territory" not in report
+    assert "No builders with charges available" not in report
