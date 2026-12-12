@@ -65,6 +65,17 @@ MALI_ITEMS = ("DISTRICT_SUGUBA", "UNIT_SPY", "BUILDING_STOCK_EXCHANGE", "BUILDIN
 SESSION_ITEMS = ("UNIT_SPY", "UNIT_SETTLER", "UNIT_BUILDER", "UNIT_MEDIC")
 
 
+REPAIRS = SAMPLE.with_name("domain-mali-repairs.json")
+REPAIR_POINTS = [("EE", 283), ("EE", 293)]
+REPAIR_POINTS += [("EF", n) for n in (18, 60, 140, 192, 210, 242, 269, 341, 381, 431)]
+REPAIR_POINTS += [("EG", n) for n in (10, 47, 121, 144, 184, 216, 260, 288, 336)]
+REPAIR_ITEMS = (*MALI_ITEMS, "BUILDING_MARKET", "UNIT_TRADER", "PROJECT_ENHANCE_DISTRICT_HOLY_SITE")
+MAYA = SAMPLE.with_name("domain-mali-maya.json")
+MAYA_POINTS = [("EG", 464), ("EG", 488)]
+MAYA_POINTS += [("EH", n) for n in (39, 78, 172, 227, 265, 284, 326, 435, 466, 514, 624, 661, 671)]
+MAYA_POINTS += [("EI", n) for n in (184, 206, 237, 265, 300, 353)]
+
+
 def project(index, sources=POINTS, item="UNIT_CULTIST", cities=CITIES, partners=(), *, routes=False, governors=False, queues=False):
     points = []
     selected = readers(cities, partners, routes=routes, governors=governors, queues=queues)
@@ -586,12 +597,91 @@ def test_mali_orders_are_independent_of_prices_and_keep_progress_after_occupatio
     assert [v["congress"].favor for v in (states["EE116"], before, after, next_turn)] == [47, 50, 50, 54]
 
 
+def mali_states(path, sources, partners=()):
+    selected = readers(CITIES, partners, routes=True, governors=True, queues=True)
+    points = json.loads(path.read_text())
+    assert [p["source"] for p in points] == [f"{s}{n}" for s, n in sources]
+    states = {}
+    for p in points:
+        assert p["world"] == ["CIVILIZATION_MALI", -1000779520, 0]
+        assert selected.keys() == p["frames"].keys()
+        state = {k: selected[k][1](rows) for k, rows in p["frames"].items()}
+        check_shared_facts(state)
+        states[p["source"]] = state
+    return states
+
+
+def test_mali_repair_progress_survives_blockers_and_envoy_spending():
+    states = mali_states(REPAIRS, REPAIR_POINTS)
+    assert [states[k]["queues"][196610] for k in ("EE283", "EE293")] == [
+        ("nothing", 0), ("PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB", 22)]
+    assert [states[k]["spies"][0].mission_end_turn for k in ("EF18", "EF140", "EF242")] == [187, 187, None]
+    assert states["EF269"]["spies"][0].return_turn == 189
+    assert {spy.unit_id for spy in states["EF341"]["spies"]} == {None, 1441801}
+
+    def bank(key):
+        item, = (v for v in states[key]["production_65536"] if v.item_name == "BUILDING_BANK")
+        return item.can_produce, item.production_progress
+
+    assert states["EG47"]["queues"][65536] == ("BUILDING_MARKET", 1)
+    assert [bank(k) for k in ("EG10", "EG47", "EG121", "EG144", "EG184", "EG216", "EG260", "EG336")] == [
+        (False, 86), (False, 86), (True, 86), (True, 86), (True, 103), (True, 103), (False, 103), (False, 103)]
+    before, after = (states[k] for k in ("EG184", "EG216"))
+    assert {k for k in before if before[k] != after[k]} == {"envoys"}
+    for state, tokens, strength in ((before, 13, 3), (after, 10, 6)):
+        assert state["envoys"].tokens_available == tokens
+        geneva, = (c for c in state["envoys"].city_states if c.player_id == 9)
+        assert (geneva.effective_envoys, geneva.suzerain_id) == (strength, 0)
+        assert {s.mission_end_turn for s in state["spies"]} == {196, 198}
+
+
+def test_maya_access_and_relationship_change_independently_during_congress_and_travel():
+    states = mali_states(MAYA, MAYA_POINTS, [2])
+    maya = {k: next(c for c in v["diplomacy"] if c.player_id == 2) for k, v in states.items()}
+    assert [(maya[k].has_embassy, maya[k].they_have_embassy, maya[k].relationship_score, maya[k].access_level)
+            for k in ("EG464", "EG488", "EH39", "EH78", "EH172", "EH435", "EH466", "EH661", "EH671")] == [
+        (False, False, -4, 1), (True, False, 1, 2), (True, False, 1, 2), (True, False, 4, 2),
+        (True, True, 6, 2), (True, True, 6, 2), (True, True, 14, 2), (True, True, 14, 2), (True, True, 14, 3)]
+    assert not maya["EG464"].visible_cities
+    assert (37, 8) in [(c.x, c.y) for c in maya["EG488"].visible_cities]
+    assert [states[k]["congress"].favor for k in ("EH326", "EH435", "EH624", "EH661")] == [114, 50, 50, 54]
+    for k in ("EH284", "EH326", "EH435", "EH466", "EH514", "EH624"):
+        traveler, = (s for s in states[k]["spies"] if s.unit_id is None)
+        assert (traveler.return_turn, traveler.mission_end_turn) == (199, None)
+    before, after = ({s.unit_id: s for s in states[k]["spies"]} for k in ("EH661", "EH671"))
+    assert before[1572864] == after[1572864]
+    assert before[1638409].mission_targets["LISTENING_POST"] == [[37, 8]]
+    spy = after[1638409]
+    assert (spy.current_mission, spy.city_owner, spy.mission_end_turn) == ("LISTENING_POST", 2, 203)
+
+
+def test_reload_and_amanis_arrival_when_listening_post_ends():
+    states = mali_states(MAYA, MAYA_POINTS, [2])
+    assert states["EH671"] == states["EI184"]
+    observed = []
+    for key in ("EI184", "EI206", "EI237", "EI265", "EI300", "EI353"):
+        state = states[key]
+        amani, = (g for g in state["governors"].appointed if g.assigned_city_owner == 9)
+        geneva, = (c for c in state["envoys"].city_states if c.player_id == 9)
+        maya, = (c for c in state["diplomacy"] if c.player_id == 2)
+        assert amani.assigned_city_id == geneva.capital_city_id
+        observed.append((amani.turns_to_establish, amani.is_established, state["envoys"].tokens_available,
+                         geneva.effective_envoys, maya.access_level))
+    assert observed == [
+        (4, False, 10, 6, 3), (3, False, 10, 6, 3), (2, False, 12, 6, 3),
+        (2, False, 11, 7, 3), (1, False, 11, 7, 3), (0, True, 11, 9, 2)]
+    assert {s.unit_id: s.current_mission for s in states["EI353"]["spies"]} == {
+        1572864: "COUNTERSPY", 1638409: "none"}
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
     for path, points in ((SERIES, project(index)), (OVERLAP, project(index, LATE_POINTS, "UNIT_SPY")),
                          (INDONESIA, project(index, INDONESIA_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (SESSION, project(index, SESSION_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
+                         (REPAIRS, project(index, REPAIR_POINTS, REPAIR_ITEMS, routes=True, governors=True, queues=True)),
+                         (MAYA, project(index, MAYA_POINTS, REPAIR_ITEMS, CITIES, [2], routes=True, governors=True, queues=True)),
                          (MALI, project(index, MALI_POINTS, MALI_ITEMS, routes=True, governors=True, queues=True)),
                          (FLOOD, project(index, FLOOD_POINTS, FLOOD_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (RETURN, project(index, RETURN_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
@@ -605,6 +695,11 @@ if __name__ == "__main__":
             assert json.loads(path.read_text()) == points
         else:
             path.write_text(json.dumps(points, ensure_ascii=False, indent=2) + "\n")
+    # Replay the same four turns after changing the governor report. The duplicate
+    # endpoint verifies determinism and does not enlarge the benchmark corpus.
+    original, replay = project(index, [("EI", 353), ("EJ", 152)], REPAIR_ITEMS, CITIES, [2],
+                               routes=True, governors=True, queues=True)
+    assert all(original[k] == replay[k] for k in ("world", "turn", "frames"))
     test_trajectory()
     test_alliance_envoys_and_spy_overlap()
     test_spy_training_and_concurrent_assignments()
@@ -618,4 +713,7 @@ if __name__ == "__main__":
     test_first_contact_during_spy_return_and_third_spy_completion()
     test_flood_repairs_policy_income_and_request_aid()
     test_mali_orders_are_independent_of_prices_and_keep_progress_after_occupation()
-    print(f"Verified {131 + len(MALI_POINTS)} live observations against raw receipts")
+    test_mali_repair_progress_survives_blockers_and_envoy_spending()
+    test_maya_access_and_relationship_change_independently_during_congress_and_travel()
+    test_reload_and_amanis_arrival_when_listening_post_ends()
+    print(f"Verified {131 + len(MALI_POINTS) + len(REPAIR_POINTS) + len(MAYA_POINTS)} live observations against raw receipts")
