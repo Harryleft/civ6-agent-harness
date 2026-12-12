@@ -183,3 +183,18 @@ end
     quote = next(q for q in item.purchases if q.currency == "YIELD_FAITH")
     assert quote.can_purchase is False
     assert "CURRENCY_NOT_SUPPORTED" in quote.reasons
+
+
+def test_filtered_pillaged_building_keeps_native_repair_identity():
+    conn = QuoteConn()
+    conn.lua.execute("""
+built[21]=true
+local getBuildings=city.GetBuildings
+city.GetBuildings=function()
+ local b=getBuildings(); b.IsPillaged=function(_,index) return index==21 end; return b
+end
+""")
+    full = [row for row in options(conn) if row.item_name == 'BUILDING_MONUMENT']
+    exact, = options(conn, item_type='BUILDING', item_name='BUILDING_MONUMENT')
+    assert len(full) == 1 and full[0].is_repair
+    assert exact.is_repair and exact.can_produce

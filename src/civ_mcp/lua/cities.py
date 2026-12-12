@@ -235,12 +235,16 @@ end
 local function candidate(kind,item)
  local name=kind=="UNIT" and item.UnitType or item.BuildingType
  if filterName and (filterKind~=kind or filterName~=name) then return end
- if not filterName and kind=="BUILDING" and pCity:GetBuildings():HasBuilding(item.Index) then return end
+ local repair=false
+ if kind=="BUILDING" and pCity:GetBuildings():HasBuilding(item.Index) then
+  if not filterName then return end
+  repair=pCity:GetBuildings():IsPillaged(item.Index)==true
+ end
  local prodOK,prodVisible=pcall(function() return bq:CanProduce(item.Hash,true) end)
  if not prodOK or type(prodVisible)~="boolean" then productionReadUnknown=true end
  local canProduce=nil
  if prodOK and type(prodVisible)=="boolean" then canProduce=false
-  if prodVisible and item.MustPurchase~=1 and item.MustPurchase~=true then
+  if (prodVisible or repair) and item.MustPurchase~=1 and item.MustPurchase~=true then
    local ok,val=pcall(CityManager.CanStartOperation,pCity,CityOperationTypes.BUILD,{{[kind=="UNIT" and CityOperationTypes.PARAM_UNIT_TYPE or CityOperationTypes.PARAM_BUILDING_TYPE]=item.Hash}},true)
    if ok and type(val)=="boolean" then canProduce=val else canProduce=nil end
   end
@@ -248,7 +252,7 @@ local function candidate(kind,item)
  local gold,faith=purchaseFacts(pCity,kind,item,"YIELD_GOLD",true),purchaseFacts(pCity,kind,item,"YIELD_FAITH",true)
  if gold.capacity_reached or faith.capacity_reached then canProduce=false end
  if not filterName and prodVisible~=true and gold.visible~=true and faith.visible~=true then return end
- printProduction(kind,item,canProduce,gold.cost or -1); print("PRODUCIBLE|"..kind.."|"..name.."|"..tostring(canProduce))
+ printProduction(kind,item,canProduce,gold.cost or -1,repair); print("PRODUCIBLE|"..kind.."|"..name.."|"..tostring(canProduce))
  printPurchase(kind,name,gold); printPurchase(kind,name,faith)
 end
 if filterName then
@@ -568,7 +572,10 @@ def parse_city_production_response(lines: list[str]) -> list[ProductionOption]:
                 turns=int(parts[3]) if len(parts) > 3 and re.fullmatch(r"\d+", parts[3]) else None,
                 gold_cost=float(parts[4]) if len(parts) > 4 else -1, is_repair=is_repair, repair_x=rx, repair_y=ry)
             options.append(opt)
-            if not is_repair: indexed[(parts[0], parts[1])] = opt
+            if is_repair:
+                indexed.setdefault((opt.category, opt.item_name), opt)
+            else:
+                indexed[(opt.category, opt.item_name)] = opt
     return options
 
 
