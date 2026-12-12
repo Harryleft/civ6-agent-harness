@@ -98,3 +98,22 @@ def test_json_wire_row_can_have_no_summary_and_keeps_action_hint():
     assert notification.summary == "" and notification.is_action_required
     text = narrate_notifications(notifications)
     assert "Choose research at (19,17)" in text and "technology status" in text
+
+
+@pytest.mark.parametrize(('type_name', 'blocking', 'required'), [
+    ('NOTIFICATION_GOVERNOR_ESTABLISHED_IN_CITY', 0, False),
+    ('NOTIFICATION_COMMAND_UNITS', 124, True),
+    ('NOTIFICATION_WORLD_CONGRESS_RESULTS', 0, False),
+    ('NOTIFICATION_MOD_DECISION', 23, True),
+])
+def test_current_native_blocking_classifies_the_notification(type_name, blocking, required):
+    conn = NotificationConn()
+    native = conn.lua.globals()
+    native.typeName, native.blocking = type_name, blocking
+    conn.lua.execute("""
+EndTurnBlockingTypes={NO_ENDTURN_BLOCKING=0}
+entry.GetTypeName=function() return typeName end
+entry.GetEndTurnBlocking=function() return blocking end
+""")
+    result, = asyncio.run(GameState(conn).get_notifications())
+    assert result.is_action_required is required

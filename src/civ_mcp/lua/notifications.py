@@ -313,7 +313,12 @@ if complete then
                 pcall(function() x, y = entry:GetLocation() end)
                 if x == nil then x = -1 end
                 if y == nil then y = -1 end
-                emit("NOTIF", typeName, msg, turn, x, y, summary)
+                local blocking
+                pcall(function()
+                    local kind,none=entry:GetEndTurnBlocking(),EndTurnBlockingTypes.NO_ENDTURN_BLOCKING
+                    if type(kind)=="number" and type(none)=="number" then blocking=kind~=none end
+                end)
+                emit("NOTIF", typeName, msg, turn, x, y, summary, blocking)
                 emitted = emitted + 1
             end
         end)
@@ -328,18 +333,20 @@ print("{SENTINEL}")
 
 
 def _notification(parts: list) -> GameNotification:
-    if (len(parts) != 7 or not parts[1]
+    if (len(parts) not in (7, 8) or not parts[1]
+            or (len(parts) == 8 and parts[7] is not None and type(parts[7]) is not bool)
             or any(type(parts[index]) is not str for index in (1, 2, 6))
             or any(type(parts[index]) is not int for index in (3, 4, 5))):
         raise ValueError("truncated or unexpected notification fields")
-    type_name, message, turn, x, y, summary = parts[1:]
+    type_name, message, turn, x, y, summary = parts[1:7]
+    blocking = parts[7] if len(parts) == 8 else None
     return GameNotification(
         type_name=type_name,
         message=message,
         turn=turn,
         x=x,
         y=y,
-        is_action_required=any(kw in type_name.upper() for kw in _ACTION_KEYWORDS),
+        is_action_required=blocking if blocking is not None else type_name in _DECISION_NOTIFICATIONS,
         resolution_hint=NOTIFICATION_TOOL_MAP.get(type_name),
         summary=summary,
     )
@@ -437,19 +444,10 @@ NOTIFICATION_TOOL_MAP: dict[str, str] = {
 }
 
 
-_ACTION_KEYWORDS = (
-    "CHOOSE",
-    "FILL",
-    "CONSIDER",
-    "GOVERNOR",
-    "PANTHEON",
-    "PROMOTION",
-    "CLAIM",
-    "INFLUENCE_TOKEN",
-    "COMMEMORATION",
-    "WORLD_CONGRESS",
-    "ESCAPE",
-)
+# Older journal frames and game contexts may lack the native blocker value.
+_DECISION_NOTIFICATIONS = (NOTIFICATION_TOOL_MAP.keys() - {"NOTIFICATION_WORLD_CONGRESS_RESULTS"}
+                           | {"NOTIFICATION_SPY_CHOOSE_ESCAPE_ROUTE"})
+
 
 
 BLOCKING_TOOL_MAP: dict[str, str] = {
