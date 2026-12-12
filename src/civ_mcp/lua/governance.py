@@ -86,7 +86,9 @@ local function emitPromos(govType,govHash,g)
     for promo in GameInfo.GovernorPromotionSets() do
         if promo.GovernorType==govType then
             local pr=GameInfo.GovernorPromotions[promo.GovernorPromotion]
-            if pr and (not g or not g:HasPromotion(pr.Hash)) then
+            if pr and g and g:HasPromotion(pr.Hash) then
+                if expand then emit("GOV_OWNED",govType,pr.GovernorPromotionType,Locale.Lookup(pr.Name),Locale.Lookup(pr.Description),pr.Level or 0,pr.Column or 0) end
+            elseif pr then
                 if g then
                     local allowed=bool(function() return pGovs:CanEarnPromotion(govHash,pr.Hash) end)
                     if expand or allowed~=false then emit("GOV_PROMO",govType,pr.GovernorPromotionType,Locale.Lookup(pr.Name),Locale.Lookup(pr.Description),pr.Level or 0,pr.Column or 0,allowed)
@@ -111,7 +113,7 @@ for row in GameInfo.Governors() do
             local rule=GameInfo.GovernorsCannotAssign[row.GovernorType]
             return rule~=nil and (rule.CannotAssign==true or rule.CannotAssign==1)
         end)
-        emit("APPOINTED",row.GovernorType,Locale.Lookup(row.Name),Locale.Lookup(row.Title),cityID,cityName,established,turnsLeft,neutralized,cannotAssign)
+        emit("APPOINTED",row.GovernorType,Locale.Lookup(row.Name),Locale.Lookup(row.Title),cityID,cityName,established,turnsLeft,neutralized,cannotAssign,assignedCity and assignedCity:GetOwner() or nil)
         emitPromos(row.GovernorType,row.Hash,g)
     end
 end
@@ -204,18 +206,23 @@ def parse_policies_response(lines: list[str]) -> GovernmentStatus:
 
 def parse_governors_response(lines: list[str]) -> GovernorStatus:
     omitted_p = omitted_a = pts_avail = pts_spent = 0; can_appoint = False
-    appointed, available, promos_by_gov = [], [], {}
+    appointed, available, promos_by_gov, owned = [], [], {}, {}
     for p in decode_rows(lines, "GOVERNOR_JSON"):
         t = p[0]
         if t == "GOV_COVERAGE" and len(p) == 3: omitted_p, omitted_a = map(int, p[1:])
         elif t == "STATUS" and len(p) == 4: pts_spent = int(p[2]); pts_avail = int(p[1]) - pts_spent; can_appoint = p[3] is True
-        elif t == "APPOINTED" and len(p) in (8, 9, 10):
+        elif t == "APPOINTED" and len(p) in (8, 9, 10, 11):
             appointed.append(AppointedGovernor(p[1], p[2], int(p[4]), p[5], p[6] is True, p[7],
                                                neutralized_turns=p[8] if len(p) >= 9 else None,
-                                               cannot_assign=_bool(p[9]) if len(p) == 10 else None))
+                                               cannot_assign=_bool(p[9]) if len(p) >= 10 else None,
+                                               assigned_city_owner=p[10] if len(p) == 11 else None))
+        elif t == "GOV_OWNED" and len(p) == 7:
+            owned.setdefault(p[1], []).append(GovernorPromotion(*p[2:]))
         elif t == "GOV_PROMO" and len(p) in (7, 8): promos_by_gov.setdefault(p[1], []).append(GovernorPromotion(p[2], p[3], p[4], int(p[5]), int(p[6]), _bool(p[7]) if len(p) == 8 else None))
         elif t == "AVAILABLE" and len(p) == 6: available.append(GovernorInfo(p[1], p[2], p[3], p[4], can_appoint=_bool(p[5])))
-    for gov in appointed: gov.available_promotions = promos_by_gov.get(gov.governor_type, [])
+    for gov in appointed:
+        gov.available_promotions = promos_by_gov.get(gov.governor_type, [])
+        gov.acquired_promotions = owned.get(gov.governor_type, [])
     for gov in available:
         for pr in promos_by_gov.get(gov.governor_type, []):
             if pr.level == 0: gov.base_ability, gov.base_ability_desc = pr.name, pr.description

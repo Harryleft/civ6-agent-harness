@@ -669,7 +669,8 @@ def narrate_governors(gov: lq.GovernorStatus) -> str:
         state = "Unassigned"
         if governor.assigned_city_id >= 0:
             progress = "established" if governor.is_established else f"{number(governor.turns_to_establish)} turns to establish"
-            state = f"{governor.assigned_city_name} ({progress})"
+            owner = governor.assigned_city_owner if governor.assigned_city_owner is not None else "unknown"
+            state = f"{governor.assigned_city_name} ({progress}) [owner:{owner}, city:{governor.assigned_city_id}]"
         return state if governor.neutralized_turns is not None else state + " (neutralization unknown)"
 
     return render_lines(
@@ -681,6 +682,8 @@ def narrate_governors(gov: lq.GovernorStatus) -> str:
         )),
         section(f"\nAppointed ({len(gov.appointed)}):", gov.appointed, lambda g: [
             f"  {g.name} ({g.governor_type}) — {assignment(g)}",
+            section("    Acquired promotions:", g.acquired_promotions,
+                    lambda p: f"      {p.name} ({p.promotion_type}): {p.description}", when=bool(g.acquired_promotions)),
             fragment("    Unacquired promotions with native eligibility:", bool(g.available_promotions)),
             section(None, g.available_promotions or [], lambda p: f"      {p.name} ({p.promotion_type}): {p.description}; native can earn {yes_no_unknown(p.can_earn)}"),
         ], when=bool(gov.appointed)),

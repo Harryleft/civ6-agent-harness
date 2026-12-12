@@ -246,7 +246,8 @@ GovernorPromotion = _dto('GovernorPromotion', (
 ))
 AppointedGovernor = _dto('AppointedGovernor', (
     'governor_type: str; name: str; assigned_city_id: int; assigned_city_name: str; is_established: bool; turns_to_establish: int | None = 0; '
-    'available_promotions: list[GovernorPromotion] = []; neutralized_turns: int | None = None; cannot_assign: bool | None = None'
+    'available_promotions: list[GovernorPromotion] = []; neutralized_turns: int | None = None; cannot_assign: bool | None = None; '
+    'assigned_city_owner: int | None = None; acquired_promotions: list[GovernorPromotion] = []'
 ))
 GovernorStatus = _dto('GovernorStatus', (
     'points_available: int; points_spent: int; can_appoint: bool; appointed: list[AppointedGovernor] = []; '

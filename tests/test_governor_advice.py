@@ -76,3 +76,27 @@ g.GetNeutralizedTurns=function() return turnsNeutralized end
             assert "— Unassigned" not in text
         else:
             assert "— Unassigned" in text and "Neutralized" not in text
+
+
+def test_assignment_keeps_owner_when_names_and_full_city_ids_collide():
+    conn = GovernorConn()
+    conn.lua.execute("addGovernor(101).assigned=cities[65537]")
+    reports = []
+    for owner in (0, 5):
+        conn.lua.execute(f"cities[65537].owner={owner}")
+        reports.append(narrate_governors(asyncio.run(GameState(conn).get_governors())))
+    assert reports[0] != reports[1]
+    for owner, report in zip((0, 5), reports):
+        assert f"owner:{owner}, city:65537" in report
+
+
+def test_expanded_tree_partitions_acquired_and_unacquired_promotions():
+    conn = GovernorConn()
+    conn.lua.execute("addGovernor(101).promotions[211]=true;points=1;spent=1")
+    status = asyncio.run(GameState(conn).get_governors(include_ineligible=True))
+    report = narrate_governors(status)
+    assert report.count("(GOVERNOR_EDUCATOR_LIBRARIAN)") == 1
+    assert report.count("(GOVERNOR_EDUCATOR_RESEARCHER)") == 1
+    assert [p.promotion_type for p in status.appointed[0].available_promotions] == ["GOVERNOR_EDUCATOR_RESEARCHER"]
+    assert "Can promote an appointed governor" not in report
+    assert conn.lua.eval("#submissions") == 0
