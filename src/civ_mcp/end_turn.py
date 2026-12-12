@@ -11,7 +11,7 @@ from civ_mcp.connection import GameConnection, LuaError
 from civ_mcp.game_lifecycle import visible_information_popups
 from civ_mcp.lua._helpers import native_integer
 from civ_mcp.lua.congress import build_congress_phase_query, parse_congress_phase
-from civ_mcp.lua.notifications import LUA_TURN_WORLD, build_turn_reopened_query, observe_end_turn_blocking
+from civ_mcp.lua.notifications import LUA_TURN_WORLD, build_turn_reopened_query, observe_end_turn_blocking, turn_event_history_lua
 from civ_mcp.lua.turn_readiness import build_turn_readiness_query
 from civ_mcp.pending import ObserverTiming, WorldIdentity, latch_scope_invalidation, scope_conflicts, world_conflict, world_identity
 from civ_mcp.results import ResultText
@@ -88,6 +88,7 @@ class TurnStatus:
     ui_processing: bool | None = None; has_sent_turn_complete: bool | None = None; can_end_turn: bool | None = None
     can_unready_turn: bool | None = None; interface_mode: int | None = None
     local_readiness: LocalTurnReadiness | None = None; errors: list[str] = field(default_factory=list)
+    native_event_history: dict | None = None
 
     @property
     def ready(self) -> bool | None:
@@ -122,7 +123,8 @@ def _turn_query(body: str) -> str:
     return f'{LUA_TURN_WORLD}{_LUA_FACT}local worldBefore = turnWorld()\n{body}\nprintTurnWorld(worldBefore)\nprint("{lq.SENTINEL}")\n'
 
 async def read_turn_status(gs: TurnContext, *, world_observer: Callable[[list[WorldIdentity]], None] | None = None,
-                           row_observer: Callable[[list[str]], None] | None = None) -> TurnStatus:
+                           row_observer: Callable[[list[str]], None] | None = None,
+                           attempt: tuple[str, WorldIdentity, int] | None = None) -> TurnStatus:
     status = TurnStatus()
     try:
         lines = await gs.conn.execute_read(_turn_query(
@@ -136,6 +138,7 @@ async def read_turn_status(gs: TurnContext, *, world_observer: Callable[[list[Wo
         status.errors.append(f"GameCore: {exc}"); return status
     try:
         lines = await gs.conn.execute_write(_turn_query(
+            (turn_event_history_lua(*attempt) if attempt else "") +
             'local mode="?"\nlocal ok,v=pcall(UI.GetInterfaceMode); if ok and type(v)=="number" then mode=tostring(v) end\n'
             'print("TURN_UI_READY|"..tostring(Game.GetCurrentGameTurn()).."|"..'
             'fact(function() local pr=UI.IsProcessingMessages(); if type(pr)~="boolean" then return nil end; return not pr end).."|"..'
@@ -149,6 +152,14 @@ async def read_turn_status(gs: TurnContext, *, world_observer: Callable[[list[Wo
         status.ui_processing = {"1": False, "0": True}.get(ready)
         status.has_sent_turn_complete, status.can_end_turn, status.can_unready_turn = _BOOL.get(sent), _BOOL.get(can_end), _BOOL.get(can_unready)
         status.interface_mode, status.world = None if mode == "?" else int(mode), core_world
+        if attempt and attempt[1:] == (core_world, core_turn):
+            history = tagged_parts(lines, "TURN_EVENT_HISTORY|")
+            if len(history) == 1 and len(history[0]) == 7 and history[0][1] == attempt[0]:
+                _, token, armed, entered, returned, listening, events = history[0]
+                status.native_event_history = {"token": token, "world": core_world, "turn": core_turn,
+                    "listeners_installed": _BOOL.get(armed), "request_entered": _BOOL.get(entered),
+                    "request_returned_nonfalse": _BOOL.get(returned), "listening": _BOOL.get(listening),
+                    "events": events.split(",") if events else []}
     except (OSError, TimeoutError, LuaError, ValueError, IndexError) as exc: status.errors.append(f"InGame: {exc}")
     try: status.local_readiness = await read_local_readiness(gs, status.observed_turn)
     except (OSError, TimeoutError, LuaError, ValueError, IndexError) as exc: status.errors.append(f"InGame local readiness: {exc}")
@@ -287,8 +298,17 @@ class TurnProgress:
         self._observe_worlds([world]); return not self._scope_invalid
 
     async def get_status(self, gs: TurnContext) -> str:
-        status = await read_turn_status(gs, row_observer=self._observe_rows); self.observe(status)
+        attempt = (self.attempt_token, self.world, self.from_turn) if (
+            self.pending and not self._scope_invalid and self.attempt_token and self.world and self.from_turn is not None) else None
+        status = await read_turn_status(gs, row_observer=self._observe_rows, attempt=attempt); self.observe(status)
         interactions, active = [], {}
+        history = status.native_event_history if not self._scope_invalid else None
+        if attempt:
+            if history is None: interactions.append("Native turn events: unavailable for this request.")
+            else:
+                events = " -> ".join(history["events"]) or "none observed"
+                interactions.append(f"Native turn events: {events} | request returned nonfalse: {history['request_returned_nonfalse']}"
+                                    f" | listening: {history['listening']}")
         for name, probe in (("diplomacy", lambda: _check_mid_turn_diplomacy(gs, "", self.from_turn)),
                             ("congress", lambda: _check_congress_phase(gs, pending=self.pending)),
                             ("information", lambda: visible_information_popups(gs.conn))):
@@ -306,7 +326,8 @@ class TurnProgress:
                else "state decision" if status.phase == "LOCAL_READY" else "pending")
         return ResultText(self.describe(status) + "\n" + "\n".join(interactions), kind="query",
                           status="unknown" if status.phase == "UNKNOWN" else "observed",
-                          data={"submitted": False, "pending": self.pending, "phase": status.phase, "next_command": cmd})
+                          data={"submitted": False, "pending": self.pending, "phase": status.phase, "next_command": cmd,
+                                **({"native_event_history": history} if attempt else {})})
 
     def invalidate_scope(self, identity: tuple[str, int] | None = None) -> None:
         if not self.pending: return

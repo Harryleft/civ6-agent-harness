@@ -76,7 +76,7 @@ Events.GameCoreEventPlaybackComplete.Fire()
             if self.lose_reply:
                 self.lose_reply=False;raise OSError('native request reply lost')
             return rows
-        if 'TURN_REOPENED|' in source or 'ACTION_SCOPE|' in source or '__civmcpReadinessRequest' in source:
+        if 'TURN_EVENT_HISTORY|' in source or 'TURN_REOPENED|' in source or 'ACTION_SCOPE|' in source or '__civmcpReadinessRequest' in source:
             return self.run_native(source)
         if 'TURN_LOCAL|' in source:
             return self.run_native(build_turn_readiness_query())
@@ -171,3 +171,58 @@ def test_scope_unknown_during_invalidating_event_keeps_settled_proof_uncertain(e
     conn.native.lua.execute('GameConfiguration.GetValue=originalSeedRead')
     assert 'REOPENED_LOCAL' not in asyncio.run(state.end_turn())
     assert state.turn_pending and conn.native.lua.eval('requests')==1
+
+@pytest.mark.parametrize(("native_events", "expected", "listening"), [
+    ("", [], True),
+    ("Events.LocalPlayerTurnEnd.Fire()", ["LocalPlayerTurnEnd@original"], True),
+    ("Events.LocalPlayerTurnUnready.Fire()", ["LocalPlayerTurnUnready@original"], False),
+    ("Events.LocalPlayerTurnEnd.Fire(); Events.LocalPlayerTurnUnready.Fire()",
+     ["LocalPlayerTurnEnd@original", "LocalPlayerTurnUnready@original"], False),
+    ("Events.LocalPlayerTurnEnd.Fire(); Events.LocalPlayerTurnBegin.Fire(); Events.LocalPlayerTurnUnready.Fire()",
+     ["LocalPlayerTurnEnd@original", "LocalPlayerTurnBegin@original", "LocalPlayerTurnUnready@original"], False),
+    ("Events.LocalPlayerChanged.Fire(0,1)", ["LocalPlayerChanged@original"], False),
+    ("for i=1,12 do Events.LocalPlayerTurnEnd.Fire() end", ["LocalPlayerTurnEnd@original"] * 8, False),
+])
+def test_native_turn_events_are_request_scoped_diagnostics_and_cannot_retire_turn(native_events, expected, listening, clock):
+    conn = ReopenedConn()
+    conn.delay_events = True
+    state = GameState(conn)
+    asyncio.run(state.end_turn())
+    conn.native.lua.execute(native_events)
+    report = asyncio.run(state.get_turn_status())
+    history = report.outcome["data"]["native_event_history"]
+    assert history["request_entered"] is True and history["request_returned_nonfalse"] is True
+    assert history["listeners_installed"] is True and history["events"] == expected
+    assert history["listening"] is listening
+    assert history["turn"] == 57 and tuple(history["world"]) == ("CIVILIZATION_SUMERIA", -1896272000, 0)
+    assert history["token"] == conn.native.lua.eval("__civmcpAdvance.token")
+    assert "pending" == asyncio.run(state.end_turn()).outcome["status"]
+    assert state.turn_pending and conn.native.lua.eval("requests") == 1
+
+
+@pytest.mark.parametrize("damage", [
+    "__civmcpAdvance.events=nil", "__civmcpAdvance.token='other'",
+    "__civmcpAdvance.original='other'", "seed=999",
+])
+def test_missing_or_unbound_native_event_history_is_unavailable(damage, clock):
+    conn = ReopenedConn()
+    conn.delay_events = True
+    state = GameState(conn)
+    asyncio.run(state.end_turn())
+    conn.native.lua.execute(damage)
+    report = asyncio.run(state.get_turn_status())
+    assert report.outcome["data"]["native_event_history"] is None
+    assert state.turn_pending and conn.native.lua.eval("requests") == 1
+
+
+def test_native_event_diagnostic_keeps_unknown_request_return(clock):
+    conn = ReopenedConn()
+    conn.delay_events = True
+    conn.native.lua.execute('UI.RequestAction=function() requests=requests+1; error("native return lost") end')
+    state = GameState(conn)
+    asyncio.run(state.end_turn())
+    conn.native.lua.execute("Events.LocalPlayerTurnEnd.Fire(); Events.LocalPlayerTurnUnready.Fire()")
+    report = asyncio.run(state.get_turn_status())
+    assert report.outcome["data"]["native_event_history"]["request_returned_nonfalse"] is None
+    assert asyncio.run(state.end_turn()).outcome["status"] == "pending"
+    assert state.turn_pending and conn.native.lua.eval("requests") == 1

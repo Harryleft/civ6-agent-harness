@@ -142,20 +142,28 @@ local function integer(value)
 end
 retireAttempt(__civmcpTurnAttempt)
 retireAttempt(__civmcpAdvance)
-local advance={token=REQUEST_TOKEN,original=expectedWorld.."|"..expected,handlers={}}
+local advance={token=REQUEST_TOKEN,original=expectedWorld.."|"..expected,handlers={},events={}}
 __civmcpAdvance=advance
 local nextScope=expectedWorld.."|"..(expected+1)
 advance.armed=pcall(function()
     for _,name in ipairs({"LocalPlayerTurnEnd","LocalPlayerTurnBegin","LocalPlayerChanged","LocalPlayerTurnUnready"}) do
         local function handler()
-            if __civmcpAdvance~=advance or advance.entered~=true or advance.invalid then return end
+            if __civmcpAdvance~=advance or advance.entered~=true then return end
             local scope=turnWorld()
-            if name=="LocalPlayerTurnEnd" and scope==advance.original and not advance.ended then
-                advance.ended=true
-            elseif name=="LocalPlayerTurnBegin" and scope==nextScope and advance.ended and not advance.began then
-                advance.began=true
-            else
-                advance.invalid=true
+            local where=scope==advance.original and "original" or scope==nextScope and "next_turn" or scope and "different" or "unknown"
+            if type(advance.events)=="table" then table.insert(advance.events,name.."@"..where) end
+            if not advance.invalid then
+                if name=="LocalPlayerTurnEnd" and scope==advance.original and not advance.ended then
+                    advance.ended=true
+                elseif name=="LocalPlayerTurnBegin" and scope==nextScope and advance.ended and not advance.began then
+                    advance.began=true
+                else
+                    advance.invalid=true
+                end
+            end
+            -- After a conflicting same-turn Begin, only the diagnostic trace stays live for a later Unready.
+            if advance.invalid and (scope~=advance.original or name=="LocalPlayerTurnUnready" or name=="LocalPlayerChanged"
+                or type(advance.events)~="table" or #advance.events>=8) then
                 retireAttempt(advance)
             end
         end
@@ -227,6 +235,19 @@ if not advance.returned then print("END_TURN|UNKNOWN");return end
 print("END_TURN|SUBMITTED")
 print("{SENTINEL}")
 """.replace("EXPECTED_TURN", expected).replace("EXPECTED_WORLD", world).replace("REQUEST_TOKEN", token).replace("{SENTINEL}", SENTINEL)
+
+
+def turn_event_history_lua(token: str, world: tuple[str, int, int], turn: int) -> str:
+    scope = json.dumps("|".join(map(str, (*world, turn))))
+    return f'''local r=__civmcpAdvance
+if type(r)=="table" and r.token=={json.dumps(token)} and r.original=={scope}
+    and turnWorld()==r.original and type(r.events)=="table" then
+    print("TURN_EVENT_HISTORY|"..r.token.."|"..fact(function() return r.armed end)
+        .."|"..fact(function() return r.entered end).."|"..fact(function() return r.returned end)
+        .."|"..fact(function() return type(r.handlers)=="table" and next(r.handlers)~=nil end)
+        .."|"..table.concat(r.events,","))
+end
+'''
 
 
 def build_turn_reopened_query(token: str, expected_turn: int, expected_world: tuple[str, int, int]) -> str:
