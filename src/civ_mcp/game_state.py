@@ -416,7 +416,7 @@ class GameState:
     async def get_city_yields(self, city_id=None, view="brief") -> dict: return await city_yields.read_context(self, city_id, view)
     async def get_city_growth(self, city_id=None, view="brief") -> dict: return await city_growth.read_context(self, city_id, view)
     async def get_city_workforce(self, city_id, view="brief") -> dict: return await city_workforce.read_context(self, city_id, view)
-    async def get_pathing_estimate(self, unit_index: int, target_x: int, target_y: int) -> lq.PathingEstimate: return await self._query(lq.build_pathing_estimate_query(unit_index, target_x, target_y), lq.parse_pathing_estimate)
+    async def get_pathing_estimate(self, unit_index: int, target_x: int, target_y: int) -> lq.PathingEstimate: return await self._query(lq.build_pathing_estimate_query(unit_index, target_x, target_y), lq.parse_pathing_estimate, err_mode="raise")
     async def get_victory_progress(self) -> lq.VictoryProgress: return await self._query(lq.build_victory_progress_query(), lq.parse_victory_progress_response)
     async def get_map_area(self, center_x: int, center_y: int, radius: int = 2) -> list[lq.TileInfo]:
         return await map_queries.read_core_map(self.conn, lambda lookup: lq.build_map_area_query(

@@ -135,4 +135,15 @@ def test_full_unit_id_in_path_preview_retains_generation():
 
     native = NativePathConn("unit.GetID=function()return 131078 end")
     result = asyncio.run(server.get_pathing_estimate(make_ctx(game=GameState(native)), 65542, 18, 18))
-    assert 'unknown' in result.lower() and 'destination labeled' not in result
+    assert 'UNIT_ID_CHANGED' in result and 'destination labeled' not in result
+
+@pytest.mark.parametrize("setup,reason", [
+    ("UnitManager.GetUnit=function()return nil end", "UNIT_NOT_FOUND"),
+    ("Map.GetPlot=function()return nil end", "INVALID_TARGET"),
+])
+def test_path_preview_preserves_definitive_native_refusal(setup, reason):
+    from civ_api import server
+    from test_server import make_ctx
+
+    result = asyncio.run(server.get_pathing_estimate(make_ctx(game=GameState(NativePathConn(setup))), 6, 18, 18))
+    assert reason in result
