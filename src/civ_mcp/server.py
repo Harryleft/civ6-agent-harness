@@ -335,7 +335,6 @@ async def _spec_dispatch(ctx: Context, name: str, opts: dict[str, Any], values: 
     for k in opts.get("drop_false", ()):
         if not call_vals.get(k): call_vals.pop(k); params.pop(k, None)
     if opts.get("drop_none_call"): call_vals = {k: v for k, v in call_vals.items() if v is not None}
-    if (m := opts.get("mod65536")): call_vals[m] = call_vals[m] % 65536
     for k in opts.get("upper", ()): call_vals[k] = call_vals[k].upper()
     for k in opts.get("or_empty", ()): call_vals[k] = call_vals[k] or ()
     verr = _validation_msg(name, params, opts.get("validate"))
@@ -396,7 +395,7 @@ _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
     ("get_knowledge", "entry_id: Annotated[str, Field(min_length=1)], level: knowledge.KnowledgeLevel = 'summary', section: str | None = None", {"target": knowledge.get}),
     ("get_unit_formations", "unit_id: EntityId", {"json_dump": True}),
     ("set_unit_formation", "unit_id: EntityId, action: str, target_unit_id: EntityId | None = None", {"method": "change_unit_formation", "kw_only": "*"}),
-    ("get_pathing_estimate", "unit_id: EntityId, target_x: int, target_y: int", {"mod65536": "unit_id", "narrator": nr.narrate_pathing_estimate}),
+    ("get_pathing_estimate", "unit_id: EntityId, target_x: int, target_y: int", {"narrator": nr.narrate_pathing_estimate}),
     ("get_pending_trades", "", {"method": "get_pending_deals", "narrator": nr.narrate_pending_deals}),
     ("get_policies", 'policy_type: Annotated[str, Field(pattern=r"^POLICY_[A-Z0-9_]+$")] | None = None', {"log_keys": (), "drop_none_call": True, "narrator": nr.narrate_policies}),
     ("get_pending_diplomacy", "", {"method": "get_diplomacy_sessions", "narrator": nr.narrate_diplomacy_sessions}),
@@ -410,7 +409,7 @@ _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
     ("respond_to_diplomacy", "other_player_id: EntityId, response: str", {"method": "diplomacy_respond"}),
     ("form_alliance", 'other_player_id: EntityId, alliance_type: str = "MILITARY"', {"upper": ("alliance_type",)}),
     ("set_city_production", "city_id: EntityId, item_type: str, item_name: str, target_x: int | None = None, target_y: int | None = None", {"drop_none_xy": True, "validate": "Error: "}),
-    ("get_trade_destinations", "unit_id: EntityId", {"mod65536": "unit_id", "narrator": nr.narrate_trade_destinations}),
+    ("get_trade_destinations", "unit_id: EntityId", {"narrator": nr.narrate_trade_destinations}),
     ("get_district_advisor", "city_id: EntityId, district_type: str", {"narrator": nr.narrate_district_advisor, "narrate_args": ("district_type",), "str_err": True}),
     ("get_wonder_advisor", "city_id: EntityId, wonder_name: str", {"narrator": nr.narrate_wonder_advisor, "narrate_args": ("wonder_name",), "str_err": True}),
     ("get_purchasable_tiles", "city_id: EntityId", {"narrator": nr.narrate_purchasable_tiles, "str_err": True}),

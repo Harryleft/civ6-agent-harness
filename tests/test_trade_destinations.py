@@ -44,7 +44,7 @@ end
 Players=setmetatable({},{__index=function(_,id) return player(id) end})
 PlayersVisibility={[0]={IsRevealed=function(_,x,y) return revealed[x..','..y] or false end}}
 PlayerConfigurations=setmetatable({},{__index=function(_,id) return {GetCivilizationShortDescription=function() return 'Civ'..id end} end})
-unit={GetX=function() return 10 end,GetY=function() return 10 end,GetOwner=function() return 0 end,
+unit={GetID=function()return 65541 end,GetX=function() return 10 end,GetY=function() return 10 end,GetOwner=function() return 0 end,
  GetType=function() return 1 end,GetMovesRemaining=function() return moves end}
 ActivityTypes={ACTIVITY_AWAKE=awake}
 UnitOperationTypes={PARAM_X0='dx',PARAM_Y0='dy',PARAM_X1='ox',PARAM_Y1='oy'}
@@ -180,3 +180,14 @@ end
     dest = conn.query()[0]
     assert dest.origin_yields == 'Gold:6'
     assert dest.dest_yields == 'Gold:12'
+
+
+def test_full_trader_id_cannot_refer_to_replacement_in_same_slot():
+    from civ_api import server
+    from test_server import make_ctx
+
+    conn = TradeConn()
+    conn.lua.execute("unit.GetID=function()return 131077 end")
+    result = asyncio.run(server.get_trade_destinations(make_ctx(game=GameState(conn)), 65541))
+    assert 'TRADE_DESTINATIONS_UNAVAILABLE' in result and 'changed' in result
+    assert conn.lua.eval('next(checks)') is None

@@ -53,7 +53,7 @@ def _bail_lua(lua_expr: str) -> str:
 def _lua_get_unit(unit_index: int) -> str:
     return (
         f"local me = Game.GetLocalPlayer() "
-        f"local unit = UnitManager.GetUnit(me, {unit_index}) "
+        f"local unit = UnitManager.GetUnit(me, {unit_index % 65536}) "
         f"if unit == nil then {_bail('ERR:UNIT_NOT_FOUND')} end "
         f"if {unit_index} >= 65536 and unit:GetID() ~= {unit_index} then {_bail('ERR:UNIT_ID_CHANGED')} end"
     )

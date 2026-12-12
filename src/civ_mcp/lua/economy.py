@@ -133,8 +133,9 @@ local function nativeBoolean(value)
 end
 local function collectDestinations()
 local me = Game.GetLocalPlayer()
-local unit = UnitManager.GetUnit(me, {unit_index})
+local unit = UnitManager.GetUnit(me, {unit_index % 65536})
 if unit == nil then return "UNAVAILABLE", "Trader no longer exists" end
+if {unit_index} >= 65536 and unit:GetID() ~= {unit_index} then return "UNAVAILABLE", "Trader identity changed" end
 local unitInfo = GameInfo.Units[unit:GetType()]
 if not unitInfo or not unitInfo.MakeTradeRoute then return "UNAVAILABLE", "Unit is not a trader" end
 local moves = unit:GetMovesRemaining()

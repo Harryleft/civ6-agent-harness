@@ -125,3 +125,12 @@ end
     assert result.move_flags == flags
     assert conn.lua.globals().eligibility_checked is True
     assert conn.lua.globals().submissions == 0
+
+
+def test_full_unit_id_in_path_preview_retains_generation():
+    from civ_api import server
+    from test_server import make_ctx
+
+    native = NativePathConn("unit.GetID=function()return 131078 end")
+    result = asyncio.run(server.get_pathing_estimate(make_ctx(game=GameState(native)), 65542, 18, 18))
+    assert 'unknown' in result.lower() and 'destination labeled' not in result
