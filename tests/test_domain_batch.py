@@ -13,7 +13,7 @@ import pytest
 from civ_api import decision, end_turn, lua, narrate
 
 
-def readers(cities, partners=(), *, routes=False):
+def readers(cities, partners=(), *, routes=False, governors=False):
     selected = {
         "diplomacy": (lua.build_diplomacy_query(), lua.parse_diplomacy_response),
         "spies": (lua.build_get_spies_query(), lua.parse_spies_response),
@@ -31,6 +31,8 @@ def readers(cities, partners=(), *, routes=False):
                                        partial(lua.parse_deal_options_response, expected_player=player))
     if routes:
         selected['routes'] = (lua.build_trade_routes_query(), lua.parse_trade_routes_response)
+    if governors:
+        selected['governors'] = (lua.build_governors_query(True), lua.parse_governors_response)
     return selected
 
 
@@ -225,9 +227,9 @@ def test_egypt_directed_trade_and_repair_transition():
             check_shared_facts({**before, name: after[name]})
 
 
-def verify(path, cities, first, repeats, packed, partners=(), json_call=False, routes=False):
+def verify(path, cities, first, repeats, packed, partners=(), json_call=False, routes=False, governors=False):
     events = {e["sequence"]: e for e in map(json.loads, path.read_text().splitlines())}
-    selected = readers(cities, partners, routes=routes)
+    selected = readers(cities, partners, routes=routes, governors=governors)
     scope, oracle, singles = None, {}, {}
     stride = 3 if json_call else 4
 
@@ -298,7 +300,7 @@ def exercise(frames):
         else:
             variants = damaged_records
             partners = [int(key.split("_")[1])] if key.startswith("trade_") else []
-            parse = readers([], partners, routes=key=="routes")[key][1]
+            parse = readers([], partners, routes=key == "routes", governors=key == "governors")[key][1]
         parse(rows)
         counts[key] = 0
         for variant in variants(rows):
@@ -389,15 +391,17 @@ if __name__ == "__main__":
     cli.add_argument('--section')
     cli.add_argument('--json-call', action='store_true')
     cli.add_argument('--routes', action='store_true')
+    cli.add_argument('--governors', action='store_true')
     cli.add_argument('--partners', type=int, nargs='+', default=[])
     cli.add_argument('--unpacked', action='store_true')
     cli.add_argument('--verify', type=Path)
     cli.add_argument('--first', type=int, default=99)
     cli.add_argument('--repeats', type=int, default=11)
     args = cli.parse_args()
-    selected = readers(args.cities, args.partners, routes=args.routes)
+    selected = readers(args.cities, args.partners, routes=args.routes, governors=args.governors)
     if args.verify:
-        data = verify(args.verify, args.cities, args.first, args.repeats, not args.unpacked, args.partners, args.json_call, args.routes)
+        data = verify(args.verify, args.cities, args.first, args.repeats, not args.unpacked,
+                      args.partners, args.json_call, args.routes, args.governors)
         start = perf_counter_ns()
         print(exercise(data), f"{(perf_counter_ns()-start)/1e6:.2f} ms")
     else:

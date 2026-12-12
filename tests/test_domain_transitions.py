@@ -35,9 +35,20 @@ TRANSFER = SAMPLE.with_name("domain-transfer.json")
 TRANSFER_POINTS = [("DQ", n) for n in (133, 155, 246, 303, 326, 362, 419, 440, 467, 565)]
 
 
-def project(index, sources=POINTS, item="UNIT_CULTIST", cities=CITIES, partners=(), *, routes=False):
+INDONESIA = SAMPLE.with_name("domain-indonesia.json")
+INDONESIA_POINTS = [("DS", n) for n in (39, 46, 61, 71, 117, 212, 240, 279, 302, 353, 375, 388, 474, 677, 715, 752, 767, 796)]
+INDONESIA_POINTS.extend([("DT", 13), ("DT", 23)])
+
+
+SESSION = SAMPLE.with_name("domain-indonesia-congress.json")
+SESSION_POINTS = [("DU", n) for n in (121, 236, 266, 288, 314, 377)]
+SESSION_ITEMS = ("UNIT_SPY", "UNIT_SETTLER", "UNIT_BUILDER", "UNIT_MEDIC")
+
+
+def project(index, sources=POINTS, item="UNIT_CULTIST", cities=CITIES, partners=(), *, routes=False, governors=False):
     points = []
-    selected = readers(cities, partners, routes=routes)
+    selected = readers(cities, partners, routes=routes, governors=governors)
+    items = (item,) if isinstance(item, str) else item
     for session, seq in sources:
         path = Path(f".scratch/civ6/AdvancedSeven-20261212-{session}/debug.jsonl")
         raw = next(line for line in path.read_bytes().splitlines() if json.loads(line)['sequence'] == seq)
@@ -48,7 +59,7 @@ def project(index, sources=POINTS, item="UNIT_CULTIST", cities=CITIES, partners=
         check_shared_facts(parse_sections(selected, frames))
         for city in cities:
             key = f"production_{city}"
-            frames[key] = [row for row in frames[key] if f"|{item}|" in row]
+            frames[key] = [row for row in frames[key] if any(f"|{kind}|" in row for kind in items)]
         points.append(dict(source=f"{session}{seq}", digest=digest, world=list(world), turn=turn, frames=frames))
     return points
 
@@ -325,10 +336,80 @@ def test_transfer_congress_production_and_spy_return():
     assert home.city_owner == 0 and reassigned.current_mission == "COUNTERSPY"
 
 
+def test_hong_kong_governor_spies_and_congress():
+    selected = readers(CITIES, [2], routes=True, governors=True)
+    points = json.loads(INDONESIA.read_text())
+    assert [p["source"] for p in points] == [f"{s}{n}" for s, n in INDONESIA_POINTS]
+    assert all(p["world"] == ["CIVILIZATION_INDONESIA", 2064122368, 0] for p in points)
+    assert [p["turn"] for p in points] == [198, 198, 198, 198, 200, 201, 201, 202, 202, 203,
+                                          204, 204, 206, 209, 210, 210, 210, 210, 211, 211]
+    states = [{key: selected[key][1](rows) for key, rows in p["frames"].items()} for p in points]
+    for state in states:
+        check_shared_facts(state)
+        assert {(c.player_id, c.capital_city_id) for c in state["envoys"].city_states} == {(7, 65536), (9, 65536)}
+        assert ("间谍协定", "捏造丑闻", "A") in {
+            (v.name, v.chosen_thing, v.chosen_label) for v in state["congress"].resolutions
+        }
+
+    gov = [s["governors"] for s in states]
+    assert [(g.points_available, g.points_spent) for g in gov[:2]] == [(1, 10), (0, 11)]
+    amani = [next(g for g in status.appointed if g.governor_type == "GOVERNOR_THE_AMBASSADOR")
+             for status in gov[1:]]
+    assert (amani[0].assigned_city_owner, amani[0].assigned_city_id) == (None, -1)
+    assert all((g.assigned_city_owner, g.assigned_city_id) == (7, 65536) for g in amani[1:])
+    assert [g.turns_to_establish for g in amani[1:9]] == [5, 5, 3, 2, 2, 1, 1, 0]
+    assert [s["routes"].active_count for s in states] == [1] * 2 + [2] * 11 + [3] * 7
+    # Separate the effect of spending a token, establishing Amani and changing suzerain.
+    hk = [next(c for c in s["envoys"].city_states if c.player_id == 7) for s in states]
+    assert [(states[i]["envoys"].tokens_available, hk[i].effective_envoys, hk[i].suzerain_id)
+            for i in (7, 8, 9, 13, 14, 18, 19)] == [
+        (2, 2, 2), (1, 3, 2), (1, 5, 2), (1, 5, 2), (1, 5, 0), (1, 5, 0), (0, 6, 0)]
+
+    quotes = [[o for o in s["production_196610"] if o.item_name == "UNIT_SPY"] for s in states]
+    assert [(q.cost, q.turns, q.production_progress) for i in (2, 3, 4, 5, 16) for q in quotes[i]] == [
+        (112, 9, 0), (112, 6, 0), (112, 4, 48), (150, 5, 66), (187, 11, 0)]
+    assert not any(quotes[12:16])
+    rosters = [{u.unit_id: u for u in s["spies"]} for s in states]
+    assert rosters[5][1376257].name == rosters[6][None].name == rosters[10][1441793].name
+    op = "FABRICATE_SCANDAL"
+    assert rosters[13][1441793].current_mission == op
+    assert all(op not in r[1638410].available_ops for r in rosters[13:16])
+    assert rosters[14][1441793].is_escaping and rosters[14][1441793].xp == 15
+    promoted = rosters[15][1441793]
+    assert promoted.is_escaping and promoted.rank == 2 and promoted.moves == 0
+    assert 1441793 not in rosters[16]
+    assert rosters[16][1638410].mission_targets[op] == [[43, 12]]
+    assert rosters[17][1638410].current_mission == op
+
+
+def test_congress_transition_with_two_active_spies():
+    selected = readers(CITIES, [2], routes=True, governors=True)
+    points = json.loads(SESSION.read_text())
+    assert [p["source"] for p in points] == [f"{s}{n}" for s, n in SESSION_POINTS]
+    assert [p["turn"] for p in points] == [213, 215, 216, 216, 217, 218]
+    states = [{key: selected[key][1](rows) for key, rows in p["frames"].items()} for p in points]
+    for s in states:
+        check_shared_facts(s)
+    assert [s["congress"].favor for s in states] == [105, 113, 117, 117, 121, 25]
+    assert [len(s["spies"]) for s in states] == [1, 1, 2, 2, 2, 2]
+    assert all({u.unit_id: u.current_mission for u in s["spies"]} ==
+               {1769477: "COUNTERSPY", 1638410: "FABRICATE_SCANDAL"} for s in states[3:])
+    before, after = states[-2:]
+    assert ("雇佣兵公司", "生产力", "B") in {
+        (v.name, v.chosen_thing, v.chosen_label) for v in after["congress"].resolutions}
+    for city in CITIES:
+        key = f"production_{city}"
+        for state, medic in [(before, 185), (after, 93)]:
+            assert {o.item_name: o.cost for o in state[key]} == {
+                "UNIT_SETTLER": 40, "UNIT_BUILDER": 31, "UNIT_MEDIC": medic}
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
     for path, points in ((SERIES, project(index)), (OVERLAP, project(index, LATE_POINTS, "UNIT_SPY")),
+                         (INDONESIA, project(index, INDONESIA_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
+                         (SESSION, project(index, SESSION_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (MISSIONS, project(index, MISSION_POINTS, "UNIT_SPY")),
                          (INTEL, project(index, INTEL_POINTS, "BUILDING_GOV_SPIES", EGYPT_CITIES, PARTNERS, routes=True)),
                          (AMANI, project(index, AMANI_POINTS, "UNIT_SPY", EGYPT_CITIES, PARTNERS, routes=True)),
@@ -347,4 +428,6 @@ if __name__ == "__main__":
     test_occupied_district_pauses_intelligence_agency_without_losing_progress()
     test_amani_establishment_and_manual_envoy_have_distinct_costs()
     test_transfer_congress_production_and_spy_return()
-    print("Verified 59 live observations against raw receipts")
+    test_hong_kong_governor_spies_and_congress()
+    test_congress_transition_with_two_active_spies()
+    print("Verified 85 live observations against raw receipts")
