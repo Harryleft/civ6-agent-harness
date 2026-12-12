@@ -863,8 +863,10 @@ def narrate_district_advisor(placements: list[lq.DistrictPlacement], district_ty
     )
 
 
-def narrate_wonder_advisor(placements: list[lq.WonderPlacement] | lq.WonderResume, wonder_name: str) -> str:
-    if isinstance(placements, lq.WonderResume):
+def narrate_wonder_advisor(placements: list[lq.WonderPlacement] | lq.PlacedWonder, wonder_name: str) -> str:
+    if isinstance(placements, lq.PlacedWonder):
+        if placements.active:
+            return f"{wonder_name} is already in production at its existing site."
         return f"Resume {wonder_name} at its existing site without coordinates."
     def row(ip):
         i, p = ip

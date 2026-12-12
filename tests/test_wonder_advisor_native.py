@@ -13,7 +13,7 @@ def connection():
     conn.lua.execute('''
 city.GetOwner=function()return 0 end
 city:GetBuildQueue().HasBeenPlaced=function(_,h)assert(h==11);return false end
-GameInfo.Buildings={BUILDING_EIFFEL_TOWER={Hash=11,IsWonder=true}}
+GameInfo.Buildings={BUILDING_EIFFEL_TOWER={Hash=11,IsWonder=true,BuildingType="BUILDING_EIFFEL_TOWER"}}
 GameInfo.Terrains[0].TerrainType="TERRAIN_COAST"
 GameInfo.Terrains[1].TerrainType="TERRAIN_PLAINS"
 CityOperationTypes.PARAM_BUILDING_TYPE=3
@@ -55,6 +55,7 @@ def test_paused_wonder_needs_no_new_placement_even_when_no_new_tiles_exist():
     conn = connection()
     conn.lua.execute("""
 targets={}
+city:GetBuildQueue().GetCurrentProductionTypeHash=function()return 72 end
 city:GetBuildQueue().HasBeenPlaced=function(_,h)assert(h==11);return true end
 city:GetBuildQueue().CanProduce=function(_,hash) return hash==11 end
 """)
@@ -75,4 +76,22 @@ def test_invalid_wonder_facts_never_offer_a_new_site(fault):
     conn.lua.execute(fault)
     result = read(conn)
     assert isinstance(result, str) and result.startswith("ERR:")
+    assert conn.lua.eval("native_requests") == 0
+
+
+def test_active_wonder_does_not_ask_for_another_resume():
+    conn = connection()
+    conn.lua.execute("""
+local q=city:GetBuildQueue()
+q.HasBeenPlaced=function()return true end
+q.CanProduce=function()return true end
+q.GetSize=function()return 1 end
+q.GetCurrentProductionTypeHash=function()return 11 end
+q.GetAt=function()return {Directive=1,BuildingType=7} end
+GameInfo.Buildings.BUILDING_EIFFEL_TOWER.Index=7
+CityProductionDirectives={CONSTRUCT=1}
+""")
+    result = read(conn)
+    text = narrate_wonder_advisor(result, "BUILDING_EIFFEL_TOWER")
+    assert "already" in text and "Resume" not in text
     assert conn.lua.eval("native_requests") == 0

@@ -6,9 +6,10 @@ import re
 from civ_mcp.lua._helpers import _LUA_KNOWN_RESOURCE, _LUA_VISIBLE_UNIT, SENTINEL, _bail, _bail_lua, _lua_get_city, _lua_get_unit
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import _BOOL, LUA_CLEAN_BAR, LUA_DENSE_LEN, LUA_INT, end_lua
+from civ_mcp.lua.cities import _production_head
 from civ_mcp.lua.models import (
     DistrictPlacement, FogBoundary, NearbyResource, OwnedResource, PurchasableTile,
-    ResourceStockpile, SettleCandidate, StrategicMapData, TileInfo, UnclaimedResource, WonderPlacement, WonderResume,
+    ResourceStockpile, SettleCandidate, StrategicMapData, TileInfo, UnclaimedResource, WonderPlacement, PlacedWonder,
 )
 from civ_mcp.lua.notifications import LUA_TURN_WORLD
 from civ_mcp.lua.resource_facts import LUA_RESOURCE_FACTS
@@ -455,6 +456,11 @@ if queue:CanProduce(brow.Hash,true)~=true then {_bail(f"ERR:CANNOT_PRODUCE|{wond
 local known,placed=pcall(function() return queue:HasBeenPlaced(brow.Hash) end)
 if not known or type(placed)~="boolean" then {_bail("ERR:TARGETS_UNKNOWN|Wonder placement status unavailable")} end
 if placed then
+ {_production_head("BUILDING", wonder_name)}
+ if queue:GetCurrentProductionTypeHash()==brow.Hash then
+  if not productionHead() then {_bail("ERR:TARGETS_UNKNOWN|Inconsistent wonder queue")} end
+  print("WACTIVE");print("{SENTINEL}");return
+ end
  if queue:CanProduce(brow.Hash,false,true)~=true then {_bail("ERR:CANNOT_START|Cannot resume this wonder now")} end
  print("WRESUME");print("{SENTINEL}");return
 end
@@ -620,9 +626,10 @@ def parse_district_advisor_response(lines: list[str]) -> list[DistrictPlacement]
     return results
 
 
-def parse_wonder_advisor_response(lines: list[str]) -> list[WonderPlacement] | WonderResume:
-    if [line for line in lines if line != SENTINEL] == ["WRESUME"]:
-        return WonderResume()
+def parse_wonder_advisor_response(lines: list[str]) -> list[WonderPlacement] | PlacedWonder:
+    records = [line for line in lines if line != SENTINEL]
+    if records in (["WRESUME"], ["WACTIVE"]):
+        return PlacedWonder(active=records == ["WACTIVE"])
     return [WonderPlacement(x, y, p[2], p[3], p[4] == "true", p[5] == "true", p[6], p[7], int(p[8]))
             for (x, y), p in _placement_rows(lines, "WPLOT", 9)]
 
