@@ -193,6 +193,36 @@ def check_shared_facts(values):
         assert balances == {partners[0].our_gold}
 
 
+def test_egypt_directed_trade_and_repair_transition():
+    selected = readers([*CITIES, 262147], [1, 2, 3])
+    snapshots = []
+    for turn, file in [(213, "DJ151.txt"), (214, "DL156.txt")]:
+        scope, frames = unpack(SAMPLE.with_name(file).read_text(), selected)
+        assert scope == (("CIVILIZATION_EGYPT", 54122368, 0), turn)
+        values = parse_sections(selected, frames)
+        check_shared_facts(values)
+        assert sum(exercise(frames).values()) == 2136
+        snapshots.append(values)
+        china = values["trade_1"]
+        assert china.our_strategics == ["硝石 x25"] and not any("硝石" in r for r in china.their_strategics)
+        assert all(c.city_id != 65536 for c in china.our_cities + china.their_cities)
+        assert {c.name for c in china.their_cities if c.population is not None} == {"邯郸"}
+        spy, = values["spies"]
+        assert (spy.unit_id, spy.city_owner, spy.current_mission) == (1572875, 0, "COUNTERSPY")
+        cs, = values["envoys"].city_states
+        assert (cs.player_id, cs.suzerain_id, cs.suzerain_name) == (4, 1, china.other_civ_name)
+        assert cs.effective_envoys + values["envoys"].tokens_available == 26
+    before, after = snapshots
+    assert [s["envoys"].tokens_available for s in snapshots] == [23, 20]
+    assert [(s["congress"].turns_until_next, s["congress"].favor) for s in snapshots] == [(9, 88), (8, 91)]
+    assert [{i.item_name for i in s["production_131073"] if i.is_repair} for s in snapshots] == [
+        {"DISTRICT_GOVERNMENT"}, {"BUILDING_GOV_TALL", "DISTRICT_COMMERCIAL_HUB"}]
+    # These individually valid responses are stale in the other turn.
+    for name in ("trade_1", "congress", "production_131073"):
+        with pytest.raises(AssertionError):
+            check_shared_facts({**before, name: after[name]})
+
+
 def verify(path, cities, first, repeats, packed, partners=(), json_call=False):
     events = {e["sequence"]: e for e in map(json.loads, path.read_text().splitlines())}
     selected = readers(cities, partners)
