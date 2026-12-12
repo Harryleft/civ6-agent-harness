@@ -1384,7 +1384,7 @@ class GameState:
         before_stk = {s.name: s for s in before.stockpiles}
         for sa in after.stockpiles:
             if (sb := before_stk.get(sa.name)) and sb.amount > 0 and sa.amount == 0:
-                add(2, "resources", f"DEPLETED: {sa.name} stockpile hit 0 ({sa.per_turn - sa.demand:+d}/t; income {sa.per_turn}, demand {sa.demand}).")
+                add(2, "resources", f"DEPLETED: {sa.name} stockpile hit 0 ({sa.per_turn - sa.demand:+d}/t) [income {sa.per_turn}, demand {sa.demand}].")
         events.sort(key=lambda e: e.priority)
         return events
 
