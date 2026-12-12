@@ -14,6 +14,11 @@ OVERLAP = SAMPLE.with_name("domain-overlap.json")
 LATE_POINTS = [("CY", 175), ("CY", 251), *(("DA", i) for i in (61, 74, 116, 171, 343, 421, 449))]
 
 
+MISSIONS = SAMPLE.with_name("domain-missions.json")
+MISSION_POINTS = [("DC", 96), ("DC", 244), *(("DE", i) for i in (37, 83, 134, 176, 242, 315, 348, 382)),
+                  ("DF", 73), ("DF", 178), ("DF", 220)]
+
+
 def project(index, sources=POINTS, item="UNIT_CULTIST"):
     points = []
     selected = readers(CITIES)
@@ -119,14 +124,51 @@ def test_alliance_envoys_and_spy_overlap():
     assert training(7, 65536) == (187, 0)
 
 
+def test_spy_training_and_concurrent_assignments():
+    points = json.loads(MISSIONS.read_text())
+    assert [p["source"] for p in points] == [f"{s}{i}" for s, i in MISSION_POINTS]
+    assert [p["turn"] for p in points] == [231, 233, 234, 235, 235, 236, 237, 238, 238, 239, 240, 241, 241]
+    selected = readers(CITIES)
+    rosters = []
+    for i, point in enumerate(points):
+        assert point["world"] == ["CIVILIZATION_GRAN_COLOMBIA", -435812224, 0]
+        state = {k: selected[k][1](v) for k, v in point["frames"].items()}
+        assert state["congress"].turns_until_next == 242 - point["turn"]
+        assert state["congress"].favor == [0, 0, 0, 3, 3, 6, 8, 8, 8, 11, 13, 16, 16][i]
+        assert {c.player_id: c.diplomatic_state for c in state["diplomacy"]} == {
+            1: "DENOUNCED", 2: "ALLIED", 3: "DENOUNCED"}
+        v, = [c for c in state["envoys"].city_states if c.player_id == 6]
+        assert (state["envoys"].tokens_available, v.effective_envoys, v.suzerain_id) == (
+            [(13, 8, 0)] * 6 + [(16, 8, 0), (16, 8, -1)] + [(15, 9, 0)] * 5)[i]
+        agents = [s for s in state["spies"] if not hasattr(s, "holder")]
+        rosters.append({s.unit_id: s for s in agents})
+        # The three cities initially have orders. Only cities still training spies
+        # list UNIT_SPY, and their native prices can change after recruitment.
+        orders = [o for city in CITIES for o in state[f"production_{city}"]]
+        assert len(rosters[-1]) == len(agents) == 6 - len(orders)
+        assert all(o.item_name == "UNIT_SPY" and o.cost == (225 if i < 5 else 262 if i < 9 else 300)
+                   for o in orders)
+    assert rosters[1][None].return_turn == 234
+    assert rosters[2][2097162].current_mission == "GAIN_SOURCES"
+    assert rosters[3][2162703].status == "idle" and rosters[4][2162703].current_mission == "COUNTERSPY"
+    assert all(rosters[7][u].status == "idle" for u in (2097162, 1703949))
+    assert [(rosters[8][u].city_owner, rosters[8][u].current_mission) for u in (2097162, 1703949)] == [
+        (1, "LISTENING_POST"), (0, "COUNTERSPY")]
+    assert rosters[11][2293777].status == "idle"
+    assert [(rosters[12][u].x, rosters[12][u].current_mission) for u in (1703949, 2293777)] == [
+        (33, "COUNTERSPY"), (36, "COUNTERSPY")]
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
-    for path, points in ((SERIES, project(index)), (OVERLAP, project(index, LATE_POINTS, "UNIT_SPY"))):
+    for path, points in ((SERIES, project(index)), (OVERLAP, project(index, LATE_POINTS, "UNIT_SPY")),
+                         (MISSIONS, project(index, MISSION_POINTS, "UNIT_SPY"))):
         if path.exists():
             assert json.loads(path.read_text()) == points
         else:
             path.write_text(json.dumps(points, ensure_ascii=False, indent=2) + "\n")
     test_trajectory()
     test_alliance_envoys_and_spy_overlap()
-    print("Verified 14 live observations against raw receipts")
+    test_spy_training_and_concurrent_assignments()
+    print("Verified 27 live observations against raw receipts")
