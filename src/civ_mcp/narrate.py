@@ -342,23 +342,23 @@ def narrate_map(tiles: list[lq.TileInfo]) -> str:
             "{" + f"F:{number(t.yields[0])} P:{number(t.yields[1])}{_w(t.yields[2] != 0, f' G:{number(t.yields[2])}')}"
             + "".join(f" {lbl}:{number(v)}" for lbl, v in zip(("S", "C", "Fa"), t.yields[3:]) if v != 0) + "}"
         ) if t.yields else None
-        owner = "" if t.owner_id < 0 else (f" (owned by {t.owner_name.replace(':CS', ' [City-State]')})" if t.owner_name else f" (owned by player {t.owner_id})")
+        owner = "" if t.owner_id is None or t.owner_id < 0 else (f" (owned by {t.owner_name.replace(':CS', ' [City-State]')})" if t.owner_name else f" (owned by player {t.owner_id})")
         terrain = fields(
             t.terrain.replace("TERRAIN_", ""), fragment("Hills", t.is_hills), fragment((t.feature or "").replace("FEATURE_", ""), bool(t.feature)),
             res, fragment("River", t.is_river), fragment("Coast", t.is_coastal), fragment("FreshWater", t.is_fresh_water and not t.is_river),
-            imp, fragment(f"({'Railroad' if t.route_type == 4 else 'Road'})", t.route_type >= 0),
+            imp, fragment(f"({'Railroad' if t.route_type == 4 else 'Road'})", t.route_type is not None and t.route_type >= 0),
             fragment(f"[{(t.district or '').replace('DISTRICT_', '')}]", bool(t.district)), yields, sep=" ",
         )
         return (
             f"  ({t.x},{t.y}): {terrain}{owner}{_w(t.visibility == 'revealed', ' [fog]')}"
-            f"{_w(t.movement_cost > 1, f' [mv:{t.movement_cost}]')}"
+            f"{_w(t.movement_cost is not None and t.movement_cost > 1, f' [mv:{t.movement_cost}]')}"
             + (f" [my: {', '.join(t.own_units or [])}]" if t.own_units else "")
             + (f" **[{', '.join(t.units or [])}]**" if t.units else "")
         )
 
     return list_report(
         tiles, "No tiles.", f"{len(tiles)} tiles:", tile_row,
-        before="Yield source: GameCore_Tuner Plot:GetYield; modifier completeness/native age unverified; not interchangeable with InGame city-worked yields. Within yield blocks, unlisted G/S/C/Fa=0; no yield block=unknown.",
+        before="Yield source: GameCore_Tuner Plot:GetYield; modifier completeness/native age unverified; not interchangeable with InGame city-worked yields. Fog withholds current ownership, resources, features, infrastructure and yields. Within yield blocks, unlisted G/S/C/Fa=0; no yield block=unknown.",
     )
 
 
@@ -377,7 +377,7 @@ def narrate_strategic_map(data: lq.StrategicMapData) -> str:
     return render_lines(
         "=== STRATEGIC MAP ===", "",
         section("FOG BOUNDARIES (hexes to unexplored; edge = map boundary; clear = first 15 hexes revealed):", data.fog_boundaries, fb_row),
-        fragment("\nUNCLAIMED RESOURCES (revealed, unowned):", bool(lux or strat)),
+        fragment("\nUNCLAIMED RESOURCES (currently visible, unowned):", bool(lux or strat)),
         section(None, lux, lambda r: f"  {r.resource_type.replace('RESOURCE_', '')}+ at ({r.x},{r.y}) — luxury"),
         section(None, strat, lambda r: f"  {r.resource_type.replace('RESOURCE_', '')}* at ({r.x},{r.y}) — strategic"),
         fragment("\nNo data available.", not (lux or strat) and not data.fog_boundaries),

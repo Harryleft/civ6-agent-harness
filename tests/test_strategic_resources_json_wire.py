@@ -33,7 +33,7 @@ Map.GetAdjacentPlot=function(x,y,d)
  if d==DirectionTypes.DIRECTION_EAST then return Map.GetPlot(x+1,y) end
  if d==DirectionTypes.DIRECTION_WEST then return Map.GetPlot(x-1,y) end
 end
-PlayersVisibility={[0]={IsRevealed=function(_,idx)return idx~=1 end}}
+PlayersVisibility={[0]={IsRevealed=function(_,idx)return idx~=1 end,IsVisible=function(_,idx)return idx==0 end}}
 ''')
     lua.execute(lq.build_strategic_map_query())
     result = lq.parse_strategic_map_response(output)

@@ -797,12 +797,14 @@ for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
  if plot and vis:IsRevealed(plot:GetX(),plot:GetY()) then
   local x,y=plot:GetX(),plot:GetY()
   local terrain=GameInfo.Terrains[plot:GetTerrainType()].TerrainType
-  local fi,ri,ii=plot:GetFeatureType(),knownResourceIndex(me,plot),plot:GetImprovementType()
+  local visible=vis:IsVisible(x,y)
+  local fi,ri,ii=-1,nil,-1
+  if visible then fi,ri,ii=plot:GetFeatureType(),knownResourceIndex(me,plot),plot:GetImprovementType() end
   local feature=(fi>=0 and GameInfo.Features[fi].FeatureType or "none")
   local resource="none"; if ri and ri>=0 then local re=GameInfo.Resources[ri]; if re then resource=re.ResourceType..":"..(re.ResourceClassType or "") end end
   local hills,camp=(plot:IsHills() and "1" or "0"),((ii>=0 and GameInfo.Improvements[ii] and GameInfo.Improvements[ii].ImprovementType=="IMPROVEMENT_BARBARIAN_CAMP") and "1" or "0")
   local units="none"
-  if vis:IsVisible(x,y) then local uP={{}}
+  if visible then local uP={{}}
    for pid=0,63 do if pid~=me and Players[pid] and Players[pid]:IsAlive() then for _,u in Players[pid]:GetUnits():Members() do
     if u:GetX()==x and u:GetY()==y and visibleMapUnit(pid,u,x,y) then
      local e=GameInfo.Units[u:GetType()]; local nm,ol=(e and e.UnitType or "UNKNOWN"),"Barbarian"
@@ -812,7 +814,7 @@ for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
    end end end; if #uP>0 then units=table.concat(uP,";") end
   end
   local cityName="none"
-  if plot:IsCity() then local co=plot:GetOwner(); if co>=0 and co~=me then pcall(function()
+  if visible and plot:IsCity() then local co=plot:GetOwner(); if co>=0 and co~=me then pcall(function()
    for _,c in Players[co]:GetCities():Members() do if c:GetX()==x and c:GetY()==y then cityName=Locale.Lookup(c:GetName()); break end end
   end) end end
   print("TILE|"..x..","..y.."|"..terrain.."|"..feature.."|"..resource.."|"..hills.."|"..camp.."|"..units.."|"..cityName)

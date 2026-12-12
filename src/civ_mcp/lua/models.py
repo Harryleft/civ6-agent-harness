@@ -83,10 +83,10 @@ ProductionOption = _dto('ProductionOption', (
 ))
 TileInfo = _dto('TileInfo', (
     'x: int; y: int; terrain: str; feature: str | None; resource: str | None; is_hills: bool; is_river: bool; is_coastal: bool; '
-    "improvement: str | None; owner_id: int; visibility: str = 'visible'; is_fresh_water: bool = False; "
+    "improvement: str | None; owner_id: int | None; visibility: str = 'visible'; is_fresh_water: bool | None = False; "
     'yields: tuple[float, ...] | None = None; units: list[str] | None = None; own_units: list[str] | None = None; '
-    'resource_class: str | None = None; is_pillaged: bool = False; district: str | None = None; owner_name: str | None = None; '
-    'route_type: int = -1; movement_cost: int = 1'
+    'resource_class: str | None = None; is_pillaged: bool | None = False; district: str | None = None; owner_name: str | None = None; '
+    'route_type: int | None = -1; movement_cost: int | None = 1'
 ))
 DiplomacyModifier = _dto('DiplomacyModifier', 'score: int; text: str')
 VisibleCity = _dto('VisibleCity', (

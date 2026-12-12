@@ -196,3 +196,17 @@ def test_undetected_rival_on_visible_tile_is_not_revealed_by_the_map():
     tile = next(t for t in tiles if t.y == 5)
     assert tile.visibility == 'visible' and tile.own_units == ['WARRIOR']
     assert tile.units is None
+
+
+def test_fogged_map_does_not_read_current_owner_infrastructure_or_harvested_resources():
+    conn = MapAreaConn()
+    conn.lua.execute("""
+local unavailable=function()error('read current fact inside fog')end
+for _,method in ipairs({'GetOwner','GetFeatureType','GetImprovementType','GetDistrictType','GetRouteType','GetResourceType'})do
+ fogPlot[method]=unavailable
+end
+""")
+    tiles = asyncio.run(GameState(conn).get_map_area(4, 5, radius=1))
+    fog = next(t for t in tiles if t.y == 4)
+    assert fog.owner_id is None and fog.route_type is None and fog.movement_cost is None
+    assert fog.yields is None and fog.resource is None and fog.terrain == 'TERRAIN_GRASSLAND'

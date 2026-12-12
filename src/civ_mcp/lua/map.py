@@ -144,18 +144,19 @@ for dy=-r,r do for dx=-r,r do
         if vis:IsRevealed(plotIdx) then
             local visible=vis:IsVisible(plotIdx); local terrain=GameInfo.Terrains[plot:GetTerrainType()].TerrainType
             local hills,river,coastal=plot:IsHills() and true or false,plot:IsRiver() and true or false,plot:IsCoastalLand() and true or false
-            local owner,ownerName=plot:GetOwner(),""
-            if owner>=0 then
+            local owner,ownerName=visible and plot:GetOwner() or nil,""
+            if owner and owner>=0 then
                 local cfg,p=PlayerConfigurations[owner],Players[owner]
                 if cfg and p and p:IsAlive() then ownerName=Locale.Lookup(cfg:GetCivilizationShortDescription()); if not p:IsMajor() then ownerName=ownerName..":CS" end
                 elseif owner==63 then ownerName="Barbarian" end
             end
-            local featureIdx=plot:GetFeatureType(); local feature=featureIdx>=0 and GameInfo.Features[featureIdx].FeatureType or nil
-            local resIdx,resource,resourceClass=knownResourceIndex(me,plot),nil,nil
+            local featureIdx=visible and plot:GetFeatureType() or -1; local feature=featureIdx>=0 and GameInfo.Features[featureIdx].FeatureType or nil
+            local resIdx,resource,resourceClass=visible and knownResourceIndex(me,plot) or nil,nil,nil
             if resIdx and resIdx>=0 then local rE=GameInfo.Resources[resIdx]; if rE then resource,resourceClass=rE.ResourceType,rE.ResourceClassType end end
-            local impIdx,imp,pillaged=plot:GetImprovementType(),nil,false
+            local impIdx,imp,pillaged=visible and plot:GetImprovementType() or -1,nil,nil
+            if visible then pillaged=false end
             if impIdx>=0 then imp=GameInfo.Improvements[impIdx].ImprovementType; pillaged=plot:IsImprovementPillaged() and true or false end
-            local freshWater,yields,unitList,visTag=false,nil,nil,"revealed"
+            local freshWater,yields,unitList,visTag=nil,nil,nil,"revealed"
             if visible then
                 visTag,freshWater,yields="visible",plot:IsFreshWater() and true or false,A({{}})
                 for yi=0,5 do local v=plot:GetYield(yi); assert(v~=nil); yields[yi+1]=v end
@@ -175,14 +176,14 @@ for dy=-r,r do for dx=-r,r do
                 local e=GameInfo.Units[u:GetType()]; myParts[#myParts+1]=(e and e.UnitType or "UNKNOWN"):gsub("UNIT_","")
             end end end
             local myUnitList=#myParts>0 and A(myParts) or nil
-            local distIdx=plot:GetDistrictType(); local dInfo=distIdx>=0 and GameInfo.Districts[distIdx] or nil
+            local distIdx=visible and plot:GetDistrictType() or -1; local dInfo=distIdx>=0 and GameInfo.Districts[distIdx] or nil
             local distName=dInfo and dInfo.DistrictType or nil
-            local routeType=-1; pcall(function() routeType=plot:GetRouteType() end)
-            local moveCost=1
-            if terrain~="TERRAIN_OCEAN" and terrain~="TERRAIN_COAST" then
+            local routeType; if visible then pcall(function() routeType=plot:GetRouteType() end) end
+            local moveCost=visible and 1 or nil
+            if visible and terrain~="TERRAIN_OCEAN" and terrain~="TERRAIN_COAST" then
                 if plot:IsHills() then moveCost=2 end
                 if featureIdx>=0 then local fI=GameInfo.Features[featureIdx]; if fI and fI.MovementChange then moveCost=moveCost+math.max(0,fI.MovementChange) end end
-                if routeType>=0 then moveCost=1 end
+                if routeType and routeType>=0 then moveCost=1 end
             end
             emit("TILE",x,y,terrain,feature,resource,hills,river,coastal,imp,owner,visTag,freshWater,yields,unitList,myUnitList,resourceClass,pillaged,distName,ownerName~="" and ownerName or nil,routeType,moveCost)
         end
@@ -209,7 +210,7 @@ for _,c in Players[me]:GetCities():Members() do
     end
     emit("FOG",Locale.Lookup(c:GetName()),cx,cy,A(fogDists))
 end
-for y=0,h-1 do for x=0,w-1 do local plot=Map.GetPlot(x,y); if plot and vis:IsRevealed(plot:GetIndex()) and plot:GetOwner()==-1 then
+for y=0,h-1 do for x=0,w-1 do local plot=Map.GetPlot(x,y); if plot and vis:IsVisible(plot:GetIndex()) and plot:GetOwner()==-1 then
     local rIdx=knownResourceIndex(me,plot); if rIdx and rIdx>=0 then local res=GameInfo.Resources[rIdx]; if res and res.ResourceClassType~="RESOURCECLASS_BONUS" then
         emit("UNCLAIMED",res.ResourceType,x,y,res.ResourceClassType)
     end end
