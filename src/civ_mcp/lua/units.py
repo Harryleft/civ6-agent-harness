@@ -675,12 +675,12 @@ if not checked or type(allowed)~="boolean" then {_bail("ERR:ELIGIBILITY_UNKNOWN|
 if not allowed then {_bail("ERR:CANNOT_CANCEL_MOVE|Native cancel command refused")} end
 __civmcpCancelMoveRequest={{token="{witness_token}",owner=me,id=unit:GetID(),civ=PlayerConfigurations[me]:GetCivilizationTypeName(),
  seed=GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),turn=Game.GetCurrentGameTurn(),x=queue.x,y=queue.y,target=queue.target,entered=true}}
-UnitManager.RequestCommand(unit,cmd.Hash); print("OK:CANCEL_MOVE_REQUESTED|unit:"..unit:GetID())''')
+__civmcpCancelMoveRequest.returned=UnitManager.RequestCommand(unit,cmd.Hash)~=false; print("OK:CANCEL_MOVE_REQUESTED|unit:"..unit:GetID())''')
 
 
 def build_cancel_unit_move_query(unit_index: int, witness_token: str) -> str:
     return end_lua(f'''local me=Game.GetLocalPlayer(); local r=__civmcpCancelMoveRequest; local u=UnitManager.GetUnit(me,{unit_index})
-if r and r.token=="{witness_token}" and r.entered==true and r.owner==me and r.turn==Game.GetCurrentGameTurn()
+if r and r.token=="{witness_token}" and r.entered==true and r.returned==true and r.owner==me and r.turn==Game.GetCurrentGameTurn()
  and r.civ==PlayerConfigurations[me]:GetCivilizationTypeName() and r.seed==GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED") and u and r.id==u:GetID() then
  local busy=nil; pcall(function() busy=UI.IsGameCoreBusy() end)
  local known,tgt=pcall(function() return UnitManager.GetQueuedDestination(u) end)
@@ -737,13 +737,13 @@ if not ok or type(allowed)~="boolean" then {_bail("ERR:ELIGIBILITY_UNKNOWN|Nativ
 if not allowed then {_bail("ERR:CANNOT_OPERATE|Native unit operation rejected")} end
 __civmcpReadinessRequest={{token="{witness_token}",kind="{kind}",owner=me,id=unit:GetID(),turn=Game.GetCurrentGameTurn(),
  civ=PlayerConfigurations[me]:GetCivilizationTypeName(),seed=GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),label=label}}
-UnitManager.RequestOperation(unit,op.Hash,{{}}); print("OK:READINESS_REQUESTED|"..label)''')
+__civmcpReadinessRequest.returned=UnitManager.RequestOperation(unit,op.Hash,{{}})~=false; print("OK:READINESS_REQUESTED|"..label)''')
 
 
 def build_unit_readiness_query(unit_index: int, kind: str, witness_token: str) -> str:
     return end_lua(f'''{_LUA_UNIT_READINESS}
 local me=Game.GetLocalPlayer(); local r,u=__civmcpReadinessRequest,UnitManager.GetUnit(me,{unit_index})
-if r and r.token=="{witness_token}" and r.kind=="{kind}" and r.owner==me and r.turn==Game.GetCurrentGameTurn()
+if r and r.token=="{witness_token}" and r.kind=="{kind}" and r.returned==true and r.owner==me and r.turn==Game.GetCurrentGameTurn()
  and r.civ==PlayerConfigurations[me]:GetCivilizationTypeName() and r.seed==GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED") and u and r.id==u:GetID() then
  local busy=nil; pcall(function() busy=UI.IsGameCoreBusy() end)
  print("READINESS|"..r.token.."|"..r.owner.."|"..r.id.."|ready:"..tostring(unitReady(u)).."|busy:"..tostring(busy).."|result:"..r.label)
@@ -1091,10 +1091,18 @@ def parse_builder_tasks(lines: list[str]) -> BuilderTaskReport:
     return BuilderTaskReport(confirmed, list(roster.values()), visibility, complete)
 
 
+def _matches_unit_id(raw: str, requested: int) -> bool:
+    if not re.fullmatch(r"0|[1-9][0-9]{0,9}", raw):
+        return False
+    actual = int(raw)
+    return actual == requested if requested >= 65536 else actual % 65536 == requested
+
+
 def confirm_unit_readiness(rows: list[str], kind: str, unit_id: int, owner: int, token: str) -> str | None:
     matched = [row.split("|") for row in rows if row.startswith("READINESS|")]
     if len(matched) != 1 or len(r := matched[0]) != 7: return None
-    if r[1] != token or r[2] != str(owner) or not r[3].isdigit() or int(r[3]) % 65536 != unit_id % 65536 or r[4:6] != ["ready:false", "busy:false"]: return None
+    if r[1] != token or r[2] != str(owner) or not _matches_unit_id(r[3], unit_id) or r[4:6] != ["ready:false", "busy:false"]: return None
+    if not r[6].startswith("result:") or kind not in ("skip", "fortify"): return None
     label = r[6].removeprefix("result:")
     return f"{label}|unit:{r[3]}|ready:false" if label in ({"SKIPPED"} if kind == "skip" else {"FORTIFIED", "SLEEPING"}) else None
 
@@ -1102,7 +1110,7 @@ def confirm_unit_readiness(rows: list[str], kind: str, unit_id: int, owner: int,
 def confirm_cancel_move(rows: list[str], unit_id: int, owner: int, token: str) -> str | None:
     matched = [row.split("|") for row in rows if row.startswith("CANCEL_MOVE|")]
     if len(matched) != 1 or len(r := matched[0]) != 9: return None
-    if (r[1] == token and r[2] == str(owner) and r[3].isdigit() and int(r[3]) % 65536 == unit_id % 65536
-            and re.fullmatch(r"from:-?\d+,-?\d+", r[4]) and r[5] == r[4].replace("from:", "now:", 1) and r[6:] == ["queue:none", "busy:false", "entered:true"]):
+    if (r[1] == token and r[2] == str(owner) and _matches_unit_id(r[3], unit_id)
+            and re.fullmatch(r"from:[0-9]+,[0-9]+", r[4]) and r[5] == r[4].replace("from:", "now:", 1) and r[6:] == ["queue:none", "busy:false", "entered:true"]):
         return f"MOVE_CANCELLED|unit:{r[3]}|at:{r[4][5:]}|Position retained; choose the next unit intent separately."
     return None

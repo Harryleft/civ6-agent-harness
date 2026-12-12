@@ -98,3 +98,31 @@ def test_unconfirmed_cancel_keeps_scope_position_and_unit_gates(tamper,monkeypat
     assert state.pending_action_summary
     assert conn.lua.eval('#commands')==1 and conn.lua.eval('#submissions')==0
     assert 'OUTCOME_UNKNOWN' in asyncio.run(state.fortify_unit(196608))
+
+
+def test_confirmation_does_not_alias_a_recycled_slot_or_accept_an_invalid_witness():
+    from civ_api import lua
+    cancel = "CANCEL_MOVE|tok|0|196608|from:30,9|now:30,9|queue:none|busy:false|entered:true"
+    ready = "READINESS|tok|0|196608|ready:false|busy:false|result:SKIPPED"
+    for row, confirm in ((cancel, lua.confirm_cancel_move),
+                         (ready, lambda rows, *args: lua.confirm_unit_readiness(rows, "skip", *args))):
+        assert confirm([row], 0, 0, "tok")
+        assert confirm([row], 196608, 0, "tok")
+        for wrong in ("262144", "²", "0196608"):
+            assert confirm([row.replace("196608", wrong)], 196608, 0, "tok") is None
+    assert lua.confirm_unit_readiness([ready.replace("result:", "")], "skip", 196608, 0, "tok") is None
+    assert lua.confirm_cancel_move([cancel.replace("30,9", "-1,9")], 196608, 0, "tok") is None
+
+
+@pytest.mark.parametrize("action,setup,counter", [
+    ("cancel_unit_move", "UnitManager.RequestCommand=function(u) commands[1]=1;u.queued=nil;return false end", "commands"),
+    ("skip_unit", "UnitManager.RequestOperation=function(u) submissions[1]=1;u.ready=false;return false end", "submissions"),
+])
+def test_explicit_native_refusal_cannot_be_confirmed_by_coinciding_state(monkeypatch, action, setup, counter):
+    from civ_api import game_state
+    monkeypatch.setattr(game_state, "ACTION_CONFIRM_TIMEOUT", .005)
+    conn = CancelConn() if action == "cancel_unit_move" else ReadyConn()
+    conn.lua.execute(setup)
+    state = GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(getattr(state, action)(196608))
+    assert state.pending_action_summary and conn.lua.eval("#" + counter) == 1
