@@ -370,6 +370,10 @@ class TurnProgress:
                         if trader and trader.unit_type == "UNIT_TRADER":
                             plundered.add(trader.unit_id)
                 previous.plundered_after = sorted(plundered)
+                previous.combat_deaths_after = sorted({
+                    int(unit) for _, receipt_token, unit in tagged_parts(rows, "COMBAT_DEATH|")
+                    if receipt_token == token and unit.isascii() and unit.isdecimal() and int(unit) in previous.units
+                })
                 for _, cid, item in tagged_parts(rows, "COMPLETED|"):
                     city = previous.cities.get(int(cid))
                     if city and city.owner_id == world[2] and city.currently_building == item:
@@ -378,6 +382,7 @@ class TurnProgress:
                 previous.completed_after.clear()
                 previous.captured_after.clear()
                 previous.plundered_after.clear()
+                previous.combat_deaths_after.clear()
         try: message = await gs.report_turn_advance(before, after, previous)
         except (OSError, TimeoutError, LuaError, ValueError): message = f"Turn {before} -> {after}\nPost-turn report unavailable; read game state to confirm changes."
         facts = {"from_turn": before, "to_turn": after, "submitted": True}

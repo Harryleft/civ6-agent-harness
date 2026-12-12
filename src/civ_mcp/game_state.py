@@ -1340,15 +1340,18 @@ class GameState:
         for uid, ub in before.units.items():
             if (ua := after.units.get(uid)) is None:
                 captured, plundered = uid in before.captured_after, uid in before.plundered_after
-                if plundered and not captured:
-                    add(1, "unit", f"Your trade route was plundered: {ub.name} ({ub.unit_type}, id:{uid}). Last seen at ({ub.x},{ub.y}).")
-                    continue
-                if captured and not plundered:
+                killed = uid in before.combat_deaths_after
+                if sum((captured, plundered, killed)) != 1:
+                    message = f"Your {ub.name} ({ub.unit_type}) no longer appears in the unit snapshot; cause unknown."
+                elif killed:
+                    message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) was killed in combat."
+                elif plundered:
+                    message = f"Your trade route was plundered: {ub.name} ({ub.unit_type}, id:{uid})."
+                else:
                     captor = before.captured_after[uid]
                     label = "Barbarians" if captor == 63 else f"Player {captor}"
-                    add(1, "unit", f"{label} captured your {ub.name} ({ub.unit_type}, id:{uid}). Last seen at ({ub.x},{ub.y}).")
-                    continue
-                add(1, "unit", f"Your {ub.name} ({ub.unit_type}) no longer appears in the unit snapshot; cause unknown. Last seen at ({ub.x},{ub.y}).")
+                    message = f"{label} captured your {ub.name} ({ub.unit_type}, id:{uid})."
+                add(1, "unit", f"{message} Last seen at ({ub.x},{ub.y}).")
             elif (dmg := ub.health - ua.health) > 0:
                 add(2, "unit", f"Your {ua.name} ({ua.unit_type}) took {dmg} damage! HP: {ua.health}/{ua.max_health} at ({ua.x},{ua.y}).")
             elif dmg < 0:

@@ -178,3 +178,20 @@ seed=2;added(0,7);seed=1;turn=79
         return [row for row in game.rows if row.startswith("PLUNDERED|")]
     assert read("other") == []
     assert read("original") == ["PLUNDERED|original|90001"]
+
+
+def test_combat_death_receipt_binds_victim_owner_full_id_and_turn():
+    game = NativeTurn()
+    world = ("CIVILIZATION_SUMERIA", 1, 0)
+    game.lua.execute("Events={UnitKilledInCombat={Add=function(cb) killed=cb end,Remove=function() end}}")
+    game.lua.execute(build_end_turn(78, world, request_token="original"))
+    game.lua.execute("""
+        killed(0,393221,63,655369); killed(0,393221,63,655369)
+        killed(63,20000,0,393221)
+        seed=2; killed(0,65541,63,123); seed=1
+        turn=80; killed(0,131077,63,123); turn=79
+    """)
+    for token, expected in (("other", []), ("original", ["COMBAT_DEATH|original|393221"])):
+        game.rows.clear()
+        game.lua.execute(build_interturn_receipts_query(token, world, 79))
+        assert [r for r in game.rows if r.startswith("COMBAT_DEATH|")] == expected

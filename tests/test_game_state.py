@@ -359,6 +359,18 @@ class TestDiffSnapshots:
         event, = self.diff(before, _snap(turn=2))
         assert "cause unknown" in event.message
 
+    def test_combat_death_requires_absence_and_uncontested_evidence(self):
+        ranger = _unit(393221, name="Ranger", x=24, y=29)
+        ranger.unit_type = "UNIT_RANGER"
+        before = _snap(units={ranger.unit_id: ranger})
+        before.combat_deaths_after = [ranger.unit_id]
+        assert self.diff(before, before) == []
+        event, = self.diff(before, _snap(turn=2))
+        assert "UNIT_RANGER, id:393221) was killed in combat" in event.message
+        before.captured_after = {ranger.unit_id: 63}
+        event, = self.diff(before, _snap(turn=2))
+        assert "cause unknown" in event.message
+
     def test_lost_city_is_critical(self):
         events = self.diff(_snap(cities={5: _city(5)}), _snap())
         assert events[0].priority == 1
