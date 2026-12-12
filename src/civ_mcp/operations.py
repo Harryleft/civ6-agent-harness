@@ -122,6 +122,10 @@ def validate_arguments(tool: str, arguments: dict) -> list[dict]:
     for name in _NONNEG_INT_FIELDS:
         if (v := arguments.get(name)) is not None and (type(v) is not int or v < 0):
             return _issue(name, "minimum", f"{name} must be a nonnegative integer.")
+    if tool == "set_research":
+        category = arguments.get("category", "tech")
+        if not isinstance(category, str) or category.lower() not in ("tech", "civic"):
+            return _issue("category", "enum", "Research category must be tech or civic.")
     if tool == "propose_trade":
         if arguments.get("mode", "send") not in ("send", "test"):
             return _issue("mode", "enum", "Trade mode must be send or test.")

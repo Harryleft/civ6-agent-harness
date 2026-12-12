@@ -115,3 +115,10 @@ def test_internal_response_aliases_share_only_the_original_dispatch_permissions(
     assert operation(internal).allows_pending('turn')
     for domain in ('congress', 'save', 'replacement', 'popup', 'action'):
         assert not operation(internal).allows_pending(domain)
+
+
+def test_unrecognized_research_category_cannot_dispatch_technology():
+    ctx = make_ctx()
+    result = asyncio.run(server.set_research(ctx, "TECH_MINING", category="culture"))
+    assert app_of(ctx).game.calls == []
+    assert result.outcome["status"] == "not_submitted"

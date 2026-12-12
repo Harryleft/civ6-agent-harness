@@ -662,8 +662,10 @@ async def unit_action(ctx: Context, unit_id: EntityId, action: str, target_x: Op
 @_tool("set_research")
 async def set_research(ctx: Context, tech_or_civic: str, category: str = "tech") -> str:
     gs = _get_game(ctx)
-    return await _logged(ctx, "set_research", {"tech_or_civic": tech_or_civic, "category": category},
-                         lambda: gs.set_civic(tech_or_civic) if category.lower() == "civic" else gs.set_research(tech_or_civic))
+    params = {"tech_or_civic": tech_or_civic, "category": category}
+    return await _logged(ctx, "set_research", params,
+                         lambda: gs.set_civic(tech_or_civic) if category.lower() == "civic" else gs.set_research(tech_or_civic),
+                         validation_error=_validation_msg("set_research", params, "Error: "))
 
 
 @_tool("get_gp_advisor")
