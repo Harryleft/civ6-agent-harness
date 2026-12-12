@@ -225,11 +225,39 @@ def _string_list(value):
     return value
 
 
+def _validate_spies(records):
+    ids = set()
+    for row in records:
+        if row[0] == "SPY_OWNER":
+            continue
+        if row[0] == "OFFMAP_SPY":
+            if len(row) != 8 or any(type(row[i]) is not int for i in (2, 3, 4, 5, 7)):
+                raise ValueError("Malformed travelling spy")
+            continue
+        if (row[0] != "SPY" or len(row) not in (13, 14, 15)
+                or any(type(row[i]) is not int for i in (1, 3, 4, 5, 9))
+                or row[1] < 0 or row[1] in ids or type(row[6]) not in (int, float)
+                or type(row[7]) not in (int, float) or not isinstance(row[11], str)):
+            raise ValueError("Malformed or duplicate spy")
+        ids.add(row[1])
+        ops = _string_list(row[10])
+        routes = _string_list(row[13]) if len(row) >= 14 else []
+        unknown = _string_list(row[14]) if len(row) == 15 else []
+        if (row[12] not in ("idle", "escaping", "in_transit", "on_mission", "unknown")
+                or (row[12] != "idle" and (ops or unknown)) or (routes and row[12] != "escaping")
+                or len(set(ops + unknown)) != len(ops) + len(unknown)):
+            raise ValueError("Conflicting spy operations")
+
+
 def parse_spies_response(lines: list[str]) -> list[SpyInfo]:
     spies = []
     records = decode_rows([line for line in lines if line not in _SPY_UNKNOWN_MARKERS], "SPY_JSON")
     owners = [r[1] for r in records if len(r) == 2 and r[0] == "SPY_OWNER"]
     owner = owners[0] if len(owners) == 1 and type(owners[0]) is int and 0 <= owners[0] < 64 else None
+    if any(r[0] == "SPY_OWNER" for r in records):
+        if owner is None or sum(r[0] == "SPY_OWNER" for r in records) != 1:
+            raise ValueError("Invalid or duplicate spy owner")
+        _validate_spies(records)
     for parts in records:
         if parts[0] == "OFFMAP_SPY":
             try:

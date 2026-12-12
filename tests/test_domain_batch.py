@@ -98,3 +98,36 @@ def test_conflicting_diplomacy_parent_cannot_replace_a_known_player():
     duplicate = replace_json(rows, lambda rs: rs.append(["CIV", 1, *next(r[2:] for r in rs if r[:2] == ["CIV", 2])]))
     with pytest.raises(ValueError):
         lua.parse_diplomacy_response(duplicate)
+
+
+import pytest
+
+
+@pytest.mark.parametrize("change", [
+    lambda r: r.append(r[1]),
+    lambda r: r[1].__setitem__(1, True),
+    lambda r: r[1].__setitem__(1, 1376262.5),
+    lambda r: r[1][-1].append("TRAVEL"),
+    lambda r: r[1].__setitem__(12, "on_mission"),
+    lambda r: r[1].pop(3),
+    lambda r: r.append(["SPY_OWNER", 1]),
+])
+def test_spy_roster_cannot_claim_conflicting_facts(change):
+    with pytest.raises(ValueError):
+        lua.parse_spies_response(replace_json(sample()['spies'], change))
+
+
+@pytest.mark.parametrize("change", [
+    lambda r: r.pop(1),
+    lambda r: r.append(r[1]),
+    lambda r: r[1].__setitem__(1, True),
+    lambda r: r[1].__setitem__(1, 0),
+    lambda r: r[1][-1].pop(),
+    lambda r: r[1][-1].__setitem__(3, 1),
+    lambda r: r[1][-1].__setitem__(0, False),
+    lambda r: r[1][-1].__setitem__(2, 12.5),
+    lambda r: r.append(r[2]),
+])
+def test_congress_requires_consistent_phase_prices_and_resolution_ids(change):
+    with pytest.raises(ValueError):
+        lua.parse_world_congress_response(replace_json(sample()['congress'], change))

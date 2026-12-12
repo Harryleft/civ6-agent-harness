@@ -247,10 +247,29 @@ def _world_congress_records(lines: list[str]) -> list[list]:
     return records
 
 
+def _check_prices(limit, prices, known):
+    if (type(limit) is not int or not isinstance(prices, list) or limit != len(prices)
+            or known != (limit > 0) or any(type(v) is not int or v < 0 for v in prices)
+            or any(a > b for a, b in zip(prices, prices[1:]))):
+        raise ValueError("Invalid World Congress vote costs")
+
+
 def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | None = None) -> WorldCongressStatus:
     status = WorldCongressStatus(False, -1, 0, 5, [], [], [])
-    if any(l.startswith("WC_PHASE|") for l in lines): _, status.native_stage, _, status.local_request = parse_congress_phase(lines)
-    for p in _world_congress_records(lines):
+    records = _world_congress_records(lines)
+    headers = [r for r in records if r[0] == "WC_STATUS"]
+    costs = [r for r in records if r[0] == "WC_COST_STATUS"]
+    if (len(headers) != 1 or len(headers[0]) != 6 or type(headers[0][1]) is not bool
+            or any(type(v) is not int for v in headers[0][2:5])
+            or costs not in ([["WC_COST_STATUS", "KNOWN"]], [["WC_COST_STATUS", "UNKNOWN"]])):
+        raise ValueError("Invalid World Congress status")
+    _check_prices(headers[0][4], headers[0][5], costs[0][1] == "KNOWN")
+    if any(l.startswith("WC_PHASE|") for l in lines):
+        session, status.native_stage, _, status.local_request = parse_congress_phase(lines)
+        if session != headers[0][1]:
+            raise ValueError("World Congress session changed during observation")
+    resolutions, proposals = set(), set()
+    for p in records:
         t = p[0]
         if t == "WC_PROPOSAL_STATUS": status.proposal_status = p[1]
         elif t == "WC_PROPOSAL_ERROR": status.proposal_error = p[1]
@@ -260,9 +279,16 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
             status.is_in_session, status.turns_until_next, status.favor, status.max_votes = p[1] is True, int(p[2]), int(p[3]), int(p[4])
             if len(p) > 5: status.favor_costs = [int(v) for v in p[5]]
         elif t == "WC_RES":
+            if len(p) != 12 or type(p[1]) is not int or p[1] in resolutions:
+                raise ValueError("Invalid or duplicate World Congress resolution")
+            resolutions.add(p[1])
             status.resolutions.append(CongressResolution(p[2], int(p[1]), p[3], p[4], p[5], p[6], list(p[10]), p[7] is True, int(p[8]), p[9], p[11] if p[11] in ("A", "B") else ""))
         elif t == "WC_PROP":
             if len(p) != 22: status.proposal_status, status.proposal_error = "UNKNOWN", "Malformed proposal row"; continue
+            _check_prices(p[18], p[19], True)
+            if not isinstance(p[1], str) or not p[1] or p[1] in proposals:
+                raise ValueError("Invalid or duplicate World Congress proposal")
+            proposals.add(p[1])
             status.proposals.append(CongressProposal(
                 proposal_key=p[1], category=p[2], type_name=p[3], proposal_type=p[4], sender_id=p[5],
                 sender_name=p[6], target_id=int(p[7]), target_name=p[8], name=p[9], description=p[10],
