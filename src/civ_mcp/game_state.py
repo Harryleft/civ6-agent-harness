@@ -452,16 +452,9 @@ end
 
     async def get_spies(self) -> list[lq.SpyInfo | lq.CapturedSpy]:
         lines, final = await self._gameplay_rows(lq.build_get_spies_query())
-        if "SPY_ESCAPE_QUERY_UNKNOWN" in lines: raise LuaError("Current spy escape identity or legal routes are unknown; no route was selected.")
-        if "SPY_CAPTIVE_QUERY_UNKNOWN" in lines: raise LuaError("Captive spy roster is incomplete.")
-        if "SPY_ONMAP_QUERY_UNKNOWN" in lines: raise LuaError("On-map spy roster is incomplete.")
-        if "SPY_TRAVEL_QUERY_UNKNOWN" in lines: raise LuaError("Own off-map spy roster is unknown; travelling spies could not be listed.")
-        roster = lq.parse_spies_response(lines)
+        roster = decision.parse_spies(lines)
         if final:
-            for spy in roster:
-                spy.game_over = True
-                if isinstance(spy, lq.SpyInfo):
-                    spy.available_ops, spy.unknown_ops, spy.escape_routes, spy.mission_targets = [], [], [], {}
+            decision.close_spies(roster)
         return roster
 
     async def get_builder_tasks(self) -> lq.BuilderTaskReport: return await self._query(lq.build_builder_tasks_query(), lq.parse_builder_tasks)
@@ -589,6 +582,9 @@ end
     async def get_city_states(self) -> lq.EnvoyStatus:
         if isinstance(scope := await self._actions.prepare_scope(self._game_identity), str): raise ValueError(scope)
         ui = await self._query(lq.build_city_states_query(), lq.parse_city_states_response)
+        return await self.confirm_city_states(scope, ui)
+
+    async def confirm_city_states(self, scope: _ActionScope, ui: lq.EnvoyStatus) -> lq.EnvoyStatus:
         # An empty UI cache masks every per-target permission. Only GameCore
         # can confirm whether the current balance is actually zero.
         eligibility = {c.player_id: c.can_send_envoy for c in ui.city_states} if ui.tokens_available else {}
@@ -624,19 +620,16 @@ end
             except (LuaError, OSError, asyncio.IncompleteReadError) as exc: report.unavailable.append(f"{label}: {type(exc).__name__}")
         return report
 
+    def parse_congress(self, lines: list[str]) -> lq.WorldCongressStatus:
+        return lq.parse_world_congress_response(lines, vote_tokens=set(self._congress_progress.vote_tokens))
+
     async def get_world_congress(self) -> lq.WorldCongressStatus:
         lines, final = await self._gameplay_rows(lq.build_world_congress_query())
         if not any(line.startswith(("WC_STATUS|", "ERR:NO_WORLD_CONGRESS|")) for line in lines):
             raise LuaError("World Congress status is unknown")
-        status = lq.parse_world_congress_response(lines, vote_tokens=set(self._congress_progress.vote_tokens))
+        status = self.parse_congress(lines)
         if final:
-            status.game_over, status.turns_until_next = True, -1
-            status.proposals, status.max_votes, status.favor_costs = [], 0, []
-            status.proposal_status = status.vote_cost_status = "GAME_OVER"
-            # During a vote resolutions are choices. Between meetings they
-            # describe historical rules and must remain available for review.
-            if status.is_in_session:
-                status.resolutions = []
+            decision.close_congress(status)
         return status
 
     async def get_combat_preview(self, unit_id: int, target_x: int, target_y: int) -> str:

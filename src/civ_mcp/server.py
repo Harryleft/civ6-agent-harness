@@ -414,7 +414,7 @@ _AUTO_NARRATED = [
 _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
     *((n, p, {}) for n, p in _PLAIN_TOOLS),
     *((n, p, {"narrator": render}) for n, p, render in _AUTO_NARRATED),
-    ("get_decision_context", 'include: list[Literal["research", "diplomacy", "trade"]] | None = None, city_ids: list[EntityId] | None = None, view: Literal["brief", "compact", "structured"] = "brief"', {"json_read": True, "or_empty": ("include", "city_ids")}),
+    ("get_decision_context", 'include: list[Literal["research", "diplomacy", "trade", "spies", "envoys", "congress"]] | None = None, city_ids: list[EntityId] | None = None, view: Literal["brief", "compact", "structured"] = "brief"', {"json_read": True, "or_empty": ("include", "city_ids")}),
     ("get_city_yields", 'city_id: EntityId | None = None, view: Literal["brief", "structured", "evidence"] = "brief"', {"json_read": (*_CITY_ERR[:4], IndexError, TimeoutError)}),
     ("get_city_growth", 'city_id: EntityId | None = None, view: Literal["brief", "structured", "evidence"] = "brief"', {"json_read": _CITY_ERR}),
     ("get_city_workforce", 'city_id: EntityId, view: Literal["brief", "structured", "evidence"] = "brief"', {"json_read": _CITY_ERR}),

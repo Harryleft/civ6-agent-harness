@@ -16,7 +16,7 @@ def response(overrides=None):
     sections = {
         "overview": _json_frame("OVERVIEW_JSON", [
             ["OVERVIEW", 12, 0, "Rome", "Trajan", 100, 5, 10, 8, 0,
-             "None", "None", 0, 1, 10, 0, 0, 0, 100, 0],
+             "None", "None", 0, 1, 10, 0, 0, 0, 5, 0],
             ["IDENTITY", 0, "CIVILIZATION_ROME", "LEADER_TRAJAN"],
         ]),
         "units": _json_frame("UNITS_JSON", [_unit_row()]),

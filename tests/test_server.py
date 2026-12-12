@@ -30,7 +30,7 @@ def _load_overview(turn, score=45, categories=()):
 
 def _unit_row():
     return [
-        "UNIT", 65536, 1, "Warrior", "UNIT_WARRIOR", 10, 20, 2.0, 2.0,
+        "UNIT", 65536, 0, "Warrior", "UNIT_WARRIOR", 10, 20, 2.0, 2.0,
         100, 100, 0, 0, 0, [], False, False, "", 0, [], "", None,
     ]
 

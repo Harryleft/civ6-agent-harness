@@ -298,6 +298,10 @@ def parse_overview_response(lines: list[str]) -> GameOverview:
         raise ValueError(f"Overview response has {len(parts)} fields, expected {len(_MAIN_FIELDS)}: {lines[0]}")
     if not valid_cells(parts[:2], "ii") or parts[0] < 0 or not 0 <= parts[1] <= 63:
         raise ValueError("Overview turn or local player ID is invalid")
+    if (not valid_cells(parts[2:], "ssnnnnnssiiiiiinn")
+            or min(parts[11], parts[12], parts[14], parts[16]) < 0
+            or not all(parts[i].strip() for i in (2, 3, 9, 10))):
+        raise ValueError("Invalid overview census, economy or labels")
     values = {
         "unit_maintenance": None, "unit_breakdown": None,
         "explored_land": 0, "total_land": 0, "religions_founded": None,
@@ -318,7 +322,7 @@ def parse_overview_response(lines: list[str]) -> GameOverview:
         if tag == "IDENTITY":
             if len(p) > 1 and str(p[1]) == str(player_id):
                 identity_count += 1
-            if len(p) == 4 and str(p[1]) == str(player_id):
+            if len(p) == 4 and type(p[1]) is int and p[1] == player_id:
                 civilization_type = p[2] if isinstance(p[2], str) and re.fullmatch(r"CIVILIZATION_[A-Z0-9_]+", p[2]) else None
                 leader_type = p[3] if isinstance(p[3], str) and re.fullmatch(r"LEADER_[A-Z0-9_]+", p[3]) else None
         elif tag == "SCORECATEGORY":

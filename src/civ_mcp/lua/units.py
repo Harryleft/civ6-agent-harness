@@ -776,7 +776,16 @@ _THREAT_SCHEMA = ("str", "int", "int", "int", "int", "int?", "int?", "int", "int
 def _json_unit(row: list) -> UnitInfo:
     # Earlier roster frames ended with readiness and carry no action-charge observation.
     schema = _UNIT_SCHEMA if len(row) == len(_UNIT_SCHEMA) + 1 else (*_UNIT_SCHEMA, "int?")
-    return UnitInfo(*_wire_row(row, "UNIT", schema))
+    unit = UnitInfo(*_wire_row(row, "UNIT", schema))
+    if unit.unit_id < 0 or unit.unit_index != unit.unit_id % 65536:
+        raise ValueError("Invalid unit identity or slot")
+    if min(unit.x, unit.y, unit.moves_remaining, unit.max_moves, unit.build_charges) < 0:
+        raise ValueError("Invalid on-map position, movement or charges")
+    if not 0 <= unit.health <= unit.max_health or unit.max_health <= 0:
+        raise ValueError("Invalid unit health")
+    if unit.action_charges is not None and unit.action_charges < 0:
+        raise ValueError("Invalid action charges")
+    return unit
 
 def _json_threat(row: list) -> ThreatInfo: return ThreatInfo(*_wire_row(row, "THREAT", _THREAT_SCHEMA))
 def parse_units_response(lines: list[str]) -> list[UnitInfo]: return [_json_unit(r) for r in decode_rows(lines, "UNITS_JSON") if r[0] == "UNIT"]

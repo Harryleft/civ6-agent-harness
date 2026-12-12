@@ -1,8 +1,11 @@
 from dataclasses import asdict, is_dataclass
 import time
+from math import isclose
 
 from civ_mcp import lua as lq, narrate as nr
+from civ_mcp.actions import _ActionScope
 from civ_mcp.connection import LuaError
+from civ_mcp.lua._json_wire import decode_rows
 from civ_mcp.lua.notifications import LUA_TURN_WORLD
 from civ_mcp.snapshot import pending_facts
 from civ_mcp.observation import observed
@@ -44,7 +47,31 @@ def close_production(options):
             quote.reasons.insert(0, "GAME_OVER")
 
 
-def readers(include=(), city_ids=()):
+def parse_spies(lines):
+    if "SPY_ESCAPE_QUERY_UNKNOWN" in lines: raise LuaError("Current spy escape identity or legal routes are unknown; no route was selected.")
+    if "SPY_CAPTIVE_QUERY_UNKNOWN" in lines: raise LuaError("Captive spy roster is incomplete.")
+    if "SPY_ONMAP_QUERY_UNKNOWN" in lines: raise LuaError("On-map spy roster is incomplete.")
+    if "SPY_TRAVEL_QUERY_UNKNOWN" in lines: raise LuaError("Own off-map spy roster is unknown; travelling spies could not be listed.")
+    return lq.parse_spies_response(lines)
+
+
+def close_spies(roster):
+    for spy in roster:
+        spy.game_over = True
+        if isinstance(spy, lq.SpyInfo):
+            spy.available_ops, spy.unknown_ops, spy.escape_routes, spy.mission_targets = [], [], [], {}
+
+
+def close_congress(status):
+    status.game_over, status.turns_until_next = True, -1
+    status.proposals, status.max_votes, status.favor_costs = [], 0, []
+    status.proposal_status = status.vote_cost_status = "GAME_OVER"
+    # Past rules are evidence even after the game ends. Ballot choices are not.
+    if status.is_in_session:
+        status.resolutions = []
+
+
+def readers(include=(), city_ids=(), *, congress_parser=lq.parse_world_congress_response):
     result = {
         "overview": (lq.build_overview_query(), observed(lq.parse_overview_response), nr.narrate_overview),
         "units": (lq.build_units_query(), observe_units_response, nr.narrate_units),
@@ -58,6 +85,9 @@ def readers(include=(), city_ids=()):
     optional = {
         "research": (lq.build_tech_civics_query, observed(lq.parse_tech_civics_response), nr.narrate_tech_civics),
         "diplomacy": (lq.build_diplomacy_query, observed(lq.parse_diplomacy_response), nr.narrate_diplomacy),
+        "spies": (lq.build_get_spies_query, observed(parse_spies), nr.narrate_spies),
+        "envoys": (lq.build_city_states_query, observed(lq.parse_city_states_response), nr.narrate_city_states),
+        "congress": (lq.build_world_congress_query, observed(congress_parser), nr.narrate_world_congress),
         "trade": (lq.build_trade_routes_query, observed(lq.parse_trade_routes_response), nr.narrate_trade_routes),
     }
     for key in dict.fromkeys(include):
@@ -118,6 +148,44 @@ def json_data(value):
     return value
 
 
+def _production_conflict(overview, city, options):
+    balances = {"YIELD_GOLD": overview.gold, "YIELD_FAITH": overview.faith}
+    for option in options:
+        for quote in option.purchases:
+            if quote.balance is not None and quote.currency in balances and quote.balance != balances[quote.currency]:
+                return f"{quote.currency} balance differs from overview"
+        if (city.currently_building == option.item_name and city.production_turns_left > 0
+                and option.turns is not None and option.turns != city.production_turns_left):
+            return "Production duration differs from the current queue"
+    return None
+
+
+def _check_contacts(status, diplomacy, overview):
+    if diplomacy is None:
+        return
+    majors = {c.player_id: c.civ_name for c in diplomacy if c.has_met}
+    majors[overview.player_id] = overview.civ_name
+    for cs in status.city_states:
+        if cs.player_id in majors:
+            raise ValueError("City-state is also reported as a major player")
+        if cs.suzerain_id in majors and majors[cs.suzerain_id] != cs.suzerain_name:
+            raise ValueError("Suzerain differs from the diplomatic roster")
+
+
+def _check_spies(parsed, rows, player):
+    # Even an empty roster needs an owner and an explicit captive count.
+    records = decode_rows(rows, "SPY_JSON")
+    if ([r for r in records if r[0] == "SPY_OWNER"] != [["SPY_OWNER", player]]
+            or not any(r[0] == "CAPTIVE_COUNT" for r in records)):
+        raise ValueError("Spy owner or captive census unavailable")
+    if "units" in parsed:
+        units = {u.unit_id: (u.x, u.y) for u in parsed["units"] if u.unit_type == "UNIT_SPY"}
+        spies = {s.unit_id: (s.x, s.y) for s in parsed["spies"]
+                 if isinstance(s, lq.SpyInfo) and s.status != "in_transit"}
+        if units != spies:
+            raise ValueError("Spy identifiers or positions differ from unit roster")
+
+
 async def read_context(game, include=(), city_ids=(), view="brief"):
     pending = pending_facts(game)
     result = {"schema_version": 1, "status": "blocked", "pending": pending,
@@ -129,10 +197,9 @@ async def read_context(game, include=(), city_ids=(), view="brief"):
         return result
     if view not in {"brief", "compact", "structured"}:
         raise ValueError("Decision view must be brief, compact or structured")
-    selected = readers(include, city_ids)
+    selected = readers(include, city_ids, congress_parser=game.parse_congress)
     started = time.monotonic()
     rows = await game.conn.execute_write(build_query(selected), timeout=30.0)
-    result["collection_seconds"] = round(time.monotonic() - started, 6)
     framed = unpack_sections(rows, selected)
     parsed = {}
     for name, (_, parse, _) in selected.items():
@@ -180,15 +247,69 @@ async def read_context(game, include=(), city_ids=(), view="brief"):
         "victory_scope": bool(stable and "victory" in parsed and
             (parsed["victory"].turn, parsed["victory"].local_player_id) == (turn, player_id)),
     }
+    def reject(name, error):
+        if name in parsed:
+            parsed.pop(name)
+            result["sections"][name] = {"status": "unknown", "error": error}
+
+    if overview and cities is not None:
+        result["checks"]["population"] = overview.total_population == sum(c.population for c in cities[0])
+    if overview:
+        result["checks"]["income"] = isclose(overview.gold_income - overview.total_maintenance,
+                                               overview.gold_per_turn, abs_tol=1e-8)
     for city_id in city_ids:
         if cities is None or city_id not in {c.city_id for c in cities[0]}:
             name = f"production_{city_id}"
             parsed.pop(name, None)
             result["sections"][name] = {"status": "unknown", "error": "Requested city not in current owned-city scope"}
+            continue
+        key = f"production_{city_id}"
+        if key in parsed and overview:
+            city = next(c for c in cities[0] if c.city_id == city_id)
+            if issue := _production_conflict(overview, city, parsed[key]):
+                reject(key, issue)
+
+    if "spies" in parsed:
+        try:
+            _check_spies(parsed, framed["spies"]["rows"], player_id if stable else None)
+        except ValueError as exc:
+            reject("spies", str(exc))
+    if "congress" in parsed:
+        try:
+            if lq.parse_congress_phase(framed["congress"]["rows"])[2] != turn:
+                raise ValueError("Congress phase from another turn")
+            if overview and parsed["congress"].favor != overview.diplomatic_favor:
+                raise ValueError("Congress favor differs from overview")
+        except ValueError as exc:
+            reject("congress", str(exc))
+
+    if "envoys" in parsed and result["checks"]["overview_scope"] and "outcome" in parsed:
+        # The batch contains UI permissions only. Preserve the standalone
+        # GameCore observation and final scope check, including late victory.
+        scope = _ActionScope(civilization_type, seed, turn, player_id)
+        try:
+            if game._game_identity is not None and game._game_identity != scope.identity:
+                raise ValueError("Envoy world differs from the current session")
+            status = await game.confirm_city_states(scope, parsed["envoys"])
+            if status.game_over != (parsed["outcome"] is not None):
+                reject("outcome", "Outcome changed during envoy observation")
+            _check_contacts(status, parsed.get("diplomacy"), overview)
+            parsed["envoys"] = status
+        except (ValueError, OSError, LuaError) as exc:
+            reject("envoys", str(exc))
+
+    result["collection_seconds"] = round(time.monotonic() - started, 6)
+    if not result["checks"]["overview_scope"] or "outcome" not in parsed:
+        for name in list(parsed):
+            if name in {"units", "research", "diplomacy", "trade", "spies", "envoys", "congress"} or name.startswith("production_"):
+                reject(name, "Cannot establish action eligibility without a stable world and known outcome")
     # The bundled reader bypasses the single-report GameState methods.
     # Project the same terminal restrictions before *any* view is encoded.
     if parsed.get("outcome") is not None:
         close_units(parsed.get("units", []))
+        close_spies(parsed.get("spies", []))
+        if "congress" in parsed:
+            close_congress(parsed["congress"])
         close_diplomacy(parsed.get("diplomacy", []))
         if "research" in parsed:
             close_research(parsed["research"])
