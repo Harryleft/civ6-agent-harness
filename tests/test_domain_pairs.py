@@ -1,9 +1,10 @@
-"""Check two stale sections from one earlier read against a later live observation.
+"""Check simultaneous stale sections from one earlier read against a later live observation.
 
 A shared fact is compared only where both readers actually know it. All original
 observations must agree before using the directed conflict graph.
 """
 from collections import Counter
+from functools import lru_cache
 from itertools import combinations
 import json
 from statistics import median
@@ -88,8 +89,39 @@ def timelines():
         yield points
 
 
-def audit(groups, *, reuse):
+@lru_cache(maxsize=16)
+def subset_columns(n):
+    """Bit j of column i selects donor section i for combination j."""
+    if n > 16:
+        raise ValueError("Split the observation into smaller groups before enumerating subsets")
+    full = (1 << (1 << n)) - 1
+    columns = tuple((full // ((1 << (1 << i)) + 1)) << (1 << i) for i in range(n))
+    # Exclude the unchanged, singleton and pair cases from this benchmark.
+    keep = full ^ 1
+    for i in range(n):
+        keep ^= 1 << (1 << i)
+        for j in range(i):
+            keep ^= 1 << ((1 << i) | (1 << j))
+    return columns, keep
+
+
+def stale_subsets(changed, bits, edges):
+    columns, keep = subset_columns(len(changed))
+    changeable = sum(bits[k] for k in changed)
+    invalid = 0
+    for a, source in zip(changed, columns):
+        if edges[a] & ~changeable:  # Includes the immutable target turn.
+            invalid |= source
+        else:
+            for b, target in zip(changed, columns):
+                if edges[a] & bits[b]:
+                    invalid |= source & ~target
+    return invalid & keep
+
+
+def audit(groups, *, reuse, higher=False):
     outcomes = {}
+    decoded = {}
     for points in groups:
         keys = points[0]["frames"].keys()
         selected = readers([int(k[11:]) for k in keys if k.startswith("production_")],
@@ -101,7 +133,17 @@ def audit(groups, *, reuse):
         bits = {key: 1 << i for i, key in enumerate(selected)}
 
         def decode(point):
-            return {k: facts(k, parse(point[k]), point[k]) for k, (_, parse) in selected.items()}
+            if not reuse:
+                return {k: facts(k, parse(point[k]), point[k]) for k, (_, parse) in selected.items()}
+            # Parsers are fixed by the section key for this audit. Cache only
+            # identical wire rows, never by turn or by a partially decoded ID.
+            result = {}
+            for k, (_, parse) in selected.items():
+                identity = k, tuple(point[k])
+                if identity not in decoded:
+                    decoded[identity] = facts(k, parse(point[k]), point[k])
+                result[k] = decoded[identity]
+            return result
 
         def conflict(state, turn):
             known = {"turn": turn}
@@ -111,11 +153,18 @@ def audit(groups, *, reuse):
                         return True
             return False
 
-        states = {}
+        states, indexes = {}, {}
         for p in points:
             state = decode(p["frames"])
             assert not conflict(state, p["turn"]), p["source"]
             states[p["source"]] = state
+            if reuse:
+                index = {"turn": (1 << len(bits), p["turn"])}
+                for k, row in state.items():
+                    for name, value in row.items():
+                        mask = index[name][0] if name in index else 0
+                        index[name] = (mask | bits[k], value)
+                indexes[p["source"]] = index
 
         for old, new in combinations(points, 2):
             donor, target = old["source"], new["source"]
@@ -125,19 +174,36 @@ def audit(groups, *, reuse):
             if reuse:
                 # Donor-donor and target-target facts already agree. Each edge
                 # points to a conflicting target that would need replacing too.
-                index = {}
-                for k, row in states[target].items():
-                    for name, value in row.items():
-                        index.setdefault(name, []).append((bits[k], value))
-                index.setdefault("turn", []).append((1 << len(bits), new["turn"]))
+                index = indexes[target]
                 edges = {}
                 for k in changed:
                     mask = 0
                     for name, value in states[donor][k].items():
-                        for bit, other in index.get(name, ()):
-                            if value != other:
-                                mask |= bit
+                        fact = index.get(name)
+                        if fact and value != fact[1]:
+                            mask |= fact[0]
                     edges[k] = mask
+            if higher:
+                n = len(changed)
+                if n < 3:
+                    continue
+                if reuse:
+                    verdict = stale_subsets(changed, bits, edges)
+                else:
+                    # Independent oracle. Decode once per observation,
+                    # then merge the selected facts for every subset.
+                    verdict = 0
+                    for mask in range(1 << n):
+                        if mask.bit_count() < 3:
+                            continue
+                        mixed = states[target].copy()
+                        for i, key in enumerate(changed):
+                            if mask & (1 << i):
+                                mixed[key] = states[donor][key]
+                        if conflict(mixed, new["turn"]):
+                            verdict |= 1 << mask
+                outcomes[donor, target] = (tuple(changed), verdict)
+                continue
             for a, b in combinations(changed, 2):
                 if reuse:
                     invalid = bool((edges[a] | edges[b]) & ~(bits[a] | bits[b]))
@@ -170,14 +236,39 @@ def test_pledge_replay_detects_split_income_and_stale_training_time():
         assert not observations["EN198", "EN224", "production_65536", "queues"]
 
 
+def test_joint_staleness_matches_direct_merge():
+    from test_domain_transitions import SPAIN
+    points = {p["source"]: p for p in json.loads(SPAIN.read_text())}
+    groups = [[points[k] for k in ("EN486", "EN517", "EO320", "EO388")]]
+    expected = audit(groups, reuse=False, higher=True)
+    assert expected == audit(groups, reuse=True, higher=True)
+    # Balance, income and favor agree across three stale trade sections,
+    # but the current Congress and city purchase quotes contradict them.
+    keys, verdict = expected["EN517", "EO320"]
+    mask = sum(1 << keys.index(f"trade_{i}") for i in (1, 2, 3))
+    assert (verdict >> mask) & 1
+    assert not (verdict >> 3) & 1
+    # Within T220, replacing all changed sections restores a coherent snapshot.
+    keys, verdict = expected["EN486", "EN517"]
+    assert verdict and not (verdict >> ((1 << len(keys)) - 1)) & 1
+
+
 if __name__ == "__main__":
+    import sys
+    higher = "--higher" in sys.argv
     groups = list(timelines())
     def timed(reuse):
         start = perf_counter()
-        result = audit(groups, reuse=reuse)
+        result = audit(groups, reuse=reuse, higher=higher)
         return result, perf_counter() - start
     runs = [timed(flag) for _ in range(3) for flag in (False, True)]
     expected = runs[0][0]
     assert all(result == expected for result, _ in runs)
     base, fast = [median(s for _, s in runs[i::2]) for i in range(2)]
-    print(len(expected), Counter(expected.values()), f"full={base:.4f}s edges={fast:.4f}s {base/fast:.2f}x")
+    if higher:
+        total = sum((1 << len(k)) - 1 - len(k) * (len(k) + 1) // 2 for k, _ in expected.values())
+        print(total, "subsets", sum(v.bit_count() for _, v in expected.values()), "conflicts",
+              max(len(k) for k, _ in expected.values()), "max sections")
+    else:
+        print(len(expected), Counter(expected.values()))
+    print(f"reference={base:.4f}s edges={fast:.4f}s {base/fast:.2f}x")
