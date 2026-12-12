@@ -74,7 +74,7 @@ def unpack(report, selected):
     for name, frame in frames.items():
         rows = frame["rows"]
         if not rows or any(r.startswith(('ERR:', 'SPY_ESCAPE_QUERY_UNKNOWN', 'SPY_TRAVEL_QUERY_UNKNOWN',
-                                         'SPY_ONMAP_QUERY_UNKNOWN', 'DECISION_ERROR|')) for r in rows):
+                                         'SPY_ONMAP_QUERY_UNKNOWN', 'SPY_CAPTIVE_QUERY_UNKNOWN', 'DECISION_ERROR|')) for r in rows):
             raise ValueError(f"Unavailable: {name}")
         if name == "congress" and lua.parse_congress_phase(rows)[2] != turn:
             raise ValueError("Congress from another turn")

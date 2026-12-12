@@ -76,6 +76,8 @@ UnitManager.RequestOperation=function(unit,op,params)
 end
 unsafeReads=0
 offmap={}
+Players[0].GetID=function() return 0 end
+Game.GetPlayers=function() return {Players[0]} end
 Players[0].GetUnits=function() return {Members=function() return pairs(units) end,
  FindID=function(_,id) return units[id] end} end
 Players[1]={IsAlive=function()return true end,GetCities=function() return {Members=function()return ipairs(city.owner==1 and {city} or {})end}end}
@@ -83,6 +85,7 @@ PlayersVisibility={[0]={IsRevealed=function()return true end}}
 Players[0].GetCities=function()return {Members=function()return ipairs({})end}end
 Players[0].GetDiplomacy=function() return {
  HasMet=function()return true end,
+ GetNumSpiesCaptured=function() return 0 end,
  GetNumSpiesOffMap=function() return #offmap end,
  GetNthOffMapSpy=function(_,owner,index) assert(owner==0);return offmap[index+1] end,
  GetNextEscapingSpyID=function() unsafeReads=unsafeReads+1;error('unsafe getter') end} end
@@ -634,3 +637,57 @@ Events.UnitOperationStarted.Add=function(f) add(f);u.allowed=false end
     action = state.spy_travel(196608, 10, 10) if travel else state.spy_mission(196608, "SIPHON_FUNDS", 11, 10)
     assert "SPY_ASSIGNMENT_REFUSED" in asyncio.run(action)
     assert not state.pending_action_summary and conn.lua.eval("#submissions") == 0
+
+
+@pytest.mark.parametrize("finish,expected", [
+    ("49", 49), ("-1", None), ("nil", None), ("true", None), ("42.5", None),
+    ("error('unknown')", None),
+])
+def test_active_mission_has_independent_native_end_turn(finish, expected):
+    from civ_api import narrate_spies
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute("u.op=13;u.GetSpyOperationEndTurn=function()return " + finish + " end")
+    spy, = asyncio.run(GameState(conn).get_spies())
+    assert spy.status == "on_mission" and spy.mission_end_turn == expected
+    assert spy.return_turn is None and not spy.available_ops
+    assert f"mission_end_turn:{expected if expected is not None else 'unknown'}" in narrate_spies([spy])
+
+
+@pytest.mark.parametrize("change", [
+    "u.op=13.5", "u.op=99", "u.op=true", "u.op='13'",
+    "u.op=13;GameInfo.UnitOperations[13].OperationType='UNITOPERATION_MOVE_TO'",
+    "u.op=13;GameInfo.UnitOperations[13].Index=14",
+])
+def test_unknown_operation_never_becomes_an_identified_active_mission(change):
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute(change)
+    spy, = asyncio.run(GameState(conn).get_spies())
+    assert spy.status == "unknown" and spy.current_mission == "none" and not spy.available_ops
+
+
+@pytest.mark.parametrize("players", [
+    "{[1]=Players[0],[3]=Players[0]}", "{}", "{Players[0],Players[0]}",
+])
+def test_incomplete_holder_roster_cannot_certify_zero_prisoners(players):
+    from civ_api import LuaError
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute("""
+Players[0].GetID=function()return 0 end
+local d=Players[0]:GetDiplomacy()
+d.GetNumSpiesCaptured=function()return 0 end
+Players[0].GetDiplomacy=function()return d end
+Game.GetPlayers=function()return """ + players + " end")
+    with pytest.raises(LuaError, match="aptive"):
+        asyncio.run(GameState(conn).get_spies())
+
+
+def test_missing_holder_api_does_not_certify_no_prisoners():
+    from civ_api import LuaError
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute("Game.GetPlayers=nil")
+    with pytest.raises(LuaError, match="aptive"):
+        asyncio.run(GameState(conn).get_spies())

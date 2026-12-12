@@ -16,6 +16,8 @@ units={};spy=addUnit(2949124,true,0,0)
 spy.GetType=function() return 1 end;spy.GetName=function() return "Spy" end
 spy.GetSpyOperation=function() return 1 end
 spy.GetExperience=function() return {GetLevel=function() return 2 end,GetExperiencePoints=function() return 50 end} end
+Players[0].GetID=function() return 0 end
+Game.GetPlayers=function() return {Players[0]} end
 Players[0].GetUnits=function() return {Members=function() return pairs(units) end,FindID=function(_,id) return units[id] end} end
 GameInfo.Units={[1]={UnitType="UNIT_SPY"}}
 GameInfo.UnitOperations=setmetatable({}, {__call=function() local done=false;return function() if not done then done=true;return {Index=1,OperationType="UNITOPERATION_SPY_STEAL_TECH_BOOST"} end end end})
@@ -26,6 +28,7 @@ NotificationManager={GetList=function() return blocked and {91} or {} end,
  Find=function() return {IsDismissed=function() return dismissed end,GetEndTurnBlocking=function() return 7 end} end}
 Players[0].GetDiplomacy=function() return {GetNextEscapingSpyID=function()
  dangerous_reads=dangerous_reads+1;if not blocked or dismissed then error("dangerous lookup without gate") end;return pending_spy end,
+ GetNumSpiesCaptured=function() return 0 end,
  GetNumSpiesOffMap=function() return 0 end,GetNthOffMapSpy=function() return nil end} end
 city={GetID=function() return 65537 end,GetOwner=function() return 1 end,GetName=function() return "Orebo" end,
  GetDistricts=function() return {HasDistrict=function(_,i) return i==0 or (i==2 and has_harbor) end} end}

@@ -414,6 +414,7 @@ class GameState:
     async def get_spies(self) -> list[lq.SpyInfo | lq.CapturedSpy]:
         lines = await self.conn.execute_write(lq.build_get_spies_query())
         if "SPY_ESCAPE_QUERY_UNKNOWN" in lines: raise LuaError("Current spy escape identity or legal routes are unknown; no route was selected.")
+        if "SPY_CAPTIVE_QUERY_UNKNOWN" in lines: raise LuaError("Captive spy roster is incomplete.")
         if "SPY_ONMAP_QUERY_UNKNOWN" in lines: raise LuaError("On-map spy roster is incomplete.")
         if "SPY_TRAVEL_QUERY_UNKNOWN" in lines: raise LuaError("Own off-map spy roster is unknown; travelling spies could not be listed.")
         return lq.parse_spies_response(lines)

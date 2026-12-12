@@ -77,3 +77,14 @@ def test_escapes_require_an_identifiable_agent_and_no_transit_coordinates(column
     row[column] = value
     with pytest.raises(ValueError):
         lq.parse_spies_response([prefix + "|" + json.dumps(envelope)])
+
+
+@pytest.mark.parametrize("status,op,end", [
+    ("idle", "none", 42), ("on_mission", "GAIN_SOURCES", True),
+    ("on_mission", "GAIN_SOURCES", -1), ("on_mission", "none", 42),
+])
+def test_mission_time_must_belong_to_a_known_active_assignment(status, op, end):
+    rows = [["SPY_OWNER", 0], ["SPY", 65537, "Agent", 10, 11, 1, 0, 1, "Paris", 1,
+                               [], op, status, [], [], {}, end]]
+    with pytest.raises(ValueError):
+        lq.parse_spies_response(["SPY_JSON|" + json.dumps({"schema_version": 2, "row_count": 2, "rows": rows})])

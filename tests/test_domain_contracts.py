@@ -47,7 +47,7 @@ def changes(key, lines):
                 center = r[3:5]
             elif r[0] == "AGENDA" and r[1] in hidden and r[2] == "HIDDEN":
                 yield "hidden_agenda", edit(i, 4, "disclosed")
-            elif r[0] == "SPY" and r[12] == "idle" and len(r) == 16:
+            elif r[0] == "SPY" and r[12] == "idle" and len(r) >= 16:
                 yield "unknown_action", edit(i, 14, ["IMPOSSIBLE_ACTION"])
                 if r[15].get("TRAVEL"):
                     yield "duplicate_destination", edit(i, 15, dict(r[15], TRAVEL=r[15]["TRAVEL"] * 2))

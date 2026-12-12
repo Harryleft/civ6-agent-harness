@@ -59,7 +59,7 @@ CapturedSpy = _dto('CapturedSpy', 'owner: int; holder: int; name: str; name_inde
 SpyInfo = _dto('SpyInfo', (
     'unit_id: int | None; unit_index: int | None; name: str; x: int; y: int; rank: int | None; xp: int | None; moves: int | None; '
     "city_name: str; city_owner: int; available_ops: list[str]; current_mission: str = 'none'; is_escaping: bool = False; "
-    "status: str = 'idle'; escape_routes: list[str] = []; return_turn: int | None = None; local_player_id: int | None = None; unknown_ops: list[str] = []; mission_targets: dict[str, list[list[int]]] = {}"
+    "status: str = 'idle'; escape_routes: list[str] = []; return_turn: int | None = None; local_player_id: int | None = None; unknown_ops: list[str] = []; mission_targets: dict[str, list[list[int]]] = {}; mission_end_turn: int | None = None"
 ))
 CityInfo = _dto('CityInfo', (
     'city_id: int; name: str; x: int; y: int; population: int; food: float; production: float; gold: float; science: float; '

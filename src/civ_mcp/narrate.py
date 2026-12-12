@@ -127,6 +127,7 @@ def narrate_spies(roster: list[lq.SpyInfo | lq.CapturedSpy]) -> str:
         mission = s.current_mission
         if mission == "none" and s.status in ("unknown", "on_mission"):
             mission = "unknown"
+        finish = s.mission_end_turn if s.mission_end_turn is not None else "unknown"
         def operation(name):
             plots = s.mission_targets.get(name, [])
             return " ".join([name, *(f"({x},{y})" for x, y in plots)])
@@ -134,6 +135,7 @@ def narrate_spies(roster: list[lq.SpyInfo | lq.CapturedSpy]) -> str:
         return (
             f"  id:{s.unit_id} [{rank}] {s.name} — at {loc} | moves:{s.moves} | xp:{s.xp if s.xp is not None else 'unknown'}"
             f"{_w(mission != 'none', f' | mission: {mission}')}"
+            f"{_w(s.status == 'on_mission', f' | mission_end_turn:{finish}')}"
             f" | ops: {ops}"
             + (" | eligibility unknown: " + ", ".join(s.unknown_ops) if s.unknown_ops else "")
             + f"{_w(s.is_escaping, f' ** [ESCAPING — needs escape route] ** routes: {routes}')}"

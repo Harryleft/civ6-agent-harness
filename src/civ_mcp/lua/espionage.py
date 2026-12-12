@@ -87,15 +87,18 @@ end
 
 
 _CAPTIVES = """
-if Game.GetPlayers then
- local count=0
+local captiveOK=pcall(function()
+ local count,seen=0,{}
+ local holders=Game.GetPlayers()
+ assert(_denseLen(holders))
  local ours=Players[me]:GetDiplomacy()
- for _,p in ipairs(Game.GetPlayers()) do
-  local holder=p:GetID()
+ for _,p in ipairs(holders) do
+  local holder=spyInteger(p:GetID(),0)
+  assert(holder<64 and not seen[holder])
+  seen[holder]=true
   if holder==me or (p:IsMajor()==true and ours:HasMet(holder)==true) then
    local dip=p:GetDiplomacy()
-   local n=dip:GetNumSpiesCaptured()
-   assert(n>=0 and n==math.floor(n))
+   local n=spyInteger(dip:GetNumSpiesCaptured(),0)
    for j=0,n-1 do
     local s=dip:GetNthCapturedSpy(holder,j)
     if holder==me or s.OwningPlayer==me then
@@ -105,8 +108,10 @@ if Game.GetPlayers then
    end
   end
  end
+ assert(seen[me])
  emit("CAPTIVE_COUNT",count)
-end
+end)
+if not captiveOK then print("SPY_CAPTIVE_QUERY_UNKNOWN") end
 """
 
 
@@ -157,7 +162,7 @@ for i, u in Players[me]:GetUnits():Members() do
             local cityName = "none"
             local cityOwner = -1
             local availOps, unknownOps, targets = {{}}, {{}}, {{}}
-            local currentOp = "none"
+            local currentOp,missionEnd = "none",nil
             local status = "idle"
             if x == -9999 then
                 status = "in_transit"
@@ -172,12 +177,19 @@ for i, u in Players[me]:GetUnits():Members() do
                 end
                 if not (escapeGate.status=="ACTIVE" and uid==escapeGate.id) then
                     local ok_op, opIdx = pcall(function() return u:GetSpyOperation() end)
-                    if ok_op and opIdx and opIdx >= 0 then
+                    if ok_op and type(opIdx)=="number" and opIdx>=0 and opIdx%1==0 then
                         local row = GameInfo.UnitOperations[opIdx]
-                        if row and type(row.OperationType)=="string" then
-                            currentOp = row.OperationType:gsub("UNITOPERATION_SPY_", ""):gsub("UNITOPERATION_", "")
+                        status = "unknown"
+                        if row and row.Index==opIdx and type(row.OperationType)=="string" then
+                            for name,key in pairs(SPY_OPS) do
+                                if row.OperationType==key then
+                                    currentOp,status=name,"on_mission"
+                                    local known,finish=pcall(function() return spyInteger(u:GetSpyOperationEndTurn(),0) end)
+                                    if known then missionEnd=finish end
+                                    break
+                                end
+                            end
                         end
-                        status = "on_mission"
                     elseif ok_op and opIdx==-1 then
                         for opName, key in pairs(SPY_OPS) do
                             local ok,can=pcall(function()
@@ -209,7 +221,7 @@ for i, u in Players[me]:GetUnits():Members() do
                 routeList=escapeRoutes(u)
                 status="escaping";currentOp="none";availOps={{}}
             end
-            emit("SPY", uid, name, x, y, rank, xp, moves, cityName, cityOwner, A(availOps), currentOp, status, A(routeList), A(unknownOps), targets)
+            emit("SPY", uid, name, x, y, rank, xp, moves, cityName, cityOwner, A(availOps), currentOp, status, A(routeList), A(unknownOps), targets, missionEnd)
         end)
         if not ok_spy then
             if escapeGate.status=="ACTIVE" then print("SPY_ESCAPE_QUERY_UNKNOWN") end
@@ -257,7 +269,7 @@ def _validate_spies(records, owner):
                     or not isinstance(row[6], str) or row[4] < 1 or row[5] < 0 or not -1 <= row[7] <= 62):
                 raise ValueError("Malformed travelling spy")
             continue
-        if (row[0] != "SPY" or len(row) not in (13, 14, 15, 16)
+        if (row[0] != "SPY" or len(row) not in (13, 14, 15, 16, 17)
                 or any(type(row[i]) is not int for i in (1, 3, 4, 9))
                 or not isinstance(row[2], str) or not row[2].strip() or not isinstance(row[8], str)
                 or row[1] < 0 or row[1] in ids
@@ -282,7 +294,14 @@ def _validate_spies(records, owner):
                 or not set(ops + unknown) <= SPY_OPERATIONS.keys()
                 or len(set(ops + unknown)) != len(ops) + len(unknown)):
             raise ValueError("Conflicting spy operations")
-        if len(row) == 16:
+        if len(row) == 17:
+            if row[16] is not None and (row[12] != "on_mission" or type(row[16]) is not int or row[16] < 0):
+                raise ValueError("Invalid active mission end turn")
+            if row[12] == "on_mission" and row[11] not in SPY_OPERATIONS:
+                raise ValueError("Unidentified spy mission")
+            if not isinstance(row[15], dict) or row[15].keys() != set(ops):
+                raise ValueError("Missing spy destination")
+        if len(row) >= 16:
             targets = row[15]
             if (not isinstance(targets, dict) or not set(ops) - {"TRAVEL"} <= targets.keys() <= set(ops)
                     or any(row[9] < 0 or (op == "COUNTERSPY") != (row[9] == owner) for op in targets if op != "TRAVEL")):
@@ -314,7 +333,7 @@ def parse_spies_response(lines: list[str]) -> list[SpyInfo | CapturedSpy]:
             seen.add((row[1], row[4]))
             spies.append(CapturedSpy(*row[1:], owner))
         records = [r for r in records if r[0] not in ("CAPTIVE", "CAPTIVE_COUNT")]
-    if any(r[0] == "SPY_OWNER" or (r[0] == "SPY" and len(r) == 16) for r in records):
+    if any(r[0] == "SPY_OWNER" or (r[0] == "SPY" and len(r) >= 16) for r in records):
         if owner is None or sum(r[0] == "SPY_OWNER" for r in records) != 1:
             raise ValueError("Invalid or duplicate spy owner")
         _validate_spies(records, owner)
@@ -334,7 +353,7 @@ def parse_spies_response(lines: list[str]) -> list[SpyInfo | CapturedSpy]:
         if parts[0] != "SPY":
             continue
         parts = parts[1:]
-        if len(parts) not in (12, 13, 14, 15):
+        if len(parts) not in (12, 13, 14, 15, 16):
             continue
         try:
             uid = int(parts[0])
@@ -349,7 +368,8 @@ def parse_spies_response(lines: list[str]) -> list[SpyInfo | CapturedSpy]:
                 xp=None if parts[5] is None else int(parts[5]), moves=_int(parts[6]), city_name=parts[7],
                 city_owner=int(parts[8]), local_player_id=owner, available_ops=available_ops, current_mission=current_mission,
                 is_escaping=status_str == "escaping", status=status_str, escape_routes=escape_routes, unknown_ops=unknown_ops,
-                mission_targets=parts[14] if len(parts) == 15 and owner is not None else {},
+                mission_targets=parts[14] if len(parts) >= 15 and owner is not None else {},
+                mission_end_turn=parts[15] if len(parts) == 16 else None,
             ))
         except (ValueError, TypeError, IndexError, AttributeError):
             continue
