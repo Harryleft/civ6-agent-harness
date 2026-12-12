@@ -1,23 +1,13 @@
 import re
 
+from civ_mcp.lua._query_lib import LUA_TRADER_ROUTES
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, fmt_num, j, one_row
 
-_CTX = W_CORE + '''
+_CTX = W_CORE + LUA_TRADER_ROUTES + '''
 local function integer(v) return wInt(v,0,"IDENTITY_OR_COUNT_UNAVAILABLE") end
 local function traderFor(owner,id) local u=wUnit(owner,id,"TRADER_ID_CHANGED",true);local row=GameInfo.Units[u:GetType()];assert(row and row.MakeTradeRoute==true,"NOT_A_TRADER");return u end
 local function cityAt(x,y) local c=CityManager.GetCityAt(x,y);assert(c and c:GetX()==x and c:GetY()==y,"CITY_UNAVAILABLE");return {id=integer(c:GetID()),owner=integer(c:GetOwner()),x=x,y=y} end
 local function sameCity(c) local now=cityAt(c.x,c.y);return now.id==c.id and now.owner==c.owner end
-local function routesFor(owner)
- local result={}
- for _,city in Players[owner]:GetCities():Members() do
-  local routes=city:GetTrade():GetOutgoingRoutes();assert(type(routes)=="table","ROUTES_UNAVAILABLE")
-  for _,rt in pairs(routes) do
-   for _,k in ipairs({"TraderUnitID","OriginCityPlayer","OriginCityID","DestinationCityPlayer","DestinationCityID"}) do integer(rt[k]) end
-   assert(rt.OriginCityPlayer==owner and rt.OriginCityID==city:GetID(),"ROUTE_SOURCE_UNAVAILABLE");table.insert(result,rt)
-  end
- end
- return result
-end
 local function traderIdentity(u)
  assert(u,"SELECTED_TRADER_UNAVAILABLE")
  local s={owner=integer(u:GetOwner()),id=integer(u:GetID()),unitType=integer(u:GetType()),x=integer(u:GetX()),y=integer(u:GetY())}

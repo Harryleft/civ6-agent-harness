@@ -27,7 +27,8 @@ function city(owner,id,name,x,y)
  return {GetOwner=function() return owner end,GetID=function() return id end,
  GetName=function() enriched[name]=true; return name end,
  GetX=function() return x end,GetY=function() return y end,
- GetTrade=function() return {HasActiveTradingPost=function() return false end} end,
+ GetTrade=function() return {HasActiveTradingPost=function() return false end,
+ GetOutgoingRoutes=function() return routes or {} end} end,
  GetReligion=function() return {GetMajorityReligion=function() return -1 end} end}
 end
 origin=city(0,10,'Uruk',10,10)
@@ -51,7 +52,7 @@ UnitOperationTypes={PARAM_X0='dx',PARAM_Y0='dy',PARAM_X1='ox',PARAM_Y1='oy'}
 UnitManager={GetUnit=function() return unit end,GetActivityType=function() return activity end,
  CanStartOperation=function(_,_,_,p,visibilityOnly)
    local key=p.dx..','..p.dy; checks[key]=true
-   return moves>0 and activity==awake and outgoing<capacity and allowed[key] or false
+   return moves>0 and outgoing<capacity and allowed[key] or false
  end,
  RequestOperation=function() writes=writes+1; error('query wrote native state') end}
 tradeManager={GetTradeRoutePath=function(_,_,_,owner,id)
@@ -91,7 +92,8 @@ def test_only_met_revealed_native_legal_reachable_cities_are_enriched():
 
 
 @pytest.mark.parametrize('native_state, reason', [
-    ('activity=2', 'not ready'),
+    ('moves=0', 'no moves'),
+    ('capacity=2;outgoing=1;routes={{TraderUnitID=65541,OriginCityPlayer=0,OriginCityID=10,DestinationCityPlayer=1,DestinationCityID=20}}', 'already has a trade route'),
     ('outgoing=1', 'capacity'),
     ('CityManager.GetCityAt=function() return nil end', 'own city'),
     ('GameInfo.Units[1].MakeTradeRoute=false', 'not a trader'),
@@ -116,7 +118,7 @@ def test_unavailable_trader_explains_native_precondition_without_candidates(nati
     'UnitManager.CanStartOperation=function() return nil end',
     'tradeManager.GetTradeRoutePath=function() error("native path failed") end',
     'tradeManager.GetTradeRoutePath=function() return "invalid" end',
-    'UnitManager.GetActivityType=function() return nil end',
+    'moves=nil',
     'GameInfo.UnitOperations.UNITOPERATION_MAKE_TRADE_ROUTE=nil',
 ])
 def test_unreadable_native_candidate_facts_remain_unknown_not_empty(native_failure):
@@ -125,6 +127,13 @@ def test_unreadable_native_candidate_facts_remain_unknown_not_empty(native_failu
     with pytest.raises(ValueError, match='TRADE_DESTINATIONS_UNKNOWN'):
         conn.query()
     assert conn.lua.eval('writes') == 0
+
+
+def test_held_idle_trader_can_preview_a_natively_authorized_route():
+    conn = TradeConn()
+    conn.lua.execute("activity=2")
+    assert any(d.city_name == "Known" for d in conn.query())
+    assert conn.lua.eval("writes") == 0
 
 
 @pytest.mark.parametrize('response', [

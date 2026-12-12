@@ -17,6 +17,21 @@ def end_lua(code: str) -> str:
 LUA_INT = 'local function integer(v) return type(v)=="number" and v==v and math.abs(v)<math.huge and v==math.floor(v) end\n'
 LUA_FINITE_NN = 'local function finiteNonnegative(v) return type(v)=="number" and v==v and v>=0 and v<math.huge end\n'
 LUA_READ_SAFE = 'local function observed(fn) local ok,v=pcall(fn); if ok then return v end end\n'
+LUA_TRADER_ROUTES = """
+local function routesFor(owner)
+ local result={}
+ for _,city in Players[owner]:GetCities():Members() do
+  local routes=city:GetTrade():GetOutgoingRoutes();assert(type(routes)=="table","ROUTES_UNAVAILABLE")
+  for _,rt in pairs(routes) do
+   for _,k in ipairs({"TraderUnitID","OriginCityPlayer","OriginCityID","DestinationCityPlayer","DestinationCityID"}) do
+    local v=rt[k];assert(type(v)=="number" and v>=0 and v<math.huge and v==math.floor(v),"IDENTITY_OR_COUNT_UNAVAILABLE")
+   end
+   assert(rt.OriginCityPlayer==owner and rt.OriginCityID==city:GetID(),"ROUTE_SOURCE_UNAVAILABLE");table.insert(result,rt)
+  end
+ end
+ return result
+end
+"""
 LUA_COMBAT_VISIBILITY = """
 local function combatUnitVisible(me, unit)
  local ok,visible=pcall(function() return PlayersVisibility[me]:IsUnitVisible(unit) end)

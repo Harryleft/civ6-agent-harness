@@ -10,7 +10,7 @@ from civ_mcp.lua._helpers import (
     _lua_get_unit,
 )
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
-from civ_mcp.lua._query_lib import LUA_RELIGION_NAME
+from civ_mcp.lua._query_lib import LUA_RELIGION_NAME, LUA_TRADER_ROUTES
 from civ_mcp.lua.models import TradeDestination, TraderInfo, TradeRouteStatus
 
 
@@ -127,7 +127,7 @@ print("{SENTINEL}")
 
 
 def build_trade_destinations_query(unit_index: int) -> str:
-    return (LUA_JSON + f"""
+    return (LUA_JSON + LUA_TRADER_ROUTES + f"""
 local rows,emit=rowSink()
 local destRows,emitDest=rowSink()
 local function nativeBoolean(value)
@@ -142,16 +142,14 @@ if {unit_index} >= 65536 and unit:GetID() ~= {unit_index} then return "UNAVAILAB
 local unitInfo = GameInfo.Units[unit:GetType()]
 if not unitInfo or not unitInfo.MakeTradeRoute then return "UNAVAILABLE", "Unit is not a trader" end
 local moves = unit:GetMovesRemaining()
-local activity = UnitManager.GetActivityType(unit)
-if type(moves) ~= "number" or type(activity) ~= "number" or type(ActivityTypes.ACTIVITY_AWAKE) ~= "number" then
-    error("Trader readiness is unknown")
-end
-if moves <= 0 or activity ~= ActivityTypes.ACTIVITY_AWAKE then
-    return "UNAVAILABLE", "Trader is not ready (no moves or active orders)"
-end
+if type(moves) ~= "number" or moves~=moves or math.abs(moves)==math.huge then error("Trader movement unknown") end
+if moves <= 0 then return "UNAVAILABLE", "Trader has no moves" end
 local playerTrade = Players[me]:GetTrade()
 if playerTrade:GetNumOutgoingRoutes() >= playerTrade:GetOutgoingRouteCapacity() then
     return "UNAVAILABLE", "Trade route capacity is full"
+end
+for _,route in ipairs(routesFor(me)) do
+    if route.TraderUnitID==unit:GetID() then return "UNAVAILABLE", "Trader already has a trade route" end
 end
 local opInfo = GameInfo.UnitOperations["UNITOPERATION_MAKE_TRADE_ROUTE"]
 if opInfo == nil then error("Trade operation unavailable") end
