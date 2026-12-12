@@ -40,3 +40,37 @@ def test_proposals_cannot_offer_damaged_or_inconsistent_choices(field, value):
     rows[3][field] = value
     with pytest.raises(ValueError):
         lq.parse_world_congress_response(json_lines(rows))
+
+
+@pytest.mark.parametrize("row,field,value", [
+    (4, 1, "EMPTY"), (4, 1, "NOT_A_STAGE"), (5, 1, "Failed to read"), (5, 1, 1),
+    (3, 4, True), (3, 10, 0), (3, 16, ["BOTH"]), (3, 21, False),
+    (2, 10, ["0:Science", "0:Culture"]), (2, 10, ["invalid"]), (2, 10, ["-1:Science"]),
+    (2, 7, True), (1, 1, False),
+])
+def test_congress_rejects_contradictions_even_at_constant_row_count(row, field, value):
+    rows = [list(r) for r in JSON_ROWS]
+    rows[row][field] = value
+    with pytest.raises(ValueError):
+        lq.parse_world_congress_response(json_lines(rows))
+
+
+def test_eligibility_cannot_be_recovered_by_reordering_a_malformed_proposal():
+    for rows in [JSON_ROWS, JSON_ROWS[::-1]]:
+        status = lq.parse_world_congress_response(json_lines([["WC_PROP", "truncated"], *rows]))
+        assert status.proposal_status == "UNKNOWN"
+        assert status.proposal_error == "Malformed proposal row"
+        assert status.proposals == []
+
+
+def test_congress_does_not_offer_two_choices_for_one_native_pair():
+    other = list(JSON_ROWS[3])
+    other[1], other[3] = "OTHER_-1_NONE", "OTHER"
+    with pytest.raises(ValueError):
+        lq.parse_world_congress_response(json_lines([*JSON_ROWS, other]))
+
+
+@pytest.mark.parametrize("record", [JSON_ROWS[4], JSON_ROWS[5], ["WC_PROPOSAL_STATUS"], ["WC_UNKNOWN"]])
+def test_extra_or_truncated_proposal_headers_are_not_last_writer_wins(record):
+    with pytest.raises(ValueError):
+        lq.parse_world_congress_response(json_lines([*JSON_ROWS, record]))

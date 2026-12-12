@@ -4,7 +4,7 @@ import json
 import uuid
 
 from civ_mcp.lua._helpers import SENTINEL, _bail
-from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
+from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
 from civ_mcp.lua._query_lib import LUA_DENSE_LEN, LUA_INT, end_lua
 from civ_mcp.lua.congress_metrics import CONGRESS_METRICS_LUA, parse_numeric_review
 from civ_mcp.lua.congress_review import BALLOT_REVIEW_LUA, parse_ballot_review, parse_review_facts
@@ -287,11 +287,16 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
         session, status.native_stage, _, status.local_request = parse_congress_phase(lines)
         if session != headers[0][1]:
             raise ValueError("World Congress session changed during observation")
-    resolutions, proposals = set(), set()
+    resolutions, proposals, eligible_pairs = set(), set(), set()
+    status_in_session = headers[0][1]
+    proposal_headers = {}
+    malformed = False
     for p in records:
         t = p[0]
-        if t == "WC_PROPOSAL_STATUS": status.proposal_status = p[1]
-        elif t == "WC_PROPOSAL_ERROR": status.proposal_error = p[1]
+        if t in ("WC_PROPOSAL_STATUS", "WC_PROPOSAL_ERROR"):
+            if t in proposal_headers or not valid_cells(p[1:], "s"):
+                raise ValueError("Invalid proposal header")
+            proposal_headers[t] = p[1]
         elif t == "WC_COST_STATUS": status.vote_cost_status = p[1]
         elif t == "WC_ALLOCATION": status.vote_allocation = "|".join(p[1:])
         elif t == "WC_STATUS":
@@ -305,10 +310,24 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
                     or (not p[7] and (p[8] != -1 or p[9] or p[11]))
                     or not isinstance(p[10], list) or any(not isinstance(t, str) for t in p[10])):
                 raise ValueError("Malformed World Congress outcome or targets")
+            if p[7] == status_in_session:
+                raise ValueError("World Congress resolution from wrong session")
+            targets = set()
+            for target in p[10]:
+                key, sep, _ = target.partition(":")
+                if not sep or not key.isascii() or not key.isdecimal() or str(int(key)) != key or key in targets:
+                    raise ValueError("Invalid or duplicate resolution target")
+                targets.add(key)
             resolutions.add(p[1])
             status.resolutions.append(CongressResolution(p[2], int(p[1]), p[3], p[4], p[5], p[6], list(p[10]), p[7] is True, int(p[8]), p[9], p[11] if p[11] in ("A", "B") else ""))
         elif t == "WC_PROP":
-            if len(p) != 22: status.proposal_status, status.proposal_error = "UNKNOWN", "Malformed proposal row"; continue
+            if len(p) != 22:
+                malformed = True
+                continue
+            if (not valid_cells(p[1:4], "sss") or not p[3] or any(ord(c) < 32 or c == "|" for c in p[3])
+                    or (p[4] is not None and type(p[4]) is not int)
+                    or not valid_cells(p[6:12], "sissss") or not valid_cells(p[16:18] + p[20:], "ssss")):
+                raise ValueError("Invalid proposal identity or description")
             _check_prices(p[18], p[19], True)
             if not isinstance(p[1], str) or not p[1] or p[1] in proposals:
                 raise ValueError("Invalid or duplicate World Congress proposal")
@@ -318,6 +337,11 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
             if (any(type(flag) is not bool for flag in p[12:16]) or p[13] != (p[14] or p[15])
                     or (p[12] and p[13])):
                 raise ValueError("Inconsistent World Congress proposal eligibility")
+            if p[13]:
+                pair = (p[5], p[7])
+                if pair in eligible_pairs:
+                    raise ValueError("Ambiguous native proposal identity")
+                eligible_pairs.add(pair)
             proposals.add(p[1])
             status.proposals.append(CongressProposal(
                 proposal_key=p[1], category=p[2], type_name=p[3], proposal_type=p[4], sender_id=p[5],
@@ -326,6 +350,22 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
                 can_downvote=p[15] is True, voting_restriction=p[16], restriction_reason=p[17], max_votes=int(p[18]),
                 favor_costs=[int(v) for v in p[19]], category_name=p[20], proposal_blocker_type=p[21],
             ))
+        else:
+            raise ValueError("Unknown World Congress row")
+    # Header order cannot turn an incomplete proposal set into a voting recommendation.
+    if not status.is_in_session:
+        if proposal_headers or proposals or malformed:
+            raise ValueError("Proposal outside World Congress session")
+    elif malformed:
+        status.proposal_status, status.proposal_error = "UNKNOWN", "Malformed proposal row"
+        status.proposals.clear()
+    else:
+        state = proposal_headers.get("WC_PROPOSAL_STATUS")
+        error = proposal_headers.get("WC_PROPOSAL_ERROR")
+        if error is None or (state == "UNKNOWN" and proposals) or (
+                state != "UNKNOWN" and (error or state != ("CHOICES" if eligible_pairs else "EMPTY"))):
+            raise ValueError("Inconsistent World Congress proposal summary")
+        status.proposal_status, status.proposal_error = state, error
     if vote_tokens:
         status.vote_review = parse_ballot_review(lines, vote_tokens)
         status.review_facts = parse_review_facts(lines, vote_tokens) + parse_numeric_review(lines, vote_tokens, resolutions=resolutions)
