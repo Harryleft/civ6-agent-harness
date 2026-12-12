@@ -39,8 +39,12 @@ local function localTurnReadiness(me,inspectUnit)
    routes={}; routeKnown=pcall(function()
     for _,city in p:GetCities():Members() do
      local out=city:GetTrade():GetOutgoingRoutes()
-     if out~=nil and type(out)~="table" then error("route records unknown") end
-     for _,rt in pairs(out or {}) do if type(rt.TraderUnitID)~="number" then error("route unit unknown") end; routes[rt.TraderUnitID]=true end
+     assert(type(out)=="table","route records unknown")
+     for _,rt in pairs(out) do
+      local id=rt.TraderUnitID
+      assert(type(id)=="number" and id>=0 and id%1==0,"route unit unknown")
+      routes[id]=true
+     end
     end
    end)
   end
