@@ -1,4 +1,5 @@
 import asyncio
+import pytest
 from lupa.lua51 import LuaRuntime
 
 from civ_api import GameState, narrate
@@ -83,7 +84,6 @@ table.insert(routes,2,routes[1])
 
 
 def test_route_enumeration_failure_does_not_return_a_false_idle_roster():
-    import pytest
     conn = RouteConn()
     conn.lua.execute("""
 local origin=Players[0]:GetCities():FindID(10)
@@ -154,3 +154,18 @@ routes[3],routes[1]=routes[1],nil
     status = asyncio.run(GameState(conn).get_trade_routes())
     assert {t.unit_id: t.on_route for t in status.traders} == {101: True, 102: False}
     assert (status.active_count, status.ghost_count) == (1, 1)
+
+
+@pytest.mark.parametrize("change", [
+    "route.OriginCityPlayer=1",
+    "route.OriginCityID=11",
+    "local other={};for k,v in pairs(route)do other[k]=v end;other.DestinationCityID=21;table.insert(routes,other)",
+])
+def test_live_trader_must_have_one_consistent_route_in_its_origin_city(change):
+    conn = RouteConn()
+    conn.lua.execute("""
+local routes=Players[0]:GetCities():FindID(10):GetTrade():GetOutgoingRoutes()
+local route=routes[1]
+""" + change)
+    with pytest.raises(ValueError, match="route roster"):
+        asyncio.run(GameState(conn).get_trade_routes())

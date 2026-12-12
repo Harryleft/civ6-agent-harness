@@ -72,25 +72,32 @@ local traderUIDs = {}
 for _, unit in Players[me]:GetUnits():Members() do
     if traderPosition(unit) then traderUIDs[unit:GetID()] = unit end
 end
-local seenRoutes = {}
+local routedTraders,seenGhosts = {},{}
 local activeCount = 0
 local ghostCount = 0
-local function recordRoute(r)
+local function recordRoute(city,r)
     local tid = r.TraderUnitID
-    local key = tid .. "_" .. r.DestinationCityPlayer .. "_" .. r.DestinationCityID
-    if seenRoutes[key] then return end
-    seenRoutes[key] = true
     local trader = traderUIDs[tid]
     if not trader then
+        local key = tid .. "_" .. r.DestinationCityPlayer .. "_" .. r.DestinationCityID
+        if seenGhosts[key] then return end
+        seenGhosts[key] = true
         ghostCount = ghostCount + 1
     else
+        assert(r.OriginCityPlayer==me and r.OriginCityID==city:GetID())
+        local previous = routedTraders[tid]
+        if previous then
+            assert(previous.OriginCityID==r.OriginCityID and previous.DestinationCityPlayer==r.DestinationCityPlayer
+                   and previous.DestinationCityID==r.DestinationCityID)
+            return
+        end
+        routedTraders[tid] = r
         activeCount = activeCount + 1
-        local origCity = Players[r.OriginCityPlayer]:GetCities():FindID(r.OriginCityID)
-        local origName = origCity and Locale.Lookup(origCity:GetName()) or "?"
+        local origName = Locale.Lookup(city:GetName())
         local destCity = Players[r.DestinationCityPlayer]:GetCities():FindID(r.DestinationCityID)
         local destName = destCity and Locale.Lookup(destCity:GetName()) or "?"
         local isDom, ownerName, isCS, hasQ, hasTP = routeFacts(r.DestinationCityPlayer, destCity)
-        local majRel, relOut = routeReligion(origCity)
+        local majRel, relOut = routeReligion(city)
         local pOut = routePressure("Destination", r.OriginCityPlayer, r.OriginCityID, r.DestinationCityPlayer, r.DestinationCityID, majRel)
         local destRel, relIn = routeReligion(destCity)
         local pIn = routePressure("Origin", r.OriginCityPlayer, r.OriginCityID, r.DestinationCityPlayer, r.DestinationCityID, destRel)
@@ -104,14 +111,9 @@ for _, city in Players[me]:GetCities():Members() do
     local ok=pcall(function()
         local routes = city:GetTrade():GetOutgoingRoutes()
         assert(type(routes)=="table")
-        for _, route in pairs(routes) do recordRoute(route) end
+        for _, route in pairs(routes) do recordRoute(city,route) end
     end)
     if not ok then rosterKnown=false end
-end
-local routedTraders = {}
-for k, _ in pairs(seenRoutes) do
-    local tid = tonumber(k:match("^(%d+)_"))
-    if tid then routedTraders[tid] = true end
 end
 for _, unit in Players[me]:GetUnits():Members() do
     local trader, x = traderPosition(unit)
