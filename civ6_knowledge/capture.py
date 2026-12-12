@@ -312,9 +312,10 @@ def main() -> int:
             raise ValueError('output cannot replace Steam manifest')
         data = capture(args.game_root, args.user_root, args.steam_manifest)
         output.parent.mkdir(parents=True, exist_ok=True)
-        temp = output.with_suffix('.tmp')
-        temp.write_text(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + '\n', encoding='utf-8')
-        temp.replace(output)
+        with tempfile.TemporaryDirectory(dir=output.parent) as stage:
+            temp = Path(stage) / output.name
+            temp.write_text(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+            temp.replace(output)
         print(json.dumps({'status': 'captured', 'tables': len(data['tables']), 'game_version': data['profile']['game_version']}, ensure_ascii=False))
         return 0
     except (OSError, ValueError, sqlite3.Error, plistlib.InvalidFileException, ET.ParseError) as exc:

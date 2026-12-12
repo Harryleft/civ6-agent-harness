@@ -75,3 +75,15 @@ def test_capture_missing_database_never_creates_or_replaces_game_files(tmp_path)
     assert result.returncode == 2
     assert not database.exists()
     assert not output.exists()
+
+
+def test_capture_keeps_existing_sibling_file_and_publishes_complete_output(tmp_path):
+    game, user, manifest = setup_inputs(tmp_path)
+    directory = tmp_path / 'knowledge/sources'
+    directory.mkdir(parents=True)
+    sibling = directory / 'snapshot.tmp'
+    sibling.write_bytes(b'independent capture in progress')
+    result, output = capture(tmp_path, game, user, manifest)
+    assert result.returncode == 0
+    assert sibling.read_bytes() == b'independent capture in progress'
+    assert json.loads(output.read_text(encoding='utf-8'))['tables']['Technologies']

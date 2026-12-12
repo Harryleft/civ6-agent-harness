@@ -79,3 +79,12 @@ def test_advanced_start_registration_requires_matching_native_turn(tmp_path, mon
     source = checkpoints.verified_checkpoint("industrial")
     assert source.identity == ("france", 7, 241)
     assert checkpoints.current_run() is None
+
+
+def test_starting_run_preserves_existing_sibling_work_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(checkpoints, "CHECKPOINT_DIR", tmp_path)
+    sibling = tmp_path / "current-run.tmp"
+    sibling.write_bytes(b"independent native checkpoint metadata")
+    assert checkpoints.begin_baseline_run() is None
+    assert sibling.read_bytes() == b"independent native checkpoint metadata"
+    assert checkpoints.current_run() is not None

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import hashlib, json, os, re, sqlite3, stat, unicodedata, uuid
+import hashlib, json, os, re, sqlite3, stat, tempfile, unicodedata, uuid
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
@@ -88,9 +88,10 @@ def register_original(name: str, expected_sha256: str, civilization: str, seed: 
             "run_started": False}
 
 def _atomic_write(target: Path, data: bytes | str) -> None:
-    tmp = target.with_suffix(".tmp")
-    tmp.write_bytes(data) if isinstance(data, bytes) else tmp.write_text(data, encoding="utf-8")
-    tmp.replace(target)
+    with tempfile.TemporaryDirectory(dir=target.parent) as stage:
+        tmp = Path(stage) / target.name
+        tmp.write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
+        tmp.replace(target)
 
 def _read_json(path: Path) -> dict | None:
     try: return data if isinstance(data := json.loads(path.read_text(encoding="utf-8")), dict) else None
