@@ -1,4 +1,6 @@
-from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row
+import re
+
+from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row, purchase_balance_matches
 from civ_mcp.lua.purchase_facts import LUA_PURCHASE_FACTS
 
 
@@ -91,13 +93,20 @@ if type(r)=="table" and r.token=={j(token)} and not sameScope(r) then
  ok=false;reason="SCOPE_CHANGED"
 end
 if ok then
- print("ITEM_PURCHASE_CONFIRMED|"..r.token.."|"..r.city.."|"..r.name.."|"..r.currency.."|"..product.."|cost:"..r.cost.."|balance:"..r.balance.."->"..balance)
+ print("ITEM_PURCHASE_CONFIRMED|"..r.token.."|"..r.city.."|"..r.name.."|"..r.currency.."|"..product..string.format("|cost:%.17g|balance:%.17g->%.17g",r.cost,r.balance,balance))
 else print("ITEM_PURCHASE_OBSERVED|{token}|"..reason) end
 ''', _CONTEXT)
 
 
-def parse_item_purchase_confirmation(lines: list[str], token: str, city_id: int, item_name: str, yield_type: str) -> str | None:
-    row = one_row(lines, "ITEM_PURCHASE_CONFIRMED|", 8)
-    if row and row[1:5]==[token,str(city_id),item_name,yield_type] and row[5].startswith(("unit:","building:")):
-        return f"PURCHASED|{item_name}|city:{city_id}|{yield_type}|{row[5]}|{row[6]}|{row[7]}"
-    return None
+def parse_item_purchase_confirmation(lines: list[str], token: str, city_id: int, item_type: str, item_name: str, yield_type: str) -> str | None:
+    row = one_row(lines, ("ITEM_PURCHASE_CONFIRMED|", "ITEM_PURCHASE_OBSERVED|"), 8)
+    if not row or row[:5] != ["ITEM_PURCHASE_CONFIRMED", token, str(city_id), item_name, yield_type]:
+        return None
+    product_pattern = {"UNIT": r"unit:([0-9]+(?:,[0-9]+)*)", "BUILDING": r"building:([0-9]+)"}.get(item_type)
+    product = re.fullmatch(product_pattern, row[5]) if product_pattern else None
+    if not product or not purchase_balance_matches(row[6], row[7], "balance"):
+        return None
+    ids = product[1].split(",")
+    if len(set(ids)) != len(ids) or any(i != "0" and i.startswith("0") for i in ids):
+        return None
+    return f"PURCHASED|{item_name}|city:{city_id}|{yield_type}|{row[5]}|{row[6]}|{row[7]}"

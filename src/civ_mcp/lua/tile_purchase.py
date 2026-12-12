@@ -1,6 +1,4 @@
-import re
-
-from civ_mcp.lua._witness import SENTINEL, W_CORE, W_NUM_RE, emit, finite_num, j, one_row
+from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row, purchase_balance_matches
 from civ_mcp.lua.tile_facts import LUA_TILE_PURCHASE_FACTS
 
 
@@ -88,12 +86,6 @@ def parse_tile_purchase_confirmation(lines: list[str], token: str, city_id: int,
         return None
     if row[:5] != ["TILE_PURCHASE_CONFIRMED", token, str(city_id), str(x), str(y)]:
         return None
-    cost = re.fullmatch(rf"cost:({W_NUM_RE})", row[5])
-    balance = re.fullmatch(rf"gold:({W_NUM_RE})->({W_NUM_RE})", row[6])
-    if cost is None or balance is None:
-        return None
-    price = finite_num(cost[1], minimum=0)
-    before, after = (finite_num(value) for value in balance.groups())
-    if price is None or before is None or after is None or before - price != after:
+    if not purchase_balance_matches(row[5], row[6], "gold"):
         return None
     return f"TILE_PURCHASED|({x},{y})|city:{city_id}|{row[5]}|{row[6]}"

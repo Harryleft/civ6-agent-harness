@@ -924,7 +924,7 @@ class GameState:
             recovery=lambda t: NativePurchaseWitness("purchase_item", (city_id, item_type, item_name, yield_type), t),
             build_query=lambda t: lq.build_item_purchase_query(city_id, item_type, item_name, yield_type, t),
             build_submit=lambda t: lq.build_purchase_item(city_id, item_type, item_name, yield_type, t),
-            confirm=lambda r, t: lq.parse_item_purchase_confirmation(r, t, city_id, item_name, yield_type),
+            confirm=lambda r, t: lq.parse_item_purchase_confirmation(r, t, city_id, item_type, item_name, yield_type),
             guidance="Repeat purchase_item with the original city, product and currency to confirm only. ",
         )
 

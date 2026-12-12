@@ -43,5 +43,6 @@ def test_legacy_witness_can_only_observe_matching_effect():
     assert confirm([row, row]) is None
     assert confirm([row, f"TILE_PURCHASE_OBSERVED|{token}|CORE_BUSY_OR_UNKNOWN"]) is None
     assert confirm([row.replace("85.25", "85.5")]) is None
+    assert confirm([row.replace("120.5->85.25", "5->-30.25")]) is None
     assert confirm([row.replace("65537", "1")]) is None
     assert confirm([row.replace("120.5->85.25", "1e999->1e999")]) is None

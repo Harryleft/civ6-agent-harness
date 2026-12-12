@@ -44,7 +44,7 @@ class NativePurchaseWitness:
             return lua.parse_tile_purchase_confirmation(rows, self.token, city, x, y)
         city, kind, name, currency = self.args
         rows = await conn.execute_write(scope.guard(lua.build_item_purchase_query(city, kind, name, currency, self.token)))
-        return lua.parse_item_purchase_confirmation(rows, self.token, city, name, currency)
+        return lua.parse_item_purchase_confirmation(rows, self.token, city, kind, name, currency)
 
 
 async def confirm_original_purchase(conn, record: dict, intent: dict) -> ResultText | None:

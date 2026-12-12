@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 
 from civ_mcp.results import ResultText
 from civ_mcp.lua._helpers import SENTINEL, _LUA_ACTION_SCOPE
@@ -106,6 +107,16 @@ def finite_num(text: str, *, minimum: float | None = None, maximum: float | None
 
 def fmt_num(value: float) -> str:
     return str(int(value)) if value == int(value) else str(value)
+
+
+def purchase_balance_matches(cost_field: str, balance_field: str, currency_label: str) -> bool:
+    cost = re.fullmatch(rf"cost:({W_NUM_RE})", cost_field)
+    balances = re.fullmatch(rf"{currency_label}:({W_NUM_RE})->({W_NUM_RE})", balance_field)
+    if cost is None or balances is None:
+        return False
+    price = finite_num(cost[1], minimum=0)
+    before, after = (finite_num(value, minimum=0) for value in balances.groups())
+    return price is not None and before is not None and after is not None and before - price == after
 
 
 def confirmed_effect(message: str, *, noop: bool) -> str:

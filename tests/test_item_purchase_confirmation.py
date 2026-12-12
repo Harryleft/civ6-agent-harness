@@ -127,3 +127,29 @@ def test_original_scope_receipt_and_product_identity_are_required(change):
     conn.lua.execute('applyPurchase(submissions[1]);'+change)
     assert 'OUTCOME_UNKNOWN' in asyncio.run(state.purchase_item(65537,'UNIT','UNIT_WARRIOR'))
     assert conn.lua.eval('#submissions')==1
+
+
+@pytest.mark.parametrize('change', [
+    lambda row: row.replace('building:21', 'unit:21'),
+    lambda row: row.replace('building:21', 'building:'),
+    lambda row: row.replace('cost:100.25', 'cost:1'),
+    lambda row: row.replace('500.5->400.25', '5->-95.25'),
+    lambda row: row.replace('500.5->400.25', '500.5->nan'),
+    lambda row: row + '\nITEM_PURCHASE_OBSERVED|other|PRODUCT_UNCONFIRMED',
+])
+def test_damaged_purchase_receipt_keeps_original_until_exact_effect_arrives(change):
+    class ReceiptConn(PurchaseConn):
+        damaged = True
+        async def execute_write(self, code):
+            rows = await super().execute_write(code)
+            return [part for row in rows for part in (
+                change(row).splitlines() if self.damaged and row.startswith('ITEM_PURCHASE_CONFIRMED|') else [row])]
+
+    conn = ReceiptConn()
+    state = GameState(conn)
+    args = (65537, 'BUILDING', 'BUILDING_MONUMENT', 'YIELD_FAITH')
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.purchase_item(*args))
+    assert state.pending_action_summary is not None
+    conn.damaged = False
+    assert 'building:21' in asyncio.run(state.purchase_item(*args))
+    assert conn.lua.eval('#submissions') == 1
