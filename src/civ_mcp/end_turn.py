@@ -168,10 +168,14 @@ async def read_turn_status(gs: TurnContext, *, world_observer: Callable[[list[Wo
 async def read_turn_state(gs: TurnContext) -> tuple[int | None, bool | None]:
     s = await read_turn_status(gs); return s.observed_turn, s.ready
 
-def _game_over_result(gameover: lq.GameOverStatus) -> str:
+def _scoped_outcome_query() -> str:
+    return (LUA_TURN_WORLD + "\nlocal worldBefore = turnWorld()\nlocal function outcome()\n"
+            + lq.build_gameover_check_gamecore() + "\nend\noutcome()\nprintTurnWorld(worldBefore)")
+
+def _game_over_result(gameover: lq.GameOverStatus, **turn_facts) -> ResultText:
     victory = gameover.victory_type.replace("VICTORY_", "").replace("_", " ").title()
     msg = f"GAME OVER — DEFEAT. {gameover.winner_leader} of {gameover.winner_name} won a {victory} victory." if gameover.is_defeat else f"GAME OVER — VICTORY! You won a {victory} victory!"
-    return ResultText(msg, kind="action", status="confirmed", data={"terminal": True, "is_defeat": gameover.is_defeat, "victory_type": gameover.victory_type})
+    return ResultText(msg, kind="action", status="confirmed", data={"terminal": True, "is_defeat": gameover.is_defeat, "victory_type": gameover.victory_type, **turn_facts})
 
 async def _check_mid_turn_diplomacy(gs: TurnContext, lua: str, turn_before: int | None) -> tuple[str | None, bool]:
     observed = await gs.conn.execute_write(f"""
@@ -360,7 +364,17 @@ class TurnProgress:
                 previous.trained_after.clear()
         try: message = await gs.report_turn_advance(before, after, previous)
         except (OSError, TimeoutError, LuaError, ValueError): message = f"Turn {before} -> {after}\nPost-turn report unavailable; read game state to confirm changes."
-        return ResultText(message, kind="action", status="confirmed", data={"from_turn": before, "to_turn": after, "submitted": True, "next_command": "state decision"})
+        facts = {"from_turn": before, "to_turn": after, "submitted": True}
+        try:
+            rows = await gs.conn.execute_read(_scoped_outcome_query())
+            if _world_observation(rows) != (world, after):
+                raise ValueError("Outcome scope changed")
+            if (winner := lq.parse_gameover_response(rows)) is not None:
+                return _game_over_result(winner, **facts)
+        except (OSError, TimeoutError, LuaError, ValueError):
+            return ResultText(f"Turn {before} -> {after}\nGame outcome unknown. Read state overview before further actions.",
+                              kind="action", status="confirmed", data={**facts, "next_command": "state overview"})
+        return ResultText(message, kind="action", status="confirmed", data={**facts, "next_command": "state decision"})
 
     async def _submit(self, gs: TurnContext) -> tuple[int | None, ResultText | str | None]:
         refuse = lambda msg: (None, self._outcome(msg, status="not_submitted"))
@@ -426,7 +440,7 @@ class TurnProgress:
                 while timing.remaining > 0:
                     if timing.due("game_over", 10.0):
                         try:
-                            st = await gs.conn.execute_read(LUA_TURN_WORLD + "\nlocal worldBefore = turnWorld()\nlocal function outcome()\n" + lq.build_gameover_check_gamecore() + "\nend\noutcome()\nprintTurnWorld(worldBefore)")
+                            st = await gs.conn.execute_read(_scoped_outcome_query())
                             self._observe_rows(st)
                             if self._scope_invalid: return self._scope_error()
                             _world_observation(st)

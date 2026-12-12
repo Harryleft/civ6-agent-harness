@@ -266,6 +266,18 @@ def test_timeout_budget_is_three_minutes_and_pending_is_never_resent(clock):
     assert len(gs.conn.requests) == 1
 
 
+def test_winner_declared_after_readiness_replaces_normal_turn_advice(clock):
+    gs = FakeGameState()
+    replies = iter([_game_active(), _json_frame("GAME_OVER", [
+        ["GAME_OVER", "DEFEAT", "Egypt", "VICTORY_SCORE", "alive", "Ramses", 2]
+    ])])
+    gs.conn.game_over_status = lambda _: next(replies)
+    report = play(gs)
+    assert "GAME OVER — DEFEAT" in report and "Egypt" in report
+    assert report.outcome["data"]["to_turn"] == 51 and report.outcome["data"]["terminal"]
+    assert "Action Required" not in report and len(gs.conn.requests) == 1
+
+
 def test_game_over_returns_without_sending_request(clock):
     gs = FakeGameState()
     gs.game_over = SimpleNamespace(victory_type="VICTORY_CULTURE", is_defeat=False)
