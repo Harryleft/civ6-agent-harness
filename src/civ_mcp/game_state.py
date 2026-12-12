@@ -1328,7 +1328,7 @@ class GameState:
             cities={c.city_id: lq.CitySnapshot(
                 city_id=c.city_id, name=c.name, population=c.population, currently_building=c.currently_building, x=c.x, y=c.y,
                 owner_id=c.owner_id, game_identity=c.game_identity, buildings=["BUILDING_" + b for b in c.buildings] if c.game_identity is not None else None,
-                pillaged_buildings=c.pillaged_buildings if c.building_damage_known else None,
+                pillaged_buildings=c.pillaged_buildings if c.building_damage_known else None, project_conversion=c.project_conversion,
                 completed_districts=c.completed_districts, food_surplus=c.food_surplus, turns_to_grow=c.turns_to_grow, loyalty=c.loyalty, loyalty_per_turn=c.loyalty_per_turn,
             ) for c in cities_list},
             current_research=overview.current_research, current_civic=overview.current_civic, stockpiles=stockpiles,
@@ -1362,6 +1362,11 @@ class GameState:
                         and ca.pillaged_buildings is not None and item not in ca.pillaged_buildings):
                     add(2, "city", f"{ca.name} repaired {item}. Now: {now}.")
                     continue
+                if same and cb.project_conversion and cb.buildings is not None and ca.buildings is not None:
+                    source, target = cb.project_conversion
+                    if source in cb.buildings and source not in ca.buildings and target not in cb.buildings and target in ca.buildings:
+                        add(2, "city", f"{ca.name} converted {source} to {target} ({item}). Now: {now}.")
+                        continue
                 completed = bool(same and (
                     (item.startswith("DISTRICT_") and cb.completed_districts is not None and ca.completed_districts is not None
                      and any(d.split("@", 1)[0] == item for d in set(ca.completed_districts) - set(cb.completed_districts)))

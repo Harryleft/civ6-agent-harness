@@ -112,6 +112,19 @@ for _,c in Players[me]:GetCities():Members() do
  if #archaeology>0 then emit("CITYSITES",c:GetID(),A(archaeology)) end
  if #unimproved>0 or #pillImprov>0 then emit("CITYTILES",c:GetID(),A(unimproved),A(pillImprov)) end
  if #allBuildings>0 then emit("CITYBLDG",c:GetID(),A(allBuildings),buildingDamageKnown) end
+ if producing:sub(1,8)=="PROJECT_" then pcall(function()
+  local project=GameInfo.Projects_XP2 and GameInfo.Projects_XP2[producing]
+  if not project or not project.CreateBuilding then return end
+  local source=nil
+  for row in GameInfo.Project_BuildingCosts() do if row.ProjectType==producing then
+   local building=GameInfo.Buildings[row.ConsumedBuildingType]
+   if building and pBuildings:HasBuilding(building.Index) then
+    if source then return end
+    source=row.ConsumedBuildingType
+   end
+  end end
+  if source then emit("CITYCONVERSION",c:GetID(),producing,source,project.CreateBuilding) end
+ end) end
  pcall(function()
   local completed={}
   for _,d in c:GetDistricts():Members() do local info=GameInfo.Districts[d:GetType()]; if info and d:IsComplete() then completed[#completed+1]=info.DistrictType.."@"..d:GetX()..","..d:GetY() end end
@@ -512,6 +525,11 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
                     city.buildings = _string_list(parts[2])
                     city.building_damage_known = len(parts) == 4 and parts[3] is True
             except ValueError: pass
+        elif tag == "CITYCONVERSION":
+            city = city_by_id.get(_city_id(parts))
+            if (city and len(parts) == 5 and city.currently_building == parts[2]
+                    and all(isinstance(v, str) and v.startswith("BUILDING_") for v in parts[3:])):
+                city.project_conversion = (parts[3], parts[4])
         elif tag == "CITYFACTS":
             try:
                 cid, owner, seed = (_json_int(parts[i]) for i in (1, 2, 4))

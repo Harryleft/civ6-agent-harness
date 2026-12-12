@@ -386,6 +386,22 @@ class TestDiffSnapshots:
             assert ("repaired BUILDING_SHIPYARD" in event.message) is expected
             assert ("completion unconfirmed" in event.message) is not expected
 
+    def test_project_conversion_requires_both_building_changes_in_same_city(self):
+        coal, oil = "BUILDING_COAL_POWER_PLANT", "BUILDING_FOSSIL_FUEL_POWER_PLANT"
+        facts = dict(x=29, y=13, owner_id=0, game_identity=("germany", 91))
+        project = "PROJECT_CONVERT_REACTOR_TO_OIL"
+        for before_buildings, after_buildings, owner, expected in [
+            ([coal], [oil], 0, True), ([coal], [oil, coal], 0, False),
+            ([coal, oil], [oil], 0, False), ([], [oil], 0, False),
+            ([coal], None, 0, False), ([coal], [oil], 1, False),
+        ]:
+            before = _snap(cities={5: _city(5, building=project, buildings=before_buildings,
+                                           project_conversion=(coal, oil), **facts)})
+            after = _snap(cities={5: _city(5, buildings=after_buildings, **(facts | {"owner_id": owner}))})
+            event, = self.diff(before, after)
+            assert (f"converted {coal} to {oil}" in event.message) is expected
+            assert ("completion unconfirmed" in event.message) is not expected
+
     def test_unit_completion_requires_new_matching_unit_in_this_city(self):
         facts = dict(x=10, y=20, owner_id=0, game_identity=("rome", 42))
         old = _unit(1, x=10, y=20)
