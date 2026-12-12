@@ -122,3 +122,31 @@ PYTHONPATH="$snap/src" .venv/bin/python "$snap/tests/test_domain_batch.py" 65536
 ```
 
 最终运行时版本的一轮等行数反例检查覆盖外交 69、间谍 10、使者 12、议会 8、三城生产 1466，共 1565 个，耗时 291.06 毫秒。它测量已有样本的本地反例筛查，未计入实机采集时间。这些输入不单独增加问题数。
+
+## 埃及四城、三位交易对象和世界议会
+
+一次取外交关系、间谍、使者、议会、四城生产、三方交易，共 11 组。保留原生世界标识与回合号，逐组比较原始行和解析对象。跨组核对玩家、同盟、支持度、金币、净收入和城市购买余额。交易城市按所属玩家和城市编号识别。每次回放固定一个真实时点，混入其他回合的经济、议会或生产记录时应检出相互矛盾的读数。仅凭余额相同无法证明所有字段都新鲜。
+
+|埃及 T213 同局采集方式|11 次分查累计|11 次联查的单次中位数|分查耗时除以联查耗时|
+|---|---:|---:|---:|
+|DJ31–115 命令行文本|795.55 ms|909.79 ms|0.87 倍|
+|DJ118–181 JSON 入口|754.40 ms|512.91 ms|1.47 倍|
+
+DJ27、75、151 原始文本相同。两组分查各测一轮，联查各重复 11 次，耗时从命令进入调试会话起到结果记录为止。两种入口发送同一份只读 Lua。原生未决操作期间保留现有门禁，DL548 在待确认回合下被拒，议会记录用专用查询核对。
+
+DJ151 的 101 次本地解包、解析和全量比较中位数一次约 2.3 ms，相比重新分查约 330 倍。该指标不含实机采集，不能用于推算新局速度或发现独立问题的速度。一次删行和复制筛查约 88 ms，共 2136 个变体。DJ151、DL156、499、521、588、613 六个时点分别检出 2136、2136、2134、2114、2120、2120 个变体，共 12760 个，重复症状不另计缺陷。仓库保留前两个时点全帧，后四个时点记录核验摘要与间谍生产相关行。完整原始帧保留在本机调试目录。
+
+在仓库根目录用以下命令复核。本机原始日志供前两项以及跨时点脚本使用，pytest 只需仓库样本。
+
+```sh
+.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 262147 --partners 1 2 3 --first 31 --verify .scratch/civ6/AdvancedSeven-20261212-DJ/debug.jsonl
+.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 262147 --partners 1 2 3 --first 118 --json-call --verify .scratch/civ6/AdvancedSeven-20261212-DJ/debug.jsonl
+.venv/bin/python tests/test_domain_transitions.py
+.venv/bin/pytest -q tests/test_domain_batch.py tests/test_domain_transitions.py tests/test_deal_inventory.py tests/test_trade_progress.py
+```
+
+将现行 tests/test_deal_inventory.py 和 tests/test_trade_progress.py 放进 493abab7 导出的隔离源码副本，使用下列筛选条件比较。旧版 66 项失败、2 项通过，修复版 68 项通过。隔离测试用真实状态机和 Lua 解释器，原生回调由测试注入。实机经历另见 README 中的回执编号。
+
+```sh
+.venv/bin/pytest -q tests/test_deal_inventory.py tests/test_trade_progress.py -k 'test_deal_inventory or repeat_evaluation or inspect_refusal or compares_original or resource or silently_replace'
+```
