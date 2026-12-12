@@ -440,7 +440,7 @@ elseif isAir then
  local rng=attackRange; if not rng or rng<=0 then {_bail("ERR:ATTACK_CAPABILITY_UNKNOWN|Attack range unavailable")} end
  if dist>rng then {_bail_lua('"ERR:OUT_OF_RANGE|Target at distance "..dist.." but air range is "..rng..". Rebase closer first."')} end
  if not UnitManager.CanStartOperation(unit,UnitOperationTypes.AIR_ATTACK,nil,params) then {_bail("ERR:AIR_ATTACK_BLOCKED|Native air target unavailable")} end
- {send("AIR_ATTACK")}; print("OK:AIR_ATTACK|target:"..enemyName.." at ({target_x},{target_y})|pre_hp:"..enemyHP.."/"..enemyMaxHP.."|bomber HP:"..myHP.."|range:"..rng.." dist:"..dist..beforeTag)
+ {send("AIR_ATTACK")}; print("OK:AIR_ATTACK|target:"..enemyName.." at ({target_x},{target_y})|pre_hp:"..enemyHP.."/"..enemyMaxHP.."|aircraft HP:"..myHP.."|range:"..rng.." dist:"..dist..beforeTag)
 else
  local myCS=unitInfo and unitInfo.Combat or 0; params[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK
  local code,reason=meleeAttackEligibility(unit,params); if code then {_bail_lua('"ERR:"..code.."|"..reason')} end
