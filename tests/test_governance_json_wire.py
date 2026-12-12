@@ -27,3 +27,13 @@ def test_typed_rows_keep_exact_optional_defaults():
     appointed_promotion = governors.appointed[0].available_promotions[0]
     assert (appointed_promotion.level, appointed_promotion.column) == (0, 0)
     assert appointed_promotion.can_earn is None
+
+
+def test_secret_society_cannot_be_stationed_in_a_city():
+    from civ_api import narrate
+
+    rows = [["APPOINTED", "GOVERNOR_VOIDSINGERS", "Voidsingers", "Society", -1, "Unassigned", False, 0, 0, True],
+            ["APPOINTED", "GOVERNOR_THE_EDUCATOR", "Pingala", "Educator", -1, "Unassigned", False, 0, 0, False]]
+    report = narrate.narrate_governors(lq.parse_governors_response(frame("GOVERNOR_JSON", rows)))
+    assert "GOVERNOR_VOIDSINGERS) — City assignment unavailable" in report
+    assert "GOVERNOR_THE_EDUCATOR) — Unassigned" in report

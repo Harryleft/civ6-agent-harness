@@ -639,6 +639,8 @@ def narrate_governors(gov: lq.GovernorStatus) -> str:
     def assignment(governor):
         if governor.neutralized_turns is not None and governor.neutralized_turns > 0:
             return f"Neutralized ({governor.neutralized_turns} turns remaining)"
+        if governor.cannot_assign is True:
+            return "City assignment unavailable under current rules"
         state = "Unassigned"
         if governor.assigned_city_id >= 0:
             progress = "established" if governor.is_established else f"{number(governor.turns_to_establish)} turns to establish"

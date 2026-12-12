@@ -108,7 +108,11 @@ for row in GameInfo.Governors() do
         end
         local neutralized=observed(function() return g:GetNeutralizedTurns() end)
         if type(neutralized)~="number" or neutralized<0 or neutralized%1~=0 then neutralized=nil end
-        emit("APPOINTED",row.GovernorType,Locale.Lookup(row.Name),Locale.Lookup(row.Title),cityID,cityName,established,turnsLeft,neutralized)
+        local cannotAssign=observed(function()
+            local rule=GameInfo.GovernorsCannotAssign[row.GovernorType]
+            return rule~=nil and (rule.CannotAssign==true or rule.CannotAssign==1)
+        end)
+        emit("APPOINTED",row.GovernorType,Locale.Lookup(row.Name),Locale.Lookup(row.Title),cityID,cityName,established,turnsLeft,neutralized,cannotAssign)
         emitPromos(row.GovernorType,row.Hash,g)
     end
 end
@@ -197,9 +201,10 @@ def parse_governors_response(lines: list[str]) -> GovernorStatus:
         t = p[0]
         if t == "GOV_COVERAGE" and len(p) == 3: omitted_p, omitted_a = map(int, p[1:])
         elif t == "STATUS" and len(p) == 4: pts_spent = int(p[2]); pts_avail = int(p[1]) - pts_spent; can_appoint = p[3] is True
-        elif t == "APPOINTED" and len(p) in (8, 9):
+        elif t == "APPOINTED" and len(p) in (8, 9, 10):
             appointed.append(AppointedGovernor(p[1], p[2], int(p[4]), p[5], p[6] is True, p[7],
-                                               neutralized_turns=p[8] if len(p) == 9 else None))
+                                               neutralized_turns=p[8] if len(p) >= 9 else None,
+                                               cannot_assign=_bool(p[9]) if len(p) == 10 else None))
         elif t == "GOV_PROMO" and len(p) in (7, 8): promos_by_gov.setdefault(p[1], []).append(GovernorPromotion(p[2], p[3], p[4], int(p[5]), int(p[6]), _bool(p[7]) if len(p) == 8 else None))
         elif t == "AVAILABLE" and len(p) == 6: available.append(GovernorInfo(p[1], p[2], p[3], p[4], can_appoint=_bool(p[5])))
     for gov in appointed: gov.available_promotions = promos_by_gov.get(gov.governor_type, [])
