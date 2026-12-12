@@ -61,17 +61,34 @@
 - CL260.txt 保留修复前的完整原生响应。针对同一数据分别改变父子顺序、玩家身份、间谍操作、议会费用和会期等条件，先用失败用例复现再修复。该旧样本没有城市尾行，离线测试显式补入已知计数，CM 的真实复验直接读取新版原生尾行。
 - domain-transitions.json 为五个时点的相关行，生产只提取邪教徒。用原始日志验证时先校验各回执哈希、解析完整清单再提取。覆盖同回合派遣和消费、跨回合间谍换号与新增、阿玛妮生效、议会倒计时、三城共同涨价和单城占位。固定时点仅用于重放，不能指导下一次实际下单。
 
+### T223 议会后的五领域联查
+
+CT60、CT137 核对大哥伦比亚 T223，379 分、1519.5625 金，CT62 和 CT139 无未决请求。会前到会后的动作逐次确认。联合采集只读，CT66–90 为七次分查，CT94–134 为 11 次联合读取。所有原始行和解析结果逐项相同。[CT94 快照](CT94.txt)保留议会复盘、在役和被俘间谍、三位外交对象、六座城邦及三城生产清单。
+
+|工作|实测耗时|适用范围|
+|---|---:|---|
+|七项分查合计|560.21 ms|外交 66.92，间谍 61.27，使者 87.17，议会 97.10，三城 78.56、92.93、76.26。毫秒数单独取整|
+|七项联合读取|445.88 ms|11 轮中位数，实时读取约 1.26 倍|
+|解包、逐行对照、解析并比较七组对象|1.354 ms|101 次本地中位数，约为分查速度的 414 倍，未计首次采集。重跑时计时有波动|
+|删行与重复行回归|61.01 ms|同一快照 1424 个变体全部拒绝。外交 118、间谍 10、使者 16、议会 10、三城 426、434、410|
+
+旧版 CT57 逐一删除或复制 JSON 内记录，外交漏检 59 次删除和 56 次复制，间谍和议会各漏检 3 次删除。新版核对原生行数。议会 10 个变体只覆盖 JSON 里的五行，个人票据另以 CT27 的请求令牌与 CT157 的真实复盘关联。单独替换目标、删去目标、使用其他令牌、移除提案，分别检验计分不符、未知、未知和不影响决议计分。每次换回合、投票或改变局面后都要重新采集。这里没有测得整局推进或独立问题发现速度提高 100 倍。
+
 ### 复跑入口
 
-仓库根目录执行。第一条可单独离线运行，后续比对需要对应机器的原始日志。
+仓库根目录执行。第一条可单独离线运行，后续比对需要对应机器的原始日志。CM 的命令文本按当时 Git 版本核对，解包到临时目录即可，不改动当前源码。
 
 ```sh
 .venv/bin/pytest -q tests/test_domain_batch.py tests/test_domain_transitions.py tests/test_production_batch.py tests/test_import_boundary.py
 .venv/bin/python tests/test_domain_transitions.py
 CM=.scratch/civ6/AdvancedSeven-20261212-CM/debug.jsonl
 CN=.scratch/civ6/AdvancedSeven-20261212-CN/debug.jsonl
-.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 --verify "$CM" --unpacked --first 23
-.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 --verify "$CM" --first 99
+CT=.scratch/civ6/AdvancedSeven-20261212-CT/debug.jsonl
+.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 --verify "$CT" --first 66
+snap=$(mktemp -d)
+git archive 5bbeefbc src tests | tar -x -C "$snap"
+PYTHONPATH="$snap/src" .venv/bin/python "$snap/tests/test_domain_batch.py" 65536 131073 196610 --verify "$CM" --unpacked --first 23
+PYTHONPATH="$snap/src" .venv/bin/python "$snap/tests/test_domain_batch.py" 65536 131073 196610 --verify "$CM" --first 99
 .venv/bin/python tests/test_production_batch.py "$CN" --batches 451 455 459 463 467 471 475 479 483 487 491
 ```
 
