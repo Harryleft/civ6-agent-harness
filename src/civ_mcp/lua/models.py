@@ -53,13 +53,13 @@ UnitInfo = _dto('UnitInfo', (
     'unit_id: int; unit_index: int; name: str; unit_type: str; x: int; y: int; moves_remaining: float; max_moves: float; health: int; '
     'max_health: int; combat_strength: int | None = 0; ranged_strength: int | None = 0; build_charges: int = 0; targets: list[str] = []; '
     "needs_promotion: bool | None = None; can_upgrade: bool = False; upgrade_target: str = ''; upgrade_cost: int = 0; "
-    "valid_improvements: list[str] = []; religion: str = ''; ready_to_move: bool | None = None; action_charges: int | None = None"
+    "valid_improvements: list[str] = []; religion: str = ''; ready_to_move: bool | None = None; action_charges: int | None = None; game_over: bool = False"
 ))
-CapturedSpy = _dto('CapturedSpy', 'owner: int; holder: int; name: str; name_index: int; rank: int; local_player_id: int')
+CapturedSpy = _dto('CapturedSpy', 'owner: int; holder: int; name: str; name_index: int; rank: int; local_player_id: int; game_over: bool = False')
 SpyInfo = _dto('SpyInfo', (
     'unit_id: int | None; unit_index: int | None; name: str; x: int; y: int; rank: int | None; xp: int | None; moves: int | None; '
     "city_name: str; city_owner: int; available_ops: list[str]; current_mission: str = 'none'; is_escaping: bool = False; "
-    "status: str = 'idle'; escape_routes: list[str] = []; return_turn: int | None = None; local_player_id: int | None = None; unknown_ops: list[str] = []; mission_targets: dict[str, list[list[int]]] = {}; mission_end_turn: int | None = None"
+    "status: str = 'idle'; escape_routes: list[str] = []; return_turn: int | None = None; local_player_id: int | None = None; unknown_ops: list[str] = []; mission_targets: dict[str, list[list[int]]] = {}; mission_end_turn: int | None = None; game_over: bool = False"
 ))
 CityInfo = _dto('CityInfo', (
     'city_id: int; name: str; x: int; y: int; population: int; food: float; production: float; gold: float; science: float; '
@@ -103,7 +103,7 @@ CivInfo = _dto('CivInfo', (
     'has_delegation: bool = False; has_embassy: bool = False; they_have_delegation: bool = False; they_have_embassy: bool = False; '
     'available_actions: list[str] | None = None; alliance_type: str | None = None; alliance_level: int = 0; '
     'defensive_pacts: list[int] = []; military_strength: int = 0; num_cities: int = 0; visible_cities: list[VisibleCity] = []; '
-    'agendas: list[AgendaInfo] = []; civilization_type: str | None = None; leader_type: str | None = None; defensive_pact_with_us: bool = False'
+    'agendas: list[AgendaInfo] = []; civilization_type: str | None = None; leader_type: str | None = None; defensive_pact_with_us: bool = False; game_over: bool = False'
 ))
 LockedCivic = _dto('LockedCivic', (
     "name: str; civic_type: str; missing_prereqs: list[str]; era: str = ''; boosted: bool = False; boost_desc: str = ''"
@@ -224,7 +224,7 @@ DealOptions = _dto('DealOptions', (
     'their_cities: list[TradeableCity] = []; has_open_borders: bool | None = None; alliance_eligible: bool = False; '
     'current_alliance: str | None = None; our_resource_offers_known: bool = False; their_resource_offers_known: bool = False; '
     'our_captive_offers: list[str] | None = None; their_captive_offers: list[str] | None = None; '
-    'our_city_offers_known: bool = False; their_city_offers_known: bool = False; is_at_war: bool = False'
+    'our_city_offers_known: bool = False; their_city_offers_known: bool = False; is_at_war: bool = False; game_over: bool = False'
 ))
 TestTradeItem = _dto('TestTradeItem', 'side: str; item_type: str; amount: int; duration: int; value_id: str; subtype_id: str')
 TestTradeResult = _dto('TestTradeResult', (
@@ -256,7 +256,7 @@ AppointedGovernor = _dto('AppointedGovernor', (
 ))
 GovernorStatus = _dto('GovernorStatus', (
     'points_available: int; points_spent: int; can_appoint: bool; appointed: list[AppointedGovernor] = []; '
-    'available_to_appoint: list[GovernorInfo] = []; omitted_promotions: int = 0; omitted_appointments: int = 0'
+    'available_to_appoint: list[GovernorInfo] = []; omitted_promotions: int = 0; omitted_appointments: int = 0; game_over: bool = False'
 ))
 PromotionOption = _dto('PromotionOption', (
     'promotion_type: str; name: str | None; description: str | None; index: int | None = None; ui_candidate: bool | None = None; '
@@ -356,7 +356,7 @@ WorldCongressStatus = _dto('WorldCongressStatus', (
     'is_in_session: bool; turns_until_next: int; favor: int; max_votes: int; favor_costs: list[int]; '
     "resolutions: list[CongressResolution]; proposals: list[CongressProposal]; native_stage: str = 'UNKNOWN'; "
     "local_request: str = 'UNKNOWN'; proposal_status: str = 'UNKNOWN'; proposal_error: str = ''; vote_cost_status: str = 'UNKNOWN'; "
-    "vote_allocation: str = ''; vote_review: list[CongressVoteEvidence] = []; review_facts: list[CongressReviewFact] = []"
+    "vote_allocation: str = ''; vote_review: list[CongressVoteEvidence] = []; review_facts: list[CongressReviewFact] = []; game_over: bool = False"
 ))
 GameOverStatus = _dto('GameOverStatus', (
     'is_game_over: bool; is_defeat: bool; winner_name: str; winner_leader: str; victory_type: str; player_alive: bool'

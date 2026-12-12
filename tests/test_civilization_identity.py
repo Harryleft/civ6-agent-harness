@@ -44,7 +44,7 @@ local diplo={
     HasDelegationAt=function() return false end,
     HasEmbassyAt=function() return false end,
 }
-Game={GetLocalPlayer=function() return 0 end,
+Game={GetWinningTeam=function() return -1 end, GetLocalPlayer=function() return 0 end,
       GetCurrentGameTurn=function() return 1 end,
       GetEras=function() return {
           GetCurrentEra=function() return 0 end,

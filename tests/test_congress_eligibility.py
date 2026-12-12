@@ -40,6 +40,7 @@ class CongressConn:
         self.lua.execute("""
 in_session = true
 Game = {
+    GetWinningTeam = function() return -1 end,
     GetLocalPlayer = function() return 0 end,
     GetCurrentGameTurn = function() return 67 end,
     GetCurrentTurnSegment = function() return segment end,
@@ -53,7 +54,7 @@ Game = {
 }
 PlayerConfigurations = {[0]={GetCivilizationTypeName=function() return "CIVILIZATION_SUMERIA" end}}
 GameConfiguration = {GetValue=function() return 719665280 end, IsPaused=function() return false end}
-Players = {[0]={GetFavor=function() return 10 end, GetDiplomacy=function() return {HasMet=function() return true end} end}}
+Players = {[0]={IsAlive=function() return true end, GetFavor=function() return 10 end, GetDiplomacy=function() return {HasMet=function() return true end} end}}
 Locale = {Lookup=function(value) return tostring(value) end}
 DB = {MakeHash=function(value) return value end}
 GameInfo = {

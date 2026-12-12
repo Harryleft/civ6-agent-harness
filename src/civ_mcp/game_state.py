@@ -30,6 +30,7 @@ from civ_mcp.lua import (
     relationships, religion_defense, religious_combat, remove_heresy, spread_followers,
     spy_assignments, tile_actions, unit_formations, unit_promotions, unit_tasks, unit_transforms, units,
 )
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
 from civ_mcp.lua.cities import observe_cities_response
 from civ_mcp.lua.combat_evidence import CombatEvidence
 from civ_mcp.lua.movement_evidence import MovementEvidence
@@ -354,6 +355,23 @@ class GameState:
                     return line
         return parser(lines) if parser is not None else lines
 
+    async def _gameplay_rows(self, query: str, *, err_mode="none") -> tuple[list[str], bool]:
+        # Capture eligibility in the report packet. A previous read (even on
+        # this turn) cannot establish that the match is still playable.
+        lines = await self._query(f"""do
+{LUA_GAME_TERMINAL}
+local known,finished=pcall(gameTerminal,Game.GetLocalPlayer())
+if not known then print("GAME_OUTCOME_UNKNOWN")
+elseif finished then print("GAMEPLAY_FINAL") end
+end
+{query}""", err_mode=err_mode)
+        if "GAME_OUTCOME_UNKNOWN" in lines:
+            raise LuaError("Game outcome unavailable for this report")
+        final = "GAMEPLAY_FINAL" in lines
+        if final:
+            lines = [line for line in lines if line != "GAMEPLAY_FINAL"]
+        return lines, final
+
     async def _maybe_confirm_before_read(self, on_confirmation: Callable[[str], None] | None) -> None:
         if self._actions.view is not None and self.pending_action_confirmation_entry is None:
             confirmation = await self.confirm_pending_action(wait=False)
@@ -402,7 +420,14 @@ class GameState:
 
     async def get_units(self, *, on_confirmation: Callable[[str], None] | None = None) -> list[lq.UnitInfo]:
         await self._maybe_confirm_before_read(on_confirmation)
-        return observe_units_response(await self.conn.execute_write(lq.build_units_query())).require_complete()
+        rows, final = await self._gameplay_rows(lq.build_units_query())
+        units = observe_units_response(rows).require_complete()
+        if final:
+            for unit in units:
+                unit.game_over = True
+                unit.ready_to_move = unit.can_upgrade = unit.needs_promotion = False
+                unit.targets, unit.valid_improvements = [], []
+        return units
 
     async def get_cities(self, *, on_confirmation: Callable[[str], None] | None = None) -> tuple[list[lq.CityInfo], list[str]]:
         return (await self.observe_cities(on_confirmation=on_confirmation, require_count=False)).value
@@ -412,12 +437,18 @@ class GameState:
         return observe_cities_response(await self.conn.execute_write(lq.build_cities_query()), require_count=require_count)
 
     async def get_spies(self) -> list[lq.SpyInfo | lq.CapturedSpy]:
-        lines = await self.conn.execute_write(lq.build_get_spies_query())
+        lines, final = await self._gameplay_rows(lq.build_get_spies_query())
         if "SPY_ESCAPE_QUERY_UNKNOWN" in lines: raise LuaError("Current spy escape identity or legal routes are unknown; no route was selected.")
         if "SPY_CAPTIVE_QUERY_UNKNOWN" in lines: raise LuaError("Captive spy roster is incomplete.")
         if "SPY_ONMAP_QUERY_UNKNOWN" in lines: raise LuaError("On-map spy roster is incomplete.")
         if "SPY_TRAVEL_QUERY_UNKNOWN" in lines: raise LuaError("Own off-map spy roster is unknown; travelling spies could not be listed.")
-        return lq.parse_spies_response(lines)
+        roster = lq.parse_spies_response(lines)
+        if final:
+            for spy in roster:
+                spy.game_over = True
+                if isinstance(spy, lq.SpyInfo):
+                    spy.available_ops, spy.unknown_ops, spy.escape_routes, spy.mission_targets = [], [], [], {}
+        return roster
 
     async def get_builder_tasks(self) -> lq.BuilderTaskReport: return await self._query(lq.build_builder_tasks_query(), lq.parse_builder_tasks)
     async def get_threat_scan(self) -> list[lq.ThreatInfo]: return await self._query(lq.build_threat_scan_query(), lq.parse_threat_scan_response)
@@ -433,15 +464,42 @@ class GameState:
     async def get_strategic_map(self) -> lq.StrategicMapData:
         return await map_queries.read_core_map(self.conn, lambda lookup: lq.build_strategic_map_query(
             resource_lookup=lookup), lq.parse_strategic_map_response)
-    async def get_diplomacy(self) -> list[lq.CivInfo]: return await self._query(lq.build_diplomacy_query(), lq.parse_diplomacy_response)
+    async def get_diplomacy(self) -> list[lq.CivInfo]:
+        rows, final = await self._gameplay_rows(lq.build_diplomacy_query())
+        civs = lq.parse_diplomacy_response(rows)
+        if final:
+            for civ in civs:
+                civ.game_over, civ.available_actions = True, []
+        return civs
+
     async def get_tech_civics(self) -> lq.TechCivicStatus: return await self._query(lq.build_tech_civics_query(), lq.parse_tech_civics_response)
     async def get_deal_options(self, other_player_id: int) -> lq.DealOptions:
         if _bad_ints(other_player_id, hi=62):
             raise ValueError("Invalid trade partner")
-        return await self._query(lq.build_deal_options_query(other_player_id),
-                                 lambda rows: lq.parse_deal_options_response(rows, expected_player=other_player_id), err_mode="raise")
-    async def get_policies(self, policy_type: str | None = None) -> lq.GovernmentStatus: return await self._query(lq.build_policies_query(policy_type), lq.parse_policies_response, err_mode="raise")
-    async def get_governors(self, include_ineligible: bool = False) -> lq.GovernorStatus: return await self._query(lq.build_governors_query(include_ineligible), lq.parse_governors_response)
+        rows, final = await self._gameplay_rows(lq.build_deal_options_query(other_player_id), err_mode="raise")
+        deal = lq.parse_deal_options_response(rows, expected_player=other_player_id)
+        if final:
+            deal.game_over, deal.alliance_eligible = True, False
+            deal.our_luxuries, deal.their_luxuries, deal.our_strategics, deal.their_strategics = [], [], [], []
+            deal.our_cities, deal.their_cities, deal.our_captive_offers, deal.their_captive_offers = [], [], [], []
+        return deal
+
+    async def get_policies(self, policy_type: str | None = None) -> lq.GovernmentStatus:
+        rows, final = await self._gameplay_rows(lq.build_policies_query(policy_type), err_mode="raise")
+        gov = lq.parse_policies_response(rows)
+        if final:
+            gov.can_change_now, gov.change_reason, gov.available_policies = False, "GAME_OVER", []
+        return gov
+
+    async def get_governors(self, include_ineligible: bool = False) -> lq.GovernorStatus:
+        rows, final = await self._gameplay_rows(lq.build_governors_query(include_ineligible))
+        gov = lq.parse_governors_response(rows)
+        if final:
+            gov.game_over, gov.can_appoint, gov.available_to_appoint = True, False, []
+            for governor in gov.appointed:
+                governor.available_promotions = []
+        return gov
+
     async def get_pantheon_status(self) -> lq.PantheonStatus: return await self._query(lq.build_pantheon_status_query(), lq.parse_pantheon_status_response)
     async def get_religion_founding_status(self) -> lq.ReligionFoundingStatus: return await self._query(lq.build_religion_beliefs_query(), lq.parse_religion_beliefs_response)
     async def get_religion_status(self) -> lq.ReligionStatus: return await self._query(lq.build_religion_status_query(), lq.parse_religion_status_response)
@@ -491,8 +549,15 @@ class GameState:
         if (_bad_ints(city_id) or (item_type is None) != (item_name is None)
                 or (item_type is not None and (item_type not in {"UNIT", "BUILDING"} or not isinstance(item_name, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]*", item_name)))):
             raise ValueError("Provide a full city ID; item_type UNIT/BUILDING and item_name must be paired.")
-        options = await self._query(lq.build_city_production_query(city_id, item_type, item_name),
-                                    lambda rows: lq.parse_city_production_response(rows, expected_city=city_id))
+        rows, final = await self._gameplay_rows(lq.build_city_production_query(city_id, item_type, item_name))
+        options = lq.parse_city_production_response(rows, expected_city=city_id)
+        if final:
+            for option in options:
+                option.can_produce = False
+                option.production_reasons.insert(0, "GAME_OVER")
+                for quote in option.purchases:
+                    quote.can_purchase = False
+                    quote.reasons.insert(0, "GAME_OVER")
         if item_name is not None and [(o.category, o.item_name) for o in options] != [(item_type, item_name)]:
             raise ValueError("Mismatched production item")
         return options
@@ -536,10 +601,14 @@ class GameState:
         return report
 
     async def get_world_congress(self) -> lq.WorldCongressStatus:
-        lines = await self._query(lq.build_world_congress_query())
+        lines, final = await self._gameplay_rows(lq.build_world_congress_query())
         if not any(line.startswith(("WC_STATUS|", "ERR:NO_WORLD_CONGRESS|")) for line in lines):
             raise LuaError("World Congress status is unknown")
-        return lq.parse_world_congress_response(lines, vote_tokens=set(self._congress_progress.vote_tokens))
+        status = lq.parse_world_congress_response(lines, vote_tokens=set(self._congress_progress.vote_tokens))
+        if final:
+            status.game_over, status.turns_until_next = True, -1
+            status.proposals, status.max_votes, status.favor_costs = [], 0, []
+        return status
 
     async def get_combat_preview(self, unit_id: int, target_x: int, target_y: int) -> str:
         result = {

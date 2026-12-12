@@ -121,6 +121,10 @@ def narrate_spies(roster: list[lq.SpyInfo | lq.CapturedSpy]) -> str:
     def spy_row(s: lq.SpyInfo) -> str:
         rank = "Rank unknown" if s.rank is None else _RANK_NAMES.get(s.rank, f"Rank {s.rank}")
         loc = f"{s.city_name}{_w(s.city_owner == s.local_player_id, ' [own]')} ({s.x},{s.y})" if s.city_name != "none" else f"({s.x},{s.y})"
+        if s.game_over:
+            return (f"  id:{s.unit_id} [{rank}] {s.name} — {loc} | {s.status} | mission: {s.current_mission}"
+                    + _w(s.mission_end_turn is not None, f" | scheduled T{s.mission_end_turn} (completion unverified)")
+                    + _w(s.return_turn is not None, f" | scheduled return T{s.return_turn}"))
         if s.unit_id is None:
             return f"  [{rank}] {s.name} — in transit to {loc} | return_turn:{s.return_turn} | unit ID unavailable until arrival"
         routes = ", ".join(s.escape_routes) or "UNKNOWN"
@@ -156,7 +160,7 @@ def narrate_spies(roster: list[lq.SpyInfo | lq.CapturedSpy]) -> str:
         prefix = "Held by us" if s.holder == s.local_player_id else f"Our spy held by player {s.holder}"
         return f"  {prefix}: {s.name} (owner {s.owner}, name index {s.name_index}, rank {s.rank})"
 
-    return render_lines(f"Spies ({len(spies)}):", section(None, spies, spy_row), actions,
+    return render_lines(fragment("GAME OVER", roster[0].game_over), f"Spies ({len(spies)}):", section(None, spies, spy_row), actions,
                         section("Captured spies:", captives, captive_row))
 
 
@@ -203,7 +207,7 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
             section(None, sorted(by_owner[oid], key=lambda t: t.distance), lambda t: f"    {t.unit_type} at ({t.x},{t.y}) — CS:{number(t.combat_strength)}{_w(t.ranged_strength != 0, f' RS:{number(t.ranged_strength)}')} HP:{t.hp}/{t.max_hp} ({t.distance} tiles away)"),
         ])]
 
-    return render_lines(f"{len(units)} units:", fragment("JSON rows: [id,idx,name,type,[x,y],CS/RS,moves,ready,details]; HP omitted=full; upgrade=CAN UPGRADE.", compact), section(None, units, unit_row), threat_blocks)
+    return render_lines(fragment("GAME OVER", units[0].game_over), f"{len(units)} units:", fragment("JSON rows: [id,idx,name,type,[x,y],CS/RS,moves,ready,details]; HP omitted=full; upgrade=CAN UPGRADE.", compact), section(None, units, unit_row), threat_blocks)
 
 
 def narrate_builder_tasks(report: lq.BuilderTaskReport) -> str:
@@ -519,7 +523,7 @@ def narrate_diplomacy(civs: list[lq.CivInfo]) -> str:
             fragment("    Can: " + ", ".join(a.replace("_", " ").title() for a in (c.available_actions or [])), bool(c.available_actions)),
         ]
 
-    return render_lines(f"{len(civs)} civilizations:", section(None, civs, civ_block))
+    return render_lines(fragment("GAME OVER", civs[0].game_over), f"{len(civs)} civilizations:", section(None, civs, civ_block))
 
 
 def narrate_diplomacy_sessions(context: lq.DiplomacyContext) -> str:
@@ -639,6 +643,8 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
         f"  Our gold: {number(opts.our_gold)} ({'+' if opts.our_gpt >= 0 else ''}{number(opts.our_gpt)}/turn) | Favor: {number(opts.our_favor)}",
         f"  Their gold: {number(opts.their_gold)} ({'+' if opts.their_gpt >= 0 else ''}{number(opts.their_gpt)}/turn) | Favor: {number(opts.their_favor)}",
     ]
+    if opts.game_over:
+        return render_lines("GAME OVER", economy, fragment(alliance, bool(opts.current_alliance)), f"Open borders: {borders}")
     if opts.is_at_war:
         return render_lines(economy)
     return render_lines(
@@ -685,23 +691,24 @@ def narrate_test_trade(result: lq.TestTradeResult, *, same_terms: bool, preview:
 
 
 def narrate_policies(gov: lq.GovernmentStatus) -> str:
+    final = gov.change_reason == "GAME_OVER"
     cost = match(
         (gov.policy_unlock_cost == 0, "Policy change cost: free"),
         (gov.policy_unlock_cost is None, "Policy change cost: unknown"),
         default=lambda: f"Policy change cost: {number(gov.policy_unlock_cost)} {gov.policy_unlock_currency or 'unknown currency'}; balance: {number(gov.policy_unlock_balance)}",
     )
     return render_lines(
-        f"Government: {gov.government_name} ({gov.government_type})", cost,
-        f"Changed plan allowed by general checks: {yes_no_unknown(gov.can_change_now)}; {gov.change_reason}. Complete slot plan still requires native validation.",
-        fragment(f"Candidate coverage: {gov.coverage}; excludes obsolete/no-add-slot cards by default. Inspect one with policy show --policy POLICY_ID.", bool(gov.coverage)),
+        f"Government: {gov.government_name} ({gov.government_type})", "GAME OVER" if final else cost,
+        None if final else f"Changed plan allowed by general checks: {yes_no_unknown(gov.can_change_now)}; {gov.change_reason}. Complete slot plan still requires native validation.",
+        fragment(f"Candidate coverage: {gov.coverage}; excludes obsolete/no-add-slot cards by default. Inspect one with policy show --policy POLICY_ID.", bool(gov.coverage) and not final),
         section(f"\n{len(gov.slots)} policy slots:", gov.slots, lambda s: f"  Slot {s.slot_index} ({s.slot_type.replace('SLOT_', '').title()}): {f'{s.current_policy_name} ({s.current_policy})' if s.current_policy else 'EMPTY'}", when=bool(gov.slots)),
         fragment("\nPolicy candidates (current change restrictions apply):", bool(gov.available_policies)),
         section(None, dict.fromkeys(p.slot_type for p in gov.available_policies or []), lambda st: section(
             f"  {st.replace('SLOT_', '').replace('_', ' ').title()}:", [p for p in (gov.available_policies or []) if p.slot_type == st],
             lambda p: f"    {p.name} ({p.policy_type}): {p.description} [can add now {yes_no_unknown(p.can_use_now)}; {p.reason}]",
         )),
-        fragment("\nUse set_policies with slot assignments, e.g. '0=POLICY_AGOGE,1=POLICY_URBAN_PLANNING'", bool(gov.slots)),
-        "Wildcard slots can accept any policy type.",
+        fragment("\nUse set_policies with slot assignments, e.g. '0=POLICY_AGOGE,1=POLICY_URBAN_PLANNING'", bool(gov.slots) and not final),
+        None if final else "Wildcard slots can accept any policy type.",
     )
 
 
@@ -723,7 +730,7 @@ def narrate_governors(gov: lq.GovernorStatus) -> str:
 
     return render_lines(
         f"Governor Points: {gov.points_available} available, {gov.points_spent} spent",
-        f"Native-ineligible choices omitted: {gov.omitted_promotions} promotions, {gov.omitted_appointments} appointments. Full current tree: governor list --include-ineligible.",
+        "GAME OVER" if gov.game_over else f"Native-ineligible choices omitted: {gov.omitted_promotions} promotions, {gov.omitted_appointments} appointments. Full current tree: governor list --include-ineligible.",
         fragment("** Can appoint a new governor! **", gov.can_appoint),
         fragment("Can promote an appointed governor.", gov.points_available > 0 and any(
             promotion.can_earn is True for governor in gov.appointed for promotion in governor.available_promotions
@@ -741,8 +748,8 @@ def narrate_governors(gov: lq.GovernorStatus) -> str:
             fragment(f"    Base: {g.base_ability} — {g.base_ability_desc}", bool(g.base_ability)),
             section(None, sorted(g.promotions or [], key=lambda p: (p.level, p.column)), lambda p: f"    L{p.level}: {p.name} ({p.promotion_type}) — {p.description}"),
         ], when=bool(gov.available_to_appoint)),
-        "\nUse appoint_governor/assign_governor/promote_governor(governor_type, promotion_type).",
-        "If an idle reminder still blocks the turn after review, governor review acknowledges it without assigning or spending titles.",
+        None if gov.game_over else "\nUse appoint_governor/assign_governor/promote_governor(governor_type, promotion_type).",
+        None if gov.game_over else "If an idle reminder still blocks the turn after review, governor review acknowledges it without assigning or spending titles.",
     )
 
 
@@ -980,6 +987,11 @@ def narrate_world_congress(status: lq.WorldCongressStatus) -> str:
         f"{_w(v.kind == 'resolution' and not any(f.kind == 'target' and f.stage == v.stage and f.key == v.key and f.status != 'UNKNOWN' for f in status.review_facts), '; individual resolution target unverified')}"
         for v in status.vote_review
     ] + [fact_row(f) for f in status.review_facts]
+    if status.game_over:
+        return render_lines("World Congress: GAME OVER", f"Favor: {status.favor}",
+                            f"Native stage: {status.native_stage} | local request: {status.local_request}",
+                            vote_review, section(None, status.resolutions, lambda r:
+                                f"  {r.name} — recorded outcome: {r.chosen_label or 'UNKNOWN'} {r.chosen_thing or ''}"))
     request_review = []
     if status.local_request in ("CONTINUE_REQUESTED", "FINISHED"):
         request_review = [
