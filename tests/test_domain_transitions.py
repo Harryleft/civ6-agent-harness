@@ -82,6 +82,9 @@ BENTZ_POINTS += [("EM", n) for n in (22, 124, 169, 219, 242, 280, 317, 332, 345,
 PLEDGE = SAMPLE.with_name("domain-mali-pledge.json")
 PLEDGE_POINTS = [("EM", n) for n in (560, 575, 644, 662, 725, 744, 755, 803)]
 PLEDGE_POINTS += [("EN", n) for n in (59, 74, 109, 198, 224)]
+SPAIN = SAMPLE.with_name("domain-mali-spain.json")
+SPAIN_POINTS = [("EN", n) for n in (334, 349, 372, 385, 463, 486, 496, 517, 532, 642)]
+SPAIN_POINTS += [("EO", n) for n in (60, 139, 158, 210, 282, 320, 366, 388, 415)]
 LATE_MALI_ITEMS = (*REPAIR_ITEMS, "BUILDING_SEWER", "BUILDING_SHRINE", "BUILDING_TEMPLE", "DISTRICT_HOLY_SITE")
 
 
@@ -730,6 +733,48 @@ def test_embassy_refusal_spy_escape_pledge_and_congress_policy():
         assert state["spies"][0].mission_end_turn == 223
 
 
+def test_three_partners_and_transfer_of_envoy_influence():
+    states = mali_states(SPAIN, SPAIN_POINTS, [1, 2, 3])
+    assert states["EN372"] == states["EN385"]  # Spain refused our embassy.
+    assert [next(c.diplomatic_state for c in states[k]["diplomacy"] if c.player_id == 2)
+            for k in ("EN334", "EN349", "EN372")] == ["FRIENDLY", "DECLARED_FRIEND", "ALLIED"]
+    assert states["EN372"]["trade_2"].current_alliance == "RESEARCH"
+    observed = []
+    for key in ("EN463", "EN486", "EN496", "EN517", "EN532"):
+        state = states[key]
+        geneva = next(c for c in state["envoys"].city_states if c.player_id == 9)
+        observed.append((state["envoys"].tokens_available, geneva.effective_envoys, geneva.suzerain_id,
+                         state["trade_3"].our_gpt - states["EN463"]["trade_3"].our_gpt))
+    assert observed == [(13, 10, 0, 0), (13, 10, 0, 18), (12, 11, 0, 19), (12, 9, -1, 17), (11, 10, 0, 18)]
+    assert not states["EN532"]["trade_3"].has_open_borders and states["EN642"]["trade_3"].has_open_borders
+    assert [states[k]["congress"].favor for k in ("EN532", "EN642", "EO60", "EO139")] == [19, 5, 10, 15]
+
+
+def test_simultaneous_spy_arrival_recruitment_and_district_repairs():
+    states = mali_states(SPAIN, SPAIN_POINTS, [1, 2, 3])
+    brussels = []
+    for key in ("EO158", "EO210", "EO282", "EO320"):
+        envoys = states[key]["envoys"]
+        brussels.append((envoys.tokens_available, next(c.effective_envoys for c in envoys.city_states if c.player_id == 4)))
+    assert brussels == [(13, 8), (12, 9), (12, 9), (12, 11)]
+    spy, = states["EO139"]["spies"]
+    travelling, = states["EO158"]["spies"]
+    arrived = {s.unit_id: s for s in states["EO320"]["spies"]}
+    assert spy.unit_id == 1835008 and travelling.unit_id is None and travelling.return_turn == 225
+    assert spy.name == travelling.name == arrived[1966080].name != arrived[2031628].name
+    assert {s.unit_id: (s.city_owner, s.current_mission, s.mission_end_turn) for s in states["EO366"]["spies"]} == {
+        1966080: (9, "FABRICATE_SCANDAL", 231), 2031628: (0, "COUNTERSPY", 233)}
+    for city in (65536, 196610):
+        assert states["EO366"]["queues"][city] == ("DISTRICT_SUGUBA", 1)
+        assert states["EO388"]["queues"][city] == ("nothing", 0)
+        options = {q.item_name: q for q in states["EO388"][f"production_{city}"]}
+        assert options["BUILDING_MARKET"].can_produce == (city == 65536)
+        if city == 196610:
+            assert options["DISTRICT_SUGUBA"].is_repair and options["DISTRICT_SUGUBA"].production_progress == 22
+        else:
+            assert "DISTRICT_SUGUBA" not in options
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
@@ -738,6 +783,7 @@ if __name__ == "__main__":
                          (INDONESIA, project(index, INDONESIA_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (SESSION, project(index, SESSION_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (BENTZ, project(index, BENTZ_POINTS, LATE_MALI_ITEMS, CITIES, [2], routes=True, governors=True, queues=True)),
+                         (SPAIN, project(index, SPAIN_POINTS, LATE_MALI_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (PLEDGE, project(index, PLEDGE_POINTS, LATE_MALI_ITEMS, CITIES, [1, 2], routes=True, governors=True, queues=True)),
                          (REPAIRS, project(index, REPAIR_POINTS, REPAIR_ITEMS, routes=True, governors=True, queues=True)),
                          (MAYA, project(index, MAYA_POINTS, REPAIR_ITEMS, CITIES, [2], routes=True, governors=True, queues=True)),
@@ -778,4 +824,6 @@ if __name__ == "__main__":
     test_reload_and_amanis_arrival_when_listening_post_ends()
     test_merchant_route_capacity_and_owls_envoys_survive_distinct_transitions()
     test_embassy_refusal_spy_escape_pledge_and_congress_policy()
+    test_three_partners_and_transfer_of_envoy_influence()
+    test_simultaneous_spy_arrival_recruitment_and_district_repairs()
     print(f"Verified {total} live observations against raw receipts")
