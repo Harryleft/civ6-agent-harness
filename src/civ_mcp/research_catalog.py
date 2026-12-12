@@ -15,7 +15,7 @@ ALIASES = {**{v: k for k, v in FILTERS.items()}, "文化": "culture", "信仰": 
 YIELDS = {"YIELD_" + k.upper(): k for k in FILTERS if k not in {"housing", "unit", "improvement", "wonder"}}
 _YIELD_TABLES = (("Building_YieldChanges", "BuildingType"), ("Building_YieldChangesBonusWithPower", "BuildingType"),
                  ("Building_CitizenYieldChanges", "BuildingType"), ("Improvement_YieldChanges", "ImprovementType"),
-                 ("District_CitizenYieldChanges", "DistrictType"))
+                 ("District_CitizenYieldChanges", "DistrictType"), ("Resource_YieldChanges", "ResourceType"))
 _MOD_TABLES = (("BuildingModifiers", "BuildingType"), ("PolicyModifiers", "PolicyType"),
                ("ImprovementModifiers", "ImprovementType"), ("TraitModifiers", "TraitType"))
 

@@ -160,3 +160,13 @@ def test_feudalism_and_replaceable_parts_report_conditional_farm_and_terrace_foo
         indices = [r['row'] for r in row['match_evidence']['food'] if r['table'] == 'Adjacency_YieldChanges']
         tables = json.loads((root / 'sources/snapshot.json').read_bytes())['tables']
         assert definition in {tables['Adjacency_YieldChanges'][i]['ID'] for i in indices}
+
+
+def test_reveal_technology_retains_resource_tile_yield_evidence(committed_knowledge_root):
+    from civ_api import research_catalog
+    for tech, resource, tag in [('TECH_BRONZE_WORKING', 'RESOURCE_IRON', 'science'),
+                                ('TECH_REFINING', 'RESOURCE_OIL', 'production')]:
+        result = research_catalog.query(committed_knowledge_root, 'technology', query=tech, filters=[tag])
+        evidence = [ref for item in result['results'] if item['id'] == tech
+                    for ref in item['match_evidence'][tag]]
+        assert any(ref['table'] == 'Resource_YieldChanges' and ref['via'] == resource for ref in evidence)
