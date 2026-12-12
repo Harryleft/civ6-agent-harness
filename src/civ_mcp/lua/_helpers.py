@@ -98,7 +98,7 @@ local function fmtY(tbl)
     if not tbl then return "" end
     local s = ""
     for _, e in ipairs(tbl) do
-        if e.Amount and e.Amount > 0 then
+        if e.Amount and e.Amount ~= 0 then
             local idx = e.YieldIndex + 1
             if idx >= 1 and idx <= 6 then
                 local amt = e.Amount
@@ -127,7 +127,7 @@ local function fmtFlat(arr)
     local s = ""
     for j = 1, 6 do
         local v = arr[j]
-        if v and v > 0 then
+        if v and v ~= 0 then
             if v == math.floor(v) then v = math.floor(v) end
             s = s .. yN[j] .. v
         end

@@ -118,3 +118,14 @@ def test_free_route_slot_does_not_imply_permission_to_build_another_trader():
     text = narrate.narrate_trade_routes(status)
     assert '1 free route slot' in text
     assert 'build/buy' not in text
+
+
+
+def test_route_yields_preserve_small_and_negative_native_amounts():
+    conn = RouteConn()
+    conn.lua.execute("""
+local route=Players[0]:GetCities():FindID(10):GetTrade():GetOutgoingRoutes()[1]
+route.OriginYields={{YieldIndex=0,Amount=1e-7},{YieldIndex=2,Amount=-2.5},{YieldIndex=2,Amount=1}}
+""")
+    status = asyncio.run(GameState(conn).get_trade_routes())
+    assert status.traders[0].origin_yields == "Food:1e-07 Gold:-1.5"

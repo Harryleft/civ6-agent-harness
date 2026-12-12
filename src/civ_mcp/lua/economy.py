@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from civ_mcp.lua._helpers import (
     SENTINEL,
     _LUA_FMT_FLAT,
@@ -232,16 +234,9 @@ def _parse_compact_yields(s: str) -> str:
         "A": "Faith",
     }
     totals: dict[str, float] = {}
-    i = 0
-    while i < len(s):
-        letter = s[i]
-        i += 1
-        num = ""
-        while i < len(s) and (s[i].isdigit() or s[i] == "."):
-            num += s[i]
-            i += 1
-        if letter in _names and num:
-            totals[letter] = totals.get(letter, 0) + float(num)
+    for match in re.finditer(r"([FPGSCA])([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)", s):
+        letter, num = match.groups()
+        totals[letter] = totals.get(letter, 0) + float(num)
     parts = []
     for letter in "FPGSCA":
         if letter in totals:
