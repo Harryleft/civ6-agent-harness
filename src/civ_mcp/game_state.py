@@ -867,7 +867,7 @@ class GameState:
             build_query=lambda t: tile_actions.build_tile_action_query(unit_id, kind, improvement, t, coords),
             build_submit=lambda t: tile_actions.build_tile_action(unit_id, kind, improvement, t, coords),
             confirm=lambda r, t: tile_actions.parse_tile_action(r, unit_id, kind, t, coords),
-            guidance=f"Repeat {kind} with the original unit and parameters to confirm only. ",
+            guidance=f"Run turn status to inspect active popups. Repeat {kind} with the original unit and parameters to confirm only. ",
         )
 
     @_guard_pending_mutation
@@ -1453,10 +1453,12 @@ class GameState:
         message = "\n".join(parts)
         if not isinstance(result, ResultText): return message
         facts = self.pending_recovery_facts
+        native_cmd = result.outcome["data"]["next_command"]
         next_cmd = (facts["popup"]["next_command"] if self.popup_pending
                     else "pending" if (self.save_pending or self.replacement_pending)
-                    else (facts.get("diplomacy") or facts.get("action") or {}).get("next_command", "pending")
-                    if (self.diplomacy_pending or self.pending_action_summary) else result.outcome["data"]["next_command"])
+                    else facts.get("diplomacy", {}).get("next_command", "pending") if self.diplomacy_pending
+                    else native_cmd if native_cmd == "popup dismiss"
+                    else facts.get("action", {}).get("next_command", native_cmd))
         return ResultText(message, kind="query", status=result.outcome["status"], code=result.outcome["code"],
                           data=result.outcome["data"] | {"next_command": next_cmd})
 

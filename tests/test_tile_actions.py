@@ -289,3 +289,22 @@ end
     result = asyncio.run(GameState(conn).improve_tile(196608, "IMPROVEMENT_FARM"))
     assert result.outcome["status"] == ("confirmed" if confirmed else "unknown")
     assert conn.lua.eval("#submissions") == 1
+
+
+def test_turn_status_keeps_visible_popup_guidance_for_deferred_construction(monkeypatch):
+    from unittest.mock import AsyncMock
+    from civ_mcp.results import ResultText
+
+    conn = TileActionConn()
+    state = GameState(conn)
+    conn.lua.execute("deferred=true")
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.improve_tile(196608, "IMPROVEMENT_FARM"))
+    native = ResultText("information: NaturalWonderPopup", kind="query", status="observed",
+                        data={"submitted": False, "next_command": "popup dismiss"})
+    monkeypatch.setattr(state._turn_progress, "get_status", AsyncMock(return_value=native))
+    status = asyncio.run(state.get_turn_status())
+    assert status.outcome["data"]["next_command"] == "popup dismiss"
+    assert state.pending_action_summary
+    conn.lua.execute("applyTile(submissions[1].op,submissions[1].params)")
+    assert asyncio.run(state.improve_tile(196608, "IMPROVEMENT_FARM")).endswith("charges:3->2")
+    assert conn.lua.eval("#submissions") == 1
