@@ -231,3 +231,18 @@ def test_installed_xml_accepts_uppercase_id_in_unit_ability_modifiers(tmp_path):
     card = query(root, 'show', 'CIVILIZATION_INSTALLED', '--level', 'rule')
     unit = next(item for item in card['rule']['unique_content'] if item['id'] == 'UNIT_INSTALLED')
     assert unit['abilities'][0]['modifiers'][0]['id'] == 'MOD_INSTALLED_ABILITY'
+
+
+def test_installed_partial_update_keeps_unapplied_change_and_cached_reference(tmp_path):
+    data = installed_fixture()
+    context = data['tables']['InstalledRuleRows'][0]
+    data['tables']['InstalledRuleRows'].append(context | {'table': 'Traits', 'operation': 'Update',
+        'where': {'TraitType': 'TRAIT_BASE'}, 'facts': {'Description': 'LOC_NEW_DESC'}})
+    root = build(tmp_path, data)
+    card = query(root, 'show', 'LEADER_INSTALLED', '--level', 'rule')
+    assert not any(r['id'] == 'TRAIT_BASE' for r in card['rule']['unresolved_references'])
+    rows = card['rule']['related_records']
+    assert any(r['source_ref']['table'] == 'Traits' and r['facts']['TraitType'] == 'TRAIT_BASE'
+               and r['source_scope'] == 'cached_reference_only' for r in rows)
+    assert any(r.get('operation') == 'Update' and r.get('where') == {'TraitType': 'TRAIT_BASE'} for r in rows)
+    assert card['rule']['applied'] is False

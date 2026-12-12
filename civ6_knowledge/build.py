@@ -443,9 +443,12 @@ def installed_civilizations(topics, cards, snapshot):
             # Prefer this identity's package, never another installed package.
             indices = sorted({index for package in packages for index in installed_index.get((package, table, key, value), [])})
             matches = [('InstalledRuleRows', index, installed[index]['facts']) for index in indices]
-            if matches:
+            if matches and any(installed[index]['operation'] != 'Update' for index in indices):
                 return matches
-            return [(table, index, tables[table][index]) for index in cached_index.get((table, key, value), [])]
+            # An Update alone is not a definition. Keep its condition as evidence
+            # alongside the cached reference, without applying its replacement fields.
+            cached = [(table, index, tables[table][index]) for index in cached_index.get((table, key, value), [])]
+            return matches + cached
 
         def rows(table, key, value):
             found = find(table, key, value)

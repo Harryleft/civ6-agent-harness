@@ -624020,6 +624020,21 @@
           },
           {
             "facts": {
+              "Extra": null,
+              "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "200"
+            },
+            "source_ref": {
+              "row": 2591,
+              "table": "ModifierArguments"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "ModifierId": "MINOR_CIV_PRODUCTION_PENALTY",
               "ModifierType": "MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER",
               "NewOnly": 0,
@@ -625153,6 +625168,10 @@
         {
           "row": 19661,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2591,
+          "table": "ModifierArguments"
         },
         {
           "row": 1459,
@@ -635362,6 +635381,19 @@
           },
           {
             "facts": {
+              "Description": "LOC_LEADER_TRAIT_JAKARTA_DESCRIPTION",
+              "InternalOnly": 0,
+              "Name": "LOC_LEADER_TRAIT_BANDAR_BRUNEI_NAME",
+              "TraitType": "MINOR_CIV_JAKARTA_TRAIT"
+            },
+            "source_ref": {
+              "row": 14,
+              "table": "Traits"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "ModifierId": "MINOR_CIV_JAKARTA_UNIQUE_INFLUENCE_BONUS",
               "TraitType": "MINOR_CIV_JAKARTA_TRAIT"
             },
@@ -635786,6 +635818,21 @@
               "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
               "Name": "Amount"
             }
+          },
+          {
+            "facts": {
+              "Extra": null,
+              "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "200"
+            },
+            "source_ref": {
+              "row": 2591,
+              "table": "ModifierArguments"
+            },
+            "source_scope": "cached_reference_only"
           },
           {
             "facts": {
@@ -636741,8 +636788,16 @@
         "source_scope": "installed_definition_catalog",
         "traits": [
           {
+            "description": {
+              "en_US": "Your [ICON_TradingPost] Trading Posts in foreign cities provide +1 [ICON_Gold] Gold to your [ICON_TradeRoute] Trade Routes passing through or going to the city.",
+              "zh_Hans_CN": "您海外城市中的 [ICON_TradingPost] 贸易站将使您途经或进入城市的 [ICON_TradeRoute] 贸易路线+1 [ICON_Gold] 金币。"
+            },
             "id": "MINOR_CIV_JAKARTA_TRAIT",
             "inherited_via": [],
+            "names": {
+              "en_US": "Bandar Brunei Suzerain Bonus",
+              "zh_Hans_CN": "斯里巴加湾宗主国加成"
+            },
             "owner": "LEADER_MINOR_CIV_BAHARIYA",
             "ownership": "direct",
             "source_ref": {
@@ -636793,13 +636848,7 @@
           }
         ],
         "unique_content": [],
-        "unresolved_references": [
-          {
-            "field": "TraitType",
-            "id": "MINOR_CIV_JAKARTA_TRAIT",
-            "status": "unknown_missing_definition"
-          }
-        ]
+        "unresolved_references": []
       },
       "source_refs": [
         {
@@ -636885,6 +636934,10 @@
         {
           "row": 19589,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 14,
+          "table": "Traits"
         },
         {
           "row": 194,
@@ -636989,6 +637042,10 @@
         {
           "row": 19661,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2591,
+          "table": "ModifierArguments"
         },
         {
           "row": 1459,
@@ -646096,6 +646153,19 @@
           },
           {
             "facts": {
+              "Description": "LOC_LEADER_TRAIT_BUENOS_AIRES_DESCRIPTION",
+              "InternalOnly": 0,
+              "Name": "LOC_LEADER_TRAIT_BUENOS_AIRES_NAME",
+              "TraitType": "MINOR_CIV_BUENOS_AIRES_TRAIT"
+            },
+            "source_ref": {
+              "row": 6,
+              "table": "Traits"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "ModifierId": "MINOR_CIV_BUENOS_AIRES_UNIQUE_INFLUENCE_BONUS",
               "TraitType": "MINOR_CIV_BUENOS_AIRES_TRAIT"
             },
@@ -646489,6 +646559,21 @@
               "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
               "Name": "Amount"
             }
+          },
+          {
+            "facts": {
+              "Extra": null,
+              "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "200"
+            },
+            "source_ref": {
+              "row": 2591,
+              "table": "ModifierArguments"
+            },
+            "source_scope": "cached_reference_only"
           },
           {
             "facts": {
@@ -647742,8 +647827,16 @@
         "source_scope": "installed_definition_catalog",
         "traits": [
           {
+            "description": {
+              "en_US": "Your Bonus resources behave like Luxury resources, providing 1 [ICON_Amenities] Amenity per type.",
+              "zh_Hans_CN": "您的加成资源如同奢侈品资源一样，每种类型资源提供1点[ICON_Amenities] 宜居度。"
+            },
             "id": "MINOR_CIV_BUENOS_AIRES_TRAIT",
             "inherited_via": [],
+            "names": {
+              "en_US": "Buenos Aires Suzerain Bonus",
+              "zh_Hans_CN": "布宜诺斯艾利斯宗主国加成"
+            },
             "owner": "LEADER_MINOR_CIV_BYBLOS",
             "ownership": "direct",
             "source_ref": {
@@ -647794,13 +647887,7 @@
           }
         ],
         "unique_content": [],
-        "unresolved_references": [
-          {
-            "field": "TraitType",
-            "id": "MINOR_CIV_BUENOS_AIRES_TRAIT",
-            "status": "unknown_missing_definition"
-          }
-        ]
+        "unresolved_references": []
       },
       "source_refs": [
         {
@@ -647830,6 +647917,10 @@
         {
           "row": 19587,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 6,
+          "table": "Traits"
         },
         {
           "row": 160,
@@ -647946,6 +648037,10 @@
         {
           "row": 19661,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2591,
+          "table": "ModifierArguments"
         },
         {
           "row": 1459,
@@ -663192,6 +663287,19 @@
           },
           {
             "facts": {
+              "Description": "LOC_LEADER_TRAIT_JAKARTA_DESCRIPTION",
+              "InternalOnly": 0,
+              "Name": "LOC_LEADER_TRAIT_BANDAR_BRUNEI_NAME",
+              "TraitType": "MINOR_CIV_JAKARTA_TRAIT"
+            },
+            "source_ref": {
+              "row": 14,
+              "table": "Traits"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "ModifierId": "MINOR_CIV_JAKARTA_UNIQUE_INFLUENCE_BONUS",
               "TraitType": "MINOR_CIV_JAKARTA_TRAIT"
             },
@@ -663616,6 +663724,21 @@
               "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
               "Name": "Amount"
             }
+          },
+          {
+            "facts": {
+              "Extra": null,
+              "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "200"
+            },
+            "source_ref": {
+              "row": 2591,
+              "table": "ModifierArguments"
+            },
+            "source_scope": "cached_reference_only"
           },
           {
             "facts": {
@@ -664571,8 +664694,16 @@
         "source_scope": "installed_definition_catalog",
         "traits": [
           {
+            "description": {
+              "en_US": "Your [ICON_TradingPost] Trading Posts in foreign cities provide +1 [ICON_Gold] Gold to your [ICON_TradeRoute] Trade Routes passing through or going to the city.",
+              "zh_Hans_CN": "您海外城市中的 [ICON_TradingPost] 贸易站将使您途经或进入城市的 [ICON_TradeRoute] 贸易路线+1 [ICON_Gold] 金币。"
+            },
             "id": "MINOR_CIV_JAKARTA_TRAIT",
             "inherited_via": [],
+            "names": {
+              "en_US": "Bandar Brunei Suzerain Bonus",
+              "zh_Hans_CN": "斯里巴加湾宗主国加成"
+            },
             "owner": "LEADER_MINOR_CIV_DAKHLA",
             "ownership": "direct",
             "source_ref": {
@@ -664623,13 +664754,7 @@
           }
         ],
         "unique_content": [],
-        "unresolved_references": [
-          {
-            "field": "TraitType",
-            "id": "MINOR_CIV_JAKARTA_TRAIT",
-            "status": "unknown_missing_definition"
-          }
-        ]
+        "unresolved_references": []
       },
       "source_refs": [
         {
@@ -664715,6 +664840,10 @@
         {
           "row": 19589,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 14,
+          "table": "Traits"
         },
         {
           "row": 194,
@@ -664819,6 +664948,10 @@
         {
           "row": 19661,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2591,
+          "table": "ModifierArguments"
         },
         {
           "row": 1459,
@@ -693957,6 +694090,21 @@
           },
           {
             "facts": {
+              "Extra": null,
+              "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "200"
+            },
+            "source_ref": {
+              "row": 2591,
+              "table": "ModifierArguments"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "ModifierId": "MINOR_CIV_PRODUCTION_PENALTY",
               "ModifierType": "MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER",
               "NewOnly": 0,
@@ -695090,6 +695238,10 @@
         {
           "row": 19661,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2591,
+          "table": "ModifierArguments"
         },
         {
           "row": 1459,
@@ -697868,6 +698020,19 @@
           },
           {
             "facts": {
+              "Description": "LOC_LEADER_TRAIT_AMSTERDAM_DESCRIPTION",
+              "InternalOnly": 0,
+              "Name": "LOC_LEADER_TRAIT_AMSTERDAM_NAME",
+              "TraitType": "MINOR_CIV_AMSTERDAM_TRAIT"
+            },
+            "source_ref": {
+              "row": 1,
+              "table": "Traits"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "ModifierId": "MINOR_CIV_AMSTERDAM_UNIQUE_INFLUENCE_BONUS",
               "TraitType": "MINOR_CIV_AMSTERDAM_TRAIT"
             },
@@ -698261,6 +698426,21 @@
               "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
               "Name": "Amount"
             }
+          },
+          {
+            "facts": {
+              "Extra": null,
+              "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "200"
+            },
+            "source_ref": {
+              "row": 2591,
+              "table": "ModifierArguments"
+            },
+            "source_scope": "cached_reference_only"
           },
           {
             "facts": {
@@ -699529,8 +699709,16 @@
         "source_scope": "installed_definition_catalog",
         "traits": [
           {
+            "description": {
+              "en_US": "Your [ICON_TradeRoute] Trade Routes to foreign cities earn +1 [ICON_Gold] Gold for each Luxury resource at the destination.",
+              "zh_Hans_CN": "您通往海外城市的 [ICON_TradeRoute] 贸易路线可从目的地的每个奢侈品资源+1 [ICON_Gold] 金币。"
+            },
             "id": "MINOR_CIV_AMSTERDAM_TRAIT",
             "inherited_via": [],
+            "names": {
+              "en_US": "Amsterdam Suzerain Bonus",
+              "zh_Hans_CN": "阿姆斯特丹宗主国加成"
+            },
             "owner": "LEADER_MINOR_CIV_IREM",
             "ownership": "direct",
             "source_ref": {
@@ -699581,13 +699769,7 @@
           }
         ],
         "unique_content": [],
-        "unresolved_references": [
-          {
-            "field": "TraitType",
-            "id": "MINOR_CIV_AMSTERDAM_TRAIT",
-            "status": "unknown_missing_definition"
-          }
-        ]
+        "unresolved_references": []
       },
       "source_refs": [
         {
@@ -699617,6 +699799,10 @@
         {
           "row": 19588,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 1,
+          "table": "Traits"
         },
         {
           "row": 145,
@@ -699733,6 +699919,10 @@
         {
           "row": 19661,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2591,
+          "table": "ModifierArguments"
         },
         {
           "row": 1459,
@@ -715798,6 +715988,19 @@
           },
           {
             "facts": {
+              "Description": "LOC_LEADER_TRAIT_JAKARTA_DESCRIPTION",
+              "InternalOnly": 0,
+              "Name": "LOC_LEADER_TRAIT_BANDAR_BRUNEI_NAME",
+              "TraitType": "MINOR_CIV_JAKARTA_TRAIT"
+            },
+            "source_ref": {
+              "row": 14,
+              "table": "Traits"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "ModifierId": "MINOR_CIV_JAKARTA_UNIQUE_INFLUENCE_BONUS",
               "TraitType": "MINOR_CIV_JAKARTA_TRAIT"
             },
@@ -716056,6 +716259,21 @@
               "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
               "Name": "Amount"
             }
+          },
+          {
+            "facts": {
+              "Extra": null,
+              "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "200"
+            },
+            "source_ref": {
+              "row": 2591,
+              "table": "ModifierArguments"
+            },
+            "source_scope": "cached_reference_only"
           },
           {
             "facts": {
@@ -717132,8 +717350,16 @@
         "source_scope": "installed_definition_catalog",
         "traits": [
           {
+            "description": {
+              "en_US": "Your [ICON_TradingPost] Trading Posts in foreign cities provide +1 [ICON_Gold] Gold to your [ICON_TradeRoute] Trade Routes passing through or going to the city.",
+              "zh_Hans_CN": "您海外城市中的 [ICON_TradingPost] 贸易站将使您途经或进入城市的 [ICON_TradeRoute] 贸易路线+1 [ICON_Gold] 金币。"
+            },
             "id": "MINOR_CIV_JAKARTA_TRAIT",
             "inherited_via": [],
+            "names": {
+              "en_US": "Bandar Brunei Suzerain Bonus",
+              "zh_Hans_CN": "斯里巴加湾宗主国加成"
+            },
             "owner": "LEADER_MINOR_CIV_KHARGA",
             "ownership": "direct",
             "source_ref": {
@@ -717184,13 +717410,7 @@
           }
         ],
         "unique_content": [],
-        "unresolved_references": [
-          {
-            "field": "TraitType",
-            "id": "MINOR_CIV_JAKARTA_TRAIT",
-            "status": "unknown_missing_definition"
-          }
-        ]
+        "unresolved_references": []
       },
       "source_refs": [
         {
@@ -717248,6 +717468,10 @@
         {
           "row": 19589,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 14,
+          "table": "Traits"
         },
         {
           "row": 194,
@@ -717320,6 +717544,10 @@
         {
           "row": 19661,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2591,
+          "table": "ModifierArguments"
         },
         {
           "row": 1459,
@@ -758102,6 +758330,21 @@
           },
           {
             "facts": {
+              "Extra": null,
+              "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "200"
+            },
+            "source_ref": {
+              "row": 2591,
+              "table": "ModifierArguments"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "ModifierId": "MINOR_CIV_PRODUCTION_PENALTY",
               "ModifierType": "MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER",
               "NewOnly": 0,
@@ -759235,6 +759478,10 @@
         {
           "row": 19661,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2591,
+          "table": "ModifierArguments"
         },
         {
           "row": 1459,
@@ -762411,6 +762658,21 @@
           },
           {
             "facts": {
+              "Extra": null,
+              "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "200"
+            },
+            "source_ref": {
+              "row": 2591,
+              "table": "ModifierArguments"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "ModifierId": "MINOR_CIV_PRODUCTION_PENALTY",
               "ModifierType": "MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER",
               "NewOnly": 0,
@@ -763495,6 +763757,10 @@
         {
           "row": 19661,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2591,
+          "table": "ModifierArguments"
         },
         {
           "row": 1459,
@@ -777936,6 +778202,19 @@
           },
           {
             "facts": {
+              "Description": "LOC_LEADER_TRAIT_ZANZIBAR_DESCRIPTION",
+              "InternalOnly": 0,
+              "Name": "LOC_LEADER_TRAIT_ZANZIBAR_NAME",
+              "TraitType": "MINOR_CIV_ZANZIBAR_TRAIT"
+            },
+            "source_ref": {
+              "row": 34,
+              "table": "Traits"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "ModifierId": "MINOR_CIV_ZANZIBAR_UNIQUE_INFLUENCE_CINNAMON_RESOURCE_BONUS",
               "TraitType": "MINOR_CIV_ZANZIBAR_TRAIT"
             },
@@ -778137,6 +778416,21 @@
               "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
               "Name": "Amount"
             }
+          },
+          {
+            "facts": {
+              "Extra": null,
+              "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "200"
+            },
+            "source_ref": {
+              "row": 2591,
+              "table": "ModifierArguments"
+            },
+            "source_scope": "cached_reference_only"
           },
           {
             "facts": {
@@ -779522,8 +779816,16 @@
         "source_scope": "installed_definition_catalog",
         "traits": [
           {
+            "description": {
+              "en_US": "Receive the [ICON_RESOURCE_CINNAMON] Cinnamon and [ICON_RESOURCE_CLOVES] Cloves Luxury resources. These cannot be earned any other way in the game, and provide 6 [ICON_Amenities] Amenities each.",
+              "zh_Hans_CN": "获得 [ICON_RESOURCE_CINNAMON] 肉桂和 [ICON_RESOURCE_CLOVES] 丁香奢侈品资源。这些东西在游戏里不能通过其他方式获得，每种提供6 [ICON_Amenities] 宜居度。"
+            },
             "id": "MINOR_CIV_ZANZIBAR_TRAIT",
             "inherited_via": [],
+            "names": {
+              "en_US": "Zanzibar Suzerain Bonus",
+              "zh_Hans_CN": "桑给巴尔宗主国加成"
+            },
             "owner": "LEADER_MINOR_CIV_PUNT",
             "ownership": "direct",
             "source_ref": {
@@ -779574,13 +779876,7 @@
           }
         ],
         "unique_content": [],
-        "unresolved_references": [
-          {
-            "field": "TraitType",
-            "id": "MINOR_CIV_ZANZIBAR_TRAIT",
-            "status": "unknown_missing_definition"
-          }
-        ]
+        "unresolved_references": []
       },
       "source_refs": [
         {
@@ -779672,6 +779968,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 34,
+          "table": "Traits"
+        },
+        {
           "row": 261,
           "table": "TraitModifiers"
         },
@@ -779722,6 +780022,10 @@
         {
           "row": 19661,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2591,
+          "table": "ModifierArguments"
         },
         {
           "row": 1459,
@@ -786517,6 +786821,19 @@
           },
           {
             "facts": {
+              "Description": "LOC_LEADER_TRAIT_HATTUSA_EXPANSION2_DESCRIPTION",
+              "InternalOnly": 0,
+              "Name": "LOC_LEADER_TRAIT_HATTUSA_NAME",
+              "TraitType": "MINOR_CIV_HATTUSA_TRAIT"
+            },
+            "source_ref": {
+              "row": 12,
+              "table": "Traits"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "ModifierId": "MINOR_CIV_HATTUSA_UNIQUE_INFLUENCE_ALUMINUM_RESOURCE_XP2",
               "TraitType": "MINOR_CIV_HATTUSA_TRAIT"
             },
@@ -786885,6 +787202,21 @@
               "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
               "Name": "Amount"
             }
+          },
+          {
+            "facts": {
+              "Extra": null,
+              "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "200"
+            },
+            "source_ref": {
+              "row": 2591,
+              "table": "ModifierArguments"
+            },
+            "source_scope": "cached_reference_only"
           },
           {
             "facts": {
@@ -789626,8 +789958,16 @@
         "source_scope": "installed_definition_catalog",
         "traits": [
           {
+            "description": {
+              "en_US": "Provides you with 2 of each Strategic resource per turn that you have revealed but have not improved.",
+              "zh_Hans_CN": "每回合提供2份文明已解锁、但尚未改良的战略资源。"
+            },
             "id": "MINOR_CIV_HATTUSA_TRAIT",
             "inherited_via": [],
+            "names": {
+              "en_US": "Hattusa Suzerain Bonus",
+              "zh_Hans_CN": "哈图沙宗主国加成"
+            },
             "owner": "LEADER_MINOR_CIV_SERABIT_EL_KHADIM",
             "ownership": "direct",
             "source_ref": {
@@ -789678,13 +790018,7 @@
           }
         ],
         "unique_content": [],
-        "unresolved_references": [
-          {
-            "field": "TraitType",
-            "id": "MINOR_CIV_HATTUSA_TRAIT",
-            "status": "unknown_missing_definition"
-          }
-        ]
+        "unresolved_references": []
       },
       "source_refs": [
         {
@@ -789742,6 +790076,10 @@
         {
           "row": 19591,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 12,
+          "table": "Traits"
         },
         {
           "row": 177,
@@ -789854,6 +790192,10 @@
         {
           "row": 19661,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2591,
+          "table": "ModifierArguments"
         },
         {
           "row": 1459,
@@ -791167,6 +791509,21 @@
           },
           {
             "facts": {
+              "Extra": null,
+              "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "200"
+            },
+            "source_ref": {
+              "row": 2591,
+              "table": "ModifierArguments"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "ModifierId": "MINOR_CIV_PRODUCTION_PENALTY",
               "ModifierType": "MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER",
               "NewOnly": 0,
@@ -792251,6 +792608,10 @@
         {
           "row": 19661,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2591,
+          "table": "ModifierArguments"
         },
         {
           "row": 1459,
@@ -811202,6 +811563,21 @@
           },
           {
             "facts": {
+              "Extra": null,
+              "ModifierId": "MINOR_CIV_PRODUCTION_MILITARY",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "200"
+            },
+            "source_ref": {
+              "row": 2591,
+              "table": "ModifierArguments"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "ModifierId": "MINOR_CIV_PRODUCTION_PENALTY",
               "ModifierType": "MODIFIER_PLAYER_CITIES_ADJUST_CITY_YIELD_MODIFIER",
               "NewOnly": 0,
@@ -812335,6 +812711,10 @@
         {
           "row": 19661,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2591,
+          "table": "ModifierArguments"
         },
         {
           "row": 1459,
@@ -1231747,6 +1232127,19 @@
           },
           {
             "facts": {
+              "Description": "LOC_TRAIT_LEADER_ROOSEVELT_COROLLARY_DESCRIPTION",
+              "InternalOnly": 0,
+              "Name": "LOC_TRAIT_LEADER_ROOSEVELT_COROLLARY_NAME",
+              "TraitType": "TRAIT_LEADER_ROOSEVELT_COROLLARY"
+            },
+            "source_ref": {
+              "row": 96,
+              "table": "Traits"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "ModifierId": "TRAIT_NATIONAL_PARK_APPEAL_BONUS",
               "TraitType": "TRAIT_LEADER_ROOSEVELT_COROLLARY"
             },
@@ -1238690,8 +1239083,16 @@
             }
           },
           {
+            "description": {
+              "en_US": "Units receive a +5 [ICON_Strength] Combat Strength on their home continent. +1 Appeal to all tiles in a city with a National Park. Gain the Rough Rider unique unit when they research the Rifling technology.",
+              "zh_Hans_CN": "单位在首都所在的大陆时，获得+5 [ICON_Strength] 战斗力。拥有国家公园的城市，所有单元格+1魅力。当研究完膛线科技时，解锁莾骑兵特色单位。"
+            },
             "id": "TRAIT_LEADER_ROOSEVELT_COROLLARY",
             "inherited_via": [],
+            "names": {
+              "en_US": "Roosevelt Corollary",
+              "zh_Hans_CN": "罗斯福推论"
+            },
             "owner": "LEADER_T_ROOSEVELT_ROUGHRIDER",
             "ownership": "direct",
             "source_ref": {
@@ -1238767,13 +1239168,7 @@
             "trait": "TRAIT_LEADER_UNIT_AMERICAN_ROUGH_RIDER"
           }
         ],
-        "unresolved_references": [
-          {
-            "field": "TraitType",
-            "id": "TRAIT_LEADER_ROOSEVELT_COROLLARY",
-            "status": "unknown_missing_definition"
-          }
-        ]
+        "unresolved_references": []
       },
       "source_refs": [
         {
@@ -1239067,6 +1239462,10 @@
         {
           "row": 20760,
           "table": "InstalledRuleRows"
+        },
+        {
+          "row": 96,
+          "table": "Traits"
         },
         {
           "row": 20783,
