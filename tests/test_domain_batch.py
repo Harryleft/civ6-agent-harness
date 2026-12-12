@@ -202,6 +202,8 @@ def verify(path, cities, first, repeats, packed):
         assert here == scope and frames == oracle and parse_sections(selected, frames) == expected
         replay_times.append((perf_counter_ns() - start) / 1e6)
     print(f"Saved snapshot unpack, parse and compare median {median(replay_times):.3f} ms")
+    print(f"Frozen replay vs seven separate fresh queries {total / median(replay_times):.2f}x "
+          "(excludes acquisition, no new game state)")
     return oracle
 
 
@@ -213,19 +215,29 @@ def damaged_lines(rows):
         yield rows[:i] + [row] + rows[i:]
 
 
+def damaged_records(rows):
+    frame = json.loads(rows[0].split('|', 1)[1])
+    assert frame["schema_version"] == 2
+    for i in range(len(frame["rows"])):
+        yield replace_json(rows, lambda rs: rs.pop(i))
+        yield replace_json(rows, lambda rs: rs.insert(i, rs[i]))
+
+
 def exercise(frames):
     counts = {}
     for key, rows in frames.items():
+        variants = damaged_lines
         if key == "envoys":
             parse = lua.parse_city_states_response
         elif key.startswith("production_"):
             def parse(lines):
                 return lua.parse_city_production_response(lines, expected_city=int(key.split('_')[1]))
         else:
-            continue
+            variants = damaged_records
+            parse = readers([])[key][1]
         parse(rows)
         counts[key] = 0
-        for variant in damaged_lines(rows):
+        for variant in variants(rows):
             try:
                 parse(variant)
             except ValueError:
@@ -236,28 +248,10 @@ def exercise(frames):
 
 
 def test_every_lost_or_repeated_option_detail_and_envoy_row():
-    frames = sample()
+    frames = {k: v for k, v in sample().items() if k == "envoys" or k.startswith("production_")}
     for key, count in zip(CITIES, [50, 49, 55]):
         frames[f'production_{key}'].append(f'PRODUCTION_COUNT|{key}|{count}')
     assert sum(exercise(frames).values()) > 1300
-
-
-if __name__ == "__main__":
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("cities", type=int, nargs="*")
-    cli.add_argument('--section')
-    cli.add_argument('--unpacked', action='store_true')
-    cli.add_argument('--verify', type=Path)
-    cli.add_argument('--first', type=int, default=99)
-    cli.add_argument('--repeats', type=int, default=11)
-    args = cli.parse_args()
-    selected = readers(args.cities)
-    if args.verify:
-        data = verify(args.verify, args.cities, args.first, args.repeats, not args.unpacked)
-        start = perf_counter_ns()
-        print(exercise(data), f"{(perf_counter_ns()-start)/1e6:.2f} ms")
-    else:
-        print(command({args.section: selected[args.section]} if args.section else selected, packed=not args.unpacked))
 
 
 @pytest.mark.parametrize("field,value", [(4, 1), (5, None), (10, "false")])
@@ -283,3 +277,36 @@ def test_diplomacy_requires_identified_participants_and_pact_type(row):
 def test_congress_never_invents_resolution_outcomes(field, value):
     with pytest.raises(ValueError):
         lua.parse_world_congress_response(replace_json(sample()['congress'], lambda rs: rs[2].__setitem__(field, value)))
+
+
+def test_post_congress_live_snapshot_rejects_every_single_record_loss_or_repeat():
+    selected = readers(CITIES)
+    scope, frames = unpack(SAMPLE.with_name("CT94.txt").read_text(), selected)
+    assert scope == (("CIVILIZATION_GRAN_COLOMBIA", -435812224, 0), 223)
+    parsed = parse_sections(selected, frames)
+    assert len(parsed["spies"]) == 3 and parsed["spies"][0].holder == 0
+    assert parsed["envoys"].tokens_available == 20
+    assert {c.player_id for c in parsed["diplomacy"]} == {1, 2, 3}
+    assert parsed["congress"].turns_until_next == 19
+    assert exercise(frames) == {
+        "diplomacy": 118, "spies": 10, "envoys": 16, "congress": 10,
+        "production_65536": 426, "production_131073": 434, "production_196610": 410,
+    }
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("cities", type=int, nargs="*")
+    cli.add_argument('--section')
+    cli.add_argument('--unpacked', action='store_true')
+    cli.add_argument('--verify', type=Path)
+    cli.add_argument('--first', type=int, default=99)
+    cli.add_argument('--repeats', type=int, default=11)
+    args = cli.parse_args()
+    selected = readers(args.cities)
+    if args.verify:
+        data = verify(args.verify, args.cities, args.first, args.repeats, not args.unpacked)
+        start = perf_counter_ns()
+        print(exercise(data), f"{(perf_counter_ns()-start)/1e6:.2f} ms")
+    else:
+        print(command({args.section: selected[args.section]} if args.section else selected, packed=not args.unpacked))
