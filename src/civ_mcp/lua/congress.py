@@ -47,6 +47,7 @@ end
 
 def _native_stage_lua() -> str:
     return """local function congressStage(seg,inSession)
+    if type(inSession)~="boolean" then return "UNKNOWN" end
     if seg==DB.MakeHash("TURNSEG_WORLDCONGRESS_1") then return "STAGE1" end
     if seg==DB.MakeHash("TURNSEG_WORLDCONGRESS_2") then return "STAGE2" end
     if seg==DB.MakeHash("TURNSEG_WORLDCONGRESS_RESOLUTION") then return "RESOLUTION" end
@@ -62,12 +63,15 @@ def build_congress_phase_query(*, sentinel: bool = True) -> str:
 def build_congress_receipt(kind: str, token: str) -> str:
     record = "__civmcp_wc_open" if kind == "open" else "__civmcp_wc_request"
     return _native_stage_lua() + end_lua(f'''local me=Game.GetLocalPlayer(); local civ,seed,turn,wc=PlayerConfigurations[me]:GetCivilizationTypeName(),GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),Game.GetCurrentGameTurn(),Game.GetWorldCongress()
-local session=wc and wc:IsInSession() or false; local stage=congressStage(Game.GetCurrentTurnSegment(),session)
-print("WC_SCOPE|"..me.."|"..civ.."|"..seed.."|"..turn.."|"..stage)
 local q={record}
+local session=wc and wc:IsInSession()
+if wc==nil and not q then session=false end
+local stage=congressStage(Game.GetCurrentTurnSegment(),session)
+print("WC_SCOPE|"..me.."|"..civ.."|"..seed.."|"..turn.."|"..stage)
 if q and q.token=="{token}" then
  local same,state=q.owner==me and q.civ==civ and q.seed==seed,q.state
  if not same or turn<q.turn then state="STALE"
+ elseif type(session)~="boolean" then state="UNKNOWN"
  elseif q.state=="FAILED" then state="FAILED" -- Native pre-validation sent no vote.
  elseif "{kind}"=="open" then
   local intro,popup=ContextPtr:LookUpControl("/InGame/WorldCongressIntro"),ContextPtr:LookUpControl("/InGame/WorldCongressPopup")
@@ -103,13 +107,14 @@ end''')
 def _congress_phase_rows_lua(*, sentinel: bool) -> str:
     ending = f'\nprint("{SENTINEL}")' if sentinel else ""
     return f"""local phaseMe,phaseWC=Game.GetLocalPlayer(),Game.GetWorldCongress()
-local phaseSession,phaseSegment=phaseWC and phaseWC:IsInSession() or false,Game.GetCurrentTurnSegment()
+local phaseSession,phaseSegment=phaseWC and phaseWC:IsInSession(),Game.GetCurrentTurnSegment()
+if phaseWC==nil and not __civmcp_wc_request then phaseSession=false end
 local phaseStage,phaseReceipt,phaseQ=congressStage(phaseSegment,phaseSession),"NONE",__civmcp_wc_request
 if phaseQ then
     local same=phaseQ.owner==phaseMe and phaseQ.civ==PlayerConfigurations[phaseMe]:GetCivilizationTypeName() and phaseQ.seed==GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")
     local turn=Game.GetCurrentGameTurn()
     local continued=phaseQ.state=="CONTINUE_REQUESTED" and phaseQ.continued==true
-    if same and not phaseSession and phaseStage=="NONE" and continued and turn>=phaseQ.turn and turn<=phaseQ.turn+1 then phaseReceipt="FINISHED"
+    if same and phaseSession==false and phaseStage=="NONE" and continued and turn>=phaseQ.turn and turn<=phaseQ.turn+1 then phaseReceipt="FINISHED"
     elseif same and phaseQ.turn==turn and (phaseQ.stage==phaseStage or phaseQ.state=="REGISTERED") then phaseReceipt=phaseQ.state
     elseif phaseSession and not (same and continued and turn>phaseQ.turn+1) then phaseReceipt="STALE" end
 end

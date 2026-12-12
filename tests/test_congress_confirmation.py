@@ -265,3 +265,16 @@ def test_registered_plan_native_rejection_after_turn_change_releases_without_vot
     assert 'WC_VOTE_PREFERENCES' in asyncio.run(state.queue_wc_votes(PLAN))
     assert not state.congress_pending
     assert conn.operations == conn.actions == []
+
+
+@pytest.mark.parametrize("patch", ["in_session=nil", "Game.GetWorldCongress=function() return nil end"])
+def test_transient_missing_session_facts_cannot_finish_ballot(patch):
+    conn, state, _ = setup()
+    asyncio.run(state.queue_wc_votes(PLAN))
+    conn.lua.execute("savedWorld=Game.GetWorldCongress; turn=68; segment='TURNSEG_NORMAL';" + patch)
+    uncertain = asyncio.run(state.queue_wc_votes(PLAN))
+    assert "OUTCOME_UNKNOWN" in uncertain and state.congress_pending
+    conn.lua.execute("Game.GetWorldCongress=savedWorld; in_session=false")
+    confirmed = asyncio.run(state.queue_wc_votes(PLAN))
+    assert "WC_STAGE_FINISHED" in confirmed and not state.congress_pending
+    assert len(conn.actions) == 1
