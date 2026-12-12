@@ -123,7 +123,7 @@ TechCivicStatus = _dto('TechCivicStatus', (
     'current_research: str; current_research_turns: int; current_civic: str; current_civic_turns: int | None; '
     'available_techs: list[TechOption]; available_civics: list[CivicOption]; completed_tech_count: int = 0; '
     'completed_civic_count: int = 0; locked_civics: list[LockedCivic] | None = None; locked_techs: list[LockedTech] | None = None; '
-    'current_civic_progress_pct: int | None = None; current_civic_turns_source: str | None = None'
+    'current_civic_progress_pct: int | None = None; current_civic_turns_source: str | None = None; game_over: bool = False'
 ))
 DiplomacyChoice = _dto('DiplomacyChoice', 'key: str; text: str; tooltip: str | None = None; diplomatic_action_type: str | None = None')
 DiplomacySession = _dto('DiplomacySession', (

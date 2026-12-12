@@ -209,3 +209,23 @@ culture.GetCulturalProgress=function()return 0 end
     status = conn.query()
     assert status.current_civic == ("Current civic" if repeatable else "None")
     assert status.current_civic_turns == (3 if repeatable else None)
+
+
+def test_final_research_snapshot_keeps_progress_but_closes_choices_in_both_views():
+    from test_decision_context import read, response, _json_frame
+
+    conn = CivicConn()
+    assert conn.query().available_civics
+    conn.lua.execute("Game.GetWinningTeam=function() return 2 end")
+    result = conn.query()
+    assert result.game_over and not result.available_civics and not result.available_techs
+    assert result.current_civic_progress_pct == 65
+    report = narrate_tech_civics(result)
+    assert "GAME OVER" in report and "Available" not in report and "65%" in report
+    rows = response({
+        "research": [line for line in conn.rows if line not in ("---END---", "GAMEPLAY_FINAL")],
+        "outcome": _json_frame("GAME_OVER", [["GAME_OVER", "DEFEAT", "Maya", "VICTORY_SCORE", "alive", "Lady Six Sky", 2]]),
+    })
+    data, _, _ = read(rows, include=["research"], view="structured")
+    assert data["sections"]["research"]["data"]["game_over"]
+    assert not data["sections"]["research"]["data"]["available_civics"]

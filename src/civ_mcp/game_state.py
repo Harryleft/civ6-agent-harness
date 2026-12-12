@@ -485,7 +485,13 @@ end
             decision.close_diplomacy(civs)
         return civs
 
-    async def get_tech_civics(self) -> lq.TechCivicStatus: return await self._query(lq.build_tech_civics_query(), lq.parse_tech_civics_response)
+    async def get_tech_civics(self) -> lq.TechCivicStatus:
+        rows, final = await self._gameplay_rows(lq.build_tech_civics_query())
+        status = lq.parse_tech_civics_response(rows)
+        if final:
+            decision.close_research(status)
+        return status
+
     async def get_deal_options(self, other_player_id: int) -> lq.DealOptions:
         if _bad_ints(other_player_id, hi=62):
             raise ValueError("Invalid trade partner")

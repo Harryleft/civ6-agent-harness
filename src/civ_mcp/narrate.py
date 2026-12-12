@@ -560,6 +560,9 @@ def narrate_diplomacy_sessions(context: lq.DiplomacyContext) -> str:
 
 def narrate_tech_civics(tc: lq.TechCivicStatus) -> str:
     completed = _w(tc.completed_tech_count > 0 or tc.completed_civic_count > 0, f" | Completed: {tc.completed_tech_count} techs, {tc.completed_civic_count} civics")
+    if tc.game_over:
+        progress = f" ({tc.current_civic_progress_pct}%)" if tc.current_civic_progress_pct is not None else ""
+        return f"GAME OVER{completed}\nFinal research: {tc.current_research}\nFinal civic: {tc.current_civic}{progress}"
     research = f"Researching: {tc.current_research} ({research_turns(tc.current_research_turns)}){completed}" if tc.current_research != "None" else f"No technology being researched!{completed}"
     civic_line = "No civic being progressed!" if tc.current_civic == "None" else f"Civic: {tc.current_civic} ({f'{tc.current_civic_progress_pct}%, ' if tc.current_civic_progress_pct is not None else _w(tc.current_civic_turns_source is not None, 'progress unknown, ')}{research_turns(tc.current_civic_turns, tc.current_civic_turns_source)})"
     techs = sorted(tc.available_techs or [], key=lambda o: o.turns if o.turns >= 0 else float("inf"))
