@@ -488,6 +488,8 @@ def narrate_diplomacy(civs: list[lq.CivInfo]) -> str:
         if c.grievances > 0:
             access.append(f"grievances: {c.grievances}")
         pacts = [next((f"{ci.civ_name} (player {pid})" for ci in civs if ci.player_id == pid), f"player {pid}") for pid in (c.defensive_pacts or [])]
+        if c.defensive_pact_with_us:
+            pacts.insert(0, "us")
         return [
             header, _identity_line(c.civilization_type, c.leader_type, "    "), cities_line, mil_line,
             fragment(f"    Access: {', '.join(access)}", bool(access)),

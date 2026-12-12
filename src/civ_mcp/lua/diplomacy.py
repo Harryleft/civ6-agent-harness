@@ -453,7 +453,9 @@ _rel_step("close",function() return DiplomacyManager.CloseSession(sid) end); pri
 def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
     civs: dict[int, CivInfo] = {}
     identities: dict[int, tuple[str | None, str | None]] = {}
-    for parts in decode_rows(lines, "DIPLOMACY_JSON"):
+    # Bind children by player, even if the provider groups rows by record type.
+    records = decode_rows(lines, "DIPLOMACY_JSON")
+    for parts in sorted(records, key=lambda row: row[0] != "CIV"):
         tag = parts[0]
         if tag == "IDENTITY":
             if len(parts) != 4 or type(parts[1]) is not int or parts[1] < 0:
@@ -462,13 +464,18 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
             identities[pid] = (None, None) if pid in identities else (
                 parts[2] if isinstance(parts[2], str) and re.fullmatch(r"CIVILIZATION_[A-Z0-9_]+", parts[2]) else None,
                 parts[3] if isinstance(parts[3], str) and re.fullmatch(r"LEADER_[A-Z0-9_]+", parts[3]) else None)
-        elif tag == "CIV" and len(parts) >= 13:
-            pid = int(parts[1])
+        elif tag == "CIV":
+            if len(parts) != 13 or type(parts[1]) is not int or not 0 <= parts[1] <= 62 or parts[1] in civs:
+                raise ValueError("Invalid or duplicate diplomatic player")
+            pid = parts[1]
             civs[pid] = CivInfo(
                 player_id=pid, civ_name=parts[2], leader_name=parts[3], has_met=parts[4] is True, is_at_war=parts[5] is True,
                 diplomatic_state=parts[6], grievances=int(parts[7]), access_level=int(parts[8]),
                 has_delegation=parts[9] is True, has_embassy=parts[10] is True,
                 they_have_delegation=parts[11] is True, they_have_embassy=parts[12] is True, modifiers=[], available_actions=[])
+        elif tag == "PACT" and len(parts) == 3 and parts[2] == "DEFENSIVE":
+            if parts[1] in civs:
+                civs[parts[1]].defensive_pact_with_us = True
         elif tag == "PACT" and len(parts) == 4:
             for a, b in ((int(parts[1]), int(parts[2])), (int(parts[2]), int(parts[1]))):
                 if a in civs: civs[a].defensive_pacts.append(b)

@@ -101,7 +101,7 @@ CivInfo = _dto('CivInfo', (
     'has_delegation: bool = False; has_embassy: bool = False; they_have_delegation: bool = False; they_have_embassy: bool = False; '
     'available_actions: list[str] | None = None; alliance_type: str | None = None; alliance_level: int = 0; '
     'defensive_pacts: list[int] = []; military_strength: int = 0; num_cities: int = 0; visible_cities: list[VisibleCity] = []; '
-    'agendas: list[AgendaInfo] = []; civilization_type: str | None = None; leader_type: str | None = None'
+    'agendas: list[AgendaInfo] = []; civilization_type: str | None = None; leader_type: str | None = None; defensive_pact_with_us: bool = False'
 ))
 LockedCivic = _dto('LockedCivic', (
     "name: str; civic_type: str; missing_prereqs: list[str]; era: str = ''; boosted: bool = False; boost_desc: str = ''"

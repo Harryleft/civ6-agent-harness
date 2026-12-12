@@ -60,3 +60,41 @@ if __name__ == "__main__":
     args = cli.parse_args()
     selected = readers(args.cities)
     print(command({args.section: selected[args.section]} if args.section else selected))
+
+
+SAMPLE = Path(__file__).resolve().parents[1] / "docs/acceptance/2026-12-12-advanced-seven/CL260.txt"
+CITIES = [65536, 131073, 196610]
+
+
+def sample():
+    return unpack(SAMPLE.read_text(), readers(CITIES))[1]
+
+
+def replace_json(rows, change):
+    tag, payload = rows[0].split('|', 1)
+    frame = json.loads(payload)
+    change(frame["rows"])
+    return [tag + '|' + json.dumps(frame, ensure_ascii=False), *rows[1:]]
+
+
+def test_live_diplomacy_preserves_local_and_foreign_pacts():
+    from civ_mcp import narrate
+    rows = sample()['diplomacy']
+    russia, scotland, unmet = lua.parse_diplomacy_response(rows)
+    assert russia.defensive_pacts == [2] and scotland.defensive_pacts == [1]
+    assert scotland.defensive_pact_with_us and not russia.defensive_pact_with_us
+    assert 'DEFENSIVE PACTS with: us, 俄罗斯 (player 1)' in narrate.narrate_diplomacy([russia, scotland, unmet])
+
+
+def test_diplomacy_parent_order_does_not_change_relations():
+    rows = sample()['diplomacy']
+    moved = replace_json(rows, lambda records: records.sort(key=lambda r: r[0] == 'CIV'))
+    assert lua.parse_diplomacy_response(moved) == lua.parse_diplomacy_response(rows)
+
+
+def test_conflicting_diplomacy_parent_cannot_replace_a_known_player():
+    import pytest
+    rows = sample()["diplomacy"]
+    duplicate = replace_json(rows, lambda rs: rs.append(["CIV", 1, *next(r[2:] for r in rs if r[:2] == ["CIV", 2])]))
+    with pytest.raises(ValueError):
+        lua.parse_diplomacy_response(duplicate)
