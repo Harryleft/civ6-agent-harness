@@ -487,11 +487,16 @@ async def get_units(ctx: Context) -> str:
     gs, confirmations = _get_game(ctx), []
     async def _run():
         units = await gs.get_units(on_confirmation=confirmations.append)
+        unavailable = []
         try: threats = await gs.get_threat_scan()
-        except Exception: threats = None
+        except Exception:
+            threats = None
+            unavailable.append("Visible threats unknown.")
         try: trade_status = await gs.get_trade_routes()
-        except Exception: trade_status = None
-        return nr.narrate_units(units, threats, trade_status)
+        except Exception:
+            trade_status = None
+            unavailable.append("Trade route assignments unknown.")
+        return "\n".join([nr.narrate_units(units, threats, trade_status), *unavailable])
     return await _logged(ctx, "get_units", {}, _run, confirmations=confirmations)
 
 

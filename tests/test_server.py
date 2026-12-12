@@ -229,6 +229,20 @@ def make_gameover(defeat: bool = True) -> GameOverStatus:
 # ---------------------------------------------------------------------------
 
 
+def test_visible_threat_scan_uses_the_native_unit_visibility_context():
+    class VisibilityConn(FakeConn):
+        async def execute_read(self, source):
+            raise RuntimeError("GameCore has no IsUnitVisible")
+
+        async def execute_write(self, source):
+            return _json_frame("THREATS_JSON", [
+                ["THREAT", "UNIT_PRIVATEER", 41, 6, 86, 100, 40, 50, 2, 63, "Barbarian", False, 1179654],
+            ])
+
+    threats = run(server.GameState(VisibilityConn()).get_threat_scan())
+    assert [(t.owner_id, t.unit_type) for t in threats] == [(63, "UNIT_PRIVATEER")]
+
+
 def test_generated_strategy_readers_return_named_reports():
     class StrategyConn(FakeConn):
         async def execute_read(self, source, timeout=None):

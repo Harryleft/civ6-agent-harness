@@ -411,7 +411,7 @@ class GameState:
         return lq.parse_spies_response(lines)
 
     async def get_builder_tasks(self) -> lq.BuilderTaskReport: return await self._query(lq.build_builder_tasks_query(), lq.parse_builder_tasks)
-    async def get_threat_scan(self) -> list[lq.ThreatInfo]: return await self._query(lq.build_threat_scan_query(), lq.parse_threat_scan_response, context="read")
+    async def get_threat_scan(self) -> list[lq.ThreatInfo]: return await self._query(lq.build_threat_scan_query(), lq.parse_threat_scan_response)
     async def get_decision_context(self, include=(), city_ids=(), view="brief") -> dict: return await decision.read_context(self, include, city_ids, view)
     async def get_city_yields(self, city_id=None, view="brief") -> dict: return await city_yields.read_context(self, city_id, view)
     async def get_city_growth(self, city_id=None, view="brief") -> dict: return await city_growth.read_context(self, city_id, view)
