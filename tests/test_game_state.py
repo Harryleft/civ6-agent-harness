@@ -386,6 +386,18 @@ class TestDiffSnapshots:
             assert ("repaired BUILDING_SHIPYARD" in event.message) is expected
             assert ("completion unconfirmed" in event.message) is not expected
 
+    def test_native_project_completion_survives_a_repeated_queue_item(self):
+        project = "PROJECT_TRAIN_ATHLETES"
+        facts = dict(x=29, y=13, owner_id=0, game_identity=("germany", 91))
+        before = _snap(cities={5: _city(5, building=project, **facts)})
+        after = _snap(cities={5: _city(5, building=project, **facts)})
+        assert not self.diff(before, after)
+        before.completed_after[5] = project
+        event, = self.diff(before, after)
+        assert f"finished building {project}" in event.message
+        after.cities[5].owner_id = 1
+        assert not self.diff(before, after)
+
     def test_project_conversion_requires_both_building_changes_in_same_city(self):
         coal, oil = "BUILDING_COAL_POWER_PLANT", "BUILDING_FOSSIL_FUEL_POWER_PLANT"
         facts = dict(x=29, y=13, owner_id=0, game_identity=("germany", 91))

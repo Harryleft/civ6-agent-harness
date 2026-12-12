@@ -225,20 +225,27 @@ for _,name in ipairs({"LocalPlayerTurnEnd","UnitOperationDeactivated","UnitOpera
     else attempt.capable=false end
 end
 if not attempt.capable then retireAttempt(attempt) end
--- City training can finish at an aerodrome or a harbor outside the city center.
-retireAttempt(__civmcpTraining)
-local training={token=REQUEST_TOKEN,scope=nextScope,units={},handlers={}}
-__civmcpTraining=training
+-- Order 0 trains units and order 3 runs projects. Firaxis can repeat the
+-- same CityProductionCompleted event during playback.
+retireAttempt(__civmcpProduction)
+local production={token=REQUEST_TOKEN,scope=nextScope,byCity={},handlers={}}
+__civmcpProduction=production
 local function onProduction(owner,city,order,item,canceled)
-    if __civmcpTraining~=training or not advance.entered or owner~=me or order~=0 or canceled~=false then return end
+    if __civmcpProduction~=production or not advance.entered or owner~=me or canceled~=false then return end
     if turnWorld()~=nextScope or not integer(city) or not integer(item) then return end
-    local unit=GameInfo.Units[item]
-    if unit then training.units[city]=unit.UnitType end
+    local name
+    if order==0 then local row=GameInfo.Units[item]; name=row and row.UnitType
+    elseif order==3 then local row=GameInfo.Projects[item]; name=row and row.ProjectType end
+    if name then
+        local items=production.byCity[city] or {}
+        items[name]=true
+        production.byCity[city]=items
+    end
 end
 pcall(function()
     local event=Events.CityProductionCompleted
     if type(event.Remove)=="function" then
-        training.handlers.CityProductionCompleted=onProduction
+        production.handlers.CityProductionCompleted=onProduction
         event.Add(onProduction)
     end
 end)
@@ -254,11 +261,13 @@ print("{SENTINEL}")
 """.replace("EXPECTED_TURN", expected).replace("EXPECTED_WORLD", world).replace("REQUEST_TOKEN", token).replace("{SENTINEL}", SENTINEL)
 
 
-def build_training_receipts_query(token: str, world: tuple[str, int, int], turn: int) -> str:
+def build_production_receipts_query(token: str, world: tuple[str, int, int], turn: int) -> str:
     scope = json.dumps("|".join(map(str, (*world, turn))))
-    return LUA_TURN_WORLD + f'''local r=__civmcpTraining
+    return LUA_TURN_WORLD + f'''local r=__civmcpProduction
 if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.scope then
-    for city,unit in pairs(r.units) do print("TRAINED|"..city.."|"..unit) end
+    for city,items in pairs(r.byCity) do
+        for item in pairs(items) do print("COMPLETED|"..city.."|"..item) end
+    end
 end
 print("{SENTINEL}")
 '''

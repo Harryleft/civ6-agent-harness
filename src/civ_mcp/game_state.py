@@ -1354,7 +1354,9 @@ class GameState:
             if same and ca.population < cb.population:
                 add(2, "city", f"{ca.name} population fell from {cb.population} to {ca.population}.")
             if ca.population > cb.population: add(3, "city", f"{ca.name} grew to population {ca.population}.")
-            if (item := cb.currently_building) not in ("NONE", "nothing", "CORRUPTED_QUEUE", "UNKNOWN") and ca.currently_building != item:
+            item = cb.currently_building
+            witnessed = same and before.completed_after.get(cid) == item
+            if item not in ("NONE", "nothing", "CORRUPTED_QUEUE", "UNKNOWN") and (ca.currently_building != item or witnessed):
                 now = now_map.get(ca.currently_building, ca.currently_building)
                 if (same and item in (cb.pillaged_buildings or ()) and item in (ca.buildings or ())
                         and ca.pillaged_buildings is not None and item not in ca.pillaged_buildings):
@@ -1369,7 +1371,7 @@ class GameState:
                     (item.startswith("DISTRICT_") and cb.completed_districts is not None and ca.completed_districts is not None
                      and any(d.split("@", 1)[0] == item for d in set(ca.completed_districts) - set(cb.completed_districts)))
                     or (item.startswith("BUILDING_") and cb.buildings is not None and ca.buildings is not None and item in set(ca.buildings) - set(cb.buildings))
-                    or (item.startswith("UNIT_") and before.trained_after.get(cid) == item)
+                    or witnessed
                     or (item.startswith("UNIT_") and any(uid not in before.units and u.unit_type == item and (u.x, u.y) == (ca.x, ca.y) for uid, u in after.units.items()))
                 ))
                 add(2, "city", f"{ca.name} finished building {item}. Now: {now}." if completed

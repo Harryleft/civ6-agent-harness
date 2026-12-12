@@ -137,7 +137,7 @@ CitySnapshot = _dto('CitySnapshot', (
 ))
 TurnSnapshot = _dto('TurnSnapshot', (
     'turn: int; units: dict[int, UnitInfo]; cities: dict[int, CitySnapshot]; current_research: str; current_civic: str; '
-    'stockpiles: list[ResourceStockpile] = []; trained_after: dict[int, str] = {}'
+    'stockpiles: list[ResourceStockpile] = []; completed_after: dict[int, str] = {}'
 ))
 TurnEvent = _dto('TurnEvent', 'priority: int; category: str; message: str')
 GameNotification = _dto('GameNotification', (
