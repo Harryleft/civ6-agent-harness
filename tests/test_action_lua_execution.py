@@ -166,3 +166,22 @@ Locale={Lookup=function(value) return value end}
     conn.lua.execute(lua.build_found_city(851974))
     assert conn.lua.globals().submissions == int(eligible)
     assert any(line.startswith("OK:FOUNDED|" if eligible else "ERR:CANNOT_FOUND|") for line in conn.rows)
+
+
+@pytest.mark.parametrize(("native_result", "expected"), [
+    ("return false", "ERR:CANNOT_FOUND|Native rules refused founding"),
+    ("return nil", "ERR:FOUND_ELIGIBILITY_UNKNOWN|"),
+    ("error('unavailable')", "ERR:FOUND_ELIGIBILITY_UNKNOWN|"),
+])
+def test_founding_distinguishes_native_refusal_from_unavailable_check(native_result, expected):
+    from civ_api import lua
+
+    conn = MovementConn()
+    conn.lua.execute("OperationResultsTypes={ALL=1};UnitOperationTypes.FOUND_CITY=10")
+    conn.lua.execute(f"UnitManager.CanStartOperation=function() {native_result} end")
+    conn.lua.execute("unit.GetMovesRemaining=function() return 0 end")
+    conn.lua.execute(lua.build_found_city(851974))
+    assert any(line.startswith(expected) for line in conn.rows)
+    if native_result == "return false":
+        assert any("0 movement points" in line for line in conn.rows)
+    assert conn.lua.globals().submissions == 0

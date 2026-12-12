@@ -233,12 +233,17 @@ def build_found_city(unit_index: int) -> str:
 local ok,allowed,results=pcall(function()
  return UnitManager.CanStartOperation(unit,UnitOperationTypes.FOUND_CITY,nil,false,OperationResultsTypes.ALL)
 end)
-if not ok or allowed~=true then
- local reason="Native founding eligibility unavailable or refused"
+if not ok or type(allowed)~="boolean" then
+ {_bail("ERR:FOUND_ELIGIBILITY_UNKNOWN|Could not read native founding eligibility. No founding request was submitted.")}
+end
+if not allowed then
+ local reason="Native rules refused founding on this tile."
  pcall(function()
   local failures=results[UnitOperationResults.FAILURE_REASONS]
   if type(failures)=="table" and failures[1] then reason=Locale.Lookup(failures[1]) end
  end)
+ local readMoves,moves=pcall(function() return unit:GetMovesRemaining() end)
+ if readMoves and moves==0 then reason=reason.." The unit has 0 movement points. Recheck this tile next turn." end
  {_bail_lua('"ERR:CANNOT_FOUND|"..reason')}
 end
 local x,y=unit:GetX(),unit:GetY()
