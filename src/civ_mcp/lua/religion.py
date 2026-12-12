@@ -32,15 +32,12 @@ if hasPantheon then
 end
 emit("STATUS", hasPantheon, beliefType, beliefName, tonumber(string.format("%.1f", faith)))
 if not hasPantheon then
-    local taken = {}
-    for i = 0, 62 do
-        if Players[i] and Players[i]:IsAlive() and i ~= me then
-            local ok, pan = pcall(function() return Players[i]:GetReligion():GetPantheon() end)
-            if ok and pan and pan >= 0 then taken[pan] = true end
-        end
-    end
+    local gameReligion=Game.GetReligion()
     for belief in GameInfo.Beliefs() do
-        if belief.BeliefClassType == "BELIEF_CLASS_PANTHEON" and not taken[belief.Index] then
+        if belief.BeliefClassType == "BELIEF_CLASS_PANTHEON"
+           and gameReligion:IsInSomePantheon(belief.Index)==false
+           and gameReligion:IsInSomeReligion(belief.Index)==false
+           and gameReligion:IsTooManyForReligion(belief.Index,pReligion:GetReligionTypeCreated())==false then
             emit("BELIEF", belief.BeliefType, Locale.Lookup(belief.Name), Locale.Lookup(belief.Description))
         end
     end
@@ -76,21 +73,8 @@ local function beliefAvailable(index)
     return not inPantheon and not inReligion and not tooMany
 end
 
-local takenReligions = {}
-for i = 0, 62 do
-    if Players[i] and Players[i]:IsAlive() then
-        pcall(function()
-            local pr = Players[i]:GetReligion()
-            if pr then
-                local rt = pr:GetReligionTypeCreated()
-                if rt >= 0 then takenReligions[rt] = true end
-            end
-        end)
-    end
-end
-
 for row in GameInfo.Religions() do
-    if row.ReligionType ~= "RELIGION_PANTHEON" and not row.ReligionType:find("CUSTOM") and not takenReligions[row.Index] then
+    if row.Pantheon==false and row.RequiresCustomName==false and gameReligion:HasBeenFounded(row.Index)==false then
         emit("RELIGION", row.ReligionType, Locale.Lookup(row.Name))
     end
 end

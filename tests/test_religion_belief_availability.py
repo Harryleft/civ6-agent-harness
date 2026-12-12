@@ -34,3 +34,14 @@ def test_query_excludes_unavailable_belief_but_keeps_legal_alternative(restricti
     assert conn.lua.eval("#submissions") == 0
     result = asyncio.run(state.found_religion("RELIGION_BUDDHISM", "BELIEF_WORK", "BELIEF_PROPERTY"))
     assert result.startswith("RELIGION_FOUNDED|")
+
+
+def test_selections_claimed_by_eliminated_players_stay_unavailable():
+    conn = query_conn()
+    conn.lua.execute('takenPantheon[1]=true;takenReligions[4]=true')
+    state = GameState(conn)
+    pantheon = asyncio.run(state.get_pantheon_status())
+    assert 'BELIEF_SPARK' not in {b.belief_type for b in pantheon.available_beliefs}
+    assert 'BELIEF_FORGE' in {b.belief_type for b in pantheon.available_beliefs}
+    founding = asyncio.run(state.get_religion_founding_status())
+    assert 'RELIGION_BUDDHISM' not in {r[0] for r in founding.available_religions}
