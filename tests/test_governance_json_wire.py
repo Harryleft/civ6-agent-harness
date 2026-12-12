@@ -127,3 +127,29 @@ def test_governor_count_binds_the_full_native_payload():
         partial = payload["rows"][:i] + payload["rows"][i+1:]
         with pytest.raises(ValueError):
             lq.parse_governors_response(["GOVERNOR_JSON|" + json.dumps(dict(payload, rows=partial))])
+
+
+@pytest.mark.parametrize("change", [
+    "two_residents", "forbidden_city", "missing_owner", "no_titles",
+    "unappointed_promotion", "second_base",
+])
+def test_governor_cross_row_conflicts_preserve_row_count(change):
+    rows = governor_snapshot()
+    assigned = [r for r in rows if r[0] == "APPOINTED"]
+    candidate = next(r for r in rows if r[0] == "AVAILABLE")
+    promo = next(r for r in rows if r[0] == "GOV_PROMO" and r[1] == candidate[1] and r[5] > 0)
+    if change == "two_residents":
+        assigned[1][4:6] = assigned[2][4:6]
+    elif change == "forbidden_city":
+        assigned[0][9] = True
+    elif change == "missing_owner":
+        assigned[0][10] = None
+    elif change == "no_titles":
+        candidate[5] = True
+    elif change == "unappointed_promotion":
+        promo.append(True)
+    else:
+        promo[5] = 0
+    for order in (rows, rows[::-1]):
+        with pytest.raises(ValueError):
+            lq.parse_governors_response(frame("GOVERNOR_JSON", order))

@@ -86,9 +86,13 @@ local function emitPromos(govType,govHash,g)
     for promo in GameInfo.GovernorPromotionSets() do
         if promo.GovernorType==govType then
             local pr=GameInfo.GovernorPromotions[promo.GovernorPromotion]
-            if pr and g and g:HasPromotion(pr.Hash) then
+            if not pr or pr.GovernorPromotionType~=promo.GovernorPromotion then emit("GOV_UNKNOWN");return end
+            local acquired=false
+            if g then acquired=bool(function() return g:HasPromotion(pr.Hash) end) end
+            if acquired==nil then emit("GOV_UNKNOWN");return end
+            if acquired then
                 if expand then emit("GOV_OWNED",govType,pr.GovernorPromotionType,Locale.Lookup(pr.Name),Locale.Lookup(pr.Description),pr.Level or 0,pr.Column or 0) end
-            elseif pr then
+            else
                 if g then
                     local allowed=bool(function() return pGovs:CanEarnPromotion(govHash,pr.Hash) end)
                     if expand or allowed~=false then emit("GOV_PROMO",govType,pr.GovernorPromotionType,Locale.Lookup(pr.Name),Locale.Lookup(pr.Description),pr.Level or 0,pr.Column or 0,allowed)
@@ -100,22 +104,26 @@ local function emitPromos(govType,govHash,g)
 end
 local appointedTypes={{}}
 for row in GameInfo.Governors() do
-    if row.TransitionStrength and row.TransitionStrength>0 and pGovs:HasGovernor(row.Hash) then
-        appointedTypes[row.GovernorType]=true; local g=pGovs:GetGovernor(row.Hash)
-        local cityID,cityName,established,turnsLeft,assignedCity=-1,"Unassigned",false,0,g:GetAssignedCity()
-        if assignedCity then
-            cityID,cityName=assignedCity:GetID(),Locale.Lookup(assignedCity:GetName())
-            established=bool(function() return g:IsEstablished() end)
-            if established==false then turnsLeft=governorCountdown(g) elseif established==nil then turnsLeft=nil end
+    if row.TransitionStrength and row.TransitionStrength>0 then
+        local has=bool(function() return pGovs:HasGovernor(row.Hash) end)
+        if has==nil then emit("GOV_UNKNOWN") end
+        if has then
+            appointedTypes[row.GovernorType]=true; local g=pGovs:GetGovernor(row.Hash)
+            local cityID,cityName,established,turnsLeft,assignedCity=-1,"Unassigned",false,0,g:GetAssignedCity()
+            if assignedCity then
+                cityID,cityName=assignedCity:GetID(),Locale.Lookup(assignedCity:GetName())
+                established=bool(function() return g:IsEstablished() end)
+                if established==false then turnsLeft=governorCountdown(g) elseif established==nil then turnsLeft=nil end
+            end
+            local neutralized=observed(function() return g:GetNeutralizedTurns() end)
+            if type(neutralized)~="number" or neutralized<0 or neutralized%1~=0 then neutralized=nil end
+            local cannotAssign=observed(function()
+                local rule=GameInfo.GovernorsCannotAssign[row.GovernorType]
+                return rule~=nil and (rule.CannotAssign==true or rule.CannotAssign==1)
+            end)
+            emit("APPOINTED",row.GovernorType,Locale.Lookup(row.Name),Locale.Lookup(row.Title),cityID,cityName,established,turnsLeft,neutralized,cannotAssign,assignedCity and assignedCity:GetOwner() or nil)
+            emitPromos(row.GovernorType,row.Hash,g)
         end
-        local neutralized=observed(function() return g:GetNeutralizedTurns() end)
-        if type(neutralized)~="number" or neutralized<0 or neutralized%1~=0 then neutralized=nil end
-        local cannotAssign=observed(function()
-            local rule=GameInfo.GovernorsCannotAssign[row.GovernorType]
-            return rule~=nil and (rule.CannotAssign==true or rule.CannotAssign==1)
-        end)
-        emit("APPOINTED",row.GovernorType,Locale.Lookup(row.Name),Locale.Lookup(row.Title),cityID,cityName,established,turnsLeft,neutralized,cannotAssign,assignedCity and assignedCity:GetOwner() or nil)
-        emitPromos(row.GovernorType,row.Hash,g)
     end
 end
 for gov in GameInfo.Governors() do
@@ -243,8 +251,11 @@ def parse_governors_response(lines: list[str]) -> GovernorStatus:
     status = coverage = None
     appointed, available, promos_by_gov, owned = [], [], {}, {}
     governors, promotions = set(), set()
+    occupied = set()
     for p in decode_rows(lines, "GOVERNOR_JSON"):
         t = p[0]
+        if t == "GOV_UNKNOWN":
+            raise ValueError("Native governor roster unavailable")
         if t == "GOV_COVERAGE" and coverage is None and valid_cells(p[1:], "ii") and min(p[1:]) >= 0:
             coverage = p[1:]
         elif t == "STATUS" and status is None and valid_cells(p[1:], "iiB") and 0 <= p[2] <= p[1]:
@@ -256,9 +267,14 @@ def parse_governors_response(lines: list[str]) -> GovernorStatus:
                     or (established is True and (city < 0 or eta != 0))
                     or (established is None and eta is not None)
                     or (city == -1 and eta not in (None, 0))
+                    or (city >= 0 and (cannot_assign is True or (len(p) == 11 and owner is None)))
                     or not valid_cells([cannot_assign], "B")
                     or (owner is not None and (city < 0 or type(owner) is not int or not 0 <= owner <= 62))):
                 raise ValueError("Invalid governor assignment")
+            if owner is not None:
+                if (owner, city) in occupied:
+                    raise ValueError("Multiple local governors in the same city")
+                occupied.add((owner, city))
             appointed.append(AppointedGovernor(p[1], p[2], city, p[5], established, eta,
                                                neutralized_turns=neutralized, cannot_assign=cannot_assign,
                                                assigned_city_owner=owner))
@@ -289,8 +305,17 @@ def parse_governors_response(lines: list[str]) -> GovernorStatus:
         gov.available_promotions = promos_by_gov.get(gov.governor_type, [])
         gov.acquired_promotions = owned.get(gov.governor_type, [])
     for gov in available:
+        if gov.can_appoint is True and not (can_appoint and pts_avail > 0):
+            raise ValueError("Available governor conflicts with appointment budget")
+        base_seen = False
         for pr in promos_by_gov.get(gov.governor_type, []):
-            if pr.level == 0: gov.base_ability, gov.base_ability_desc = pr.name, pr.description
+            if pr.can_earn is not None:
+                raise ValueError("Promotion eligibility for unappointed governor")
+            if pr.level == 0:
+                if base_seen:
+                    raise ValueError("Multiple governor base abilities")
+                base_seen = True
+                gov.base_ability, gov.base_ability_desc = pr.name, pr.description
             else: gov.promotions.append(pr)
     can_appoint = can_appoint and pts_avail > 0 and any(gov.can_appoint is True for gov in available)
     return GovernorStatus(pts_avail, pts_spent, can_appoint, appointed, available, omitted_p, omitted_a)

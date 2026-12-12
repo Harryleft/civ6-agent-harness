@@ -109,3 +109,19 @@ def test_missing_establishment_observation_does_not_start_a_countdown():
     assert status.appointed[0].is_established is None
     assert status.appointed[0].turns_to_establish is None
     assert "establishment unknown" in narrate_governors(status)
+
+
+def test_ambiguous_native_ownership_cannot_create_a_governor_or_promotion():
+    import pytest
+
+    for change in (
+        'pg.HasGovernor=function() return nil end',
+        'pg.HasGovernor=function() return 0 end',
+        'g.HasPromotion=function() return nil end',
+        'g.HasPromotion=function() return 0 end',
+        'GameInfo.GovernorPromotions.GOVERNOR_EDUCATOR_LIBRARIAN=nil',
+    ):
+        conn = GovernorConn()
+        conn.lua.execute('local pg=Players[0]:GetGovernors();local g=addGovernor(101);' + change)
+        with pytest.raises(ValueError, match="roster"):
+            asyncio.run(GameState(conn).get_governors(include_ineligible=True))
