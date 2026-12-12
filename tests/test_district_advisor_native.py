@@ -128,3 +128,28 @@ Players[0].GetResources=function() return {IsResourceVisible=function() return %
     assert ("DISPLACES fish" in text) == (visible == "true")
     assert ("resource unknown" in text) == (visible == "nil")
     assert conn.lua.eval("native_requests") == 0
+
+
+@pytest.mark.parametrize("kind", ["district", "wonder"])
+@pytest.mark.parametrize("fault", ["lost_row", "lost_tail", "duplicate", "truncated"])
+def test_incomplete_placement_report_never_becomes_a_smaller_valid_list(kind, fault):
+    from test_wonder_advisor_native import connection, read
+
+    conn = connection() if kind == "wonder" else DistrictAdvisorConn()
+    conn.lua.execute("targets={[1933683541]={1776,1701}}")
+    execute = conn.execute_write
+
+    async def damaged_reply(source):
+        lines = await execute(source)
+        if fault == "lost_row":
+            return lines[1:]
+        if fault == "lost_tail":
+            return lines[:-1]
+        if fault == "duplicate":
+            return [lines[0], lines[0], *lines[2:]]
+        return [lines[0].rsplit("|", 1)[0], *lines[1:]]
+
+    conn.execute_write = damaged_reply
+    with pytest.raises(ValueError, match="placement"):
+        read(conn) if kind == "wonder" else conn.advice()
+    assert conn.lua.eval("native_requests") == 0

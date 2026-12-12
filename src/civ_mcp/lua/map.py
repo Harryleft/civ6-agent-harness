@@ -407,7 +407,8 @@ for _,pIdx in ipairs(indices) do
     local terrain=(tI and Locale.Lookup(tI.Name) or "unknown")..(plot:IsHills() and " Hills" or "")..(fI and (" "..Locale.Lookup(fI.Name)) or "")
     local resource,improvement=placementContents(me,plot)
     print("DPLOT|"..plot:GetX()..","..plot:GetY().."|"..val(s).."|"..val(p).."|"..val(g).."|"..val(f).."|"..val(c).."|"..val(total).."|".._cleanBar(terrain).."|"..val(food).."|"..resource.."|"..improvement)
-end""")
+end
+print("DPLOT_TOTAL|"..#indices)""")
 
 
 def build_wonder_advisor_query(city_id: int, wonder_name: str) -> str:
@@ -424,7 +425,8 @@ for _,pIdx in ipairs(indices) do
     local tI,fI=GameInfo.Terrains[plot:GetTerrainType()],GameInfo.Features[plot:GetFeatureType()]
     local resName,impName=placementContents(me,plot)
     print("WPLOT|"..plot:GetX()..","..plot:GetY().."|"..(tI and tI.TerrainType or "?").."|"..(fI and fI.FeatureType or "none").."|"..tostring(plot:IsRiver()).."|"..tostring(plot:IsCoastalLand()).."|"..resName.."|"..impName.."|0")
-end""")
+end
+print("WPLOT_TOTAL|"..#indices)""")
 
 
 def build_purchasable_tiles_query(city_id: int) -> str:
@@ -545,21 +547,35 @@ def parse_empire_resources_response(lines: list[str]) -> tuple[list[ResourceStoc
     return stockpiles, owned, nearby, luxuries
 
 
+def _placement_rows(lines: list[str], tag: str, width: int):
+    records = [line for line in lines if line != SENTINEL]
+    # The native query reports zero targets separately as ERR:NO_TILES.
+    if len(records) < 2 or records[-1] != f"{tag}_TOTAL|{len(records)-1}":
+        raise ValueError("Native placement report incomplete")
+    seen = set()
+    for line in records[:-1]:
+        parts = line.split("|")
+        if len(parts) != width or parts[0] != tag or not re.fullmatch(r"[0-9]+,[0-9]+", parts[1]):
+            raise ValueError("Malformed native placement row")
+        xy = tuple(map(int, parts[1].split(",")))
+        if xy in seen:
+            raise ValueError("Duplicate native placement plot")
+        seen.add(xy)
+        yield xy, parts
+
+
 def parse_district_advisor_response(lines: list[str]) -> list[DistrictPlacement]:
     results = []
-    for line in lines:
-        if line.startswith("DPLOT|") and len(p := line.split("|")) >= 9:
-            xs, ys = p[1].split(",")
-            vals = list(zip(("science", "production", "gold", "faith", "culture"), p[2:7]))
-            if len(p) >= 10: vals.append(("food", p[9]))
-            adj = {k: v for k, raw in vals if (v := _float(raw)) is None or v != 0}
-            results.append(DistrictPlacement(int(xs), int(ys), adj, _float(p[7]), p[8], *p[10:12]))
+    for (x, y), p in _placement_rows(lines, "DPLOT", 12):
+        vals = zip(("science", "production", "gold", "faith", "culture", "food"), [*p[2:7], p[9]])
+        adj = {k: v for k, raw in vals if (v := _float(raw)) is None or v != 0}
+        results.append(DistrictPlacement(x, y, adj, _float(p[7]), p[8], p[10], p[11]))
     return results
 
 
 def parse_wonder_advisor_response(lines: list[str]) -> list[WonderPlacement]:
-    return [WonderPlacement(int(xs), int(ys), p[2], p[3], p[4] == "true", p[5] == "true", p[6], p[7], int(p[8]))
-            for line in lines if line.startswith("WPLOT|") and len(p := line.split("|")) >= 9 for xs, ys in (p[1].split(","),)]
+    return [WonderPlacement(x, y, p[2], p[3], p[4] == "true", p[5] == "true", p[6], p[7], int(p[8]))
+            for (x, y), p in _placement_rows(lines, "WPLOT", 9)]
 
 
 def parse_purchasable_tiles_response(lines: list[str]) -> list[PurchasableTile]:
