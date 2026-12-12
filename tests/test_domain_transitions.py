@@ -3,7 +3,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from test_domain_batch import CITIES, SAMPLE, parse_sections, readers, unpack
+from test_domain_batch import CITIES, SAMPLE, check_shared_facts, parse_sections, readers, unpack
 
 # Select the related rows only. The full native receipts are verified by scan.py.
 SERIES = SAMPLE.with_name("domain-transitions.json")
@@ -23,9 +23,15 @@ ESCAPE = SAMPLE.with_name("domain-escape.json")
 ESCAPE_POINTS = [("DH", n) for n in (13, 47, 281, 316, 351, 479, 563, 617)]
 
 
-def project(index, sources=POINTS, item="UNIT_CULTIST"):
+EGYPT = SAMPLE.with_name("domain-egypt.json")
+EGYPT_POINTS = [("DL", n) for n in (499, 521, 588, 613)]
+EGYPT_CITIES = [*CITIES, 262147]
+PARTNERS = [1, 2, 3]
+
+
+def project(index, sources=POINTS, item="UNIT_CULTIST", cities=CITIES, partners=()):
     points = []
-    selected = readers(CITIES)
+    selected = readers(cities, partners)
     for session, seq in sources:
         path = Path(f".scratch/civ6/AdvancedSeven-20261212-{session}/debug.jsonl")
         raw = next(line for line in path.read_bytes().splitlines() if json.loads(line)['sequence'] == seq)
@@ -33,8 +39,8 @@ def project(index, sources=POINTS, item="UNIT_CULTIST"):
         digest = sha256(raw).hexdigest()
         assert index[session, seq] == digest and cell["tool"] == "run_lua" and not cell["is_error"]
         (world, turn), frames = unpack(cell["result"]["content"][0]["text"], selected)
-        parse_sections(selected, frames)
-        for city in CITIES:
+        check_shared_facts(parse_sections(selected, frames))
+        for city in cities:
             key = f"production_{city}"
             frames[key] = [row for row in frames[key] if f"|{item}|" in row]
         points.append(dict(source=f"{session}{seq}", digest=digest, world=list(world), turn=turn, frames=frames))
@@ -191,11 +197,45 @@ def test_operation_escape_return_and_redeployment():
     assert arrived.mission_targets["STEAL_TECH_BOOST"] == [[43, 25]]
 
 
+def test_congress_with_concurrent_arrival_and_spy_training():
+    selected = readers(EGYPT_CITIES, PARTNERS)
+    points = json.loads(EGYPT.read_text())
+    assert [p["source"] for p in points] == [f"{s}{i}" for s, i in EGYPT_POINTS]
+    assert all(p["world"] == ["CIVILIZATION_EGYPT", 54122368, 0] for p in points)
+    assert [p["turn"] for p in points] == [221, 222, 223, 223]
+    states = [{key: selected[key][1](rows) for key, rows in p["frames"].items()} for p in points]
+    assert [(s["congress"].turns_until_next, s["congress"].favor) for s in states] == [
+        (1, 112), (0, 115), (19, 60), (19, 60)]
+    for state in states:
+        check_shared_facts(state)
+        assert state["envoys"].city_states[0].effective_envoys == 6
+        china = state["trade_1"]
+        # City IDs are scoped to the owner. Both destinations carry ID 196610.
+        own, = [c for c in china.our_cities if c.city_id == 196610]
+        foreign, = [c for c in china.their_cities if c.city_id == 196610]
+        assert (own.name, foreign.name) == ("底比斯", "邯郸")
+        civ, = [c for c in state["diplomacy"] if c.player_id == 1]
+        visible, = [c for c in civ.visible_cities if (c.x, c.y) == (23, 29)]
+        assert (foreign.name, foreign.population) == (visible.name, visible.population)
+    for state in states[:2]:
+        moving, = state["spies"]
+        assert (moving.name, moving.unit_id, moving.return_turn) == ("阿梅斯", None, 223)
+    for state in states[2:]:
+        assert {(s.unit_id, s.city_owner, s.city_name) for s in state["spies"]} == {
+            (1769472, 0, "底比斯"), (1703947, 1, "邯郸")}
+    assert [s["production_196610"][0].cost for s in states] == [150, 150, 187, 187]
+    available = {s.unit_id: s.mission_targets for s in states[2]["spies"]}
+    for spy in states[3]["spies"]:
+        assert [spy.x, spy.y] in available[spy.unit_id][spy.current_mission]
+        assert spy.current_mission == ("COUNTERSPY" if spy.city_owner == 0 else "GAIN_SOURCES")
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
     for path, points in ((SERIES, project(index)), (OVERLAP, project(index, LATE_POINTS, "UNIT_SPY")),
                          (MISSIONS, project(index, MISSION_POINTS, "UNIT_SPY")),
+                         (EGYPT, project(index, EGYPT_POINTS, "UNIT_SPY", EGYPT_CITIES, PARTNERS)),
                          (ESCAPE, project(index, ESCAPE_POINTS, "DISTRICT_THEATER"))):
         if path.exists():
             assert json.loads(path.read_text()) == points
@@ -205,4 +245,5 @@ if __name__ == "__main__":
     test_alliance_envoys_and_spy_overlap()
     test_spy_training_and_concurrent_assignments()
     test_operation_escape_return_and_redeployment()
-    print("Verified 35 live observations against raw receipts")
+    test_congress_with_concurrent_arrival_and_spy_training()
+    print("Verified 39 live observations against raw receipts")
