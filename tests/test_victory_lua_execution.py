@@ -234,3 +234,16 @@ Players[1].GetCities=function()return rivals end
 """)
     facts = asyncio.run(GameState(conn).get_victory_progress())
     assert facts.capitals_held == {'Our civilization': True, 'Known rival': False}
+
+
+def test_equal_demographics_have_same_rank_and_missing_land_is_not_zero():
+    for local_id in range(3):
+        conn = VictoryConn()
+        conn.lua.globals().current = local_id
+        conn.lua.execute("""
+Game.GetLocalPlayer=function()return current end
+Map.GetCityPlots=function()error('land unavailable')end
+""")
+        facts = asyncio.run(GameState(conn).get_victory_progress())
+        assert facts.demographics['GNP'].rank == 1
+        assert 'Land' not in facts.demographics

@@ -149,13 +149,20 @@ for i=0,62 do local p=Players[i]; if p and p:IsMajor() and p:IsAlive() then
         if createdRel~=nil and createdRel>=0 then local rE=GameInfo.Religions[createdRel]; emit("RELFOUNDED",i,rE and Locale.Lookup(rE.Name) or "Unknown") end
     end
     local totalPop,totalFood,totalProd,ownedPlots=0,0,0,0
+    local landKnown,seenPlots=true,{{}}
     for _,c in p:GetCities():Members() do
         totalPop,totalFood,totalProd=totalPop+c:GetPopulation(),totalFood+c:GetYield(0),totalProd+c:GetYield(1)
-        local ok,pp=pcall(function() return Map.GetCityPlots():GetPurchasedPlots(c) end); if ok and pp then ownedPlots=ownedPlots+#pp end
+        local pp=observed(function()return Map.GetCityPlots():GetPurchasedPlots(c)end)
+        if type(pp)~="table" then landKnown=false else
+            for _,index in pairs(pp) do
+                if type(index)~="number" or index<0 or index%1~=0 then landKnown=false
+                elseif not seenPlots[index] then seenPlots[index]=true; ownedPlots=ownedPlots+1 end
+            end
+        end
     end
     local mine=(i==me)
     dPop[#dPop+1]={{v=totalPop,mine=mine}}; dMil[#dMil+1]={{v=p:GetStats():GetMilitaryStrength(),mine=mine}}; dFood[#dFood+1]={{v=totalFood,mine=mine}}
-    dGold[#dGold+1]={{v=p:GetTreasury():GetGoldYield()-p:GetTreasury():GetTotalMaintenance(),mine=mine}}; dLand[#dLand+1]={{v=ownedPlots,mine=mine}}; dProd[#dProd+1]={{v=totalProd,mine=mine}}
+    dGold[#dGold+1]={{v=p:GetTreasury():GetGoldYield()-p:GetTreasury():GetTotalMaintenance(),mine=mine}}; dLand[#dLand+1]={{v=landKnown and ownedPlots or nil,mine=mine}}; dProd[#dProd+1]={{v=totalProd,mine=mine}}
 end end
 for _,sid in ipairs(culturePlayers) do
     local src=Players[sid]; local cul=observed(function() return src:GetCulture() end); local fc=observed(function() return cul:GetTurnsUntilVictory() end)
@@ -172,8 +179,14 @@ for _,sid in ipairs(culturePlayers) do
     end end
 end
 local function emitDemo(label,arr)
-    table.sort(arr,function(a,b) return a.v>b.v end); local best,worst,total,myRank,myVal=arr[1].v,arr[#arr].v,0,0,0
-    for idx,e in ipairs(arr) do total=total+e.v; if e.mine then myRank,myVal=idx,e.v end end
+    local best,worst,total,myRank,myVal=-math.huge,math.huge,0,1,nil
+    for _,e in ipairs(arr) do
+        if e.v==nil then return end
+        total=total+e.v; best=math.max(best,e.v); worst=math.min(worst,e.v)
+        if e.mine then myVal=e.v end
+    end
+    if myVal==nil then return end
+    for _,e in ipairs(arr) do if e.v>myVal then myRank=myRank+1 end end
     emit("DEMO",label,myRank,tonumber(string.format("%.1f",myVal)),tonumber(string.format("%.1f",best)),tonumber(string.format("%.1f",total/#arr)),tonumber(string.format("%.1f",worst)))
 end
 emitDemo("Population",dPop); emitDemo("Soldiers",dMil); emitDemo("CropYield",dFood); emitDemo("GNP",dGold); emitDemo("Land",dLand); emitDemo("Goods",dProd)
