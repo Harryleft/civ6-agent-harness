@@ -105,3 +105,9 @@ Map.GetPlotDistance=function(a,b,c,d) local dx=math.abs(a-c)%5;return math.min(d
     report=narrate_empire_resources(stock,owned,nearby,lux)
     assert 'Nearby Unclaimed'not in report and 'owner player 1'in report and 'owner unclaimed'in report
     assert 'pillaged yes'in report and 'does not confirm resource supply'in report
+
+
+def test_empire_counts_extra_luxuries_without_claiming_a_trade_limit():
+    report = narrate_empire_resources([], [], [], {"AMBER": 2, "SILK": 1})
+    assert "AMBER: 2 (1 surplus)" in report and "SILK: 1" in report
+    assert "tradeable" not in report

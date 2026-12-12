@@ -434,7 +434,7 @@ def narrate_empire_resources(stockpiles: list[lq.ResourceStockpile], owned: list
         "Empire Resources:",
         fragment("Resource visibility/scan completeness unknown; partial observations follow.", visibility_known is not True),
         section("\nStrategic Stockpiles:", stockpiles, stockpile_row, when=bool(stockpiles)),
-        section("\nLuxury Resources:", sorted(luxuries.items()), lambda kv: f"  {kv[0]}: {kv[1]}{_w(kv[1] > 1, f' ({kv[1] - 1} tradeable)')}", when=bool(luxuries)),
+        section("\nLuxury Resources:", sorted(luxuries.items()), lambda kv: f"  {kv[0]}: {kv[1]}{_w(kv[1] > 1, f' ({kv[1] - 1} surplus)')}", when=bool(luxuries)),
         section(None, sections, lambda spec: section(f"\n{spec[1]}:", [r for r in owned if r.resource_class == spec[0]], lambda r: f"  {r.name} at ({r.x},{r.y}) — {resource_plot_description(r)}", when=any(r.resource_class == spec[0] for r in owned))),
         section("\nNearby Resource Observations (ownership shown separately):", nearby, lambda r: f"  [{cls_prefix.get(r.resource_class, '?')}] {r.name} at ({r.x},{r.y}) — {r.distance} tiles from {r.nearest_city}; {resource_plot_description(r)}", when=bool(nearby)),
         "Facility presence/pillage does not confirm resource supply or yields. Purchase/development eligibility unchecked; fogged foreign plot details stay unknown.",
