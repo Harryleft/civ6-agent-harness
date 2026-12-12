@@ -712,10 +712,10 @@ def narrate_city_states(status: lq.EnvoyStatus) -> str:
 
 def narrate_pantheon_status(status: lq.PantheonStatus) -> str:
     if status.has_pantheon:
-        return render_lines(f"Pantheon: {status.current_belief_name} ({status.current_belief})", f"Faith: {status.faith_balance:.0f}")
+        return render_lines(f"Pantheon: {status.current_belief_name} ({status.current_belief})", f"Faith: {number(status.faith_balance)}")
     avail = status.available_beliefs or []
     return render_lines(
-        f"No pantheon selected. Faith: {status.faith_balance:.0f}",
+        f"No pantheon selected. Faith: {number(status.faith_balance)}",
         section(f"\n{len(avail)} available beliefs:", avail, belief_row, when=bool(avail)),
         fragment("\nUse choose_pantheon(belief_type) to found a pantheon.", bool(avail)),
         fragment("No beliefs available (all taken or insufficient faith).", not avail),
@@ -724,10 +724,10 @@ def narrate_pantheon_status(status: lq.PantheonStatus) -> str:
 
 def narrate_religion_founding_status(status: lq.ReligionFoundingStatus) -> str:
     if status.has_religion:
-        return render_lines(f"Religion: {status.religion_name} ({status.religion_type})", f"Faith: {status.faith_balance:.0f}", "You have already founded a religion.")
+        return render_lines(f"Religion: {status.religion_name} ({status.religion_type})", f"Faith: {number(status.faith_balance)}", "You have already founded a religion.")
     rels = status.available_religions or []
     return render_lines(
-        f"No religion founded. Faith: {status.faith_balance:.0f}",
+        f"No religion founded. Faith: {number(status.faith_balance)}",
         f"Pantheon: index {status.pantheon_index}" if status.pantheon_index >= 0 else "No pantheon selected.",
         section(f"\nAvailable religions ({len(rels)}):", rels, lambda r: f"  {r[1]} ({r[0]})", when=bool(rels)),
         section(None, status.beliefs_by_class.items(), lambda g: section(f"\n{g[0].replace('BELIEF_CLASS_', '').title()} beliefs ({len(g[1])}):", g[1], belief_row)),

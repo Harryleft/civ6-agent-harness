@@ -31,7 +31,7 @@ if hasPantheon then
         beliefName = Locale.Lookup(entry.Name)
     end
 end
-emit("STATUS", hasPantheon, beliefType, beliefName, tonumber(string.format("%.1f", faith)))
+emit("STATUS", hasPantheon, beliefType, beliefName, faith)
 if not hasPantheon then
     local gameReligion=Game.GetReligion()
     for belief in GameInfo.Beliefs() do
@@ -63,7 +63,7 @@ if relCreated >= 0 then
         emit("MYRELIGION", rRow.ReligionType, foundedReligionName(relCreated))
     end
 end
-emit("STATUS", relCreated, pantheon, tonumber(string.format("%.0f", faith)))
+emit("STATUS", relCreated, pantheon, faith)
 
 local gameReligion = Game.GetReligion()
 local function beliefAvailable(index)

@@ -12,22 +12,22 @@ def frame(prefix, rows):
     return [prefix + "|" + json.dumps({"schema_version": 1, "rows": rows})]
 
 
-def test_pantheon_json_preserves_localization_rounding_dto_and_narration():
+def test_pantheon_json_preserves_localization_and_faith_precision():
     conn = query_conn()
     conn.lua.globals().belief_name = 'Sky | "Pantheon" \\ ☾'
     conn.lua.globals().belief_description = 'First line\nSecond\tline | ☾'
-    conn.lua.execute("pantheon=-1;faith=100.24;GameInfo.Beliefs[1].Name=belief_name;GameInfo.Beliefs[1].Description=belief_description")
+    conn.lua.execute("pantheon=-1;faith=6.69140625;GameInfo.Beliefs[1].Name=belief_name;GameInfo.Beliefs[1].Description=belief_description")
 
     lines = asyncio.run(conn.execute_write(lq.build_pantheon_status_query()))
     rows = decode_rows(lines, "PANTHEON_JSON")
     status = lq.parse_pantheon_status_response(lines)
 
-    assert rows[0] == ["STATUS", False, "None", "None", 100.2]
+    assert rows[0] == ["STATUS", False, "None", "None", 6.69140625]
     assert rows[1] == ["BELIEF", "BELIEF_SPARK", 'Sky | "Pantheon" \\ ☾', 'First line\nSecond\tline | ☾']
-    assert not status.has_pantheon and status.faith_balance == 100.2
+    assert not status.has_pantheon and status.faith_balance == 6.69140625
     assert status.available_beliefs[0].name == 'Sky | "Pantheon" \\ ☾'
     assert status.available_beliefs[0].description == 'First line\nSecond\tline | ☾'
-    assert 'No pantheon selected. Faith: 100' in narrate.narrate_pantheon_status(status)
+    assert 'No pantheon selected. Faith: 6.69140625' in narrate.narrate_pantheon_status(status)
     assert conn.lua.eval("#submissions") == 0
 
 
@@ -40,7 +40,8 @@ def test_religion_choices_json_preserves_founded_and_available_text():
     founded_lines = asyncio.run(conn.execute_write(lq.build_religion_beliefs_query()))
     founded = lq.parse_religion_beliefs_response(founded_lines)
     assert founded.has_religion and founded.religion_name == 'Dharma | "Eightfold" \\ ☾'
-    assert founded.faith_balance == 89.0 and founded.pantheon_index == 1
+    assert "Faith: 88.6" in narrate.narrate_religion_founding_status(founded)
+    assert founded.faith_balance == 88.6 and founded.pantheon_index == 1
     assert 'Religion: Dharma | "Eightfold" \\ ☾ (RELIGION_BUDDHISM)' in narrate.narrate_religion_founding_status(founded)
 
     conn.lua.execute("created=-1")
