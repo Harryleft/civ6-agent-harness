@@ -267,7 +267,10 @@ def _validate_spies(records, owner):
         if row[0] == "SPY_OWNER":
             continue
         if row[0] == "OFFMAP_SPY":
-            if len(row) != 8 or any(type(row[i]) is not int for i in (2, 3, 4, 5, 7)):
+            # The native reader omits ReturnTurn=-1 (not travelling).
+            if (len(row) != 8 or any(type(row[i]) is not int for i in (2, 3, 4, 5, 7))
+                    or not isinstance(row[1], str) or not row[1].strip()
+                    or row[4] < 1 or row[5] < 0 or not -1 <= row[7] <= 62):
                 raise ValueError("Malformed travelling spy")
             continue
         if (row[0] != "SPY" or len(row) not in (13, 14, 15, 16)
@@ -278,7 +281,8 @@ def _validate_spies(records, owner):
         if min(row[5:8]) < 0 or not -1 <= row[9] <= 62:
             raise ValueError("Invalid spy progress or host")
         if ((row[12] != "on_mission" and row[11] != "none")
-                or (row[11] == "COUNTERSPY" and row[9] not in (-1, owner))):
+                or (row[11] == "COUNTERSPY" and row[9] not in (-1, owner))
+                or (row[9] == owner and row[11] in SPY_OPERATIONS and row[11] not in ("COUNTERSPY", "TRAVEL"))):
             raise ValueError("Spy mission conflicts with status or host")
         ids.add(row[1])
         ops = _string_list(row[10])
@@ -286,6 +290,7 @@ def _validate_spies(records, owner):
         unknown = _string_list(row[14]) if len(row) >= 15 else []
         if (row[12] not in ("idle", "escaping", "in_transit", "on_mission", "unknown")
                 or (row[12] != "idle" and (ops or unknown)) or (routes and row[12] != "escaping")
+                or len(set(routes)) != len(routes) or not set(routes).issubset(SPY_ESCAPE_DISTRICTS)
                 or len(set(ops + unknown)) != len(ops) + len(unknown)):
             raise ValueError("Conflicting spy operations")
         if len(row) == 16:

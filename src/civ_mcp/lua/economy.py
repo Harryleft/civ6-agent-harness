@@ -298,6 +298,9 @@ def _xy(value: str) -> tuple[int, int]:
 
 
 def _trade_facts(parts: list, start: int) -> dict:
+    domestic, city_state, quest = parts[start:start + 3]
+    if (domestic and city_state) or (quest and city_state is not True):
+        raise ValueError("Inconsistent trade quest or city-state identity")
     return {
         "is_domestic": _flag(parts[start]),
         "is_city_state": parts[start + 1],

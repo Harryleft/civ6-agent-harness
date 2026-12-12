@@ -394,9 +394,16 @@ def parse_deal_options_response(lines: list[str], *, expected_player: int | None
                 raise ValueError("Invalid trade direction or repeated summary")
             side, value = fields
             if tag == "CAPTIVES":
-                if value is not None and (not isinstance(value, list)
-                        or not all(isinstance(s, str) and s.strip() for s in value) or len(set(value)) != len(value)):
-                    raise ValueError("Invalid captive trade offers")
+                if value is not None:
+                    if not isinstance(value, list):
+                        raise ValueError("Invalid captive trade offers")
+                    # The native deal identifies a captive by ForType within this direction.
+                    indices = set()
+                    for label in value:
+                        match = isinstance(label, str) and re.fullmatch(r"(.+) \(name index (0|[1-9][0-9]*)\)", label)
+                        if not match or not match[1].strip() or match[2] in indices:
+                            raise ValueError("Invalid captive trade identity")
+                        indices.add(match[2])
             elif type(value) is not bool:
                 raise ValueError("Invalid trade eligibility")
             directional[tag, side] = value

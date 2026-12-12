@@ -119,6 +119,40 @@ def test_same_size_corruptions_are_rejected(key):
     assert total > 0 and not missed, missed
 
 
+@pytest.mark.parametrize("source,key,tag,pos,value", [
+    ("DQ440", "spies", "OFFMAP_SPY", 1, " "),
+    ("DQ440", "spies", "OFFMAP_SPY", 4, 0),
+    ("DQ440", "spies", "OFFMAP_SPY", 5, -1),
+    ("DQ440", "spies", "OFFMAP_SPY", 7, 64),
+    ("DQ419", "spies", "SPY", 13, ["DISTRICT_CAMPUS"]),
+    ("DQ419", "spies", "SPY", 13, ["DISTRICT_AERODROME"] * 2),
+    ("DQ565", "spies", "SPY", 11, "SIPHON_FUNDS"),
+    ("DQ565", "spies", "SPY", 14, ["UNKNOWN_OP"]),
+    ("DQ467", "trade_1", "CAPTIVES", 2, ["龙 (name index -1)", "费 (name index 1)"]),
+    ("DQ467", "trade_1", "CAPTIVES", 2, ["龙 (name index 1)", "费 (name index 1)"]),
+    ("DQ565", "routes", "ROUTE", 6, True),
+    ("DQ565", "routes", "ROUTE", 7, True),
+])
+def test_transfer_rejects_contradictory_choices(source, key, tag, pos, value):
+    from test_domain_batch import replace_json
+
+    points = json.loads(SAMPLE.with_name("domain-transfer.json").read_text())
+    lines, = [p["frames"][key] for p in points if p["source"] == source]
+    parse = readers([], [1], routes=True)[key][1]
+    parse(lines)
+
+    def change(rows):
+        row = next(r for r in rows if r[0] == tag and
+                   (tag != "SPY" or (r[12] == "escaping" if pos == 13 else r[11] == "COUNTERSPY"))
+                   and (tag != "CAPTIVES" or r[1] == "OURS"))
+        assert row[pos] != value
+        row[pos] = value
+
+    damaged = replace_json(lines, change)
+    with pytest.raises(ValueError):
+        parse(damaged)
+
+
 if __name__ == "__main__":
     frames = capture()
     start = perf_counter()
