@@ -188,7 +188,7 @@ VictoryPlayerProgress = _dto('VictoryPlayerProgress', (
 DemographicEntry = _dto('DemographicEntry', 'rank: int; value: float; best: float; average: float; worst: float')
 VictoryProgress = _dto('VictoryProgress', (
     'players: list[VictoryPlayerProgress]; our_tourists_from: dict[str, float | None] = {}; '
-    'their_staycationers: dict[str, float | None] = {}; capitals_held: dict[str, bool] = {}; religion_majority: dict[str, str] = {}; '
+    'their_staycationers: dict[str, float | None] = {}; capitals_held: dict[str, bool | None] = {}; religion_majority: dict[str, str] = {}; '
     'religion_founded_names: dict[str, str] = {}; religions_founded: float | None = None; religions_max: int | None = None; '
     'demographics: dict[str, DemographicEntry] = {}; space_projects: list[SpaceProject] = []; enabled_victories: set[str] = set(); '
     'enabled_known: bool = False; turn: float | None = None; local_player_id: float | None = None; complete: bool = False; '

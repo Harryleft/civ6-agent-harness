@@ -207,6 +207,7 @@ for id=0,1 do
  local capital=cities:GetCapitalCity()
  local holds=id==0
  capital.IsOriginalCapital=function()return holds end
+ local founder=id;capital.GetOriginalOwner=function()return founder end
  Players[id].GetCities=function()return cities end
 end
 """)
@@ -214,3 +215,22 @@ end
     players = {p.player_id: p for p in facts.players}
     assert players[0].name != players[1].name
     assert facts.capitals_held[players[0].name] is True and facts.capitals_held[players[1].name] is False
+
+
+def test_original_capital_must_belong_to_its_founder_regardless_of_current_palace():
+    conn = VictoryConn()
+    conn.lua.execute("""
+local cities=Players[0]:GetCities()
+local ours=cities:GetCapitalCity()
+ours.IsOriginalCapital=function()return true end
+ours.GetOriginalOwner=function()return 0 end
+cities.GetCapitalCity=function()return {IsOriginalCapital=function()return false end}end
+Players[0].GetCities=function()return cities end
+local rivals=Players[1]:GetCities()
+local captured=rivals:GetCapitalCity()
+captured.IsOriginalCapital=function()return true end
+captured.GetOriginalOwner=function()return 2 end
+Players[1].GetCities=function()return rivals end
+""")
+    facts = asyncio.run(GameState(conn).get_victory_progress())
+    assert facts.capitals_held == {'Our civilization': True, 'Known rival': False}

@@ -131,7 +131,19 @@ for i=0,62 do local p=Players[i]; if p and p:IsMajor() and p:IsAlive() then
             local dom=observed(function() return pCul:IsDominantOver(i) end); if type(dom)~="boolean" then dom=nil end
             emit("CULTURE",i,numObs(function() return pCul:GetTouristsFrom(i) end),numObs(function() return p:GetCulture():GetStaycationers() end),dom)
         end
-        local cap=p:GetCities():GetCapitalCity(); emit("CAPITAL",i,cap and cap:IsOriginalCapital() or false)
+        local holdsOriginal=observed(function()
+            local known=true
+            for _,city in p:GetCities():Members() do
+                local original=observed(function()return city:IsOriginalCapital()end)
+                if original==true then
+                    local founder=observed(function()return city:GetOriginalOwner()end)
+                    if founder==i then return true end
+                    if type(founder)~="number" then known=false end
+                elseif original~=false then known=false end
+            end
+            if known then return false end
+        end)
+        emit("CAPITAL",i,holdsOriginal)
         local majRel=religionID(observed(function() return p:GetReligion():GetReligionInMajorityOfCities() end)); local relName="unknown"
         if majRel==-1 then relName="none" elseif majRel~=nil then local r=GameInfo.Religions[majRel]; if r then relName=r.ReligionType end end; emit("RELMAJ",i,relName)
         if createdRel~=nil and createdRel>=0 then local rE=GameInfo.Religions[createdRel]; emit("RELFOUNDED",i,rE and Locale.Lookup(rE.Name) or "Unknown") end
@@ -180,7 +192,7 @@ _PLAYER_FIELDS = (int, _same, _int, _number, _number, _number, _int, _int, _int,
 _PROJECT_FIELDS = (_same, _same, _same, _number, _number, _number, _same, _bool, _same, _bool, _number)
 _SCHEMA = {
     "PLAYER": "isnNNNnnnnnNBnnnn", "CULTURE": "sNNB", "CULTURE_NATIVE": "iN", "CULTURE_DOMINANCE": "iiB",
-    "CAPITAL": "sb", "RELMAJ": "ss", "RELFOUNDED": "ss", "RELSLOTS": "NN", "SPACEPROJ": "sssNNNsBsBN",
+    "CAPITAL": "sB", "RELMAJ": "ss", "RELFOUNDED": "ss", "RELSLOTS": "NN", "SPACEPROJ": "sssNNNsBsBN",
     "DEMO": "snnnnn", "VICTORY_CONTEXT": "nn", "VICTORY_ENABLED_KNOWN": "b", "VICTORY_CONTACTS_KNOWN": "b",
     "DIPLO_REQUIRED": "N", "VFACT": "isNNNNNNNNNNN", "VICTORY_COMPLETE": "", "VENABLED": "s",
 }
@@ -218,7 +230,7 @@ def _parse_records(records) -> VictoryProgress:
         elif t == "CULTURE": our_tourists[p[1]], their_stay[p[1]] = _number(p[2]), _number(p[3])
         elif t == "CULTURE_NATIVE": culture_forecasts[int(p[1])] = _forecast(p[2])
         elif t == "CULTURE_DOMINANCE": culture_dominance.setdefault(int(p[1]), {})[int(p[2])] = _bool(p[3])
-        elif t == "CAPITAL": capitals[p[1]] = p[2] is True
+        elif t == "CAPITAL": capitals[p[1]] = _bool(p[2])
         elif t == "RELMAJ": rel_majority[p[1]] = p[2]
         elif t == "RELFOUNDED": rel_founded_names[p[1]] = p[2]
         elif t == "RELSLOTS": religions_founded, religions_max = _number(p[1]), int(p[2]) if p[2] is not None else None
