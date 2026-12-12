@@ -640,7 +640,7 @@ def narrate_policies(gov: lq.GovernmentStatus) -> str:
     cost = match(
         (gov.policy_unlock_cost == 0, "Policy change cost: free"),
         (gov.policy_unlock_cost is None, "Policy change cost: unknown"),
-        default=lambda: f"Policy change cost: {gov.policy_unlock_cost:g} {gov.policy_unlock_currency or 'unknown currency'}; balance: {_victory_number(gov.policy_unlock_balance)}",
+        default=lambda: f"Policy change cost: {number(gov.policy_unlock_cost)} {gov.policy_unlock_currency or 'unknown currency'}; balance: {number(gov.policy_unlock_balance)}",
     )
     return render_lines(
         f"Government: {gov.government_name} ({gov.government_type})", cost,

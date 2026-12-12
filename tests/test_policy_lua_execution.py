@@ -251,3 +251,13 @@ def test_zero_slots_cannot_accept_changed_policy_plan():
     assert not status.slots
     assert status.can_change_now is False
     assert status.change_reason == "NO_POLICY_SLOTS"
+
+
+def test_policy_balance_just_below_unlock_cost_does_not_round_up():
+    from civ_api import narrate_policies
+    conn = PolicyConn()
+    conn.lua.execute("unlockCost=1000;goldBalance=999.9999")
+    status = asyncio.run(GameState(conn).get_policies())
+    report = narrate_policies(status)
+    assert "POLICY_UNLOCK_UNAFFORDABLE" in report
+    assert "balance: 999.9999" in report
