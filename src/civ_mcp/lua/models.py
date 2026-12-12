@@ -200,7 +200,7 @@ VictoryProgress = _dto('VictoryProgress', (
 SpaceProject = _dto('SpaceProject', (
     'project_type: str; name: str; status: str; progress_pct: float | None = 0; turns_remaining: float | None = 0; '
     "cost: float | None = 0; tech_prereq: str = ''; has_tech: bool | None = False; city_name: str = ''; can_produce: bool | None = None; "
-    'completed_count: float | None = None'
+    "completed_count: float | None = None; missing_projects: str = ''"
 ))
 DealItem = _dto('DealItem', (
     'from_player_id: int; from_player_name: str; item_type: str; name: str; amount: int; duration: int; is_from_us: bool'

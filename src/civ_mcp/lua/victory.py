@@ -58,7 +58,22 @@ _LUA_PROJECTS = r"""for _,projType in ipairs(projectTypes()) do
         if not okCities then queuesKnown,eligibilityKnown=false,false end
         if not canProduce and not eligibilityKnown then canProduce=nil end
         if building then status="building" elseif completed and completed>0 then status="completed"
-        elseif queuesKnown and completed==0 then if hasTech==false then status="locked" elseif hasTech==true and canProduce~=nil then status=canProduce and "ready" or "unlocked" end end
+        elseif queuesKnown and completed==0 then if hasTech==false then status="locked" elseif hasTech==true and canProduce~=nil then status=canProduce and "ready" or "blocked" end end
+        if status=="blocked" then
+            local missing={}
+            local known=pcall(function()
+                for rule in GameInfo.ProjectPrereqs() do
+                    if rule.ProjectType==projType then
+                        local prereq=GameInfo.Projects[rule.PrereqProjectType]
+                        local count=p:GetStats():GetNumProjectsAdvanced(prereq.Index)
+                        if count<rule.MinimumPlayerInstances then
+                            missing[#missing+1]=rule.PrereqProjectType.." "..count.."/"..rule.MinimumPlayerInstances
+                        end
+                    end
+                end
+            end)
+            if known and #missing>0 then emit("SPACEBLOCKERS",projType,table.concat(missing,", ")) end
+        end
         emit("SPACEPROJ",wire(projType),wire(Locale.Lookup(row.Name)),status,pct,turns,cost,wire(techType),hasTech,wire(cityName),canProduce,completed)
     end
 end
@@ -206,7 +221,7 @@ _PLAYER_FIELDS = (int, _same, _int, _number, _number, _number, _int, _int, _int,
 _PROJECT_FIELDS = (_same, _same, _same, _number, _number, _number, _same, _bool, _same, _bool, _number)
 _SCHEMA = {
     "PLAYER": "isnNNNnnnnnNBnnnn", "CULTURE": "sNNB", "CULTURE_NATIVE": "iN", "CULTURE_DOMINANCE": "iiB",
-    "CAPITAL": "sB", "RELMAJ": "ss", "RELFOUNDED": "ss", "RELSLOTS": "NN", "SPACEPROJ": "sssNNNsBsBN",
+    "CAPITAL": "sB", "RELMAJ": "ss", "RELFOUNDED": "ss", "RELSLOTS": "NN", "SPACEPROJ": "sssNNNsBsBN", "SPACEBLOCKERS": "ss",
     "DEMO": "snnnnn", "VICTORY_CONTEXT": "nn", "VICTORY_ENABLED_KNOWN": "b", "VICTORY_CONTACTS_KNOWN": "b",
     "DIPLO_REQUIRED": "N", "VFACT": "isNNNNNNNNNNN", "VICTORY_COMPLETE": "", "VENABLED": "s",
 }
@@ -241,6 +256,7 @@ def _records(lines):
 
 def _parse_records(records) -> VictoryProgress:
     players, facts, space_projects = [], [], []
+    blockers = {row[1]: row[2] for row in records if row[0] == "SPACEBLOCKERS"}
     our_tourists, their_stay, culture_forecasts, culture_dominance = {}, {}, {}, {}
     capitals, rel_majority, rel_founded_names, demographics, enabled_victories = {}, {}, {}, {}, set()
     religions_founded = religions_max = None; turn = local_player_id = diplomatic_vp_needed = None
@@ -255,7 +271,8 @@ def _parse_records(records) -> VictoryProgress:
         elif t == "RELMAJ": rel_majority[p[1]] = p[2]
         elif t == "RELFOUNDED": rel_founded_names[p[1]] = p[2]
         elif t == "RELSLOTS": religions_founded, religions_max = _number(p[1]), int(p[2]) if p[2] is not None else None
-        elif t == "SPACEPROJ": space_projects.append(SpaceProject(*_fields(p, _PROJECT_FIELDS)))
+        elif t == "SPACEPROJ":
+            space_projects.append(SpaceProject(*_fields(p, _PROJECT_FIELDS), missing_projects=blockers.get(p[1], "")))
         elif t == "DEMO": demographics[p[1]] = DemographicEntry(*_fields(p, (_same, int, float, float, float, float))[1:])
         elif t == "VICTORY_CONTEXT":
             contexts += 1

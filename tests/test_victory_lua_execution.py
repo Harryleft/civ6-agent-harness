@@ -140,7 +140,7 @@ end
         'PROJECT_LAUNCH_EARTH_SATELLITE','PROJECT_LAUNCH_MOON_LANDING',
         'PROJECT_LAUNCH_MARS_REACTOR','PROJECT_LAUNCH_MARS_HABITATION','PROJECT_LAUNCH_MARS_HYDROPONICS',
     }
-    assert all(project.status=='unlocked' for project in facts.space_projects)
+    assert all(project.status=='blocked' and project.has_tech for project in facts.space_projects)
 
 
 def test_risk_uses_native_fractional_progress_and_real_culture_and_diplomatic_requirements():
@@ -247,3 +247,29 @@ Map.GetCityPlots=function()error('land unavailable')end
         facts = asyncio.run(GameState(conn).get_victory_progress())
         assert facts.demographics['GNP'].rank == 1
         assert 'Land' not in facts.demographics
+
+
+def test_researched_moon_landing_still_requires_completed_satellite():
+    conn = VictoryConn()
+    conn.lua.execute("""
+GameInfo.ProjectPrereqs=function()
+ local pending=true
+ return function()
+  if pending then
+   pending=false
+   return {ProjectType="PROJECT_LAUNCH_MOON_LANDING",
+           PrereqProjectType="PROJECT_LAUNCH_EARTH_SATELLITE",MinimumPlayerInstances=1}
+  end
+ end
+end
+listed=false
+""")
+    state = GameState(conn)
+    blocked = run(state.get_victory_progress())
+    moon = blocked.space_projects[1]
+    assert moon.has_tech and not moon.can_produce and moon.status == "blocked"
+    assert "PROJECT_LAUNCH_EARTH_SATELLITE 0/1" in narrate_victory_progress(blocked)
+    conn.lua.execute("completed[201]=1;listed=true;ready=true")
+    ready = run(state.get_victory_progress())
+    assert ready.space_projects[1].status == "ready"
+    assert "PROJECT_LAUNCH_EARTH_SATELLITE 0/1" not in narrate_victory_progress(ready)

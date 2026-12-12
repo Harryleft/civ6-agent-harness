@@ -996,7 +996,7 @@ def narrate_victory_progress(vp: lq.VictoryProgress, *, compact: bool = False) -
             sorted(vp.players, key=lambda p: p.science_vp if p.science_vp is not None else -1, reverse=True),
             lambda p: (p.name, f"{vn(p.science_vp)}/{vn(p.science_vp_needed)}", p.techs_researched, vn(p.spaceports), vn(p.science_rate) if p.science_rate is not None else "", p.space_progress),
             lambda p: f"  {p.name}: {vn(p.science_vp)}/{vn(p.science_vp_needed)} VP | {p.techs_researched} techs | {vn(p.spaceports)} spaceports{_w(p.science_rate is not None, f' | native progress/turn {vn(p.science_rate)}')}{_w(p.space_progress, f' | space progress {p.space_progress}')}",
-            section(None, vp.space_projects, lambda pr: f"  {pr.name}: {pr.status}{_w(pr.status == 'building', f' | {vn(pr.progress_pct)}% | {vn(pr.turns_remaining)} turns | {pr.city_name}')}{_w(pr.tech_prereq, f' | prerequisite {pr.tech_prereq} (researched={pr.has_tech})')}{_w(pr.cost, f' | cost {vn(pr.cost)}')}")),
+            section(None, vp.space_projects, lambda pr: f"  {pr.name}: {pr.status}{_w(pr.status == 'building', f' | {vn(pr.progress_pct)}% | {vn(pr.turns_remaining)} turns | {pr.city_name}')}{_w(pr.tech_prereq, f' | prerequisite {pr.tech_prereq} (researched={pr.has_tech})')}{_w(pr.missing_projects, f' | requires {pr.missing_projects}')}{_w(pr.cost, f' | cost {vn(pr.cost)}')}")),
         sec("VICTORY_CONQUEST", "\nDOMINATION (original capitals)", "[player,original capital status].", vp.players,
             lambda p: (p.name, "unknown" if (h := vp.capitals_held.get(p.name)) is None else ("held" if h else "not held")),
             lambda p: f"  {p.name}: original capital {'unknown' if (h := vp.capitals_held.get(p.name)) is None else ('held' if h else 'not held')}"),
