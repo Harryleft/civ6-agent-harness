@@ -119,9 +119,9 @@ PlayerConfigurations={[0]={GetCivilizationTypeName=function()return "CIVILIZATIO
 Locale={Lookup=function(v)return v end}
 GameInfo={Units={[0]={Combat=25,RangedCombat=0,UnitType="UNIT_SPEARMAN"}}}
 Map={GetPlotDistance=function(x,y,a,b)return math.abs(x-a)+math.abs(y-b)end}
-PlayersVisibility={[0]={IsVisible=function(_,x)return x<9 end}}
+PlayersVisibility={[0]={IsVisible=function(_,x)return x<9 end, IsUnitVisible=function(_,u)return u:GetX()~=4 end}}
 local function unit(x) return{GetX=function()return x end,GetY=function()return 0 end,
- GetType=function()return 0 end,GetMaxDamage=function()return 100 end,
+ GetType=function()return 0 end,GetCombat=function()return 35 end,GetRangedCombat=function()return 8 end,GetMaxDamage=function()return 100 end,
  GetDamage=function()return 0 end,GetID=function()return x end}end
 local function collection(values)return{Members=function()return ipairs(values)end}end
 Players={[0]={GetDiplomacy=function()return{IsAtWarWith=function(_,id)return id==10 end}end,
@@ -129,7 +129,7 @@ Players={[0]={GetDiplomacy=function()return{IsAtWarWith=function(_,id)return id=
 for _,id in ipairs({1,10,63})do
  local owner=id
  Players[id]={IsAlive=function()return true end,IsMajor=function()return owner==1 end,
-  GetUnits=function()return collection({unit(2),unit(9)})end}
+  GetUnits=function()return collection({unit(2),unit(4),unit(9)})end}
 end
 UI={RequestPlayerOperation=function()error("No mutations")end}
 ''')
@@ -138,6 +138,7 @@ UI={RequestPlayerOperation=function()error("No mutations")end}
     data = decision.unpack_sections(rows, {"threats": None})["threats"]["rows"]
     threats = lq.parse_threat_scan_response(data)
     assert len(threats) == 3 and all(t.x == 2 for t in threats)
+    assert all((t.combat_strength, t.ranged_strength) == (35, 8) for t in threats)
     assert {t.owner_id: t.is_city_state for t in threats} == {1: False, 10: True, 63: False}
 
 

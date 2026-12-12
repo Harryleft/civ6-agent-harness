@@ -141,7 +141,7 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
     routes = {t.unit_id: t for t in (trade_status.traders if trade_status else []) if t.on_route}
 
     def unit_row(u: lq.UnitInfo):
-        strength = f"{_w(u.combat_strength > 0, f' CS:{u.combat_strength}')}{_w(u.combat_strength > 0 and u.ranged_strength > 0, f' RS:{u.ranged_strength}')}"
+        strength = f"{_w(u.combat_strength != 0, f' CS:{number(u.combat_strength)}')}{_w(u.ranged_strength != 0, f' RS:{number(u.ranged_strength)}')}"
         ready = "unknown" if u.ready_to_move is None else str(u.ready_to_move).lower()
         t = routes.get(u.unit_id)
         route = f" [ON ROUTE: {t.route_origin} -> {t.route_dest} ({'Domestic' if t.is_domestic else 'International'})]" if t else ""
@@ -159,7 +159,7 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
             f"{_w(u.health < u.max_health, f' [HP: {u.health}/{u.max_health}]')}{_w(u.moves_remaining < 0.01, ' (no moves)')}"
             f"{_w(not compact, f' [ready:{ready}]')}{route}{_w(u.needs_promotion, ' **NEEDS PROMOTION**')}{upgrade}"
         )
-        row = _compact_row(u.unit_id, u.unit_index, u.name, u.unit_type, [u.x, u.y], f"{u.combat_strength}/{u.ranged_strength}", moves, ready, details.strip()) if compact else (
+        row = _compact_row(u.unit_id, u.unit_index, u.name, u.unit_type, [u.x, u.y], f"{number(u.combat_strength)}/{number(u.ranged_strength)}", moves, ready, details.strip()) if compact else (
             f"  {u.name} ({u.unit_type}) at ({u.x},{u.y}) —{strength} moves {moves}{details} [id:{u.unit_id}, idx:{u.unit_index}]"
         )
         return [row, section(None, u.targets or [], lambda tgt: f"    >> CAN ATTACK: {tgt}"), fragment(f"    >> Can build: {', '.join(u.valid_improvements or [])}", bool(u.valid_improvements))]
@@ -174,7 +174,7 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
         owner_lbl = lambda oid: "Barbarian" if oid == 63 else f"{by_owner[oid][0].owner_name}{' (city-state)' if by_owner[oid][0].is_city_state else ''}"
         return ["", f"Nearby threats ({len(threats)}):", section(None, owners, lambda oid: [
             f"  {owner_lbl(oid)} ({len(by_owner[oid])} unit{_w(len(by_owner[oid]) != 1, 's')}):",
-            section(None, sorted(by_owner[oid], key=lambda t: t.distance), lambda t: f"    {t.unit_type} at ({t.x},{t.y}) — CS:{t.combat_strength}{_w(t.ranged_strength > 0, f' RS:{t.ranged_strength}')} HP:{t.hp}/{t.max_hp} ({t.distance} tiles away)"),
+            section(None, sorted(by_owner[oid], key=lambda t: t.distance), lambda t: f"    {t.unit_type} at ({t.x},{t.y}) — CS:{number(t.combat_strength)}{_w(t.ranged_strength != 0, f' RS:{number(t.ranged_strength)}')} HP:{t.hp}/{t.max_hp} ({t.distance} tiles away)"),
         ])]
 
     return render_lines(f"{len(units)} units:", fragment("JSON rows: [id,idx,name,type,[x,y],CS/RS,moves,ready,details]; HP omitted=full; upgrade=CAN UPGRADE.", compact), section(None, units, unit_row), threat_blocks)

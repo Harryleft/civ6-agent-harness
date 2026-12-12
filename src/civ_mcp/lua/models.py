@@ -51,7 +51,7 @@ GameOverview = _dto('GameOverview', (
 ), methods={"score_category_total": property(_score_category_total)})
 UnitInfo = _dto('UnitInfo', (
     'unit_id: int; unit_index: int; name: str; unit_type: str; x: int; y: int; moves_remaining: float; max_moves: float; health: int; '
-    'max_health: int; combat_strength: int = 0; ranged_strength: int = 0; build_charges: int = 0; targets: list[str] = []; '
+    'max_health: int; combat_strength: int | None = 0; ranged_strength: int | None = 0; build_charges: int = 0; targets: list[str] = []; '
     "needs_promotion: bool | None = None; can_upgrade: bool = False; upgrade_target: str = ''; upgrade_cost: int = 0; "
     "valid_improvements: list[str] = []; religion: str = ''; ready_to_move: bool | None = None"
 ))
@@ -175,7 +175,7 @@ NearbyResource = _dto('NearbyResource', (
     'visible_now: bool | None = None; improvement_type: str | None = None; pillaged: bool | None = None; work_unit: str | None = None'
 ))
 ThreatInfo = _dto('ThreatInfo', (
-    'unit_type: str; x: int; y: int; hp: int; max_hp: int; combat_strength: int; ranged_strength: int; distance: int; '
+    'unit_type: str; x: int; y: int; hp: int; max_hp: int; combat_strength: int | None; ranged_strength: int | None; distance: int; '
     "owner_id: int = 63; owner_name: str = 'Barbarian'; is_city_state: bool = False; unit_id: int = 0"
 ))
 VictoryPlayerProgress = _dto('VictoryPlayerProgress', (

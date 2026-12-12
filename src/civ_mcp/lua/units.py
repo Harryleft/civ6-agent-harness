@@ -86,8 +86,17 @@ _LUA_UNIT_READINESS = (
 )
 
 
+_LUA_UNIT_STRENGTH = LUA_INT + LUA_READ_SAFE + """
+local function unitStrength(unit,method)
+ local value=observed(function() return unit[method](unit) end)
+ if integer(value) and value>=0 then return value end
+ return nil
+end
+"""
+
+
 def build_units_query() -> str:
-    return end_lua(LUA_JSON + LUA_INT + LUA_READ_SAFE + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + _LUA_UNIT_READINESS + r"""
+    return end_lua(LUA_JSON + _LUA_UNIT_STRENGTH + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + _LUA_UNIT_READINESS + r"""
 local rows,emit=rowSink(); local id=Game.GetLocalPlayer()
 local improvementActors={}
 if GameInfo.Improvement_ValidBuildUnits then
@@ -99,7 +108,8 @@ for _,u in Players[id]:GetUnits():Members() do
  local x,y=u:GetX(),u:GetY()
  if x~=-9999 then
   local uid,entry=u:GetID(),GameInfo.Units[u:GetType()]
-  local ut,cs,rs,charges=(entry and entry.UnitType or "UNKNOWN"),(entry and entry.Combat or 0),(entry and entry.RangedCombat or 0),(u:GetBuildCharges() or 0)
+  local ut,charges=(entry and entry.UnitType or "UNKNOWN"),(u:GetBuildCharges() or 0)
+  local cs,rs=unitStrength(u,"GetCombat"),unitStrength(u,"GetRangedCombat")
   local buildCharges=charges
   local nm = Locale.Lookup(u:GetName())
   local gp=u:GetGreatPerson()
@@ -567,7 +577,7 @@ def parse_combat_estimate(lines: list[str], att_cs: int, def_cs: int, *, allow_f
 
 
 def build_threat_scan_query() -> str:
-    return end_lua(LUA_JSON + r"""
+    return end_lua(LUA_JSON + _LUA_UNIT_STRENGTH + r"""
 local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local pDiplo,pVis,myPos=Players[me]:GetDiplomacy(),PlayersVisibility[me],{}
 for _,c in Players[me]:GetCities():Members() do myPos[#myPos+1]={c:GetX(),c:GetY()} end
 for _,u in Players[me]:GetUnits():Members() do local ux,uy=u:GetX(),u:GetY(); if ux~=-9999 then myPos[#myPos+1]={ux,uy} end end
@@ -576,11 +586,16 @@ for pid=0,63 do if pid~=me and Players[pid] and Players[pid]:IsAlive() then
  if isMajor or isBarb or pDiplo:IsAtWarWith(pid) then
   local ownerName="Barbarian"; if pid~=63 then local cfg=PlayerConfigurations[pid]; if cfg then ownerName=Locale.Lookup(cfg:GetCivilizationShortDescription()) end end
   for _,bu in Players[pid]:GetUnits():Members() do local bx,by=bu:GetX(),bu:GetY()
-   if bx~=-9999 and pVis:IsVisible(bx,by) then
-    local e=GameInfo.Units[bu:GetType()]; local bcs,brs=(e and e.Combat or 0),(e and e.RangedCombat or 0)
-    if bcs>0 or brs>0 then
-     local minD=999; for _,pos in ipairs(myPos) do local d=Map.GetPlotDistance(pos[1],pos[2],bx,by); if d<minD then minD=d end end
-     emit("THREAT",e and e.UnitType or "UNKNOWN",bx,by,bu:GetMaxDamage()-bu:GetDamage(),bu:GetMaxDamage(),bcs,brs,minD,pid,ownerName,not isMajor and not isBarb,bu:GetID())
+   if bx~=-9999 and pVis:IsVisible(bx,by)==true then
+    local visible=pVis:IsUnitVisible(bu)
+    assert(type(visible)=="boolean","Unit visibility unavailable")
+    if visible then
+     local e=GameInfo.Units[bu:GetType()]
+     local bcs,brs=unitStrength(bu,"GetCombat"),unitStrength(bu,"GetRangedCombat")
+     if (bcs or (e and e.Combat) or 0)>0 or (brs or (e and e.RangedCombat) or 0)>0 then
+      local minD=999; for _,pos in ipairs(myPos) do local d=Map.GetPlotDistance(pos[1],pos[2],bx,by); if d<minD then minD=d end end
+      emit("THREAT",e and e.UnitType or "UNKNOWN",bx,by,bu:GetMaxDamage()-bu:GetDamage(),bu:GetMaxDamage(),bcs,brs,minD,pid,ownerName,not isMajor and not isBarb,bu:GetID())
+     end
     end
    end
   end
@@ -700,9 +715,9 @@ def _wire_row(row, tag, schema):
     return [_wire_value(v, k) for k, v in zip(schema, row[1:])]
 
 
-_UNIT_SCHEMA = ("int", "int", "str", "str", "int", "int", "float", "float", "int", "int", "int", "int",
+_UNIT_SCHEMA = ("int", "int", "str", "str", "int", "int", "float", "float", "int", "int", "int?", "int?",
                 "int", "str[]", "bool?", "bool", "str", "int", "str[]", "str", "bool?")
-_THREAT_SCHEMA = ("str", "int", "int", "int", "int", "int", "int", "int", "int", "str", "bool", "int")
+_THREAT_SCHEMA = ("str", "int", "int", "int", "int", "int?", "int?", "int", "int", "str", "bool", "int")
 
 
 def _json_unit(row: list) -> UnitInfo: return UnitInfo(*_wire_row(row, "UNIT", _UNIT_SCHEMA))
