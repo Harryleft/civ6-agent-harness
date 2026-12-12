@@ -45,6 +45,41 @@ end
 """
 
 
+# The native table mixes a Stage field with a one-based resolution array.
+# A hole would silently truncate ipairs while the voter used to see later rows.
+_RESOLUTION_CHOICES = LUA_DENSE_LEN + r"""
+local function playerSlot(raw)
+    if type(raw)=="string" and not raw:match("^%d+$") then return nil end
+    local n=tonumber(raw)
+    if integer(n) and n>=0 and n<64 then return n end
+end
+local function resolutionChoices(rows)
+    if type(rows)~="table" then return nil end
+    local count,byHash=0,{}
+    for k,r in pairs(rows) do if k~="Stage" then
+        if not integer(k) or k<1 or type(r)~="table" or not integer(r.Type) then return nil end
+        local hash=tostring(r.Type)
+        if byHash[hash] then return nil end
+        byHash[hash]=r; count=count+1
+        local targets=r.PossibleTargets
+        if targets~=nil then
+            if not _denseLen(targets) then return nil end
+            local seen={}
+            for _,raw in ipairs(targets) do
+                local key=raw
+                if r.TargetType=="PlayerType" then key=playerSlot(raw)
+                elseif not integer(raw) and (type(raw)~="string" or not raw:find("%S")) then return nil end
+                if key==nil or seen[tostring(key)] then return nil end
+                seen[tostring(key)]=true
+            end
+        end
+    end end
+    for i=1,count do if rows[i]==nil then return nil end end
+    return byHash
+end
+"""
+
+
 def _native_stage_lua() -> str:
     return """local function congressStage(seg,inSession)
     if type(inSession)~="boolean" then return "UNKNOWN" end
@@ -175,9 +210,10 @@ if popup:IsVisible() and not intro:IsVisible() then
 end
 if sameOpen then {_bail("ERR:OUTCOME_UNKNOWN|Congress start already requested but voting UI is not confirmed; no start event resent.")} end
 if not intro:IsVisible() or popup:IsVisible() then {_bail("ERR:WC_OPEN_REFUSED|Congress Intro visibility is ambiguous; no start event sent.")} end
+{LUA_INT}{_RESOLUTION_CHOICES}
 local hasChoices=false
 if stage=="STAGE1" then
-    local ress=wc:GetResolutions(me); if type(ress)~="table" then {_bail("ERR:WC_CHOICES_UNKNOWN|Resolution status unknown; no start event sent.")} end
+    local ress=wc:GetResolutions(me); if not resolutionChoices(ress) then {_bail("ERR:WC_CHOICES_UNKNOWN|Resolution status unknown; no start event sent.")} end
     for k,r in pairs(ress) do if type(k)=="number" then
         if type(r)~="table" or not GameInfo.Resolutions[r.Type] then {_bail("ERR:WC_CHOICES_UNKNOWN|Resolution choice unknown; no start event sent.")} end; hasChoices=true
     end end
@@ -205,10 +241,17 @@ if not wc then {_bail("ERR:NO_WORLD_CONGRESS|World Congress not available yet")}
 local inSession,meeting,favor,costs=wc:IsInSession(),wc:GetMeetingStatus(),Players[me]:GetFavor(),nativeVoteCosts(wc,me)
 local maxVotes,costRows=costs and costs.MaxVotes or 0,{{}}; for i=0,maxVotes-1 do costRows[#costRows+1]=costs[i] end
 emit("WC_COST_STATUS",costs and "KNOWN" or "UNKNOWN"); emit("WC_STATUS",inSession,meeting and meeting.TurnsLeft or -1,favor,maxVotes,A(costRows))
+{_RESOLUTION_CHOICES}
+local function knownPlayer(pid)
+    if pid==me then return true end
+    local ok,met=pcall(function() return pDiplo:HasMet(pid) end)
+    return ok and met==true
+end
 local ress=wc:GetResolutions(me)
-if ress and (not inSession or congressStage(Game.GetCurrentTurnSegment(),inSession)=="STAGE1") then
+if not inSession or congressStage(Game.GetCurrentTurnSegment(),inSession)=="STAGE1" then
+    if not resolutionChoices(ress) then {_bail("ERR:WC_CHOICES_UNKNOWN|Incomplete or ambiguous resolution choices.")} end
     local function resolutionPlayerName(pid)
-        if pid and PlayerConfigurations[pid] and (pid==me or pDiplo:HasMet(pid)) then
+        if pid and PlayerConfigurations[pid] and knownPlayer(pid) then
             return Locale.Lookup(PlayerConfigurations[pid]:GetCivilizationShortDescription())
         end
         return "Unmet Player"
@@ -232,7 +275,7 @@ if ress and (not inSession or congressStage(Game.GetCurrentTurnSegment(),inSessi
             local isPlayer=(res.TargetType=="PlayerType")
             for ti,tgt in ipairs(res.PossibleTargets) do
                 local tName,tId="",tostring(ti-1)
-                if isPlayer then local pid=tonumber(tgt); tId=tostring(pid or (ti-1)); tName=resolutionPlayerName(pid)
+                if isPlayer then local pid=playerSlot(tgt); tId=tostring(pid); tName=resolutionPlayerName(pid)
                 else local ok,r=pcall(Locale.Lookup,tostring(tgt)); tName=(ok and r) and r or tostring(tgt) end
                 targets[#targets+1]=tId..":"..tName
             end
@@ -247,7 +290,7 @@ if inSession then
     emit("WC_PROPOSAL_ERROR",(clean(proposalError or (not ok and "Native proposal read failed" or ""))))
     local function playerName(player)
         if player==nil then return "NONE" end; local cfg=PlayerConfigurations[player]; if not cfg then return "Generic target "..tostring(player) end
-        if player~=me and not pDiplo:HasMet(player) then return "Unmet player" end; return Locale.Lookup(cfg:GetCivilizationShortDescription())
+        if not knownPlayer(player) then return "Unmet player" end; return Locale.Lookup(cfg:GetCivilizationShortDescription())
     end
     for _,row in ipairs(proposals or {{}}) do
         local p,costs=row.data,{{}}; for i=0,row.costs.MaxVotes-1 do costs[#costs+1]=row.costs[i] end; local tName=playerName(p.Target)
@@ -423,7 +466,7 @@ local function cleanup()
     if __civmcp_wc_handler==q.handler then __civmcp_wc_handler=nil end
 end
 local function stop(msg) q.state="FAILED"; q.summary=nil; cleanup(); print("ERR:WC_VOTE_PREFERENCES|"..msg) end
-{_proposal_eligibility_lua()}{CONGRESS_METRICS_LUA}{BALLOT_REVIEW_LUA}{LUA_DENSE_LEN}
+{_proposal_eligibility_lua()}{CONGRESS_METRICS_LUA}{BALLOT_REVIEW_LUA}{_RESOLUTION_CHOICES}
 local function handler(eventPlayer)
     if __civmcp_wc_request~=q or q.state ~= "REGISTERED" or (eventPlayer~=nil and eventPlayer~=me) then return end
     local wc=Game.GetWorldCongress(); if not wc or not wc:IsInSession() then return end
@@ -438,11 +481,11 @@ local function handler(eventPlayer)
     if nowStage=="STAGE1" then
         ress=wc:GetResolutions(me); if type(ress)~="table" then stop("Resolution status unavailable"); return end
     end
-    local resByHash,propByKey={{}},{{}}
-    for key,res in pairs(ress) do if key~="Stage" then
-        if type(res)~="table" or not integer(res.Type) or not GameInfo.Resolutions[res.Type] then stop("Malformed or unknown resolution"); return end
-        local hash=tostring(res.Type); if resByHash[hash] then stop("Duplicate native resolution"); return end; resByHash[hash]=res
-    end end
+    local resByHash,propByKey=resolutionChoices(ress),{{}}
+    if not resByHash then stop("Incomplete or ambiguous resolution choices"); return end
+    for _,res in pairs(resByHash) do
+        if not GameInfo.Resolutions[res.Type] then stop("Unknown resolution"); return end
+    end
     for _,proposal in ipairs(proposals) do propByKey[proposal.key]=proposal end
     local plan,seenRes,seenProp,generalCosts={{}},{{}},{{}},nil
     for _,pref in ipairs(q.votes) do
@@ -458,7 +501,7 @@ local function handler(eventPlayer)
             else
                 for ti,tgt in ipairs(targets) do
                     local matches
-                    if res.TargetType=="PlayerType" then matches=tonumber(pref.t)~=nil and tonumber(tgt)==tonumber(pref.t)
+                    if res.TargetType=="PlayerType" then matches=playerSlot(tgt)==playerSlot(pref.t)
                     else matches=tostring(tgt)==pref.t end
                     if matches then
                         if targetIdx~=nil then stop("Ambiguous resolution target"); return end

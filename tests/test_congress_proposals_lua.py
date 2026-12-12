@@ -215,3 +215,45 @@ def test_resolution_instructions_request_one_complete_plan_with_displayed_target
     assert "target from the listed choices" in report
     assert "1or2" not in report
     assert "Provide every eligible resolution/proposal once" in report
+
+
+@pytest.mark.parametrize("native", [
+    'resolutions={[2]={Type=13}}',
+    'resolutions={{Type=13,TargetType="PlayerType",PossibleTargets={"bad"}}}',
+    'resolutions={{Type=13,TargetType="PlayerType",PossibleTargets={64}}}',
+    'resolutions={{Type=13,PossibleTargets={[2]="YIELD_GOLD"}}}',
+    'resolutions={{Type=13,PossibleTargets={"YIELD_GOLD","YIELD_GOLD"}}}',
+    'resolutions={{Type=13,PossibleTargets={false}}}',
+])
+@pytest.mark.parametrize("boundary", ["inspect", "open", "vote"])
+def test_ambiguous_resolution_must_not_survive_any_stage_one_boundary(native, boundary):
+    from civ_api import LuaError
+
+    conn = CongressConn({}, stage="STAGE1")
+    conn.lua.execute(native)
+    state = GameState(conn)
+    if boundary == "inspect":
+        with pytest.raises((ValueError, LuaError)):
+            run(state.get_world_congress())
+    elif boundary == "open":
+        assert "WC_CHOICES_UNKNOWN" in run(state.open_world_congress())
+    else:
+        target = 64 if "{64}" in native else 0
+        result = run(state.queue_wc_votes([RES_VOTE | {"target": target, "votes": 1}]))
+        assert "WC_VOTE_PREFERENCES" in result
+    assert conn.opens == conn.operations == conn.actions == []
+
+
+@pytest.mark.parametrize("contact", ["0", "nil", 'error("unknown")'])
+def test_unverified_congress_contact_never_reveals_a_rival(contact):
+    conn = ProposalConn()
+    conn.lua.execute("""
+resolutions={{Type=13, TargetType="PlayerType", PossibleTargets={1}}}
+Players[0].GetDiplomacy=function() return {HasMet=function() return CONTACT end} end
+PlayerConfigurations[1]={GetCivilizationShortDescription=function() return "PrivateName" end}
+proposals.Proposals.COMPETITION.ProposalsOfType[1].Target=1
+""".replace("CONTACT", contact))
+    status = run(GameState(conn).get_world_congress())
+    assert status.resolutions[0].possible_targets == ["1:Unmet Player"]
+    assert status.proposals[0].target_name == "Unmet player"
+    assert "PrivateName" not in narrate_world_congress(status)
