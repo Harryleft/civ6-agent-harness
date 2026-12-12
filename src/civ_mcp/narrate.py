@@ -575,6 +575,8 @@ def narrate_tech_civics(tc: lq.TechCivicStatus) -> str:
 
 def narrate_pending_deals(context: lq.DiplomacyContext) -> str:
     if context.outgoing_summary:
+        if context.outgoing_summary.startswith("EVALUATION_REJECTED|"):
+            return context.outgoing_summary + "\nExit this rejected evaluation with trade respond PLAYER_ID --reject --dry-run."
         return context.outgoing_summary + "\nReview this counteroffer, then use trade respond PLAYER_ID --accept --fingerprint FINGERPRINT --dry-run, or trade respond PLAYER_ID --reject --dry-run."
     early = {
         "UNKNOWN": f"Incoming proposal context UNKNOWN: {context.reason}. Run diplomacy pending before responding.",
@@ -654,7 +656,8 @@ def narrate_test_trade(result: lq.TestTradeResult, *, same_terms: bool, preview:
     response = (
         "AI response: REJECTED — these terms were not accepted" if result.rejected
         else "AI response: no comparable terms returned. Acceptance unknown." if not result.counter
-        else "AI response: ACCEPTABLE — these terms match the offer" if same_terms
+        else "TERMS_MATCH | Preview returned unchanged terms. A formal evaluation may still reject them." if preview and same_terms
+        else "AI response: terms match the offer" if same_terms
         else "AI counter-offer (what they consider fair):"
     )
     return render_lines(

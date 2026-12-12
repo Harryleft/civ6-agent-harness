@@ -312,6 +312,9 @@ def test_inspect_refusal_is_evaluation_and_can_be_explicitly_declined(quick_trad
     assert conn.lua.eval('controls["/InGame/DiplomacyDealView"].hidden') is False
     assert list(conn.lua.globals().sent_actions.values())==[9]
     pending = asyncio.run(state.get_pending_deals())
+    from civ_api import narrate
+    advice = narrate.narrate_pending_deals(pending)
+    assert "--reject" in advice and "--accept" not in advice and "counteroffer" not in advice
     fingerprint = pending.outgoing_summary.rsplit("fingerprint=", 1)[1]
     assert "NOT_SUBMITTED" in asyncio.run(state.respond_to_deal(1,True,fingerprint))
     assert "cleanup confirmed" in asyncio.run(state.respond_to_deal(1,False))
@@ -551,7 +554,7 @@ def test_open_borders_unavailable_native_direction_refuses_evaluation_and_closes
 
 
 @pytest.mark.parametrize("change,expected", [
-    ("", "ACCEPTABLE"), ("working_incoming[1].amount=25", "counter-offer"),
+    ("", "TERMS_MATCH"), ("working_incoming[1].amount=25", "counter-offer"),
     ("working_incoming={}", "no comparable terms"),
 ])
 def test_trade_preview_compares_original_with_returned_terms(quick_trade, change, expected):
@@ -562,7 +565,7 @@ def test_trade_preview_compares_original_with_returned_terms(quick_trade, change
     state = GameState(Preview())
     report = asyncio.run(state.test_trade(1, [{"type": "FAVOR", "amount": 20}], [{"type": "GOLD", "amount": 10}]))
     assert expected in report and "ACCEPTED|" not in report
-    assert ("ACCEPTABLE" in report) == (not change)
+    assert "ACCEPTABLE" not in report
     if not change:
         assert "20 diplomatic favor" in report and "10 gold" in report
 
@@ -588,7 +591,7 @@ def test_resource_native_duration_per_supplier(quick_trade):
     result = asyncio.run(GameState(conn).test_trade(
         1, server._trade_items(0, 0, "RESOURCE_NITER", 0, False),
         server._trade_items(0, 0, "RESOURCE_JADE", 0, False)))
-    assert "ACCEPTABLE" in result
+    assert "TERMS_MATCH" in result
     assert conn.lua.eval("working_incoming[1].duration, working_incoming[2].duration") == (0, 25)
 
 
@@ -637,3 +640,19 @@ end""".replace("FIELD", field))
 def test_resource_list_must_be_unambiguous(field, names):
     from civ_api import validate_arguments
     assert validate_arguments("propose_trade", {field: names, "offer_gold": 5})
+
+
+def test_repeat_evaluation_with_same_terms_requires_fresh_review(quick_trade):
+    class Changed(TradeConn):
+        def response_event(self, action):
+            return super().response_event(action) + ";working_incoming[1].amount=4"
+    conn = Changed()
+    state = GameState(conn)
+    assert "COUNTER_OFFER" in asyncio.run(state.propose_trade(1, [{"type":"GOLD","amount":5}], []))
+    first = asyncio.run(state.get_pending_deals()).outgoing_summary.split("fingerprint=")[1]
+    conn.setup(conn.response_event(9))
+    result = asyncio.run(state.respond_to_deal(1, True, first))
+    assert "TRADE_QUOTE_CHANGED" in result and conn.lua.eval("#sent_actions") == 1
+    second = asyncio.run(state.get_pending_deals()).outgoing_summary.split("fingerprint=")[1]
+    assert first != second
+    assert "cleanup confirmed" in asyncio.run(state.respond_to_deal(1, False))

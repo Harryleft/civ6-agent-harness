@@ -39,13 +39,13 @@ def _trade_response(rows: list[str]):
         return None
     if action not in {"ACCEPTED", "PROPOSED", "ADJUSTED", "REJECTED", "EQUALIZE_FAILED"}:
         return None
-    return action, subtype, signatures[0]
+    return action, subtype, signatures[0], sequence
 
 def _parse_trade_eval(rows: list[str]):
     if (response := _trade_response(rows)) is None: return None
-    action, subtype, signature = response
+    action, subtype, signature, sequence = response
     parsed = lq.parse_test_trade_response(rows); parsed.rejected = _is_rejected(action, subtype)
-    return action, subtype, signature, parsed
+    return action, subtype, signature, sequence, parsed
 
 @dataclass
 class IncomingAttempt:
@@ -56,6 +56,8 @@ class IncomingAttempt:
 class TradeAttempt:
     token: str; target: int; preview: bool; offer: list[dict]; request: list[dict]; phase: str = "OPEN_ENTERED"
     sid: int | None = None; original: str | None = None; counter: str | None = None; result: str | None = None; journal_id: int | None = None
+
+    evaluation: tuple[str, str, str] | None = None
 
 class DiplomacyProgress:
     def __init__(self) -> None:
@@ -199,7 +201,7 @@ class DiplomacyProgress:
                     if status != "INCOMING_RECEIPT|SENT" or len(proposals := tagged_values(receipt, "INCOMING_PROPOSAL|")) != 1: return self.trade_summary()
                     if (rows := await self._incoming_call(gs, _ACTION_VIEW, native.build_trade_response(self.nonce, attempt.token, incoming=True))) is None: return self.trade_summary()
                     if (evaled := _parse_trade_eval(rows)) is None: await asyncio.sleep(TRADE_POLL_SECONDS); continue
-                    action, subtype, sig, parsed = evaled
+                    action, subtype, sig, _, parsed = evaled
                     quote = await self.incoming_quote(gs.conn, attempt.sid, attempt.target, gs=gs)
                     if quote is None or not gs.allows_incoming_trade_world(quote["scope"]) or quote["original"] != sig or quote["current"] != sig: return self.trade_summary()
                     if _is_rejected(action, subtype): outcome = "REJECTED"
@@ -337,12 +339,13 @@ class DiplomacyProgress:
                             if ",WarType=" in attempt.counter and await war_popup(confirm=True) != ["TRADE_WAR_POPUP|ENTERED"]:
                                 return self.trade_summary()
                         if (evaled := _parse_trade_eval(await _act(gs.conn, native.build_trade_response(self.nonce, attempt.token)))) is None: await asyncio.sleep(TRADE_POLL_SECONDS); continue
-                        action, subtype, signature, parsed = evaled
+                        action, subtype, signature, sequence, parsed = evaled
                         expected = attempt.counter if attempt.phase == "ACCEPT_WAIT" else attempt.original
                         report = narrate_test_trade(parsed, same_terms=signature == expected, preview=attempt.preview)
                         if attempt.phase == "ACCEPT_WAIT" and signature != attempt.counter:
                             return self.trade_summary()
                         attempt.counter = signature
+                        attempt.evaluation = action, subtype, sequence
                         if attempt.preview: attempt.result, attempt.phase = report, "PREVIEW_EXIT_READY"
                         elif attempt.phase == "ACCEPT_WAIT":
                             if subtype not in ("AI_ACCEPT_DEAL", "HUMAN_ACCEPT_DEAL") or action != "ACCEPTED": return self.trade_summary()
@@ -430,14 +433,16 @@ class DiplomacyProgress:
         if attempt.phase != "COUNTER": return await self.resume_trade(gs) if attempt.phase == "ACCEPT_NOT_SUBMITTED" else self.trade_summary()
         rows = await _act(gs.conn, native.build_trade_response(self.nonce, attempt.token))
         response = _trade_response(rows)
-        if response is None or response[2] != attempt.counter:
+        if response is None or response[2] != attempt.counter or (response[0], response[1], response[3]) != attempt.evaluation:
             return _trade_response_refusal("TRADE_QUOTE_CHANGED", "The current counteroffer changed or could not be verified.")
         if accept and _is_rejected(response[0], response[1]):
             return _trade_response_refusal("NOT_SUBMITTED", "The current evaluation was rejected. Decline it to exit.")
         if (accept or expected_fingerprint is not None) and expected_fingerprint != self.counter_fingerprint(attempt):
             return _trade_response_refusal("TRADE_QUOTE_CHANGED" if expected_fingerprint else "TRADE_FINGERPRINT_REQUIRED",
                                            "The reviewed counteroffer has changed." if expected_fingerprint else "Acceptance requires a reviewed counteroffer fingerprint.")
-        if not accept: attempt.result = "DECLINED|Explicitly declined the current native counter."
+        if not accept:
+            attempt.result = ("DECLINED|Exited the rejected evaluation." if _is_rejected(*response[:2])
+                              else "DECLINED|Explicitly declined the current native counter.")
         attempt.phase = "ACCEPT_READY" if accept else "PREVIEW_EXIT_READY"
         return await self.resume_trade(gs)
 
@@ -445,6 +450,16 @@ class DiplomacyProgress:
         attempt = self.trade
         if attempt is None or attempt.phase != "COUNTER" or self.scope_invalid: return ""
         rows = await _act(conn, native.build_trade_response(self.nonce, attempt.token))
-        return f"{attempt.result}\nfingerprint={self.counter_fingerprint(attempt)}" if tagged_values(rows, "TRADE_COUNTER|") == [attempt.counter] else ""
+        evaluated = _parse_trade_eval(rows)
+        if evaluated is None or evaluated[2] != attempt.counter:
+            return ""
+        action, subtype, signature, sequence, parsed = evaluated
+        # A second statement can carry identical items with a different decision.
+        if attempt.evaluation != (action, subtype, sequence) or not attempt.result:
+            attempt.evaluation = action, subtype, sequence
+            label = "EVALUATION_REJECTED" if parsed.rejected else "EVALUATION_UPDATED"
+            attempt.result = label + "|Review the current evaluation.\n" + narrate_test_trade(
+                parsed, same_terms=signature == attempt.original, preview=False)
+        return f"{attempt.result}\nfingerprint={self.counter_fingerprint(attempt)}"
 
-    def counter_fingerprint(self, attempt) -> str: return _terms_fingerprint([self.nonce, self.observer_scope, attempt.sid, attempt.target, attempt.counter])
+    def counter_fingerprint(self, attempt) -> str: return _terms_fingerprint([self.nonce, self.observer_scope, attempt.sid, attempt.target, attempt.counter, attempt.evaluation])
