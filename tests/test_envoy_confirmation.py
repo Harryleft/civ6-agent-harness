@@ -172,3 +172,41 @@ def test_bonus_influence_is_not_a_second_spent_token():
     status = asyncio.run(state.get_city_states())
     assert status.tokens_available == 2
     assert "4 effective envoys" in narrate_city_states(status)
+
+
+@pytest.mark.parametrize('token_count,expected', [(2, [None, None]), (3, [None, True])])
+def test_positive_but_stale_ui_does_not_authorize_sending(token_count, expected):
+    conn = EnvoyConn()
+    conn.lua.execute(f'cache_lag=true;uiTokens={token_count};uiReceived={{[3]=1,[4]=0}}')
+    status = asyncio.run(GameState(conn).get_city_states())
+    assert status.tokens_available == 3
+    assert [c.can_send_envoy for c in status.city_states] == expected
+
+
+def test_false_envoy_request_is_not_proved_by_a_coinciding_delta():
+    conn = EnvoyConn()
+    conn.lua.execute("""
+    UI.RequestPlayerOperation=function(owner,op,params)
+        table.insert(submissions,params.target)
+        applyEnvoy(params.target)
+        return false
+    end
+    """)
+    state = GameState(conn)
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.send_envoy(3))
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.send_envoy(3))
+    assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('extra', ['ENVOY_OBSERVED|busy', 'ENVOY_CORE_COUNTS|wrong', 'ERR:ENVOY_REFUSED|stale'])
+def test_conflicting_envoy_evidence_does_not_retire_the_request(extra):
+    class Ambiguous(EnvoyConn):
+        async def execute_read(self, code):
+            rows = await super().execute_read(code)
+            if any(r.startswith('ENVOY_CONFIRMED|') for r in rows):
+                return rows + [extra]
+            return rows
+    conn = Ambiguous()
+    game = GameState(conn)
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(game.send_envoy(3))
+    assert game.pending_action_kind == 'envoy' and conn.lua.eval('#submissions') == 1

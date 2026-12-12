@@ -154,9 +154,12 @@ for i=0,62 do
             local cfg=PlayerConfigurations[i]; local name=Locale.Lookup(cfg:GetPlayerName())
             local leader=GameInfo.Leaders[cfg:GetLeaderTypeName() or ""]
             local csType=(leader and leader.InheritFrom) and (csTypeMap[leader.InheritFrom] or leader.InheritFrom) or "Unknown"
-            local suzID,suzName=csInf:GetSuzerain() or -1,"None"
-            if suzID>=0 and suzID~=63 then
-                if suzID~=me and pDiplo:HasMet(suzID)~=true then suzName="Unmet Civilization"
+            local ok,suzID=pcall(function() return csInf:GetSuzerain() end)
+            local suzName="None"
+            if not ok or type(suzID)~="number" or suzID%1~=0 or suzID< -1 or suzID>62 or suzID==i then
+                suzID,suzName="?","unknown"
+            elseif suzID>=0 then
+                if suzID~=me and pDiplo:HasMet(suzID)~=true then suzID,suzName="?","Unmet Civilization"
                 elseif PlayerConfigurations[suzID] then suzName=Locale.Lookup(PlayerConfigurations[suzID]:GetCivilizationShortDescription())
                 else suzName="Unknown" end
             end
@@ -280,8 +283,11 @@ def parse_city_states_response(lines: list[str]) -> EnvoyStatus:
             raise ValueError("Duplicate city-state or impossible envoy eligibility")
         seen.add(player)
         cap = native_integer(row[8], minimum=0) if row[8] else None
+        suzerain = None if row[5] == "?" else native_integer(row[5], minimum=-1, maximum=62)
+        if suzerain == player or (suzerain is None and row[6] not in ("unknown", "Unmet Civilization")):
+            raise ValueError("Invalid suzerain observation")
         city_states.append(CityStateInfo(player, row[2], row[3], native_integer(row[4], minimum=0),
-            native_integer(row[5], minimum=-1, maximum=63), row[6], {"0": False, "1": True, "?": None}[row[7]], cap))
+            suzerain, row[6], {"0": False, "1": True, "?": None}[row[7]], cap))
     return EnvoyStatus(tokens, city_states)
 
 

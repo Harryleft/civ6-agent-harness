@@ -502,7 +502,15 @@ class GameState:
             raise ValueError("City-state engine observation unavailable: " + "; ".join(lines))
         if await self._actions.prepare_scope(self._game_identity) != scope:
             raise ValueError("City-state local world/player/turn changed during observation")
-        return lq.parse_city_states_response(lines)
+        status = lq.parse_city_states_response(lines)
+        # UI-only permissions must agree with the engine's balance and this recipient's state.
+        by_player = {c.player_id: c for c in ui.city_states}
+        for city in status.city_states:
+            cached = by_player.get(city.player_id)
+            if status.tokens_available and (ui.tokens_available != status.tokens_available or cached is None
+                    or cached.effective_envoys != city.effective_envoys or cached.suzerain_id != city.suzerain_id):
+                city.can_send_envoy = None
+        return status
 
     async def get_religion_defense(self) -> religion_defense.ReligionDefense:
         report = religion_defense.ReligionDefense()

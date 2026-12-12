@@ -66,8 +66,10 @@ if not (__civmcpEnvoy and __civmcpEnvoy.token==token) then
  __civmcpEnvoy=receipt
  local params={{[PlayerOperations.PARAM_PLAYER_ONE]={target}}}
  receipt.entered=true
- UI.RequestPlayerOperation(receipt.owner,PlayerOperations.GIVE_INFLUENCE_TOKEN,params)
- receipt.returned=true
+ receipt.returned=UI.RequestPlayerOperation(receipt.owner,PlayerOperations.GIVE_INFLUENCE_TOKEN,params)~=false
+ if not receipt.returned then
+  print("ERR:OUTCOME_UNKNOWN|Native envoy request returned false");print("{SENTINEL}");return
+ end
 end
 print("OK:ENVOY_REQUESTED|player:{target}")
 ''', W_CORE)
@@ -110,7 +112,7 @@ end
 
 
 def parse_envoy_confirmation(lines: list[str], token: str, owner: int, target: int, before: tuple[int, int, str]) -> str | None:
-    row = one_row(lines, 'ENVOY_CONFIRMED|', 8)
+    row = one_row(lines, 'ENVOY_CONFIRMED|', 8, forbidden=('ERR:', 'ENVOY_OBSERVED|', 'ENVOY_CORE_COUNTS|'))
     witness = one_row(lines, 'ENVOY_WITNESS|', 6)
     ids = [token, str(owner), str(target)]
     if (row is None or witness is None or row[1:4] != ids or witness[1:4] != ids

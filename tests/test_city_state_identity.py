@@ -68,3 +68,26 @@ PlayerConfigurations[2]={GetCivilizationShortDescription=function() return "Riva
     text = narrate_city_states(parse_city_states_response(rows))
     assert ("Rival" in text) is met
     assert ("Unmet Civilization" in text) is not met
+
+
+@pytest.mark.parametrize('owner', [None, 0])
+@pytest.mark.parametrize('raw', ['nil', 'false', '63', '7'])
+def test_missing_or_invalid_suzerain_is_not_a_verified_vacancy(owner, raw):
+    lua, rows = native()
+    lua.execute("Players[7]:GetInfluence().GetSuzerain=function() return " + raw + " end")
+    lua.execute(build_city_states_query(owner, {7: True}))
+    status = parse_city_states_response(rows)
+    assert status.city_states[0].suzerain_id is None
+    assert 'Suzerain: unknown' in narrate_city_states(status)
+
+
+def test_unmet_suzerain_slot_not_revealed_in_structured_result():
+    lua, rows = native()
+    lua.execute("""
+Players[7]:GetInfluence().GetSuzerain=function() return 2 end
+Players[0]:GetDiplomacy().HasMet=function(_,id) return id==7 end
+""")
+    lua.execute(build_city_states_query())
+    city, = parse_city_states_response(rows).city_states
+    assert city.suzerain_id is None and city.suzerain_name == 'Unmet Civilization'
+    assert all('|2|Unmet Civilization|' not in row for row in rows)
