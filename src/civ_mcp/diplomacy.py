@@ -171,7 +171,10 @@ class DiplomacyProgress:
             status = _single_status(rows, "INCOMING|", "INCOMING_FINAL|")
             if status is not None and (status.startswith("INCOMING|NOT_SUBMITTED|") or status == "INCOMING|NOT_READY"):
                 if not await self._finish_incoming_call(gs, attempt, zero=True): return self.trade_summary()
-                self._finish_incoming(attempt); return on_guard(rows)
+                self._finish_incoming(attempt)
+                if status in ("INCOMING|NOT_SUBMITTED|GAME_OVER", "INCOMING|NOT_SUBMITTED|GAME_OUTCOME_UNKNOWN"):
+                    return diplomacy_refusal("Match ended or outcome unavailable before response.", code=status.split("|")[-1])
+                return on_guard(rows)
         except (OSError, TimeoutError, LuaError): return self.trade_summary()
         return None
 
@@ -232,7 +235,11 @@ class DiplomacyProgress:
         if key not in keys: return diplomacy_refusal(f"{key} is not a current native choice; no response submitted. Choices: {', '.join(keys)}", code="NOT_AVAILABLE", next_command="diplomacy pending")
         token = uuid.uuid4().hex; self.response_journal_id, self.response = enter_submission(), (token, sid, target, seq)
         try:
-            if await _act(conn, native.build_native_response(self.nonce, token, sid, target, seq, key)) in (["DIPLO_RESPONSE|NOT_SUBMITTED|STATEMENT_CHANGED"], ["DIPLO_RESPONSE|NOT_SUBMITTED|NOT_AVAILABLE"]):
+            rows = await _act(conn, native.build_native_response(self.nonce, token, sid, target, seq, key))
+            if rows in (["DIPLO_RESPONSE|NOT_SUBMITTED|GAME_OVER"], ["DIPLO_RESPONSE|NOT_SUBMITTED|GAME_OUTCOME_UNKNOWN"]):
+                self._finish_response()
+                return diplomacy_refusal("Match ended or outcome unavailable before selection.", code=rows[0].split("|")[-1], next_command="diplomacy pending")
+            if rows in (["DIPLO_RESPONSE|NOT_SUBMITTED|STATEMENT_CHANGED"], ["DIPLO_RESPONSE|NOT_SUBMITTED|NOT_AVAILABLE"]):
                 self._finish_response(); return diplomacy_refusal("Native statement changed; no response submitted.", code="NOT_AVAILABLE", next_command="diplomacy pending")
         except (OSError, TimeoutError, LuaError): return "ERR:OUTCOME_UNKNOWN|Diplomacy response outcome unknown; repeat only confirms it."
         return await self.confirm_response(conn)

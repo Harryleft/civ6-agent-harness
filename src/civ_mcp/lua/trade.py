@@ -2,12 +2,26 @@ from __future__ import annotations
 
 import json
 
-from civ_mcp.lua._helpers import SENTINEL
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, SENTINEL
 from civ_mcp.lua._query_lib import (
     LUA_INT, LUA_LOCALIZED, LUA_PLAYER_SCOPE, LUA_READ_SAFE, LUA_TOKEN_RECEIPT, LUA_TRADE_EXIT,
 )
 
 _PAIR = 'local function samePair(i,a,b) return i and ((i.FromPlayer==a and i.ToPlayer==b) or (i.FromPlayer==b and i.ToPlayer==a)) end\n'
+
+
+def _refuse_final(tag: str) -> str:
+    # ActionView and DealView are separate Lua contexts. Check again after
+    # crossing a view boundary, leaving receipts and owned-view cleanup alone.
+    return f"""do
+{LUA_GAME_TERMINAL}
+local known,finished=pcall(gameTerminal,Game.GetLocalPlayer())
+if not known or finished then
+ print("{tag}|NOT_SUBMITTED|"..(known and "GAME_OVER" or "GAME_OUTCOME_UNKNOWN"))
+ return
+end
+end
+"""
 
 
 def _scope(*, safe: bool = False) -> str:
@@ -100,7 +114,7 @@ print("{SENTINEL}")
 
 
 def build_native_response(nonce: str, token: str, sid: int, target: int, seq: int, key: str) -> str:
-    return _observer(nonce) + _choices(sid, target) + f'''local ok,choices,record,handler=pcall(readChoices); local key={json.dumps(key)}
+    return _observer(nonce) + ("" if key == "CHOICE_EXIT" else _refuse_final("DIPLO_RESPONSE")) + _choices(sid, target) + f'''local ok,choices,record,handler=pcall(readChoices); local key={json.dumps(key)}
 if not ok or not choices or record.seq~={int(seq)} then print("DIPLO_RESPONSE|NOT_SUBMITTED|STATEMENT_CHANGED"); return end
 local allowed=false; for _,c in ipairs(choices) do if c==key then allowed=true end end; if not allowed then print("DIPLO_RESPONSE|NOT_SUBMITTED|NOT_AVAILABLE"); return end
 observer.response={{token={json.dumps(token)},sid=sid,seq=record.seq,key=key,done=false}}; handler.OnSelectionButtonClicked(key); observer.response.done=true; print("DIPLO_RESPONSE|REQUESTED"); print("{SENTINEL}")
@@ -121,7 +135,7 @@ def _trade(nonce: str, token: str, *, incoming: bool = False) -> str:
 
 def build_trade_open(nonce: str, token: str, target: int, *, ai_only: bool = False) -> str:
     ai_chk = 'if Players[target]:IsHuman()~=false then return "TARGET_NOT_AI" end; ' if ai_only else ""
-    return _observer(nonce) + f'''local me,target=Game.GetLocalPlayer(),{int(target)}
+    return _observer(nonce) + _refuse_final("TRADE") + f'''local me,target=Game.GetLocalPlayer(),{int(target)}
 local function blocked()
  local diplo=Players[me]:GetDiplomacy()
  if not Players[target] or Players[target]:IsAlive()~=true or diplo:HasMet(target)~=true or diplo:IsAtWarWith(target)~=false then return "TARGET" end
@@ -283,7 +297,10 @@ def build_trade_send(scope: str, target: int, sid: int, token: str, offer: list[
 if not deal or deal:GetItemCount()~=0 then print("TRADE|NOT_SUBMITTED|NOT_EMPTY"); return end
 __civmcp_trade_deal={{token={json.dumps(token)},sid=sid,target=target,sent=false}}
 {_native_items() if has_war or has_borders or has_resources else ""}{_resource_items() if has_resources else ""}{_war_agreements() if has_war else ""}{_open_borders() if has_borders else ""}local expectedItems=0
+{LUA_GAME_TERMINAL}
 local prepared,prepareError=pcall(function()
+ local known,finished=pcall(gameTerminal,me)
+ if not known or finished then error(known and "GAME_OVER" or "GAME_OUTCOME_UNKNOWN",0) end
 {chr(10).join(parts)}
 end)
 local receipt=receiptToken(__civmcp_trade_deal,{json.dumps(token)}); receipt.original=fingerprint(deal)
@@ -350,7 +367,7 @@ if r.failed and r.sent==false then print("TRADE_PREPARE|NOT_SUBMITTED|"..(r.reas
 '''
 
 def build_trade_accept(scope: str, target: int, sid: int, token: str, signature: str) -> str:
-    return _deal_guard(scope, target, sid) + _fingerprint() + LUA_TOKEN_RECEIPT + f'''local receipt,inc,out=receiptToken(__civmcp_trade_deal,{json.dumps(token)}),DealManager.GetWorkingDeal(DealDirection.INCOMING,me,target),DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target)
+    return _deal_guard(scope, target, sid) + _refuse_final("TRADE_ACCEPT") + _fingerprint() + LUA_TOKEN_RECEIPT + f'''local receipt,inc,out=receiptToken(__civmcp_trade_deal,{json.dumps(token)}),DealManager.GetWorkingDeal(DealDirection.INCOMING,me,target),DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target)
 if not receipt or fingerprint(inc)~={json.dumps(signature)} or fingerprint(out)~={json.dumps(signature)} or DealManager.AreWorkingDealsEqual(me,target)~=true then print("TRADE_ACCEPT|NOT_SUBMITTED|TERMS_CHANGED"); return end
 if not Controls.AcceptDeal or Controls.AcceptDeal:IsHidden()~=false or Controls.AcceptDeal:IsDisabled()~=false then print("TRADE_ACCEPT|NOT_SUBMITTED|NATIVE_NOT_READY"); return end
 if type(OnProposeOrAcceptDeal)~="function" then print("TRADE_ACCEPT|NOT_SUBMITTED|CALLBACK_UNKNOWN"); return end
@@ -484,7 +501,7 @@ observer.trade={{token={json.dumps(token)},target=target,sid=sid,action=DealProp
 
 def build_incoming_send(scope: str, target: int, sid: int, token: str, original: str, current: str, phase: str, edits: dict, action: str) -> str:
     changes = ",".join(f'{{owner={"me" if k.startswith("our_") else "target"},perTurn={str(k.endswith("gpt")).lower()},amount={v}}}' for k, v in edits.items())
-    return _incoming_guard(scope, target, sid) + _fingerprint() + f'''local token={json.dumps(token)}; if __civmcp_incoming and __civmcp_incoming.token==token then print("INCOMING|ALREADY_ENTERED"); return end
+    return _incoming_guard(scope, target, sid) + _refuse_final("INCOMING") + _fingerprint() + f'''local token={json.dumps(token)}; if __civmcp_incoming and __civmcp_incoming.token==token then print("INCOMING|ALREADY_ENTERED"); return end
 local orig,curr,ph=DealManager.GetWorkingDeal(DealDirection.INCOMING,me,target),DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target),nil
 local readable=pcall(function() if fingerprint(orig)~=fingerprint(curr) or DealManager.AreWorkingDealsEqual(me,target)~=true then ph="EDITED_UNSENT" elseif Controls.AcceptDeal:IsHidden()==false and Controls.AcceptDeal:IsDisabled()==false then ph="ACCEPTABLE" else ph="EVALUATION_UNAVAILABLE" end end)
 if not readable or ph~={json.dumps(phase)} or fingerprint(orig)~={json.dumps(original)} or fingerprint(curr)~={json.dumps(current)} then print("INCOMING|NOT_SUBMITTED|QUOTE_CHANGED"); return end
@@ -528,7 +545,7 @@ def build_incoming_finish(nonce: str, token: str, *, zero: bool = False) -> str:
 
 def build_incoming_final_send(scope: str, target: int, sid: int, token: str, original: str, current: str, accept: bool, *, demand: bool = False) -> str:
     action, acc_s, dem_s = ("ACCEPTED" if accept else "REJECTED"), str(accept).lower(), str(demand).lower()
-    return _incoming_guard(scope, target, sid, final=True) + _fingerprint() + f'''if ms_bIsDemand~={dem_s} then print("INCOMING|NOT_SUBMITTED|KIND_CHANGED");return end; local token={json.dumps(token)}; if __civmcp_incoming and __civmcp_incoming.token==token then print("INCOMING_FINAL|ALREADY_ENTERED");return end
+    return _incoming_guard(scope, target, sid, final=True) + _refuse_final("INCOMING") + _fingerprint() + f'''if ms_bIsDemand~={dem_s} then print("INCOMING|NOT_SUBMITTED|KIND_CHANGED");return end; local token={json.dumps(token)}; if __civmcp_incoming and __civmcp_incoming.token==token then print("INCOMING_FINAL|ALREADY_ENTERED");return end
 local orig,curr=DealManager.GetWorkingDeal(DealDirection.INCOMING,me,target),DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target)
 if fingerprint(orig)~={json.dumps(original)} or fingerprint(curr)~={json.dumps(current)} then print("INCOMING|NOT_SUBMITTED|QUOTE_CHANGED");return end
 if {acc_s} and (fingerprint(orig)~=fingerprint(curr) or DealManager.AreWorkingDealsEqual(me,target)~=true or Controls.AcceptDeal:IsHidden()~=false or Controls.AcceptDeal:IsDisabled()~=false) then print("INCOMING|NOT_SUBMITTED|NOT_ACCEPTABLE");return end
