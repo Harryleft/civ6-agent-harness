@@ -566,7 +566,8 @@ _rel_step("close",function() return DiplomacyManager.CloseSession(sid) end); pri
 def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
     civs: dict[int, CivInfo] = {}
     identities: dict[int, tuple[str | None, str | None]] = {}
-    singletons = set()
+    singletons, centers = set(), set()
+    our_strength = None
     # Bind children by player, even if the provider groups rows by record type.
     records = decode_rows(lines, "DIPLOMACY_JSON")
     for parts in sorted(records, key=lambda row: row[0] != "CIV"):
@@ -591,6 +592,10 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
                 raise ValueError("Invalid or duplicate diplomatic player")
             if not valid_cells(parts[2:], "ssbbsiibbbb"):
                 raise ValueError("Unknown diplomatic relationship flag")
+            # War is read separately even before contact. Other values are redacted.
+            if not parts[4] and (parts[2:4] != ["Unmet Civilization", "Unknown Leader"]
+                                 or parts[6:] != ["UNKNOWN", 0, 0, False, False, False, False]):
+                raise ValueError("Unverified diplomatic information before contact")
             pid = parts[1]
             civs[pid] = CivInfo(
                 player_id=pid, civ_name=parts[2], leader_name=parts[3], has_met=parts[4] is True, is_at_war=parts[5] is True,
@@ -624,10 +629,17 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
             elif tag == "MILITARY":
                 if not valid_cells(parts[2:], "ii") or min(parts[2:]) < 0:
                     raise ValueError("Invalid military strength")
+                if our_strength is not None and parts[3] != our_strength:
+                    raise ValueError("Local military strength changed within one read")
+                our_strength = parts[3]
                 civ.military_strength, civ._our_military = parts[2:]
             elif tag == "ECITY":
                 if (not valid_cells(parts[2:], "siiinnii") or min(parts[3:5]) < 0 or parts[5] < 1):
                     raise ValueError("Invalid city observation")
+                center = tuple(parts[3:5])
+                if center in centers:
+                    raise ValueError("Repeated visible city center")
+                centers.add(center)
                 civ.visible_cities.append(VisibleCity(*parts[2:8], parts[8] > 0, parts[9]))
             elif tag == "CIVCITIES":
                 if not valid_cells(parts[2:], "i"):
@@ -639,7 +651,13 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
                         or len(set(parts[2])) != len(parts[2])):
                     raise ValueError("Invalid diplomatic action list")
                 civ.available_actions = list(parts[2])
-            elif tag == "AGENDA" and len(parts) >= 5: civ.agendas.append(AgendaInfo(parts[2], parts[3], parts[4]))
+            elif tag == "AGENDA":
+                if not valid_cells(parts[2:], "sss") or parts[2] not in ("HISTORICAL", "HIDDEN"):
+                    raise ValueError("Invalid agenda")
+                if (parts[2] == "HIDDEN" and civ.access_level < 3 and
+                        parts[3:] != ["???", "Requires Secret diplomatic visibility (spy or alliance)"]):
+                    raise ValueError("Hidden agenda below the required visibility")
+                civ.agendas.append(AgendaInfo(*parts[2:]))
     for pid, civ in civs.items():
         if ("CIVCITIES", pid) in singletons and civ.num_cities < len(civ.visible_cities):
             raise ValueError("Visible cities exceed the reported total")

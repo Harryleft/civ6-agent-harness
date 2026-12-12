@@ -332,7 +332,7 @@ def parse_city_states_response(lines: list[str]) -> EnvoyStatus:
             or rows[-1] != ["CS_COUNT", str(len(rows) - 2)]):
         raise ValueError("Missing or inconsistent city-state count")
     tokens = native_integer(rows[0][1], minimum=0)
-    city_states, seen = [], set()
+    city_states, seen, suzerains = [], set(), {}
     for row in rows[1:-1]:
         if len(row) != 9 or row[0] != "CS" or row[7] not in ("0", "1", "?"):
             raise ValueError("Malformed city-state observation")
@@ -346,6 +346,10 @@ def parse_city_states_response(lines: list[str]) -> EnvoyStatus:
                 or (suzerain is not None and row[6] in ("unknown", "Unmet Civilization"))
                 or (suzerain is None and row[6] not in ("unknown", "Unmet Civilization"))):
             raise ValueError("Invalid suzerain observation")
+        if not all(row[i].strip() for i in (2, 3, 6)):
+            raise ValueError("Missing city-state identity or type")
+        if suzerain is not None and suzerain >= 0 and suzerains.setdefault(suzerain, row[6]) != row[6]:
+            raise ValueError("One suzerain has conflicting identities")
         city_states.append(CityStateInfo(player, row[2], row[3], native_integer(row[4], minimum=0),
             suzerain, row[6], {"0": False, "1": True, "?": None}[row[7]], cap))
     if any(city.suzerain_id in seen for city in city_states):

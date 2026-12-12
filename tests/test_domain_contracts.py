@@ -1,0 +1,150 @@
+"""Adversarial changes to genuine observations, isolated from the game.
+
+Only one domain changes at a time. Validate every clean input before probing.
+The fast path reuses the independent, unchanged reads and identical mutations.
+"""
+from collections import Counter
+import json
+from statistics import median
+from time import perf_counter
+
+from test_domain_batch import CITIES, SAMPLE, readers
+from test_domain_invariants import capture
+
+
+def observations():
+    yield "CY251", capture()
+    for path in sorted(SAMPLE.parent.glob("domain-*.json")):
+        for entry in json.loads(path.read_text()):
+            yield entry["source"], entry["frames"]
+
+
+def changes(key, lines):
+    if key in ("diplomacy", "spies", "congress"):
+        prefix, raw = lines[0].split("|", 1)
+        frame = json.loads(raw)
+        rows = frame["rows"]
+
+        def edit(index, column, value):
+            copy = list(rows)
+            copy[index] = list(rows[index])
+            copy[index][column] = value
+            return [prefix + "|" + json.dumps(dict(frame, rows=copy), ensure_ascii=False), *lines[1:]]
+
+        power = center = None
+        hidden = {r[1] for r in rows if r[0] == "CIV" and r[8] < 3}
+        for i, r in enumerate(rows):
+            if r[0] == "CIV" and not r[4]:
+                yield "unmet", edit(i, 10, True)
+            elif r[0] == "MILITARY":
+                if power is not None:
+                    yield "own_strength", edit(i, 3, power + 1)
+                power = r[3]
+            elif r[0] == "ECITY":
+                if center is not None:
+                    yield "city_center", edit(i, slice(3, 5), center)
+                center = r[3:5]
+            elif r[0] == "AGENDA" and r[1] in hidden and r[2] == "HIDDEN":
+                yield "hidden_agenda", edit(i, 4, "disclosed")
+            elif r[0] == "SPY" and r[12] == "idle" and len(r) == 16:
+                yield "unknown_action", edit(i, 14, ["IMPOSSIBLE_ACTION"])
+                if r[15].get("TRAVEL"):
+                    yield "duplicate_destination", edit(i, 15, dict(r[15], TRAVEL=r[15]["TRAVEL"] * 2))
+            elif r[0] == "WC_RES" and r[7]:
+                yield "wrong_phase", edit(i, 7, False)
+        if key == "congress":
+            for i, line in enumerate(lines):
+                if line.startswith("WC_PHASE|"):
+                    fields = line.split("|")
+                    if fields[4] == "NONE":
+                        yield "unbound_allocation", [*lines, "WC_ALLOCATION|resolution:1 option=1 votes=1 cost=0"]
+                    fields[3] = "-1"
+                    yield "negative_turn", [*lines[:i], "|".join(fields), *lines[i+1:]]
+                if line.startswith("WC_ALLOCATION|"):
+                    yield "conflicting_allocation", [*lines, line + " extra"]
+        return
+
+    names, balances = {}, {}
+    for i, line in enumerate(lines):
+        row = line.split("|")
+
+        def replace(column, value):
+            fields = list(row)
+            fields[column] = value
+            return [*lines[:i], "|".join(fields), *lines[i+1:]]
+
+        if row[0] == "CS":
+            yield "empty_minor", replace(2, " ")
+            if row[5] not in ("-1", "?"):
+                if row[5] in names:
+                    yield "suzerain_identity", replace(6, names[row[5]] + "!")
+                names[row[5]] = row[6]
+        elif row[0] == "PURCHASE":
+            if row[5] != "nil":
+                if row[3] in balances:
+                    yield "split_budget", replace(5, str(float(row[5]) + 1))
+                balances[row[3]] = row[5]
+            if row[6] == "true":
+                yield "blocked_purchase", replace(8, "BUILDING_ALREADY_PRESENT")
+            if row[8] == "CURRENCY_NOT_SUPPORTED":
+                yield "unsupported_price", replace(4, "15") if row[3] == "YIELD_FAITH" else replace(7, "true")
+
+
+def audit(samples, *, fast):
+    selected = readers(CITIES)
+    counts, missed = Counter(), {}
+    verified = {}
+
+    def accept(key, rows):
+        try:
+            selected[key][1](list(rows))
+        except ValueError:
+            return False
+        return True
+
+    for source, frames in samples:
+        original = {k: tuple(v) for k, v in frames.items() if k in selected}
+        for key, lines in original.items():
+            identity = key, lines
+            if fast and identity in verified:
+                counts.update(verified[identity])
+                continue
+            assert accept(key, lines), (source, key)
+            cases = Counter()
+            for name, changed in changes(key, lines):
+                cases[name] += 1
+                if not fast:
+                    for other, rows in original.items():
+                        if other != key:
+                            assert accept(other, rows)
+                if accept(key, changed):
+                    missed.setdefault(name, (source, key))
+            counts.update(cases)
+            if fast:
+                verified[identity] = cases
+    return counts.total(), counts, missed
+
+
+def test_five_domains_against_live_projections():
+    n, counts, missed = audit(observations(), fast=True)
+    assert n > 0 and not missed, (counts, missed)
+    assert set(counts) == {
+        "unmet", "own_strength", "city_center", "hidden_agenda", "unknown_action",
+        "duplicate_destination", "wrong_phase", "negative_turn", "unbound_allocation",
+        "conflicting_allocation", "empty_minor", "suzerain_identity", "split_budget",
+        "blocked_purchase", "unsupported_price",
+    }
+
+
+if __name__ == "__main__":
+    samples = list(observations())
+    def measure(fast):
+        start = perf_counter()
+        result = audit(samples, fast=fast)
+        return result, perf_counter() - start
+
+    runs = [measure(flag) for _ in range(3) for flag in (False, True)]
+    first = runs[0][0]
+    assert all(result == first for result, _ in runs) and not first[2], first
+    base, fast = [median(s for _, s in runs[i::2]) for i in range(2)]
+    print(len(samples), first, f"full={base:.3f}s incremental={fast:.3f}s ratio={base/fast:.2f}x")

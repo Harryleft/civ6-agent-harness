@@ -749,6 +749,8 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
                 or count != str(_check_production_rows(lines))):
             raise ValueError("Mismatched production city or count")
     options, indexed, tristate = [], {}, {"true": True, "false": False, "nil": None}
+    balances = {}
+
     def number(v):
         if v == "nil": return None
         r = float(v)
@@ -788,9 +790,17 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
             allowed = flag(parts[6])
             if allowed and (cost is None or balance is None or balance < cost):
                 raise ValueError("Purchase eligibility conflicts with price or balance")
+            if balance is not None and balances.setdefault(parts[3], balance) != balance:
+                raise ValueError("Conflicting player balances for one currency")
+            visible = flag(parts[7])
+            reasons = [unquote(v) for v in parts[8].split(";") if v]
+            if allowed and reasons:
+                raise ValueError("Purchase marked both available and blocked")
+            if "CURRENCY_NOT_SUPPORTED" in reasons and (cost is not None or visible is not False or allowed is not False):
+                raise ValueError("Unsupported purchase currency has an offer")
             option.purchases.append(PurchaseQuote(
                 currency=parts[3], cost=cost, balance=balance, can_purchase=allowed,
-                visible=flag(parts[7]), reasons=[unquote(v) for v in parts[8].split(";") if v]))
+                visible=visible, reasons=reasons))
         elif len(parts) >= 3 and parts[0] in ("UNIT", "BUILDING", "DISTRICT", "PROJECT"):
             if len(parts) > 3 and parts[3] != "nil" and not re.fullmatch(r"[0-9]+", parts[3]):
                 raise ValueError("Invalid production duration")

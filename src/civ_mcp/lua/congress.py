@@ -183,6 +183,8 @@ def parse_congress_phase(lines: list[str]) -> tuple[bool, str, int, str]:
     if (session not in ("true", "false") or stage not in ("NONE", "STAGE1", "STAGE2", "RESOLUTION", "UNKNOWN")
             or receipt not in ("NONE", "REGISTERED", "VOTES_REQUESTED", "SUBMIT_REQUESTED", "CONTINUE_REQUESTED", "FINISHED", "FAILED", "STALE")):
         raise ValueError("World Congress native phase is malformed")
+    if not turn.isascii() or not turn.isdecimal():
+        raise ValueError("Invalid World Congress phase turn")
     return session == "true", stage, int(turn), receipt
 
 
@@ -341,7 +343,11 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
                 raise ValueError("Invalid proposal header")
             proposal_headers[t] = p[1]
         elif t == "WC_COST_STATUS": status.vote_cost_status = p[1]
-        elif t == "WC_ALLOCATION": status.vote_allocation = "|".join(p[1:])
+        elif t == "WC_ALLOCATION":
+            if (status.local_request in ("NONE", "STALE", "UNKNOWN") or status.vote_allocation
+                    or not valid_cells(p[1:], "s") or not p[1].strip()):
+                raise ValueError("Unbound or repeated World Congress vote allocation")
+            status.vote_allocation = p[1]
         elif t == "WC_STATUS":
             status.is_in_session, status.turns_until_next, status.favor, status.max_votes = p[1] is True, int(p[2]), int(p[3]), int(p[4])
             if len(p) > 5: status.favor_costs = [int(v) for v in p[5]]
