@@ -889,13 +889,16 @@ for imp in GameInfo.Improvements() do
 end
 local function currentImprovements(plot,resource,installed,cityName)
  local px,py=plot:GetX(),plot:GetY()
- local domain=plot:IsWater() and "DOMAIN_SEA" or "DOMAIN_LAND"
- local options=resource and (resourceImprovements[resource.ResourceType..":"..domain] or {}) or allBuilderOptions
+ local candidates={}
+ for _,builder in ipairs(builders) do
+  if builder.x==px and builder.y==py and builder.moves>0 then candidates[#candidates+1]=builder end
+ end
+ if #candidates==0 then return false end
+ -- Native eligibility can allow a land-domain Industry on marine luxuries.
  local found=false
- for _,info in ipairs(options) do
+ for _,info in ipairs(allBuilderOptions) do
   if info.Index~=installed then
-   for _,builder in ipairs(builders) do
-    if builder.x==px and builder.y==py and builder.moves>0 then
+   for _,builder in ipairs(candidates) do
      local allowed=observed(function()
       local op=UnitOperationTypes
       return UnitManager.CanStartOperation(builder.unit,op.BUILD_IMPROVEMENT,nil,
@@ -907,7 +910,6 @@ local function currentImprovements(plot,resource,installed,cityName)
       found=true
       break
      end
-    end
    end
   end
  end

@@ -1,6 +1,8 @@
 """Builder hints are complete observations, not action or priority guarantees."""
 import asyncio
 
+import pytest
+
 from civ_api import GameState
 from civ_api import narrate_builder_tasks
 from test_resource_hint_visibility import ResourceConn
@@ -46,7 +48,8 @@ plots[3].IsWater=function()return true end
         (1, 'IMPROVEMENT_MINE'), (2, 'IMPROVEMENT_FISHING_BOATS'), (3, 'REPAIR')]
 
 
-def test_industry_on_a_plantation_tracks_the_builders_current_native_permission():
+@pytest.mark.parametrize("water", [False, True])
+def test_industry_replacement_tracks_the_builders_current_native_permission(water):
     conn = ResourceConn()
     conn.lua.execute("""
 visible=true
@@ -70,6 +73,14 @@ UnitManager.CanStartOperation=function(u,op,_,p)
  assert(u==builder and op==3 and p.x==1 and p.y==0 and p.imp==20)
  return allowed
 end
+""")
+    if water:
+        conn.lua.execute("""
+plots[1].IsWater=function()return true end
+GameInfo.Resources[7].ResourceType='RESOURCE_WHALES'
+GameInfo.Improvements[1].ImprovementType='IMPROVEMENT_FISHING_BOATS'
+GameInfo.Improvement_ValidResources=rows({
+ {ResourceType='RESOURCE_WHALES',ImprovementType='IMPROVEMENT_INDUSTRY'}})
 """)
     for setup, expected in (("bx=1; allowed=true", True), ("allowed=false", False),
                             ("bx=2; allowed=true", False)):
