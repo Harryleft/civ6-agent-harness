@@ -25,6 +25,7 @@ def facts(key, value, lines, buildings=()):
                 result["war", pid] = civ.is_at_war
                 result["alliance", pid] = civ.alliance_type
     elif key == "envoys":
+        result["final"] = value.game_over
         for cs in value.city_states:
             result["major", cs.player_id] = False
             if cs.capital_city_id is not None:
@@ -86,11 +87,18 @@ def facts(key, value, lines, buildings=()):
     return result
 
 
-def timelines():
+def timelines(*, terminal=False):
     for path in sorted(SAMPLE.parent.glob("domain-*.json")):
         points = json.loads(path.read_text())
         assert len({tuple(p["world"]) for p in points}) == 1
         assert all(a["turn"] <= b["turn"] for a, b in zip(points, points[1:])), path
+        if terminal and path.name == "domain-mali-spain.json":
+            # ES10 and ES22 bracket this sample with native defeat receipts.
+            # Do not infer completion from turn count or an old unmarked report.
+            final, = json.loads(path.with_name("terminal-mali.json").read_text())
+            assert final["source"] == "ES15" and final["world"] == points[-1]["world"]
+            assert final["turn"] > points[-1]["turn"]
+            points.append(dict(final, final=True))
         yield points
 
 
@@ -156,8 +164,11 @@ def audit(groups, *, reuse, higher=False):
                 result[k] = decoded[identity]
             return result
 
-        def conflict(state, turn):
-            known = {"turn": turn}
+        def anchors(point):
+            return {key: point[key] for key in ("turn", "final") if key in point}
+
+        def conflict(state, point):
+            known = anchors(point)
             for row in state.values():
                 for k, v in row.items():
                     if known.setdefault(k, v) != v:
@@ -167,10 +178,10 @@ def audit(groups, *, reuse, higher=False):
         states, indexes = {}, {}
         for p in points:
             state = decode(p["frames"])
-            assert not conflict(state, p["turn"]), p["source"]
+            assert not conflict(state, p), p["source"]
             states[p["source"]] = state
             if reuse:
-                index = {"turn": (1 << len(bits), p["turn"])}
+                index = {key: (1 << len(bits), value) for key, value in anchors(p).items()}
                 for k, row in state.items():
                     for name, value in row.items():
                         mask = index[name][0] if name in index else 0
@@ -211,7 +222,7 @@ def audit(groups, *, reuse, higher=False):
                         for i, key in enumerate(changed):
                             if mask & (1 << i):
                                 mixed[key] = states[donor][key]
-                        if conflict(mixed, new["turn"]):
+                        if conflict(mixed, new):
                             verdict |= 1 << mask
                 outcomes[donor, target] = (tuple(changed), verdict)
                 continue
@@ -220,9 +231,22 @@ def audit(groups, *, reuse, higher=False):
                     invalid = bool((edges[a] | edges[b]) & ~(bits[a] | bits[b]))
                 else:
                     mixed = {**new["frames"], a: old["frames"][a], b: old["frames"][b]}
-                    invalid = conflict(decode(mixed), new["turn"])
+                    invalid = conflict(decode(mixed), new)
                 outcomes[donor, target, a, b] = invalid
     return outcomes
+
+
+def test_final_result_invalidates_even_consistent_old_envoy_counts():
+    from test_domain_transitions import SPAIN, FINAL_MALI
+    donor = json.loads(SPAIN.read_text())[-1]
+    target, = json.loads(FINAL_MALI.read_text())
+    assert donor["world"] == target["world"]
+    assert donor["source"] == "EP1615" and target["source"] == "ES15"
+    # A stale spy and envoy pair agrees on city, owner, mission and balances.
+    # Neither carries the turn. Only a separate win witness closes eligibility.
+    for reuse in (False, True):
+        verdicts = audit([[donor, dict(target, final=True)]], reuse=reuse)
+        assert verdicts["EP1615", "ES15", "spies", "envoys"]
 
 
 def test_two_stale_sections():
@@ -278,7 +302,7 @@ def test_joint_staleness_matches_direct_merge():
 if __name__ == "__main__":
     import sys
     higher = "--higher" in sys.argv
-    groups = list(timelines())
+    groups = list(timelines(terminal="--terminal" in sys.argv))
     def timed(reuse):
         start = perf_counter()
         result = audit(groups, reuse=reuse, higher=higher)
