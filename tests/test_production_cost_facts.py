@@ -30,3 +30,23 @@ city.GetDistricts=function()return{Members=function()return ipairs({{IsPillaged=
     assert project.cost==500.25 and project.production_progress==15.125 and project.base_cost==100
     assert building.cost==75.5 and building.production_progress==3.25
     assert conn.lua.eval('#submissions')==0
+
+
+def test_listed_district_and_project_require_current_production_permission():
+    conn = QuoteConn()
+    conn.lua.execute("""
+GameInfo.Districts=rows({{Index=9,Hash=9001,DistrictType='DISTRICT_GOVERNMENT'}})
+GameInfo.Projects=rows({{Index=8,Hash=8001,ProjectType='PROJECT_TEST'}})
+local queue=city:GetBuildQueue()
+queue.CanProduce=function(_,hash,visible)
+ if visible then return true end
+ if hash==9001 then return false end
+ if hash==8001 then error('eligibility unknown') end
+ return true
+end
+city.GetBuildQueue=function()return queue end
+""")
+    options = asyncio.run(GameState(conn).list_city_production(65537))
+    district, project = [o for o in options if o.category in ('DISTRICT', 'PROJECT')]
+    assert (district.can_produce, district.turns) == (False, None)
+    assert (project.can_produce, project.turns) == (None, None)

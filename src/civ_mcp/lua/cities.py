@@ -271,8 +271,21 @@ if filterName then
 else for u in GameInfo.Units() do candidate("UNIT",u) end; for b in GameInfo.Buildings() do candidate("BUILDING",b) end end
 if not filterName and productionReadUnknown then print("ERR:PRODUCTION_OPTIONS_INCOMPLETE"); print("{SENTINEL}"); return end
 if not filterName then
- print("DISTRICTS:"); for d in GameInfo.Districts() do if bq:CanProduce(d.Hash,true) then printProduction('DISTRICT',d,true,-1) end end
- print("PROJECTS:"); for p in GameInfo.Projects() do if bq:CanProduce(p.Hash,true) then printProduction('PROJECT',p,true,-1) end end
+ local function listOrders(label,kind,items)
+  print(label)
+  for item in items() do
+   local visible=bq:CanProduce(item.Hash,true)
+   if type(visible)~="boolean" then error("Native production visibility unavailable") end
+   if visible then
+    local ok,allowed=pcall(function() return bq:CanProduce(item.Hash,false,true) end)
+    if not ok or type(allowed)~="boolean" then allowed=nil end
+    printProduction(kind,item,allowed,-1)
+    print("PRODUCIBLE|"..kind.."|"..item[pNam[kind]].."|"..tostring(allowed))
+   end
+  end
+ end
+ listOrders("DISTRICTS:","DISTRICT",GameInfo.Districts)
+ listOrders("PROJECTS:","PROJECT",GameInfo.Projects)
  print("REPAIRS:"); local pB=pCity:GetBuildings()
  for _,d in pCity:GetDistricts():Members() do if d:IsPillaged() then local di=GameInfo.Districts[d:GetType()]
   if di and di.DistrictType~="DISTRICT_CITY_CENTER" and CityManager.CanStartOperation(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_DISTRICT_TYPE]=di.Hash,[CityOperationTypes.PARAM_X]=d:GetX(),[CityOperationTypes.PARAM_Y]=d:GetY()}},true) then
