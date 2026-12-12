@@ -147,3 +147,16 @@ def test_government_slot_modifier_in_culture_system_does_not_imply_culture_yield
     card = {'id': 'TECH_CASTLES', 'names': {}, 'summary': {}, 'rule': {'unlocks': [
         {'id': 'BUILDING_ALHAMBRA', 'entity_type': 'Buildings'}]}}
     assert search({'tables': tables}, [card], filters=['culture'])['total'] == 0
+
+
+def test_feudalism_and_replaceable_parts_report_conditional_farm_and_terrace_food():
+    from civ_api import research_catalog
+    from pathlib import Path
+    for kind, ident, definition in [('civic', 'CIVIC_FEUDALISM', 'Terrace_MedievalAdjacency'),
+                                    ('technology', 'TECH_REPLACEABLE_PARTS', 'Farms_MechanizedAdjacency')]:
+        root = Path(__file__).resolve().parents[1] / 'civ6_knowledge'
+        result = research_catalog.query(root, kind, query=ident, filters=['food'])
+        row = next(item for item in result['results'] if item['id'] == ident)
+        indices = [r['row'] for r in row['match_evidence']['food'] if r['table'] == 'Adjacency_YieldChanges']
+        tables = json.loads((root / 'sources/snapshot.json').read_bytes())['tables']
+        assert definition in {tables['Adjacency_YieldChanges'][i]['ID'] for i in indices}

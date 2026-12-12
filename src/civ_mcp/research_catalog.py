@@ -83,13 +83,14 @@ def search(snapshot, cards, query="", filters=None, match="any", limit=20, offse
         return out
 
     rows, needle = [], query.casefold().strip()
-    improvement_bonuses = defaultdict(list)
-    for table, amount in (("Improvement_BonusYieldChanges", "BonusYieldChange"), ("Improvement_YieldChanges", "YieldChange")):
+    research_yield_rules = defaultdict(list)
+    for table, amount in (("Improvement_BonusYieldChanges", "BonusYieldChange"), ("Improvement_YieldChanges", "YieldChange"),
+                          ("Adjacency_YieldChanges", "YieldChange")):
         for index, row in enumerate(tables.get(table, [])):
             if row.get("YieldType") in YIELDS and (row.get(amount) or 0) > 0:
                 for prerequisite in ("PrereqTech", "PrereqCivic"):
                     if row.get(prerequisite):
-                        improvement_bonuses[row[prerequisite]].append((YIELDS[row["YieldType"]], table, index))
+                        research_yield_rules[row[prerequisite]].append((YIELDS[row["YieldType"]], table, index))
     for card in sorted(cards, key=lambda c: c["id"]):
         ev, unlocks = defaultdict(list), card["rule"].get("unlocks", [])
         for item in unlocks:
@@ -100,7 +101,7 @@ def search(snapshot, cards, query="", filters=None, match="any", limit=20, offse
             if (facts.get("Housing") or 0) > 0: ev["housing"].append(ref)
             for tag, src, idx in (*yield_links[entity], *effects(entity)):
                 ev[tag].append({"table": src, "row": idx, "via": entity})
-        for tag, table, index in improvement_bonuses[card["id"]]:
+        for tag, table, index in research_yield_rules[card["id"]]:
             ev[tag].append({"table": table, "row": index})
         haystack = " ".join([card["id"], *card["names"].values(), card["summary"].get("description", ""), *(n for u in unlocks for n in u.get("names", {}).values())]).casefold()
         if (needle and needle not in haystack) or (filters and not (all if match == "all" else any)(v in ev for v in filters)):
@@ -112,7 +113,7 @@ def search(snapshot, cards, query="", filters=None, match="any", limit=20, offse
     return {"status": "found" if rows else "not_found", "total": len(rows), "offset": offset, "limit": limit,
             "truncated": offset + limit < len(rows), "results": rows[offset:offset + limit], "filters": filters, "match": match,
             "missing_filter_tables": [] if "Improvement_BonusYieldChanges" in tables else ["Improvement_BonusYieldChanges"],
-            "filter_scope": "Direct unlocks and captured positive yield/housing modifier associations; conditions and civilization ownership are not evaluated"}
+            "filter_scope": "Direct unlocks, explicit research-gated yield and adjacency definitions, and positive yield/housing modifier associations; conditions and civilization ownership are not evaluated"}
 
 
 def query(root: Path, kind: str, **options):
