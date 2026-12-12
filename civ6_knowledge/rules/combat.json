@@ -3149,6 +3149,30 @@
           },
           {
             "facts": {
+              "Description": "LOC_ABILITY_TRADER_PROTECTED_BY_BIREME_DESCRIPTION",
+              "Inactive": 1,
+              "Name": "LOC_ABILITY_TRADER_PROTECTED_BY_BIREME_NAME",
+              "Permanent": 1,
+              "ShowFloatTextWhenEarned": 0,
+              "UnitAbilityType": "ABILITY_TRADER_PROTECTED_BY_BIREME"
+            },
+            "source_ref": {
+              "row": 124,
+              "table": "UnitAbilities"
+            }
+          },
+          {
+            "facts": {
+              "ModifierId": "TRADE_ROUTE_PLUNDER_IMMUNITY_SEA_NEAR_BIREME",
+              "UnitAbilityType": "ABILITY_TRADER_PROTECTED_BY_BIREME"
+            },
+            "source_ref": {
+              "row": 155,
+              "table": "UnitAbilityModifiers"
+            }
+          },
+          {
+            "facts": {
               "Impact": 0,
               "Inverse": 0,
               "Likeliness": 0,
@@ -3205,6 +3229,49 @@
               "row": 502,
               "table": "RequirementArguments"
             }
+          },
+          {
+            "facts": {
+              "ModifierId": "TRADE_ROUTE_PLUNDER_IMMUNITY_SEA_NEAR_BIREME",
+              "ModifierType": "MODIFIER_PLAYER_UNIT_ADJUST_TRADE_ROUTE_PLUNDER_IMMUNITY",
+              "NewOnly": 0,
+              "OwnerRequirementSetId": null,
+              "OwnerStackLimit": null,
+              "Permanent": 0,
+              "Repeatable": 0,
+              "RunOnce": 0,
+              "SubjectRequirementSetId": null,
+              "SubjectStackLimit": null
+            },
+            "source_ref": {
+              "row": 2087,
+              "table": "Modifiers"
+            }
+          },
+          {
+            "facts": {
+              "Extra": null,
+              "ModifierId": "TRADE_ROUTE_PLUNDER_IMMUNITY_SEA_NEAR_BIREME",
+              "Name": "DomainType",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "DOMAIN_SEA"
+            },
+            "source_ref": {
+              "row": 3734,
+              "table": "ModifierArguments"
+            }
+          },
+          {
+            "facts": {
+              "CollectionType": "COLLECTION_OWNER",
+              "EffectType": "EFFECT_ADJUST_UNIT_TRADE_ROUTE_PLUNDER_IMMUNITY",
+              "ModifierType": "MODIFIER_PLAYER_UNIT_ADJUST_TRADE_ROUTE_PLUNDER_IMMUNITY"
+            },
+            "source_ref": {
+              "row": 572,
+              "table": "DynamicModifiers"
+            }
           }
         ],
         "unlocks": []
@@ -3243,6 +3310,14 @@
           "table": "RequirementSetRequirements"
         },
         {
+          "row": 124,
+          "table": "UnitAbilities"
+        },
+        {
+          "row": 155,
+          "table": "UnitAbilityModifiers"
+        },
+        {
           "row": 588,
           "table": "Requirements"
         },
@@ -3257,6 +3332,18 @@
         {
           "row": 502,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 2087,
+          "table": "Modifiers"
+        },
+        {
+          "row": 3734,
+          "table": "ModifierArguments"
+        },
+        {
+          "row": 572,
+          "table": "DynamicModifiers"
         }
       ],
       "summary": {
@@ -13648,6 +13735,30 @@
           },
           {
             "facts": {
+              "Description": "LOC_ABILITY_GURU_MOVEMENT_DESCRIPTION",
+              "Inactive": 1,
+              "Name": "LOC_ABILITY_GURU_MOVEMENT_NAME",
+              "Permanent": 1,
+              "ShowFloatTextWhenEarned": 0,
+              "UnitAbilityType": "ABILITY_GURU_MOVEMENT"
+            },
+            "source_ref": {
+              "row": 55,
+              "table": "UnitAbilities"
+            }
+          },
+          {
+            "facts": {
+              "ModifierId": "GURU_MOVEMENT_XP2",
+              "UnitAbilityType": "ABILITY_GURU_MOVEMENT"
+            },
+            "source_ref": {
+              "row": 68,
+              "table": "UnitAbilityModifiers"
+            }
+          },
+          {
+            "facts": {
               "Impact": 0,
               "Inverse": 0,
               "Likeliness": 0,
@@ -13674,6 +13785,100 @@
             },
             "source_ref": {
               "row": 500,
+              "table": "RequirementArguments"
+            }
+          },
+          {
+            "facts": {
+              "ModifierId": "GURU_MOVEMENT_XP2",
+              "ModifierType": "MODIFIER_PLAYER_UNIT_ADJUST_MOVEMENT",
+              "NewOnly": 0,
+              "OwnerRequirementSetId": null,
+              "OwnerStackLimit": null,
+              "Permanent": 0,
+              "Repeatable": 0,
+              "RunOnce": 0,
+              "SubjectRequirementSetId": "AOE_GURU_REQUIREMENTS_XP2",
+              "SubjectStackLimit": null
+            },
+            "source_ref": {
+              "row": 1001,
+              "table": "Modifiers"
+            }
+          },
+          {
+            "facts": {
+              "Extra": null,
+              "ModifierId": "GURU_MOVEMENT_XP2",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "1"
+            },
+            "source_ref": {
+              "row": 1901,
+              "table": "ModifierArguments"
+            }
+          },
+          {
+            "facts": {
+              "CollectionType": "COLLECTION_OWNER",
+              "EffectType": "EFFECT_ADJUST_UNIT_MOVEMENT",
+              "ModifierType": "MODIFIER_PLAYER_UNIT_ADJUST_MOVEMENT"
+            },
+            "source_ref": {
+              "row": 530,
+              "table": "DynamicModifiers"
+            }
+          },
+          {
+            "facts": {
+              "RequirementSetId": "AOE_GURU_REQUIREMENTS_XP2",
+              "RequirementSetType": "REQUIREMENTSET_TEST_ALL"
+            },
+            "source_ref": {
+              "row": 19,
+              "table": "RequirementSets"
+            }
+          },
+          {
+            "facts": {
+              "RequirementId": "REQUIRES_UNIT_IS_ADJACENT_GURU_XP2",
+              "RequirementSetId": "AOE_GURU_REQUIREMENTS_XP2"
+            },
+            "source_ref": {
+              "row": 1195,
+              "table": "RequirementSetRequirements"
+            }
+          },
+          {
+            "facts": {
+              "Impact": 0,
+              "Inverse": 0,
+              "Likeliness": 0,
+              "Persistent": 0,
+              "ProgressWeight": 1,
+              "RequirementId": "REQUIRES_UNIT_IS_ADJACENT_GURU_XP2",
+              "RequirementType": "REQUIREMENT_PLOT_ADJACENT_FRIENDLY_UNIT_TAG_MATCHES",
+              "Reverse": 0,
+              "Triggered": 0
+            },
+            "source_ref": {
+              "row": 558,
+              "table": "Requirements"
+            }
+          },
+          {
+            "facts": {
+              "Extra": null,
+              "Name": "Tag",
+              "RequirementId": "REQUIRES_UNIT_IS_ADJACENT_GURU_XP2",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "CLASS_GURU"
+            },
+            "source_ref": {
+              "row": 498,
               "table": "RequirementArguments"
             }
           }
@@ -13714,11 +13919,47 @@
           "table": "RequirementSetRequirements"
         },
         {
+          "row": 55,
+          "table": "UnitAbilities"
+        },
+        {
+          "row": 68,
+          "table": "UnitAbilityModifiers"
+        },
+        {
           "row": 560,
           "table": "Requirements"
         },
         {
           "row": 500,
+          "table": "RequirementArguments"
+        },
+        {
+          "row": 1001,
+          "table": "Modifiers"
+        },
+        {
+          "row": 1901,
+          "table": "ModifierArguments"
+        },
+        {
+          "row": 530,
+          "table": "DynamicModifiers"
+        },
+        {
+          "row": 19,
+          "table": "RequirementSets"
+        },
+        {
+          "row": 1195,
+          "table": "RequirementSetRequirements"
+        },
+        {
+          "row": 558,
+          "table": "Requirements"
+        },
+        {
+          "row": 498,
           "table": "RequirementArguments"
         }
       ],
@@ -18124,6 +18365,30 @@
           },
           {
             "facts": {
+              "Description": "LOC_ABILITY_TRADER_PROTECTED_BY_MANDEKALU_DESCRIPTION",
+              "Inactive": 1,
+              "Name": "LOC_ABILITY_TRADER_PROTECTED_BY_MANDEKALU_NAME",
+              "Permanent": 1,
+              "ShowFloatTextWhenEarned": 0,
+              "UnitAbilityType": "ABILITY_TRADER_PROTECTED_BY_MANDEKALU"
+            },
+            "source_ref": {
+              "row": 125,
+              "table": "UnitAbilities"
+            }
+          },
+          {
+            "facts": {
+              "ModifierId": "TRADE_ROUTE_PLUNDER_IMMUNITY_LAND_NEAR_MANDEKALU",
+              "UnitAbilityType": "ABILITY_TRADER_PROTECTED_BY_MANDEKALU"
+            },
+            "source_ref": {
+              "row": 153,
+              "table": "UnitAbilityModifiers"
+            }
+          },
+          {
+            "facts": {
               "CollectionType": "COLLECTION_UNIT_COMBAT",
               "EffectType": "EFFECT_ADJUST_UNIT_POST_COMBAT_YIELD",
               "ModifierType": "MODIFIER_UNIT_ADJUST_POST_COMBAT_YIELD"
@@ -18191,6 +18456,49 @@
               "row": 502,
               "table": "RequirementArguments"
             }
+          },
+          {
+            "facts": {
+              "ModifierId": "TRADE_ROUTE_PLUNDER_IMMUNITY_LAND_NEAR_MANDEKALU",
+              "ModifierType": "MODIFIER_PLAYER_UNIT_ADJUST_TRADE_ROUTE_PLUNDER_IMMUNITY",
+              "NewOnly": 0,
+              "OwnerRequirementSetId": null,
+              "OwnerStackLimit": null,
+              "Permanent": 0,
+              "Repeatable": 0,
+              "RunOnce": 0,
+              "SubjectRequirementSetId": null,
+              "SubjectStackLimit": null
+            },
+            "source_ref": {
+              "row": 2085,
+              "table": "Modifiers"
+            }
+          },
+          {
+            "facts": {
+              "Extra": null,
+              "ModifierId": "TRADE_ROUTE_PLUNDER_IMMUNITY_LAND_NEAR_MANDEKALU",
+              "Name": "DomainType",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "DOMAIN_LAND"
+            },
+            "source_ref": {
+              "row": 3732,
+              "table": "ModifierArguments"
+            }
+          },
+          {
+            "facts": {
+              "CollectionType": "COLLECTION_OWNER",
+              "EffectType": "EFFECT_ADJUST_UNIT_TRADE_ROUTE_PLUNDER_IMMUNITY",
+              "ModifierType": "MODIFIER_PLAYER_UNIT_ADJUST_TRADE_ROUTE_PLUNDER_IMMUNITY"
+            },
+            "source_ref": {
+              "row": 572,
+              "table": "DynamicModifiers"
+            }
           }
         ],
         "unlocks": []
@@ -18245,6 +18553,14 @@
           "table": "RequirementSetRequirements"
         },
         {
+          "row": 125,
+          "table": "UnitAbilities"
+        },
+        {
+          "row": 153,
+          "table": "UnitAbilityModifiers"
+        },
+        {
           "row": 861,
           "table": "DynamicModifiers"
         },
@@ -18263,6 +18579,18 @@
         {
           "row": 502,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 2085,
+          "table": "Modifiers"
+        },
+        {
+          "row": 3732,
+          "table": "ModifierArguments"
+        },
+        {
+          "row": 572,
+          "table": "DynamicModifiers"
         }
       ],
       "summary": {
@@ -25987,6 +26315,30 @@
           },
           {
             "facts": {
+              "Description": "LOC_ABILITY_GURU_STRENGTH_DESCRIPTION",
+              "Inactive": 1,
+              "Name": "LOC_ABILITY_GURU_STRENGTH_NAME",
+              "Permanent": 1,
+              "ShowFloatTextWhenEarned": 0,
+              "UnitAbilityType": "ABILITY_GURU_STRENGTH"
+            },
+            "source_ref": {
+              "row": 56,
+              "table": "UnitAbilities"
+            }
+          },
+          {
+            "facts": {
+              "ModifierId": "GURU_STRENGTH_XP2",
+              "UnitAbilityType": "ABILITY_GURU_STRENGTH"
+            },
+            "source_ref": {
+              "row": 69,
+              "table": "UnitAbilityModifiers"
+            }
+          },
+          {
+            "facts": {
               "Impact": 0,
               "Inverse": 0,
               "Likeliness": 0,
@@ -26013,6 +26365,100 @@
             },
             "source_ref": {
               "row": 500,
+              "table": "RequirementArguments"
+            }
+          },
+          {
+            "facts": {
+              "ModifierId": "GURU_STRENGTH_XP2",
+              "ModifierType": "MODIFIER_UNIT_ADJUST_COMBAT_STRENGTH",
+              "NewOnly": 0,
+              "OwnerRequirementSetId": null,
+              "OwnerStackLimit": null,
+              "Permanent": 0,
+              "Repeatable": 0,
+              "RunOnce": 0,
+              "SubjectRequirementSetId": "AOE_GURU_REQUIREMENTS_XP2",
+              "SubjectStackLimit": null
+            },
+            "source_ref": {
+              "row": 1002,
+              "table": "Modifiers"
+            }
+          },
+          {
+            "facts": {
+              "Extra": null,
+              "ModifierId": "GURU_STRENGTH_XP2",
+              "Name": "Amount",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "5"
+            },
+            "source_ref": {
+              "row": 1902,
+              "table": "ModifierArguments"
+            }
+          },
+          {
+            "facts": {
+              "CollectionType": "COLLECTION_UNIT_COMBAT",
+              "EffectType": "EFFECT_ADJUST_PLAYER_STRENGTH_MODIFIER",
+              "ModifierType": "MODIFIER_UNIT_ADJUST_COMBAT_STRENGTH"
+            },
+            "source_ref": {
+              "row": 859,
+              "table": "DynamicModifiers"
+            }
+          },
+          {
+            "facts": {
+              "RequirementSetId": "AOE_GURU_REQUIREMENTS_XP2",
+              "RequirementSetType": "REQUIREMENTSET_TEST_ALL"
+            },
+            "source_ref": {
+              "row": 19,
+              "table": "RequirementSets"
+            }
+          },
+          {
+            "facts": {
+              "RequirementId": "REQUIRES_UNIT_IS_ADJACENT_GURU_XP2",
+              "RequirementSetId": "AOE_GURU_REQUIREMENTS_XP2"
+            },
+            "source_ref": {
+              "row": 1195,
+              "table": "RequirementSetRequirements"
+            }
+          },
+          {
+            "facts": {
+              "Impact": 0,
+              "Inverse": 0,
+              "Likeliness": 0,
+              "Persistent": 0,
+              "ProgressWeight": 1,
+              "RequirementId": "REQUIRES_UNIT_IS_ADJACENT_GURU_XP2",
+              "RequirementType": "REQUIREMENT_PLOT_ADJACENT_FRIENDLY_UNIT_TAG_MATCHES",
+              "Reverse": 0,
+              "Triggered": 0
+            },
+            "source_ref": {
+              "row": 558,
+              "table": "Requirements"
+            }
+          },
+          {
+            "facts": {
+              "Extra": null,
+              "Name": "Tag",
+              "RequirementId": "REQUIRES_UNIT_IS_ADJACENT_GURU_XP2",
+              "SecondExtra": null,
+              "Type": "ARGTYPE_IDENTITY",
+              "Value": "CLASS_GURU"
+            },
+            "source_ref": {
+              "row": 498,
               "table": "RequirementArguments"
             }
           }
@@ -26053,11 +26499,47 @@
           "table": "RequirementSetRequirements"
         },
         {
+          "row": 56,
+          "table": "UnitAbilities"
+        },
+        {
+          "row": 69,
+          "table": "UnitAbilityModifiers"
+        },
+        {
           "row": 560,
           "table": "Requirements"
         },
         {
           "row": 500,
+          "table": "RequirementArguments"
+        },
+        {
+          "row": 1002,
+          "table": "Modifiers"
+        },
+        {
+          "row": 1902,
+          "table": "ModifierArguments"
+        },
+        {
+          "row": 859,
+          "table": "DynamicModifiers"
+        },
+        {
+          "row": 19,
+          "table": "RequirementSets"
+        },
+        {
+          "row": 1195,
+          "table": "RequirementSetRequirements"
+        },
+        {
+          "row": 558,
+          "table": "Requirements"
+        },
+        {
+          "row": 498,
           "table": "RequirementArguments"
         }
       ],

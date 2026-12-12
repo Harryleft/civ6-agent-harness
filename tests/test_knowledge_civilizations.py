@@ -246,3 +246,22 @@ def test_installed_partial_update_keeps_unapplied_change_and_cached_reference(tm
                and r['source_scope'] == 'cached_reference_only' for r in rows)
     assert any(r.get('operation') == 'Update' and r.get('where') == {'TraitType': 'TRAIT_BASE'} for r in rows)
     assert card['rule']['applied'] is False
+
+
+def test_trait_grant_to_ordinary_units_exposes_the_ability_effect(tmp_path):
+    data = installed_unit_ability_fixture()
+    data['tables']['TraitModifiers'].append({'TraitType': 'TRAIT_CIV', 'ModifierId': 'GRANT_ORDINARY'})
+    data['tables']['Modifiers'] += [
+        {'ModifierId': 'GRANT_ORDINARY', 'ModifierType': 'MODIFIER_YIELD'},
+        {'ModifierId': 'EFFECT_ORDINARY', 'ModifierType': 'MODIFIER_YIELD'},
+    ]
+    data['tables']['ModifierArguments'] += [
+        {'ModifierId': 'GRANT_ORDINARY', 'Name': 'AbilityType', 'Value': 'ABILITY_ORDINARY'},
+        {'ModifierId': 'EFFECT_ORDINARY', 'Name': 'Amount', 'Value': '1'},
+    ]
+    data['tables']['UnitAbilities'] = [{'UnitAbilityType': 'ABILITY_ORDINARY', 'Inactive': 1}]
+    data['tables']['UnitAbilityModifiers'] = [{'UnitAbilityType': 'ABILITY_ORDINARY', 'ModifierId': 'EFFECT_ORDINARY'}]
+    root = build(tmp_path, data)
+    card = query(root, 'show', 'CIVILIZATION_TEST', '--level', 'evidence')
+    assert any(r['facts'].get('ModifierId') == 'EFFECT_ORDINARY' and r['facts'].get('Value') == '1'
+               for r in card['evidence'])

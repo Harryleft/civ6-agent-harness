@@ -94,11 +94,20 @@ CONTENT_OWNER_KEYS = {
     'UnitUpgrades': 'Unit', 'Unit_BuildingPrereqs': 'Unit',
 }
 REFERENCE_TABLES = {
+    'UnitAbilityType': ('UnitAbilities', 'UnitAbilityModifiers'),
     'ModifierId': ('Modifiers', 'ModifierArguments'),
     'ModifierType': ('DynamicModifiers',),
     'RequirementSetId': ('RequirementSets', 'RequirementSetRequirements'),
     'RequirementId': ('Requirements', 'RequirementArguments'),
 }
+
+
+def argument_reference(row):
+    key = row.get('Name')
+    key = {'AbilityType': 'UnitAbilityType', 'ModifierID': 'ModifierId'}.get(key, key)
+    if key in REFERENCE_TABLES and row.get('Value'):
+        return key, row['Value']
+    return None
 
 
 def reference_index(tables):
@@ -154,9 +163,8 @@ def related_records(card, tables, attach, references):
                 key = 'RequirementSetId'
             if key in references and value:
                 targets.append((key, value))
-        argument = row.get('Name')
-        if table in ('ModifierArguments', 'RequirementArguments') and argument in ('ModifierId', 'ModifierID', 'RequirementSetId', 'RequirementId') and row.get('Value'):
-            targets.append(('ModifierId' if argument == 'ModifierID' else argument, row['Value']))
+        if table in ('ModifierArguments', 'RequirementArguments') and (target := argument_reference(row)):
+            targets.append(target)
         for key, value in targets:
             if card['topic'] == 'civilizations' and not any(table == REFERENCE_TABLES[key][0] for table, _ in references[key].get(value, [])):
                 missing = {'field': key, 'id': value, 'status': 'unknown_missing_definition'}
@@ -556,8 +564,9 @@ def installed_civilizations(topics, cards, snapshot):
                     key = 'ModifierId' if key == 'ModifierID' else ('RequirementSetId' if key.endswith('RequirementSetId') else key)
                     if key in REFERENCE_TABLES and value:
                         targets.append((key, value))
-                if facts.get('Name') in REFERENCE_TABLES and facts.get('Value'):
-                    targets.append((facts['Name'], facts['Value']))
+                source_table = record['table'] if ref['table'] == 'InstalledRuleRows' else ref['table']
+                if source_table in ('ModifierArguments', 'RequirementArguments') and (target := argument_reference(facts)):
+                    targets.append(target)
                 for key, value in targets:
                     for position, table in enumerate(REFERENCE_TABLES[key]):
                         matches = rows(table, key, value)
