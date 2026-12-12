@@ -2,17 +2,24 @@ from civ_mcp.lua._helpers import native_integer
 from civ_mcp.lua._witness import SENTINEL, W_CORE, W_CORE_SCOPE, emit, j, one_row
 
 
-_COUNTS = '''
+_RECIPIENT = '''
+local function recipientInfluence(target)
+ local cityState=Players[target]
+ assert(cityState and cityState:IsAlive()==true and cityState:IsMajor()==false
+  and cityState:IsBarbarian()==false,"TARGET_UNAVAILABLE")
+ local received=cityState:GetInfluence()
+ assert(received:CanReceiveInfluence()==true,"NOT_A_CITY_STATE")
+ return received
+end
+'''
+
+_COUNTS = _RECIPIENT + '''
 local function count(value)
  assert(type(value)=="number" and value>=0 and value%1==0,"INFLUENCE_COUNT_UNAVAILABLE")
  return value
 end
 local function readInfluence(owner,target)
- local player,cityState=Players[owner],Players[target]
- assert(player and cityState and cityState:IsAlive()==true
-  and cityState:IsMajor()==false and cityState:IsBarbarian()==false,"TARGET_UNAVAILABLE")
- local influence,received=player:GetInfluence(),cityState:GetInfluence()
- assert(received:CanReceiveInfluence()==true,"NOT_A_CITY_STATE")
+ local influence,received=Players[owner]:GetInfluence(),recipientInfluence(target)
  return count(influence:GetTokensToGive()),count(received:GetTokensReceived(owner)),
   PlayerConfigurations[target]:GetCivilizationTypeName()
 end
@@ -55,6 +62,7 @@ local ok,receipt=pcall(function()
  local owner=Game.GetLocalPlayer()
  local influence=Players[owner]:GetInfluence()
  assert(Players[owner]:GetDiplomacy():HasMet({target})==true,"TARGET_NOT_MET")
+ recipientInfluence({target})
  assert(influence:CanGiveInfluence()==true and influence:CanGiveTokensToPlayer({target})==true,"CANNOT_SEND")
  assert(PlayerConfigurations[{target}]:GetCivilizationTypeName()=={j(target_civ)},"TARGET_CHANGED")
  assert(type(UI.RequestPlayerOperation)=="function" and PlayerOperations.GIVE_INFLUENCE_TOKEN~=nil
@@ -72,7 +80,7 @@ if not (__civmcpEnvoy and __civmcpEnvoy.token==token) then
  end
 end
 print("OK:ENVOY_REQUESTED|player:{target}")
-''', W_CORE)
+''', W_CORE + _RECIPIENT)
 
 
 def build_envoy_query(target: int, token: str) -> str:

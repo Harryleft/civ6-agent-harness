@@ -155,8 +155,13 @@ def build_city_states_query(player_id: int | None = None, eligibility: dict[int,
     return prefix + LUA_CS_TYPES + end_lua(f"""local me={owner}; local pInfluence=Players[me]:GetInfluence(); local pDiplo=Players[me]:GetDiplomacy()
 local tokens,count=pInfluence:GetTokensToGive(),0
 print("TOKENS|"..tokens)
+local function identityFlag(v)
+    assert(type(v)=="boolean","CITY_STATE_IDENTITY_UNKNOWN")
+    return v
+end
 for i=0,62 do
-    if Players[i] and Players[i]:IsAlive() and Players[i]:IsMajor()==false and Players[i]:IsBarbarian()==false and pDiplo:HasMet(i) then
+    if Players[i] and identityFlag(Players[i]:IsAlive()) and not identityFlag(Players[i]:IsMajor())
+        and not identityFlag(Players[i]:IsBarbarian()) and identityFlag(pDiplo:HasMet(i)) then
         local csInf=Players[i]:GetInfluence(); local canReceive=csInf:CanReceiveInfluence()
         assert(type(canReceive)=="boolean","CITY_STATE_IDENTITY_UNKNOWN")
         if canReceive then
@@ -177,7 +182,7 @@ for i=0,62 do
             local canSend,capitalID=(tokens==0 or allowed==false) and "0" or (allowed==true and "1" or "?"),""
             pcall(function()
                 local cap,vis=Players[i]:GetCities():GetCapitalCity(),PlayersVisibility[me]
-                if cap and vis and vis:IsRevealed(cap:GetX(),cap:GetY()) and cap:GetOwner()==i then
+                if cap and vis and vis:IsRevealed(cap:GetX(),cap:GetY())==true and cap:GetOwner()==i then
                     local id=cap:GetID(); if type(id)=="number" and id>=0 and id==math.floor(id) then capitalID=tostring(id) end
                 end
             end)
@@ -338,6 +343,7 @@ def parse_city_states_response(lines: list[str]) -> EnvoyStatus:
         cap = native_integer(row[8], minimum=0) if row[8] else None
         suzerain = None if row[5] == "?" else native_integer(row[5], minimum=-1, maximum=62)
         if ((suzerain == -1) != (row[6] == "None")
+                or (suzerain is not None and row[6] in ("unknown", "Unmet Civilization"))
                 or (suzerain is None and row[6] not in ("unknown", "Unmet Civilization"))):
             raise ValueError("Invalid suzerain observation")
         city_states.append(CityStateInfo(player, row[2], row[3], native_integer(row[4], minimum=0),

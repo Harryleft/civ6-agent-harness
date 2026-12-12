@@ -286,3 +286,23 @@ def test_envoy_preflight_discloses_that_no_native_request_was_sent(operation, va
     assert refusal.outcome["status"] == "not_submitted"
     assert refusal.outcome["data"]["submitted"] is False
     assert not game.pending_action_summary and conn.lua.eval("reviews+#submissions")==0
+
+
+@pytest.mark.parametrize("change", [
+    "Players[3].IsAlive=function() return false end",
+    "Players[3].IsMajor=function() return true end",
+    "Players[3].IsBarbarian=function() return true end",
+    "Players[3].GetInfluence=function()return {CanReceiveInfluence=function() return false end} end",
+])
+def test_recipient_must_still_be_a_city_state_when_sending(change):
+    class Changed(EnvoyConn):
+        async def execute_write(self, code):
+            if "OK:ENVOY_REQUESTED" in code:
+                self.lua.execute(change)
+            return await super().execute_write(code)
+
+    conn = Changed()
+    state = GameState(conn)
+    result = asyncio.run(state.send_envoy(3))
+    assert conn.lua.eval("#submissions") == 0
+    assert "ENVOY_REFUSED" in result and state.pending_action_summary is None

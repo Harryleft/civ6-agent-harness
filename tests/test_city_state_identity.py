@@ -28,7 +28,7 @@ Locale={Lookup=function(s)return s end}
 
 
 @pytest.mark.parametrize('owner', [None, 0])
-@pytest.mark.parametrize('revealed,city_owner,expected', [(True, 7, 196609), (False, 7, None), (True, 8, None)])
+@pytest.mark.parametrize('revealed,city_owner,expected', [(True, 7, 196609), (0, 7, None), (False, 7, None), (True, 8, None)])
 def test_capital_identity_requires_revealed_tile_and_matching_owner(owner, revealed, city_owner, expected):
     lua, rows = native()
     lua.execute(f'''
@@ -91,3 +91,22 @@ Players[0]:GetDiplomacy().HasMet=function(_,id) return id==7 end
     city, = parse_city_states_response(rows).city_states
     assert city.suzerain_id is None and city.suzerain_name == 'Unmet Civilization'
     assert all('|2|Unmet Civilization|' not in row for row in rows)
+
+
+@pytest.mark.parametrize("owner", [None, 0])
+@pytest.mark.parametrize("change", [
+    "Players[0]:GetDiplomacy().HasMet=function() return 0 end",
+    "Players[7].IsAlive=function()return 0 end",
+    "Players[7].IsMajor=function()return nil end",
+    "Players[7].IsBarbarian=function()return nil end",
+])
+def test_unknown_minor_identity_never_produces_a_complete_inventory(owner, change):
+    lua, rows = native()
+    lua.execute(change)
+    with pytest.raises(LuaError, match="CITY_STATE_IDENTITY_UNKNOWN"):
+        lua.execute(build_city_states_query(owner, {7: True}))
+
+
+def test_unmet_suzerain_cannot_retain_a_numeric_slot_in_an_otherwise_valid_row():
+    with pytest.raises(ValueError):
+        parse_city_states_response(["TOKENS|1", "CS|7|香港|Industrial|5|2|Unmet Civilization|1|65536", "CS_COUNT|1"])
