@@ -627,7 +627,7 @@ _UNIT_SIMPLE_ACTIONS = {
     "cancel_move": "cancel_unit_move", "pillage": "pillage_unit", "excavate": "excavate_unit", "fortify": "fortify_unit",
     "skip": "skip_unit", "found_city": "found_city", "repair": "repair_improvement", "remove_improvement": "remove_improvement",
     "remove_feature": "remove_feature", "build_route": "build_route", "automate": "automate_explore", "heal": "heal_unit",
-    "alert": "alert_unit", "sleep": "sleep_unit", "delete": "delete_unit", "activate": "activate_great_person",
+    "alert": "alert_unit", "sleep": "sleep_unit", "wake": "wake_unit", "delete": "delete_unit", "activate": "activate_great_person",
     "sacrifice_charges": "sacrifice_builder_charges", "remove_heresy": "remove_heresy", "launch_inquisition": "launch_inquisition",
     "condemn_heretic": "condemn_heretic",
 }
@@ -654,7 +654,7 @@ async def unit_action(ctx: Context, unit_id: EntityId, action: str, target_x: Op
         if act in _UNIT_XY_ACTIONS: return await getattr(gs, _UNIT_XY_ACTIONS[act])(unit_id, target_x, target_y)
         if act == "improve": return await (gs.improve_tile(unit_id, improvement, target_x=target_x, target_y=target_y) if target_x is not None else gs.improve_tile(unit_id, improvement))
         if act == "spread_religion": return await (gs.spread_religion(unit_id) if target_x is None and target_y is None else gs.spread_religion(unit_id, target_x, target_y))
-        return f"Error: Unknown action '{action}'. Valid: move, rebase, cancel_move, pillage, excavate, attack, fortify, skip, found_city, improve, repair, remove_improvement, remove_feature, build_route, automate, heal, alert, sleep, delete, trade_route, activate, sacrifice_charges, teleport, spread_religion, launch_inquisition, condemn_heretic, remove_heresy, religious_attack"
+        return f"Error: Unknown action '{action}'. Valid: move, rebase, cancel_move, pillage, excavate, attack, fortify, skip, found_city, improve, repair, remove_improvement, remove_feature, build_route, automate, heal, alert, sleep, wake, delete, trade_route, activate, sacrifice_charges, teleport, spread_religion, launch_inquisition, condemn_heretic, remove_heresy, religious_attack"
 
     return await _logged(ctx, "unit_action", params, _run, validation_error=_validation_msg("unit_action", params, "Error: "))
 

@@ -110,3 +110,52 @@ def test_delayed_task_needs_exact_native_start_and_fresh_nonready_state(kind,op,
     assert asyncio.run(server.unit_action(ctx,196608,kind)).startswith(label+'|')
     assert conn.lua.eval('#submissions')==1
     assert conn.lua.eval('u.moves')==3
+
+
+def wake_connection():
+    conn = TaskConn()
+    conn.lua.execute('''
+u.ready=false;u.activity=ActivityTypes.ACTIVITY_SLEEP
+UnitCommandTypes={WAKE=67};Events.UnitCommandStarted=event()
+UnitManager.CanStartCommand=function(unit,cmd,visibility,results)
+ assert(unit==u and cmd==67 and visibility==false and results==true)
+ return u.allowed
+end
+function completeWake()
+ u.activity=ActivityTypes.ACTIVITY_AWAKE;u.ready=u.moves>0
+ Events.UnitCommandStarted.Fire(0,u.id,67)
+end
+UnitManager.RequestCommand=function(unit,cmd)
+ assert(unit==u and cmd==67);table.insert(submissions,{id=u.id,cmd=cmd})
+ if not deferred then completeWake() end
+end
+''')
+    return conn
+
+
+def test_wake_uses_native_command_and_confirms_selected_units_activity():
+    conn=wake_connection();state=GameState(conn);ctx=make_ctx();app_of(ctx).game=state
+    result=asyncio.run(server.unit_action(ctx,196608,'wake'))
+    assert result.startswith('AWAKE|unit:196608|')
+    assert conn.lua.eval('u.ready and u.moves==3 and #submissions==1')
+    result=asyncio.run(server.unit_action(ctx,196608,'wake'))
+    assert result.startswith('ALREADY_AWAKE|') and result.outcome['data']['submitted'] is False
+    assert conn.lua.eval('#submissions')==1
+
+
+def test_wake_ignores_other_unit_events_and_does_not_grant_exhausted_unit_moves():
+    conn=wake_connection();state=GameState(conn);ctx=make_ctx();app_of(ctx).game=state
+    conn.lua.execute('deferred=true;u.moves=0')
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(server.unit_action(ctx,196608,'wake'))
+    conn.lua.execute('u.activity=ActivityTypes.ACTIVITY_AWAKE;Events.UnitCommandStarted.Fire(0,262144,67)')
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(server.unit_action(ctx,196608,'wake'))
+    conn.lua.execute('completeWake()')
+    assert asyncio.run(server.unit_action(ctx,196608,'wake')).startswith('AWAKE|')
+    assert conn.lua.eval('not u.ready and u.moves==0 and #submissions==1')
+
+
+def test_wake_refuses_ineligible_native_command_without_dispatch():
+    conn=wake_connection();state=GameState(conn);ctx=make_ctx();app_of(ctx).game=state
+    conn.lua.execute('u.allowed=false')
+    assert 'CANNOT_WAKE' in asyncio.run(server.unit_action(ctx,196608,'wake'))
+    assert conn.lua.eval('#submissions')==0

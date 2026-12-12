@@ -14,6 +14,7 @@ CASES = [
     ('unit attack 42 3 4 --dry-run','unit_action',{'unit_id':42,'action':'attack','target_x':3,'target_y':4},True),
     ('unit skip 42 --dry-run','unit_action',{'unit_id':42,'action':'skip'},True),
     ('unit fortify 42 --dry-run','unit_action',{'unit_id':42,'action':'fortify'},True),
+    ('unit wake 42 --dry-run','unit_action',{'unit_id':42,'action':'wake'},True),
     ('unit heal 42 --dry-run','unit_action',{'unit_id':42,'action':'heal'},True),
     ('unit spread-religion 42 --dry-run','unit_action',{'unit_id':42,'action':'spread_religion'},True),
     ('unit spread-religion 42 3 4 --dry-run','unit_action',{'unit_id':42,'action':'spread_religion','target_x':3,'target_y':4},True),

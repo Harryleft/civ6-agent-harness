@@ -10,7 +10,36 @@ end
 '''
 
 
+def _build_wake(unit_id: int, token: str) -> str:
+    return emit(f'''
+local ok,r=pcall(function()
+ assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
+ local owner=Game.GetLocalPlayer();local unit=taskUnit(owner,{unit_id})
+ local awake=wInt(ActivityTypes.ACTIVITY_AWAKE,nil,"ACTIVITY_UNAVAILABLE")
+ local activity=wInt(UnitManager.GetActivityType(unit),nil,"ACTIVITY_UNAVAILABLE")
+ local r=wScope(owner,{{token={j(token)},requested={unit_id},kind="wake",label="AWAKE",id=unit:GetID(),activity=awake,handlers={{}}}})
+ if activity==awake then r.noop="ALREADY_AWAKE";return r end
+ local cmd=wInt(UnitCommandTypes.WAKE,nil,"WAKE_UNAVAILABLE")
+ assert(UnitManager.CanStartCommand(unit,cmd,false,true)==true,"CANNOT_WAKE")
+ assert(type(UnitManager.RequestCommand)=="function","WAKE_UNAVAILABLE")
+ wCheckEv({{"UnitCommandStarted"}})
+ -- WorldTracker observes this event for the WAKE command in particular.
+ r.cmd=cmd;r.handlers.UnitCommandStarted=function(player,id,action)
+  if action==cmd and wEvent(r,__civmcpUnitTask,player,id) then r.started=true end
+ end
+ return r
+end)
+if not ok then print("ERR:UNIT_TASK_REFUSED|"..tostring(r));print("{SENTINEL}");return end
+wRetire(__civmcpUnitTask);__civmcpUnitTask=r
+if r.noop then print("OK:UNIT_TASK_NOOP|"..r.id);print("{SENTINEL}");return end
+if not wArm(r) then wRetire(r);print("ERR:UNIT_TASK_REFUSED|COMMAND_OBSERVER_UNAVAILABLE");print("{SENTINEL}");return end
+r.entered=true;UnitManager.RequestCommand(taskUnit(r.owner,r.id),r.cmd);r.returned=true
+print("OK:UNIT_TASK_REQUESTED|"..r.id)''', _CTX)
+
+
 def build_task(unit_id: int, kind: str, token: str) -> str:
+    if kind == 'wake':
+        return _build_wake(unit_id, token)
     operation, label, activity = _TASKS[kind]
     expected_activity = f"(ActivityTypes and ActivityTypes.{activity})" if activity else "nil"
     return emit(f'''
@@ -55,6 +84,11 @@ local r=__civmcpUnitTask
 local ok=pcall(function()
  assert(type(r)=="table" and r.token=={j(token)} and r.requested=={unit_id} and r.kind=={j(kind)} and sameScope(r) and UI.IsGameCoreBusy()==false)
  local unit=taskUnit(r.owner,r.id);if r.noop=="ALREADY_HEALTHY" then assert(unit:GetDamage()==0);return end
+ if r.kind=="wake" then
+  assert(UnitManager.GetActivityType(unit)==r.activity)
+  assert(r.noop=="ALREADY_AWAKE" or (r.entered==true and r.returned==true and r.started==true))
+  return
+ end
  local ready=unitReady(unit);assert(type(ready)=="boolean" and (ready==false or (r.kind=="automate" and not r.noop)))
  if r.noop then assert(r.activity~=nil and UnitManager.GetActivityType(unit)==r.activity);return end
  assert(r.entered==true and r.returned==true and r.started==true)
@@ -70,8 +104,11 @@ if ok then wRetire(r);print("UNIT_TASK_CONFIRMED|{token}|{unit_id}|{kind}|"..r.i
 
 def parse_task_confirmation(lines: list[str], unit_id: int, kind: str, token: str) -> str | None:
     row = one_row(lines, 'UNIT_TASK_CONFIRMED|', 6)
-    labels = {_TASKS[kind][1]} | ({f'ALREADY_{_TASKS[kind][1]}'} if kind != 'automate' else set()) | ({'ALREADY_HEALTHY'} if kind == 'heal' else set())
+    label = 'AWAKE' if kind == 'wake' else _TASKS[kind][1]
+    labels = {label} | ({f'ALREADY_{label}'} if kind != 'automate' else set()) | ({'ALREADY_HEALTHY'} if kind == 'heal' else set())
     if row and row[1:4] == [token, str(unit_id), kind] and row[4].isdigit() and row[5] in labels:
         detail = 'No new operation submitted.' if row[5].startswith('ALREADY_') else ('Native exploration request accepted; movement and continued exploration not measured.' if kind == 'automate' else 'Native task started; completion not measured.')
+        if row[5] == 'AWAKE':
+            detail = 'Native wake command observed and awake activity confirmed.'
         return confirmed_effect(f'{row[5]}|unit:{row[4]}|{detail}', noop=row[5].startswith('ALREADY_'))
     return None

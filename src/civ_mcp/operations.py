@@ -85,7 +85,7 @@ _UNIT_OVERRIDES = {
 }
 UNIT_ACTIONS = MappingProxyType({n: _UNIT_OVERRIDES.get(n, _NONE) for n in (
     "move rebase cancel_move pillage attack fortify skip found_city improve repair remove_improvement remove_feature build_route "
-    "automate heal alert sleep delete trade_route excavate activate sacrifice_charges teleport spread_religion launch_inquisition "
+    "automate heal alert sleep wake delete trade_route excavate activate sacrifice_charges teleport spread_religion launch_inquisition "
     "condemn_heretic remove_heresy religious_attack").split()})
 CITY_ACTIONS = MappingProxyType({"attack": _XY, **{n: _NONE for n in ("keep", "reject", "raze", "liberate_founder", "liberate_previous")}})
 SPY_ESCAPE_DISTRICTS = ("DISTRICT_AERODROME", "DISTRICT_HARBOR", "DISTRICT_COMMERCIAL_HUB", "DISTRICT_CITY_CENTER")

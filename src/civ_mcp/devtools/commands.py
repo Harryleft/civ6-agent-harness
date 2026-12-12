@@ -79,7 +79,7 @@ _EU, _ECID, _EP = _E("unit_id"), _E("city_id"), _E("other_player_id")
 _VIEW3, _LEVEL4 = ("brief", "structured", "evidence"), ("summary", "brief", "rule", "evidence")
 _SAVE_HELP = "Exact save name; keep baselines and retained checkpoints unchanged"
 _EXTRA_ACTS = ("cancel-move", "pillage", "excavate", "found-city", "repair", "remove-improvement", "remove-feature", "build-route",
-               "automate", "alert", "sleep", "delete", "activate", "sacrifice-charges", "spread-religion", "launch-inquisition",
+               "automate", "alert", "sleep", "wake", "delete", "activate", "sacrifice-charges", "spread-religion", "launch-inquisition",
                "condemn-heretic", "remove-heresy", "trade-route", "teleport", "religious-attack")
 _TRADE_PROPOSE_ARGS = (_EP, _A("--mode", choices=("test", "send"), default="send"),
     *(x for side in ("offer", "request") for x in (

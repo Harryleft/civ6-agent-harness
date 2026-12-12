@@ -63,7 +63,7 @@ _AUDITED_GAME_METHODS = frozenset({
     "resolve_city_capture", "respond_to_deal", "return_to_main_menu", "sacrifice_builder_charges",
     "send_diplomatic_action", "send_envoy", "set_city_focus", "set_city_production", "set_civic", "set_policies",
     "set_research", "skip_remaining_units", "skip_unit", "sleep_unit", "spread_religion", "spy_escape", "spy_mission",
-    "spy_travel", "submit_congress", "teleport_to_city", "test_trade", "upgrade_unit", "vote_world_congress",
+    "spy_travel", "submit_congress", "teleport_to_city", "test_trade", "upgrade_unit", "vote_world_congress", "wake_unit",
 })
 
 
@@ -814,6 +814,9 @@ class GameState:
     async def alert_unit(self, unit_index: int) -> str: return await self._set_unit_task(unit_index, "alert", "alert_unit")
     @_guard_pending_mutation
     async def sleep_unit(self, unit_index: int) -> str: return await self._set_unit_task(unit_index, "sleep", "sleep_unit")
+
+    @_guard_pending_mutation
+    async def wake_unit(self, unit_index: int) -> str: return await self._set_unit_task(unit_index, "wake", "wake_unit")
 
     async def _unit_transform(self, kind: str, tag: str, verb: str, unit_id: int, guidance: str, *,
                               intent: tuple = (), tool: str | None = None, promotion: str | None = None, preflight=None) -> str:
