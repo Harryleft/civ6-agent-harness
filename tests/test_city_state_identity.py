@@ -52,3 +52,19 @@ def test_envoy_prompt_requires_an_eligible_recipient():
     assert "Use send_envoy" in narrate_city_states(status)
     status.city_states.clear()
     assert "Use send_envoy" not in narrate_city_states(status)
+
+
+@pytest.mark.parametrize("owner", [None, 0])
+@pytest.mark.parametrize("met", [False, True])
+def test_unmet_suzerain_is_not_identified_by_city_state_report(owner, met):
+    lua, rows = native()
+    lua.execute("""
+Players[7]:GetInfluence().GetSuzerain=function() return 2 end
+Players[0]:GetDiplomacy().HasMet=function(_,id) return id==7 or met end
+PlayerConfigurations[2]={GetCivilizationShortDescription=function() return "Rival" end}
+""")
+    lua.globals().met = met
+    lua.execute(build_city_states_query(owner, {7: True}))
+    text = narrate_city_states(parse_city_states_response(rows))
+    assert ("Rival" in text) is met
+    assert ("Unmet Civilization" in text) is not met

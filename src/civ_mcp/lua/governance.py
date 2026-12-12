@@ -145,7 +145,11 @@ for i=0,62 do
             local leader=GameInfo.Leaders[cfg:GetLeaderTypeName() or ""]
             local csType=(leader and leader.InheritFrom) and (csTypeMap[leader.InheritFrom] or leader.InheritFrom) or "Unknown"
             local suzID,suzName=csInf:GetSuzerain() or -1,"None"
-            if suzID>=0 and suzID~=63 and PlayerConfigurations[suzID] then suzName=Locale.Lookup(PlayerConfigurations[suzID]:GetCivilizationShortDescription()) end
+            if suzID>=0 and suzID~=63 then
+                if suzID~=me and pDiplo:HasMet(suzID)~=true then suzName="Unmet Civilization"
+                elseif PlayerConfigurations[suzID] then suzName=Locale.Lookup(PlayerConfigurations[suzID]:GetCivilizationShortDescription())
+                else suzName="Unknown" end
+            end
             local canSend,capitalID=pInfluence:GetTokensToGive()>0 and {can_send} and "1" or "0",""
             pcall(function()
                 local cap,vis=Players[i]:GetCities():GetCapitalCity(),PlayersVisibility[me]
