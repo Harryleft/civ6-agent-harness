@@ -137,11 +137,13 @@ def build_map_area_query(center_x: int, center_y: int, radius: int = 2, *, resou
     return LUA_JSON + end_lua(f"""local cx,cy,r={center_x},{center_y},{radius}
 local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]; local rows,emit=rowSink()
 {resource_lookup}
+local seen={{}}
 for dy=-r,r do for dx=-r,r do
-    local plot=Map.GetPlot(cx+dx,cy+dy)
+    local plot=Map.GetPlotXYWithRangeCheck(cx,cy,dx,dy,r)
     if plot then
         local x,y,plotIdx=plot:GetX(),plot:GetY(),plot:GetIndex()
-        if vis:IsRevealed(plotIdx) then
+        if not seen[plotIdx] and vis:IsRevealed(plotIdx) then
+            seen[plotIdx]=true
             local visible=vis:IsVisible(plotIdx); local terrain=GameInfo.Terrains[plot:GetTerrainType()].TerrainType
             local hills,river,coastal=plot:IsHills() and true or false,plot:IsRiver() and true or false,plot:IsCoastalLand() and true or false
             local owner,ownerName=visible and plot:GetOwner() or nil,""

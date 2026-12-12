@@ -102,6 +102,11 @@ PlayersVisibility = {[0]={
     IsVisible=function(_, index, y) if y then local p=plots[index..","..y];return p and p.visible end;return plotsByIndex[index].visible end,
 }}
 Map = {GetPlot=function(x, y) return plots[x..","..y] end}
+function Map.GetPlotXYWithRangeCheck(x,y,dq,dr,r)
+    if math.max(math.abs(dq),math.abs(dr),math.abs(dq+dr))>r then return nil end
+    local newY=y+dr
+    return Map.GetPlot(x+dq+math.floor(newY/2)-math.floor(y/2),newY)
+end
 ''')
 
     async def execute_write(self, source):
@@ -118,7 +123,7 @@ def test_lua51_wrapped_area_returns_native_coordinates_and_units():
     conn = MapAreaConn()
     conn.lua.execute('Map.GetPlot=function(x, y) return plots[(x % 6)..","..y] end')
 
-    fog, visible = asyncio.run(GameState(conn).get_map_area(0, 5, radius=2))
+    fog, visible = asyncio.run(GameState(conn).get_map_area(0, 4, radius=2))
 
     assert (fog.x, fog.y) == (4, 4)
     assert (visible.x, visible.y) == (4, 5)
@@ -231,3 +236,10 @@ end
     tile = next(t for _, y, t in lq.parse_post_move_visibility(rows) if y == 5)
     assert tile['units'] == ['North;Flag|A\nB SCOUT']
     assert tile['city'] == 'Outpost|Snow;field\n1'
+
+
+def test_map_area_radius_excludes_a_nonadjacent_diagonal_across_wrap():
+    conn = MapAreaConn()
+    conn.lua.execute('Map.GetPlot=function(x, y) return plots[(x % 6)..","..y] end')
+    tiles = asyncio.run(GameState(conn).get_map_area(0, 5, radius=2))
+    assert [(t.x, t.y) for t in tiles] == [(4, 5)]
