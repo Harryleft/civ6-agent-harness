@@ -1061,6 +1061,8 @@ def narrate_victory_progress(vp: lq.VictoryProgress, *, compact: bool = False) -
 
 def narrate_notification_message(notification: lq.GameNotification) -> str:
     msg, summary = notification.message.strip(), notification.summary.strip()
+    if msg and summary == f"LOC_{notification.type_name}_SUMMARY":
+        summary = ""
     text = msg if not summary or summary in msg else (summary if not msg or msg in summary else f"{msg} — {summary}")
     return text + _w(notification.x >= 0 and notification.y >= 0, f" at ({notification.x},{notification.y})")
 

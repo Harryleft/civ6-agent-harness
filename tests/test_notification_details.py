@@ -150,3 +150,23 @@ def test_idle_governor_notification_points_to_current_assignments():
     rows = notification_rows("NOTIFICATION_GOVERNOR_IDLE", "总督闲置")
     notifications = asyncio.run(GameState(FakeConn([("write", rows)])).get_notifications())
     assert "governor list" in narrate_notifications(notifications)
+
+
+def test_spy_escape_notification_routes_to_choices_without_raw_translation_key():
+    conn = NotificationConn()
+    conn.lua.execute("""
+entry.GetTypeName=function()return 'NOTIFICATION_SPY_CHOOSE_ESCAPE_ROUTE' end
+entry.GetMessage=function()return '选择逃离路线' end
+entry.GetSummary=function()return 'LOC_NOTIFICATION_SPY_CHOOSE_ESCAPE_ROUTE_SUMMARY' end
+""")
+    text = narrate_notifications(asyncio.run(GameState(conn).get_notifications()))
+    assert '选择逃离路线' in text and 'spy list' in text
+    assert 'LOC_NOTIFICATION' not in text
+
+
+@pytest.mark.parametrize("ids", ["{[2]=294}", "{294,294}"])
+def test_damaged_notification_index_cannot_confirm_a_complete_list(ids):
+    conn = NotificationConn()
+    conn.lua.execute("NotificationManager.GetList=function() return " + ids + " end")
+    obs = asyncio.run(GameState(conn).observe_notifications())
+    assert not obs.complete

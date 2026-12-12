@@ -4,7 +4,7 @@ import json
 
 from civ_mcp.lua._helpers import SENTINEL, _int
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
-from civ_mcp.lua._query_lib import LUA_DENSE_LEN
+from civ_mcp.lua._query_lib import LUA_NOTIFICATION_IDS
 from civ_mcp.lua.models import SpyInfo
 from civ_mcp.lua.spy_roster import SPY_ROSTER
 from civ_mcp.operations import SPY_ESCAPE_DISTRICTS
@@ -23,14 +23,14 @@ _RANK_NAMES = {1: "Recruit", 2: "Agent", 3: "Special Agent", 4: "Senior Agent"}
 
 def _spy_escape_context() -> str:
     routes = ",".join(json.dumps(name) for name in SPY_ESCAPE_DISTRICTS)
-    return r'''
+    return LUA_NOTIFICATION_IDS + r'''
 local me=Game.GetLocalPlayer()
 local escapeGate={status="UNKNOWN"}
 local gateOK,gate=pcall(function()
  local escapeType=EndTurnBlockingTypes and EndTurnBlockingTypes.ENDTURN_BLOCKING_SPY_CHOOSE_ESCAPE_ROUTE
  if type(escapeType)~="number" or escapeType==0 then error("escape blocker enum unknown") end
  local list=NotificationManager.GetList(me)
- if list==nil then list={} end
+ assert(validNotificationIDs(list),"notification roster unknown")
  local active=false
  for _,id in ipairs(list) do
   local entry=NotificationManager.Find(me,id)
@@ -91,7 +91,7 @@ def build_get_spies_query() -> str:
         f"{name}={json.dumps(key)}" for name, key in SPY_OPERATIONS.items()
     )
     sentinel = SENTINEL
-    return LUA_JSON + _spy_escape_context() + SPY_ROSTER + LUA_DENSE_LEN + f"""
+    return LUA_JSON + _spy_escape_context() + SPY_ROSTER + f"""
 local rows,emit=rowSink()
 emit("SPY_OWNER",me)
 if escapeGate.status=="UNKNOWN" then print("SPY_ESCAPE_QUERY_UNKNOWN") end

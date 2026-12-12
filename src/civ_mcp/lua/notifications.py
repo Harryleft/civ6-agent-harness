@@ -7,6 +7,7 @@ from civ_mcp.observation import Observation
 from civ_mcp.lua._helpers import SENTINEL
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua.models import GameNotification
+from civ_mcp.lua._query_lib import LUA_NOTIFICATION_IDS
 from civ_mcp.lua.turn_readiness import LUA_TURN_READINESS
 
 
@@ -358,14 +359,14 @@ print("{SENTINEL}")
 
 
 def build_notifications_query() -> str:
-    return LUA_JSON + r"""
+    return LUA_JSON + LUA_NOTIFICATION_IDS + r"""
 local rows,emit=rowSink()
 local me = Game.GetLocalPlayer()
 local nm = NotificationManager
 local listed, list = pcall(function() return nm.GetList(me) end)
 local total = 0
 local emitted = 0
-local complete = listed and type(list) == "table"
+local complete = listed and validNotificationIDs(list)
 local function notificationText(value)
     return tostring(Locale.Lookup(value or "") or ""):gsub("|", "/"):gsub("[\r\n]+", " ")
 end
@@ -522,6 +523,7 @@ NOTIFICATION_TOOL_MAP: dict[str, str] = {
     "NOTIFICATION_CLAIM_GREAT_PERSON": "great-person list",
     "NOTIFICATION_GIVE_INFLUENCE_TOKEN": "city-state list",
     "NOTIFICATION_GOVERNOR_APPOINTMENT_AVAILABLE": "governor list",
+    "NOTIFICATION_SPY_CHOOSE_ESCAPE_ROUTE": "spy list",
     "NOTIFICATION_GOVERNOR_IDLE": "governor list",
     "NOTIFICATION_GOVERNOR_OPPORTUNITY_AVAILABLE": "governor list",
     "NOTIFICATION_GOVERNOR_PROMOTION_AVAILABLE": "governor list",
@@ -534,8 +536,7 @@ NOTIFICATION_TOOL_MAP: dict[str, str] = {
 
 
 # Older journal frames and game contexts may lack the native blocker value.
-_DECISION_NOTIFICATIONS = (NOTIFICATION_TOOL_MAP.keys() - {"NOTIFICATION_WORLD_CONGRESS_RESULTS"}
-                           | {"NOTIFICATION_SPY_CHOOSE_ESCAPE_ROUTE"})
+_DECISION_NOTIFICATIONS = NOTIFICATION_TOOL_MAP.keys() - {"NOTIFICATION_WORLD_CONGRESS_RESULTS"}
 
 
 

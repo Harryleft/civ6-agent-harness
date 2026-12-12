@@ -106,6 +106,17 @@ LUA_DENSE_LEN = (
     'for k in pairs(t) do if type(k)~="number" or k<1 or k>=math.huge or k~=math.floor(k) then return nil end; n=n+1 end; '
     'for i=1,n do if t[i]==nil then return nil end end; return n end\n'
 )
+LUA_NOTIFICATION_IDS = LUA_DENSE_LEN + """
+local function validNotificationIDs(ids)
+    if not _denseLen(ids) then return false end
+    local seen = {}
+    for _,id in ipairs(ids) do
+        if type(id)~="number" or id%1~=0 or seen[id] then return false end
+        seen[id]=true
+    end
+    return true
+end
+"""
 LUA_CITY_CENTER = (
     'local function _cityCenter(city) local cc=GameInfo.Districts["DISTRICT_CITY_CENTER"]; '
     'if not cc then return nil end; for _,d in city:GetDistricts():Members() do if d:GetType()==cc.Index then return d end end end\n'

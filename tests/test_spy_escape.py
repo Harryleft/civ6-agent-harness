@@ -75,6 +75,9 @@ def quick_escape(monkeypatch):
 
 
 @pytest.mark.parametrize('setup', [
+    'NotificationManager.GetList=function()return {[2]=91}end',
+    'NotificationManager.GetList=function()return {91,91}end',
+    'NotificationManager.GetList=function()return nil end',
     'NotificationManager.GetList=nil', 'EndTurnBlockingTypes=nil',
     'NotificationManager.Find=function() return nil end',
     'NotificationManager.Find=function() return {IsDismissed=function() return nil end} end',
