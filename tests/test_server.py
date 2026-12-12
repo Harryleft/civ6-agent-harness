@@ -969,3 +969,22 @@ def test_governor_arrival_waits_for_turn_confirmation():
     amani.is_established = True
     settled = run(server.get_governors(ctx))
     assert "established" in settled and "Provisional" not in settled
+
+
+def test_unconfirmed_turn_cannot_publish_final_great_person_prices_or_city_yields():
+    from civ_api import lua as lq
+    ctx = make_ctx()
+    game = app_of(ctx).game
+    game._pending_end_turn = True
+    game.script["get_great_people_report"] = lq.GreatPeopleReport([])
+    game.script["get_gp_advisor"] = lq.GPAdvisorResult(
+        "Bentz", "GREAT_PERSON_CLASS_MERCHANT", "DISTRICT_COMMERCIAL_HUB", 19, 28, 1,
+        [lq.GPAdvisorCity("Niani", 65536, 21, 28, False, 2, 27.2890625)],
+    )
+    advisor = run(server.get_gp_advisor(ctx, 4))
+    timeline = run(server.get_great_people(ctx))
+    assert "27.2890625" in advisor
+    for report in (advisor, timeline):
+        assert "Provisional" in report and report.outcome["status"] == "unknown"
+        assert report.outcome["data"]["next_command"] == "turn status"
+    assert game.turn_pending and not game.called("end_turn")
