@@ -145,7 +145,7 @@ TurnSnapshot = _dto('TurnSnapshot', (
 TurnEvent = _dto('TurnEvent', 'priority: int; category: str; message: str')
 GameNotification = _dto('GameNotification', (
     'type_name: str; message: str; turn: int; x: int; y: int; is_action_required: bool = False; resolution_hint: str | None = None; '
-    "summary: str = ''"
+    "summary: str = ''; promotion_unit_present: bool | None = None"
 ))
 CombatEstimate = _dto('CombatEstimate', (
     'attacker_type: str; defender_type: str; attacker_cs: int | float; defender_cs: int | float; is_ranged: bool; modifiers: list[str]; '

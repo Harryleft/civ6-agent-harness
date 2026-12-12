@@ -428,7 +428,22 @@ if complete then
                     local kind,none=entry:GetEndTurnBlocking(),EndTurnBlockingTypes.NO_ENDTURN_BLOCKING
                     if type(kind)=="number" and type(none)=="number" then blocking=kind~=none end
                 end)
-                emit("NOTIF", typeName, msg, turn, x, y, summary, blocking)
+                if typeName=="NOTIFICATION_UNIT_PROMOTION_AVAILABLE" then
+                    -- A spy's promotion target can remain valid even after its death.
+                    local present
+                    pcall(function()
+                        if entry:IsTargetValid()~=true then return end
+                        local owner,id,kind=entry:GetTarget()
+                        if owner~=me or kind==nil or kind~=PlayerComponentTypes.UNIT then return end
+                        if type(id)~="number" or id<0 or id%1~=0 then return end
+                        local unit=Players[me]:GetUnits():FindID(id)
+                        if unit==nil then present=false
+                        elseif unit:GetID()==id and unit:GetOwner()==me then present=true end
+                    end)
+                    emit("NOTIF", typeName, msg, turn, x, y, summary, blocking, present)
+                else
+                    emit("NOTIF", typeName, msg, turn, x, y, summary, blocking)
+                end
                 emitted = emitted + 1
             end
         end)
@@ -443,13 +458,15 @@ print("{SENTINEL}")
 
 
 def _notification(parts: list) -> GameNotification:
-    if (len(parts) not in (7, 8) or not parts[1]
-            or (len(parts) == 8 and parts[7] is not None and type(parts[7]) is not bool)
+    if (len(parts) not in (7, 8, 9) or not parts[1]
+            or (len(parts) == 9 and parts[1] != "NOTIFICATION_UNIT_PROMOTION_AVAILABLE")
+            or any(v is not None and type(v) is not bool for v in parts[7:])
             or any(type(parts[index]) is not str for index in (1, 2, 6))
             or any(type(parts[index]) is not int for index in (3, 4, 5))):
         raise ValueError("truncated or unexpected notification fields")
     type_name, message, turn, x, y, summary = parts[1:7]
-    blocking = parts[7] if len(parts) == 8 else None
+    blocking = parts[7] if len(parts) >= 8 else None
+    present = parts[8] if len(parts) == 9 else None
     return GameNotification(
         type_name=type_name,
         message=message,
@@ -457,7 +474,8 @@ def _notification(parts: list) -> GameNotification:
         x=x,
         y=y,
         is_action_required=blocking if blocking is not None else type_name in _DECISION_NOTIFICATIONS,
-        resolution_hint=NOTIFICATION_TOOL_MAP.get(type_name),
+        resolution_hint=None if present is False and blocking is False else NOTIFICATION_TOOL_MAP.get(type_name),
+        promotion_unit_present=present,
         summary=summary,
     )
 

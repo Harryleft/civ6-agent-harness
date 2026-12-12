@@ -1128,6 +1128,11 @@ def narrate_notification_message(notification: lq.GameNotification) -> str:
     text = msg if not summary or summary in msg else (summary if not msg or msg in summary else f"{msg} — {summary}")
     if notification.type_name == "NOTIFICATION_GOVERNOR_IDLE":
         text += " [native reminder only, check current assignment and neutralization]"
+    if notification.type_name == "NOTIFICATION_UNIT_PROMOTION_AVAILABLE":
+        if notification.promotion_unit_present is False:
+            text += " [historical notice, unit no longer present in local roster]"
+        elif notification.promotion_unit_present is None:
+            text += " [unit presence unknown]"
     return text + _w(notification.x >= 0 and notification.y >= 0, f" at ({notification.x},{notification.y})")
 
 

@@ -199,3 +199,34 @@ def test_partial_notification_read_is_reported_with_retained_evidence(monkeypatc
     state = GameState(FakeConn([("write", rows), ("write", [])]))
     report = asyncio.run(state.report_turn_advance(227, 228, None))
     assert "Notifications incomplete" in report and "大型江河泛滥" in report
+
+
+@pytest.mark.parametrize("lookup,expected", [
+    ("nil", False),
+    ("{GetID=function()return 1638409 end,GetOwner=function()return 0 end}", True),
+    ("{GetID=function()return 9 end,GetOwner=function()return 0 end}", None),
+    ("{GetID=function()return 1638409 end,GetOwner=function()return 2 end}", None),
+    ("error('unavailable')", None),
+])
+def test_promotion_notice_cannot_certify_a_removed_spy_is_still_present(lookup, expected):
+    conn = NotificationConn()
+    conn.lua.execute("""
+PlayerComponentTypes={UNIT=1}
+EndTurnBlockingTypes={NO_ENDTURN_BLOCKING=0}
+entry.GetTypeName=function()return 'NOTIFICATION_UNIT_PROMOTION_AVAILABLE' end
+entry.GetMessage=function()return '单位可升级' end
+entry.GetSummary=function()return '穆纳伊萨可升级。' end
+entry.GetEndTurnBlocking=function()return 0 end
+entry.IsTargetValid=function()return true end
+entry.GetTarget=function()return 0,1638409,1 end
+Players={[0]={GetUnits=function()return {FindID=function(_,id)
+ assert(id==1638409);return LOOKUP end}end}}
+""".replace("LOOKUP", lookup))
+    notice, = asyncio.run(GameState(conn).get_notifications())
+    assert notice.promotion_unit_present is expected
+    assert not notice.is_action_required
+    for text in (narrate_notifications([notice]), GameState._build_turn_report(59, 60, [], [notice])):
+        assert "穆纳伊萨" in text
+        assert ("unit no longer present" in text) is (expected is False)
+        assert ("unit presence unknown" in text) is (expected is None)
+        assert ("unit list" in text) is (expected is not False)
