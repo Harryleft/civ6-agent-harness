@@ -137,8 +137,6 @@ class GameState:
         self._last_snapshot: lq.TurnSnapshot | None = None
         self._game_identity: tuple[str, int] | None = None
         self._local_player_id = 0
-        self._revealed_tiles: set[tuple[int, int]] | None = None
-        self._revealed_tiles_world: tuple[tuple[str, int], int] | None = None
 
     def reset_session(self) -> None:
         self._clear_world_caches()
@@ -586,32 +584,32 @@ class GameState:
     async def move_unit(self, unit_index: int, target_x: int, target_y: int) -> str:
         details, movement_scope = {"target": (target_x, target_y), "witness_token": uuid.uuid4().hex}, None
 
+        revealed_before: set[tuple[int, int]] | None = None
+
         def setup(scope, _tok):
             nonlocal movement_scope
-            movement_scope, token, world = scope, details["witness_token"], (scope.identity, scope.owner)
+            movement_scope, token = scope, details["witness_token"]
             evidence = MovementEvidence(unit_index, scope.owner, scope.identity, scope.turn, token, details["target"])
-            seed_vis = self._revealed_tiles is None or self._revealed_tiles_world != world
             def remember(_receipt, rows):
-                try: self._revealed_tiles, self._revealed_tiles_world = map_queries.parse_revealed_tiles_seed(rows), world
+                nonlocal revealed_before
+                try: revealed_before = map_queries.parse_revealed_tiles_seed(rows)
                 except ValueError: log.debug("Pre-move visibility baseline unavailable", exc_info=True)
             return _plan(
                 "move", ("unit", unit_index), lq.build_unit_position_query(unit_index, move_target_x=target_x, move_target_y=target_y, witness_token=token),
                 evidence.confirm, tool="unit_action", entrypoint="move_unit", accepted=("MOVING_TO|", "CAPTURE_MOVE|"),
                 details=details, success=f"MOVING_TO|{target_x},{target_y}", recovery=NativeEffectWitness("move", (unit_index, target_x, target_y), token),
-                invalidates_scope=evidence.invalidates_scope, prepare_confirmation=remember if seed_vis else None,
-            ), lq.build_move_unit(unit_index, target_x, target_y, witness_token=token, seed_visibility=seed_vis)
+                invalidates_scope=evidence.invalidates_scope, prepare_confirmation=remember,
+            ), lq.build_move_unit(unit_index, target_x, target_y, witness_token=token, seed_visibility=True)
 
         async def present(result):
             if (isinstance(result, ResultText) and result.outcome["status"] == "confirmed" and "|BLOCKED" not in result
-                    and self._revealed_tiles is not None and movement_scope is not None
-                    and self._revealed_tiles_world == (movement_scope.identity, movement_scope.owner)):
+                    and revealed_before is not None and movement_scope is not None):
                 try:
                     if pos := re.search(r"now_at:(\d+),(\d+)", result):
                         x, y = map(int, pos.groups())
                         tiles = await map_queries.read_core_map(self.conn, lambda lookup: movement_scope.guard(
                             lq.build_post_move_visibility_query(x, y, resource_lookup=lookup)), lq.parse_post_move_visibility, include_units=True)
-                        if newly := {(tx, ty) for tx, ty, _ in tiles} - self._revealed_tiles:
-                            self._revealed_tiles.update((tx, ty) for tx, ty, _ in tiles)
+                        if newly := {(tx, ty) for tx, ty, _ in tiles} - revealed_before:
                             result = _action_presentation(result, result + "\n" + narrate_move_discoveries(
                                 [(tx, ty, meta) for tx, ty, meta in tiles if (tx, ty) in newly], len(newly)))
                 except (OSError, TimeoutError, LuaError, ValueError):

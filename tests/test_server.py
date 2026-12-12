@@ -130,7 +130,6 @@ class FakeGameState:
     def __init__(self) -> None:
         self.conn = FakeConn()
         self._game_identity = None
-        self._revealed_tiles = set()
         self.reset_calls = 0
         self.diplomacy_pending = False
         self.popup_pending = False
@@ -153,7 +152,6 @@ class FakeGameState:
 
     def reset_session(self):
         self.reset_calls += 1
-        self._revealed_tiles = None
 
     def __getattr__(self, name):
         if name.startswith("_"):
@@ -608,7 +606,6 @@ class TestLifecycleTools:
         ctx, gs = TestSaveTools().prepare_real_menu_load()
 
         gs._last_snapshot = object()
-        gs._revealed_tiles = {(99, 99)}
         game_lifecycle._filesystem_save_names[:] = ["MySave"]
 
         async def kill():
@@ -619,7 +616,6 @@ class TestLifecycleTools:
         assert run(server.kill_game(ctx)) == "killed"
         assert gs.replacement_pending is False
         assert gs._last_snapshot is None
-        assert gs._revealed_tiles is None
         assert "No matching cached save index" in run(gs.load_save(1))
 
     @pytest.mark.parametrize(("when", "loads"), [("startup", 0), ("metadata", 0), ("after_load", 1)])
@@ -800,12 +796,10 @@ class TestMenuReload:
         gs.conn.lua_states = {24: "MainMenu"}  # no current InGame capability
         sentinel_snapshot = object()
         gs._last_snapshot = sentinel_snapshot
-        gs._revealed_tiles = {(99, 99)}
         result = run(server.reload_game_save(ctx, "MySave"))
         assert "no exit sent" in result
         assert gs.replacement_pending is False
         assert gs._last_snapshot is sentinel_snapshot
-        assert gs._revealed_tiles == {(99, 99)}
         assert gs.conn.load_calls == []
 
     @pytest.mark.parametrize("pending", ["action", "save", "load", "end_turn"])

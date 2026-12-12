@@ -148,12 +148,15 @@ def test_first_move_uses_its_own_visibility_baseline(baseline_available):
 
         async def execute_read(self, code):
             assert 'MOVE_SIGHTINGS_JSON|' in code
-            assert self.lua.globals().submissions == 1
+            assert self.lua.globals().submissions in (1, 2)
             from test_server import _json_frame
-            return _json_frame("MOVE_SIGHTINGS_JSON", [
+            tiles = [
                 ["TILE", 19, 17, "TERRAIN_GRASS", None, None, None, False, False, None, None],
                 ["TILE", 20, 17, "TERRAIN_PLAINS", None, "RESOURCE_HORSES", "RESOURCECLASS_STRATEGIC", False, False, None, None],
-            ]) + ["MAP_SCOPE_OK"]
+            ]
+            if self.lua.globals().submissions == 2:
+                tiles.append(["TILE", 21, 17, "TERRAIN_GRASS", None, None, None, False, False, None, None])
+            return _json_frame("MOVE_SIGHTINGS_JSON", tiles) + ["MAP_SCOPE_OK"]
 
     conn = ExplorationConn()
     conn.lua.globals().baseline_available = baseline_available
@@ -181,3 +184,15 @@ PlayersVisibility[0].IsRevealed=function(_,px,py) return px==19 and py==17 end
     assert ("Plains [Horses*]" in result) is baseline_available
     assert conn.lua.globals().baseline_reads == 1
     assert conn.lua.globals().submissions == 1
+
+    if baseline_available:
+        # Diplomacy revealed a further tile between the two movement commands.
+        conn.lua.execute("""
+            Map.GetPlotCount=function() baseline_reads=baseline_reads+1; return 3 end
+            local old=Map.GetPlotByIndex
+            Map.GetPlotByIndex=function(i) if i==2 then return Map.GetPlot(21,17) end return old(i) end
+            PlayersVisibility[0].IsRevealed=function() return true end
+        """)
+        second = run(state.move_unit(6, 19, 17))
+        assert second.outcome["status"] == "confirmed" and "Revealed" not in second
+        assert conn.lua.globals().baseline_reads == 2

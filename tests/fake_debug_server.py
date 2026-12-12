@@ -73,7 +73,6 @@ if args.snapshot:
     game.get_game_overview = overview
     game.get_cities = cities
     game.check_game_over = auxiliary_query
-    game._revealed_tiles = set()
     if args.snapshot == "pending":
         game._pending_save = True
     if args.snapshot == "popup-unknown":
