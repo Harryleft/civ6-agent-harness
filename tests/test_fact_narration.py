@@ -25,7 +25,7 @@ def test_trade_destinations_assign_domestic_food_and_production_to_origin():
 
     conn = FakeConn([("write", _json_frame(
         "TRADE_DESTINATIONS_JSON",
-        ["TDEST_STATUS", "AVAILABLE", ""],
+        ["TDEST_STATUS", "AVAILABLE", "", 1],
         ["TDEST", "Kish", "Sumeria", "23,16", True, False, False, False,
          0, "", 0, "", "F1P1G2", ""],
     ))])

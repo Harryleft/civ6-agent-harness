@@ -169,3 +169,30 @@ local route=routes[1]
 """ + change)
     with pytest.raises(ValueError, match="route roster"):
         asyncio.run(GameState(conn).get_trade_routes())
+
+
+@pytest.mark.parametrize("damage", ["lost_active", "lost_idle", "duplicate_id", "bad_slots", "truncated"])
+def test_corrupt_roster_cannot_report_partial_or_duplicate_traders(damage):
+    import json
+
+    class BrokenRoster(RouteConn):
+        async def execute_read(self, source):
+            lines = await super().execute_read(source)
+            tag, raw = lines[0].split("|", 1)
+            frame = json.loads(raw)
+            rows = frame["rows"]
+            active, idle, status = rows
+            if damage == "lost_active":
+                rows.remove(active)
+            elif damage == "lost_idle":
+                rows.remove(idle)
+            elif damage == "duplicate_id":
+                idle[1] = active[1]
+            elif damage == "bad_slots":
+                status[5] = True
+            else:
+                active.pop()
+            return [tag + "|" + json.dumps(frame)]
+
+    with pytest.raises(ValueError, match="route roster"):
+        asyncio.run(GameState(BrokenRoster()).get_trade_routes())

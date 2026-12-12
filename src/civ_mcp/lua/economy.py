@@ -9,7 +9,7 @@ from civ_mcp.lua._helpers import (
     _LUA_YIELD_LABELS,
     _lua_get_unit,
 )
-from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
+from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
 from civ_mcp.lua._query_lib import LUA_RELIGION_NAME, LUA_TRADER_ROUTES
 from civ_mcp.lua.models import TradeDestination, TraderInfo, TradeRouteStatus
 
@@ -69,8 +69,12 @@ local function traderPosition(unit)
     end
 end
 local traderUIDs = {}
+local traderCount = 0
 for _, unit in Players[me]:GetUnits():Members() do
-    if traderPosition(unit) then traderUIDs[unit:GetID()] = unit end
+    if traderPosition(unit) then
+        traderUIDs[unit:GetID()] = unit
+        traderCount = traderCount + 1
+    end
 end
 local routedTraders,seenGhosts = {},{}
 local activeCount = 0
@@ -122,7 +126,7 @@ for _, unit in Players[me]:GetUnits():Members() do
         if not routedTraders[uid] then emit("IDLE_TRADER", uid, x .. "," .. unit:GetY(), unit:GetMovesRemaining()>0) end
     end
 end
-emit("TRADE_STATUS", cap, activeCount, ghostCount, rosterKnown, pTrade:GetNumOutgoingRoutes())
+emit("TRADE_STATUS", cap, activeCount, ghostCount, rosterKnown, pTrade:GetNumOutgoingRoutes(), traderCount)
 print("TRADE_ROUTES_JSON|"..encode({schema_version=1,rows=rows}))
 print("{SENTINEL}")
 """).replace("{SENTINEL}", SENTINEL)
@@ -213,9 +217,9 @@ return #destRows > 0 and "AVAILABLE" or "EMPTY", ""
 end
 local ok, status, reason = pcall(collectDestinations)
 if not ok then
-    emit("TDEST_STATUS", "UNKNOWN", "Native candidate facts could not be read; no destinations returned")
+    emit("TDEST_STATUS", "UNKNOWN", "Native candidate facts could not be read; no destinations returned", 0)
 else
-    emit("TDEST_STATUS", status, reason)
+    emit("TDEST_STATUS", status, reason, #destRows)
     for _, row in ipairs(destRows) do rows[#rows+1]=row end
 end
 print("TRADE_DESTINATIONS_JSON|"..encode({{schema_version=1,rows=rows}}))
@@ -260,8 +264,10 @@ def _pressure(value) -> float | None:
 
 
 def _xy(value: str) -> tuple[int, int]:
-    parts = value.split(",")
-    return int(parts[0]), int(parts[1])
+    if not re.fullmatch(r"[0-9]+,[0-9]+", value):
+        raise ValueError("Malformed trade coordinates")
+    x, y = value.split(",")
+    return int(x), int(y)
 
 
 def _trade_facts(parts: list, start: int) -> dict:
@@ -279,7 +285,7 @@ def _trade_facts(parts: list, start: int) -> dict:
 
 
 def _destination(parts: list) -> TradeDestination:
-    if len(parts) != 14 or len(parts[3].split(",")) != 2:
+    if not valid_cells(parts, "ssssbbbbNsNsss"):
         raise ValueError("Malformed destination row")
     x, y = _xy(parts[3])
     base = {"city_name": parts[1], "owner_name": parts[2], "x": x, "y": y}
@@ -292,24 +298,33 @@ def parse_trade_routes_response(lines: list[str]) -> TradeRouteStatus:
     traders: list[TraderInfo] = []
     records = decode_rows(lines, "TRADE_ROUTES_JSON")
     receipts = [row for row in records if row[0] == "TRADE_STATUS"]
-    if len(receipts) != 1 or len(receipts[0]) != 6 or receipts[0][4] is not True:
+    if len(receipts) != 1 or not valid_cells(receipts[0], "siiibii") or receipts[0][4] is not True:
         raise ValueError("Native trade route roster incomplete")
-    capacity, active, ghost = map(int, receipts[0][1:4])
+    _, capacity, active, ghost, _, occupied, total = receipts[0]
+    if min(capacity, active, ghost, occupied, total) < 0 or len(records) != total + 1:
+        raise ValueError("Native trade route roster count mismatch")
     for parts in records:
         tag = parts[0]
-        if tag == "ROUTE" and len(parts) == 18:
+        if tag == "TRADE_STATUS":
+            continue
+        if tag == "ROUTE" and valid_cells(parts, "sisssbbbbNsNsssiib"):
             traders.append(TraderInfo(
-                unit_id=int(parts[1]), x=int(parts[15]), y=int(parts[16]), has_moves=_flag(parts[17]), on_route=True,
+                unit_id=parts[1], x=parts[15], y=parts[16], has_moves=_flag(parts[17]), on_route=True,
                 route_origin=parts[2], route_dest=parts[3], route_owner=parts[4],
                 **_trade_facts(parts, 5),
             ))
-        elif tag == "IDLE_TRADER" and len(parts) == 4:
+        elif tag == "IDLE_TRADER" and valid_cells(parts, "sisb"):
             x, y = _xy(parts[2])
             traders.append(TraderInfo(
-                unit_id=int(parts[1]), x=x, y=y, has_moves=_flag(parts[3]), on_route=False
+                unit_id=parts[1], x=x, y=y, has_moves=_flag(parts[3]), on_route=False
             ))
+        else:
+            raise ValueError("Malformed trade route roster row")
+    if (len({t.unit_id for t in traders}) != total or sum(t.on_route for t in traders) != active
+            or any(min(t.unit_id, t.x, t.y) < 0 for t in traders)):
+        raise ValueError("Inconsistent trade route roster")
     return TradeRouteStatus(
-        capacity=capacity, active_count=active, traders=traders, ghost_count=ghost, occupied_slots=int(receipts[0][5])
+        capacity=capacity, active_count=active, traders=traders, ghost_count=ghost, occupied_slots=occupied
     )
 
 
@@ -319,12 +334,11 @@ def parse_trade_destinations_response(lines: list[str]) -> list[TradeDestination
     except ValueError as exc:
         raise ValueError(f"TRADE_DESTINATIONS_UNKNOWN|{exc}") from exc
     receipts = [parts for parts in records if parts[0] == "TDEST_STATUS"]
-    if len(receipts) != 1:
+    if len(receipts) != 1 or not valid_cells(receipts[0], "sssi"):
         raise ValueError("TRADE_DESTINATIONS_UNKNOWN|Expected one native query receipt")
-    parts = receipts[0]
-    status = parts[1] if len(parts) > 1 else ""
-    reason = ("|".join(str(value) for value in parts[2:]) if len(parts) > 2
-              else "Native candidate facts are unknown")
+    _, status, reason, count = receipts[0]
+    if len(records) != count + 1 or (status != "AVAILABLE" and count != 0):
+        raise ValueError("TRADE_DESTINATIONS_UNKNOWN|Inconsistent native candidate count")
     if status == "UNAVAILABLE":
         raise ValueError("TRADE_DESTINATIONS_UNAVAILABLE|" + reason)
     if status not in {"AVAILABLE", "EMPTY"}:
@@ -334,8 +348,8 @@ def parse_trade_destinations_response(lines: list[str]) -> list[TradeDestination
         results = [_destination(parts) for parts in records if parts[0] == "TDEST"]
     except (ValueError, IndexError, TypeError) as exc:
         raise ValueError("TRADE_DESTINATIONS_UNKNOWN|Malformed native destination row") from exc
-    if status == "EMPTY" and results:
-        raise ValueError("TRADE_DESTINATIONS_UNKNOWN|Empty receipt contains destinations")
+    if len(results) != count or len({(d.x, d.y) for d in results}) != count:
+        raise ValueError("TRADE_DESTINATIONS_UNKNOWN|Incomplete or duplicate destination rows")
     if not results and status != "EMPTY":
         raise ValueError("TRADE_DESTINATIONS_UNKNOWN|Native candidate response is incomplete")
     return results

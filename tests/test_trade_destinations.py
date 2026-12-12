@@ -137,12 +137,12 @@ def test_held_idle_trader_can_preview_a_natively_authorized_route():
 
 
 @pytest.mark.parametrize('response', [
-    [], ['WARN:CANNOT_START|All rejected'], frame(['TDEST_STATUS', 'AVAILABLE', '']),
-    frame(['TDEST_STATUS', 'EMPTY', ''], ['TDEST', 'Known', 'Civ1', '20,20', False]),
-    frame(['TDEST_STATUS', 'AVAILABLE', ''], ['TDEST', 'Known', 'Civ1', 'bad coordinates', False]),
-    frame(['TDEST_STATUS', 'EMPTY', ''], ['TDEST_STATUS', 'AVAILABLE', '']),
+    [], ['WARN:CANNOT_START|All rejected'], frame(['TDEST_STATUS', 'AVAILABLE', '', 1]),
+    frame(['TDEST_STATUS', 'EMPTY', '', 0], ['TDEST', 'Known', 'Civ1', '20,20', False]),
+    frame(['TDEST_STATUS', 'AVAILABLE', '', 1], ['TDEST', 'Known', 'Civ1', 'bad coordinates', False]),
+    frame(['TDEST_STATUS', 'EMPTY', '', 0], ['TDEST_STATUS', 'AVAILABLE', '', 1]),
     frame(['TDEST', 'Known', 'Civ1', '20,20', False, False, False, False, 0, '', 0, '', '', '']),
-    frame(['TDEST_STATUS', 'AVAILABLE', ''], ['TDEST', 'Known', 'Civ1', '20,20', False]),
+    frame(['TDEST_STATUS', 'AVAILABLE', '', 1], ['TDEST', 'Known', 'Civ1', '20,20', False]),
 ])
 def test_incomplete_or_conflicting_query_receipt_is_not_a_legal_empty_list(response):
     from test_game_state import FakeConn
@@ -202,3 +202,24 @@ def test_full_trader_id_cannot_refer_to_replacement_in_same_slot():
     result = asyncio.run(server.get_trade_destinations(make_ctx(game=GameState(conn)), 65541))
     assert 'TRADE_DESTINATIONS_UNAVAILABLE' in result and 'changed' in result
     assert conn.lua.eval('next(checks)') is None
+
+
+@pytest.mark.parametrize("damage", ["lost_city", "duplicate_plot", "extra_tag"])
+def test_partial_destination_set_is_not_a_complete_choice(damage):
+    class BrokenDestinations(TradeConn):
+        async def execute_write(self, code):
+            lines = await super().execute_write(code)
+            tag, raw = lines[0].split("|", 1)
+            payload = json.loads(raw)
+            rows = payload["rows"]
+            assert len(rows) == 3
+            if damage == "lost_city":
+                rows.pop()
+            elif damage == "duplicate_plot":
+                rows[2][3] = rows[1][3]
+            else:
+                rows.append(["unexpected"])
+            return [tag + "|" + json.dumps(payload)]
+
+    with pytest.raises(ValueError, match="TRADE_DESTINATIONS_UNKNOWN"):
+        BrokenDestinations().query()
