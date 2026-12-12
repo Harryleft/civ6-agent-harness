@@ -943,7 +943,7 @@ local allBuilderOptions={}
 for imp in GameInfo.Improvements() do
  if buildable[imp.ImprovementType] then allBuilderOptions[#allBuilderOptions+1]=imp end
 end
-local function currentImprovements(plot,resource,installed,cityName)
+local function currentImprovements(plot,resource,installed,cityName,priority,resourceClass)
  local px,py=plot:GetX(),plot:GetY()
  local candidates={}
  for _,builder in ipairs(builders) do
@@ -951,7 +951,7 @@ local function currentImprovements(plot,resource,installed,cityName)
  end
  if #candidates==0 then return false end
  -- Native eligibility can allow a land-domain Industry on marine luxuries.
- local found=false
+ local found,complete=false,#allBuilderOptions>0
  for _,info in ipairs(allBuilderOptions) do
   if info.Index~=installed then
    for _,builder in ipairs(candidates) do
@@ -960,16 +960,18 @@ local function currentImprovements(plot,resource,installed,cityName)
       return UnitManager.CanStartOperation(builder.unit,op.BUILD_IMPROVEMENT,nil,
        {[op.PARAM_X]=px,[op.PARAM_Y]=py,[op.PARAM_IMPROVEMENT_TYPE]=info.Hash})
      end)
+     if type(allowed)~="boolean" then complete=false end
      if allowed==true then
-      emit("TASK","normal",px,py,info.ImprovementType,resource and resource.ResourceType:gsub("^RESOURCE_","") or "",
-       installed>=0 and "replacement" or "none",cityName,builder.id,0,"NATIVE_CURRENT_TILE_ELIGIBLE")
+      emit("TASK",priority or "normal",px,py,info.ImprovementType,resource and resource.ResourceType:gsub("^RESOURCE_","") or "",
+       resourceClass or (installed>=0 and "replacement" or "none"),cityName,builder.id,0,"NATIVE_CURRENT_TILE_ELIGIBLE")
       found=true
       break
      end
    end
   end
  end
- return found
+ -- An exhaustive negative check must not fall back to static suggestions.
+ return found or complete
 end
 local resourceVisibilityKnown=true
 for _,city in Players[me]:GetCities():Members() do
@@ -996,7 +998,9 @@ for _,city in Players[me]:GetCities():Members() do
        local pri=({RESOURCECLASS_STRATEGIC="urgent",RESOURCECLASS_LUXURY="high",RESOURCECLASS_BONUS="high"})[rc] or "normal"
        local options=resourceImprovements[ri.ResourceType..":"..(plot:IsWater() and "DOMAIN_SEA" or "DOMAIN_LAND")] or {}
        local class=({RESOURCECLASS_STRATEGIC="strategic",RESOURCECLASS_LUXURY="luxury",RESOURCECLASS_BONUS="bonus"})[rc] or "unknown"
-       if #options==0 and not currentImprovements(plot,ri,impIdx,cityName) and rc~="RESOURCECLASS_LEY_LINE" then
+       if currentImprovements(plot,ri,impIdx,cityName,pri,class) then
+        options={}
+       elseif #options==0 and rc~="RESOURCECLASS_LEY_LINE" then
         emitTask(pri,px,py,"UNKNOWN",rn,class,cityName,"RESOURCE_IMPROVEMENT_UNKNOWN")
        end
        for _,info in ipairs(options) do

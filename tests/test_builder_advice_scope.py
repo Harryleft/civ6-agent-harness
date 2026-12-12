@@ -123,3 +123,33 @@ GameInfo.Resources[7].ResourceClassType='RESOURCECLASS_LEY_LINE'
     report = asyncio.run(GameState(conn).get_builder_tasks())
     assert not any((t.x, t.y) == (1, 0) for t in report.tasks)
     assert any(t.improvement == 'REPAIR' for t in report.tasks)
+
+
+@pytest.mark.parametrize("outcome", ["true", "false", "nil"])
+@pytest.mark.parametrize("site", [1, 2])
+def test_static_advice_does_not_override_native_current_tile_denial(site, outcome):
+    conn = ResourceConn()
+    conn.lua.globals().site = site
+    conn.lua.execute("""
+visible=true
+GameInfo.Improvements[2].Hash=20
+GameInfo.Units[99]={UnitType='UNIT_BUILDER'}
+local builder={GetType=function()return 99 end,GetBuildCharges=function()return 2 end,
+ GetX=function()return site end,GetY=function()return 0 end,GetID=function()return 65537 end,
+ GetMovesRemaining=function()return 2 end,IsReadyToMove=function()return true end}
+Players[0].GetUnits=function()return {Members=function()return ipairs({builder})end}end
+UnitOperationTypes={BUILD_IMPROVEMENT=3,PARAM_X='x',PARAM_Y='y',PARAM_IMPROVEMENT_TYPE='imp'}
+UnitManager.CanStartOperation=function(u,op,_,p)
+ assert(u==builder and op==3 and p.x==site and p.y==0 and p.imp==20)
+ return %s
+end
+""" % outcome)
+    tasks = asyncio.run(GameState(conn).get_builder_tasks()).tasks
+    current = [t for t in tasks if t.x == site]
+    assert len(current) == int(outcome != "false")
+    if current:
+        expected = "NATIVE_CURRENT_TILE_ELIGIBLE" if outcome == "true" else "NATIVE_ELIGIBILITY_UNCHECKED"
+        assert current[0].eligibility_note == expected
+        if site == 1:
+            assert current[0].resource_class == "strategic"
+    assert any(t.x == 3 - site for t in tasks)
