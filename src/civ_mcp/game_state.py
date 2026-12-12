@@ -36,7 +36,7 @@ from civ_mcp.lua.movement_evidence import MovementEvidence
 from civ_mcp.lua.units import observe_units_response
 from civ_mcp.narrate import (
     PRODUCTION_STATUS_TEXT,
-    narrate_combat_estimate, narrate_move_discoveries, narrate_notification_message,
+    narrate_combat_estimate, narrate_move_discoveries, narrate_notification_message, narrate_notifications,
     narrate_score_comparison, narrate_settle_candidates, narrate_victory_warnings,
 )
 from civ_mcp.native_action_recovery import NativePurchaseWitness
@@ -1442,7 +1442,7 @@ class GameState:
         if action_req := [n for n in notifications if n.is_action_required]:
             lines.extend(["", "== Action Required ==", *(f"  * {narrate_notification_message(n)}" + (f"  -> Use: {n.resolution_hint}" if n.resolution_hint else "") for n in action_req)])
         if info_notifs := [n for n in notifications if not n.is_action_required and n.turn >= (turn_after or 0) - 2]:
-            lines.extend(["", "== Notifications ==", *(f"  - {narrate_notification_message(n)}" for n in info_notifs)])
+            lines.extend(["", narrate_notifications(info_notifs)])
         return "\n".join(lines)
 
     async def capture_turn_snapshot(self) -> lq.TurnSnapshot:
@@ -1461,7 +1461,10 @@ class GameState:
         events, notifs = (self._diff_snapshots(baseline, current) if baseline and current else []), []
         try:
             lines = await self.conn.execute_write(lq.build_notifications_query())
-            notifs = lq.parse_notifications_response(lines) if any(l.startswith("NOTIF|{") for l in lines) else (limited.append("Notifications unavailable.") or [])
+            observed = notifications.observe_notifications_response(lines)
+            notifs = observed.value
+            if not observed.complete:
+                limited.append("Notifications incomplete. Check notifications show before acting.")
         except (ConnectionError, TimeoutError, LuaError, ValueError):
             limited.append("Notifications unavailable.")
         report = self._build_turn_report(before, after, events, notifs, stockpiles=current.stockpiles if current else None)

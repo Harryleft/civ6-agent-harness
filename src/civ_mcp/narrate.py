@@ -1097,12 +1097,19 @@ def narrate_notification_message(notification: lq.GameNotification) -> str:
 def narrate_notifications(notifs: list[lq.GameNotification]) -> str:
     if not notifs:
         return "No active notifications."
-    action, info = [n for n in notifs if n.is_action_required], [n for n in notifs if not n.is_action_required]
+    action = [n for n in notifs if n.is_action_required]
+    # An undismissed expiry may outlive a renewed alliance. Keep the original
+    # turn on historical notifications without changing current blocker status.
+    info = defaultdict(list)
+    for n in notifs:
+        if not n.is_action_required:
+            info[n.turn].append(n)
     row = lambda n, m, hl: f"  {m} {narrate_notification_message(n)}{_w(n.resolution_hint, f'  -> {hl}{n.resolution_hint}')}"
     return render_lines(
         section(f"== Action Required ({len(action)}) ==", action, lambda n: row(n, "*", "Use: "), when=bool(action)),
         fragment("", bool(action) and bool(info)),
-        section(f"== Notifications ({len(info)}) ==", info, lambda n: row(n, "-", ""), when=bool(info)),
+        *(section(f"== Notifications ({len(group)}) | added {f'T{turn}' if turn >= 0 else 'turn unknown'} ==",
+                  group, lambda n: row(n, "-", "")) for turn, group in sorted(info.items(), reverse=True)),
     )
 
 

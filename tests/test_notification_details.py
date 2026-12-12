@@ -170,3 +170,32 @@ def test_damaged_notification_index_cannot_confirm_a_complete_list(ids):
     conn.lua.execute("NotificationManager.GetList=function() return " + ids + " end")
     obs = asyncio.run(GameState(conn).observe_notifications())
     assert not obs.complete
+
+
+def test_renewed_alliance_does_not_look_like_a_second_expiry():
+    from civ_api import lua
+    rows = json_rows("NOTIF", [
+        ["NOTIF", "NOTIFICATION_DIPLO_ALLIANCE_EXPIRED", "联盟已失效", 227, 11, 3, "", False],
+        ["NOTIF", "NOTIFICATION_RIVER_FLOODS_SEV1", "大型江河泛滥", 228, 17, 27, "", False],
+        ["TOTAL", 2, 2],
+    ])
+    notices = lua.parse_notifications_response(rows)
+    for text in (narrate_notifications(notices), GameState._build_turn_report(227, 228, [], notices)):
+        assert "added T227" in text and "added T228" in text
+        assert "diplomacy list" in text and text.count("联盟已失效") == 1
+        assert "Action Required" not in text
+
+
+def test_partial_notification_read_is_reported_with_retained_evidence(monkeypatch):
+    from test_game_state import FakeConn
+
+    rows = json_rows("NOTIF", [
+        ["NOTIF", "NOTIFICATION_RIVER_FLOODS_SEV1", "大型江河泛滥", 228, 17, 27, "", False],
+        ["NOTIFICATION_READ_INCOMPLETE"], ["TOTAL", 2, 1],
+    ])
+    async def unavailable(self):
+        raise ConnectionError
+    monkeypatch.setattr(GameState, "capture_turn_snapshot", unavailable)
+    state = GameState(FakeConn([("write", rows), ("write", [])]))
+    report = asyncio.run(state.report_turn_advance(227, 228, None))
+    assert "Notifications incomplete" in report and "大型江河泛滥" in report

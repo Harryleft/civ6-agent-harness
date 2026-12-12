@@ -531,6 +531,7 @@ NOTIFICATION_TOOL_MAP: dict[str, str] = {
     "NOTIFICATION_CHOOSE_PANTHEON": "religion pantheon",
     "NOTIFICATION_CHOOSE_RELIGION": "religion beliefs",
     "NOTIFICATION_CHOOSE_BELIEF": "religion beliefs",
+    "NOTIFICATION_DIPLO_ALLIANCE_EXPIRED": "diplomacy list",
     "NOTIFICATION_DIPLOMACY_SESSION": "diplomacy pending",
     "NOTIFICATION_UNIT_PROMOTION_AVAILABLE": "unit list",
     "NOTIFICATION_CLAIM_GREAT_PERSON": "great-person list",
@@ -549,7 +550,7 @@ NOTIFICATION_TOOL_MAP: dict[str, str] = {
 
 
 # Older journal frames and game contexts may lack the native blocker value.
-_DECISION_NOTIFICATIONS = NOTIFICATION_TOOL_MAP.keys() - {"NOTIFICATION_WORLD_CONGRESS_RESULTS"}
+_DECISION_NOTIFICATIONS = NOTIFICATION_TOOL_MAP.keys() - {"NOTIFICATION_WORLD_CONGRESS_RESULTS", "NOTIFICATION_DIPLO_ALLIANCE_EXPIRED"}
 
 
 
