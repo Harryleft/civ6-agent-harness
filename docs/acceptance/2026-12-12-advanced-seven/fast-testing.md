@@ -345,3 +345,27 @@ EV68 至 EV104 为单查，EV107 至 EV137 共 11 次合并实查，原始行和
 .venv/bin/python tests/test_domain_transitions.py
 .venv/bin/python docs/acceptance/2026-12-12-advanced-seven/scan.py
 ```
+
+## 五领域复测与终局检查
+
+这次用三个层次分别回答三个问题。读游戏的耗时、同一份数据的重放耗时、组合检查的耗时分开测量。
+
+|检查|比较条件|实测|
+|---|---|---|
+|实机读取|FB91 至 FB127 在马里第 251 回合逐一读取 13 个分区。FB130 至 FB160 连续 11 次合并读取。核对世界、回合、原始行和解析结果。|单查合计 1009.77 毫秒，合并中位数 618.89 毫秒，1.63 倍。终局静态读取没有覆盖换回合耗时。|
+|异常输入|326 个有摘要校验的时间点加 CY251，一次只改变一个分区。保留原记录数量并定向改变关系、身份、资格或结果。|23 种变换产生 20,773 个样本，修复后全部按预期拒绝。所有干净样本通过。已经覆盖的反例不重复计数。|
+|同时过期的分区|320 个时点。限定同一条存档分支，从较早的时点取至少三个变化分区。分别用逐组直接合并与位集合计算所有判定，交替三轮。|12,739,708 组逐位一致，12,712,710 组违反已知约束。中位数从 40.0344 秒降到 0.2307 秒，173.53 倍。|
+
+位集合只用于已采集数据。先检查每个干净时点的共同事实，再把旧分区与新分区中的矛盾记成有向边。若只替换边的起点，保留的新分区会反驳旧事实。若终点也被替换，这条边本身就无法判断该组合错误。没有矛盾只能说明已知条件没有发现冲突。不能据此推断在真实游戏中可达。
+
+保留 [分城改产](voting-mali.json) 和 [反向改产](reverse-mali.json) 的共六个时点单独测试同一局面不同决策的后果。两条轨迹分别从 T236 原件加载。两次投票的计划成本都是 68，下一回合余额相差 64，复验会分别核对个人票、目标、集体决议和可观测的实际支出。不能用前后余额替代扣点回执。
+
+在仓库根目录复验，原始会话日志只保存在本机。组合对照和输入变换可直接使用版本库中的采样。
+
+```sh
+.venv/bin/python tests/test_domain_pairs.py --higher --terminal
+.venv/bin/pytest -q tests/test_domain_contracts.py tests/test_domain_transitions.py tests/test_congress_ballot_review.py
+.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 --partners 1 2 3 --governors --queues --routes --json-call --verify .scratch/civ6/AdvancedSeven-20261212-FB/debug.jsonl --first 91 --repeats 11
+.venv/bin/python tests/test_domain_transitions.py
+.venv/bin/python docs/acceptance/2026-12-12-advanced-seven/scan.py
+```

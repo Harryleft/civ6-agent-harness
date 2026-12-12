@@ -91,18 +91,45 @@ def check_boundary(sessions):
             assert all(o["can_produce"] is False and "GAME_OVER" in o["production_reasons"] for o in items)
             assert all(q["can_purchase"] is False and "GAME_OVER" in q["reasons"] for q in quotes)
 
-    intro = receipt("EV", 343, "get_world_congress")
-    assert "native stage: STAGE1" in intro and intro.count("Resolution #") == 3
-    review = receipt("EV", 351, "get_world_congress")
-    assert "local request FINISHED" in review and "favor=68/73" in review
-    assert "favor balance debit STAGE1 : UNKNOWN" in review
-    for key, option, count in [("1181986504", 2, 1), ("194445045", 2, 2), ("334823573", 1, 5),
-                               ("WC_EMERGENCY_CLIMATE_ACCORDS_-1_-1", 1, 4)]:
-        votes = f"option={option}, votes={count}"
-        assert f"{key}: RECORDED; planned {votes}; observed {votes}" in review
-        if key.isdecimal():
-            assert f"individual target STAGE1 {key}: MATCH" in review
-    assert "Turn 237 -> 238" in receipt("EV", 360, "end_turn")
+    for session, seq, turn, choices, mobile in [
+        ("EX", 247, 251, (4, 2), [1769476, 1900553]),
+        ("EY", 13, 251, (4, 2), []),
+        ("FB", 30, 250, (4, 2), [2162700]),
+        ("FB", 65, 251, (0, 0), []),
+    ]:
+        doc = json.loads(receipt(session, seq, "get_decision_context"))
+        assert doc["status"] == "ready" and all(doc["checks"].values())
+        assert doc["identity"] == dict(civilization="mali", seed=-1000779520, player_id=0, turn=turn)
+        data = {k: v["data"] for k, v in doc["sections"].items()}
+        assert (data["outcome"] is not None) == (turn == 251)
+        assert tuple(len(data["research"][key]) for key in ("available_techs", "available_civics")) == choices
+        assert [t["unit_id"] for t in data["trade"]["traders"] if t["has_moves"]] == mobile
+        if session == "FB" and turn == 251:
+            assert data["research"]["game_over"] and data["trade"]["game_over"]
+            assert data["research"]["current_civic_progress_pct"] == 43
+            assert not any(c["available_actions"] for c in data["diplomacy"])
+            assert data["production_65536"] and all(
+                o["can_produce"] is False and all(q["can_purchase"] is False for q in o["purchases"])
+                for o in data["production_65536"])
+
+    keys = ["1181986504", "194445045", "334823573", "WC_EMERGENCY_CLIMATE_ACCORDS_-1_-1"]
+    for session, opened, reviewed, ended, plan in [
+        ("EV", 343, 351, 360, [(2, 1), (2, 2), (1, 5), (1, 4)]),
+        ("EZ", 239, 253, 267, [(2, 1), (2, 2), (1, 6), (1, 2)]),
+        ("FA", 101, 107, 119, [(1, 2), (1, 1), (2, 4), (2, 5)]),
+    ]:
+        intro = receipt(session, opened, "get_world_congress")
+        assert "native stage: STAGE1" in intro and intro.count("Resolution #") == 3
+        review = receipt(session, reviewed, "get_world_congress")
+        assert "local request FINISHED" in review and "favor=68/73" in review
+        assert "favor balance debit STAGE1 : UNKNOWN" in review
+        assert review.count("Native vote review STAGE1") == 4
+        for key, (option, count) in zip(keys, plan, strict=True):
+            votes = f"option={option}, votes={count}"
+            assert f"{key}: RECORDED; planned {votes}; observed {votes}" in review
+            if key.isdecimal():
+                assert f"individual target STAGE1 {key}: MATCH" in review
+        assert "Turn 237 -> 238" in receipt(session, ended, "end_turn")
     assert "spy:2293766|FABRICATE_SCANDAL|target:16,19|city:9,65536|end_turn:246" in receipt("EV", 380, "spy_action")
 
 
