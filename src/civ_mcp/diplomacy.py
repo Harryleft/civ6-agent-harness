@@ -49,7 +49,7 @@ def _parse_trade_eval(rows: list[str]):
 
 @dataclass
 class IncomingAttempt:
-    token: str; target: int; sid: int; scope: str; action: str; demand: bool = False
+    token: str; target: int; sid: int; scope: str; action: str; revision: int; demand: bool = False
     original: str | None = None; current: str | None = None; expected_fingerprint: str | None = None; journal_id: int | None = None
 
 @dataclass
@@ -122,9 +122,14 @@ class DiplomacyProgress:
     async def incoming_quote(self, conn, sid: int, target: int, *, gs=None, final: bool = False) -> dict | None:
         if self.scope_invalid or (self.incoming is None and not await self.ensure_observer(conn)): return None
         try:
+            # Native evaluation can return to exactly the same terms after a rejected edit.
+            revision = await _act(conn, native.build_incoming_revision(self.nonce))
+            if not self._incoming_world_allowed(gs, revision): return None
+            seq = tagged_values(revision, "INCOMING_REVISION|")
+            if len(seq) != 1 or not seq[0].isdecimal() or len(seq[0]) > 16: return None
             rows = await _deal(conn, native.build_incoming_quote(self.observer_scope, target, sid, final=final))
             if not self._incoming_world_allowed(gs, rows): return None
-            data = {}
+            data = {"revision": int(seq[0]), "observer": self.nonce}
             for name in ("SCOPE", "SESSION", "PHASE", "ORIGINAL", "CURRENT"):
                 if len(vals := tagged_values(rows, f"INCOMING_{name}|")) != 1: return None
                 data[name.lower()] = vals[0]
@@ -156,7 +161,7 @@ class DiplomacyProgress:
     async def _arm_and_send_incoming(self, gs, attempt: IncomingAttempt, send_query: str, *, arm_err: str, on_guard) -> str | None:
         attempt.journal_id, self.incoming = enter_submission(), attempt
         try:
-            if (armed := await self._incoming_call(gs, _ACTION_VIEW, native.build_incoming_arm(self.nonce, attempt.token, attempt.target, attempt.sid, attempt.action))) is None:
+            if (armed := await self._incoming_call(gs, _ACTION_VIEW, native.build_incoming_arm(self.nonce, attempt.token, attempt.target, attempt.sid, attempt.action, attempt.revision))) is None:
                 return self.trade_summary()
             arm_status = [r for r in armed if r.startswith("INCOMING|")]
             if arm_status == ["INCOMING|NOT_ARMED"]: self._finish_incoming(attempt); return diplomacy_refusal(arm_err)
@@ -180,7 +185,7 @@ class DiplomacyProgress:
         if err is not None: return err
         if quote is None or quote["fingerprint"] != fingerprint: return diplomacy_refusal("Quote changed or is unknown; read current incoming terms again.")
         if not gs.allows_incoming_trade_world(quote["scope"]): return diplomacy_refusal("Pending end-turn world is changed or unbound; no incoming evaluation submitted.")
-        attempt = IncomingAttempt(uuid.uuid4().hex, target, sid, quote["scope"], mode.upper())
+        attempt = IncomingAttempt(uuid.uuid4().hex, target, sid, quote["scope"], mode.upper(), quote["revision"])
         send_q = native.build_incoming_send(attempt.scope, target, sid, attempt.token, quote["original"], quote["current"], quote["phase"], edits, attempt.action)
         early = await self._arm_and_send_incoming(gs, attempt, send_q, arm_err="Native session could not be armed.",
                                                   on_guard=lambda rows: diplomacy_refusal("Native guard rejected the unchanged quote/amount; no evaluation sent. " + " ".join(rows)))
@@ -210,7 +215,7 @@ class DiplomacyProgress:
                     else: return self.trade_summary()
                     if not await self._finish_incoming_call(gs, attempt): return self.trade_summary()
                     self._finish_incoming(attempt)
-                    return f"{outcome}|Native {attempt.action} evaluation; deal not concluded.\n{narrate_test_trade(parsed, same_terms=outcome == 'WILLING', preview=True)}\nfingerprint={quote['fingerprint']}\nUse a fresh query for another explicit offer or final response."
+                    return f"{outcome}|Native {attempt.action} evaluation; deal not concluded.\n{narrate_test_trade(parsed, same_terms=outcome == 'WILLING', preview=False)}\nfingerprint={quote['fingerprint']}\nUse a fresh query for another explicit offer or final response."
         except (OSError, TimeoutError, LuaError, ValueError, IndexError): return self.trade_summary()
 
     async def respond(self, conn, sid: int, target: int, response: str) -> str:
@@ -405,7 +410,7 @@ class DiplomacyProgress:
         if expected_fingerprint is not None and quote["fingerprint"] != expected_fingerprint: return _trade_response_refusal("TRADE_QUOTE_CHANGED", "The reviewed terms have changed.")
         if accept and quote["phase"] != "ACCEPTABLE": return _trade_response_refusal("NOT_ACCEPTABLE", "The current native incoming quote is not acceptable.")
         if accept and expected_fingerprint is None: return _trade_response_refusal("TRADE_FINGERPRINT_REQUIRED", "Acceptance requires a reviewed quote fingerprint.")
-        attempt = IncomingAttempt(uuid.uuid4().hex, target, sid, quote["scope"], action, demand=quote["demand"], original=quote["original"], current=quote["current"], expected_fingerprint=expected_fingerprint)
+        attempt = IncomingAttempt(uuid.uuid4().hex, target, sid, quote["scope"], action, quote["revision"], demand=quote["demand"], original=quote["original"], current=quote["current"], expected_fingerprint=expected_fingerprint)
         send_q = native.build_incoming_final_send(attempt.scope, target, sid, attempt.token, quote["original"], quote["current"], accept, demand=attempt.demand)
         early = await self._arm_and_send_incoming(gs, attempt, send_q, arm_err="Original incoming session could not be armed.", on_guard=lambda _rows: _trade_response_refusal("TRADE_QUOTE_CHANGED", "The incoming quote changed before response."))
         return early if early is not None else await self.confirm_incoming_final(gs)

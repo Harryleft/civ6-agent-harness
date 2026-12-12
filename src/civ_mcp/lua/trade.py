@@ -446,6 +446,7 @@ local orig,curr=DealManager.GetWorkingDeal(DealDirection.INCOMING,me,target),Dea
 local a,b=fingerprint(orig),fingerprint(curr)
 local ok,phase=pcall(function()
  if not a or not b or orig:GetItemCount()==0 or curr:GetItemCount()==0 or curr:Validate()~=DealValidationResult.VALID or curr:IsValid()~=true then return nil end
+ if fingerprint(DealManager.GetWorkingDeal(DealDirection.INCOMING,me,target))~=a or fingerprint(DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target))~=b then return nil end
  if a~=b or DealManager.AreWorkingDealsEqual(me,target)~=true then return "EDITED_UNSENT" end
  if Controls.AcceptDeal:IsHidden()==false and Controls.AcceptDeal:IsDisabled()==false then return "ACCEPTABLE" end; return "EVALUATION_UNAVAILABLE"
 end)
@@ -454,9 +455,13 @@ print("INCOMING_SCOPE|"..currentScope()); print("INCOMING_SESSION|"..sid.."|"..t
 '''
 
 
-def build_incoming_arm(nonce: str, token: str, target: int, sid: int, action: str) -> str:
+def build_incoming_revision(nonce: str) -> str:
+    return _observer(nonce, incoming=True) + 'print("INCOMING_REVISION|"..observer.seq)\n'
+
+
+def build_incoming_arm(nonce: str, token: str, target: int, sid: int, action: str, revision: int) -> str:
     return _observer(nonce, incoming=True) + f'''local target,sid,me={int(target)},{int(sid)},Game.GetLocalPlayer(); local info=DiplomacyManager.GetSessionInfo(sid)
-if not info or info.FromPlayer~=target or info.ToPlayer~=me or DiplomacyManager.FindOpenSessionID(me,target)~=sid or (observer.trade and not observer.trade.finished) or type(DealProposalAction.{action})~="number" then print("INCOMING|NOT_ARMED"); return end
+if observer.seq~={int(revision)} or not info or info.FromPlayer~=target or info.ToPlayer~=me or DiplomacyManager.FindOpenSessionID(me,target)~=sid or (observer.trade and not observer.trade.finished) or type(DealProposalAction.{action})~="number" then print("INCOMING|NOT_ARMED"); return end
 observer.trade={{token={json.dumps(token)},target=target,sid=sid,action=DealProposalAction.{action},afterSeq=observer.seq,incoming=true}}; print("INCOMING|ARMED")
 '''
 

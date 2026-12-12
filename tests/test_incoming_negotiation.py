@@ -223,3 +223,54 @@ Events.DiplomacyStatement.Emit(1,0,{SessionID=71,StatementType="MAKE_DEAL",State
     assert "INCOMING_RECEIPT|SENT" in result and "INCOMING_PROPOSAL|" in result
     assert state.diplomacy_pending
     assert list(conn.lua.globals().sent_actions.values()) == [9]
+
+
+def test_same_incoming_terms_after_second_native_evaluation_need_new_review(quick_trade):
+    conn = IncomingConn()
+    state = GameState(conn)
+    first = run(state.get_pending_deals()).negotiation_fingerprint
+    assert run(state.get_pending_deals()).negotiation_fingerprint == first
+    report = run(state.negotiate_incoming_trade(1, first))
+    assert report.startswith("WILLING|")
+    fresh = run(state.get_pending_deals()).negotiation_fingerprint
+    assert fresh != first and f"fingerprint={fresh}" in report
+    assert "TRADE_QUOTE_CHANGED" in run(state.respond_to_deal(1, True, first))
+    assert "NOT_SUBMITTED" in run(state.negotiate_incoming_trade(1, first))
+    assert conn.lua.eval("#sent_actions") == 1
+
+
+def test_incoming_evaluation_is_neither_preview_nor_final(quick_trade):
+    state = GameState(IncomingConn())
+    fp = run(state.get_pending_deals()).negotiation_fingerprint
+    report = run(state.negotiate_incoming_trade(1, fp))
+    assert "Native trade response" in report and "not concluded" in report
+    assert "Preview" not in report
+
+
+def test_same_terms_changed_between_review_and_arm_cannot_be_submitted(quick_trade):
+    class Race(IncomingConn):
+        async def execute_in_named_state(self, name, source, timeout=5):
+            if 'print("INCOMING|ARMED")' in source:
+                self.setup(self.response_event(9))
+            return await super().execute_in_named_state(name, source, timeout)
+    conn = Race()
+    state = GameState(conn)
+    fp = run(state.get_pending_deals()).negotiation_fingerprint
+    result = run(state.respond_to_deal(1, True, fp))
+    assert "NOT_SUBMITTED" in result
+    assert conn.lua.eval("#sent_actions") == 0
+
+
+def test_incoming_validation_cannot_sign_pre_validation_terms():
+    conn = IncomingConn()
+    conn.setup('''
+local get=DealManager.GetWorkingDeal
+DealManager.GetWorkingDeal=function(direction)
+ local d=get(direction)
+ d.Validate=function() working_outgoing[4]:SetAmount(42); return DealValidationResult.VALID end
+ return d
+end
+''')
+    quote = run(GameState(conn).get_pending_deals())
+    assert not quote.negotiation_fingerprint
+    assert conn.lua.eval("#sent_actions") == 0
