@@ -72,3 +72,19 @@ print(*zip(rng.sample(candidates, 7), rng.sample(maps, 7)), sep="\n")
 1. 在原生主菜单设定规则集、难度、时代、地图和种子，从 `BuildHeadlessGameSetup()`、`RebuildPlayerParameters(true)`、`GameSetup_RefreshParameters()` 取得当前规则的有效候选。
 2. 从 `GetPlayerParameters(0).Parameters.PlayerLeader.Values` 选中指定标识且 `Invalid` 不为真的原条目。按高级设置界面的实现调用 `SetParameterValue(parameter, candidate)` 后刷新。狄奥多拉复选时，游戏读回两个域均为 `Players:Expansion2_Players`，`LEADER_VALUES` 中也包含该标识。
 3. 读回玩家难度、地图和种子，释放参数控件，使用游戏正常的 `Network.HostGame` 开局。进入世界后单独取得本地玩家、文明、领袖和回合。该步骤也检验配置界面与实际运行规则是否一致。
+
+## 七局受信开局存档
+
+抽样依据取自首次开局前的本机记录。本轮新增存档和对局日志属于测试证据；已删除、未同步或仅在其他设备游玩的历史仍未知。
+
+下表列出 `PROFILE/Saves/Single` 中的原件。逐文件重新计算 SHA-256，并读出存档头的原生回合，与本机 `~/.civ6-mcp/checkpoints/originals.sqlite3` 的七条登记逐项一致。文明、游戏种子与回合亦可对照[实机开局记录](live.md)。
+
+| 开局文件名 | 登记文明 | 游戏种子 | 原生回合 | 实物 SHA-256 |
+| --- | --- | ---: | ---: | --- |
+| `PrinceSeven_01_Montezuma_T001.Civ6Save` | `aztec` | -901826048 | 1 | `595671b87a3ddc9de92a339427ca16943a7dce22ef591c2c558f246fd1619f6e` |
+| `PrinceSeven_02_Pachacuti_T128.Civ6Save` | `inca` | 1348173952 | 128 | `314061ee7e85da2e5049d5b8c96e4af3b960b4fe0cdce36dc149368e4b2b8743` |
+| `PrinceSeven_03_Hardrada_T040.Civ6Save` | `norway` | 413206656 | 40 | `a5d9e385927d4b1735ddfd6b23454a99cb52d2cae3c3d2c1f4a063a57fe426ad` |
+| `PrinceSeven_04_Catherine_T098.Civ6Save` | `france` | 1883206656 | 98 | `289681f582c5b98f7b1c895d983cc05a528993f610ed5fde62e9a9edc15bdb18` |
+| `PrinceSeven_05_Tokugawa_T158.Civ6Save` | `japan` | -1376727936 | 158 | `82c65833754d2f1cc9bd8d23b387743bf29a4a283c365124d4d848388cb56a88` |
+| `PrinceSeven_06_Theodora_T183.Civ6Save` | `byzantium` | -511695232 | 183 | `0eb0dffe79a3845cfe0cf3f5b00d1f4437531a987eb6bdf1ca89319c58e204ca` |
+| `PrinceSeven_07_Cyrus_T208.Civ6Save` | `persia` | 1428304768 | 208 | `a0a44fa7d1eebdcefd84ee0eceb4f6ac876201c095724d707ee1524d1558e97e` |
