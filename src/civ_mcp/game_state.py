@@ -1062,7 +1062,7 @@ class GameState:
     @_guard_pending_mutation
     async def keep_envoys(self, expected_tokens: int) -> str:
         if _bad_ints(expected_tokens) or not expected_tokens:
-            return "Error: KEEP_ENVOYS_REFUSED|Expected a positive balance from city-state list."
+            return preparation_refusal(["ERR:KEEP_ENVOYS_REFUSED|Expected a positive balance from city-state list."])
 
         async def setup(scope, token):
             query = lq.build_keep_envoys_balance(scope.owner, scope.civilization, scope.seed, scope.turn, token)
@@ -1070,9 +1070,9 @@ class GameState:
             try:
                 before = await self._query(query, context="read")
             except (OSError, TimeoutError, LuaError, ValueError) as error:
-                return f"Error: KEEP_ENVOYS_REFUSED|{error}"
+                return preparation_refusal([f"ERR:KEEP_ENVOYS_REFUSED|{error}"])
             if not lq.keep_envoys_verified(before, *args, before=True):
-                return "Error: KEEP_ENVOYS_REFUSED|Balance or turn changed. Check city-state list."
+                return preparation_refusal(["ERR:KEEP_ENVOYS_REFUSED|Balance or turn changed. Check city-state list."])
             return _plan(
                 "keep_envoys", ("player", scope.owner), lq.build_keep_envoys_query(token),
                 lambda rows, _: f"ENVOYS_KEPT|remaining:{expected_tokens}|spent:0" if lq.keep_envoys_verified(rows, *args) else None,
@@ -1084,7 +1084,7 @@ class GameState:
 
     @_guard_pending_mutation
     async def send_envoy(self, city_state_player_id: int) -> str:
-        if _bad_ints(city_state_player_id, hi=62): return "Error: INVALID_CITY_STATE|Expected a city-state player ID from get_city_states."
+        if _bad_ints(city_state_player_id, hi=62): return preparation_refusal(["ERR:INVALID_CITY_STATE|Expected a city-state player ID from get_city_states."])
         entity = ("player", city_state_player_id)
 
         async def setup(scope, token):
@@ -1092,7 +1092,7 @@ class GameState:
                 rows = await self._query(lq.build_envoy_preparation(scope.owner, city_state_player_id, scope.civilization, scope.seed, scope.turn, token), context="read")
                 baseline = lq.parse_envoy_preparation(rows, token, scope.owner, city_state_player_id)
             except (OSError, TimeoutError, LuaError, ValueError) as error:
-                return f"Error: ENVOY_REFUSED|{error}; no envoy request submitted."
+                return preparation_refusal([f"ERR:ENVOY_REFUSED|{error}"])
             return _plan(
                 "envoy", entity, lq.build_envoy_query(city_state_player_id, token),
                 lambda r, _: lq.parse_envoy_confirmation(r, token, scope.owner, city_state_player_id, baseline),

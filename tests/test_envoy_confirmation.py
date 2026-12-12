@@ -277,3 +277,12 @@ def test_keep_envoys_explicit_false_cannot_confirm_even_if_state_changed():
     conn, game = review_state("refused=true")
     assert "OUTCOME_UNKNOWN" in asyncio.run(game.keep_envoys(3))
     assert game.pending_action_summary and conn.lua.eval("reviews")==1
+
+
+@pytest.mark.parametrize("operation,value", [("keep_envoys", 2), ("keep_envoys", 0), ("send_envoy", 6)])
+def test_envoy_preflight_discloses_that_no_native_request_was_sent(operation, value):
+    conn, game = review_state()
+    refusal = asyncio.run(getattr(game, operation)(value))
+    assert refusal.outcome["status"] == "not_submitted"
+    assert refusal.outcome["data"]["submitted"] is False
+    assert not game.pending_action_summary and conn.lua.eval("reviews+#submissions")==0
