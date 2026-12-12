@@ -106,4 +106,10 @@ def test_repair_in_progress_is_not_listed_as_waiting_for_repair():
         assert "Repair in progress: RESEARCH_LAB" in report
         assert "repair via set_city_production" not in report
     city.pillaged_buildings.append("BUILDING_BANK")
-    assert "PILLAGED: BANK (repair via set_city_production)" in narrate_cities([city])
+    report = narrate_cities([city])
+    assert "PILLAGED: BANK" in report and "city production 131073" in report
+    assert "repair via set_city_production" not in report
+    city.currently_building = "DISTRICT_CAMPUS"
+    city.pillaged_districts = ["DISTRICT_CAMPUS"]
+    report = narrate_cities([city])
+    assert "Repair in progress: CAMPUS" in report and "PILLAGED: CAMPUS" not in report

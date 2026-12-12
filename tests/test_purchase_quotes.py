@@ -198,3 +198,35 @@ end
     exact, = options(conn, item_type='BUILDING', item_name='BUILDING_MONUMENT')
     assert len(full) == 1 and full[0].is_repair
     assert exact.is_repair and exact.can_produce
+
+
+@pytest.mark.parametrize('allowed', ['0', '"false"', 'nil', 'false'])
+def test_pillaged_does_not_imply_can_queue(allowed):
+    conn = QuoteConn()
+    conn.lua.execute("""
+built[21]=true
+local b=city:GetBuildings()
+b.IsPillaged=function(_,index) return index==21 end
+city.GetBuildings=function() return b end
+CityManager.CanStartOperation=function() return """ + allowed + " end")
+    if allowed == 'false':
+        assert not any(o.is_repair for o in options(conn))
+    else:
+        with pytest.raises(ValueError, match="PRODUCTION_OPTIONS_INCOMPLETE"):
+            options(conn)
+    exact, = options(conn, item_type="BUILDING", item_name="BUILDING_MONUMENT")
+    assert exact.is_repair and exact.can_produce is (False if allowed == 'false' else None)
+    assert "queue to fix" not in narrate.narrate_city_production([exact])
+
+
+@pytest.mark.parametrize("suffix", [
+    "UNIT|UNIT_WARRIOR|40|2|-1|REPAIR", "DISTRICT|DISTRICT_CAMPUS|40|2|-1|REPAIR",
+    "DISTRICT|DISTRICT_CAMPUS|40|2|-1|REPAIR|-1,4", "BUILDING|BUILDING_BANK|40|2|-1|REPAIR|2,3",
+    "BUILDING|BUILDING_BANK|40|2|110|REPAIR",
+])
+def test_repair_row_must_match_the_native_repair_kind_tile_and_payment(suffix):
+    from civ_api import parse_city_production_response
+    kind, name = suffix.split("|")[:2]
+    with pytest.raises(ValueError):
+        parse_city_production_response(["REPAIRS:", suffix, f"PRODUCTION_FACTS|{kind}|{name}|80|40",
+                                        "PRODUCTION_COUNT|65537|1"], expected_city=65537)

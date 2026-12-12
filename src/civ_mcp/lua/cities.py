@@ -297,14 +297,20 @@ if not filterName then
  listOrders("DISTRICTS:","DISTRICT",GameInfo.Districts)
  listOrders("PROJECTS:","PROJECT",GameInfo.Projects)
  print("REPAIRS:"); local pB=pCity:GetBuildings()
- for _,d in pCity:GetDistricts():Members() do if d:IsPillaged() then local di=GameInfo.Districts[d:GetType()]
-  if di and di.DistrictType~="DISTRICT_CITY_CENTER" and CityManager.CanStartOperation(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_DISTRICT_TYPE]=di.Hash,[CityOperationTypes.PARAM_X]=d:GetX(),[CityOperationTypes.PARAM_Y]=d:GetY()}},true) then
+ local function repairFlag(value)
+  if type(value)~="boolean" then productionReadUnknown=true; return false end
+  return value
+ end
+ for _,d in pCity:GetDistricts():Members() do if repairFlag(d:IsPillaged()) then local di=GameInfo.Districts[d:GetType()]
+  if not di then productionReadUnknown=true
+  elseif di.DistrictType~="DISTRICT_CITY_CENTER" and repairFlag(CityManager.CanStartOperation(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_DISTRICT_TYPE]=di.Hash,[CityOperationTypes.PARAM_X]=d:GetX(),[CityOperationTypes.PARAM_Y]=d:GetY()}},true)) then
    printProduction('DISTRICT',di,true,-1,true,d:GetX(),d:GetY())
   end
  end end
- for b in GameInfo.Buildings() do if pB:HasBuilding(b.Index) and pB:IsPillaged(b.Index) and CityManager.CanStartOperation(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_BUILDING_TYPE]=b.Hash}},true) then
+ for b in GameInfo.Buildings() do if repairFlag(pB:HasBuilding(b.Index)) and repairFlag(pB:IsPillaged(b.Index)) and repairFlag(CityManager.CanStartOperation(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_BUILDING_TYPE]=b.Hash}},true)) then
   printProduction('BUILDING',b,true,-1,true)
  end end
+ if productionReadUnknown then print("ERR:PRODUCTION_OPTIONS_INCOMPLETE"); print("{SENTINEL}"); return end
 end
 print("PRODUCTION_COUNT|"..pCity:GetID().."|"..optionCount)""")
 
@@ -653,7 +659,9 @@ def _check_production_rows(lines):
             if kind in ("UNIT", "BUILDING"):
                 pending.extend(["PURCHASE|" + key + "|YIELD_FAITH", "PURCHASE|" + key + "|YIELD_GOLD"])
             pending.append("PRODUCIBLE|" + key)
-        elif fields[5:6] != ["REPAIR"]:
+        elif (fields[4:6] != ["-1", "REPAIR"] or not (
+                (kind == "BUILDING" and len(fields) == 6)
+                or (kind == "DISTRICT" and len(fields) == 7 and re.fullmatch(r"[0-9]+,[0-9]+", fields[6])))):
             raise ValueError("Invalid production repair")
         pending.append("PRODUCTION_FACTS|" + key)
     if pending:

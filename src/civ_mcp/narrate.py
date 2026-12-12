@@ -271,9 +271,9 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
             return label + " [complete]"
 
         dists = " ".join(district_label(location) for location in c.districts or [])
-        repairing = c.currently_building if c.currently_building in (c.pillaged_buildings or []) else None
-        pillaged = [v.removeprefix("DISTRICT_") for v in (c.pillaged_districts or [])]
-        pillaged.extend(v.removeprefix("BUILDING_") for v in (c.pillaged_buildings or []) if v != repairing)
+        damaged = [*(c.pillaged_districts or []), *(c.pillaged_buildings or [])]
+        repairing = c.currently_building if c.currently_building in damaged else None
+        pillaged = [v.split("_", 1)[-1] for v in damaged if v != repairing]
         p_tiles = [v.replace("@", " (") + ")" + (" [visible hostile occupant]" if v in c.occupied_repairs else "")
                    for v in (c.pillaged_improvements or [])]
         res = [v.replace("@", " (") + ")" for v in (c.unimproved_resources or [])]
@@ -284,8 +284,8 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
             section(None, c.attack_targets or [], lambda t: f"    >> {tgt_lbl}: {t}"),
             fragment(f"    Districts: {dists}", bool(c.districts)),
             fragment(f"    Buildings: {', '.join(c.buildings or [])}", bool(c.buildings)),
-            fragment(f"    Repair in progress: {(repairing or '').removeprefix('BUILDING_')}", bool(repairing)),
-            fragment(f"    !! PILLAGED: {', '.join(pillaged)} (repair via set_city_production)", bool(pillaged)),
+            fragment(f"    Repair in progress: {(repairing or '').split('_', 1)[-1]}", bool(repairing)),
+            fragment(f"    !! PILLAGED: {', '.join(pillaged)} (check city production {c.city_id} for currently available repairs)", bool(pillaged)),
             fragment(f"    !! PILLAGED TILES: {', '.join(p_tiles)} (check builder eligibility before repair)", bool(c.pillaged_improvements)),
             fragment("    Resource advice incomplete: native resource visibility unknown.", c.resource_visibility_known is False),
             fragment(f"    Unimproved owned resources (eligibility unchecked): {', '.join(res)}", bool(c.unimproved_resources)),
@@ -366,7 +366,7 @@ def narrate_city_production(options: list[lq.ProductionOption]) -> str:
         ("Buildings:", [o for o in options if o.category == "BUILDING" and not o.is_repair]),
         ("Districts:", [o for o in options if o.category == "DISTRICT" and not o.is_repair]),
         ("Projects:", [o for o in options if o.category == "PROJECT"]),
-        ("Repairs (pillaged — queue to fix):", [o for o in options if o.is_repair]),
+        ("Repairs:", [o for o in options if o.is_repair]),
     )
     return render_lines(*(section(h, rows, fmt_opt, when=bool(rows)) for h, rows in groups))
 
