@@ -296,16 +296,25 @@ if not placement.returned then {_bail("ERR:OUTCOME_UNKNOWN|Native production ret
     return end_lua(f"""{_lua_get_city(city_id)}
 local item=GameInfo.{table_name}["{item_name}"]; if item==nil then {_bail(f"ERR:ITEM_NOT_FOUND|{item_name}")} end
 local bq=pCity:GetBuildQueue()
-if "{itype}"~="DISTRICT" and not bq:CanProduce(item.Hash,true) then
- local reason=""
+local tParams={{[CityOperationTypes.{param_key}]=item.Hash,[CityOperationTypes.PARAM_INSERT_MODE]=CityOperationTypes.VALUE_EXCLUSIVE}}; {xy_params}
+local function rejectionFacts(results)
+ local facts={{}}
  pcall(function()
-  if item.PrereqDistrict then local hasD=false
-   for _,d in pCity:GetDistricts():Members() do local di=GameInfo.Districts[d:GetType()]; if di and di.DistrictType==item.PrereqDistrict then hasD=true; break end end
-   if not hasD then reason=" (requires "..item.PrereqDistrict.." district)" end
+  for _,r in ipairs(results[CityOperationResults.FAILURE_REASONS]) do
+   if type(r)=="string" then facts[#facts+1]="native:"..Locale.Lookup(r):gsub("|","/") end
   end
-  if reason=="" and item.PrereqBuildingType then reason=" (requires "..item.PrereqBuildingType..")" end
-  if reason=="" then local bs=pCity:GetBuildings(); if bs and bs:HasBuilding(item.Index) then reason=" (already built)" end end
- end); {_bail_lua(f'"ERR:CANNOT_PRODUCE|{item_name} cannot be produced in this city"..reason')}
+ end)
+ return facts
+end
+if "{itype}"~="DISTRICT" and not bq:CanProduce(item.Hash,true) then
+ local ok,allowed,results=pcall(CityManager.CanStartOperation,pCity,CityOperationTypes.BUILD,tParams,true)
+ local facts=ok and allowed==false and rejectionFacts(results) or {{}}
+ if "{itype}"=="BUILDING" then
+  local known,built=pcall(function() return pCity:GetBuildings():HasBuilding(item.Index) end)
+  if known and built==true then facts[#facts+1]="already built" end
+ end
+ local reason=#facts>0 and " ("..table.concat(facts,"; ")..")" or ""
+ {_bail_lua(f'"ERR:CANNOT_PRODUCE|{item_name} cannot be produced in this city"..reason')}
 end
 {wonder_chk}
 if "{item_name}"=="UNIT_TRADER" then
@@ -313,14 +322,10 @@ if "{item_name}"=="UNIT_TRADER" then
  for _,u in Players[me]:GetUnits():Members() do if GameInfo.Units[u:GetType()].UnitType=="UNIT_TRADER" then tc=tc+1 end end
  if tc>=cap then {_bail_lua('"ERR:TRADER_CAP|Cannot build Trader: you have "..tc.." Traders but only "..cap.." trade route capacity. Build Markets or Lighthouses to increase capacity."')} end
 end
-local tParams={{[CityOperationTypes.{param_key}]=item.Hash,[CityOperationTypes.PARAM_INSERT_MODE]=CityOperationTypes.VALUE_EXCLUSIVE}}; {xy_params}
 local checkOk,canStart,checkResults=pcall(function() return CityManager.CanStartOperation(pCity,CityOperationTypes.BUILD,tParams,true) end)
 if not checkOk or type(canStart)~="boolean" then {_bail(f"ERR:PREFLIGHT_UNAVAILABLE|{item_name}|{target_tag}not submitted|native eligibility unknown")} end
 if canStart==false then
- local facts={{}}
- pcall(function() local rk=CityOperationResults and CityOperationResults.FAILURE_REASONS; local rs=rk and type(checkResults)=="table" and checkResults[rk]
-  if type(rs)=="table" then for _,r in ipairs(rs) do if type(r)=="string" then facts[#facts+1]="native:"..Locale.Lookup(r):gsub("|","/") end end end
- end)
+ local facts=rejectionFacts(checkResults)
  pcall(function() local x,y=tParams[CityOperationTypes.PARAM_X],tParams[CityOperationTypes.PARAM_Y]; local plot=x~=nil and y~=nil and Map.GetPlot(x,y)
   if plot then facts[#facts+1]="owner:"..tostring(plot:GetOwner())
    for _,spec in ipairs({{{{GameInfo.Terrains,plot:GetTerrainType(),"TerrainType","terrain:"}},{{GameInfo.Features,plot:GetFeatureType(),"FeatureType","feature:"}},{{GameInfo.Districts,plot:GetDistrictType(),"DistrictType","existing_district:"}}}}) do

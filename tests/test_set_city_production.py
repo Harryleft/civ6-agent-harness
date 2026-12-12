@@ -60,3 +60,24 @@ def test_invalid_production_intent_stops_before_submission(item_type, item_name,
     result = asyncio.run(state.set_city_production(65536, item_type, item_name, x, y))
     assert result.outcome["status"] == "not_submitted"
     assert state.conn.submissions == 0
+
+
+def test_unlisted_items_use_native_refusal_and_category_specific_ownership():
+    from civ_api import lua as lq
+    from test_purchase_quotes import QuoteConn
+
+    conn = QuoteConn()
+    conn.lua.execute("""
+city.GetBuildQueue=function() return {CanProduce=function() return false end} end
+city.GetBuildings=function() return {HasBuilding=function() return true end} end
+GameInfo.Buildings.BUILDING_MONUMENT.PrereqDistrict="DISTRICT_COMMERCIAL_HUB"
+CityOperationTypes.PARAM_INSERT_MODE="mode"; CityOperationTypes.VALUE_EXCLUSIVE=1
+CityOperationResults={FAILURE_REASONS="why"}
+CityManager.CanStartOperation=function() return false,{why={"native refusal"}} end
+CityManager.RequestOperation=function() error("unexpected submission") end
+""")
+    for kind, item in (("BUILDING", "BUILDING_MONUMENT"), ("UNIT", "UNIT_WARRIOR")):
+        lines = asyncio.run(conn.execute_write(lq.build_produce_item(65537, kind, item)))
+        result = "\n".join(lines)
+        assert "native refusal" in result and "requires DISTRICT_" not in result
+        assert ("already built" in result) == (kind == "BUILDING")
