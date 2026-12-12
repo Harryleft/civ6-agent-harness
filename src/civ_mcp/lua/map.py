@@ -452,11 +452,17 @@ def parse_map_response(lines: list[str]) -> list[TileInfo]:
 
 def parse_settle_advisor_response(lines: list[str]) -> list[SettleCandidate]:
     candidates = []
-    for line in lines:
-        if line == "NONE": break
-        if not line.startswith("SETTLE|"): continue
+    records = [line for line in lines if line != SENTINEL]
+    total = re.fullmatch(r"SETTLE_TOTAL\|([0-9]+)", records[-1]) if records else None
+    if total is None: raise ValueError("Native settlement scan incomplete; candidate total unknown")
+    body = records[:-1]
+    if body == ["NONE"] and int(total[1]) == 0: return []
+    if not body or len(body) != int(total[1]):
+        raise ValueError("Native settlement scan incomplete; candidate count mismatch")
+    for line in body:
         p = line.split("|")
-        if len(p) < 8: continue
+        if p[0] != "SETTLE" or len(p) != 19:
+            raise ValueError("Native settlement scan incomplete; malformed candidate")
         xs, ys = p[1].split(",")
         res = [r for r in p[7].split(",") if r] if p[7] else []
         num = lambda i: _float(p[i]) if i < len(p) else None

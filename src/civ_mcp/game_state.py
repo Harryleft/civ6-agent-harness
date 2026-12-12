@@ -464,17 +464,14 @@ class GameState:
 
     async def get_settle_advisor(self, unit_index: int) -> str:
         lines = await self._query(lq.build_settle_advisor_query(unit_index))
+        error = next((line for line in lines if line.startswith("ERR:")), None)
+        if error: return "Error: " + error.removeprefix("ERR:")
         if candidates := lq.parse_settle_advisor_response(lines): return narrate_settle_candidates(candidates)
-        return next((l for l in lines if l.startswith("ERR:")),
-                    "No local settlement terrain candidates confirmed within 5 tiles; use map settle-global for a separate revealed-map scan.")
+        return "No local settlement terrain candidates confirmed within 5 tiles; use map settle-global for a separate revealed-map scan."
 
     async def get_global_settle_scan(self, **region) -> list[lq.SettleCandidate]:
         lines = await self._query(lq.build_global_settle_scan(**region), err_mode="raise")
-        candidates = lq.parse_settle_advisor_response(lines)
-        totals = [line.split("|")[1] for line in lines if line.startswith("SETTLE_TOTAL|")]
-        if len(totals) != 1 or not totals[0].isdigit() or int(totals[0]) != len(candidates):
-            raise ValueError("Native settlement scan incomplete; candidate total unknown")
-        return candidates
+        return lq.parse_settle_advisor_response(lines)
 
     async def list_city_production(self, city_id: int, item_type: str | None = None, item_name: str | None = None) -> list[lq.ProductionOption]:
         if (_bad_ints(city_id) or (item_type is None) != (item_name is None)

@@ -1,6 +1,7 @@
 """Settlement observations must be independent of hidden foreign cities."""
 import asyncio
 
+import pytest
 from lupa.lua51 import LuaRuntime
 
 from civ_api import GameState
@@ -53,7 +54,7 @@ def test_empty_local_query_does_not_hide_an_extra_global_scan_or_change_scope():
         calls = 0
         async def execute_write(self, code):
             self.calls += 1
-            return ['NONE']
+            return ['NONE', 'SETTLE_TOTAL|0']
     conn=Conn()
     result=asyncio.run(GameState(conn).get_settle_advisor(65541))
     assert conn.calls==1
@@ -74,3 +75,16 @@ UnitManager={GetUnit=function() return {
     assert 'settlement terrain possibilities' in asyncio.run(state.get_settle_advisor(65541))
     conn.lua.execute('GameInfo.Units[2]=nil')
     assert 'FOUNDING_CAPABILITY_UNKNOWN' in asyncio.run(state.get_settle_advisor(65541))
+
+
+@pytest.mark.parametrize('rows', [
+    [], ['NONE'], ['NONE', 'SETTLE_TOTAL|1'], ['SETTLE_TOTAL|0', 'SETTLE_TOTAL|0'],
+    ['SETTLE|truncated', 'SETTLE_TOTAL|0'],
+    ['SETTLE|3,4|0|2|1|fresh|0|', 'SETTLE_TOTAL|2'],
+])
+def test_local_scan_cannot_claim_empty_or_complete_on_truncated_reply(rows):
+    class Conn:
+        async def execute_write(self, code):
+            return rows
+    with pytest.raises(ValueError, match='settlement scan incomplete'):
+        asyncio.run(GameState(Conn()).get_settle_advisor(65541))
