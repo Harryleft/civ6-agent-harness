@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import uuid
 
-from civ_mcp.lua._helpers import SENTINEL, _bail
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, SENTINEL, _bail
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
 from civ_mcp.lua._query_lib import LUA_DENSE_LEN, LUA_INT, end_lua
 from civ_mcp.lua.congress_metrics import CONGRESS_METRICS_LUA, parse_numeric_review
@@ -140,6 +140,14 @@ def build_congress_scope_guard(world: tuple[str, str, str], turn: int, stage: st
     return _native_stage_lua() + f'''local scopeWC=Game.GetWorldCongress()
 if Game.GetLocalPlayer()~={int(owner)} or PlayerConfigurations[{int(owner)}]:GetCivilizationTypeName()~={json.dumps(civ)} or GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")~={int(seed)} or Game.GetCurrentGameTurn()~={turn} or congressStage(Game.GetCurrentTurnSegment(),scopeWC and scopeWC:IsInSession())~={json.dumps(stage)} then
  print("ERR:WC_SCOPE_REFUSED|World or stage changed before entry; no request submitted."); print("{SENTINEL}"); return end
+do
+{LUA_GAME_TERMINAL}
+local known,finished=pcall(gameTerminal,{int(owner)})
+if not known or finished then
+ print("ERR:WC_SCOPE_REFUSED|"..(known and "GAME_OVER" or "GAME_OUTCOME_UNKNOWN").." before Congress entry.")
+ print("{SENTINEL}"); return
+end
+end
 '''
 
 

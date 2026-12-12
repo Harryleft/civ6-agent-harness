@@ -358,3 +358,13 @@ def test_stage_change_requires_the_original_target_and_requested_votes(damage, r
     conn.lua.execute(restore)
     assert 'WC_STAGE_FINISHED' in asyncio.run(state.queue_wc_votes(PLAN))
     assert len(conn.actions) == 1
+
+
+@pytest.mark.parametrize("winner", ["2", "false"])
+def test_new_ballot_cannot_cross_game_end_even_if_native_stage_is_unchanged(winner):
+    conn, state, _ = setup()
+    conn.lua.execute(f'Game.GetWinningTeam=function() return {winner} end')
+    result = asyncio.run(state.queue_wc_votes(PLAN))
+    assert "WC_SCOPE_REFUSED" in result
+    assert not state.congress_pending
+    assert not conn.operations and not conn.actions
