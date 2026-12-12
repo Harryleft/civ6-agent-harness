@@ -139,8 +139,11 @@ DJ151 的 101 次本地解包、解析和全量比较中位数一次约 2.3 ms�
 在仓库根目录用以下命令复核。本机原始日志供前两项以及跨时点脚本使用，pytest 只需仓库样本。
 
 ```sh
-.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 262147 --partners 1 2 3 --first 31 --verify .scratch/civ6/AdvancedSeven-20261212-DJ/debug.jsonl
-.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 262147 --partners 1 2 3 --first 118 --json-call --verify .scratch/civ6/AdvancedSeven-20261212-DJ/debug.jsonl
+# DJ 按原始命令逐字符验证，需要当时的查询构造器
+snapshot=$(mktemp -d)
+git archive 357fdc5c src tests | tar -x -C "$snapshot"
+PYTHONPATH="$snapshot/src" .venv/bin/python "$snapshot/tests/test_domain_batch.py" 65536 131073 196610 262147 --partners 1 2 3 --first 31 --verify .scratch/civ6/AdvancedSeven-20261212-DJ/debug.jsonl
+PYTHONPATH="$snapshot/src" .venv/bin/python "$snapshot/tests/test_domain_batch.py" 65536 131073 196610 262147 --partners 1 2 3 --first 118 --json-call --verify .scratch/civ6/AdvancedSeven-20261212-DJ/debug.jsonl
 .venv/bin/python tests/test_domain_transitions.py
 .venv/bin/pytest -q tests/test_domain_batch.py tests/test_domain_transitions.py tests/test_deal_inventory.py tests/test_trade_progress.py
 ```
@@ -149,4 +152,21 @@ DJ151 的 101 次本地解包、解析和全量比较中位数一次约 2.3 ms�
 
 ```sh
 .venv/bin/pytest -q tests/test_deal_inventory.py tests/test_trade_progress.py -k 'test_deal_inventory or repeat_evaluation or inspect_refusal or compares_original or resource or silently_replace'
+```
+
+## 埃及 T229–251 的十二项联查和跨时点冲突检测
+
+在外交、间谍、使者、议会、四城生产、三个交易对象之外，加入本方商路清单。DP230–263 逐项采集一次，共 909.63 ms。DP266–296 独立采集 11 次，每次与分查逐行、逐字段匹配，中位数 564.25 ms，实机读取加速 1.61 倍。原始输入只读，遇到待确认请求沿用原生专用查询。DP 的 11 个时点共筛查 23540 个删行及复制变体，DQ 的 10 个时点筛查 20202 个，DR25 为 2034 个。
+
+[跨时点测试](../../../tests/test_domain_splices.py)使用 DP 和 DQ 的 15 份真实记录，城市生产只保留间谍候选，其他分区保留该时点内容。逐对互换一个发生变化的分区，包括同回合不同操作之间的记录。原始 15 份记录先独立检查，保留 2414 个替换案例。测试核对交易与外交关系、议会支持度、生产报价与余额，以及可归还俘虏与实际持有关系。没有假设所有俘虏都可以交易。
+
+- 对照组每次解析完整组合并重算全部约束。优化组只解析每个原始时点一次，记下共享字段和持有关系，按替换方向检查受影响约束。两组都计入解析原始记录，交替执行各 3 次，比较中位数。加载样本文件、实机采集和过回合均在计时外。
+- 首次 814.9 ms 降至 6.2 ms，约 130 倍。再次 835.5 ms 降至 5.9 ms，约 143 倍。逐例结果一致，1688 组存在冲突，726 组无法由当前约束判定。未断言这些组合在游戏中真实出现，不能把冲突数加到独立问题数。
+- 单字段另测 12 个变体，旧版漏掉 11 个，按约束归并为 265–271。跨时点和单字段检查均只在本地改动样本，未把异常数据写入游戏。没有测得实机整局或发现独立问题提速 100 倍。
+
+```sh
+.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 262147 --partners 1 2 3 --first 230 --json-call --routes --verify .scratch/civ6/AdvancedSeven-20261212-DP/debug.jsonl
+.venv/bin/python tests/test_domain_transitions.py
+.venv/bin/python tests/test_domain_splices.py
+.venv/bin/pytest -q tests/test_domain_{batch,transitions,splices,invariants}.py
 ```

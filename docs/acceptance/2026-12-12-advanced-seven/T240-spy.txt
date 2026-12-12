@@ -1,0 +1,25 @@
+  7086	[2026-12-13 00:28:16]	GameCore SEND: UnitOperation: Unit=2097161, Owner=0, InsertMode=0, Request={eOperation: UNITOPERATION_SPY_STEAL_TECH_BOOST (47), eDirective: -1, iFlags: 0, , bAppend: 0, bFromUser: 0}
+  7087	[2026-12-13 00:28:16]	GameCore RECV (0): UnitOperation: Unit=2097161, Owner=0, InsertMode=0, Request={eOperation: UNITOPERATION_SPY_STEAL_TECH_BOOST (47), eDirective: -1, iFlags: 0, , bAppend: 0, bFromUser: 0}
+  7215	[2026-12-13 00:29:27]	GameCore RECV (0): UnitOperation: Unit=1638404, Owner=0, InsertMode=0, Request={eOperation: UNITOPERATION_SKIP_TURN (36), eDirective: -1, iFlags: 0, , bAppend: 0, bFromUser: 0}
+  7216	[2026-12-13 00:29:28]	GameCore SEND: PlayerTurnComplete: ePlayer=0, eReason=0xb6fa1284
+  7217	[2026-12-13 00:29:28]	GameCore RECV (0): PlayerTurnComplete: ePlayer=0, eReason=0xb6fa1284
+  7218	[2026-12-13 00:29:28]	Player 0 set TurnActive 0, TurnActiveCount: 0
+  7219	[2026-12-13 00:29:28]	Player 0 Unit 2097161 has movement remaining after completing automation.  Attempting to turn active player.
+  7220	[2026-12-13 00:29:28]	AppRequestTurnUnready: Player 0, eRequestType: 83914202
+240, Can't Start, 0, UNIT_SPY (2097161), UNITOPERATION_SPY_STEAL_TECH_BOOST (47)
+
+DQ after recovery
+[2026-12-13 00:32:44]	GameCore SEND: PlayerTurnComplete: ePlayer=0, eReason=0xb6fa1284
+[2026-12-13 00:32:44]	GameCore RECV (0): PlayerTurnComplete: ePlayer=0, eReason=0xb6fa1284
+[2026-12-13 00:32:44]	Player 0 set TurnActive 0, TurnActiveCount: 0
+[2026-12-13 00:32:44]	Player 0 Unit 2097161 has movement remaining after completing automation.  Attempting to turn active player.
+[2026-12-13 00:32:44]	AppRequestTurnUnready: Player 0, eRequestType: 83914202
+240, Can't Start, 0, UNIT_SPY (2097161), UNITOPERATION_SPY_STEAL_TECH_BOOST (47)
+
+DQ T248
+[2026-12-13 00:41:51]	GameCore SEND: PlayerTurnComplete: ePlayer=0, eReason=0xb6fa1284
+[2026-12-13 00:41:51]	GameCore RECV (0): PlayerTurnComplete: ePlayer=0, eReason=0xb6fa1284
+[2026-12-13 00:41:51]	Player 0 set TurnActive 0, TurnActiveCount: 0
+[2026-12-13 00:41:51]	Player 0 Unit 2162699 has movement remaining after completing automation.  Attempting to turn active player.
+[2026-12-13 00:41:51]	AppRequestTurnUnready: Player 0, eRequestType: 83914202
+248, Can't Start, 0, UNIT_SPY (2162699), UNITOPERATION_SPY_COUNTERSPY (39)
