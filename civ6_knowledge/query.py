@@ -80,7 +80,7 @@ def search_cards(source, text, topic, limit):
         aliases = (name for alias in card.get('aliases', []) for name in alias['names'].values())
         return [card['id'], *card['names'].values(), *aliases]
     matches = [card for _, card in sorted(source.cards.items()) if (not topic or topic == card['topic'])
-               and needle in ' '.join(lookup_names(card)).casefold()]
+               and any(needle in name.casefold() for name in lookup_names(card))]
     # Use an observed alternate name only when the package has no literal match.
     if not matches and needle == '科研同盟':
         alliance = source.cards.get('ALLIANCE_RESEARCH')

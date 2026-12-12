@@ -100,3 +100,10 @@ def test_district_retains_origin_destination_and_specialist_yields(tmp_path):
     evidence = cli(root, 'show', 'DISTRICT_CAMPUS', '--level', 'evidence')
     for table, row in yields.items():
         assert any(record['source_ref']['table'] == table and record['facts'] == row for record in evidence['evidence'])
+
+
+def test_search_phrase_cannot_begin_in_id_and_end_in_translation(tmp_path):
+    root = build(tmp_path)
+    # In the distributed JSON the English name follows the internal identifier.
+    assert cli(root, 'search', 'WRITING Writing')['total'] == 0
+    assert cli(root, 'search', 'Writing')['results'][0]['id'] == 'TECH_WRITING'
