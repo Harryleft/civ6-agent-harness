@@ -853,7 +853,7 @@ local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local builders={}
 for _,u in Players[me]:GetUnits():Members() do
  local e=GameInfo.Units[u:GetType()]
  if e and e.UnitType=="UNIT_BUILDER" and u:GetBuildCharges()>0 and u:GetX()~=-9999 then
-  builders[#builders+1]={id=u:GetID(),idx=u:GetID()%65536,x=u:GetX(),y=u:GetY(),charges=u:GetBuildCharges(),moves=u:GetMovesRemaining(),ready=unitReady(u)}
+  builders[#builders+1]={unit=u,id=u:GetID(),idx=u:GetID()%65536,x=u:GetX(),y=u:GetY(),charges=u:GetBuildCharges(),moves=u:GetMovesRemaining(),ready=unitReady(u)}
  end
 end
 local function emitTask(pri,px,py,imp,res,cls,city,note)
@@ -874,6 +874,27 @@ for link in GameInfo.Improvement_ValidResources() do
   options[#options+1]=info; resourceImprovements[key]=options
  end
 end
+local function currentReplacement(plot,resource,installed,cityName)
+ local px,py=plot:GetX(),plot:GetY()
+ local domain=plot:IsWater() and "DOMAIN_SEA" or "DOMAIN_LAND"
+ for _,info in ipairs(resourceImprovements[resource.ResourceType..":"..domain] or {}) do
+  if info.Index~=installed then
+   for _,builder in ipairs(builders) do
+    if builder.x==px and builder.y==py and builder.moves>0 then
+     local allowed=observed(function()
+      local op=UnitOperationTypes
+      return UnitManager.CanStartOperation(builder.unit,op.BUILD_IMPROVEMENT,nil,
+       {[op.PARAM_X]=px,[op.PARAM_Y]=py,[op.PARAM_IMPROVEMENT_TYPE]=info.Hash})
+     end)
+     if allowed==true then
+      emitTask("normal",px,py,info.ImprovementType,resource.ResourceType:gsub("^RESOURCE_",""),"replacement",cityName,"NATIVE_CURRENT_TILE_ELIGIBLE")
+      break
+     end
+    end
+   end
+  end
+ end
+end
 local resourceVisibilityKnown=true
 for _,city in Players[me]:GetCities():Members() do
  local cityName=Locale.Lookup(city:GetName())
@@ -886,8 +907,11 @@ for _,city in Players[me]:GetCities():Members() do
     if resIdx==nil then resourceVisibilityKnown=false end
     if distIdx<0 then
      if impIdx>=0 then
-      if observed(function() return plot:IsImprovementPillaged() end) then
+      local pillaged=observed(function() return plot:IsImprovementPillaged() end)
+      if pillaged then
        local ii=GameInfo.Improvements[impIdx]; emitTask("urgent",px,py,"REPAIR",(ii and ii.ImprovementType or "UNKNOWN"):gsub("IMPROVEMENT_",""),"pillaged",cityName)
+      elseif pillaged==false and resIdx and resIdx>=0 and GameInfo.Resources[resIdx] then
+       currentReplacement(plot,GameInfo.Resources[resIdx],impIdx,cityName)
       end
      elseif resIdx and resIdx>=0 and impIdx<0 then
       local ri=GameInfo.Resources[resIdx]
