@@ -64,3 +64,11 @@ assert (len(leaders), len(candidates), len(maps)) == (76, 65, 14)
 rng = random.Random(20261212)
 print(*zip(rng.sample(candidates, 7), rng.sample(maps, 7)), sep="\n")
 ```
+
+## 本机开局时的资料片资格
+
+风云变幻的原生主菜单有带规则域的候选项。仅调用玩家配置的 `SetLeaderTypeName` 会跳过其辅助字段。狄奥多拉第一次开局时主菜单能显示名字，但 GameCore 日志先读到该名字，随后将玩家 0 的文明和领袖解析为空。保留文件和回执后，重新使用本机原版 `MainMenu.lua` 与 `PlayerSetupLogic.lua` 的参数流程。该问题属于本轮测试操作，未计入原项目缺陷。
+
+1. 在原生主菜单设定规则集、难度、时代、地图和种子，从 `BuildHeadlessGameSetup()`、`RebuildPlayerParameters(true)`、`GameSetup_RefreshParameters()` 取得当前规则的有效候选。
+2. 从 `GetPlayerParameters(0).Parameters.PlayerLeader.Values` 选中指定标识且 `Invalid` 不为真的原条目。按高级设置界面的实现调用 `SetParameterValue(parameter, candidate)` 后刷新。狄奥多拉复选时，游戏读回两个域均为 `Players:Expansion2_Players`，`LEADER_VALUES` 中也包含该标识。
+3. 读回玩家难度、地图和种子，释放参数控件，使用游戏正常的 `Network.HostGame` 开局。进入世界后单独取得本地玩家、文明、领袖和回合。该步骤也检验配置界面与实际运行规则是否一致。
