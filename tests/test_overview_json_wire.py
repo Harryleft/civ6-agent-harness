@@ -81,3 +81,13 @@ def test_score_and_scenario_victories_are_named_in_overview():
     overview = lq.parse_overview_response(frame("OVERVIEW_JSON", rows))
     victory = next(line for line in narrate_overview(overview).splitlines() if line.startswith("Victory:"))
     assert "Score" in victory and "VICTORY_SCENARIO" in victory
+
+
+def test_treasury_display_preserves_fractional_balance_and_income():
+    rows = [row.copy() for row in JSON_ROWS]
+    rows[0][5:7] = [99.75, -19.5]
+    rows[0][9] = 14.75
+    rows[0][-2:] = [13.5, 33]
+    report = narrate_overview(lq.parse_overview_response(frame("OVERVIEW_JSON", rows)))
+    assert "Gold: 99.75 (-19.5/turn) | Income: 13.5 | Maintenance: -33" in report
+    assert "Faith: 14.75" in report

@@ -57,7 +57,7 @@ local myScore = p:GetScore()
 local favor = p:GetFavor()
 local favorPerTurn = p:GetFavorPerTurn()
 local pDiplo = p:GetDiplomacy()
-emit("OVERVIEW", Game.GetCurrentGameTurn(), id, Locale.Lookup(cfg:GetCivilizationShortDescription()), Locale.Lookup(cfg:GetLeaderName()), tonumber(string.format("%.1f", tr:GetGoldBalance())), tonumber(string.format("%.1f", tr:GetGoldYield() - tr:GetTotalMaintenance())), tonumber(string.format("%.1f", te:GetScienceYield())), tonumber(string.format("%.1f", cu:GetCultureYield())), tonumber(string.format("%.1f", re:GetFaithBalance())), techName, civicName, nCities, nUnits, myScore, favor, favorPerTurn, totalPop, tonumber(string.format("%.1f", tr:GetGoldYield())), tonumber(string.format("%.1f", tr:GetTotalMaintenance())))
+emit("OVERVIEW", Game.GetCurrentGameTurn(), id, Locale.Lookup(cfg:GetCivilizationShortDescription()), Locale.Lookup(cfg:GetLeaderName()), tr:GetGoldBalance(), tr:GetGoldYield() - tr:GetTotalMaintenance(), tonumber(string.format("%.1f", te:GetScienceYield())), tonumber(string.format("%.1f", cu:GetCultureYield())), re:GetFaithBalance(), techName, civicName, nCities, nUnits, myScore, favor, favorPerTurn, totalPop, tr:GetGoldYield(), tr:GetTotalMaintenance())
 emit("IDENTITY", id, civilizationType, leaderType)
 local categoryCount = 0
 local categoriesOK = pcall(function()
