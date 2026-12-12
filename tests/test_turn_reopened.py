@@ -257,3 +257,40 @@ Events.GameCoreEventPlaybackComplete.Fire()
     assert ("REOPENED_LOCAL" in asyncio.run(state.end_turn())) is expected
     assert state.turn_pending is not expected
     assert conn.native.lua.eval("requests") == 1
+
+
+@pytest.mark.parametrize("opname,current,hash_value,expected", [
+    ("SPY_STEAL_TECH_BOOST", -1, 1123456, True),
+    ("SPY_SIPHON_FUNDS", -1, 1123456, True),
+    ("SPY_LISTENING_POST", -1, 1123456, True),
+    ("SPY_STEAL_TECH_BOOST", 47, 1123456, False),
+    ("SPY_STEAL_TECH_BOOST", -1, 1123457, False),
+    ("SPY_TRAVEL_NEW_CITY", -1, 1123456, False),
+    ("SPY_UNKNOWN", -1, 1123456, False),
+])
+def test_interrupted_spy_requires_bound_operation_and_cleared_mission(clock, opname, current, hash_value, expected):
+    conn = ReopenedConn()
+    conn.delay_events = True
+    conn.native.lua.execute("""
+local op={Index=47,Hash=1123456,OperationType='UNITOPERATION_%s'}
+GameInfo.UnitOperations[op.OperationType]=op
+GameInfo.UnitOperations[47]=op
+GameInfo.Units={[1]={UnitType='UNIT_SPY'}}
+unit.GetType=function()return 1 end
+unit.GetSpyOperation=function()return 47 end
+""" % opname)
+    state = GameState(conn)
+    asyncio.run(state.end_turn())
+    conn.native.lua.execute("""
+Events.LocalPlayerTurnEnd.Fire()
+unit.GetSpyOperation=function()return %d end
+Events.UnitOperationDeactivated.Fire(0,262146,%d,1)
+Events.UnitOperationsCleared.Fire(0,262146,0,0)
+Events.LocalPlayerTurnBegin.Fire()
+unit.ready=true;first_ready=unit;blocker=23669119
+Events.EndTurnBlockingChanged.Fire(0,23669119)
+Events.GameCoreEventPlaybackComplete.Fire()
+""" % (current, hash_value))
+    assert ("REOPENED_LOCAL" in asyncio.run(state.end_turn())) is expected
+    assert state.turn_pending is not expected
+    assert conn.native.lua.eval("requests") == 1

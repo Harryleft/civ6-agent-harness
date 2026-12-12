@@ -7,6 +7,7 @@ from civ_mcp.observation import Observation
 from civ_mcp.lua._helpers import SENTINEL
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua.models import GameNotification
+from civ_mcp.lua.espionage import SPY_OPERATIONS
 from civ_mcp.lua._query_lib import LUA_NOTIFICATION_IDS
 from civ_mcp.lua.turn_readiness import LUA_TURN_READINESS
 
@@ -83,6 +84,7 @@ print("{SENTINEL}")
 def build_end_turn(expected_turn: int | None = None, expected_world: tuple[str, int, int] | None = None,
                    *, request_token: str | None = None) -> str:
     token = json.dumps(request_token or uuid.uuid4().hex)
+    missions = ",".join(f"{op}=true" for action, op in SPY_OPERATIONS.items() if action != "TRAVEL")
     expected = "Game.GetCurrentGameTurn()" if expected_turn is None else str(int(expected_turn))
     world = "nil" if expected_world is None else repr("|".join(map(str, expected_world)))
     return LUA_TURN_WORLD + LUA_TURN_READINESS + """
@@ -183,16 +185,18 @@ local readable=pcall(function()
     assert(integer(attempt.op) and integer(attempt.none) and integer(attempt.blocker) and attempt.none~=attempt.blocker)
 end)
 attempt.capable=readable
--- A counterspy mission can also be interrupted when the local turn ends.
--- Bind this exception to a known mission and full ID before submission.
-local counterspies={}
+-- A mission can be cancelled by the engine during activation. Travel uses
+-- an off-map roster and is not evidence that the original unit has returned.
+local missions,spyOps={KNOWN_SPY_MISSIONS},{}
 pcall(function()
-    local op=GameInfo.UnitOperations.UNITOPERATION_SPY_COUNTERSPY
-    if not op or not integer(op.Hash) or not integer(op.Index) then return end
     for _,u in Players[me]:GetUnits():Members() do
         local info=GameInfo.Units[u:GetType()]
-        if info and info.UnitType=="UNIT_SPY" and u:GetOwner()==me and u:GetSpyOperation()==op.Index then
-            counterspies[u:GetID()]=op.Hash
+        if info and info.UnitType=="UNIT_SPY" and u:GetOwner()==me then
+            local index=u:GetSpyOperation()
+            local op=integer(index) and index>=0 and GameInfo.UnitOperations[index]
+            if op and op.Index==index and missions[op.OperationType] and integer(op.Hash) then
+                spyOps[u:GetID()]=op.Hash
+            end
         end
     end
 end)
@@ -217,7 +221,9 @@ for _,name in ipairs({"LocalPlayerTurnEnd","UnitOperationDeactivated","UnitOpera
         elseif name=="LocalPlayerTurnEnd" then
             if stage=="ENTERED" then attempt.stage="ENDED" else attempt.invalid=true end
         elseif name=="UnitOperationDeactivated" and stage=="ENDED" then
-            if a==attempt.owner and integer(b) and b>=0 and (c==attempt.op or (integer(c) and counterspies[b]==c)) then
+            if a==attempt.owner and integer(b) and b>=0 and (c==attempt.op or (integer(c) and spyOps[b]==c)) then
+                attempt.spyHash=spyOps[b]
+                if attempt.spyHash and attempt.spyHash~=c then attempt.invalid=true end
                 attempt.unit=b;attempt.stage="DEACTIVATED"
             end
         elseif name=="UnitOperationsCleared" and stage=="DEACTIVATED" then
@@ -293,7 +299,7 @@ attempt.returned=advance.returned
 if not advance.returned then print("END_TURN|UNKNOWN");return end
 print("END_TURN|SUBMITTED")
 print("{SENTINEL}")
-""".replace("EXPECTED_TURN", expected).replace("EXPECTED_WORLD", world).replace("REQUEST_TOKEN", token).replace("{SENTINEL}", SENTINEL)
+""".replace("KNOWN_SPY_MISSIONS", missions).replace("EXPECTED_TURN", expected).replace("EXPECTED_WORLD", world).replace("REQUEST_TOKEN", token).replace("{SENTINEL}", SENTINEL)
 
 
 def build_interturn_receipts_query(token: str, world: tuple[str, int, int], turn: int) -> str:
@@ -361,6 +367,10 @@ local ok,id=pcall(function()
     local first=p:GetUnits():GetFirstReadyUnit()
     assert(unit and first and unit:GetOwner()==r.owner and unit:GetID()==r.unit and unit:GetX()~=-9999
         and first:GetOwner()==r.owner and first:GetID()==r.unit and unit:IsReadyToMove()==true)
+    if r.spyHash then
+        local info=GameInfo.Units[unit:GetType()]
+        assert(info and info.UnitType=="UNIT_SPY" and unit:GetSpyOperation()==-1)
+    end
     assert(sameAttemptScope() and not r.uncertain)
     return r.unit
 end)
