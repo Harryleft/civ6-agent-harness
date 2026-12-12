@@ -242,3 +242,12 @@ def test_unchanged_legacy_empty_slot_is_a_zero_mutation_noop():
     conn.lua.execute("slots[3]=-1;unlockCost=nil;policyMade=true")
     assert asyncio.run(state.set_policies({3: "NONE"})).startswith("POLICIES_UNCHANGED|")
     assert conn.unlocks == conn.submissions == []
+
+
+def test_zero_slots_cannot_accept_changed_policy_plan():
+    conn = PolicyConn()
+    conn.lua.execute("numSlots=0; unlockCost=0; policyMade=false")
+    status = asyncio.run(GameState(conn).get_policies())
+    assert not status.slots
+    assert status.can_change_now is False
+    assert status.change_reason == "NO_POLICY_SLOTS"

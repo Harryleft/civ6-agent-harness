@@ -43,7 +43,8 @@ for s=0,numSlots-1 do
     emit("SLOT",s,slotType,pType,pName)
 end
 local changed=bool(function() return pCulture:PolicyChangeMade() end); local plan,reason=nil,"OBSERVATION_UNAVAILABLE"
-if policyCost==0 and changed==true then plan,reason=false,"POLICIES_ALREADY_CHANGED"
+if numSlots==0 then plan,reason=false,"NO_POLICY_SLOTS"
+elseif policyCost==0 and changed==true then plan,reason=false,"POLICIES_ALREADY_CHANGED"
 elseif policyCost and policyCost>0 and policyBalance and policyBalance<policyCost then plan,reason=false,"POLICY_UNLOCK_UNAFFORDABLE"
 elseif type(pCulture.RequestPolicyChanges)~="function" then plan,reason=false,"POLICY_OPERATION_UNAVAILABLE"
 elseif policyCost==0 and changed==false then plan,reason=true,"GENERAL_CHECKS_PASSED"

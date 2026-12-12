@@ -625,7 +625,7 @@ def narrate_policies(gov: lq.GovernmentStatus) -> str:
             lambda p: f"    {p.name} ({p.policy_type}): {p.description} [can add now {yes_no_unknown(p.can_use_now)}; {p.reason}]",
             when=any(p.slot_type == st for p in (gov.available_policies or [])),
         )),
-        "\nUse set_policies with slot assignments, e.g. '0=POLICY_AGOGE,1=POLICY_URBAN_PLANNING'",
+        fragment("\nUse set_policies with slot assignments, e.g. '0=POLICY_AGOGE,1=POLICY_URBAN_PLANNING'", bool(gov.slots)),
         "Wildcard slots can accept any policy type.",
     )
 
