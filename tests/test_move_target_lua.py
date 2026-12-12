@@ -147,13 +147,13 @@ def test_first_move_uses_its_own_visibility_baseline(baseline_available):
             return await super().execute_write(code)
 
         async def execute_read(self, code):
-            assert 'print("TILE|' in code
+            assert 'MOVE_SIGHTINGS_JSON|' in code
             assert self.lua.globals().submissions == 1
-            return [
-                "TILE|19,17|TERRAIN_GRASS|none|none|0|0|none|none",
-                "TILE|20,17|TERRAIN_PLAINS|none|RESOURCE_HORSES:RESOURCECLASS_STRATEGIC|0|0|none|none",
-                "MAP_SCOPE_OK",
-            ]
+            from test_server import _json_frame
+            return _json_frame("MOVE_SIGHTINGS_JSON", [
+                ["TILE", 19, 17, "TERRAIN_GRASS", None, None, None, False, False, None, None],
+                ["TILE", 20, 17, "TERRAIN_PLAINS", None, "RESOURCE_HORSES", "RESOURCECLASS_STRATEGIC", False, False, None, None],
+            ]) + ["MAP_SCOPE_OK"]
 
     conn = ExplorationConn()
     conn.lua.globals().baseline_available = baseline_available

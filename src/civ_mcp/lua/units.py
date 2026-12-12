@@ -791,7 +791,7 @@ def parse_pathing_estimate(lines: list[str]) -> PathingEstimate:
 
 
 def build_post_move_visibility_query(now_x: int, now_y: int, radius: int = 4, *, resource_lookup=_LUA_KNOWN_RESOURCE + _LUA_VISIBLE_UNIT) -> str:
-    return end_lua(f"""local cx,cy,r={now_x},{now_y},{radius}; local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]
+    return LUA_JSON + end_lua(f"""local rows,emit=rowSink(); local cx,cy,r={now_x},{now_y},{radius}; local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]
 {resource_lookup}
 for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
  if plot and vis:IsRevealed(plot:GetX(),plot:GetY()) then
@@ -800,10 +800,12 @@ for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
   local visible=vis:IsVisible(x,y)
   local fi,ri,ii=-1,nil,-1
   if visible then fi,ri,ii=plot:GetFeatureType(),knownResourceIndex(me,plot),plot:GetImprovementType() end
-  local feature=(fi>=0 and GameInfo.Features[fi].FeatureType or "none")
-  local resource="none"; if ri and ri>=0 then local re=GameInfo.Resources[ri]; if re then resource=re.ResourceType..":"..(re.ResourceClassType or "") end end
-  local hills,camp=(plot:IsHills() and "1" or "0"),((ii>=0 and GameInfo.Improvements[ii] and GameInfo.Improvements[ii].ImprovementType=="IMPROVEMENT_BARBARIAN_CAMP") and "1" or "0")
-  local units="none"
+  local feature=fi>=0 and GameInfo.Features[fi].FeatureType or nil
+  local resource,resourceClass
+  if ri and ri>=0 then local re=GameInfo.Resources[ri]; if re then resource,resourceClass=re.ResourceType,re.ResourceClassType end end
+  local hills,camp=plot:IsHills(),nil
+  if visible then camp=ii>=0 and GameInfo.Improvements[ii]~=nil and GameInfo.Improvements[ii].ImprovementType=="IMPROVEMENT_BARBARIAN_CAMP" end
+  local units=nil
   if visible then local uP={{}}
    for pid=0,63 do if pid~=me and Players[pid] and Players[pid]:IsAlive() then for _,u in Players[pid]:GetUnits():Members() do
     if u:GetX()==x and u:GetY()==y and visibleMapUnit(pid,u,x,y) then
@@ -811,29 +813,27 @@ for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
      if pid~=63 then local cfg=PlayerConfigurations[pid]; if cfg then ol=Locale.Lookup(cfg:GetCivilizationShortDescription()) end end
      uP[#uP+1]=ol.." "..nm:gsub("UNIT_","")
     end
-   end end end; if #uP>0 then units=table.concat(uP,";") end
+   end end end; if #uP>0 then units=A(uP) end
   end
-  local cityName="none"
+  local cityName=nil
   if visible and plot:IsCity() then local co=plot:GetOwner(); if co>=0 and co~=me then pcall(function()
    for _,c in Players[co]:GetCities():Members() do if c:GetX()==x and c:GetY()==y then cityName=Locale.Lookup(c:GetName()); break end end
   end) end end
-  print("TILE|"..x..","..y.."|"..terrain.."|"..feature.."|"..resource.."|"..hills.."|"..camp.."|"..units.."|"..cityName)
+  emit("TILE",x,y,terrain,feature,resource,resourceClass,hills,camp,units,cityName)
  end
-end end""")
+end end
+print("MOVE_SIGHTINGS_JSON|"..encode({{schema_version=1,rows=rows}}))""")
 
 
 def parse_post_move_visibility(lines: list[str]) -> list[tuple[int, int, dict]]:
     results = []
-    for line in lines:
-        if not line.startswith("TILE|") or len(p := line.split("|")) < 9: continue
-        xy = p[1].split(","); res = rc = None
-        if p[4] != "none":
-            rp = p[4].split(":", 1); res = rp[0]
-            if len(rp) > 1 and rp[1]: rc = rp[1].replace("RESOURCECLASS_", "").lower()
-        results.append((int(xy[0]), int(xy[1]), {
-            "terrain": p[2], "feature": None if p[3] == "none" else p[3], "resource": res, "resource_class": rc,
-            "hills": p[5] == "1", "camp": p[6] == "1", "units": None if p[7] == "none" else p[7].split(";"),
-            "city": None if p[8] == "none" else p[8]}))
+    for row in decode_rows(lines, "MOVE_SIGHTINGS_JSON"):
+        if row[0] != "TILE" or len(row) != 11:
+            raise ValueError("Malformed post-move tile")
+        _, x, y, terrain, feature, resource, resource_class, hills, camp, units, city = row
+        results.append((x, y, dict(terrain=terrain, feature=feature, resource=resource,
+                                   resource_class=resource_class.removeprefix("RESOURCECLASS_").lower() if resource_class else None,
+                                   hills=hills, camp=camp, units=units, city=city)))
     return results
 
 

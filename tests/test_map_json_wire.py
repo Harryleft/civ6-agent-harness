@@ -210,3 +210,22 @@ end
     fog = next(t for t in tiles if t.y == 4)
     assert fog.owner_id is None and fog.route_type is None and fog.movement_cost is None
     assert fog.yields is None and fog.resource is None and fog.terrain == 'TERRAIN_GRASSLAND'
+
+
+def test_post_move_sightings_preserve_delimiters_in_player_and_city_names():
+    conn = MapAreaConn()
+    conn.lua.execute("""
+function visiblePlot:IsCity()return true end
+function fogPlot:IsCity()return false end
+PlayersVisibility[0].IsRevealed=function()return true end
+Players[1].GetCities=function()
+ return {Members=function()return ipairs({{GetX=function()return 4 end,GetY=function()return 5 end,
+ GetName=function()return cityName end}})end}
+end
+""")
+    conn.lua.globals().ownerName = 'North;Flag|A\nB'
+    conn.lua.globals().cityName = 'Outpost|Snow;field\n1'
+    rows = asyncio.run(conn.execute_read(lq.build_post_move_visibility_query(4, 5, radius=1)))
+    tile = next(t for _, y, t in lq.parse_post_move_visibility(rows) if y == 5)
+    assert tile['units'] == ['North;Flag|A\nB SCOUT']
+    assert tile['city'] == 'Outpost|Snow;field\n1'
