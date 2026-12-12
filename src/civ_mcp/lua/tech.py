@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from civ_mcp.lua._helpers import SENTINEL
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
+from civ_mcp.lua._query_lib import LUA_CURRENT_RESEARCH
 from civ_mcp.lua.models import (
     CivicOption,
     LockedCivic,
@@ -12,7 +13,7 @@ from civ_mcp.lua.models import (
 
 
 def build_tech_civics_query() -> str:
-    return (LUA_JSON + r"""
+    return (LUA_JSON + LUA_CURRENT_RESEARCH + r"""
 local rows,emit=rowSink()
 local function finish()
     print("TECH_JSON|"..encode({schema_version=1,rows=rows}))
@@ -21,8 +22,7 @@ end
 local id = Game.GetLocalPlayer()
 local te = Players[id]:GetTechs()
 local cu = Players[id]:GetCulture()
-local techIdx = te:GetResearchingTech()
-local civicIdx = cu:GetProgressingCivic()
+local techIdx,civicIdx = currentResearch(te,cu)
 local techName = "None"
 local techTurns = -1
 if techIdx >= 0 then

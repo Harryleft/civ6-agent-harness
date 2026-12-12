@@ -212,3 +212,21 @@ Players[0].GetCategoryScore=function()return 3 end
     overview = asyncio.run(GameState(conn).get_game_overview())
     assert overview.unit_maintenance == 2
     assert overview.score_categories[0].name == 'International|Ranking'
+
+
+def test_overview_excludes_already_completed_nonrepeatable_research():
+    conn = IdentityConn()
+    conn.lua.execute("""
+GameInfo.Civics={[48]={Name="Globalization",Repeatable=false}}
+GameInfo.Technologies={[12]={Name="Future Tech",Repeatable=true}}
+local culture,techs=Players[0]:GetCulture(),Players[0]:GetTechs()
+culture.GetProgressingCivic=function() return 48 end
+culture.HasCivic=function(_,idx) return idx==48 end
+techs.GetResearchingTech=function() return 12 end
+techs.HasTech=function() return true end
+Players[0].GetCulture=function()return culture end
+Players[0].GetTechs=function()return techs end
+""")
+    overview = asyncio.run(GameState(conn).get_game_overview())
+    assert overview.current_civic == "None"
+    assert overview.current_research == "Future Tech"

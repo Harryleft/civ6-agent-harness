@@ -4,7 +4,7 @@ import re
 
 from civ_mcp.observation import Observation
 from civ_mcp.lua._helpers import SENTINEL, _int
-from civ_mcp.lua._query_lib import LUA_RELIGION_NAME, LUA_RELIGION_SLOTS
+from civ_mcp.lua._query_lib import LUA_CURRENT_RESEARCH, LUA_RELIGION_NAME, LUA_RELIGION_SLOTS
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
 from civ_mcp.lua.models import (
     GameOverStatus,
@@ -16,7 +16,7 @@ from civ_mcp.lua.models import (
 
 
 def build_overview_query() -> str:
-    return LUA_JSON + LUA_RELIGION_NAME + LUA_RELIGION_SLOTS + r"""
+    return LUA_JSON + LUA_CURRENT_RESEARCH + LUA_RELIGION_NAME + LUA_RELIGION_SLOTS + r"""
 local rows,emit=rowSink()
 local id = Game.GetLocalPlayer()
 local p = Players[id]
@@ -34,8 +34,7 @@ local tr = p:GetTreasury()
 local te = p:GetTechs()
 local cu = p:GetCulture()
 local re = p:GetReligion()
-local techIdx = te:GetResearchingTech()
-local civicIdx = cu:GetProgressingCivic()
+local techIdx,civicIdx = currentResearch(te,cu)
 local techName = "None"
 if techIdx >= 0 then techName = Locale.Lookup(GameInfo.Technologies[techIdx].Name) end
 local civicName = "None"

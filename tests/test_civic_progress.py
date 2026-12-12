@@ -194,3 +194,18 @@ Players[0].GetTechs=function() return {
     assert tech.progress_pct == 60
     assert status.current_civic_progress_pct == 86
     assert conn.native_requests == 0
+
+
+@pytest.mark.parametrize("repeatable", [False, True])
+def test_instant_completion_clears_stale_selection_except_repeatable_civics(repeatable):
+    conn = CivicConn()
+    conn.lua.globals().repeatable = repeatable
+    conn.lua.execute("""
+GameInfo.Civics[0].Repeatable=repeatable
+culture.HasCivic=function(_,index) return index==0 end
+culture.CanProgress=function(_,index) return repeatable or index~=0 end
+culture.GetCulturalProgress=function()return 0 end
+""")
+    status = conn.query()
+    assert status.current_civic == ("Current civic" if repeatable else "None")
+    assert status.current_civic_turns == (3 if repeatable else None)

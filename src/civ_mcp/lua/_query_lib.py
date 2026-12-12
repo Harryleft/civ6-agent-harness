@@ -17,6 +17,15 @@ def end_lua(code: str) -> str:
 LUA_INT = 'local function integer(v) return type(v)=="number" and v==v and math.abs(v)<math.huge and v==math.floor(v) end\n'
 LUA_FINITE_NN = 'local function finiteNonnegative(v) return type(v)=="number" and v==v and v>=0 and v<math.huge end\n'
 LUA_READ_SAFE = 'local function observed(fn) local ok,v=pcall(fn); if ok then return v end end\n'
+LUA_CURRENT_RESEARCH = """
+-- Instant completion (e.g. Moon Landing culture) can leave the old index selected.
+local function currentResearch(te,cu)
+    local tech,civic=te:GetResearchingTech(),cu:GetProgressingCivic()
+    if tech>=0 and GameInfo.Technologies[tech].Repeatable==false and te:HasTech(tech)==true then tech=-1 end
+    if civic>=0 and GameInfo.Civics[civic].Repeatable==false and cu:HasCivic(civic)==true then civic=-1 end
+    return tech,civic
+end
+"""
 LUA_TRADER_ROUTES = """
 local function routesFor(owner)
  local result={}
