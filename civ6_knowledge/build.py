@@ -412,6 +412,10 @@ def installed_civilizations(topics, cards, snapshot):
                             'name_fallbacks': name_fallbacks(snapshot, tag), **boundary},
                 'rule': rule, 'source_refs': [], 'relations': []}
 
+        def relation(kind, target, ref):
+            coverage = 'internal' if target in cards or target in candidates else 'external'
+            card['relations'].append({'type': kind, 'target': target, 'coverage': coverage, 'source_ref': ref})
+
         def unknown(field, value, status='unknown_missing_definition'):
             entry = {'field': field, 'id': value, 'status': status}
             if entry not in rule['unresolved_references']:
@@ -465,6 +469,8 @@ def installed_civilizations(topics, cards, snapshot):
                         break
                     if current != ident:
                         owners.append((current, list(chain)))
+                        for table, index, _ in definitions:
+                            relation('inherits_leader', current, source_ref(table, index))
                     chain.append(current)
                     parents = {row.get('InheritFrom') for _, _, row in definitions}
                     if len(parents) != 1:
@@ -550,6 +556,13 @@ def installed_civilizations(topics, cards, snapshot):
                         if position == 0 and not matches:
                             unknown(key, value)
                         pending.extend(source_ref(t, i) for t, i, _ in matches)
+        for field, kind in [('civilizations', 'civilization'), ('leaders', 'leader'),
+                            ('owners', 'owned_by'), ('unique_content', 'unique_content')]:
+            for item in rule[field]:
+                relation(kind, item['id'], item['source_ref'])
+        for item in rule['traits']:
+            kind = 'inherited_trait' if item['ownership'] == 'inherited' else 'trait'
+            relation(kind, item['id'], item['source_ref'])
         # Rule depth keeps fields/operations; repeated XML, package paths and
         # full source context are available through the evidence references.
         rule['related_records'] = []

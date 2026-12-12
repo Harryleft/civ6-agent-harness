@@ -192,3 +192,15 @@ def test_unique_unit_follows_native_upgrade_and_training_owner_columns(tmp_path)
     assert [r['facts']['Unit'] for r in cached['evidence'] if r['source_ref']['table'] == 'UnitUpgrades'] == ['UNIT_UNIQUE']
     installed = query(root, 'show', 'CIVILIZATION_INSTALLED', '--level', 'rule')
     assert any(r.get('table') == 'Unit_BuildingPrereqs' for r in installed['rule']['related_records'])
+
+
+def test_installed_card_relations_link_to_their_catalog_sources(tmp_path):
+    root = build(tmp_path, installed_fixture())
+    leader = query(root, 'show', 'LEADER_INSTALLED', '--level', 'rule')
+    edges = {(r['type'], r['target']): r for r in leader['relations']}
+    for edge in [('civilization', 'CIVILIZATION_INSTALLED'), ('trait', 'TRAIT_INSTALLED'),
+                 ('inherited_trait', 'TRAIT_BASE'), ('inherits_leader', 'LEADER_BASE')]:
+        assert edges[edge]['coverage'] == 'internal'
+        assert edges[edge]['source_ref'] in leader['source_refs']
+    assert edges['civilization', 'CIVILIZATION_INSTALLED']['source_ref']['table'] == 'InstalledRuleRows'
+    assert leader['rule']['applied'] is False
