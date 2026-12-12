@@ -6,7 +6,7 @@ from civ_mcp.lua._helpers import SENTINEL, _int
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import LUA_NOTIFICATION_IDS
 from civ_mcp.lua.models import CapturedSpy, SpyInfo
-from civ_mcp.lua.spy_roster import SPY_ROSTER
+from civ_mcp.lua.spy_roster import SPY_ROSTER, SPY_TARGETS
 from civ_mcp.operations import SPY_ESCAPE_DISTRICTS
 
 SPY_OPERATIONS = {
@@ -115,29 +115,28 @@ def build_get_spies_query() -> str:
         f"{name}={json.dumps(key)}" for name, key in SPY_OPERATIONS.items()
     )
     sentinel = SENTINEL
-    return LUA_JSON + _spy_escape_context() + SPY_ROSTER + f"""
+    return LUA_JSON + _spy_escape_context() + SPY_ROSTER + SPY_TARGETS + f"""
 local rows,emit=rowSink()
 emit("SPY_OWNER",me)
 if escapeGate.status=="UNKNOWN" then print("SPY_ESCAPE_QUERY_UNKNOWN") end
 local escapeMatched=false
 local SPY_OPS = {{{op_entries}}}
 -- A targetless travel probe can be false even when the city-specific request is legal.
-local function canTravel(spy, hash, station)
-    local diplo = Players[me]:GetDiplomacy()
+local function canTravel(spy, hash, station, targets)
+    local points,unknown=A(),false
     for id=0,62 do
-        local p = Players[id]
-        if id==me or (p and p:IsAlive() and diplo:HasMet(id)==true) then
-            for _, city in p:GetCities():Members() do
-                local x,y = city:GetX(), city:GetY()
-                local here = station and station:GetOwner()==id and station:GetID()==city:GetID()
-                if not here and (id==me or PlayersVisibility[me]:IsRevealed(x,y)==true) then
-                    local params = {{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y}}
-                    if UnitManager.CanStartOperation(spy,hash,Map.GetPlot(x,y),params)==true then return true end
-                end
+        local ok,contact=pcall(travelContact,me,id)
+        if not ok or type(contact)~="boolean" then unknown=true
+        elseif contact then
+            for _,city in Players[id]:GetCities():Members() do
+                local checked,allowed=pcall(travelAllowed,me,spy,hash,city,station)
+                if not checked or type(allowed)~="boolean" or city:GetOwner()~=id then unknown=true
+                elseif allowed then points[#points+1]=A({{city:GetX(),city:GetY()}}) end
             end
         end
     end
-    return false
+    if #points>0 then targets.TRAVEL=points;return true end
+    if not unknown then return false end
 end
 for i, u in Players[me]:GetUnits():Members() do
     local entry = GameInfo.Units[u:GetType()]
@@ -184,26 +183,12 @@ for i, u in Players[me]:GetUnits():Members() do
                             local ok,can=pcall(function()
                                 local op=GameInfo.UnitOperations[key]
                                 if not op then return false end
-                                if opName=="TRAVEL" then return canTravel(u,op.Hash,pCity) end
+                                if opName=="TRAVEL" then return canTravel(u,op.Hash,pCity,targets) end
                                 if not pCity or (opName=="COUNTERSPY")~=(cityOwner==me) then return false end
-                                local allowed,result=UnitManager.CanStartOperation(u,op.Hash,Map.GetPlot(pCity:GetX(),pCity:GetY()),false,true)
+                                local allowed,plots=missionPlots(u,op.Hash,pCity,opName=="COUNTERSPY")
                                 if allowed~=true then return allowed end
-                                local indices=result and result[UnitOperationResults.PLOTS]
-                                local count=0
-                                if indices~=nil then count=_denseLen(indices) end
-                                if count==nil then return nil end
-                                if opName=="COUNTERSPY" and count==0 then return false end
-                                -- Only targetless missions use the station center. The spy may stand on another plot.
-                                local points,seen=A(),{{}}
-                                if count==0 then points[1]=A({{pCity:GetX(),pCity:GetY()}}) end
-                                for _,idx in ipairs(indices or {{}}) do
-                                    if type(idx)~="number" or idx<0 or idx%1~=0 or seen[idx] then return nil end
-                                    seen[idx]=true
-                                    local plot=Map.GetPlotByIndex(idx)
-                                    local station=plot and Cities.GetPlotPurchaseCity(plot)
-                                    if not station or station:GetOwner()~=cityOwner or station:GetID()~=pCity:GetID() then return nil end
-                                    points[#points+1]=A({{plot:GetX(),plot:GetY()}})
-                                end
+                                local points=A()
+                                for i,plot in ipairs(plots) do points[i]=A({{plot:GetX(),plot:GetY()}}) end
                                 targets[opName]=points
                                 return true
                             end)
@@ -294,13 +279,13 @@ def _validate_spies(records, owner):
         if (row[12] not in ("idle", "escaping", "in_transit", "on_mission", "unknown")
                 or (row[12] != "idle" and (ops or unknown)) or (routes and row[12] != "escaping")
                 or len(set(routes)) != len(routes) or not set(routes).issubset(SPY_ESCAPE_DISTRICTS)
+                or not set(ops + unknown) <= SPY_OPERATIONS.keys()
                 or len(set(ops + unknown)) != len(ops) + len(unknown)):
             raise ValueError("Conflicting spy operations")
         if len(row) == 16:
             targets = row[15]
-            if (not isinstance(targets, dict) or targets.keys() != set(ops) - {"TRAVEL"}
-                    or not targets.keys() <= SPY_OPERATIONS.keys()
-                    or any(row[9] < 0 or (op == "COUNTERSPY") != (row[9] == owner) for op in targets)):
+            if (not isinstance(targets, dict) or not set(ops) - {"TRAVEL"} <= targets.keys() <= set(ops)
+                    or any(row[9] < 0 or (op == "COUNTERSPY") != (row[9] == owner) for op in targets if op != "TRAVEL")):
                 raise ValueError("Unbound spy mission targets")
             for points in targets.values():
                 if (not isinstance(points, list) or not points

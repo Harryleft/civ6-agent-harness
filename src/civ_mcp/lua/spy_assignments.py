@@ -2,10 +2,10 @@ from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, on
 from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 from civ_mcp.lua._helpers import native_integer
 from civ_mcp.lua.espionage import SPY_OPERATIONS as OPERATIONS
-from civ_mcp.lua.spy_roster import SPY_ROSTER
+from civ_mcp.lua.spy_roster import SPY_ROSTER, SPY_TARGETS
 
 
-_CONTEXT = W_CORE + SPY_ROSTER + LUA_DENSE_LEN + '''
+_CONTEXT = W_CORE + SPY_ROSTER + LUA_DENSE_LEN + SPY_TARGETS + '''
 local function integer(v) return wInt(v,0) end
 local function spyFor(owner,id)
  local spy=wUnit(owner,id,"SPY_ID_CHANGED")
@@ -16,6 +16,35 @@ local function spyFor(owner,id)
  return spy
 end
 local assignmentValue=wField
+'''
+
+
+_CHECK_TARGET = '''
+local function checkTarget(spy,owner,mission,hash,plot,city)
+ local cityOwner=spyInteger(city:GetOwner(),0)
+ assert(cityOwner<=62,"TARGET_CITY_UNAVAILABLE")
+ local currentPlot=Map.GetPlot(spy:GetX(),spy:GetY())
+ local station=currentPlot and Cities.GetPlotPurchaseCity(currentPlot)
+ if mission=="TRAVEL" then
+  assert(city:GetX()==plot:GetX() and city:GetY()==plot:GetY(),"TRAVEL_REQUIRES_CITY_CENTER")
+  assert(travelContact(owner,cityOwner)==true,"TRAVEL_CONTACT_UNKNOWN")
+  if spy:GetX()==city:GetX() and spy:GetY()==city:GetY() then return true end
+  assert(travelAllowed(owner,spy,hash,city,station)==true,"CANNOT_ASSIGN_TRAVEL")
+ else
+  local counter=mission=="COUNTERSPY"
+  assert(counter==(cityOwner==owner),"MISSION_CITY_OWNER_MISMATCH")
+  assert(sameStation(station,city),"SPY_NOT_IN_TARGET_CITY")
+  local allowed,plots,reason=missionPlots(spy,hash,city,counter)
+  assert(allowed==true,reason or "CANNOT_ASSIGN_"..mission)
+  local choices={}
+  for i,p in ipairs(plots) do
+   if p:GetIndex()==plot:GetIndex() and p:GetX()==plot:GetX() and p:GetY()==plot:GetY() then return false end
+   choices[i]=p:GetX()..","..p:GetY()
+  end
+  error(reason or "MISSION_REQUIRES_NATIVE_TARGET_PLOT|"..table.concat(choices,";"))
+ end
+ return false
+end
 '''
 
 
@@ -39,36 +68,7 @@ local ok,r=pcall(function()
  local cityId,cityOwner=integer(city:GetID()),integer(city:GetOwner())
  local cityX,cityY=integer(city:GetX()),integer(city:GetY())
  local params={{[UnitOperationTypes.PARAM_X]={x},[UnitOperationTypes.PARAM_Y]={y}}}
- local allowed,noop=false,false
- if "{mission}"=="TRAVEL" then
-  assert(cityX=={x} and cityY=={y},"TRAVEL_REQUIRES_CITY_CENTER")
-  noop=spy:GetX()==cityX and spy:GetY()==cityY
-  if noop then allowed=true else allowed=UnitManager.CanStartOperation(spy,op.Hash,plot,params) end
- else
-  local counterspy="{mission}"=="COUNTERSPY"
-  assert(counterspy==(cityOwner==owner),"MISSION_CITY_OWNER_MISMATCH")
-  local currentPlot=Map.GetPlot(spy:GetX(),spy:GetY())
-  local currentCity=currentPlot and Cities.GetPlotPurchaseCity(currentPlot)
-  assert(currentCity and currentCity:GetID()==cityId and currentCity:GetOwner()==cityOwner,"SPY_NOT_IN_TARGET_CITY")
-  local result
-  allowed,result=UnitManager.CanStartOperation(spy,op.Hash,Map.GetPlot(cityX,cityY),false,true)
-  if allowed==true then
-   local candidates=result and result[UnitOperationResults.PLOTS]
-   local count=0
-   if candidates~=nil then count=assert(_denseLen(candidates),"TARGETS_UNKNOWN") end
-   assert(not counterspy or count>0,"COUNTERSPY_TARGET_UNAVAILABLE")
-   if count>0 then
-    local found,choices=false,{{}}
-    for _,index in ipairs(candidates) do
-     if index==plot:GetIndex() then found=true end
-     local candidate=Map.GetPlotByIndex(index)
-     if candidate then table.insert(choices,candidate:GetX()..","..candidate:GetY()) end
-    end
-    assert(found,"MISSION_REQUIRES_NATIVE_TARGET_PLOT|"..table.concat(choices,";"))
-   else assert({x}==cityX and {y}==cityY,"MISSION_REQUIRES_CITY_CENTER") end
-  end
- end
- assert(allowed==true,"CANNOT_ASSIGN_{mission}")
+ local noop=checkTarget(spy,owner,"{mission}",op.Hash,plot,city)
  assert(type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
  wCheckEv({{"UnitOperationStarted"}},"OPERATION_OBSERVER_UNAVAILABLE")
  local identity,mapRoster,offRoster,offCount
@@ -117,6 +117,7 @@ local ready,current=pcall(function()
  local target=plot and Cities.GetPlotPurchaseCity(plot)
  assert(plot and plot:GetIndex()==r.plot and target and target:GetID()==r.city
   and target:GetOwner()==r.cityOwner and target:GetX()==r.cityX and target:GetY()==r.cityY,"TARGET_CITY_CHANGED")
+ assert(plot:GetX()==r.x and plot:GetY()==r.y and not checkTarget(current,r.owner,r.mission,r.operation,plot,target),"TARGET_CHANGED")
  assert(sameScope(r),"SCOPE_CHANGED_BEFORE_ENTRY")
  return current
 end)
@@ -124,7 +125,7 @@ if not ready then wRetire(r);print("ERR:SPY_ASSIGNMENT_REFUSED|IDENTITY_CHANGED_
 r.entered=true
 r.returned=UnitManager.RequestOperation(current,r.operation,r.params)~=false
 print("OK:SPY_ASSIGNMENT_REQUESTED|"..r.id)
-''', _CONTEXT)
+''', _CONTEXT + _CHECK_TARGET)
 
 
 def build_spy_assignment_query(unit_id: int, mission: str, x: int, y: int, token: str) -> str:

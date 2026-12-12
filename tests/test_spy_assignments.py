@@ -78,7 +78,11 @@ unsafeReads=0
 offmap={}
 Players[0].GetUnits=function() return {Members=function() return pairs(units) end,
  FindID=function(_,id) return units[id] end} end
+Players[1]={IsAlive=function()return true end,GetCities=function() return {Members=function()return ipairs(city.owner==1 and {city} or {})end}end}
+PlayersVisibility={[0]={IsRevealed=function()return true end}}
+Players[0].GetCities=function()return {Members=function()return ipairs({})end}end
 Players[0].GetDiplomacy=function() return {
+ HasMet=function()return true end,
  GetNumSpiesOffMap=function() return #offmap end,
  GetNthOffMapSpy=function(_,owner,index) assert(owner==0);return offmap[index+1] end,
  GetNextEscapingSpyID=function() unsafeReads=unsafeReads+1;error('unsafe getter') end} end
@@ -385,6 +389,7 @@ end
 """ % (str(met).lower(), str(revealed).lower()))
     spy, = asyncio.run(GameState(conn).get_spies())
     assert ('TRAVEL' in spy.available_ops) is eligible
+    assert spy.mission_targets.get("TRAVEL", []) == ([[10, 10]] if eligible else [])
     assert conn.lua.eval('travelChecks') == int(eligible)
     assert conn.lua.eval('#submissions') == 0
 
@@ -577,3 +582,55 @@ def test_missing_spy_progress_is_not_a_new_recruit(getters, rank, xp):
     assert ("[Recruit]" in text) == (rank == 1)
     assert ("xp:unknown" in text) == (xp is None)
     assert "None" not in text
+
+
+@pytest.mark.parametrize("change", [
+    "PlayersVisibility[0].IsRevealed=function()return false end",
+    "Players[1].IsAlive=function()return false end",
+    "local d=Players[0]:GetDiplomacy();d.HasMet=function()return false end;Players[0].GetDiplomacy=function()return d end",
+    "city.owner=63",
+    "u.x=11;u.y=10",  # Station district, destination is its own city center.
+])
+def test_travel_cannot_bypass_roster_restrictions(change):
+    conn = AssignmentConn()
+    conn.lua.execute(change)
+    state = GameState(conn)
+    assert "SPY_ASSIGNMENT_REFUSED" in asyncio.run(state.spy_travel(196608, 10, 10))
+    assert not state.pending_action_summary and conn.lua.eval("#submissions") == 0
+
+
+@pytest.mark.parametrize("answer", ["nil", "0", "error('unavailable')"])
+def test_indeterminate_travel_is_not_a_known_refusal(answer):
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute("u.x=19;u.y=17;UnitManager.CanStartOperation=function()return " + answer + " end")
+    spy, = asyncio.run(GameState(conn).get_spies())
+    assert "TRAVEL" in spy.unknown_ops and "TRAVEL" not in spy.available_ops
+
+
+@pytest.mark.parametrize("plots", ["{1110,1110}", "{1110,9999}", "{1110,1010}"])
+def test_assignment_checks_the_whole_native_target_set(plots):
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute("""
+UnitManager.CanStartOperation=function()return true,{plots=""" + plots + """} end
+if """ + str(plots == "{1110,1010}").lower() + """ then plot.index=1110 end
+""")
+    state = GameState(conn)
+    assert "SPY_ASSIGNMENT_REFUSED" in asyncio.run(state.spy_mission(196608, "SIPHON_FUNDS", 11, 10))
+    assert not state.pending_action_summary and conn.lua.eval("#submissions") == 0
+
+
+@pytest.mark.parametrize("travel", [False, True])
+def test_lost_eligibility_during_registration_is_not_submitted(travel):
+    conn = AssignmentConn()
+    if not travel:
+        _prepare_roster(conn)
+    conn.lua.execute("""
+local add=Events.UnitOperationStarted.Add
+Events.UnitOperationStarted.Add=function(f) add(f);u.allowed=false end
+""")
+    state = GameState(conn)
+    action = state.spy_travel(196608, 10, 10) if travel else state.spy_mission(196608, "SIPHON_FUNDS", 11, 10)
+    assert "SPY_ASSIGNMENT_REFUSED" in asyncio.run(action)
+    assert not state.pending_action_summary and conn.lua.eval("#submissions") == 0

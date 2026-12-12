@@ -36,3 +36,52 @@ end
 local function sameSpyIdentity(a,b) return a and b and a.name==b.name and a.level==b.level end
 local function sameOffMapSpy(a,b) return sameSpyIdentity(a,b) and a.x==b.x and a.y==b.y and a.finish==b.finish end
 '''
+
+
+# Use the same native chooser in discovery and immediately before submission.
+SPY_TARGETS = '''
+local function sameStation(a,b)
+ return a and b and a:GetID()==b:GetID() and a:GetOwner()==b:GetOwner()
+end
+local function travelContact(owner,id)
+ if id==owner then return true end
+ local p=Players[id]
+ if not p then return false end
+ local alive=p:IsAlive()
+ if alive~=true then return alive end
+ return Players[owner]:GetDiplomacy():HasMet(id)
+end
+local function travelAllowed(owner,spy,hash,city,station)
+ local id=city:GetOwner()
+ if sameStation(city,station) then return false end
+ local x,y=spyInteger(city:GetX(),0),spyInteger(city:GetY(),0)
+ if id~=owner then
+  local revealed=PlayersVisibility[owner]:IsRevealed(x,y)
+  if revealed~=true then return revealed end
+ end
+ local plot=Map.GetPlot(x,y)
+ if not plot or plot:GetX()~=x or plot:GetY()~=y or not sameStation(city,Cities.GetPlotPurchaseCity(plot)) then return nil end
+ return UnitManager.CanStartOperation(spy,hash,plot,{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y})
+end
+local function missionPlots(spy,hash,city,counter)
+ local center=Map.GetPlot(city:GetX(),city:GetY())
+ local allowed,result=UnitManager.CanStartOperation(spy,hash,center,false,true)
+ if allowed~=true then return allowed end
+ local indices=result and result[UnitOperationResults.PLOTS]
+ if indices==nil then indices={} end
+ local count=assert(_denseLen(indices),"TARGETS_UNKNOWN")
+ if count==0 then
+  if counter then return false,nil,"COUNTERSPY_TARGET_UNAVAILABLE" end
+  return true,{center},"MISSION_REQUIRES_CITY_CENTER"
+ end
+ local plots,seen={},{}
+ for i,idx in ipairs(indices) do
+  spyInteger(idx,0)
+  local plot=Map.GetPlotByIndex(idx)
+  assert(not seen[idx] and plot and plot:GetIndex()==idx and sameStation(Cities.GetPlotPurchaseCity(plot),city),"TARGETS_UNKNOWN")
+  seen[idx]=true
+  plots[i]=plot
+ end
+ return true,plots
+end
+'''
