@@ -374,6 +374,18 @@ class TestDiffSnapshots:
             (event,) = self.diff(before, after)
             assert ("finished building" in event.message) is expected
 
+    def test_repair_requires_known_damage_transition_and_retained_building_in_same_city(self):
+        item = "BUILDING_SHIPYARD"
+        facts = dict(x=29, y=13, owner_id=0, game_identity=("germany", 91), buildings=[item])
+        before = _snap(cities={5: _city(5, building=item, pillaged_buildings=[item], **facts)})
+        for changed, expected in [({}, True), ({"pillaged_buildings": None}, False),
+                                  ({"pillaged_buildings": [item]}, False), ({"buildings": []}, False),
+                                  ({"owner_id": 1}, False), ({"game_identity": ("germany", 92)}, False)]:
+            after = _snap(cities={5: _city(5, **(facts | {"pillaged_buildings": []} | changed))})
+            event, = self.diff(before, after)
+            assert ("repaired BUILDING_SHIPYARD" in event.message) is expected
+            assert ("completion unconfirmed" in event.message) is not expected
+
     def test_unit_completion_requires_new_matching_unit_in_this_city(self):
         facts = dict(x=10, y=20, owner_id=0, game_identity=("rome", 42))
         old = _unit(1, x=10, y=20)

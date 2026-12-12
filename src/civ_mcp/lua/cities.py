@@ -71,10 +71,12 @@ for _,c in Players[me]:GetCities():Members() do
   if dInfo and dInfo.DistrictType~="DISTRICT_CITY_CENTER" then distLocs[#distLocs+1]=dInfo.DistrictType.."@"..d:GetX()..","..d:GetY() end
   if d:IsPillaged() and dInfo then pillDistricts[#pillDistricts+1]=dInfo.DistrictType end
  end
- local pBuildings=c:GetBuildings()
+ local pBuildings,buildingDamageKnown=c:GetBuildings(),true
  for bldg in GameInfo.Buildings() do if pBuildings:HasBuilding(bldg.Index) then
   allBuildings[#allBuildings+1]=(bldg.BuildingType:gsub("BUILDING_",""))
-  if pBuildings:IsPillaged(bldg.Index) then pillBuildings[#pillBuildings+1]=bldg.BuildingType end
+  local damaged=observed(function() return pBuildings:IsPillaged(bldg.Index) end)
+  if damaged==true then pillBuildings[#pillBuildings+1]=bldg.BuildingType
+  elseif damaged~=false then buildingDamageKnown=false end
  end end
  local unimproved,archaeology,resourceVisibilityKnown,pillImprov={},{},true,{}
  local cx2,cy2=c:GetX(),c:GetY()
@@ -109,7 +111,7 @@ for _,c in Players[me]:GetCities():Members() do
  emit("CITYATTACKS",c:GetID(),cityTargetsKnown); emit("CITYRESOURCES",c:GetID(),resourceVisibilityKnown)
  if #archaeology>0 then emit("CITYSITES",c:GetID(),A(archaeology)) end
  if #unimproved>0 or #pillImprov>0 then emit("CITYTILES",c:GetID(),A(unimproved),A(pillImprov)) end
- if #allBuildings>0 then emit("CITYBLDG",c:GetID(),A(allBuildings)) end
+ if #allBuildings>0 then emit("CITYBLDG",c:GetID(),A(allBuildings),buildingDamageKnown) end
  pcall(function()
   local completed={}
   for _,d in c:GetDistricts():Members() do local info=GameInfo.Districts[d:GetType()]; if info and d:IsComplete() then completed[#completed+1]=info.DistrictType.."@"..d:GetX()..","..d:GetY() end end
@@ -506,7 +508,9 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
                 elif tag == "CITYRESOURCES" and len(parts) == 3 and type(parts[2]) is bool: city.resource_visibility_known = parts[2]
                 elif tag == "CITYSITES" and len(parts) == 3: city.archaeology_sites = _tile_hints(parts[2])
                 elif tag == "CITYTILES" and len(parts) >= 4: city.unimproved_resources, city.pillaged_improvements = _tile_hints(parts[2]), _tile_hints(parts[3])
-                elif tag == "CITYBLDG" and len(parts) >= 3: city.buildings = _string_list(parts[2])
+                elif tag == "CITYBLDG" and len(parts) >= 3:
+                    city.buildings = _string_list(parts[2])
+                    city.building_damage_known = len(parts) == 4 and parts[3] is True
             except ValueError: pass
         elif tag == "CITYFACTS":
             try:
