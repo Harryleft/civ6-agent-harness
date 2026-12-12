@@ -143,3 +143,14 @@ GameInfo.Religions[4]={Name='Sun'}
     active = status.traders[0]
     assert active.pressure_out is None and active.pressure_in == 0
     assert "outgoing pressure unknown" in narrate.narrate_trade_routes(status)
+
+
+def test_outgoing_routes_after_a_gap_are_not_reported_as_idle():
+    conn = RouteConn()
+    conn.lua.execute("""
+local routes=Players[0]:GetCities():FindID(10):GetTrade():GetOutgoingRoutes()
+routes[3],routes[1]=routes[1],nil
+""")
+    status = asyncio.run(GameState(conn).get_trade_routes())
+    assert {t.unit_id: t.on_route for t in status.traders} == {101: True, 102: False}
+    assert (status.active_count, status.ghost_count) == (1, 1)

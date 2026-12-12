@@ -104,7 +104,7 @@ for _, city in Players[me]:GetCities():Members() do
     local ok=pcall(function()
         local routes = city:GetTrade():GetOutgoingRoutes()
         assert(type(routes)=="table")
-        for _, route in ipairs(routes) do recordRoute(route) end
+        for _, route in pairs(routes) do recordRoute(route) end
     end)
     if not ok then rosterKnown=false end
 end

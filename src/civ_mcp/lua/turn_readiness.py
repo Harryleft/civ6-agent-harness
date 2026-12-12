@@ -40,7 +40,7 @@ local function localTurnReadiness(me,inspectUnit)
     for _,city in p:GetCities():Members() do
      local out=city:GetTrade():GetOutgoingRoutes()
      if out~=nil and type(out)~="table" then error("route records unknown") end
-     for _,rt in ipairs(out or {}) do if type(rt.TraderUnitID)~="number" then error("route unit unknown") end; routes[rt.TraderUnitID]=true end
+     for _,rt in pairs(out or {}) do if type(rt.TraderUnitID)~="number" then error("route unit unknown") end; routes[rt.TraderUnitID]=true end
     end
    end)
   end

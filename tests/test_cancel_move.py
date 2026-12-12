@@ -28,7 +28,7 @@ UnitManager.RequestCommand=function(unit,hash)
  if cancel_fail then error('failure after native entry') end
  if not cancel_deferred then unit.queued=nil;unit.ready=true;unit.activity=0 end
 end
-Players[0].GetCities=function() return {Members=function() return ipairs({{GetTrade=function() return {GetOutgoingRoutes=function() return route_active and {{TraderUnitID=196608}} or {} end} end}}) end} end
+Players[0].GetCities=function() return {Members=function() return ipairs({{GetTrade=function() return {GetOutgoingRoutes=function() return route_active and {[route_key or 1]={TraderUnitID=196608}} or {} end} end}}) end} end
 ''')
 
 
@@ -54,6 +54,7 @@ def test_explicit_cancel_removes_an_unpathable_queue_without_spending_moves(path
     ('GameInfo.Units[1].IgnoreMoves=true','NOT_MOVE_QUEUE'),
     ('GameInfo.Units[1].Spy=nil','READINESS_UNKNOWN'),
     ('route_active=true','ACTIVE_TRADE_ROUTE'),
+    ('route_active=true;route_key=3','ACTIVE_TRADE_ROUTE'),
     ('units[196608].queued=nil','NO_QUEUED_MOVE'),
     ('cancel_allowed=false','CANNOT_CANCEL_MOVE'),
     ('cancel_allowed=nil','ELIGIBILITY_UNKNOWN'),
