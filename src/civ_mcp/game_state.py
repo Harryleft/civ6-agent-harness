@@ -128,6 +128,23 @@ def _guard_pending_mutation(method):
     return guarded
 
 
+def _spy_loss_notice(unit, before, after, notices):
+    # The notification can have no native target, even with two spies on the
+    # same tile. Surface corroboration without treating text as an ID receipt.
+    if unit.unit_type != "UNIT_SPY" or not unit.name.strip() or after.turn != before.turn + 1:
+        return None
+    candidates = [n for n in notices if n.type_name == "NOTIFICATION_SPY_KILLED"
+                  and n.turn == after.turn and (n.x, n.y) == (unit.x, unit.y)]
+    if len(candidates) != 1 or min(unit.x, unit.y) < 0:
+        return None
+    notice, = candidates
+    names = [u for u in before.units.values() if u.unit_type == "UNIT_SPY"
+             and u.name.strip() and u.name in notice.summary]
+    if names != [unit] or any(u.unit_type == "UNIT_SPY" and u.name == unit.name for u in after.units.values()):
+        return None
+    return notice
+
+
 class GameState:
     def __init__(self, connection: GameConnection):
         self.conn, self.record_native_action, self._pending_load = connection, None, False
@@ -1478,14 +1495,18 @@ end
         )
 
     @staticmethod
-    def _diff_snapshots(before: lq.TurnSnapshot, after: lq.TurnSnapshot) -> list[lq.TurnEvent]:
+    def _diff_snapshots(before: lq.TurnSnapshot, after: lq.TurnSnapshot, notices=()) -> list[lq.TurnEvent]:
         events: list[lq.TurnEvent] = []
         add = lambda p, cat, msg: events.append(lq.TurnEvent(priority=p, category=cat, message=msg))
         for uid, ub in before.units.items():
             if (ua := after.units.get(uid)) is None:
                 captured, plundered = uid in before.captured_after, uid in before.plundered_after
                 killed = uid in before.combat_deaths_after
-                if sum((captured, plundered, killed)) != 1:
+                evidence = sum((captured, plundered, killed))
+                if not evidence and (notice := _spy_loss_notice(ub, before, after, notices)):
+                    message = (f"Your {ub.name} ({ub.unit_type}, id:{uid}) no longer appears in the unit snapshot. "
+                               f"Same name and location in {notice.type_name} (unit ID unverified): {notice.summary}")
+                elif evidence != 1:
                     message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) no longer appears in the unit snapshot; cause unknown."
                 elif killed:
                     message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) was killed in combat."
@@ -1579,15 +1600,18 @@ end
             limited.append("Post-turn snapshot unavailable; read game state to confirm changes.")
         if baseline is not None and baseline.turn != before:
             baseline = None; limited.append("Pre-turn snapshot unavailable; changes cannot be compared.")
-        events, notifs = (self._diff_snapshots(baseline, current) if baseline and current else []), []
+        notifs, verified_notices = [], []
         try:
             lines = await self.conn.execute_write(lq.build_notifications_query())
             observed = notifications.observe_notifications_response(lines)
             notifs = observed.value
-            if not observed.complete:
+            if observed.complete:
+                verified_notices = notifs
+            else:
                 limited.append("Notifications incomplete. Check notifications show before acting.")
         except (ConnectionError, TimeoutError, LuaError, ValueError):
             limited.append("Notifications unavailable.")
+        events = self._diff_snapshots(baseline, current, verified_notices) if baseline and current else []
         report = self._build_turn_report(before, after, events, notifs, stockpiles=current.stockpiles if current else None)
         try:
             victory = lq.parse_victory_progress_response(await asyncio.wait_for(self.conn.execute_write(lq.build_victory_proximity_query()), timeout=VICTORY_REPORT_TIMEOUT))

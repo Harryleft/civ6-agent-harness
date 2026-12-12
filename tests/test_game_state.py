@@ -792,3 +792,47 @@ def test_missing_or_corrupt_inventory_cannot_turn_a_queue_change_into_completion
         assert "finished building BUILDING_MONUMENT" in event.message
     else:
         assert before.buildings is None and "completion unconfirmed" in event.message
+
+
+@pytest.mark.parametrize("case", ["match", "same_tile", "old", "ambiguous", "different_plot",
+                                  "duplicate", "wrong_type", "incomplete"])
+def test_spy_loss_notice_is_evidence_not_unit_id_proof(case):
+    # EW510, EW595 and EW605. The game supplied no valid notification target.
+    lost = _unit(2293766, name="阿迪亚拉图", x=16, y=19)
+    present = _unit(2359296, name="莫科塔尔", x=16, y=19)
+    lost.unit_type = present.unit_type = "UNIT_SPY"
+    if case == "ambiguous":
+        present.name = lost.name
+    before = _snap(turn=245, units={u.unit_id: u for u in (lost, present)})
+    after = _snap(turn=246, units={present.unit_id: present})
+    row = ["NOTIF", "NOTIFICATION_SPY_KILLED", "间谍已被杀", 246, 16, 19,
+           "您的探员阿迪亚拉图在日内瓦执行捏造丑闻任务时被杀！", False]
+    if case == "same_tile":
+        row[6] = row[6].replace(lost.name, present.name)
+    elif case == "old":
+        row[3] -= 1
+    elif case == "different_plot":
+        row[4] += 1
+    elif case == "wrong_type":
+        row[1] = "NOTIFICATION_SPY_PROMOTION_AVAILABLE"
+    rows = [row, row] if case == "duplicate" else [row]
+
+    class Conn:
+        async def execute_write(self, query):
+            if "NOTIF|" in query:
+                return _json_frame("NOTIF", *rows, ["TOTAL", len(rows), len(rows) - int(case == "incomplete")])
+            raise ConnectionError("no victory report")
+
+    game = GameState(Conn())
+    async def current():
+        return after
+
+    game.capture_turn_snapshot = current
+    report = run(game.report_turn_advance(245, 246, before))
+    event, = [line for line in report.splitlines() if "id:2293766" in line]
+    assert "killed in combat" not in event
+    if case == "match":
+        assert "NOTIFICATION_SPY_KILLED" in event and "unit ID unverified" in event
+        assert "日内瓦" in event and "cause unknown" not in event
+    else:
+        assert "cause unknown" in event and "SPY_KILLED" not in event

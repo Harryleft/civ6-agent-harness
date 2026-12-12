@@ -167,7 +167,7 @@ class FakeGameState:
             raise LuaError("Snapshot unavailable")
         return lq.TurnSnapshot(self.conn.turn, {}, {}, "", "")
 
-    def _diff_snapshots(self, before, after):
+    def _diff_snapshots(self, before, after, notices=()):
         self.diff_baselines.append((before.turn, after.turn))
         return [lq.TurnEvent(2, "city", "Rome population increased")]
 
