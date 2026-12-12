@@ -194,3 +194,27 @@ def test_preexisting_exact_scientist_does_not_prove_new_successor_recruitment():
     state = GameState(conn)
     assert 'OUTCOME_UNKNOWN' in asyncio.run(state.recruit_great_person(146))
     assert conn.lua.eval('#submissions') == 1
+
+
+def test_last_engineer_requires_native_exhaustion_sentinel_to_explain_point_difference():
+    conn=GreatPeopleConn();_t239_last_engineer(conn);state=GameState(conn)
+    conn.lua.execute("""
+local apply=applyPool
+function applyPool(op,p) apply(op,p);current[1].Cost=nil end
+""")
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.recruit_great_person(53))
+    conn.lua.execute('current[1].Cost=2147483647')
+    assert asyncio.run(state.recruit_great_person(53)).startswith('RECRUITED|')
+    assert conn.lua.eval('#submissions')==1
+
+
+def test_partial_timeline_cannot_hide_that_the_original_candidate_is_still_present():
+    conn=GreatPeopleConn();_t195_scientist_successor(conn);state=GameState(conn)
+    conn.lua.execute("""
+local apply=applyPool
+function applyPool(op,p) apply(op,p);current[3]={Individual=146,Class=4,Cost=1145} end
+""")
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.recruit_great_person(146))
+    conn.lua.execute('current[3]=nil')
+    assert asyncio.run(state.recruit_great_person(146)).startswith('RECRUITED|')
+    assert conn.lua.eval('#submissions')==1

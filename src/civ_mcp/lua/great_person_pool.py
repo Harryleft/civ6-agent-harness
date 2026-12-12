@@ -1,6 +1,10 @@
+from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, j, one_row
 
-_CTX = W_CORE + '''
+_CTX = W_CORE + LUA_DENSE_LEN + '''
+local function timeline(gp)
+ local entries=gp:GetTimeline();assert(_denseLen(entries)~=nil,"TIMELINE_INCOMPLETE");return entries
+end
 local function amount(v) return wNonneg(v,"RESOURCE_UNAVAILABLE") end
 local function balance(o,c,cls) return c=="GP_POINTS" and amount(Players[o]:GetGreatPeoplePoints():GetPointsTotal(cls)) or c=="YIELD_GOLD" and amount(Players[o]:GetTreasury():GetGoldBalance()) or amount(Players[o]:GetReligion():GetFaithBalance()) end
 local function ownedUnits(o) local r={};for _,u in Players[o]:GetUnits():Members() do local id=u:GetID();assert(scopeIndex(id) and u:GetOwner()==o,"UNIT_ID_UNAVAILABLE");r[id]=u end;return r end
@@ -13,7 +17,7 @@ local token,kind,currency={j(token)},{j(kind)},{j(currency)}
 local ok,r=pcall(function()
  assert(__civmcpGPPool==nil or type(__civmcpGPPool)=="table","RECEIPT_STORAGE_UNAVAILABLE");assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  local owner,gp,entry=Game.GetLocalPlayer(),Game.GetGreatPeople(),nil
- for _,e in ipairs(gp:GetTimeline()) do if e.Individual=={individual} then assert(entry==nil,"AMBIGUOUS_CANDIDATE");entry=e end end
+ for _,e in ipairs(timeline(gp)) do if e.Individual=={individual} then assert(entry==nil,"AMBIGUOUS_CANDIDATE");entry=e end end
  assert(entry,"CANDIDATE_UNAVAILABLE");local class=entry.Class;assert(scopeIndex(class),"CLASS_UNAVAILABLE")
  local params,cost,op={{[PlayerOperations.PARAM_GREAT_PERSON_INDIVIDUAL_TYPE]={individual}}},nil,nil
  if kind=="recruit_great_person" then assert(gp:CanRecruitPerson(owner,{individual})==true,"CANNOT_RECRUIT");cost=amount(entry.Cost);op=PlayerOperations.RECRUIT_GREAT_PERSON
@@ -41,21 +45,21 @@ local ok,unitID,pointsNetChange=pcall(function()
  assert(type(r)=="table" and r.token=={j(token)} and r.kind=={j(kind)} and r.individual=={individual} and r.currency=={j(currency)})
  reason="SCOPE_CHANGED";assert(sameScope(r));reason="REQUEST_NOT_RETURNED";assert(r.entered==true and r.returned==true)
  reason="CORE_BUSY_OR_UNKNOWN";assert(UI.IsGameCoreBusy()==false);reason="RESOURCE_UNCONFIRMED"
- local after=balance(r.owner,r.currency,r.class);local exactCost,reqAdv=math.abs(after-(r.before-r.cost))<0.01,false
- local function exhaustedClass()
-  local c=0;for _,e in ipairs(Game.GetGreatPeople():GetTimeline()) do if e.Class==r.class then c=c+1;if e.Individual~=nil then return false end end end;return c==1
- end
- local function successorClass()
+ local after=balance(r.owner,r.currency,r.class);local exactCost=math.abs(after-(r.before-r.cost))<0.01
+ local entries
+ local function advancedClass()
   local cls=GameInfo.GreatPersonClasses and GameInfo.GreatPersonClasses[r.class];if not cls or type(cls.GreatPersonClassType)~="string" or #cls.GreatPersonClassType==0 then return false end
-  local c,cand=0,nil;for _,e in ipairs(Game.GetGreatPeople():GetTimeline()) do if e.Class==r.class then c=c+1;cand=e end end
-  if c~=1 or not scopeIndex(cand.Individual) or cand.Individual==r.individual then return false end;local ind=GameInfo.GreatPersonIndividuals[cand.Individual]
+  local c,cand=0,nil;for _,e in ipairs(entries) do if e.Class==r.class then c=c+1;cand=e end end
+  if c~=1 then return false end
+  if cand.Individual==nil then return cand.Cost==2147483647 end
+  if not scopeIndex(cand.Individual) or cand.Individual==r.individual then return false end;local ind=GameInfo.GreatPersonIndividuals[cand.Individual]
   return ind~=nil and ind.GreatPersonClassType==cls.GreatPersonClassType and type(cand.Cost)=="number" and cand.Cost>=0 and cand.Cost<math.huge
  end
- local function advancedClass() return exhaustedClass() or successorClass() end
  if not exactCost then
+  entries=timeline(Game.GetGreatPeople())
   local cls=GameInfo.GreatPersonClasses and GameInfo.GreatPersonClasses[r.class]
   assert(r.kind=="recruit_great_person" and r.currency=="GP_POINTS" and cls and type(cls.GreatPersonClassType)=="string" and #cls.GreatPersonClassType>0)
-  if not (cls.GreatPersonClassType=="GREAT_PERSON_CLASS_PROPHET" and cls.MaxPlayerInstances==1 and after==r.before) then reqAdv=true;assert(after<=r.before and advancedClass()) end
+  if not (cls.GreatPersonClassType=="GREAT_PERSON_CLASS_PROPHET" and cls.MaxPlayerInstances==1 and after==r.before) then assert(after<=r.before and advancedClass()) end
  end
  reason="NEW_INDIVIDUAL_UNIT_UNCONFIRMED";local found=nil
  for id,u in pairs(ownedUnits(r.owner)) do if not r.ids[id] then local gp=u:GetGreatPerson();if gp and gp:GetIndividual()==r.individual then assert(found==nil);found=id end end end
@@ -66,7 +70,7 @@ local ok,unitID,pointsNetChange=pcall(function()
  assert(found~=nil)
  if not exactCost then
   reason="ORIGINAL_POOL_UNCONFIRMED";local gp=Game.GetGreatPeople();assert(gp:CanRecruitPerson(r.owner,r.individual)==false)
-  for _,e in ipairs(gp:GetTimeline()) do assert(e.Individual~=r.individual) end;if reqAdv then assert(advancedClass()) end;return found,after-r.before
+  for _,e in ipairs(entries) do assert(e.Individual~=r.individual) end;return found,after-r.before
  end;return found
 end)
 if ok then print("GP_POOL_CONFIRMED|"..r.token.."|"..r.kind.."|"..r.individual.."|"..r.currency.."|"..r.name.."|"..string.format("%.17g",r.cost).."|unit:"..unitID..(pointsNetChange~=nil and "|points_net_change:"..pointsNetChange or ""))
