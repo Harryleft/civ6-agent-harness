@@ -756,7 +756,7 @@ def narrate_dedications(status: lq.DedicationStatus) -> str:
 def _placement_warnings(p):
     def warning(value, kind, verb):
         if value == "none":
-            return ""
+            return None
         if value == "unknown":
             return f"⚠ {kind} unknown"
         return f"⚠ {verb} {_label(value, kind.upper() + '_', case='lower')}"
@@ -768,7 +768,7 @@ def narrate_district_advisor(placements: list[lq.DistrictPlacement], district_ty
     def row(ip):
         i, p = ip
         yields = ", ".join(f"{k} unknown" if v is None else f"{v:g} {k}" for k, v in p.adjacency.items())
-        detail = fields(p.terrain_desc, _placement_warnings(p), sep=" — ")
+        detail = fields(p.terrain_desc, _placement_warnings(p) or None, sep=" — ")
         return (f"  #{i} ({p.x},{p.y}) Native plot adjacency: {_victory_number(p.total_adjacency)} "
                 f"({yields or 'no adjacency'}) — {detail}")
 

@@ -39,3 +39,9 @@ targets={[1933683541]=available}
     assert 'Recommended' not in text and 'score:' not in text
     assert 'unranked' in text
     assert conn.lua.eval('native_requests')==0
+
+
+def test_empty_site_has_no_displacement_warning():
+    text = narrate_wonder_advisor(read(connection()), "BUILDING_EIFFEL_TOWER")
+    assert "!!" not in text
+    assert text.endswith("coast")
