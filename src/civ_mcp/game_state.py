@@ -833,7 +833,7 @@ class GameState:
         return await self._submit_witness(
             kind, ("unit", unit_id), tag=tag, tool=tool or kind, entrypoint=kind, intent=intent,
             preflight=preflight or (lambda: "Error: INVALID_UNIT_ID|Expected a nonnegative integer" if _bad_ints(unit_id) else None),
-            build_query=build_q, build_submit=build_s, confirm=lambda r, t: unit_transforms.parse_confirmation(r, t, unit_id, verb), guidance=guidance,
+            build_query=build_q, build_submit=build_s, confirm=lambda r, t: unit_transforms.parse_confirmation(r, t, unit_id, verb, promotion), guidance=guidance,
         )
 
     @_guard_pending_mutation

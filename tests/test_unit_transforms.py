@@ -211,3 +211,36 @@ def test_legacy_low_id_delete_retry_cannot_confirm_then_delete_replacement():
     assert asyncio.run(server.unit_action(ctx,0,'delete')).startswith('DELETED|unit:196608')
     assert conn.lua.eval('#submissions')==1
     assert conn.lua.eval('units[262144]~=nil')
+
+
+@pytest.mark.parametrize("factory,method,args,old,new", [
+    (PromotionConn, "promote_unit", (196608, "PROMOTION_VOLLEY"), "|PROMOTED|196608|", "|PROMOTED|262144|"),
+    (PromotionConn, "promote_unit", (196608, "PROMOTION_VOLLEY"), "PROMOTION_VOLLEY", "PROMOTION_THRUST"),
+    (PromotionConn, "promote_unit", (196608, "PROMOTION_VOLLEY"), "damage:10", "damage:-1"),
+    (TransformConn, "upgrade_unit", (196608,), "type:1->2", "type:1->1"),
+    (TransformConn, "upgrade_unit", (196608,), "|UPGRADED|196608|", "|UPGRADED|196609|"),
+    (DeleteConn, "delete_unit", (0,), "|DELETED|196608|", "|DELETED|196609|"),
+    (DeleteConn, "delete_unit", (196608,), "removal:confirmed", "removal:unknown"),
+])
+def test_transform_readback_keeps_original_identity_and_intent(factory, method, args, old, new):
+    class Damaged(factory):
+        corrupt = True
+
+        async def execute_write(self, code):
+            rows = await super().execute_write(code)
+            if self.corrupt and any(r.startswith("UNIT_TRANSFORM_CONFIRMED|") for r in rows):
+                assert any(old in r for r in rows)
+                return [r.replace(old, new) for r in rows]
+            return rows
+
+    conn = Damaged()
+    game = GameState(conn)
+    request = getattr(game, method)
+    first = asyncio.run(request(*args))
+    assert "OUTCOME_UNKNOWN" in first
+    assert game.pending_action_kind == method
+    conn.corrupt = False
+    recovered = asyncio.run(request(*args))
+    assert recovered.outcome["status"] == "confirmed"
+    assert recovered.outcome["data"]["request_id"] == first.outcome["data"]["request_id"]
+    assert game.pending_action_kind is None and conn.lua.eval("#submissions") == 1

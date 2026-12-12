@@ -1,4 +1,7 @@
-from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row
+import re
+
+from civ_mcp.lua._helpers import native_integer
+from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, j, one_row
 
 _CTX = W_CORE + '\nlocal number,unitFor=wNum,wUnit\n'
 
@@ -85,11 +88,37 @@ if ok then wRetire(r);print("UNIT_TRANSFORM_CONFIRMED|{token}|{unit_id}|UPGRADED
 else print("UNIT_TRANSFORM_OBSERVED|{token}|UNKNOWN") end''', _CTX)
 
 
-def parse_confirmation(lines: list[str], token: str, unit_id: int, result: str) -> str | None:
-    row = one_row(lines, 'UNIT_TRANSFORM_CONFIRMED|', 6)
-    if row and row[1:4] == [token, str(unit_id), result] and row[4].isdigit():
-        return f'{result}|unit:{row[4]}|{row[5]}' + ('|Use dismiss_popup if a stale promotion notification remains.' if result == 'PROMOTED' else '')
-    return None
+def parse_confirmation(lines: list[str], token: str, unit_id: int, result: str,
+                       promotion: str | None = None) -> str | None:
+    row = one_row(lines, 'UNIT_TRANSFORM_CONFIRMED|', 6, forbidden=('UNIT_TRANSFORM_OBSERVED|', 'ERR:'))
+    if not row or row[1:4] != [token, str(unit_id), result]:
+        return None
+    detail = row[5]
+    try:
+        reported = source = native_integer(row[4], minimum=0)
+        if result == "PROMOTED":
+            match = re.fullmatch(r"([^,]+),damage:([^,]+),moves:([^,]+),stored_promotions:(unknown|[0-9]+)", detail)
+            if not match or match[1] != promotion or any(finite_num(v, minimum=0) is None for v in match.group(2, 3)):
+                return None
+        elif result == "UPGRADED":
+            match = re.fullmatch(r"type:([0-9]+)->([0-9]+)(?:,old_unit:([0-9]+),replacement:confirmed"
+                                 r"(?:,resource_quote:([^,]+),resource_net_change:([^,]+))?)?", detail)
+            if not match or native_integer(match[1]) == native_integer(match[2]):
+                return None
+            if match[3] is not None:
+                source = native_integer(match[3])
+                if source == reported:
+                    return None
+            if match[4] is not None and (finite_num(match[4], minimum=0) is None or finite_num(match[5]) is None):
+                return None
+        elif result != "DELETED" or detail != "removal:confirmed":
+            return None
+    except ValueError:
+        return None
+    # Short requests identify a slot. A full request also binds its generation.
+    if (source % 65536 if unit_id < 65536 else source) != unit_id:
+        return None
+    return f'{result}|unit:{reported}|{detail}' + ('|Use dismiss_popup if a stale promotion notification remains.' if result == 'PROMOTED' else '')
 
 
 def build_delete(unit_id: int, token: str) -> str:
