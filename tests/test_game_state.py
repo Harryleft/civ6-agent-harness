@@ -402,6 +402,13 @@ class TestDiffSnapshots:
             assert (f"converted {coal} to {oil}" in event.message) is expected
             assert ("completion unconfirmed" in event.message) is not expected
 
+    def test_stock_depletion_reports_supply_and_demand_without_predicting_unit_loss(self):
+        before = _snap(stock=[lq.ResourceStockpile("OIL", 1, 25, 3, 4, 0)])
+        after = _snap(stock=[lq.ResourceStockpile("OIL", 0, 25, 3, 4, 0)])
+        event, = self.diff(before, after)
+        assert "OIL stockpile hit 0" in event.message and "income 3, demand 4" in event.message
+        assert "disbanded" not in event.message
+
     def test_unit_completion_requires_new_matching_unit_in_this_city(self):
         facts = dict(x=10, y=20, owner_id=0, game_identity=("rome", 42))
         old = _unit(1, x=10, y=20)
