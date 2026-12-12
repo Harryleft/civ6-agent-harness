@@ -359,3 +359,45 @@ def test_idle_spy_in_city_center_uses_native_mission_eligibility_arguments():
     spy,=asyncio.run(GameState(conn).get_spies())
     assert 'SIPHON_FUNDS' in spy.available_ops
     assert 'GAIN_SOURCES' in spy.available_ops
+
+
+@pytest.mark.parametrize('met, revealed, eligible', [
+    (True, True, True), (True, False, False), (False, True, False),
+])
+def test_spy_roster_checks_travel_with_visible_destination_and_coordinates(met, revealed, eligible):
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute("""
+local d=Players[0]:GetDiplomacy()
+d.HasMet=function(_,id) return id==1 and %s end
+Players[0].GetDiplomacy=function() return d end
+Players[0].GetCities=function() return {Members=function()return ipairs({})end} end
+Players[1]={IsAlive=function()return true end,
+ GetCities=function()return {Members=function()return ipairs({city})end}end}
+PlayersVisibility={[0]={IsRevealed=function()return %s end}}
+u.x=19;u.y=17
+travelChecks=0
+UnitManager.CanStartOperation=function(_,op,target,params)
+ if op~=-1295211657 or target==nil then return false end
+ travelChecks=travelChecks+1
+ return target==plot and params.x==10 and params.y==10
+end
+""" % (str(met).lower(), str(revealed).lower()))
+    spy, = asyncio.run(GameState(conn).get_spies())
+    assert ('TRAVEL' in spy.available_ops) is eligible
+    assert conn.lua.eval('travelChecks') == int(eligible)
+    assert conn.lua.eval('#submissions') == 0
+
+
+@pytest.mark.parametrize("at_destination", [True, False])
+def test_spy_travel_to_own_city_excludes_the_current_station(at_destination):
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute("""
+city.owner=0
+Players[0].GetCities=function()return {Members=function()return ipairs({city})end}end
+""")
+    if not at_destination:
+        conn.lua.execute("u.x=19;u.y=17")
+    spy, = asyncio.run(GameState(conn).get_spies())
+    assert ('TRAVEL' in spy.available_ops) is not at_destination

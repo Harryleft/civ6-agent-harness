@@ -97,6 +97,24 @@ emit("SPY_OWNER",me)
 if escapeGate.status=="UNKNOWN" then print("SPY_ESCAPE_QUERY_UNKNOWN") end
 local escapeMatched=false
 local SPY_OPS = {{{op_entries}}}
+-- A targetless travel probe can be false even when the city-specific request is legal.
+local function canTravel(spy, hash, station)
+    local diplo = Players[me]:GetDiplomacy()
+    for id=0,62 do
+        local p = Players[id]
+        if id==me or (p and p:IsAlive() and diplo:HasMet(id)==true) then
+            for _, city in p:GetCities():Members() do
+                local x,y = city:GetX(), city:GetY()
+                local here = station and station:GetOwner()==id and station:GetID()==city:GetID()
+                if not here and (id==me or PlayersVisibility[me]:IsRevealed(x,y)==true) then
+                    local params = {{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y}}
+                    if UnitManager.CanStartOperation(spy,hash,Map.GetPlot(x,y),params)==true then return true end
+                end
+            end
+        end
+    end
+    return false
+end
 for i, u in Players[me]:GetUnits():Members() do
     local entry = GameInfo.Units[u:GetType()]
     if entry and entry.UnitType == "UNIT_SPY" then
@@ -143,7 +161,7 @@ for i, u in Players[me]:GetUnits():Members() do
                             local ok,can=pcall(function()
                                 local op=GameInfo.UnitOperations[key]
                                 if not op then return false end
-                                if opName=="TRAVEL" then return UnitManager.CanStartOperation(u,op.Hash,nil,false) end
+                                if opName=="TRAVEL" then return canTravel(u,op.Hash,pCity) end
                                 if not pCity or (opName=="COUNTERSPY")~=(cityOwner==me) then return false end
                                 local allowed,result=UnitManager.CanStartOperation(u,op.Hash,Map.GetPlot(pCity:GetX(),pCity:GetY()),false,true)
                                 if not allowed then return false end
