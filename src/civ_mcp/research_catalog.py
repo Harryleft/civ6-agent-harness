@@ -48,6 +48,7 @@ def search(snapshot, cards, query="", filters=None, match="any", limit=20, offse
     for row in tables.get("ModifierArguments", []):
         arguments[row.get("ModifierId")][row.get("Name")] = row.get("Value")
     modifiers = {r.get("ModifierId"): r for r in tables.get("Modifiers", [])}
+    effect_types = {r["ModifierType"]: r["EffectType"] for r in tables.get("DynamicModifiers", [])}
     for table, key in _MOD_TABLES:
         for idx, row in enumerate(tables.get(table, [])):
             modifier_links[row.get(key)].append((row.get("ModifierId", row.get("ModifierID")), table, idx))
@@ -59,7 +60,13 @@ def search(snapshot, cards, query="", filters=None, match="any", limit=20, offse
             seen.add(mod)
             args = arguments[mod]
             amount = args.get("Amount", args.get("YieldChange", 1))
-            effect = str(modifiers.get(mod, {}).get("ModifierType", ""))
+            modifier = modifiers.get(mod)
+            if not modifier:
+                continue
+            kind = modifier.get("ModifierType", "")
+            # The modifier identifier also names its owner (e.g. PLAYER_CULTURE);
+            # the dynamic effect identifies the government slot or yield it changes.
+            effect = effect_types.get(kind, kind)
             if "COST" not in effect:
                 yields = str(args.get("YieldType", "")).split(",")
                 amounts = str(amount).split(",")

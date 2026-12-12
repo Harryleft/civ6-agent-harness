@@ -133,3 +133,17 @@ def test_native_petra_yield_vector_matches_each_positive_component():
     tables['ModifierArguments'][0]['Value'] = '2,-1,0'
     assert search({'tables': tables}, [card], filters=['food'])['total'] == 1
     assert search({'tables': tables}, [card], filters=['gold', 'production'])['total'] == 0
+
+
+def test_government_slot_modifier_in_culture_system_does_not_imply_culture_yield():
+    from civ_api import search
+    modifier_type = 'MODIFIER_PLAYER_CULTURE_ADJUST_GOVERNMENT_SLOTS_MODIFIER'
+    tables = {
+        'BuildingModifiers': [{'BuildingType': 'BUILDING_ALHAMBRA', 'ModifierId': 'ALHAMBRA_GOVERNMENT_SLOT'}],
+        'Modifiers': [{'ModifierId': 'ALHAMBRA_GOVERNMENT_SLOT', 'ModifierType': modifier_type}],
+        'DynamicModifiers': [{'ModifierType': modifier_type, 'EffectType': 'EFFECT_ADJUST_PLAYER_GOVERNMENT_SLOT_TYPE'}],
+        'ModifierArguments': [{'ModifierId': 'ALHAMBRA_GOVERNMENT_SLOT', 'Name': 'GovernmentSlotType', 'Value': 'SLOT_MILITARY'}],
+    }
+    card = {'id': 'TECH_CASTLES', 'names': {}, 'summary': {}, 'rule': {'unlocks': [
+        {'id': 'BUILDING_ALHAMBRA', 'entity_type': 'Buildings'}]}}
+    assert search({'tables': tables}, [card], filters=['culture'])['total'] == 0
