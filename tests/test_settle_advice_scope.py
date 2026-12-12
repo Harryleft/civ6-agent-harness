@@ -25,7 +25,8 @@ Map={GetGridSize=function()return 20,1 end,
  GetContinentPlotsLoyalty=function()return {[0]=-7.5}end,
  GetPlot=function(x,y)
  if y~=0 or x<0 or x>20 then return nil end
- return {GetIndex=function()return x end,IsWater=function()return false end,IsMountain=function()return false end,
+ return {GetIndex=function()return x end,GetX=function()return x end,GetY=function()return y end,
+ IsWater=function()return false end,IsMountain=function()return false end,
  GetOwner=function()return -1 end,IsFreshWater=function()return true end,IsCoastalLand=function()return false end,
  IsHills=function()return false end,IsRiver=function()return false end,
  GetYield=function(_,kind)return kind==0 and 1 or 0 end,GetResourceType=function()return -1 end}
@@ -47,6 +48,28 @@ def test_hidden_city_never_changes_or_breaks_known_candidates_and_no_silent_top_
     conn.lua.execute('hidden=true')
     after=read(conn)
     assert before==after and len(after)==20
+
+
+def test_local_advice_uses_native_coordinates_at_both_edges_of_a_wrapping_map():
+    conn = SettleConn()
+    conn.lua.execute("""
+local getPlot=Map.GetPlot
+Map.GetPlot=function(x,y) return getPlot(x%20,y) end
+Map.GetPlotDistance=function(x,y,tx,ty)
+ local dx=math.abs(x%20-tx%20)
+ return math.min(dx,20-dx)+math.abs(y-ty)
+end
+GameInfo.Units={[2]={FoundCity=true}}
+UnitManager={GetUnit=function() return {
+ GetID=function() return 65541 end,GetType=function() return 2 end,
+ GetX=function() return settlerX end,GetY=function() return 0 end} end}
+""")
+    for start in (0, 19):
+        conn.lua.globals().settlerX = start
+        asyncio.run(GameState(conn).get_settle_advisor(65541))
+        cells = [row.split("|")[1] for row in conn.rows if row.startswith("SETTLE|")]
+        assert len(cells) == 11
+        assert set(cells) == {f"{x % 20},0" for x in range(start - 5, start + 6)}
 
 
 def test_empty_local_query_does_not_hide_an_extra_global_scan_or_change_scope():

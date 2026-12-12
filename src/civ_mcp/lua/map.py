@@ -272,11 +272,16 @@ if canFound==false or canFound==0 then {_bail("ERR:UNIT_CANNOT_FOUND_CITY")} end
 if canFound~=true and canFound~=1 then {_bail("ERR:FOUNDING_CAPABILITY_UNKNOWN")} end
 local sx,sy,vis=unit:GetX(),unit:GetY(),PlayersVisibility[me]
 {_SETTLE_PREAMBLE}
+local seen={{}}
 for dy=-5,5 do for dx=-5,5 do
-    local cx,cy=sx+dx,sy+dy; local cPlot=Map.GetPlot(cx,cy)
-    if cPlot and Map.GetPlotDistance(sx,sy,cx,cy)<=5 and vis:IsVisible(cPlot:GetIndex()) and not cPlot:IsWater() and not cPlot:IsMountain() then
+    local cPlot=Map.GetPlot(sx+dx,sy+dy)
+    if cPlot and not seen[cPlot:GetIndex()] then
+      seen[cPlot:GetIndex()]=true
+      local cx,cy=cPlot:GetX(),cPlot:GetY()
+      if Map.GetPlotDistance(sx,sy,cx,cy)<=5 and vis:IsVisible(cPlot:GetIndex()) and not cPlot:IsWater() and not cPlot:IsMountain() then
         local centerVisible=true; local centerOwner=currentOwner(cPlot,centerVisible)
         if centerOwner==nil or centerOwner==-1 then {_SETTLE_SCORE_BODY} end
+      end
     end
 end end
 {_settle_output(5)}"""
