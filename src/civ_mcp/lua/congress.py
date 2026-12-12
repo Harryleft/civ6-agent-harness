@@ -5,7 +5,7 @@ import uuid
 
 from civ_mcp.lua._helpers import SENTINEL, _bail
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
-from civ_mcp.lua._query_lib import LUA_INT, end_lua
+from civ_mcp.lua._query_lib import LUA_DENSE_LEN, LUA_INT, end_lua
 from civ_mcp.lua.congress_metrics import CONGRESS_METRICS_LUA, parse_numeric_review
 from civ_mcp.lua.congress_review import BALLOT_REVIEW_LUA, parse_ballot_review, parse_review_facts
 from civ_mcp.lua.models import CongressProposal, CongressResolution, WorldCongressStatus
@@ -315,7 +315,7 @@ local function cleanup()
     if __civmcp_wc_handler==q.handler then __civmcp_wc_handler=nil end
 end
 local function stop(msg) q.state="FAILED"; cleanup(); print("ERR:WC_VOTE_PREFERENCES|"..msg) end
-{_proposal_eligibility_lua()}{CONGRESS_METRICS_LUA}{BALLOT_REVIEW_LUA}
+{_proposal_eligibility_lua()}{CONGRESS_METRICS_LUA}{BALLOT_REVIEW_LUA}{LUA_DENSE_LEN}
 local function handler(eventPlayer)
     if __civmcp_wc_request~=q or q.state ~= "REGISTERED" or (eventPlayer~=nil and eventPlayer~=me) then return end
     local wc=Game.GetWorldCongress(); if not wc or not wc:IsInSession() then return end
@@ -324,7 +324,10 @@ local function handler(eventPlayer)
     if nowStage~="STAGE1" and nowStage~="STAGE2" then stop("Voting stage unavailable"); return end
     if q.stage~="NONE" and q.stage ~= nowStage then stop("Request stage changed"); return end; q.stage=nowStage
     local eligibleProposals,proposalError,proposals=hasEligibleProposals(wc:GetProposals(me)); if eligibleProposals==nil then stop(proposalError); return end
-    local ress=nowStage=="STAGE1" and wc:GetResolutions(me) or {{}}; if type(ress)~="table" then stop("Resolution status unavailable"); return end
+    local ress={{}}
+    if nowStage=="STAGE1" then
+        ress=wc:GetResolutions(me); if type(ress)~="table" then stop("Resolution status unavailable"); return end
+    end
     local resByHash,propByKey={{}},{{}}
     for key,res in pairs(ress) do if key~="Stage" then
         if type(res)~="table" or not integer(res.Type) or not GameInfo.Resolutions[res.Type] then stop("Malformed or unknown resolution"); return end
@@ -335,11 +338,24 @@ local function handler(eventPlayer)
     for _,pref in ipairs(q.votes) do
         if pref.kind=="resolution" then
             local res=resByHash[pref.key]; if not res then stop("Preference does not match this native stage"); return end
-            local targetIdx,targets=nil,res.PossibleTargets; if targets~=nil and type(targets)~="table" then stop("Resolution targets unavailable"); return end
-            if not targets or #targets==0 then if res.TargetType~="PlayerType" and pref.t==0 then targetIdx=0 end
-            elseif res.TargetType=="PlayerType" then local pt=tonumber(pref.t); if pt then for ti,tgt in ipairs(targets) do if tonumber(tgt)==pt then targetIdx=ti-1; break end end end
-            elseif type(pref.t) == "number" then if pref.t >= 0 and pref.t < #targets then targetIdx = pref.t end
-            else for ti,tgt in ipairs(targets) do if tostring(tgt) == pref.t then targetIdx = ti-1; break end end end
+            local targetIdx,targets=nil,res.PossibleTargets
+            local count=targets==nil and 0 or _denseLen(targets)
+            if count==nil then stop("Resolution targets unavailable"); return end
+            if count==0 then
+                if res.TargetType~="PlayerType" and pref.t==0 then targetIdx=0 end
+            elseif res.TargetType~="PlayerType" and type(pref.t)=="number" then
+                if pref.t>=0 and pref.t<count then targetIdx=pref.t end
+            else
+                for ti,tgt in ipairs(targets) do
+                    local matches
+                    if res.TargetType=="PlayerType" then matches=tonumber(pref.t)~=nil and tonumber(tgt)==tonumber(pref.t)
+                    else matches=tostring(tgt)==pref.t end
+                    if matches then
+                        if targetIdx~=nil then stop("Ambiguous resolution target"); return end
+                        targetIdx=ti-1
+                    end
+                end
+            end
             if targetIdx==nil then stop("Target not found for "..pref.key); return end
             generalCosts=generalCosts or nativeVoteCosts(wc,me); if not generalCosts then stop("Resolution vote costs unavailable"); return end
             seenRes[pref.key]=true; plan[#plan+1]={{hash=res.Type,pref=pref,target=targetIdx,costs=generalCosts,targetKey=targets and reviewTarget(res.TargetType,targets[targetIdx+1]),ruleType=GameInfo.Resolutions[res.Type].ResolutionType}}

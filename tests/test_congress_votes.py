@@ -1,12 +1,11 @@
 """Validate explicit vote input before the fake connection can send any Lua."""
 
 import asyncio
-import json
 
 import pytest
 
 from civ_api import GameState
-from civ_api import build_register_wc_voter
+from test_congress_eligibility import CongressConn
 
 
 VOTE = {"hash": -513644209, "option": 2, "target": 7, "votes": 3}
@@ -43,10 +42,11 @@ def test_invalid_values_never_send(field, value):
     assert conn.calls == []
 
 
-@pytest.mark.parametrize("target", [0, 2, "YIELD_SCIENCE", 'DISTRICT_"QUOTED"'])
-def test_non_player_target_accepts_query_index_or_escaped_raw_value(target):
-    lua = build_register_wc_voter([VOTE | {"target": target}])
-    assert f"t={json.dumps(target, ensure_ascii=False)}" in lua
-    assert 'elseif type(pref.t) == "number" then' in lua
-    assert "pref.t < #targets then targetIdx = pref.t" in lua
-    assert "tostring(tgt) == pref.t" in lua
+@pytest.mark.parametrize(("target", "expected"), [(0, 0), (2, 2), ("YIELD_SCIENCE", 0), ('DISTRICT_"QUOTED"', 2)])
+def test_non_player_target_accepts_query_index_or_escaped_raw_value(target, expected):
+    conn = CongressConn({}, stage="STAGE1", resolutions=[
+        {"Type": 13, "PossibleTargets": ["YIELD_SCIENCE", "YIELD_FOOD", 'DISTRICT_"QUOTED"']},
+    ])
+    asyncio.run(GameState(conn).queue_wc_votes([VOTE | {"hash": 13, "target": target}]))
+    assert conn.operations[0][1] == "vote"
+    assert conn.operations[0][2]["target"] == expected

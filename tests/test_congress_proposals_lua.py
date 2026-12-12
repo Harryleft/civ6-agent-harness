@@ -159,3 +159,25 @@ proposals={Proposals={[777]={ProposalsOfType={{TypeName="WC_EMERGENCY_RELIGIOUS"
         {"proposal_key": "WC_EMERGENCY_RELIGIOUS_2_3", "option": 1, "votes": 2},
     ]))
     assert conn.operations[0] == (0, "discussion", {"sender": 3, "target": 2, "votes": 2})
+
+
+def test_missing_stage_one_resolutions_cannot_submit_an_empty_ballot():
+    conn = CongressConn({}, stage="STAGE1")
+    conn.lua.execute("resolutions=nil")
+    result = run(GameState(conn).queue_wc_votes([]))
+    assert conn.operations == [] and conn.actions == []
+    assert "WC_VOTE_PREFERENCES" in result
+
+
+@pytest.mark.parametrize("target_type,targets,choice", [
+    ("PlayerType", ["1", 1], 1),
+    ("YieldType", ["YIELD_SCIENCE", "YIELD_SCIENCE"], "YIELD_SCIENCE"),
+    ("YieldType", {2: "YIELD_SCIENCE"}, 0),
+])
+def test_bad_native_target_list_never_votes_for_an_arbitrary_slot(target_type, targets, choice):
+    conn = CongressConn({}, stage="STAGE1", resolutions=[
+        {"Type": 13, "TargetType": target_type, "PossibleTargets": targets},
+    ])
+    result = run(GameState(conn).queue_wc_votes([RES_VOTE | {"target": choice}]))
+    assert conn.operations == [] and conn.actions == []
+    assert "WC_VOTE_PREFERENCES" in result
