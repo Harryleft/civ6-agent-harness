@@ -9,8 +9,7 @@ from time import perf_counter_ns
 
 import pytest
 
-from civ_mcp import decision, lua
-from civ_mcp.end_turn import _world_observation
+from civ_api import decision, end_turn, lua, narrate
 
 
 def readers(cities):
@@ -41,7 +40,7 @@ def command(selected, *, packed=True):
 
 def unpack(report, selected):
     lines = report.splitlines()
-    scope = _world_observation(lines)
+    scope = end_turn._world_observation(lines)
     frames = decision.unpack_sections(lines, selected)
     if set(frames) != set(selected) or not all(f['complete'] for f in frames.values()):
         raise ValueError("Incomplete probe")
@@ -79,7 +78,6 @@ def replace_json(rows, change):
 
 
 def test_live_diplomacy_preserves_local_and_foreign_pacts():
-    from civ_mcp import narrate
     rows = sample()['diplomacy']
     russia, scotland, unmet = lua.parse_diplomacy_response(rows)
     assert russia.defensive_pacts == [2] and scotland.defensive_pacts == [1]
