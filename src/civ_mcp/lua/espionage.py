@@ -146,14 +146,13 @@ for i, u in Players[me]:GetUnits():Members() do
             local x, y = u:GetX(), u:GetY()
             local name = Locale.Lookup(u:GetName())
             local uid = u:GetID()
-            local rank = 1
-            local xp = 0
-            local exp = u:GetExperience()
-            if exp then
+            local rank,xp
+            local ok_exp,exp = pcall(function() return u:GetExperience() end)
+            if ok_exp and exp then
                 local ok_r, lv = pcall(function() return exp:GetLevel() end)
-                if ok_r and lv then rank = lv end
+                if ok_r and type(lv)=="number" then rank = lv end
                 local ok_x, ep = pcall(function() return exp:GetExperiencePoints() end)
-                if ok_x and ep then xp = ep end
+                if ok_x and type(ep)=="number" then xp = ep end
             end
             local moves = u:GetMovesRemaining()
             local cityName = "none"
@@ -270,15 +269,19 @@ def _validate_spies(records, owner):
             # The native reader omits ReturnTurn=-1 (not travelling).
             if (len(row) != 8 or any(type(row[i]) is not int for i in (2, 3, 4, 5, 7))
                     or not isinstance(row[1], str) or not row[1].strip()
-                    or row[4] < 1 or row[5] < 0 or not -1 <= row[7] <= 62):
+                    or not isinstance(row[6], str) or row[4] < 1 or row[5] < 0 or not -1 <= row[7] <= 62):
                 raise ValueError("Malformed travelling spy")
             continue
         if (row[0] != "SPY" or len(row) not in (13, 14, 15, 16)
-                or any(type(row[i]) is not int for i in (1, 3, 4, 5, 9))
-                or row[1] < 0 or row[1] in ids or type(row[6]) not in (int, float)
+                or any(type(row[i]) is not int for i in (1, 3, 4, 9))
+                or not isinstance(row[2], str) or not row[2].strip() or not isinstance(row[8], str)
+                or row[1] < 0 or row[1] in ids
                 or type(row[7]) not in (int, float) or not isinstance(row[11], str)):
             raise ValueError("Malformed or duplicate spy")
-        if min(row[5:8]) < 0 or not -1 <= row[9] <= 62:
+        if ((row[5] is not None and (type(row[5]) is not int or row[5] < 1))
+                or (row[6] is not None and (type(row[6]) is not int or row[6] < 0))
+                or row[7] < 0 or not -1 <= row[9] <= 62
+                or (row[12] != "in_transit" and min(row[3:5]) < 0)):
             raise ValueError("Invalid spy progress or host")
         if ((row[12] != "on_mission" and row[11] != "none")
                 or (row[11] == "COUNTERSPY" and row[9] not in (-1, owner))
@@ -357,7 +360,8 @@ def parse_spies_response(lines: list[str]) -> list[SpyInfo | CapturedSpy]:
             unknown_ops = _string_list(parts[13]) if len(parts) >= 14 else []
             spies.append(SpyInfo(
                 unit_id=uid, unit_index=uid % 65536, name=parts[1], x=int(parts[2]), y=int(parts[3]),
-                rank=int(parts[4]), xp=int(parts[5]), moves=_int(parts[6]), city_name=parts[7],
+                rank=None if parts[4] is None else int(parts[4]),
+                xp=None if parts[5] is None else int(parts[5]), moves=_int(parts[6]), city_name=parts[7],
                 city_owner=int(parts[8]), local_player_id=owner, available_ops=available_ops, current_mission=current_mission,
                 is_escaping=status_str == "escaping", status=status_str, escape_routes=escape_routes, unknown_ops=unknown_ops,
                 mission_targets=parts[14] if len(parts) == 15 and owner is not None else {},

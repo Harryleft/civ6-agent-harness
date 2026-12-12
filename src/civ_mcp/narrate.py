@@ -119,7 +119,7 @@ def narrate_spies(roster: list[lq.SpyInfo | lq.CapturedSpy]) -> str:
         return "No spies available yet."
 
     def spy_row(s: lq.SpyInfo) -> str:
-        rank = _RANK_NAMES.get(s.rank, f"Rank {s.rank}")
+        rank = "Rank unknown" if s.rank is None else _RANK_NAMES.get(s.rank, f"Rank {s.rank}")
         loc = f"{s.city_name}{_w(s.city_owner == s.local_player_id, ' [own]')} ({s.x},{s.y})" if s.city_name != "none" else f"({s.x},{s.y})"
         if s.unit_id is None:
             return f"  [{rank}] {s.name} — in transit to {loc} | return_turn:{s.return_turn} | unit ID unavailable until arrival"
@@ -132,7 +132,7 @@ def narrate_spies(roster: list[lq.SpyInfo | lq.CapturedSpy]) -> str:
             return " ".join([name, *(f"({x},{y})" for x, y in plots)])
         ops = ", ".join(map(operation, s.available_ops)) or ("unknown" if s.status == "unknown" or s.unknown_ops else "none")
         return (
-            f"  id:{s.unit_id} [{rank}] {s.name} — at {loc} | moves:{s.moves} | xp:{s.xp}"
+            f"  id:{s.unit_id} [{rank}] {s.name} — at {loc} | moves:{s.moves} | xp:{s.xp if s.xp is not None else 'unknown'}"
             f"{_w(mission != 'none', f' | mission: {mission}')}"
             f" | ops: {ops}"
             + (" | eligibility unknown: " + ", ".join(s.unknown_ops) if s.unknown_ops else "")

@@ -1,4 +1,6 @@
 import json
+
+import pytest
 from civ_api import lua as lq
 from civ_api import SENTINEL
 
@@ -60,3 +62,18 @@ def test_plot_choices_require_an_owner_and_exact_operation_bindings():
         rows = ([["SPY_OWNER", local]] if local is not None else []) + [[*agent, choices]]
         with pytest.raises(ValueError):
             lq.parse_spies_response(["SPY_JSON|" + json.dumps(dict(schema_version=2, row_count=len(rows), rows=rows))])
+
+
+@pytest.mark.parametrize("column, value", [
+    (2, None), (3, -9999), (5, 0), (6, 15.75), (8, False),
+])
+def test_escapes_require_an_identifiable_agent_and_no_transit_coordinates(column, value):
+    from test_domain_transitions import INDONESIA
+
+    capture = next(p for p in json.loads(INDONESIA.read_text()) if p["source"] == "DS715")
+    prefix, raw = capture["frames"]["spies"][0].split("|", 1)
+    envelope = json.loads(raw)
+    row = next(r for r in envelope["rows"] if r[0] == "SPY" and r[12] == "escaping")
+    row[column] = value
+    with pytest.raises(ValueError):
+        lq.parse_spies_response([prefix + "|" + json.dumps(envelope)])

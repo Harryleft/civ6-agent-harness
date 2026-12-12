@@ -555,3 +555,22 @@ end
     spy, = asyncio.run(GameState(conn).get_spies())
     assert "SIPHON_FUNDS" in spy.unknown_ops and "SIPHON_FUNDS" not in spy.mission_targets
     assert spy.mission_targets["GAIN_SOURCES"] == [[10, 10]]
+
+
+@pytest.mark.parametrize("getters, rank, xp", [
+    ("nil", None, None),
+    ("{GetLevel=function()return 2 end}", 2, None),
+    ("{GetLevel=function()error('unknown')end,GetExperiencePoints=function()return 15 end}", None, 15),
+    ("{GetLevel=function()return 1 end,GetExperiencePoints=function()return 0 end}", 1, 0),
+])
+def test_missing_spy_progress_is_not_a_new_recruit(getters, rank, xp):
+    from civ_api import narrate_spies
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute("u.GetExperience=function()return " + getters + " end")
+    spy, = asyncio.run(GameState(conn).get_spies())
+    assert (spy.rank, spy.xp) == (rank, xp)
+    text = narrate_spies([spy])
+    assert ("[Recruit]" in text) == (rank == 1)
+    assert ("xp:unknown" in text) == (xp is None)
+    assert "None" not in text
