@@ -204,3 +204,18 @@ def test_installed_card_relations_link_to_their_catalog_sources(tmp_path):
         assert edges[edge]['source_ref'] in leader['source_refs']
     assert edges['civilization', 'CIVILIZATION_INSTALLED']['source_ref']['table'] == 'InstalledRuleRows'
     assert leader['rule']['applied'] is False
+
+
+def test_search_matches_scoped_dlc_persona_name_without_replacing_cached_name(tmp_path):
+    data = installed_fixture()
+    context = data['tables']['InstalledRuleRows'][0]
+    data['tables']['InstalledRuleRows'].append(context | {
+        'table': 'Leaders', 'operation': 'Update', 'where': {'LeaderType': 'LEADER_BASE'},
+        'facts': {'Name': 'LOC_PERSONA'},
+    })
+    data['localization']['LOC_PERSONA'] = {'zh_Hans_CN': '同名领袖（北境王）', 'en_US': 'Same Name (Konge)'}
+    root = build(tmp_path, data)
+    for name in data['localization']['LOC_PERSONA'].values():
+        result = query(root, 'search', name, '--topic', 'civilizations', '--limit', '1')
+        assert result['total'] == 1 and result['results'][0]['id'] == 'LEADER_BASE'
+        assert result['results'][0]['names']['zh_Hans_CN'] == '同名领袖'

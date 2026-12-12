@@ -812,6 +812,17 @@ def generate(snapshot, root=None):
                 card['rule']['conditions'].append({'facts': row, 'source_ref': ref})
     add_mechanisms(topics, cards, tables, curated)
     installed_civilizations(topics, cards, snapshot)
+    # Persona packs can rename an existing leader. Keep the cached identity
+    # and expose these conditional localized names as search aliases only.
+    for index, record in enumerate(tables.get('InstalledRuleRows', [])):
+        where = record.get('where', {})
+        if record['table'] != 'Leaders' or record['operation'] != 'Update' or set(where) != {'LeaderType'}:
+            continue
+        leader = cards.get(where['LeaderType'])
+        labels = snapshot['localization'].get(record['facts'].get('Name'), {})
+        if leader and labels and labels != leader['names']:
+            ref = attach(leader, 'InstalledRuleRows', index)
+            leader.setdefault('aliases', []).append({'names': labels, 'source_ref': ref})
     return {topic: {'schema_version': 1, 'topic': topic, 'cards': sorted(values, key=lambda c: c['id'])} for topic, values in topics.items()}
 
 

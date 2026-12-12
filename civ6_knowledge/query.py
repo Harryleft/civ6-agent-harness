@@ -76,14 +76,18 @@ def _execute(source, args):
 
 def search_cards(source, text, topic, limit):
     needle = text.casefold()
-    matches = [card for ident, card in sorted(source.cards.items()) if (not topic or topic == card['topic']) and needle in ' '.join([ident, *card['names'].values()]).casefold()]
+    def lookup_names(card):
+        aliases = (name for alias in card.get('aliases', []) for name in alias['names'].values())
+        return [card['id'], *card['names'].values(), *aliases]
+    matches = [card for _, card in sorted(source.cards.items()) if (not topic or topic == card['topic'])
+               and needle in ' '.join(lookup_names(card)).casefold()]
     # Use an observed alternate name only when the package has no literal match.
     if not matches and needle == '科研同盟':
         alliance = source.cards.get('ALLIANCE_RESEARCH')
         if alliance and (not topic or topic == alliance['topic']):
             matches.append(alliance)
     # Keep the existing ID order for ties; a short exact name must survive --limit 1.
-    matches.sort(key=lambda card: needle not in {value.casefold() for value in (card['id'], *card['names'].values())})
+    matches.sort(key=lambda card: needle not in {value.casefold() for value in lookup_names(card)})
     return {'total': len(matches), 'limit': limit, 'truncated': len(matches) > limit, 'results': [summary(card) for card in matches[:limit]], 'status': 'found' if matches else 'not_found', 'coverage': 'captured_entities_only'}
 
 

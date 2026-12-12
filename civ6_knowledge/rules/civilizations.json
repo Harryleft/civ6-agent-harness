@@ -267984,6 +267984,18 @@
       "topic": "civilizations"
     },
     {
+      "aliases": [
+        {
+          "names": {
+            "en_US": "Catherine de Medici (Black Queen)",
+            "zh_Hans_CN": "凯瑟琳·德·美第奇（黑王后）"
+          },
+          "source_ref": {
+            "row": 2172,
+            "table": "InstalledRuleRows"
+          }
+        }
+      ],
       "id": "LEADER_CATHERINE_DE_MEDICI",
       "names": {
         "en_US": "Catherine de Medici",
@@ -277626,6 +277638,10 @@
         {
           "row": 600,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 2172,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -294923,6 +294939,18 @@
       "topic": "civilizations"
     },
     {
+      "aliases": [
+        {
+          "names": {
+            "en_US": "Cleopatra (Egyptian)",
+            "zh_Hans_CN": "克利欧佩特拉（埃及）"
+          },
+          "source_ref": {
+            "row": 20681,
+            "table": "InstalledRuleRows"
+          }
+        }
+      ],
       "id": "LEADER_CLEOPATRA",
       "names": {
         "en_US": "Cleopatra",
@@ -304275,6 +304303,10 @@
         {
           "row": 269,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 20681,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -373468,6 +373500,18 @@
       "topic": "civilizations"
     },
     {
+      "aliases": [
+        {
+          "names": {
+            "en_US": "Cambyses II",
+            "zh_Hans_CN": "冈比西斯二世"
+          },
+          "source_ref": {
+            "row": 19331,
+            "table": "InstalledRuleRows"
+          }
+        }
+      ],
       "id": "LEADER_GANDHI",
       "names": {
         "en_US": "Gandhi",
@@ -382742,6 +382786,10 @@
         {
           "row": 269,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 19331,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -386841,6 +386889,18 @@
       "topic": "civilizations"
     },
     {
+      "aliases": [
+        {
+          "names": {
+            "en_US": "Ashurbanipal",
+            "zh_Hans_CN": "亚述巴尼帕"
+          },
+          "source_ref": {
+            "row": 19327,
+            "table": "InstalledRuleRows"
+          }
+        }
+      ],
       "id": "LEADER_GILGAMESH",
       "names": {
         "en_US": "Gilgamesh",
@@ -396518,6 +396578,10 @@
         {
           "row": 148,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 19327,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -436160,6 +436224,18 @@
       "topic": "civilizations"
     },
     {
+      "aliases": [
+        {
+          "names": {
+            "en_US": "Harald Hardrada (Konge)",
+            "zh_Hans_CN": "哈拉尔德·哈德拉达（北境王）"
+          },
+          "source_ref": {
+            "row": 20537,
+            "table": "InstalledRuleRows"
+          }
+        }
+      ],
       "id": "LEADER_HARDRADA",
       "names": {
         "en_US": "Harald Hardrada",
@@ -447242,6 +447318,10 @@
         {
           "row": 535,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 20537,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -931090,6 +931170,18 @@
       "topic": "civilizations"
     },
     {
+      "aliases": [
+        {
+          "names": {
+            "en_US": "Alexander",
+            "zh_Hans_CN": "亚历山大"
+          },
+          "source_ref": {
+            "row": 19330,
+            "table": "InstalledRuleRows"
+          }
+        }
+      ],
       "id": "LEADER_PERICLES",
       "names": {
         "en_US": "Pericles",
@@ -940352,6 +940444,10 @@
         {
           "row": 269,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 19330,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -1022958,6 +1023054,18 @@
       "topic": "civilizations"
     },
     {
+      "aliases": [
+        {
+          "names": {
+            "en_US": "Qin (Mandate of Heaven)",
+            "zh_Hans_CN": "秦始皇（天命者）"
+          },
+          "source_ref": {
+            "row": 20384,
+            "table": "InstalledRuleRows"
+          }
+        }
+      ],
       "id": "LEADER_QIN",
       "names": {
         "en_US": "Qin Shi Huang",
@@ -1032368,6 +1032476,10 @@
         {
           "row": 596,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 20384,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -1074231,6 +1074343,28 @@
       "topic": "civilizations"
     },
     {
+      "aliases": [
+        {
+          "names": {
+            "en_US": "Saladin (Vizier)",
+            "zh_Hans_CN": "萨拉丁（维齐尔）"
+          },
+          "source_ref": {
+            "row": 16082,
+            "table": "InstalledRuleRows"
+          }
+        },
+        {
+          "names": {
+            "en_US": "Osorkon",
+            "zh_Hans_CN": "奥索尔孔"
+          },
+          "source_ref": {
+            "row": 19329,
+            "table": "InstalledRuleRows"
+          }
+        }
+      ],
       "id": "LEADER_SALADIN",
       "names": {
         "en_US": "Saladin",
@@ -1083646,6 +1083780,14 @@
         {
           "row": 269,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 16082,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 19329,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -1147021,6 +1147163,18 @@
       "topic": "civilizations"
     },
     {
+      "aliases": [
+        {
+          "names": {
+            "en_US": "Suleiman (Kanuni)",
+            "zh_Hans_CN": "苏莱曼一世（立法者）"
+          },
+          "source_ref": {
+            "row": 16250,
+            "table": "InstalledRuleRows"
+          }
+        }
+      ],
       "id": "LEADER_SULEIMAN",
       "names": {
         "en_US": "Suleiman",
@@ -1156970,6 +1157124,10 @@
         {
           "row": 568,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 16250,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -1200370,6 +1200528,18 @@
       "topic": "civilizations"
     },
     {
+      "aliases": [
+        {
+          "names": {
+            "en_US": "Sakir-Har",
+            "zh_Hans_CN": "雅库布赫"
+          },
+          "source_ref": {
+            "row": 19328,
+            "table": "InstalledRuleRows"
+          }
+        }
+      ],
       "id": "LEADER_TOMYRIS",
       "names": {
         "en_US": "Tomyris",
@@ -1209497,6 +1209667,10 @@
         {
           "row": 269,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 19328,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -1209509,6 +1209683,18 @@
       "topic": "civilizations"
     },
     {
+      "aliases": [
+        {
+          "names": {
+            "en_US": "Augustus Caesar",
+            "zh_Hans_CN": "奥古斯都·凯撒"
+          },
+          "source_ref": {
+            "row": 19332,
+            "table": "InstalledRuleRows"
+          }
+        }
+      ],
       "id": "LEADER_TRAJAN",
       "names": {
         "en_US": "Trajan",
@@ -1218696,6 +1218882,10 @@
         {
           "row": 269,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 19332,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -1219597,6 +1219787,18 @@
       "topic": "civilizations"
     },
     {
+      "aliases": [
+        {
+          "names": {
+            "en_US": "Teddy Roosevelt (Bull Moose)",
+            "zh_Hans_CN": "泰迪·罗斯福（进步党）"
+          },
+          "source_ref": {
+            "row": 20788,
+            "table": "InstalledRuleRows"
+          }
+        }
+      ],
       "id": "LEADER_T_ROOSEVELT",
       "names": {
         "en_US": "Teddy Roosevelt",
@@ -1230503,6 +1230705,10 @@
         {
           "row": 525,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 20788,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -1240760,6 +1240966,18 @@
       "topic": "civilizations"
     },
     {
+      "aliases": [
+        {
+          "names": {
+            "en_US": "Victoria (Age of Empire)",
+            "zh_Hans_CN": "维多利亚（帝国时代）"
+          },
+          "source_ref": {
+            "row": 20538,
+            "table": "InstalledRuleRows"
+          }
+        }
+      ],
       "id": "LEADER_VICTORIA",
       "names": {
         "en_US": "Victoria",
@@ -1250754,6 +1250972,10 @@
         {
           "row": 615,
           "table": "Requirements"
+        },
+        {
+          "row": 20538,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
