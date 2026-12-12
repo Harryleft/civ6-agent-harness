@@ -67,7 +67,8 @@ def search(snapshot, cards, query="", filters=None, match="any", limit=20, offse
             # The modifier identifier also names its owner (e.g. PLAYER_CULTURE);
             # the dynamic effect identifies the government slot or yield it changes.
             effect = effect_types.get(kind, kind)
-            if "COST" not in effect:
+            # Purchase and patronage rules use YieldType for the payment currency.
+            if "COST" not in effect and "DISCOUNT" not in effect:
                 yields = str(args.get("YieldType", "")).split(",")
                 amounts = str(amount).split(",")
                 if len(yields) == len(amounts):

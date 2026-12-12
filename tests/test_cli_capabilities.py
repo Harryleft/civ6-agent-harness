@@ -170,3 +170,15 @@ def test_reveal_technology_retains_resource_tile_yield_evidence(committed_knowle
         evidence = [ref for item in result['results'] if item['id'] == tech
                     for ref in item['match_evidence'][tag]]
         assert any(ref['table'] == 'Resource_YieldChanges' and ref['via'] == resource for ref in evidence)
+
+
+def test_oracle_presents_real_faith_yield_separately_from_patronage_currency(committed_knowledge_root):
+    from civ_api import research_catalog
+    root = committed_knowledge_root
+    tables = json.loads((root / 'sources/snapshot.json').read_bytes())['tables']
+    result = research_catalog.query(root, 'civic', query='CIVIC_MYSTICISM', filters=['faith'])
+    oracle = [ref for item in result['results'] if item['id'] == 'CIVIC_MYSTICISM'
+              for ref in item['match_evidence']['faith'] if ref.get('via') == 'BUILDING_ORACLE']
+    facts = [tables[ref['table']][ref['row']] for ref in oracle]
+    assert any(fact.get('YieldType') == 'YIELD_FAITH' and fact.get('YieldChange') == 1 for fact in facts)
+    assert all(fact.get('ModifierId') != 'ORACLE_PATRONAGE_FAITH_DISCOUNT' for fact in facts)
