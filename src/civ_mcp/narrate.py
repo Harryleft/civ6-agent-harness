@@ -715,7 +715,8 @@ def narrate_governors(gov: lq.GovernorStatus) -> str:
         if governor.assigned_city_id >= 0:
             progress = "establishment unknown"
             if governor.is_established is not None:
-                progress = "established" if governor.is_established else f"{number(governor.turns_to_establish)} turns to establish"
+                turns = governor.turns_to_establish
+                progress = "established" if governor.is_established else f"{number(turns)} {'turn' if turns == 1 else 'turns'} to establish"
             owner = governor.assigned_city_owner if governor.assigned_city_owner is not None else "unknown"
             state = f"{governor.assigned_city_name} ({progress}) [owner:{owner}, city:{governor.assigned_city_id}]"
         return state if governor.neutralized_turns is not None else state + " (neutralization unknown)"

@@ -953,3 +953,19 @@ def test_turn_wait_does_not_hide_congress_vote_or_review(stage, local, provision
     report = run(server.get_world_congress(ctx))
     assert ("Provisional" in report) is provisional
     assert game.turn_pending and not game.called("end_turn")
+
+
+def test_governor_arrival_waits_for_turn_confirmation():
+    from civ_api import lua as lq
+    ctx = make_ctx()
+    game = app_of(ctx).game
+    game._pending_end_turn = True
+    amani = lq.AppointedGovernor("GOVERNOR_THE_AMBASSADOR", "Amani", 65536, "Geneva", False, 1, assigned_city_owner=9)
+    game.script["get_governors"] = lq.GovernorStatus(0, 10, False, [amani])
+    report = run(server.get_governors(ctx))
+    assert "1 turn to establish" in report and "Provisional" in report
+    assert report.outcome["status"] == "unknown" and game.turn_pending
+    game._pending_end_turn = False
+    amani.is_established = True
+    settled = run(server.get_governors(ctx))
+    assert "established" in settled and "Provisional" not in settled
