@@ -69,10 +69,25 @@ for _,c in Players[me]:GetCities():Members() do
   end); cityTargetsKnown=ok; if not ok then cityTargets={} end
  end
  local pillDistricts,distLocs,pillBuildings,allBuildings={},{},{},{}
+ local completed,damagedSites,completeKnown,damageKnown={},{},true,true
  for _,d in c:GetDistricts():Members() do
   local dInfo=GameInfo.Districts[d:GetType()]
-  if dInfo and dInfo.DistrictType~="DISTRICT_CITY_CENTER" then distLocs[#distLocs+1]=dInfo.DistrictType.."@"..d:GetX()..","..d:GetY() end
-  if d:IsPillaged() and dInfo then pillDistricts[#pillDistricts+1]=dInfo.DistrictType end
+  if dInfo then
+   local location=observed(function()
+    local dx,dy=d:GetX(),d:GetY()
+    if integer(dx) and integer(dy) and dx>=0 and dy>=0 then return dInfo.DistrictType.."@"..dx..","..dy end
+   end)
+   if not location then completeKnown=false; damageKnown=false
+   elseif dInfo.DistrictType~="DISTRICT_CITY_CENTER" then distLocs[#distLocs+1]=location end
+   local complete=observed(function() return d:IsComplete() end)
+   local pillaged=observed(function() return d:IsPillaged() end)
+   if complete==true then completed[#completed+1]=location
+   elseif complete~=false then completeKnown=false end
+   if pillaged==true then
+    pillDistricts[#pillDistricts+1]=dInfo.DistrictType
+    damagedSites[#damagedSites+1]=location
+   elseif pillaged~=false then damageKnown=false end
+  else completeKnown=false;damageKnown=false end
  end
  local pBuildings,buildingDamageKnown=c:GetBuildings(),true
  for bldg in GameInfo.Buildings() do if pBuildings:HasBuilding(bldg.Index) then
@@ -134,10 +149,8 @@ for _,c in Players[me]:GetCities():Members() do
   if source then emit("CITYCONVERSION",c:GetID(),producing,source,project.CreateBuilding) end
  end) end
  pcall(function()
-  local completed={}
-  for _,d in c:GetDistricts():Members() do local info=GameInfo.Districts[d:GetType()]; if info and d:IsComplete() then completed[#completed+1]=info.DistrictType.."@"..d:GetX()..","..d:GetY() end end
   local civ,seed,cityId,cityOwner=PlayerConfigurations[me]:GetCivilizationTypeName(),GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),c:GetID(),c:GetOwner()
-  emit("CITYFACTS",cityId,cityOwner,civ,seed,A(completed))
+  emit("CITYFACTS",cityId,cityOwner,civ,seed,completeKnown and A(completed) or nil,damageKnown and A(damagedSites) or nil)
   local majority=nil; if cityOwner==me then local v=observed(function() return c:GetReligion():GetMajorityReligion() end); if integer(v) and v>=-1 then majority=v end end
   emit("CITYRELIGION",cityId,cityOwner,me,civ,seed,majority,majorityName(majority))
  end)
@@ -587,7 +600,7 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
     details = {"CITYATTACKS", "CITYRESOURCES", "CITYSITES", "CITYTILES", "CITYBLDG", "CITYCONVERSION", "CITYFACTS"}
     occurrences = Counter((r[0], _city_id(r)) for r in records if r[0] in details)
     # A missing world identity is optional. If all copies lack one, keep the basic census.
-    located = {_city_id(r) for r in records if r[0] == "CITYFACTS" and len(r) == 6 and r[4] is not None}
+    located = {_city_id(r) for r in records if r[0] == "CITYFACTS" and len(r) in (6, 7) and r[4] is not None}
     # Bind by full city ID, not by adjacency. Ignore every copy of ambiguous evidence.
     for parts in sorted(records, key=lambda r: r[0] != "CITY"):
         tag = parts[0]
@@ -628,9 +641,19 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
         elif tag == "CITYFACTS":
             try:
                 cid, owner, seed = (_json_int(parts[i]) for i in (1, 2, 4))
-                if len(parts) == 6 and parts[3].startswith("CIVILIZATION_") and cid in city_by_id:
+                if len(parts) in (6, 7) and parts[3].startswith("CIVILIZATION_") and cid in city_by_id:
                     c = city_by_id[cid]
-                    c.owner_id, c.game_identity, c.completed_districts = owner, (parts[3].removeprefix("CIVILIZATION_").lower(), seed), _string_list(parts[5])
+                    c.owner_id, c.game_identity = owner, (parts[3].removeprefix("CIVILIZATION_").lower(), seed)
+                    sites = _string_list(parts[5])
+                    if len(sites) != len(set(sites)) or any(
+                            not re.fullmatch(r"DISTRICT_[A-Z0-9_]+@[0-9]+,[0-9]+", s) for s in sites):
+                        continue
+                    c.completed_districts = sites
+                    if len(parts) == 7 and parts[6] is not None:
+                        damage = _string_list(parts[6])
+                        if (len(set(damage)) == len(damage) and set(damage) <= set(sites)
+                                and Counter(d.split("@")[0] for d in damage) == Counter(c.pillaged_districts)):
+                            c.damaged_district_sites = damage
             except (IndexError, ValueError, TypeError, AttributeError): pass
         elif tag != "CITY" or len(parts) not in (34, 35, 36):
             problems.append("City response contains a truncated or unrecognized row")

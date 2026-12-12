@@ -1399,7 +1399,8 @@ class GameState:
                 city_id=c.city_id, name=c.name, population=c.population, currently_building=c.currently_building, x=c.x, y=c.y,
                 owner_id=c.owner_id, game_identity=c.game_identity, buildings=["BUILDING_" + b for b in c.buildings] if c.game_identity is not None else None,
                 pillaged_buildings=c.pillaged_buildings if c.building_damage_known else None, project_conversion=c.project_conversion,
-                completed_districts=c.completed_districts, food_surplus=c.food_surplus, turns_to_grow=c.turns_to_grow, loyalty=c.loyalty, loyalty_per_turn=c.loyalty_per_turn,
+                completed_districts=c.completed_districts, damaged_district_sites=c.damaged_district_sites,
+                food_surplus=c.food_surplus, turns_to_grow=c.turns_to_grow, loyalty=c.loyalty, loyalty_per_turn=c.loyalty_per_turn,
             ) for c in cities_list},
             current_research=overview.current_research, current_civic=overview.current_civic, stockpiles=stockpiles,
         )
@@ -1442,6 +1443,13 @@ class GameState:
             witnessed = same and before.completed_after.get(cid) == item
             if item not in PRODUCTION_STATUS_TEXT and (ca.currently_building != item or witnessed):
                 now = PRODUCTION_STATUS_TEXT.get(ca.currently_building, ca.currently_building)
+                if same and item.startswith("DISTRICT_") and ca.damaged_district_sites is not None:
+                    repaired = [site for site in cb.damaged_district_sites or ()
+                                if site.startswith(item + "@") and site in (cb.completed_districts or ())
+                                and site in (ca.completed_districts or ()) and site not in ca.damaged_district_sites]
+                    if len(repaired) == 1:
+                        add(2, "city", f"{ca.name} repaired {repaired[0]}. Now: {now}.")
+                        continue
                 if (same and item in (cb.pillaged_buildings or ()) and item in (ca.buildings or ())
                         and ca.pillaged_buildings is not None and item not in ca.pillaged_buildings):
                     add(2, "city", f"{ca.name} repaired {item}. Now: {now}.")

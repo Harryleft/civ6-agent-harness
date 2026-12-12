@@ -113,3 +113,20 @@ def test_repair_in_progress_is_not_listed_as_waiting_for_repair():
     city.pillaged_districts = ["DISTRICT_CAMPUS"]
     report = narrate_cities([city])
     assert "Repair in progress: CAMPUS" in report and "PILLAGED: CAMPUS" not in report
+
+
+@pytest.mark.parametrize("damage, completed", [("0", "true"), ("nil", "true"), ("false", "0"), ("true", "true")])
+def test_native_district_damage_requires_boolean_evidence_at_a_complete_site(damage, completed):
+    conn = MajorityConn("""
+GameInfo.Districts[7]={DistrictType="DISTRICT_HARBOR"}
+local district={GetType=function()return 7 end,GetX=function()return 38 end,GetY=function()return 6 end,
+ IsPillaged=function()return DAMAGE end,IsComplete=function()return COMPLETE end}
+owned[1].GetDistricts=function()return {Members=function()return ipairs({district}) end} end
+""".replace("DAMAGE", damage).replace("COMPLETE", completed))
+    values, _ = asyncio.run(GameState(conn).get_cities())
+    city = values[0]
+    assert city.pillaged_districts == (["DISTRICT_HARBOR"] if damage == "true" else [])
+    if completed == "0":
+        assert city.completed_districts is None
+    expected = ["DISTRICT_HARBOR@38,6"] if damage == "true" else None
+    assert city.damaged_district_sites == expected

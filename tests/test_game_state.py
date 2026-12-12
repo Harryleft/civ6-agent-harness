@@ -427,6 +427,20 @@ class TestDiffSnapshots:
             assert ("repaired BUILDING_SHIPYARD" in event.message) is expected
             assert ("completion unconfirmed" in event.message) is not expected
 
+    def test_repaired_district_requires_the_same_completed_site_and_observed_damage(self):
+        item, site = "DISTRICT_HARBOR", "DISTRICT_HARBOR@38,6"
+        facts = dict(x=37, y=7, owner_id=0, game_identity=("indonesia", 2064122368),
+                     completed_districts=[site], damaged_district_sites=[site])
+        before = _snap(cities={5: _city(5, building=item, **facts)})
+        for change, expected in [
+            ({}, True), ({"damaged_district_sites": None}, False), ({"damaged_district_sites": [site]}, False),
+            ({"completed_districts": []}, False), ({"completed_districts": ["DISTRICT_HARBOR@39,6"]}, False),
+            ({"owner_id": 1}, False), ({"game_identity": ("indonesia", 1)}, False),
+        ]:
+            after = _snap(cities={5: _city(5, **(facts | {"damaged_district_sites": []} | change))})
+            event, = self.diff(before, after)
+            assert ("repaired DISTRICT_HARBOR" in event.message) is expected
+
     def test_native_project_completion_survives_a_repeated_queue_item(self):
         project = "PROJECT_TRAIN_ATHLETES"
         facts = dict(x=29, y=13, owner_id=0, game_identity=("germany", 91))
