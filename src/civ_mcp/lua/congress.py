@@ -349,6 +349,7 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
         if session != headers[0][1]:
             raise ValueError("World Congress session changed during observation")
     resolutions, proposals, eligible_pairs = set(), set(), set()
+    resolution_types = set()
     status_in_session = headers[0][1]
     proposal_headers = {}
     malformed = False
@@ -372,6 +373,8 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
                 raise ValueError("Invalid or duplicate World Congress resolution")
             if (type(p[7]) is not bool or type(p[8]) is not int or p[11] not in ("", "A", "B")
                     or not all(isinstance(p[i], str) for i in (2, 3, 4, 5, 6, 9)) or not p[2].strip()
+                    or not p[3].strip() or p[8] < -1 or p[2] in resolution_types
+                    or (p[2].startswith("HASH_") and p[2] != f"HASH_{p[1]}")
                     or (not p[7] and (p[8] != -1 or p[9] or p[11]))
                     or not isinstance(p[10], list) or any(not isinstance(t, str) for t in p[10])):
                 raise ValueError("Malformed World Congress outcome or targets")
@@ -390,6 +393,7 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
                     raise ValueError("Resolution target does not match its ballot index")
                 targets.add(key)
             resolutions.add(p[1])
+            resolution_types.add(p[2])
             status.resolutions.append(CongressResolution(p[2], int(p[1]), p[3], p[4], p[5], p[6], list(p[10]), p[7] is True, int(p[8]), p[9], p[11] if p[11] in ("A", "B") else ""))
         elif t == "WC_PROP":
             if len(p) != 22:

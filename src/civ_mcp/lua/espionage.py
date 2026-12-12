@@ -279,20 +279,23 @@ def _validate_spies(records, owner):
             # The native reader omits ReturnTurn=-1 (not travelling).
             if (len(row) != 8 or any(type(row[i]) is not int for i in (2, 3, 4, 5, 7))
                     or not isinstance(row[1], str) or not row[1].strip()
-                    or not isinstance(row[6], str) or row[4] < 1 or row[5] < 0 or not -1 <= row[7] <= 62):
+                    or not isinstance(row[6], str) or min(row[2:4]) < -9999 or row[4] < 1 or row[5] < 0 or not -1 <= row[7] <= 62):
                 raise ValueError("Malformed travelling spy")
             continue
         if (row[0] != "SPY" or len(row) not in (13, 14, 15, 16, 17)
                 or any(type(row[i]) is not int for i in (1, 3, 4, 9))
                 or not isinstance(row[2], str) or not row[2].strip() or not isinstance(row[8], str)
                 or row[1] < 0 or row[1] % 65536 in slots
-                or type(row[7]) not in (int, float) or not isinstance(row[11], str)):
+                or type(row[7]) is not int or not isinstance(row[11], str)):
             raise ValueError("Malformed or duplicate spy")
         if ((row[5] is not None and (type(row[5]) is not int or row[5] < 1))
                 or (row[6] is not None and (type(row[6]) is not int or row[6] < 0))
-                or row[7] < 0 or not -1 <= row[9] <= 62
+                or row[7] < 0 or not -1 <= row[9] <= 62 or not row[8].strip()
+                or (row[12] == "in_transit" and (row[3] != -9999 or row[9] != -1))
                 or (row[12] != "in_transit" and min(row[3:5]) < 0)):
             raise ValueError("Invalid spy progress or host")
+        if row[12] == "on_mission" and row[11] not in SPY_OPERATIONS:
+            raise ValueError("Unidentified spy mission")
         if ((row[12] != "on_mission" and row[11] != "none")
                 or (row[11] == "COUNTERSPY" and row[9] not in (-1, owner))
                 or (row[9] == owner and row[11] in SPY_OPERATIONS and row[11] not in ("COUNTERSPY", "TRAVEL"))):
@@ -312,8 +315,6 @@ def _validate_spies(records, owner):
         if len(row) == 17:
             if row[16] is not None and (row[12] != "on_mission" or type(row[16]) is not int or row[16] < 0):
                 raise ValueError("Invalid active mission end turn")
-            if row[12] == "on_mission" and row[11] not in SPY_OPERATIONS:
-                raise ValueError("Unidentified spy mission")
             if not isinstance(row[15], dict) or row[15].keys() != set(ops):
                 raise ValueError("Missing spy destination")
         if len(row) >= 16:

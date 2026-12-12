@@ -601,7 +601,7 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
         elif tag == "CIV":
             if len(parts) != 13 or type(parts[1]) is not int or not 0 <= parts[1] <= 62 or parts[1] in civs:
                 raise ValueError("Invalid or duplicate diplomatic player")
-            if not valid_cells(parts[2:], "ssbbsiibbbb") or parts[8] < 0:
+            if not valid_cells(parts[2:], "ssbbsiibbbb") or parts[8] < 0 or not all(parts[i].strip() for i in (2, 3, 6)):
                 raise ValueError("Unknown diplomatic relationship flag")
             # War is read separately even before contact. Other values are redacted.
             if not parts[4] and (parts[2:4] != ["Unmet Civilization", "Unknown Leader"]
@@ -629,7 +629,8 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
             civ = civs[parts[1]]
             if tag == "MOD":
                 # Lua gsub may append its replacement count after the text.
-                if not valid_cells(parts[2:4], "is"):
+                if (not valid_cells(parts[2:4], "is") or len(parts) not in (4, 5)
+                        or (len(parts) == 5 and (type(parts[4]) is not int or parts[4] < 0))):
                     raise ValueError("Invalid diplomatic modifier")
                 civ.modifiers.append(DiplomacyModifier(score=parts[2], text=parts[3]))
                 civ.relationship_score += parts[2]
@@ -645,7 +646,8 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
                 our_strength = parts[3]
                 civ.military_strength, civ._our_military = parts[2:]
             elif tag == "ECITY":
-                if (not valid_cells(parts[2:], "siiinnii") or min(parts[3:5]) < 0 or parts[5] < 1):
+                if (not valid_cells(parts[2:], "siiinnii") or not parts[2].strip()
+                        or min(*parts[3:5], *parts[8:10]) < 0 or parts[5] < 1):
                     raise ValueError("Invalid city observation")
                 center = tuple(parts[3:5])
                 if center in centers:
@@ -670,6 +672,8 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
                         parts[3:] != ["???", "Requires Secret diplomatic visibility (spy or alliance)"]):
                     raise ValueError("Hidden agenda below the required visibility")
                 civ.agendas.append(AgendaInfo(*parts[2:]))
+            else:
+                raise ValueError("Unknown diplomatic detail")
     for pid, civ in civs.items():
         if ("CIVCITIES", pid) in singletons and civ.num_cities < len(civ.visible_cities):
             raise ValueError("Visible cities exceed the reported total")

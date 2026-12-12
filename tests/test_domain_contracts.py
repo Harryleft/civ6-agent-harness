@@ -33,13 +33,15 @@ def changes(key, lines):
             copy[index][column] = value
             return [prefix + "|" + json.dumps(dict(frame, rows=copy), ensure_ascii=False), *lines[1:]]
 
-        power = center = slot = None
+        power = center = slot = resolution = None
         declaring = {r[1] for r in rows if r[0] == "ACTIONS" and "DECLARE_WAR" in r[2]}
         hidden = {r[1] for r in rows if r[0] == "CIV" and r[8] < 3}
         for i, r in enumerate(rows):
             if r[0] == "CIV" and not r[4]:
                 yield "unmet", edit(i, 10, True)
             elif r[0] == "CIV":
+                yield "empty_contact", edit(i, 2, " ")
+                yield "empty_relationship", edit(i, 6, "")
                 yield "negative_access", edit(i, 8, -1)
                 if r[1] in declaring:
                     yield "war_twice", edit(i, 5, True)
@@ -49,13 +51,28 @@ def changes(key, lines):
                 if power is not None:
                     yield "own_strength", edit(i, 3, power + 1)
                 power = r[3]
+            elif r[0] == "MOD":
+                yield "modifier_tail", edit(i, slice(4, None), ["extra"])
+                yield "unrecognized_detail", edit(i, 0, "MODIFIER")
             elif r[0] == "ECITY":
+                yield "nameless_center", edit(i, 2, "")
+                yield "negative_walls", edit(i, 8, -1)
                 if center is not None:
                     yield "city_center", edit(i, slice(3, 5), center)
                 center = r[3:5]
             elif r[0] == "AGENDA" and r[1] in hidden and r[2] == "HIDDEN":
                 yield "hidden_agenda", edit(i, 4, "disclosed")
+            elif r[0] == "OFFMAP_SPY":
+                yield "invalid_destination", edit(i, 2, -10000)
             elif r[0] == "SPY":
+                yield "fractional_moves", edit(i, 7, 0.25)
+                if r[9] >= 0:
+                    yield "unnamed_station", edit(i, 8, " ")
+                if r[12] == "on_mission":
+                    yield "invalid_current_mission", edit(i, 11, "INVALID")
+                    yield "offmap_on_mission", edit(i, 3, -9999)
+                if r[12] == "idle":
+                    yield "transit_in_city", edit(i, slice(10, None), [[], "none", "in_transit", [], [], {}, None])
                 if slot is not None:
                     yield "two_generations", edit(i, 1, slot + 65536)
                 slot = r[1]
@@ -65,6 +82,13 @@ def changes(key, lines):
                 if r[15].get("TRAVEL"):
                     yield "duplicate_destination", edit(i, 15, dict(r[15], TRAVEL=r[15]["TRAVEL"] * 2))
             elif r[0] == "WC_RES":
+                if resolution is not None:
+                    yield "split_resolution_hash", edit(i, 2, resolution)
+                resolution = r[2]
+                yield "fabricated_hash", edit(i, 2, f"HASH_{r[1]+1}")
+                yield "empty_resolution_title", edit(i, 3, " ")
+                if r[7]:
+                    yield "invalid_winner", edit(i, 8, -2)
                 yield "missing_resolution", edit(i, 2, " ")
                 if r[7]:
                     yield "wrong_phase", edit(i, 7, False)
@@ -158,6 +182,10 @@ def test_five_domains_against_live_projections():
         "blocked_purchase", "unsupported_price", "negative_access", "war_twice", "invented_action",
         "two_generations", "missing_resolution", "inactive_stale",
         "blank_order", "unquoted_gold",
+        "empty_contact", "empty_relationship", "nameless_center", "negative_walls",
+        "modifier_tail", "unrecognized_detail", "invalid_destination", "fractional_moves",
+        "unnamed_station", "invalid_current_mission", "offmap_on_mission", "transit_in_city",
+        "split_resolution_hash", "fabricated_hash", "empty_resolution_title", "invalid_winner",
     }
 
 
