@@ -230,15 +230,25 @@ def parse_city_states_response(lines: list[str]) -> EnvoyStatus:
 
 
 def parse_dedications_response(lines: list[str]) -> DedicationStatus:
-    age_type, era, era_score, dark_t, gold_t, allowed = "Normal", 0, 0, 0, 0, 0; active, choices = [], []
-    era_name = None
+    headers = [line.split("|", 7) for line in lines if line.startswith("STATUS|")]
+    if len(headers) != 1 or len(headers[0]) < 7:
+        raise ValueError("Dedication status missing, truncated or repeated")
+    header = headers[0]
+    age_type = header[1]
+    try:
+        era, era_score, dark_t, gold_t, allowed = map(int, header[2:7])
+    except ValueError as exc:
+        raise ValueError("Dedication status contains invalid numbers") from exc
+    if age_type not in {"Normal", "Golden", "Heroic", "Dark"} or era < 0 or allowed < 0:
+        raise ValueError("Dedication age, era or selection count invalid")
+    era_name = header[7].strip() if len(header) == 8 else None
+    active, choices = [], []
     for line in lines:
-        if line.startswith("STATUS|"):
-            p = line.split("|", 7)
-            era_name = p[7].strip() or None if len(p) == 8 else None
-            if len(p) >= 7: age_type, era, era_score, dark_t, gold_t, allowed = p[1], int(p[2]), int(p[3]), int(p[4]), int(p[5]), int(p[6])
-        elif line.startswith("ACTIVE|"): active.append(line.split("|", 1)[1])
+        if line.startswith("ACTIVE|"): active.append(line.split("|", 1)[1])
         elif line.startswith("CHOICE|"):
             p = line.split("|", 5)
-            if len(p) >= 6: choices.append(DedicationChoice(int(p[1]), p[2], p[3], p[4], p[5]))
+            if len(p) != 6: raise ValueError("Dedication choice is truncated")
+            choices.append(DedicationChoice(int(p[1]), p[2], p[3], p[4], p[5]))
+    if len({c.index for c in choices}) != len(choices) or len(choices) < allowed:
+        raise ValueError("Dedication choices missing or repeated")
     return DedicationStatus(age_type, era, era_score, dark_t, gold_t, allowed, active, choices, era_name)

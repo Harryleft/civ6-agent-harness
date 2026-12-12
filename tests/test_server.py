@@ -253,6 +253,17 @@ def test_generated_strategy_readers_return_named_reports():
     assert "Golden Age — 未来时代" in dedications and "[3] Monumentality: Golden bonus" in dedications
 
 
+@pytest.mark.parametrize("damage", ["missing", "truncated", "conflicting", "no_choices"])
+def test_incomplete_dedication_state_cannot_report_an_ancient_normal_age_or_no_choice(damage):
+    from civ_api import lua as lq
+    status = "STATUS|Normal|7|13|11|22|0|信息时代"
+    rows = {"missing": [], "truncated": [status[:12]],
+            "conflicting": [status, "STATUS|Normal|0|0|0|0|0|Ancient Era"],
+            "no_choices": ["STATUS|Golden|8|39|57|68|1|未来时代"]}[damage]
+    with pytest.raises(ValueError, match="Dedication"):
+        lq.parse_dedications_response(rows)
+
+
 class TestGetSpies:
     def test_no_spies_yet(self):
         ctx = make_ctx()
