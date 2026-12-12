@@ -105,7 +105,8 @@ for row in GameInfo.Governors() do
         local cityID,cityName,established,turnsLeft,assignedCity=-1,"Unassigned",false,0,g:GetAssignedCity()
         if assignedCity then
             cityID,cityName=assignedCity:GetID(),Locale.Lookup(assignedCity:GetName())
-            established=g:IsEstablished() and true or false; if not established then turnsLeft=governorCountdown(g) end
+            established=bool(function() return g:IsEstablished() end)
+            if established==false then turnsLeft=governorCountdown(g) elseif established==nil then turnsLeft=nil end
         end
         local neutralized=observed(function() return g:GetNeutralizedTurns() end)
         if type(neutralized)~="number" or neutralized<0 or neutralized%1~=0 then neutralized=nil end
@@ -127,7 +128,7 @@ for gov in GameInfo.Governors() do
         else omittedAppointments=omittedAppointments+1 end
     end
 end
-emit("GOV_COVERAGE",omittedPromotions,omittedAppointments); print("GOVERNOR_JSON|"..encode({{schema_version=1,rows=rows}}))""")
+emit("GOV_COVERAGE",omittedPromotions,omittedAppointments); print("GOVERNOR_JSON|"..encode({{schema_version=2,row_count=#rows,rows=rows}}))""")
 
 
 def build_city_states_query(player_id: int | None = None, eligibility: dict[int, bool | None] | None = None) -> str:
@@ -208,9 +209,6 @@ end
 print("DEDICATION_JSON|"..encode({schema_version=1,rows=rows}))""")
 
 
-def _bool(value): return value if type(value) is bool else None
-
-
 def parse_policies_response(lines: list[str]) -> GovernmentStatus:
     schemas = {"GOV": "ssi", "POLICY_PAYMENT": "NSN", "POLICY_PLAN": "BsB",
                "POLICY_COVERAGE": "iiiii", "SLOT": "isss", "AVAIL": "ssssBBs"}
@@ -242,21 +240,51 @@ def parse_policies_response(lines: list[str]) -> GovernmentStatus:
 
 
 def parse_governors_response(lines: list[str]) -> GovernorStatus:
-    omitted_p = omitted_a = pts_avail = pts_spent = 0; can_appoint = False
+    status = coverage = None
     appointed, available, promos_by_gov, owned = [], [], {}, {}
+    governors, promotions = set(), set()
     for p in decode_rows(lines, "GOVERNOR_JSON"):
         t = p[0]
-        if t == "GOV_COVERAGE" and len(p) == 3: omitted_p, omitted_a = map(int, p[1:])
-        elif t == "STATUS" and len(p) == 4: pts_spent = int(p[2]); pts_avail = int(p[1]) - pts_spent; can_appoint = p[3] is True
-        elif t == "APPOINTED" and len(p) in (8, 9, 10, 11):
-            appointed.append(AppointedGovernor(p[1], p[2], int(p[4]), p[5], p[6] is True, p[7],
-                                               neutralized_turns=p[8] if len(p) >= 9 else None,
-                                               cannot_assign=_bool(p[9]) if len(p) >= 10 else None,
-                                               assigned_city_owner=p[10] if len(p) == 11 else None))
-        elif t == "GOV_OWNED" and len(p) == 7:
-            owned.setdefault(p[1], []).append(GovernorPromotion(*p[2:]))
-        elif t == "GOV_PROMO" and len(p) in (7, 8): promos_by_gov.setdefault(p[1], []).append(GovernorPromotion(p[2], p[3], p[4], int(p[5]), int(p[6]), _bool(p[7]) if len(p) == 8 else None))
-        elif t == "AVAILABLE" and len(p) == 6: available.append(GovernorInfo(p[1], p[2], p[3], p[4], can_appoint=_bool(p[5])))
+        if t == "GOV_COVERAGE" and coverage is None and valid_cells(p[1:], "ii") and min(p[1:]) >= 0:
+            coverage = p[1:]
+        elif t == "STATUS" and status is None and valid_cells(p[1:], "iiB") and 0 <= p[2] <= p[1]:
+            status = p[1:]
+        elif t == "APPOINTED" and len(p) in (8, 9, 10, 11) and valid_cells(p[1:7], "sssisB"):
+            city, established, eta = p[4], p[6], p[7]
+            neutralized, cannot_assign, owner = p[8:] + [None] * (11 - len(p))
+            if (city < -1 or any(v is not None and (type(v) is not int or v < 0) for v in (eta, neutralized))
+                    or (established is True and (city < 0 or eta != 0))
+                    or (established is None and eta is not None)
+                    or (city == -1 and eta not in (None, 0))
+                    or not valid_cells([cannot_assign], "B")
+                    or (owner is not None and (city < 0 or type(owner) is not int or not 0 <= owner <= 62))):
+                raise ValueError("Invalid governor assignment")
+            appointed.append(AppointedGovernor(p[1], p[2], city, p[5], established, eta,
+                                               neutralized_turns=neutralized, cannot_assign=cannot_assign,
+                                               assigned_city_owner=owner))
+        elif t in ("GOV_OWNED", "GOV_PROMO") and valid_cells(p[1:7], "ssssii"):
+            key = (p[1], p[2])
+            if (key in promotions or min(p[5:7]) < 0 or not p[2]
+                    or (len(p) != 7 and (t != "GOV_PROMO" or not valid_cells(p[7:], "B")))):
+                raise ValueError("Invalid or conflicting governor promotion")
+            promotions.add(key)
+            target = owned if t == "GOV_OWNED" else promos_by_gov
+            target.setdefault(p[1], []).append(GovernorPromotion(*p[2:]))
+        elif t == "AVAILABLE" and valid_cells(p[1:], "ssssB"):
+            available.append(GovernorInfo(*p[1:5], can_appoint=p[5]))
+        else:
+            raise ValueError("Malformed or repeated governor row")
+        if t in ("APPOINTED", "AVAILABLE"):
+            if not p[1] or p[1] in governors:
+                raise ValueError("Invalid or repeated governor")
+            governors.add(p[1])
+    if status is None or coverage is None:
+        raise ValueError("Incomplete governor headers")
+    if promos_by_gov.keys() - governors or owned.keys() - {g.governor_type for g in appointed}:
+        raise ValueError("Unknown governor for promotion")
+    earned, pts_spent, allowed = status
+    pts_avail, can_appoint = earned - pts_spent, allowed is True
+    omitted_p, omitted_a = coverage
     for gov in appointed:
         gov.available_promotions = promos_by_gov.get(gov.governor_type, [])
         gov.acquired_promotions = owned.get(gov.governor_type, [])

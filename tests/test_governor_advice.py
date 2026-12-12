@@ -100,3 +100,12 @@ def test_expanded_tree_partitions_acquired_and_unacquired_promotions():
     assert [p.promotion_type for p in status.appointed[0].available_promotions] == ["GOVERNOR_EDUCATOR_RESEARCHER"]
     assert "Can promote an appointed governor" not in report
     assert conn.lua.eval("#submissions") == 0
+
+
+def test_missing_establishment_observation_does_not_start_a_countdown():
+    conn = GovernorConn()
+    conn.lua.execute("local g=addGovernor(101);g.assigned=cities[65537];g.IsEstablished=function() return nil end")
+    status = asyncio.run(GameState(conn).get_governors())
+    assert status.appointed[0].is_established is None
+    assert status.appointed[0].turns_to_establish is None
+    assert "establishment unknown" in narrate_governors(status)
