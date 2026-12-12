@@ -1,7 +1,8 @@
 """Native current production is not a static Cost row or an invented zero."""
 import asyncio
 
-from civ_api import GameState
+import pytest
+from civ_api import GameState, lua, narrate
 from test_purchase_quotes import QuoteConn
 
 
@@ -50,3 +51,50 @@ city.GetBuildQueue=function()return queue end
     district, project = [o for o in options if o.category in ('DISTRICT', 'PROJECT')]
     assert (district.can_produce, district.turns) == (False, None)
     assert (project.can_produce, project.turns) == (None, None)
+
+
+def test_paused_building_preserves_progress_and_native_operation_reason():
+    conn = QuoteConn()
+    conn.lua.execute("""
+local q=city:GetBuildQueue()
+q.GetBuildingProgress=function()return 76 end
+q.GetBuildingCost=function()return 101 end
+city.GetBuildQueue=function()return q end
+CityOperationResults={FAILURE_REASONS="reasons"}
+CityManager.CanStartOperation=function(_,_,params)
+ if params.building then return false,{reasons={"所需区域被敌人占领。","LOC_NEEDS_TEMPLE"}} end
+ return true
+end
+""")
+    for args in [(), ("BUILDING","BUILDING_MONUMENT")]:
+        options = asyncio.run(GameState(conn).list_city_production(65537, *args))
+        building, = [o for o in options if o.item_name == "BUILDING_MONUMENT"]
+        assert not building.can_produce and building.turns is None
+        text = narrate.narrate_city_production([building])
+        assert "invested 76" in text and "cost 101" in text
+        assert "所需区域被敌人占领。" in text and "需要寺庙|未建造;100%" in text
+        assert all("被敌人" not in str(q.reasons) for q in building.purchases)
+
+
+def test_item_filter_cannot_receive_a_valid_response_for_another_order():
+    conn = QuoteConn()
+    rows = asyncio.run(conn.execute_write(lua.build_city_production_query(
+        65537, "UNIT", "UNIT_WARRIOR")))
+    async def stale(*args, **kwargs):
+        return rows
+    conn.execute_write = stale
+    with pytest.raises(ValueError):
+        asyncio.run(GameState(conn).list_city_production(65537, "BUILDING", "BUILDING_MONUMENT"))
+
+
+def test_invalid_building_flags_do_not_convert_repair_to_normal_production():
+    for bad in ("HasBuilding", "IsPillaged"):
+        conn = QuoteConn()
+        conn.lua.execute("""
+local b=city:GetBuildings()
+b.HasBuilding=function()return true end
+b.BAD=function()return 0 end
+city.GetBuildings=function() return b end
+""".replace("BAD",bad))
+        with pytest.raises(ValueError):
+            asyncio.run(GameState(conn).list_city_production(65537, "BUILDING", "BUILDING_MONUMENT"))

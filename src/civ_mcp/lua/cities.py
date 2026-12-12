@@ -256,30 +256,44 @@ local function candidate(kind,item)
  local name=kind=="UNIT" and item.UnitType or item.BuildingType
  if filterName and (filterKind~=kind or filterName~=name) then return end
  local repair=false
- if kind=="BUILDING" and pCity:GetBuildings():HasBuilding(item.Index) then
-  if not filterName then return end
-  repair=pCity:GetBuildings():IsPillaged(item.Index)==true
+ if kind=="BUILDING" then
+  local built=pCity:GetBuildings():HasBuilding(item.Index)
+  if type(built)~="boolean" then productionReadUnknown=true; return end
+  if built then
+   if not filterName then return end
+   repair=pCity:GetBuildings():IsPillaged(item.Index)
+   if type(repair)~="boolean" then productionReadUnknown=true; return end
+  end
  end
  local prodOK,prodVisible=pcall(function() return bq:CanProduce(item.Hash,true) end)
- if not prodOK or type(prodVisible)~="boolean" then productionReadUnknown=true end
- local canProduce=nil
+ if not filterName and (not prodOK or type(prodVisible)~="boolean") then productionReadUnknown=true end
+ local canProduce,blocked=nil,{{}}
  if prodOK and type(prodVisible)=="boolean" then canProduce=false
   if (prodVisible or repair) and item.MustPurchase~=1 and item.MustPurchase~=true then
-   local ok,val=pcall(CityManager.CanStartOperation,pCity,CityOperationTypes.BUILD,{{[kind=="UNIT" and CityOperationTypes.PARAM_UNIT_TYPE or CityOperationTypes.PARAM_BUILDING_TYPE]=item.Hash}},true)
+   local ok,val,details=pcall(CityManager.CanStartOperation,pCity,CityOperationTypes.BUILD,{{[kind=="UNIT" and CityOperationTypes.PARAM_UNIT_TYPE or CityOperationTypes.PARAM_BUILDING_TYPE]=item.Hash}},true)
    if ok and type(val)=="boolean" then canProduce=val else canProduce=nil end
+   if canProduce==false and type(details)=="table" and CityOperationResults then
+    local reasons=details[CityOperationResults.FAILURE_REASONS]
+    if type(reasons)=="table" then for _,reason in ipairs(reasons) do
+     if type(reason)=="string" and reason~="" then
+      local localized,text=pcall(Locale.Lookup,reason)
+      blocked[#blocked+1]=purchaseEscape(localized and text or reason)
+     end
+    end end
+   end
   end
  end
  local gold,faith=purchaseFacts(pCity,kind,item,"YIELD_GOLD",true),purchaseFacts(pCity,kind,item,"YIELD_FAITH",true)
  if gold.capacity_reached or faith.capacity_reached then canProduce=false end
  if not filterName and prodVisible~=true and gold.visible~=true and faith.visible~=true then return end
- printProduction(kind,item,canProduce,gold.cost or -1,repair); print("PRODUCIBLE|"..kind.."|"..name.."|"..tostring(canProduce))
+ printProduction(kind,item,canProduce,gold.cost or -1,repair); print("PRODUCIBLE|"..kind.."|"..name.."|"..tostring(canProduce)..(#blocked>0 and "|"..table.concat(blocked,";") or ""))
  printPurchase(kind,name,gold); printPurchase(kind,name,faith)
 end
 if filterName then
  local item=(filterKind=="UNIT" and GameInfo.Units or GameInfo.Buildings)[filterName]
  if not item then print("ERR:ITEM_UNAVAILABLE"); print("{SENTINEL}"); return end; candidate(filterKind,item)
 else for u in GameInfo.Units() do candidate("UNIT",u) end; for b in GameInfo.Buildings() do candidate("BUILDING",b) end end
-if not filterName and productionReadUnknown then print("ERR:PRODUCTION_OPTIONS_INCOMPLETE"); print("{SENTINEL}"); return end
+if productionReadUnknown then print("ERR:PRODUCTION_OPTIONS_INCOMPLETE"); print("{SENTINEL}"); return end
 if not filterName then
  local function listOrders(label,kind,items)
   print(label)
@@ -697,9 +711,12 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
                 raise ValueError("Malformed or unbound production facts")
             options[-1].base_cost, options[-1].production_progress = number(parts[3]), number(parts[4])
         elif parts[0] == "PRODUCIBLE":
-            if len(parts) != 4: raise ValueError("Malformed production eligibility")
+            if len(parts) not in (4, 5) or (len(parts) == 5 and (parts[3] != "false" or not parts[4])):
+                raise ValueError("Malformed production eligibility")
             option = indexed[(parts[1], parts[2])]
             option.can_produce = flag(parts[3])
+            if len(parts) == 5:
+                option.production_reasons = [unquote(reason) for reason in parts[4].split(";")]
             if option.turns is not None and option.can_produce is not True:
                 raise ValueError("Production duration requires a producible item")
         elif parts[0] == "PURCHASE":
