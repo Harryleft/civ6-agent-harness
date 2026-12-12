@@ -228,7 +228,7 @@ if not attempt.capable then retireAttempt(attempt) end
 -- Order 0 trains units and order 3 runs projects. Firaxis can repeat the
 -- same CityProductionCompleted event during playback.
 retireAttempt(__civmcpProduction)
-local production={token=REQUEST_TOKEN,scope=nextScope,byCity={},captures={},handlers={}}
+local production={token=REQUEST_TOKEN,scope=nextScope,byCity={},captures={},noticeIds={},handlers={}}
 __civmcpProduction=production
 local function onProduction(owner,city,order,item,canceled)
     if __civmcpProduction~=production or not advance.entered or owner~=me or canceled~=false then return end
@@ -251,7 +251,12 @@ local function onCapture(owner,id,originalOwner,captor)
     if seen==nil then production.captures[id]=captor
     elseif seen~=captor then production.captures[id]=false end
 end
-for name,handler in pairs({CityProductionCompleted=onProduction,UnitCaptured=onCapture}) do
+local function onNotice(owner,id)
+    if __civmcpProduction~=production or not advance.entered or owner~=me or not integer(id) then return end
+    local scope=turnWorld()
+    if scope==advance.original or scope==nextScope then production.noticeIds[id]=true end
+end
+for name,handler in pairs({CityProductionCompleted=onProduction,UnitCaptured=onCapture,NotificationAdded=onNotice}) do
     pcall(function()
         local event=Events[name]
         if type(event.Remove)=="function" then
@@ -279,6 +284,18 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
     for name,handler in pairs(r.handlers) do pcall(function() Events[name].Remove(handler) end) end
     for id,captor in pairs(r.captures or {{}}) do
         if captor~=false then print("CAPTURED|"..r.token.."|"..id.."|"..captor) end
+    end
+    for id in pairs(r.noticeIds or {{}}) do
+        pcall(function()
+            local e=NotificationManager.Find({world[2]},id)
+            if not e or e:GetTypeName()~="NOTIFICATION_TRADE_ROUTE_PLUNDERED" or e:IsTargetValid()~=true then return end
+            local added=e:GetAddedTurn()
+            if added~={turn-1} and added~={turn} then return end
+            local owner,unit,kind=e:GetTarget()
+            if owner=={world[2]} and kind~=nil and kind==PlayerComponentTypes.UNIT and type(unit)=="number" and unit>=0 and unit==math.floor(unit) then
+                print("PLUNDERED|"..r.token.."|"..unit)
+            end
+        end)
     end
     for city,items in pairs(r.byCity) do
         for item in pairs(items) do print("COMPLETED|"..city.."|"..item) end

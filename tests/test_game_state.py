@@ -347,6 +347,18 @@ class TestDiffSnapshots:
         assert "New unit" not in event.message
         assert "Ahmose (UNIT_SPY, id:1507339) at (59,11)" in event.message
 
+    def test_trader_plunder_needs_a_missing_unit_and_consistent_cause(self):
+        trader = _unit(983040, name="Trader", x=13, y=8)
+        trader.unit_type = "UNIT_TRADER"
+        before = _snap(units={trader.unit_id: trader})
+        before.plundered_after = [trader.unit_id]
+        assert self.diff(before, before) == []
+        event, = self.diff(before, _snap(turn=2))
+        assert "plundered" in event.message and "983040" in event.message
+        before.captured_after = {trader.unit_id: 63}
+        event, = self.diff(before, _snap(turn=2))
+        assert "cause unknown" in event.message
+
     def test_lost_city_is_critical(self):
         events = self.diff(_snap(cities={5: _city(5)}), _snap())
         assert events[0].priority == 1

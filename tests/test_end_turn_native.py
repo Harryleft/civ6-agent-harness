@@ -148,3 +148,33 @@ def test_captured_unit_receipt_accepts_only_owned_unit_and_unambiguous_captor():
         return [row for row in game.rows if row.startswith("CAPTURED|")]
     assert read("other") == []
     assert read("original") == ["CAPTURED|original|851973|63"]
+
+
+def test_plunder_requires_new_scoped_notification_targeting_a_local_unit():
+    game = NativeTurn()
+    world = ("CIVILIZATION_SUMERIA", 1, 0)
+    game.lua.execute("""
+Events={NotificationAdded={Add=function(cb) added=cb end,Remove=function() end}}
+PlayerComponentTypes={UNIT=1,CITY=2}
+notifications={}
+function notice(id,targetOwner,targetId,kind,t)
+ notifications[id]={GetTypeName=function() return 'NOTIFICATION_TRADE_ROUTE_PLUNDERED' end,
+ GetAddedTurn=function() return t end,IsTargetValid=function() return true end,
+ GetTarget=function() return targetOwner,targetId,kind end}
+end
+NotificationManager.Find=function(owner,id) return notifications[id] end
+notice(1,0,90000,1,78)
+""")
+    game.lua.execute(build_end_turn(78, world, request_token="original"))
+    game.lua.execute("""
+notice(2,0,90001,1,78);notice(3,1,90002,1,78);notice(4,0,90003,2,78)
+notice(5,0,90004,1,77);notice(6,0,90005,1,78);notice(7,0,90006,1,78)
+added(0,2);added(0,2);added(0,3);added(0,4);added(0,5);added(1,6)
+seed=2;added(0,7);seed=1;turn=79
+""")
+    def read(token):
+        game.rows.clear()
+        game.lua.execute(build_interturn_receipts_query(token, world, 79))
+        return [row for row in game.rows if row.startswith("PLUNDERED|")]
+    assert read("other") == []
+    assert read("original") == ["PLUNDERED|original|90001"]

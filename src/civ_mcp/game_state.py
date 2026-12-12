@@ -1338,7 +1338,11 @@ class GameState:
         add = lambda p, cat, msg: events.append(lq.TurnEvent(priority=p, category=cat, message=msg))
         for uid, ub in before.units.items():
             if (ua := after.units.get(uid)) is None:
-                if uid in before.captured_after:
+                captured, plundered = uid in before.captured_after, uid in before.plundered_after
+                if plundered and not captured:
+                    add(1, "unit", f"Your trade route was plundered: {ub.name} ({ub.unit_type}, id:{uid}). Last seen at ({ub.x},{ub.y}).")
+                    continue
+                if captured and not plundered:
                     captor = before.captured_after[uid]
                     label = "Barbarians" if captor == 63 else f"Player {captor}"
                     add(1, "unit", f"{label} captured your {ub.name} ({ub.unit_type}, id:{uid}). Last seen at ({ub.x},{ub.y}).")
