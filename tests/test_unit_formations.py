@@ -155,3 +155,23 @@ def test_read_only_formation_query_preserves_original_pending():
     assert state._actions.pending is pending
     assert asyncio.run(server.set_unit_formation(ctx,196608,'link',196609)).startswith('FORMATION_CONFIRMED|')
     assert conn.lua.eval('#submissions')==1
+
+
+def test_corrupt_survivor_keeps_original_army_pending_until_precise_readback():
+    class CorruptSurvivor(FormationConn):
+        corrupt = True
+
+        async def execute_write(self, code):
+            rows = await super().execute_write(code)
+            if self.corrupt:
+                return [row.rsplit('|', 1)[0] + '|131073' if row.startswith('UNIT_FORMATION_CONFIRMED|') else row for row in rows]
+            return rows
+
+    conn = CorruptSurvivor()
+    conn.lua.execute('units[196608].military=1;keepTarget=true')
+    state = GameState(conn)
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.change_unit_formation(0, 'army', 196609))
+    assert state.pending_action_summary is not None
+    conn.corrupt = False
+    assert asyncio.run(state.change_unit_formation(0, 'army', 196609)) == 'FORMATION_CONFIRMED|army|unit:196609'
+    assert conn.lua.eval('#submissions') == 1

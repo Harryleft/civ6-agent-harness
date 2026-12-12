@@ -849,7 +849,7 @@ class GameState:
         return await self._submit_witness(
             "unit_formation", ("unit", unit_id), tag="UNIT_FORMATION", tool="set_unit_formation", entrypoint="change_unit_formation",
             intent=(action, target_unit_id), preflight=preflight, build_query=lambda _: query, build_submit=lambda _: source,
-            confirm=lambda r, _: unit_formations.parse_confirmation(r, unit_id, action, token),
+            confirm=lambda r, _: unit_formations.parse_confirmation(r, unit_id, action, target_unit_id, token),
             guidance="Repeat set_unit_formation with the original actor, action and target to confirm only. ",
         )
 

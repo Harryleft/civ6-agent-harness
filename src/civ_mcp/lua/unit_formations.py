@@ -176,10 +176,30 @@ local ok,survivor=pcall(function()
   assert(sameScope(r));return survivor:GetID()
  end
 end)
-if ok then wRetire(r);print("UNIT_FORMATION_CONFIRMED|{token}|{unit_id}|{action}|"..survivor)
+if ok then wRetire(r);print("UNIT_FORMATION_CONFIRMED|{token}|{unit_id}|{action}|"..r.actor.id.."|"..(r.target and tostring(r.target.id) or "-").."|"..survivor)
 else print("UNIT_FORMATION_OBSERVED|{token}|UNKNOWN")end''', _CTX)
 
 
-def parse_confirmation(lines: list[str], unit_id: int, action: str, token: str) -> str | None:
-    row = one_row(lines, "UNIT_FORMATION_CONFIRMED|", 5)
-    return f"FORMATION_CONFIRMED|{action}|unit:{row[4]}" if row and row[1:4] == [token, str(unit_id), action] and row[4].isdigit() else None
+def _matches_request(native: str, requested: int) -> bool:
+    try:
+        resolved = int(native)
+    except ValueError:
+        return False
+    return resolved >= 0 and str(resolved) == native and (resolved if requested >= 65536 else resolved % 65536) == requested
+
+
+def parse_confirmation(lines: list[str], unit_id: int, action: str, target_unit_id: int | None, token: str) -> str | None:
+    row = one_row(lines, "UNIT_FORMATION_CONFIRMED|", 7, forbidden=("UNIT_FORMATION_OBSERVED|", "ERR:"))
+    if not row or row[1:4] != [token, str(unit_id), action]:
+        return None
+    actor, target, survivor = row[4:]
+    if not _matches_request(actor, unit_id):
+        return None
+    if target_unit_id is None:
+        if action != "unlink" or target != "-":
+            return None
+    elif actor == target or not _matches_request(target, target_unit_id):
+        return None
+    if survivor == actor or (action in {"corps", "army"} and survivor == target):
+        return f"FORMATION_CONFIRMED|{action}|unit:{survivor}"
+    return None
