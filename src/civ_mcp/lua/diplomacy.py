@@ -287,7 +287,7 @@ def build_deal_options_query(other_player_id: int) -> str:
            f'if not pDiplo:HasMet(target) then {_bail(f"ERR:NOT_MET|Have not met player {other_player_id}")} end')
     return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + LUA_DENSE_LEN + _LUA_READ + hdr + """
 emit("CIV",target,(Locale.Lookup(PlayerConfigurations[target]:GetCivilizationShortDescription()):gsub("|","/")))
-local function econ(p) local t=Players[p]:GetTreasury(); return math.floor(t:GetGoldBalance()),math.floor(t:GetGoldYield()-t:GetTotalMaintenance()),observed(function() return math.floor(Players[p]:GetFavor() or 0) end) or 0 end
+local function econ(p) local t=Players[p]:GetTreasury(); return t:GetGoldBalance(),t:GetGoldYield()-t:GetTotalMaintenance(),observed(function() return math.floor(Players[p]:GetFavor() or 0) end) or 0 end
 local og,ogpt,ofav=econ(me); local tg,tgpt,tfav=econ(target); emit("ECON",og,ogpt,ofav,tg,tgpt,tfav)
 local deal=observed(function()
  if type(DealManager.GetPossibleDealItems)=="function" then return DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target) end
@@ -322,7 +322,7 @@ def parse_deal_options_response(lines: list[str]) -> DealOptions:
         if tag == "CIV" and len(parts) >= 3:
             opts.other_player_id, opts.other_civ_name = int(parts[1]), parts[2]
         elif tag == "ECON" and len(parts) >= 7:
-            opts.our_gold, opts.our_gpt, opts.our_favor, opts.their_gold, opts.their_gpt, opts.their_favor = map(int, parts[1:7])
+            opts.our_gold, opts.our_gpt, opts.our_favor, opts.their_gold, opts.their_gpt, opts.their_favor = parts[1:7]
         elif tag == "RES" and len(parts) >= 6:
             name, rc, oa, ta = parts[1], parts[3], int(parts[4]), int(parts[5])
             for amt, lux, strat in ((oa, opts.our_luxuries, opts.our_strategics), (ta, opts.their_luxuries, opts.their_strategics)):

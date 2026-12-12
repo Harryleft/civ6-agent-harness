@@ -213,8 +213,8 @@ DiplomacyContext = _dto('DiplomacyContext', (
 ))
 TradeableCity = _dto('TradeableCity', 'city_id: int; name: str; population: int; is_capital: bool')
 DealOptions = _dto('DealOptions', (
-    'other_player_id: int; other_civ_name: str; our_gold: int = 0; our_gpt: int = 0; our_favor: int = 0; their_gold: int = 0; '
-    'their_gpt: int = 0; their_favor: int = 0; our_luxuries: list[str] = []; our_strategics: list[str] = []; '
+    'other_player_id: int; other_civ_name: str; our_gold: float = 0; our_gpt: float = 0; our_favor: int = 0; their_gold: float = 0; '
+    'their_gpt: float = 0; their_favor: int = 0; our_luxuries: list[str] = []; our_strategics: list[str] = []; '
     'their_luxuries: list[str] = []; their_strategics: list[str] = []; our_cities: list[TradeableCity] = []; '
     'their_cities: list[TradeableCity] = []; has_open_borders: bool | None = None; alliance_eligible: bool = False; '
     'current_alliance: str | None = None; our_resource_offers_known: bool = False; their_resource_offers_known: bool = False'

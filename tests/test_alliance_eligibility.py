@@ -168,3 +168,15 @@ end
     conn.lua.execute("DealManager.GetPossibleDealItems=nil")
     report = asyncio.run(server.get_trade_options(make_ctx(game=state),2))
     assert "resource eligibility unknown" in report and "Iron x12" not in report
+
+
+def test_trade_report_preserves_fractional_balance_and_negative_income():
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute("""
+Players[0].GetTreasury=function() return {
+ GetGoldBalance=function() return 276.546875 end,
+ GetGoldYield=function() return 4.57421875 end,GetTotalMaintenance=function() return 9 end} end
+""")
+    report = asyncio.run(server.get_trade_options(make_ctx(game=GameState(conn)),2))
+    assert 'Our gold: 276.546875 (-4.42578125/turn)' in report

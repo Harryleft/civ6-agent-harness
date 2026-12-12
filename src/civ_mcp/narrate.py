@@ -584,8 +584,8 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
     borders = {True: "active", False: "not active", None: "unknown"}[opts.has_open_borders]
     return render_lines(
         f"Trade options with {opts.other_civ_name} (player {opts.other_player_id}):", "\nEconomy:",
-        f"  Our gold: {opts.our_gold} ({opts.our_gpt:+d}/turn) | Favor: {opts.our_favor}",
-        f"  Their gold: {opts.their_gold} ({opts.their_gpt:+d}/turn) | Favor: {opts.their_favor}",
+        f"  Our gold: {number(opts.our_gold)} ({'+' if opts.our_gpt >= 0 else ''}{number(opts.our_gpt)}/turn) | Favor: {opts.our_favor}",
+        f"  Their gold: {number(opts.their_gold)} ({'+' if opts.their_gpt >= 0 else ''}{number(opts.their_gpt)}/turn) | Favor: {opts.their_favor}",
         res_sec("Our", opts.our_luxuries, opts.our_strategics, opts.our_resource_offers_known),
         res_sec("Their", opts.their_luxuries, opts.their_strategics, opts.their_resource_offers_known),
         city_sec("Our", opts.our_cities), city_sec("Their", opts.their_cities),
