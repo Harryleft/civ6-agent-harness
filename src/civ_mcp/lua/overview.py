@@ -257,15 +257,11 @@ def parse_gameover_response(lines: list[str]) -> GameOverStatus | None:
 
 
 def _valid_gameover(fields: list) -> bool:
-    valid = (len(fields) == 7 and fields[0] == "GAME_OVER"
-             and fields[1] in {"VICTORY", "DEFEAT"} and bool(fields[2])
-             and bool(fields[3]) and fields[4] in {"alive", "dead"} and bool(fields[5]))
-    if valid:
-        try:
-            valid = -1 <= int(fields[6]) <= 63
-        except (ValueError, TypeError):
-            valid = False
-    return valid
+    return (len(fields) == 7 and fields[0] == "GAME_OVER"
+            and fields[1] in ("VICTORY", "DEFEAT")
+            and all(isinstance(fields[i], str) and fields[i].strip() for i in (2, 3, 5))
+            and fields[4] in ("alive", "dead")
+            and type(fields[6]) is int and -1 <= fields[6] <= 63)
 
 
 def observe_gameover_response(lines: list[str]) -> Observation[GameOverStatus | None]:

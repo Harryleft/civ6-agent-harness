@@ -34,6 +34,14 @@ def test_terminal_witness_must_be_unique_and_complete(rows):
     assert not observation.complete and observation.value is None
 
 
+@pytest.mark.parametrize(("column", "invalid"), [(2, 42), (3, ["victory"]), (5, True),
+                                               (6, True), (6, 1.5), (6, "2")])
+def test_terminal_witness_requires_native_identity_types(column, invalid):
+    row = ["GAME_OVER", "VICTORY", "Rome", "VICTORY_SCORE", "alive", "Trajan", 0]
+    row[column] = invalid
+    assert not observe_gameover_response(frame("GAME_OVER", [row])).complete
+
+
 @pytest.mark.parametrize('bad', [
     ["PLAYER", "truncated"],
     ["DEMO", "science", 0, "nan", 0, 0, 0],
