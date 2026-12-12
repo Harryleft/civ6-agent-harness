@@ -187,3 +187,26 @@ def test_decision_world_change_uses_existing_segment_boundary():
     assert [r['segment'] for r in timing.report()['rounds']] == [1, 2]
     assert timing.report()['rounds'][0]['status'] == 'world_changed'
     assert timing.report()['completed_turns'] == 0
+
+
+def test_checkpoint_refusal_preserves_current_turn_timing():
+    timing = TurnTiming()
+    timing.observe(anchor())
+    timing.observe(record("unit list", 10, 12))
+    refused = record("save reload opening", 13, 14, actor="setup", tool="reload_game_save",
+                     error={"code": "ORIGINAL_REQUIRES_MENU"})
+    refused["events"][-1]["result"]["structuredContent"] = {"outcome": {
+        "version": 1, "kind": "action", "status": "not_submitted",
+        "code": "ORIGINAL_REQUIRES_MENU", "data": {"submitted": False}}}
+    timing.observe(refused)
+    timing.observe(record("turn end", 20, 25, tool="end_turn", text="Turn 1 -> 2\n"))
+    assert timing.report()["completed_turns"] == 1
+
+
+def test_main_menu_detaches_following_commands_from_the_previous_world():
+    timing = TurnTiming()
+    timing.observe(anchor())
+    timing.observe(record("unit list", 10, 12))
+    timing.observe(record("game menu", 13, 14, actor="setup", tool="return_to_main_menu", text="MAIN_MENU"))
+    timing.observe(record("unit list", 20, 22))
+    assert timing.report()["rounds"][0]["status"] == "load_boundary"

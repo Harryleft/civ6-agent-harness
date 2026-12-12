@@ -7,7 +7,8 @@ from pathlib import Path
 from civ_mcp.results import confirmed_advance, observed_turn, explicit_outcome
 
 OPERATORS = {"setup", "repair", "final", "offline"}
-LOAD_TOOLS = {"load_game_save", "reload_game_save", "load_save_from_menu", "restart_and_load", "restart_run", "load_save"}
+LOAD_TOOLS = {"load_game_save", "reload_game_save", "load_save_from_menu", "restart_and_load", "restart_run", "load_save",
+              "return_to_main_menu", "kill_game"}
 
 
 def number(value):
@@ -87,7 +88,9 @@ class TurnTiming:
             self.issues.append({"request_id": request_id, "reason": "reply_frame_mismatch"})
             return
         tools = [e for e in events if e.get("event") == "tool_result"]
-        loading = any(e.get("tool") in LOAD_TOOLS for e in tools)
+        loading = any(e.get("tool") in LOAD_TOOLS
+                      and (explicit_outcome(e.get("result", {})) or {}).get("status") not in {"not_submitted", "blocked"}
+                      for e in tools)
         if loading:
             self.reset("load_boundary")
         observed = None
