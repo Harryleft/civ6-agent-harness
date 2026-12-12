@@ -32,22 +32,22 @@ local function routeFacts(player, city)
     return domestic, owner, cityState, quest, tradingPost
 end
 local function routeReligion(city)
-    local id, name = -1, ""
-    if city then
-        id = city:GetReligion():GetMajorityReligion()
-        if id >= 0 then pcall(function() name = Locale.Lookup(GameInfo.Religions[id].Name) end) end
-    end
+    local ok, id = pcall(function() return city:GetReligion():GetMajorityReligion() end)
+    if not ok or type(id) ~= "number" then return nil, "" end
+    local name = ""
+    if id >= 0 then pcall(function() name = Locale.Lookup(GameInfo.Religions[id].Name) end) end
     return id, name
 end
 local function routePressure(side, originPlayer, originID, player, destinationID, religion)
-    if not (religion >= 0) then return 0 end
+    if religion == nil then return nil end
+    if religion < 0 then return 0 end
     local ok, value = pcall(function()
         local method = tm["Calculate" .. side .. "ReligiousPressureFromPotentialRoute"]
         if type(destinationID) == "function" then destinationID = destinationID() end
         return method(tm, originPlayer, originID, player, destinationID, religion)
     end)
-    if ok then return value end
-    return 0
+    if ok and type(value) == "number" then return value end
+    return nil
 end
 """
 
@@ -254,8 +254,8 @@ def _flag(value) -> bool:
     return value
 
 
-def _pressure(value) -> float:
-    return float(value) if value not in ("", None) else 0.0
+def _pressure(value) -> float | None:
+    return float(value) if value not in ("", None) else None
 
 
 def _xy(value: str) -> tuple[int, int]:

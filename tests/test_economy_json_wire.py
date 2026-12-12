@@ -129,3 +129,17 @@ route.OriginYields={{YieldIndex=0,Amount=1e-7},{YieldIndex=2,Amount=-2.5},{Yield
 """)
     status = asyncio.run(GameState(conn).get_trade_routes())
     assert status.traders[0].origin_yields == "Food:1e-07 Gold:-1.5"
+
+
+
+def test_failed_pressure_read_is_distinct_from_a_city_without_a_religion():
+    conn = RouteConn()
+    conn.lua.execute("""
+local origin=Players[0]:GetCities():FindID(10)
+origin.GetReligion=function()return {GetMajorityReligion=function()return 4 end}end
+GameInfo.Religions[4]={Name='Sun'}
+""")
+    status = asyncio.run(GameState(conn).get_trade_routes())
+    active = status.traders[0]
+    assert active.pressure_out is None and active.pressure_in == 0
+    assert "outgoing pressure unknown" in narrate.narrate_trade_routes(status)

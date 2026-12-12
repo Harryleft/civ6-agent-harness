@@ -155,9 +155,13 @@ def trade_suffix(item: object, *, include_trading_post: bool = False) -> str:
         flags.append("[QUEST]")
     if include_trading_post and item.has_trading_post:
         flags.append("Trading Post")
-    if item.pressure_out > 0 and item.religion_out:
+    if item.pressure_out is None:
+        flags.append("outgoing pressure unknown")
+    elif item.pressure_out > 0 and item.religion_out:
         flags.append(f"{item.religion_out} -> {item.pressure_out}")
-    if item.pressure_in > 0 and item.religion_in:
+    if item.pressure_in is None:
+        flags.append("incoming pressure unknown")
+    elif item.pressure_in > 0 and item.religion_in:
         flags.append(f"{item.religion_in} <- {item.pressure_in}")
     suffix = " | " + " ".join(yields) if yields else ""
     return suffix + (" | " + " ".join(flags) if flags else "")
