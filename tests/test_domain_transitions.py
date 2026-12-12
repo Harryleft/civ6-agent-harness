@@ -59,6 +59,7 @@ FLOOD_ITEMS = ("DISTRICT_COMMERCIAL_HUB", "BUILDING_MARKET", "BUILDING_BANK",
 MALI = SAMPLE.with_name("domain-mali-queues.json")
 MALI_POINTS = [("EC", n) for n in (587, 597, 607, 663, 720, 747, 788, 813, 829, 858, 872, 913,
                                     978, 1018, 1057, 1084, 1119, 1171, 1235, 1254)]
+MALI_POINTS += [('ED', n) for n in (10, 22, 72, 87, 101, 111)]
 MALI_ITEMS = ("DISTRICT_SUGUBA", "UNIT_SPY", "BUILDING_STOCK_EXCHANGE", "BUILDING_BANK", "PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB")
 SESSION_ITEMS = ("UNIT_SPY", "UNIT_SETTLER", "UNIT_BUILDER", "UNIT_MEDIC")
 
@@ -520,7 +521,11 @@ def test_mali_orders_are_independent_of_prices_and_keep_progress_after_occupatio
         assert point["world"] == ["CIVILIZATION_MALI", -1000779520, 0]
         state = {key: selected[key][1](rows) for key, rows in point["frames"].items()}
         check_shared_facts(state)
-        states[int(point["source"][2:])] = state
+        source = point["source"]
+        if source.startswith("EC"):
+            states[int(source[2:])] = state
+        else:
+            states[source] = state
     assert [states[k]["queues"][65536] for k in (587, 597, 607, 663)] == [
         ("UNIT_SPY", 10), ("PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB", 2), ("UNIT_SPY", 10), ("UNIT_SPY", 9)]
 
@@ -555,6 +560,21 @@ def test_mali_orders_are_independent_of_prices_and_keep_progress_after_occupatio
     assert states[829]["queues"][196610][0] == "PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB"
     assert [order(n, 196610, "BUILDING_STOCK_EXCHANGE") for n in (788, 813, 829, 858, 872, 913)] == [
         (True, 10, 44), (False, 10, None), (False, 10, None), (True, 10, 44), (True, 10, 44), (True, 13, 34)]
+
+
+    # Same-turn interventions isolate travel, counterspy, queue swap and envoy spend.
+    a, b, c, d, e, f = [states[k] for k in ("ED10", "ED22", "ED72", "ED87", "ED101", "ED111")]
+    assert [v["spies"][0].unit_id for v in (a,b,c)] == [1245193, None, 1310729]
+    assert [20, 24] in a["spies"][0].mission_targets["TRAVEL"]
+    assert b["spies"][0].return_turn == 179
+    assert [19, 25] in c["spies"][0].mission_targets["COUNTERSPY"]
+    assert d["spies"][0].current_mission == "COUNTERSPY"
+    assert order("ED87", 196610, "BUILDING_STOCK_EXCHANGE") == (True, 34, 31)
+    assert e["queues"][196610] == ("BUILDING_STOCK_EXCHANGE", 31)
+    assert [(v["envoys"].tokens_available, v["envoys"].city_states[0].effective_envoys)
+            for v in (e, f)] == [(11, 6), (10, 7)]
+    for before, after, changed in ((a,b,"spies"), (c,d,"spies"), (d,e,"queues"), (e,f,"envoys")):
+        assert {k for k in before if before[k] != after[k]} == {changed}
 
 
 if __name__ == "__main__":
