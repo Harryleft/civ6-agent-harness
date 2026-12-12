@@ -10,12 +10,12 @@ from time import perf_counter
 
 from test_domain_batch import SAMPLE, readers
 from test_domain_invariants import capture
-from test_domain_transitions import EGYPT_CITIES
+from test_domain_transitions import EGYPT_CITIES, EIFFEL
 
 
 def observations():
     yield "CY251", capture()
-    for path in [*sorted(SAMPLE.parent.glob("domain-*.json")),
+    for path in [EIFFEL, *sorted(SAMPLE.parent.glob("domain-*.json")),
                  *(SAMPLE.with_name(f"{name}-mali.json") for name in ("ballot", "branch", "geneva", "two-routes", "voting", "reverse", "terminal"))]:
         for entry in json.loads(path.read_text()):
             yield entry["source"], entry["frames"]

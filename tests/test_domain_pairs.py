@@ -24,6 +24,8 @@ def facts(key, value, lines, buildings=()):
                 result["name", pid] = civ.civ_name
                 result["war", pid] = civ.is_at_war
                 result["alliance", pid] = civ.alliance_type
+                for city in civ.visible_cities:
+                    result["station", city.x, city.y] = (pid, city.name)
     elif key == "envoys":
         result["final"] = value.game_over
         for cs in value.city_states:
@@ -38,6 +40,9 @@ def facts(key, value, lines, buildings=()):
         for spy in value:
             if getattr(spy, "city_owner", -1) >= 0 and spy.status in ("idle", "on_mission"):
                 result["met", spy.city_owner] = True
+                key = ("station", spy.x, spy.y)
+                station = (spy.city_owner, spy.city_name)
+                assert result.setdefault(key, station) == station
     elif key == "congress":
         result["turn"] = lua.parse_congress_phase(lines)[2]
         result["favor"] = value.favor
@@ -45,6 +50,7 @@ def facts(key, value, lines, buildings=()):
         for city in value:
             if city.owner_id is not None:
                 result["city_name", city.owner_id, city.city_id] = city.name
+                result["station", city.x, city.y] = (city.owner_id, city.name)
             result["owned_name", city.city_id] = city.name
             result["owned_pop", city.city_id] = city.population
             if city.building_damage_known:
@@ -103,7 +109,7 @@ def timelines(*, terminal=False):
     if terminal:
         # Same world, different checkpoint branches. Never pair a donor from
         # the T237 ballot replay with a target in the separate T250 reload.
-        for name in ("ballot-mali.json", "branch-mali.json", "geneva-mali.json", "two-routes-mali.json"):
+        for name in ("ballot-mali.json", "branch-mali.json", "geneva-mali.json", "two-routes-mali.json", "eiffel-egypt.json"):
             points = json.loads(SAMPLE.with_name(name).read_text())
             if name == "branch-mali.json":
                 assert points[-1]["source"] == "EV211"
@@ -309,6 +315,19 @@ def test_joint_staleness_matches_direct_merge():
     # Within T220, replacing all changed sections restores a coherent snapshot.
     keys, verdict = expected["EN486", "EN517"]
     assert verdict and not (verdict >> ((1 << len(keys)) - 1)) & 1
+
+
+def test_spy_station_must_match_the_observed_city_at_the_same_coordinates():
+    from test_domain_transitions import PLEDGE
+    frames = next(p["frames"] for p in json.loads(PLEDGE.read_text()) if p["source"] == "EM744")
+    cities, _ = decision.observe_cities_response(frames["queues"], require_count=True).require_complete()
+    spies = lua.parse_spies_response(frames["spies"])
+    spy, = spies
+    key = ("station", spy.x, spy.y)
+    actual = facts("queues", cities, frames["queues"])
+    assert actual[key] == facts("spies", spies, frames["spies"])[key]
+    spy.city_name = "Other city"
+    assert actual[key] != facts("spies", spies, frames["spies"])[key]
 
 
 if __name__ == "__main__":

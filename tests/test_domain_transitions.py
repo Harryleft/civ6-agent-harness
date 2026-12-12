@@ -108,6 +108,10 @@ VOTING = SAMPLE.with_name("voting-mali.json")
 VOTING_POINTS = [("EZ", n) for n in (187, 196, 210, 280)]
 TWO_ROUTES = SAMPLE.with_name("two-routes-mali.json")
 TWO_ROUTE_POINTS = [("EY", n) for n in (35, 58, 69, 80)] + [("EZ", n) for n in (10, 30, 56, 67, 96, 110)]
+EIFFEL = SAMPLE.with_name("eiffel-egypt.json")
+EIFFEL_POINTS = [("FC", n) for n in (13, 24, 38, 64, 90, 107, 116, 142)]
+EIFFEL_POINTS += [("FD", n) for n in (13, 29, 60, 74)]
+EIFFEL_ITEMS = ("BUILDING_EIFFEL_TOWER", "BUILDING_TAJ_MAHAL", "UNIT_SPY", "DISTRICT_GOVERNMENT", "DISTRICT_COMMERCIAL_HUB")
 GENEVA = SAMPLE.with_name("geneva-mali.json")
 GENEVA_POINTS = [("EW", n) for n in (50, 73, 265, 314, 383, 431, 510, 595)]
 GENEVA_POINTS.extend(("EX", n) for n in (30, 136, 188, 211))
@@ -1012,6 +1016,33 @@ def replay_spy_notice(index):
     print(event.message)
 
 
+def test_wonder_resume_preserves_envoys_counterspy_and_congress():
+    selected = readers(EGYPT_CITIES, [1, 2, 3], routes=True, governors=True, queues=True)
+    points = json.loads(EIFFEL.read_text())
+    assert [p["source"] for p in points] == [f"{s}{n}" for s, n in EIFFEL_POINTS]
+    stock, queues, suzerains = [], [], []
+    for p in points:
+        assert p["turn"] == 213 and p["world"] == ["CIVILIZATION_EGYPT", 54122368, 0]
+        state = {k: selected[k][1](v) for k, v in p["frames"].items()}
+        stock.append(state["envoys"].tokens_available)
+        kumasi, = state["envoys"].city_states
+        assert kumasi.player_id == 4 and kumasi.capital_city_id == 65536
+        assert stock[-1] + kumasi.effective_envoys == 26
+        suzerains.append(kumasi.suzerain_id)
+        queues.append(state["queues"][131073])
+        assert not next(c for c in state["diplomacy"] if c.player_id == 3).has_embassy
+        spy, = state["spies"]
+        assert (spy.unit_id, spy.current_mission, spy.mission_end_turn) == (1572875, "COUNTERSPY", 221)
+        assert (state["congress"].favor, state["congress"].turns_until_next) == (88, 9)
+        orders = {o.item_name: o for o in state["production_131073"]}
+        assert orders["DISTRICT_GOVERNMENT"].can_produce is True
+        assert orders["DISTRICT_COMMERCIAL_HUB"].can_produce is False
+    assert stock == [23, 23, 22, 20, 18, 18] + [17] * 6
+    assert suzerains == [1] * 4 + [-1] * 2 + [0] * 6
+    recruit, tower = ("UNIT_SPY", 17), ("BUILDING_EIFFEL_TOWER", 63)
+    assert queues == [("nothing", 0)] + [recruit] * 4 + [tower] * 2 + [recruit] * 2 + [tower] * 2 + [("DISTRICT_GOVERNMENT", 1)]
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
@@ -1023,6 +1054,7 @@ if __name__ == "__main__":
                          (REVERSE, project(index, REVERSE_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (VOTING, project(index, VOTING_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (TWO_ROUTES, project(index, TWO_ROUTE_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
+                         (EIFFEL, project(index, EIFFEL_POINTS, EIFFEL_ITEMS, EGYPT_CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (GENEVA, project(index, GENEVA_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (BALLOT_MALI, project(index, BALLOT_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (BRANCH_MALI, project(index, BRANCH_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
@@ -1077,6 +1109,7 @@ if __name__ == "__main__":
     test_two_trade_bonuses_and_one_manual_envoy_while_aid_is_suspended()
     test_voting_with_split_city_orders_and_envoy_spent()
     test_same_budget_does_not_prove_same_favor_debit_or_ballot()
+    test_wonder_resume_preserves_envoys_counterspy_and_congress()
     replay_spy_notice(index)
     test_new_ballot_branch_and_arriving_spy()
     test_changed_envoy_and_production_survive_score_boundary()
