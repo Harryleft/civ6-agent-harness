@@ -492,7 +492,10 @@ class GameState:
 
     async def get_city_states(self) -> lq.EnvoyStatus:
         if isinstance(scope := await self._actions.prepare_scope(self._game_identity), str): raise ValueError(scope)
-        eligibility = {c.player_id: c.can_send_envoy for c in (await self._query(lq.build_city_states_query(), lq.parse_city_states_response)).city_states}
+        ui = await self._query(lq.build_city_states_query(), lq.parse_city_states_response)
+        # An empty UI cache masks every per-target permission. Only GameCore
+        # can confirm whether the current balance is actually zero.
+        eligibility = {c.player_id: c.can_send_envoy for c in ui.city_states} if ui.tokens_available else {}
         lines = await self._query(lq.build_city_states_observation(scope.owner, scope.civilization, scope.seed, scope.turn, eligibility), context="read")
         if any(l.startswith("ERR:") for l in lines) or sum(l.startswith("TOKENS|") for l in lines) != 1:
             raise ValueError("City-state engine observation unavailable: " + "; ".join(lines))

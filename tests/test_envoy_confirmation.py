@@ -112,3 +112,50 @@ def test_city_state_readback_uses_engine_counts_when_ui_cache_is_stale():
     assert status.tokens_available == 2
     assert next(city for city in status.city_states if city.player_id == 3).envoys_sent == 3
     assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("context", ["write", "read"])
+@pytest.mark.parametrize("damage", ["drop", "repeat", "truncate", "negative"])
+def test_city_state_listing_rejects_corrupt_observations(context, damage):
+    class Corrupted(EnvoyConn):
+        def change(self, rows, where):
+            if where != context or not any(r.startswith("CS|") for r in rows):
+                return rows
+            row = next(r for r in rows if r.startswith("CS|3|"))
+            other = [r for r in rows if r != row]
+            if damage == "drop":
+                return other
+            if damage == "repeat":
+                return rows + [row]
+            fields = row.split("|")
+            fields[4] = "-2"
+            return [r if r != row else row.rsplit("|", 1)[0] if damage == "truncate"
+                    else "|".join(fields) for r in rows]
+
+        async def execute_write(self, code):
+            return self.change(await super().execute_write(code), "write")
+
+        async def execute_read(self, code):
+            return self.change(await super().execute_read(code), "read")
+
+    with pytest.raises(ValueError):
+        asyncio.run(GameState(Corrupted()).get_city_states())
+
+
+def test_missing_ui_eligibility_does_not_manufacture_a_native_refusal():
+    from civ_api import narrate_city_states
+
+    conn = EnvoyConn()
+    conn.lua.execute("allowed=nil")
+    status = asyncio.run(GameState(conn).get_city_states())
+    assert all(c.can_send_envoy is None for c in status.city_states)
+    text = narrate_city_states(status)
+    assert "eligibility unknown" in text and "Use send_envoy" not in text
+
+
+def test_stale_empty_ui_cannot_prove_ineligibility_with_positive_core_balance():
+    conn = EnvoyConn()
+    conn.lua.execute("cache_lag=true;uiTokens=0;uiReceived={[3]=2,[4]=0}")
+    status = asyncio.run(GameState(conn).get_city_states())
+    assert status.tokens_available == 3
+    assert all(c.can_send_envoy is None for c in status.city_states)

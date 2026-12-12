@@ -724,6 +724,7 @@ def narrate_city_states(status: lq.EnvoyStatus) -> str:
         section(f"\n{len(cs_list)} known city-states:", cs_list, lambda cs: (
             f"  {cs.name} ({cs.city_state_type}) — {cs.envoys_sent} envoys"
             f"{_w(cs.suzerain_id >= 0, f' (Suzerain: {cs.suzerain_name})')}{_w(cs.can_send_envoy and status.tokens_available > 0, ' [can send]')}"
+            f"{_w(cs.can_send_envoy is None, ' [envoy eligibility unknown]')}"
             f" [player {cs.player_id}] [capital city id:{cs.capital_city_id if cs.capital_city_id is not None else 'unknown'}]"
         ), when=bool(cs_list)),
         fragment("\nUse send_envoy(player_id) to send an envoy.", status.tokens_available > 0 and any(cs.can_send_envoy for cs in cs_list)),

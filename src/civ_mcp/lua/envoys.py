@@ -127,7 +127,7 @@ def parse_envoy_confirmation(lines: list[str], token: str, owner: int, target: i
     return None
 
 
-def build_city_states_observation(owner: int, civilization: str, seed: int, turn: int, eligibility: dict[int, bool]) -> str:
+def build_city_states_observation(owner: int, civilization: str, seed: int, turn: int, eligibility: dict[int, bool | None]) -> str:
     from civ_mcp.lua.governance import build_city_states_query
     return W_CORE_SCOPE + f'''
 do
