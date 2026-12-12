@@ -102,7 +102,7 @@ if args.snapshot == "decision":
 
 
 if args.snapshot == "production-receipt":
-    engine.writes = [["OK:PRODUCING|UNIT_SCOUT"], ["CITY_COUNT|0"]]
+    engine.writes = [["OK:PRODUCING|UNIT_SCOUT|REQUESTED"], ["CITY_COUNT|0"]]
     engine.reads = [ConnectionError("production readback unavailable"), ["PRODUCTION|$token"]]
 
 
@@ -127,7 +127,7 @@ if args.snapshot in {"attack-receipt", "attack-receipt-delayed", "attack-immedia
         engine.writes.insert(3, ConnectionError("first entity query cannot confirm the attack yet"))
     if args.snapshot == "attack-immediate":
         engine.writes.pop(2)
-    engine.writes.append(["OK:PRODUCING|UNIT_SCOUT"])
+    engine.writes.append(["OK:PRODUCING|UNIT_SCOUT|REQUESTED"])
     engine.reads = [["PRODUCTION|$token"]]
     game.get_units = GameState.get_units.__get__(game)
     original_write = engine.execute_write

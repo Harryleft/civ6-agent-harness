@@ -38,7 +38,7 @@ class Engine:
     async def execute_read(self, code):
         value = self.reads.pop(0)
         if value == ["PRODUCTION|$token"]:
-            value = [f"PRODUCTION|{self.production_token}"]
+            value = [f"PRODUCTION|{self.production_token}|3"]
         if isinstance(value, Exception):
             raise value
         return with_action_identity(code, value, self.scope, fill_missing=self.fill_identity)
