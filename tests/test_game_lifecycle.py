@@ -683,3 +683,18 @@ Network={LoadGame=function() loads=loads+1; error("engine exception after load d
     assert gs.replacement_pending
     assert "OUTCOME_UNKNOWN" in run(gs.load_game_save("checkpoint"))
     assert conn.lua.globals().loads == 1
+
+
+def test_developer_frontend_uses_only_the_requested_native_context(monkeypatch):
+    conn = FakeConn()
+    calls = []
+
+    async def named(name, code):
+        calls.append((name, code))
+        return ["frontend"]
+
+    monkeypatch.setattr(conn, "execute_in_named_state", named)
+    assert asyncio.run(gl.execute_lua(conn, "print(1)", "mainmenu")) == "frontend"
+    assert calls == [("MainMenu", "print(1)")]
+    assert asyncio.run(gl.execute_lua(conn, "print(2)", "misspelled")).startswith("Error:")
+    assert not conn.writes and not conn.reads and not conn.state_calls

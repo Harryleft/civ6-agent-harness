@@ -669,6 +669,15 @@ async def load_game_save(conn: GameConnection, save_name: str) -> str:
 
 
 async def execute_lua(conn: GameConnection, code: str, context: str = "gamecore") -> str:
+    if context not in {"ingame", "gamecore", "mainmenu"} and not context.isdecimal():
+        return "Error: Unknown Lua context; no command submitted."
     enter_submission()
-    lines = await (conn.execute_write(code) if context == "ingame" else conn.execute_in_state(int(context), code) if context.isdigit() else conn.execute_read(code))
+    if context == "gamecore":
+        lines = await conn.execute_read(code)
+    elif context == "ingame":
+        lines = await conn.execute_write(code)
+    elif context == "mainmenu":
+        lines = await conn.execute_in_named_state("MainMenu", code)
+    else:
+        lines = await conn.execute_in_state(int(context), code)
     return "\n".join(lines) if lines else "(no output)"

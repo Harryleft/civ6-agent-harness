@@ -167,7 +167,7 @@ _SPECS: dict[str, tuple] = {
               ("propose", "propose_trade", "Explicitly preview or send a complete AI-country deal; human seats are unsupported.", _TRADE_PROPOSE_ARGS)),
     "spy": (("list", "get_spies", "Read spies and their current missions."), ("action", "spy_action", "Explicitly assign a native spy action and destination.", (_EU, _A("action", help="Native mission/action from spy list"), _A("target_x", type=int), _A("target_y", type=int)))),
     "popup": (("dismiss", "dismiss_popup", "Close a verified popup, or read the original close receipt when pending."),),
-    "developer": (("lua", "run_lua", "Run arbitrary diagnostic Lua only in an explicitly enabled developer session.", (_A("code"), _A("--context", choices=("gamecore", "ingame"), default="gamecore"))),),
+    "developer": (("lua", "run_lua", "Run arbitrary diagnostic Lua only in an explicitly enabled developer session.", (_A("code"), _A("--context", choices=("gamecore", "ingame", "mainmenu"), default="gamecore"))),),
     "hotseat": (("begin", "begin_hotseat_turn", "Explicitly confirm the bound native human seat's PlayerChange."), ("end", "end_hotseat_turn", "Submit/confirm native handoff for the bound seat; does not use normal end_turn."), ("actions", "hotseat_actions", "Execute a quoted JSON list of independent explicit actions; inspect every receipt.", (_A("actions_json"),))),
 }
 
