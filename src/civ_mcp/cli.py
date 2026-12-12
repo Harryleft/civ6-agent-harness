@@ -87,6 +87,17 @@ def parser() -> Parser:
         epilog="Example: civ6 doctor --knowledge-dir civ6_knowledge. Missing optional dev dependencies are NOT_RUN.")
     common(doctor)
     doctor.add_argument("--knowledge-dir", help="Complete knowledge package; default PROJECT/civ6_knowledge")
+    checkpoint = commands.add_parser("checkpoint", help="Register a trusted opening without connecting to Civ VI")
+    common(checkpoint)
+    registration = checkpoint.add_subparsers(dest="view", required=True).add_parser(
+        "register-original", help="Pin an independently fingerprinted original save",
+        description="Register an explicitly selected native opening. Run ownership begins after a verified game load.")
+    common(registration)
+    registration.add_argument("name", help="Exact file name in the Single save directory")
+    registration.add_argument("--sha256", required=True, help="Independently obtained SHA-256 of the original")
+    registration.add_argument("--civilization", required=True, help="Observed native CIVILIZATION_* identifier")
+    registration.add_argument("--seed", required=True, type=int, help="Observed native map seed")
+    registration.add_argument("--turn", required=True, type=int, help="Observed native turn of this original, including advanced-era starts")
     tuner = commands.add_parser("tuner", help="Inspect the local FireTuner socket and CLI/MCP processes; no game I/O",
         description="Read the tuner port state and local civ-mcp/CLI processes that could own the single FireTuner client slot.")
     common(tuner)
@@ -173,6 +184,14 @@ def execute(args: argparse.Namespace, evidence: Evidence, extra: list[str], data
         root = knowledge_root(evidence, args.knowledge_dir)
         data["knowledge_directory"] = str(root)
         (doctor if args.command == "doctor" else verify)(evidence, root, data)
+    elif args.command == "checkpoint":
+        import sqlite3
+
+        from civ_mcp.checkpoints import register_original
+        try:
+            data.update(register_original(args.name, args.sha256, args.civilization, args.seed, args.turn))
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            raise CommandError("ORIGINAL_NOT_REGISTERED", str(exc)) from exc
     elif args.command == "tuner":
         from civ_mcp.devtools import tuner
         tuner.status(evidence, data)

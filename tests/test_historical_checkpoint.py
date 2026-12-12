@@ -88,3 +88,24 @@ def test_real_loader_only_rotates_run_after_complete_historical_confirmation(mon
         assert (checkpoints.CHECKPOINT_DIR/'current-run.json').read_bytes()==marker
         if failure in {'pending','incomplete_arguments'}:assert not game.conn.load_calls
         else:assert len(game.conn.load_calls)==1 and game.replacement_pending
+
+
+@pytest.mark.parametrize("observed_seed", [4242, 98])
+def test_registered_original_only_starts_run_after_native_world_readback(observed_seed):
+    _, game = SaveToolFixture().prepare_real_menu_load()
+    payload = b"CIV6" + checkpoints._SAVE_TURN_PROPERTY + (12).to_bytes(4, "little")
+    path = Path(game_launcher.SINGLE_SAVE_DIR) / "Advanced source.Civ6Save"
+    path.write_bytes(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+    previous = checkpoints.current_run()
+    checkpoints.register_original(path.name, digest, "CIVILIZATION_ROME", 4242, 12)
+    assert checkpoints.current_run() == previous
+    game.conn.identity = ("rome", observed_seed)
+    result = asyncio.run(game.load_game_save("Advanced source"))
+    assert len(game.conn.load_calls) == 1
+    if observed_seed == 4242:
+        assert result.startswith("Loaded Advanced source")
+        assert checkpoints.current_run().baseline_sha256 == digest
+    else:
+        assert "OUTCOME_UNKNOWN" in result
+        assert checkpoints.current_run() == previous

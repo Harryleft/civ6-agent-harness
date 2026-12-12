@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-import hashlib, json, os, re, stat, unicodedata, uuid
+import hashlib, json, os, re, sqlite3, stat, unicodedata, uuid
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,12 +18,74 @@ _BASELINES = {
     "benchmark_gold_tun_1": ("0d25d557e68b0efbd1aed7e66de9b8434f3a9ac9d321291d45cbe9df83fe3abf", ("sumeria", -1896272000, 1)),
 }
 _BASELINE_SOURCES = {"ai_challenge_01_qin_mountains_deity_t1": "qin_mountains_deity_source"}
+# Native GAME_TURN integer property in the uncompressed Civ6Save metadata.
+_SAVE_TURN_PROPERTY = bytes.fromhex("9d2ce6bd02000000") + bytes(8)
 _SOURCE_KEYS = ("name", "run_id", "sha256", "civilization", "seed", "turn")
 _completed: dict[str, str] = {}
 
 def _stem(name: str) -> str: return name.removesuffix(".Civ6Save")
 def _record_path(name: str) -> Path: return CHECKPOINT_DIR / (hashlib.sha256(name.encode()).hexdigest() + ".json")
-def is_original_baseline_name(name: str) -> bool: return name.rstrip(" .").casefold().removesuffix(".civ6save").rstrip(" .") in _BASELINES
+def _slot_key(name: str) -> str:
+    return unicodedata.normalize("NFC", name).rstrip(" .").casefold().removesuffix(".civ6save").rstrip(" .")
+
+
+def _baselines() -> dict:
+    path = CHECKPOINT_DIR / "originals.sqlite3"
+    if not path.exists():
+        return _BASELINES
+    try:
+        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            rows = db.execute("SELECT name, sha256, civilization, seed, turn FROM originals")
+            local = {name: (digest, (civ, seed, turn)) for name, digest, civ, seed, turn in rows}
+    except sqlite3.Error as exc:
+        raise ValueError("Local original registrations could not be read") from exc
+    return local | _BASELINES
+
+
+def is_original_baseline_name(name: str) -> bool:
+    key = _slot_key(name)
+    return key in _BASELINES or any(_slot_key(original) == key for original in _baselines())
+
+
+def register_original(name: str, expected_sha256: str, civilization: str, seed: int, turn: int) -> dict:
+    """Pin an explicitly identified opening file. Only a verified native load starts its run."""
+    from civ_mcp.game_lifecycle import _validate_save_name
+    from civ_mcp.lua._helpers import native_civilization
+
+    if error := _validate_save_name(name):
+        raise ValueError(error)
+    stem = _stem(name)
+    if stem != stem.strip(" .") or stem.casefold().endswith(".civ6save"):
+        raise ValueError("Provide the exact save stem or a single .Civ6Save suffix")
+    digest = expected_sha256.lower()
+    civ = native_civilization(civilization)
+    if civ == "unknown" or not is_hex64(digest) or not is_int(seed, -(2**31), 2**32 - 1) or not is_int(turn, 1, 2**31 - 1):
+        raise ValueError("Opening registration requires the independent SHA-256, native civilization, seed, and observed game turn")
+    key = _slot_key(stem)
+    if key in _BASELINES or digest in {sha for sha, _ in _BASELINES.values()}:
+        raise ValueError("Built-in originals already have a fixed registration")
+    path = save_target(stem)
+    if path.is_symlink() or not path.is_file() or _digest(stem, expected_turn=turn) != digest:
+        raise ValueError("Opening file unavailable or its fingerprint differs from the supplied SHA-256")
+    recorded_slots = (_read_json(record) for record in CHECKPOINT_DIR.glob("*.json")
+                      if re.fullmatch(r"[0-9a-f]{64}\.json", record.name))
+    if _record_path(stem).exists() or any(isinstance(row, dict) and isinstance(row.get("name"), str)
+                                          and _same_slot(path, row["name"]) for row in recorded_slots):
+        raise ValueError("A checkpoint already occupies this source name")
+    CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
+    entry = (stem, digest, civ, seed, turn)
+    with closing(sqlite3.connect(CHECKPOINT_DIR / "originals.sqlite3")) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("CREATE TABLE IF NOT EXISTS originals (slot TEXT PRIMARY KEY, name TEXT NOT NULL, "
+                   "sha256 TEXT UNIQUE NOT NULL, civilization TEXT NOT NULL, seed INTEGER NOT NULL, turn INTEGER NOT NULL)")
+        prior = db.execute("SELECT name, sha256, civilization, seed, turn FROM originals WHERE slot=? OR sha256=?",
+                           (key, digest)).fetchall()
+        if prior and prior != [entry]:
+            raise ValueError("A different original already owns this filename or SHA-256")
+        if not prior:
+            db.execute("INSERT INTO originals VALUES (?, ?, ?, ?, ?, ?)", (key, *entry))
+    return {"name": stem, "sha256": digest, "civilization": civ, "seed": seed, "turn": turn,
+            "run_started": False}
 
 def _atomic_write(target: Path, data: bytes | str) -> None:
     tmp = target.with_suffix(".tmp")
@@ -47,17 +110,17 @@ def current_run() -> Run | None:
     try:
         if (data := _read_json(CHECKPOINT_DIR / "current-run.json")) is None: return None
         run_id, digest = data["run_id"], data["baseline_sha256"]
-        identity = next((w[:2] for sha, w in _BASELINES.values() if sha == digest), None)
+        identity = next((w[:2] for sha, w in _baselines().values() if sha == digest), None)
         if not is_hex32(run_id) or identity is None: return None
         if ("civilization" in data or "seed" in data) and (not is_int(data.get("seed")) or (data.get("civilization"), data["seed"]) != identity): return None
         source_name = None
         if "source_checkpoint" in data:
             src = data["source_checkpoint"]; source_name = src["name"]
-            if (_historical_baseline(identity) != digest or not isinstance(source_name, str) or not source_name
+            if (not isinstance(source_name, str) or not source_name
                     or src["run_id"] == run_id or not is_hex32(src["run_id"]) or not is_hex64(src["sha256"])
                     or not is_int(src["turn"], 1) or not is_int(src["seed"]) or (src["civilization"], src["seed"]) != identity): return None
             orig = _read_json(_record_path(source_name))
-            if orig is None or not is_int(orig["seed"]) or not is_int(orig["turn"]) or any(orig[k] != src[k] for k in _SOURCE_KEYS): return None
+            if orig is None or _record_origin(orig) != digest or not is_int(orig["seed"]) or not is_int(orig["turn"]) or any(orig[k] != src[k] for k in _SOURCE_KEYS): return None
         return Run(run_id, digest, *identity, source_name)
     except (OSError, ValueError, TypeError, KeyError): return None
 
@@ -75,7 +138,7 @@ def _begin_run(sha256: str, identity: tuple[str, int], err: str, source: dict | 
     except OSError as exc: return f"ERR:OUTCOME_UNKNOWN|{err}: {exc}"
 
 def begin_baseline_run(name: str = "benchmark_turn_1") -> str | None:
-    if (b := _BASELINES.get(_stem(name))) is None: return "Error: Unregistered original cannot establish run ownership."
+    if (b := _baselines().get(_stem(name))) is None: return "Error: Unregistered original cannot establish run ownership."
     return _begin_run(b[0], b[1][:2], "Baseline loaded but run ownership could not be recorded")
 
 def _file(name: str) -> Path:
@@ -99,7 +162,7 @@ def check_overwrite_target(name: str) -> Path:
         if path.is_symlink(): raise ValueError("Save target is a dangling link")
         return path
     if not stat.S_ISREG(target.st_mode): raise ValueError("Save target is not a regular file")
-    for original in _BASELINES:
+    for original in _baselines():
         try:
             if os.path.samestat(target, _file(original).stat()): raise ValueError("An original baseline cannot be overwritten")
         except FileNotFoundError: continue
@@ -107,11 +170,17 @@ def check_overwrite_target(name: str) -> Path:
         raise ValueError("Save target also has a hard link outside the Single save directory")
     return path
 
-def _digest(name: str) -> str:
+def _digest(name: str, *, expected_turn: int | None = None) -> str:
     path = save_target(name)
     before, data, after = path.stat(), path.read_bytes(), path.stat()
     fp = lambda st: (st.st_mtime_ns, st.st_size, st.st_ino)
     if fp(before) != fp(after) or len(data) != after.st_size or not data: raise ValueError("Checkpoint changed while reading or is empty")
+    if expected_turn is not None:
+        marker = data.find(_SAVE_TURN_PROPERTY)
+        start = marker + len(_SAVE_TURN_PROPERTY)
+        if (not data.startswith(b"CIV6") or marker < 0 or data.find(_SAVE_TURN_PROPERTY, start) >= 0
+                or data[start:start + 4] != expected_turn.to_bytes(4, "little")):
+            raise ValueError(f"The native save file does not identify the supplied turn {expected_turn}")
     return hashlib.sha256(data).hexdigest()
 
 def _same_slot(target: Path, name: str) -> bool:
@@ -161,11 +230,12 @@ def _validated_score(value: object) -> dict | None:
 def record_checkpoint(name: str, identity: tuple[str, int], turn: int, score: dict | None = None, *, expected_run_id: str | None = None) -> str | None:
     name, digest = _stem(name), _completed.pop(_stem(name), None)
     try:
-        run_id = current_run_for(identity)
+        run = current_run()
+        run_id = run.run_id if run is not None and run.identity == identity else None
         if not run_id or (expected_run_id is not None and run_id != expected_run_id) or not digest or digest != _digest(name) or turn <= 0:
             return "ERR:OUTCOME_UNKNOWN|Checkpoint completion, identity or current-run ownership evidence was lost; recovery is unavailable."
         CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
-        record = {"name": name, "sha256": digest, "civilization": identity[0], "seed": identity[1], "turn": turn, "run_id": run_id}
+        record = {"name": name, "sha256": digest, "civilization": identity[0], "seed": identity[1], "turn": turn, "run_id": run_id, "baseline_sha256": run.baseline_sha256}
         if (evidence := _validated_score(score)) is not None: record["score"] = evidence
         _atomic_write(_record_path(name), dumps_json(record))
     except (OSError, ValueError) as exc: return f"ERR:OUTCOME_UNKNOWN|Checkpoint record could not be confirmed: {exc}"
@@ -184,11 +254,21 @@ def _verified_record(name: str, *, source_run_id: str | None = None) -> dict | N
     except (OSError, ValueError, KeyError, TypeError): pass
     return None
 
+def _record_origin(data: dict) -> str | None:
+    identity = (data["civilization"], data["seed"])
+    if "baseline_sha256" not in data:
+        return _historical_baseline(identity)
+    digest = data["baseline_sha256"]
+    if any(sha == digest and owner[:2] == identity for sha, owner in _baselines().values()):
+        return digest
+    return None
+
+
 def archived_checkpoint(name: str, source_run_id: str, expected_sha256: str) -> dict | None:
     if not is_hex32(source_run_id) or not is_hex64(expected_sha256): return None
     data = _verified_record(_stem(name), source_run_id=source_run_id)
     if data is None or data["sha256"] != expected_sha256: return None
-    origin = _historical_baseline((data["civilization"], data["seed"]))
+    origin = _record_origin(data)
     return None if origin is None else data | {"baseline_sha256": origin, "score": _validated_score(data.get("score"))}
 
 def begin_archived_run(name: str, source_run_id: str, expected_sha256: str) -> str | None:
@@ -212,7 +292,7 @@ class CheckpointSource:
 
 def registered_original(stem: str) -> CheckpointSource | None:
     """Expected identity of an exact registered stem. Does not inspect a save file."""
-    entry = _BASELINES.get(stem)
+    entry = _baselines().get(stem)
     return CheckpointSource(entry[1], entry[0], None) if entry is not None else None
 
 def verified_checkpoint(name: str, *, allow_baseline: bool = True) -> CheckpointSource | None:

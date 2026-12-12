@@ -14,3 +14,68 @@ def test_run_ownership_survives_in_memory_completion_loss(monkeypatch, tmp_path)
     importlib.reload(checkpoints)
     monkeypatch.setattr(checkpoints, "CHECKPOINT_DIR", tmp_path / "records")
     assert checkpoints.expected_checkpoint("result") == ("sumeria", 719665280, 21)
+
+
+def test_explicit_original_pins_bytes_without_claiming_game_then_allows_checkpoint(tmp_path, monkeypatch, capsys):
+    import hashlib
+    import json
+    import pytest
+    from civ_mcp.cli import main
+
+    monkeypatch.setattr(checkpoints, "CHECKPOINT_DIR", tmp_path / "records")
+    monkeypatch.setattr(game_launcher, "SINGLE_SAVE_DIR", str(tmp_path))
+    path = tmp_path / "Prince Japan.Civ6Save"
+    contents = b"CIV6" + checkpoints._SAVE_TURN_PROPERTY + bytes([1, 0, 0, 0]) + b"native fixture"
+    path.write_bytes(contents)
+    digest = hashlib.sha256(contents).hexdigest()
+    cmd = ["checkpoint", "register-original", path.name, "--sha256", digest, "--civilization",
+           "CIVILIZATION_JAPAN", "--seed", "-728", "--turn", "1"]
+    assert checkpoints.verified_checkpoint("Prince Japan") is None
+    assert main([*cmd, "--output", str(tmp_path / "proof")]) == 0
+    assert json.loads(capsys.readouterr().out)["data"]["run_started"] is False
+    assert checkpoints.current_run() is None
+    expected = checkpoints.verified_checkpoint("Prince Japan")
+    assert expected.identity == ("japan", -728, 1) and expected.sha256 == digest
+    assert checkpoints.verified_checkpoint("Prince Japan", allow_baseline=False) is None
+    assert checkpoints.is_original_baseline_name("PRINCE JAPAN.CIV6SAVE. ")
+    with pytest.raises(ValueError, match="original"):
+        checkpoints.check_overwrite_target("Prince Japan")
+    assert checkpoints.begin_baseline_run("Prince Japan.Civ6Save") is None
+    run_id = checkpoints.current_run_for(("japan", -728))
+    (tmp_path / "later.Civ6Save").write_bytes(b"checkpoint after native completion")
+    checkpoints.mark_complete("later")
+    assert checkpoints.record_checkpoint("later", ("japan", -728), 40, expected_run_id=run_id) is None
+    checkpoint = checkpoints.verified_checkpoint("later", allow_baseline=False)
+    assert checkpoint.run_id == run_id and checkpoint.identity == ("japan", -728, 40)
+    assert checkpoints.begin_baseline_run() is None
+    assert checkpoints.verified_checkpoint("later", allow_baseline=False) is None
+    assert checkpoints.begin_archived_run("later", run_id, checkpoint.sha256) is None
+    assert checkpoints.current_run().baseline_sha256 == digest
+    assert main([*cmd, "--output", str(tmp_path / "repeat")]) == 0
+    capsys.readouterr()
+    with pytest.raises(ValueError, match="different original"):
+        checkpoints.register_original(path.name, digest, "CIVILIZATION_EGYPT", 7, 1)
+    path.write_bytes(contents.replace(b"native fixture", b"changed"))
+    assert checkpoints.verified_checkpoint("Prince Japan") is None
+    with pytest.raises(ValueError, match="fingerprint"):
+        checkpoints.register_original(path.name, digest, "CIVILIZATION_JAPAN", -728, 1)
+    path.write_bytes(contents.replace(bytes([1, 0, 0, 0]) + b"native", bytes([2, 0, 0, 0]) + b"native"))
+    with pytest.raises(ValueError, match="turn 1"):
+        checkpoints.register_original(path.name, hashlib.sha256(path.read_bytes()).hexdigest(), "CIVILIZATION_JAPAN", -728, 1)
+
+
+def test_advanced_start_registration_requires_matching_native_turn(tmp_path, monkeypatch):
+    import hashlib
+    import pytest
+
+    monkeypatch.setattr(checkpoints, "CHECKPOINT_DIR", tmp_path / "records")
+    monkeypatch.setattr(game_launcher, "SINGLE_SAVE_DIR", str(tmp_path))
+    payload = b"CIV6" + checkpoints._SAVE_TURN_PROPERTY + (241).to_bytes(4, "little")
+    (tmp_path / "industrial.Civ6Save").write_bytes(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+    with pytest.raises(ValueError, match="supplied turn 1"):
+        checkpoints.register_original("industrial", digest, "CIVILIZATION_FRANCE", 7, 1)
+    checkpoints.register_original("industrial", digest, "CIVILIZATION_FRANCE", 7, 241)
+    source = checkpoints.verified_checkpoint("industrial")
+    assert source.identity == ("france", 7, 241)
+    assert checkpoints.current_run() is None
