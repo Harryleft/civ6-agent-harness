@@ -1,0 +1,66 @@
+# 七领袖王子难度抽样记录
+
+本机 2026-12-12 抽样。规则集为 `RULESET_EXPANSION_2`（风云变幻），玩家难度为 `DIFFICULTY_PRINCE`（王子）。此表记录预选配置，实际进局后的领袖、地图和难度另由实机读回确认。
+
+|次序|领袖与标识|地图与脚本|可观察的领袖机制|
+|---|---|---|---|
+|1|蒙特祖玛 · `LEADER_MONTEZUMA`|分裂碎片 · `Splintered_Fractal.lua`|新改良的不同奢侈资源对军事单位战斗力的影响|
+|2|帕查库特克 · `LEADER_PACHACUTI`|小型大陆 · `Small_Continents.lua`|起点城市山脉对国内商路食物收益的影响|
+|3|哈拉尔德·哈德拉达（北境王） · `LEADER_HARDRADA`|盘古大陆 · `Pangaea.lua`|维京长船与近战海军的海岸扫荡|
+|4|凯瑟琳·德·美第奇（黑王后） · `LEADER_CATHERINE_DE_MEDICI`|特拉 · `Terra.lua`|城堡科技授予的间谍及其初始晋升|
+|5|德川家康 · `LEADER_TOKUGAWA`|原始 · `Primordial.lua`|目的地特色区域数量与国内商路收益|
+|6|狄奥多拉 · `LEADER_THEODORA`|群岛 · `Archipelago_XP2.lua`|农场相邻时圣地信仰与文化产出|
+|7|居鲁士 · `LEADER_CYRUS`|大陆 · `Continents.lua`|突袭战争后的移动力加成与到期|
+
+## 候选范围与游玩证据
+
+Steam 游戏目录下 `Civ6.app/Contents/Assets` 为 ASSETS。用户游戏目录位于 `~/Library/Application Support/Sid Meier's Civilization VI`。其下的 `Sid Meier's Civilization VI` 为 PROFILE，`Firaxis Games/Sid Meier's Civilization VI` 为 CONFIG。项目日志位于 `~/.civ6-mcp`。
+
+- ASSETS 中 76 个领袖标识含不同文明和人格版本。CONFIG/Mods.sqlite 当前默认模组组有 38 个启用条目，凯撒 DLC 未列入该组。CONFIG/Cache/DebugConfiguration.sqlite 反映最近一次载入的配置，在风云变幻域仅有 46 项。安装文件与当前对局的缓存应分别统计。
+- PROFILE/HallofFame.sqlite 中有 20 局。按 `GamePlayers.IsLocal=1 AND IsAI=0 AND IsMajor=1` 统计，吉尔伽美什 15 局，秦始皇 4 局，克里斯蒂娜 1 局。PROFILE/GameSummary 另有 4 个对局摘要。
+- 项目日志 `diary_*.jsonl` 中的 `is_agent=true` 行能确认玩家曾使用维多利亚、法兰西的埃莉诺和吉尔伽美什。PROFILE/Saves 的 922 个存档，文件头首个领袖标识均为秦始皇或吉尔伽美什；项目日志目录下 `save-archive` 的 14 个存档另出现汉谟拉比。文件头也含对手和可选领袖列表，没有把全表当作曾使用的领袖。项目的 `docs/save-file-format.md` 提及旃陀罗笈多存档，本轮保守排除。
+- 移除上述历史人物全部版本及启用组缺失的凯撒后，共有 65 个候选。可能有人玩过已删除、未同步或从未写入记录的对局，因此“未用过”限于本机现存证据。地图选自两个有效域，保留独立的常规程序生成脚本，过滤固定世界地图、编辑器以及会再次随机选图的 Shuffle。
+
+## 复算
+
+在安装地点运行以下 Python 3 脚本。ASSETS 和 CONFIG 对应上面的本机目录，可替换为实际路径。领袖和地图列表均先按标识排序，使用同一伪随机数生成器，两次分别无放回抽七项。
+
+```python
+from pathlib import Path
+import random
+import sqlite3
+import xml.etree.ElementTree as ET
+
+name = "Sid Meier's Civilization VI"
+support = Path.home() / "Library/Application Support"
+assets = support / "Steam/steamapps/common" / name / "Civ6.app/Contents/Assets"
+config = support / name / "Firaxis Games" / name
+database = config / "Cache/DebugConfiguration.sqlite"
+leaders = set()
+for source in assets.rglob("*.xml"):
+    if "ConfigData" not in source.name and "Players" not in source.name:
+        continue
+    try:
+        tree = ET.parse(source)
+    except ET.ParseError:
+        continue
+    for row in tree.findall(".//Players/Row"):
+        if (row.get("Domain") == "Players:Expansion2_Players"
+                and row.get("HumanPlayable", "1") != "0" and row.get("LeaderType")):
+            leaders.add(row.get("LeaderType"))
+
+excluded = {
+    "LEADER_JULIUS_CAESAR", "LEADER_GILGAMESH", "LEADER_QIN", "LEADER_QIN_ALT",
+    "LEADER_KRISTINA", "LEADER_ELEANOR_ENGLAND", "LEADER_ELEANOR_FRANCE",
+    "LEADER_VICTORIA", "LEADER_VICTORIA_ALT", "LEADER_HAMMURABI", "LEADER_CHANDRAGUPTA",
+}
+with sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True) as db:
+    rows = db.execute("SELECT DISTINCT File FROM Maps "
+                      "WHERE Domain IN ('StandardMaps','Maps:Expansion2Maps')")
+    maps = sorted(file for (file,) in rows if "/" not in file
+                  and file.endswith(".lua") and file not in {"Shuffle.lua", "WorldBuilderMap.lua"})
+candidates = sorted(leaders - excluded)
+assert (len(leaders), len(candidates), len(maps)) == (76, 65, 14)
+rng = random.Random(20261212)
+print(*zip(rng.sample(candidates, 7), rng.sample(maps, 7)), sep="\n")
+```
