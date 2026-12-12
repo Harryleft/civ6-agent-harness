@@ -212,11 +212,12 @@ def test_world_evidence_survives_later_read_cancellation(monkeypatch, observatio
 
 
 @pytest.mark.parametrize("result", ["victory", "defeat", "active", "stale", "unreadable", "pending"])
-def test_inactive_player_is_not_always_waiting_for_another_player(result):
+@pytest.mark.parametrize("local_active", [True, False])
+def test_winner_overrides_local_turn_flags(result, local_active):
     from test_end_turn import _json_frame
 
     conn = GameStateConn()
-    conn.ready = False
+    conn.ready = local_active
     state = GameState(conn)
     if result != "active":
         side = "VICTORY" if result == "victory" else "DEFEAT"
@@ -241,7 +242,7 @@ def test_inactive_player_is_not_always_waiting_for_another_player(result):
     facts = report.outcome["data"]
     assert not conn.requests and facts["submitted"] is False
     if result == "active":
-        assert facts["phase"] == "WAITING_FOR_PLAYERS"
+        assert facts["phase"] == ("LOCAL_READY" if local_active else "WAITING_FOR_PLAYERS")
     elif result in ("stale", "unreadable"):
         assert report.outcome["status"] == "unknown"
         assert facts["phase"] == "UNKNOWN"

@@ -305,9 +305,9 @@ class TurnProgress:
         attempt = (self.attempt_token, self.world, self.from_turn) if (
             self.pending and not self._scope_invalid and self.attempt_token and self.world and self.from_turn is not None) else None
         status = await read_turn_status(gs, row_observer=self._observe_rows, attempt=attempt); self.observe(status)
-        # At a terminal boundary the player is inactive just as between turns.
-        # Inspect the same world without settling or replaying a pending request.
-        if status.local_turn_active is False:
+        # Diplomatic defeat can leave the player inactive, while a score defeat
+        # can leave production prompts active. Neither flag establishes a winner.
+        if status.world is not None:
             facts = {"submitted": False, "pending": self.pending, "observed_turn": status.observed_turn}
             try:
                 rows = await gs.conn.execute_read(_scoped_outcome_query())
@@ -317,7 +317,8 @@ class TurnProgress:
                     raise ValueError("Outcome does not match the observed world and turn")
                 winner = lq.parse_gameover_response(rows)
             except (OSError, TimeoutError, LuaError, ValueError) as exc:
-                return ResultText(f"UNKNOWN | observed_turn={status.observed_turn} | game outcome unavailable: {exc}",
+                return ResultText(f"UNKNOWN | observed_turn={status.observed_turn} | world_identity={self.scope_state(status)}"
+                                  f" | pending={str(self.pending).lower()} | game outcome unavailable: {exc}",
                                   kind="query", status="unknown",
                                   data={**facts, "phase": "UNKNOWN", "next_command": "turn status"})
             if winner is not None:
