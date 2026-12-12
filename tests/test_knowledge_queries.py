@@ -85,3 +85,18 @@ def test_malformed_snapshot_and_manifest_roots_fail_as_structured_errors(tmp_pat
     root = build(tmp_path)
     (root / 'manifest.json').write_text('[]')
     assert 'manifest must be an object' in cli(root, 'validate', ok=False)['error']
+
+
+def test_district_retains_origin_destination_and_specialist_yields(tmp_path):
+    data = snapshot()
+    yields = {
+        'District_TradeRouteYields': {'DistrictType': 'DISTRICT_CAMPUS', 'YieldType': 'YIELD_FOOD',
+                                     'YieldChangeAsDomesticDestination': 1, 'YieldChangeAsInternationalDestination': 0,
+                                     'YieldChangeAsOrigin': 0},
+        'District_CitizenYieldChanges': {'DistrictType': 'DISTRICT_CAMPUS', 'YieldType': 'YIELD_SCIENCE', 'YieldChange': 2},
+    }
+    data['tables'].update({table: [row] for table, row in yields.items()})
+    root = build(tmp_path, data)
+    evidence = cli(root, 'show', 'DISTRICT_CAMPUS', '--level', 'evidence')
+    for table, row in yields.items():
+        assert any(record['source_ref']['table'] == table and record['facts'] == row for record in evidence['evidence'])

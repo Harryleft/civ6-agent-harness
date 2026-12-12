@@ -321,6 +321,43 @@
           },
           {
             "facts": {
+              "DistrictType": "DISTRICT_ACROPOLIS",
+              "YieldChangeAsDomesticDestination": 0.0,
+              "YieldChangeAsInternationalDestination": 1.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_CULTURE"
+            },
+            "source_ref": {
+              "row": 0,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_ACROPOLIS",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 0.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 1,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_ACROPOLIS",
+              "YieldChange": 2,
+              "YieldType": "YIELD_CULTURE"
+            },
+            "source_ref": {
+              "row": 0,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueDistrictType": "DISTRICT_ACROPOLIS",
               "ReplacesDistrictType": "DISTRICT_THEATER"
             },
@@ -695,6 +732,18 @@
         {
           "row": 4,
           "table": "District_ValidTerrains"
+        },
+        {
+          "row": 0,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 1,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 0,
+          "table": "District_CitizenYieldChanges"
         },
         {
           "row": 0,
@@ -2541,6 +2590,43 @@
         "conditions": [
           {
             "facts": {
+              "DistrictType": "DISTRICT_CAMPUS",
+              "YieldChangeAsDomesticDestination": 0.0,
+              "YieldChangeAsInternationalDestination": 1.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 2,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_CAMPUS",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 0.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 3,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_CAMPUS",
+              "YieldChange": 2,
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 1,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
+          {
+            "facts": {
               "Name": "CITY_POPULATION_AQUEDUCT_BOOST",
               "Value": "2"
             },
@@ -2915,6 +3001,18 @@
         {
           "row": 37,
           "table": "Adjacency_YieldChanges"
+        },
+        {
+          "row": 2,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 3,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 1,
+          "table": "District_CitizenYieldChanges"
         },
         {
           "row": 69,
@@ -3497,6 +3595,45 @@
         "conditions": [
           {
             "facts": {
+              "DistrictType": "DISTRICT_CITY_CENTER",
+              "YieldChangeAsDomesticDestination": 0.0,
+              "YieldChangeAsInternationalDestination": 3.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 4,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_CITY_CENTER",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 0.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 5,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_CITY_CENTER",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 0.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 6,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
               "AttackRange": 2,
               "Canal": 0,
               "DistrictType": "DISTRICT_CITY_CENTER",
@@ -3781,6 +3918,18 @@
         {
           "row": 17,
           "table": "Districts"
+        },
+        {
+          "row": 4,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 5,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 6,
+          "table": "District_TradeRouteYields"
         },
         {
           "row": 4,
@@ -4137,6 +4286,43 @@
         "conditions": [
           {
             "facts": {
+              "DistrictType": "DISTRICT_COMMERCIAL_HUB",
+              "YieldChangeAsDomesticDestination": 0.0,
+              "YieldChangeAsInternationalDestination": 3.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 7,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_COMMERCIAL_HUB",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 0.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 8,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_COMMERCIAL_HUB",
+              "YieldChange": 4,
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 2,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
+          {
+            "facts": {
               "Name": "CITY_POPULATION_AQUEDUCT_BOOST",
               "Value": "2"
             },
@@ -4473,6 +4659,18 @@
           "table": "Adjacency_YieldChanges"
         },
         {
+          "row": 7,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 8,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 2,
+          "table": "District_CitizenYieldChanges"
+        },
+        {
           "row": 69,
           "table": "GlobalParameters"
         },
@@ -4728,6 +4926,54 @@
         ],
         "boosts": [],
         "conditions": [
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_COTHON",
+              "YieldChangeAsDomesticDestination": 0.0,
+              "YieldChangeAsInternationalDestination": 3.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 9,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_COTHON",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 0.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 10,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_COTHON",
+              "YieldChange": 1,
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 3,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_COTHON",
+              "YieldChange": 2,
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 4,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
           {
             "facts": {
               "CivUniqueDistrictType": "DISTRICT_COTHON",
@@ -5060,6 +5306,22 @@
         {
           "row": 87,
           "table": "Adjacency_YieldChanges"
+        },
+        {
+          "row": 9,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 10,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 3,
+          "table": "District_CitizenYieldChanges"
+        },
+        {
+          "row": 4,
+          "table": "District_CitizenYieldChanges"
         },
         {
           "row": 2,
@@ -5632,6 +5894,41 @@
         "conditions": [
           {
             "facts": {
+              "DistrictType": "DISTRICT_ENCAMPMENT",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 1.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 11,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_ENCAMPMENT",
+              "YieldChange": 1,
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 5,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_ENCAMPMENT",
+              "YieldChange": 2,
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 6,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
+          {
+            "facts": {
               "AttackRange": 2,
               "Canal": 0,
               "DistrictType": "DISTRICT_ENCAMPMENT",
@@ -5926,6 +6223,18 @@
           "table": "Districts"
         },
         {
+          "row": 11,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 5,
+          "table": "District_CitizenYieldChanges"
+        },
+        {
+          "row": 6,
+          "table": "District_CitizenYieldChanges"
+        },
+        {
           "row": 5,
           "table": "Districts_XP2"
         },
@@ -6039,6 +6348,19 @@
         "adjacencies": [],
         "boosts": [],
         "conditions": [
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_ENTERTAINMENT_COMPLEX",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 1.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 12,
+              "table": "District_TradeRouteYields"
+            }
+          },
           {
             "facts": {
               "Name": "CITY_POPULATION_AQUEDUCT_BOOST",
@@ -6321,6 +6643,10 @@
           "table": "Districts"
         },
         {
+          "row": 12,
+          "table": "District_TradeRouteYields"
+        },
+        {
           "row": 69,
           "table": "GlobalParameters"
         },
@@ -6430,6 +6756,45 @@
         "adjacencies": [],
         "boosts": [],
         "conditions": [
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_GOVERNMENT",
+              "YieldChangeAsDomesticDestination": 0.0,
+              "YieldChangeAsInternationalDestination": 2.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 13,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_GOVERNMENT",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 0.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 14,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_GOVERNMENT",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 0.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 15,
+              "table": "District_TradeRouteYields"
+            }
+          },
           {
             "facts": {
               "Name": "CITY_POPULATION_AQUEDUCT_BOOST",
@@ -6710,6 +7075,18 @@
         {
           "row": 10,
           "table": "Districts"
+        },
+        {
+          "row": 13,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 14,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 15,
+          "table": "District_TradeRouteYields"
         },
         {
           "row": 69,
@@ -7071,6 +7448,30 @@
         "conditions": [
           {
             "facts": {
+              "DistrictType": "DISTRICT_HANSA",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 1.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 16,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_HANSA",
+              "YieldChange": 2,
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 7,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueDistrictType": "DISTRICT_HANSA",
               "ReplacesDistrictType": "DISTRICT_INDUSTRIAL_ZONE"
             },
@@ -7427,6 +7828,14 @@
           "table": "Adjacency_YieldChanges"
         },
         {
+          "row": 16,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 7,
+          "table": "District_CitizenYieldChanges"
+        },
+        {
           "row": 3,
           "table": "DistrictReplaces"
         },
@@ -7681,6 +8090,54 @@
         ],
         "boosts": [],
         "conditions": [
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_HARBOR",
+              "YieldChangeAsDomesticDestination": 0.0,
+              "YieldChangeAsInternationalDestination": 3.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 17,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_HARBOR",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 0.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 18,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_HARBOR",
+              "YieldChange": 1,
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 8,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_HARBOR",
+              "YieldChange": 2,
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 9,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
           {
             "facts": {
               "Name": "CITY_POPULATION_AQUEDUCT_BOOST",
@@ -7993,6 +8450,22 @@
         {
           "row": 87,
           "table": "Adjacency_YieldChanges"
+        },
+        {
+          "row": 17,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 18,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 8,
+          "table": "District_CitizenYieldChanges"
+        },
+        {
+          "row": 9,
+          "table": "District_CitizenYieldChanges"
         },
         {
           "row": 69,
@@ -8447,6 +8920,43 @@
         "conditions": [
           {
             "facts": {
+              "DistrictType": "DISTRICT_HOLY_SITE",
+              "YieldChangeAsDomesticDestination": 0.0,
+              "YieldChangeAsInternationalDestination": 1.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_FAITH"
+            },
+            "source_ref": {
+              "row": 19,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_HOLY_SITE",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 0.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 20,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_HOLY_SITE",
+              "YieldChange": 2,
+              "YieldType": "YIELD_FAITH"
+            },
+            "source_ref": {
+              "row": 10,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
+          {
+            "facts": {
               "Name": "CITY_POPULATION_AQUEDUCT_BOOST",
               "Value": "2"
             },
@@ -8805,6 +9315,18 @@
         {
           "row": 34,
           "table": "Adjacency_YieldChanges"
+        },
+        {
+          "row": 19,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 20,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 10,
+          "table": "District_CitizenYieldChanges"
         },
         {
           "row": 69,
@@ -9259,6 +9781,30 @@
         "conditions": [
           {
             "facts": {
+              "DistrictType": "DISTRICT_INDUSTRIAL_ZONE",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 1.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 21,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_INDUSTRIAL_ZONE",
+              "YieldChange": 2,
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 11,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
+          {
+            "facts": {
               "Name": "CITY_POPULATION_AQUEDUCT_BOOST",
               "Value": "2"
             },
@@ -9617,6 +10163,14 @@
         {
           "row": 92,
           "table": "Adjacency_YieldChanges"
+        },
+        {
+          "row": 21,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 11,
+          "table": "District_CitizenYieldChanges"
         },
         {
           "row": 69,
@@ -10080,6 +10634,43 @@
         "conditions": [
           {
             "facts": {
+              "DistrictType": "DISTRICT_LAVRA",
+              "YieldChangeAsDomesticDestination": 0.0,
+              "YieldChangeAsInternationalDestination": 1.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_FAITH"
+            },
+            "source_ref": {
+              "row": 22,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_LAVRA",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 0.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 23,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_LAVRA",
+              "YieldChange": 2,
+              "YieldType": "YIELD_FAITH"
+            },
+            "source_ref": {
+              "row": 12,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueDistrictType": "DISTRICT_LAVRA",
               "ReplacesDistrictType": "DISTRICT_HOLY_SITE"
             },
@@ -10458,6 +11049,18 @@
         {
           "row": 34,
           "table": "Adjacency_YieldChanges"
+        },
+        {
+          "row": 22,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 23,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 12,
+          "table": "District_CitizenYieldChanges"
         },
         {
           "row": 4,
@@ -11572,6 +12175,54 @@
         "conditions": [
           {
             "facts": {
+              "DistrictType": "DISTRICT_ROYAL_NAVY_DOCKYARD",
+              "YieldChangeAsDomesticDestination": 0.0,
+              "YieldChangeAsInternationalDestination": 3.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 24,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_ROYAL_NAVY_DOCKYARD",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 0.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 25,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_ROYAL_NAVY_DOCKYARD",
+              "YieldChange": 1,
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 13,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_ROYAL_NAVY_DOCKYARD",
+              "YieldChange": 2,
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 14,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueDistrictType": "DISTRICT_ROYAL_NAVY_DOCKYARD",
               "ReplacesDistrictType": "DISTRICT_HARBOR"
             },
@@ -11902,6 +12553,22 @@
         {
           "row": 87,
           "table": "Adjacency_YieldChanges"
+        },
+        {
+          "row": 24,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 25,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 13,
+          "table": "District_CitizenYieldChanges"
+        },
+        {
+          "row": 14,
+          "table": "District_CitizenYieldChanges"
         },
         {
           "row": 6,
@@ -12493,6 +13160,19 @@
         "conditions": [
           {
             "facts": {
+              "DistrictType": "DISTRICT_STREET_CARNIVAL",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 1.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 26,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueDistrictType": "DISTRICT_STREET_CARNIVAL",
               "ReplacesDistrictType": "DISTRICT_ENTERTAINMENT_COMPLEX"
             },
@@ -12791,6 +13471,10 @@
         {
           "row": 15,
           "table": "Districts"
+        },
+        {
+          "row": 26,
+          "table": "District_TradeRouteYields"
         },
         {
           "row": 7,
@@ -13124,6 +13808,43 @@
         ],
         "boosts": [],
         "conditions": [
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SUGUBA",
+              "YieldChangeAsDomesticDestination": 0.0,
+              "YieldChangeAsInternationalDestination": 3.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 27,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SUGUBA",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 0.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 28,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SUGUBA",
+              "YieldChange": 4,
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 15,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
           {
             "facts": {
               "CivUniqueDistrictType": "DISTRICT_SUGUBA",
@@ -13472,6 +14193,18 @@
         {
           "row": 89,
           "table": "Adjacency_YieldChanges"
+        },
+        {
+          "row": 27,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 28,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 15,
+          "table": "District_CitizenYieldChanges"
         },
         {
           "row": 8,
@@ -13866,6 +14599,43 @@
         "conditions": [
           {
             "facts": {
+              "DistrictType": "DISTRICT_THEATER",
+              "YieldChangeAsDomesticDestination": 0.0,
+              "YieldChangeAsInternationalDestination": 1.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_CULTURE"
+            },
+            "source_ref": {
+              "row": 29,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_THEATER",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 0.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 30,
+              "table": "District_TradeRouteYields"
+            }
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_THEATER",
+              "YieldChange": 2,
+              "YieldType": "YIELD_CULTURE"
+            },
+            "source_ref": {
+              "row": 16,
+              "table": "District_CitizenYieldChanges"
+            }
+          },
+          {
+            "facts": {
               "Name": "CITY_POPULATION_AQUEDUCT_BOOST",
               "Value": "2"
             },
@@ -14210,6 +14980,18 @@
           "table": "Adjacency_YieldChanges"
         },
         {
+          "row": 29,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 30,
+          "table": "District_TradeRouteYields"
+        },
+        {
+          "row": 16,
+          "table": "District_CitizenYieldChanges"
+        },
+        {
           "row": 69,
           "table": "GlobalParameters"
         },
@@ -14319,6 +15101,19 @@
         "adjacencies": [],
         "boosts": [],
         "conditions": [
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_WATER_ENTERTAINMENT_COMPLEX",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 1.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 31,
+              "table": "District_TradeRouteYields"
+            }
+          },
           {
             "facts": {
               "Name": "CITY_POPULATION_AQUEDUCT_BOOST",
@@ -14601,6 +15396,10 @@
           "table": "Districts"
         },
         {
+          "row": 31,
+          "table": "District_TradeRouteYields"
+        },
+        {
           "row": 69,
           "table": "GlobalParameters"
         },
@@ -14719,6 +15518,19 @@
         "adjacencies": [],
         "boosts": [],
         "conditions": [
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_WATER_STREET_CARNIVAL",
+              "YieldChangeAsDomesticDestination": 1.0,
+              "YieldChangeAsInternationalDestination": 1.0,
+              "YieldChangeAsOrigin": 0.0,
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 32,
+              "table": "District_TradeRouteYields"
+            }
+          },
           {
             "facts": {
               "CivUniqueDistrictType": "DISTRICT_WATER_STREET_CARNIVAL",
@@ -15019,6 +15831,10 @@
         {
           "row": 26,
           "table": "Districts"
+        },
+        {
+          "row": 32,
+          "table": "District_TradeRouteYields"
         },
         {
           "row": 9,

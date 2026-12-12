@@ -744,7 +744,9 @@ def generate(snapshot, root=None):
             if definition.get(key):
                 relation(card, key, definition[key], ref)
 
-    for table, key in [('District_RequiredFeatures', 'DistrictType'), ('District_ValidTerrains', 'DistrictType'), ('Districts_XP2', 'DistrictType'), ('DistrictReplaces', 'CivUniqueDistrictType')]:
+    for table, key in [('District_RequiredFeatures', 'DistrictType'), ('District_ValidTerrains', 'DistrictType'),
+                       ('District_TradeRouteYields', 'DistrictType'), ('District_CitizenYieldChanges', 'DistrictType'),
+                       ('Districts_XP2', 'DistrictType'), ('DistrictReplaces', 'CivUniqueDistrictType')]:
         for index, row in enumerate(tables.get(table, [])):
             if row.get(key) not in cards:
                 raise ValueError('dangling district condition: ' + table)
