@@ -193,14 +193,18 @@ def test_final_decision_cannot_restore_ready_units_or_diplomatic_choices(view):
     rows = response({
         "units": _json_frame("UNITS_JSON", [unit]),
         "outcome": _json_frame("GAME_OVER", [["GAME_OVER", "DEFEAT", "Maya", "VICTORY_SCORE", "alive", "Lady Six Sky", 2]]),
+        "trade": _json_frame("TRADE_ROUTES_JSON", [["IDLE_TRADER", 1769476, "20,24", True], ["TRADE_STATUS", 3, 0, 0, True, 0, 1]]),
         "diplomacy": final["frames"]["diplomacy"],
     })
-    report, _, conn = read(rows, include=["diplomacy"], view=view)
+    report, _, conn = read(rows, include=["diplomacy", "trade"], view=view)
+    trade = report["sections"]["trade"]["data"]
     assert len(conn.calls) == 1 and report["status"] == "ready"
     units, civs = (report["sections"][k]["data"] for k in ("units", "diplomacy"))
     if view == "structured":
+        assert trade["game_over"] and not trade["traders"][0]["has_moves"]
         assert units[0]["ready_to_move"] is False and units[0]["game_over"]
         assert not any(c["available_actions"] for c in civs)
     else:
+        assert "GAME OVER" in trade and "moves available" not in trade and "free route" not in trade
         assert "GAME OVER" in units and "ready:true" not in units
         assert "GAME OVER" in civs and "Can:" not in civs

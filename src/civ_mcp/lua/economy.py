@@ -4,6 +4,7 @@ import math
 import re
 
 from civ_mcp.lua._helpers import (
+    LUA_GAME_TERMINAL,
     SENTINEL,
     _LUA_FMT_FLAT,
     _LUA_FMT_Y,
@@ -17,9 +18,6 @@ from civ_mcp.lua.models import TradeDestination, TraderInfo, TradeRouteStatus
 
 _TRADE_CONTEXT = LUA_RELIGION_NAME + r"""
 local tm = Game.GetTradeManager()
-local qm = Game.GetQuestsManager()
-local tradeQuest = GameInfo.Quests["QUEST_SEND_TRADE_ROUTE"]
-local tradeQuestIndex = tradeQuest and tradeQuest.Index or -1
 local function routeFlag(fn)
     local ok,flag=pcall(fn)
     if ok and type(flag)=="boolean" then return flag end
@@ -37,8 +35,12 @@ local function routeFacts(player, city)
     if not domestic then
         cityState=routeFlag(function() return Players[player]:GetInfluence():CanReceiveInfluence() end)
         if cityState==nil then quest=nil
-        elseif cityState and tradeQuestIndex>=0 then
-            quest=routeFlag(function() return qm:HasActiveQuestFromPlayer(me,player,tradeQuestIndex) end)
+        elseif cityState then
+            quest=routeFlag(function()
+                local index=GameInfo.Quests["QUEST_SEND_TRADE_ROUTE"].Index
+                assert(integer(index) and index>=0)
+                return Game.GetQuestsManager():HasActiveQuestFromPlayer(me,player,index)
+            end)
         end
     end
     local tradingPost=routeFlag(function() return city:GetTrade():HasActiveTradingPost(me) end)
@@ -147,7 +149,7 @@ print("{SENTINEL}")
 
 
 def build_trade_destinations_query(unit_index: int) -> str:
-    return (LUA_JSON + LUA_INT + LUA_TRADER_ROUTES + LUA_TRADE_PATH + f"""
+    return (LUA_JSON + LUA_INT + LUA_TRADER_ROUTES + LUA_TRADE_PATH + LUA_GAME_TERMINAL + f"""
 local rows,emit=rowSink()
 local destRows,emitDest=rowSink()
 local function nativeBoolean(value)
@@ -156,14 +158,15 @@ local function nativeBoolean(value)
 end
 local function collectDestinations()
 local me = Game.GetLocalPlayer()
+if gameTerminal(me) then return "UNAVAILABLE", "GAME_OVER" end
 local unit = UnitManager.GetUnit(me, {unit_index % 65536})
 if unit == nil then return "UNAVAILABLE", "Trader no longer exists" end
 if {unit_index} >= 65536 and unit:GetID() ~= {unit_index} then return "UNAVAILABLE", "Trader identity changed" end
 assert(unit:GetOwner()==me and integer(unit:GetID()) and unit:GetID()>=0 and unit:GetID()%65536=={unit_index % 65536})
 local unitInfo = GameInfo.Units[unit:GetType()]
-if not unitInfo or not nativeBoolean(unitInfo.MakeTradeRoute) then return "UNAVAILABLE", "Unit is not a trader" end
+if not nativeBoolean(unitInfo.MakeTradeRoute) then return "UNAVAILABLE", "Unit is not a trader" end
 local moves = unit:GetMovesRemaining()
-if type(moves) ~= "number" or moves~=moves or math.abs(moves)==math.huge then error("Trader movement unknown") end
+if type(moves) ~= "number" or moves<0 or moves~=moves or math.abs(moves)==math.huge then error("Trader movement unknown") end
 for _,route in ipairs(routesFor(me)) do
     if route.TraderUnitID==unit:GetID() then return "UNAVAILABLE", "Trader already has a trade route" end
 end
@@ -175,7 +178,9 @@ if used >= cap then return "UNAVAILABLE", "Trade route capacity is full" end
 local opInfo = GameInfo.UnitOperations["UNITOPERATION_MAKE_TRADE_ROUTE"]
 if opInfo == nil then error("Trade operation unavailable") end
 local opHash = opInfo.Hash
+assert(integer(opHash))
 local ux, uy = unit:GetX(), unit:GetY()
+assert(integer(ux) and ux>=0 and integer(uy) and uy>=0)
 {_TRADE_CONTEXT}
 {_LUA_YIELD_LABELS}
 {_LUA_FMT_FLAT}
@@ -212,6 +217,7 @@ for i = 0, 62 do
     if player and nativeBoolean(player:IsAlive()) and (i == me or nativeBoolean(diplo:HasMet(i))) then
         for _, city in player:GetCities():Members() do
             local cx, cy = city:GetX(), city:GetY()
+            assert(integer(cx) and cx>=0 and integer(cy) and cy>=0)
             assert(city:GetOwner()==i and integer(city:GetID()) and city:GetID()>=0)
             if not (i == me and city:GetID() == origCID) and nativeBoolean(visibility:IsRevealed(cx, cy)) then
                 local tParams = {{}}

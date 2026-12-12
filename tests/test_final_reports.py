@@ -11,7 +11,7 @@ from test_policy_lua_execution import PolicyConn
 
 run = asyncio.run
 FINAL = json.loads(SAMPLE.with_name('terminal-mali.json').read_text())[0]
-QUERIES = readers([65536], [2], governors=True)
+QUERIES = readers([65536], [2], governors=True, routes=True)
 
 
 class Replay:
@@ -69,7 +69,11 @@ def test_final_reports_keep_facts_and_drop_action_offers(outcome):
     gov = run(game.get_governors(True))
     assert gov.appointed and not gov.can_appoint and not gov.available_to_appoint
     assert "appoint_governor" not in narrate.narrate_governors(gov)
-    assert conn.calls == 6
+    routes = run(game.get_trade_routes())
+    assert routes.game_over and routes.active_count == 2 and routes.capacity == 4
+    report = narrate.narrate_trade_routes(routes)
+    assert 'GAME OVER' in report and 'free route' not in report and 'moves' not in report
+    assert conn.calls == 7
 
 
 def test_outcome_precedes_native_permissions_without_caching():

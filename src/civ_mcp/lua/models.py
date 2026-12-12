@@ -336,7 +336,7 @@ TraderInfo = _dto('TraderInfo', (
     "route_owner: str = ''; is_domestic: bool = False; origin_yields: str | None = ''; dest_yields: str | None = ''; pressure_out: float | None = None; "
     "religion_out: str = ''; pressure_in: float | None = None; religion_in: str = ''; has_quest: bool | None = False; is_city_state: bool | None = False; has_trading_post: bool | None = False"
 ))
-TradeRouteStatus = _dto('TradeRouteStatus', 'capacity: int; active_count: int; traders: list[TraderInfo] = []; ghost_count: int = 0; occupied_slots: int | None = None')
+TradeRouteStatus = _dto('TradeRouteStatus', 'capacity: int; active_count: int; traders: list[TraderInfo] = []; ghost_count: int = 0; occupied_slots: int | None = None; game_over: bool = False')
 CongressResolution = _dto('CongressResolution', (
     'resolution_type: str; resolution_hash: int; name: str; target_kind: str; effect_a: str; effect_b: str; possible_targets: list[str]; '
     "is_passed: bool = False; winner: int = -1; chosen_thing: str = ''; chosen_label: str = ''"

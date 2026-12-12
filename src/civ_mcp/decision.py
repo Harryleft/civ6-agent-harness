@@ -24,6 +24,12 @@ def close_diplomacy(civs):
         civ.game_over, civ.available_actions = True, []
 
 
+def close_trade(status):
+    status.game_over = True
+    for trader in status.traders:
+        trader.has_moves = False
+
+
 def close_production(options):
     for option in options:
         option.can_produce = False
@@ -179,6 +185,8 @@ async def read_context(game, include=(), city_ids=(), view="brief"):
     if parsed.get("outcome") is not None:
         close_units(parsed.get("units", []))
         close_diplomacy(parsed.get("diplomacy", []))
+        if "trade" in parsed:
+            close_trade(parsed["trade"])
         for city_id in set(city_ids):
             close_production(parsed.get(f"production_{city_id}", []))
     for name, value in parsed.items():

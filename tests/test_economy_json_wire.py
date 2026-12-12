@@ -35,13 +35,13 @@ local units={{GetID=function() return 101 end,GetType=function() return 7 end,Ge
  {GetID=function() return 102 end,GetType=function() return 7 end,GetMovesRemaining=function()return 2 end,
   GetX=function() return 4 end,GetY=function() return 5 end}}
 for _,unit in ipairs(units) do unit.GetOwner=function()return 0 end end
-Players={[0]={GetTrade=function() return {GetOutgoingRouteCapacity=function() return 3 end,GetNumOutgoingRoutes=function() return 2 end} end,
+Players={[0]={IsAlive=function() return true end,GetTrade=function() return {GetOutgoingRouteCapacity=function() return 3 end,GetNumOutgoingRoutes=function() return 2 end} end,
   GetCities=function() return originCities end,
   GetUnits=function() return {Members=function() return ipairs(units) end} end},
  [1]={GetCities=function() return destinationCities end,
   GetInfluence=function() return {CanReceiveInfluence=function() return false end} end}}
 PlayerConfigurations={[1]={GetCivilizationShortDescription=function() return 'Remote|"Civ"' end}}
-Game={GetLocalPlayer=function() return 0 end,GetTradeManager=function() return {} end,
+Game={GetWinningTeam=function() return -1 end,GetLocalPlayer=function() return 0 end,GetTradeManager=function() return {} end,
  GetQuestsManager=function() return {} end}
 GameInfo={Units={[7]={MakeTradeRoute=true}},Quests={},Religions={}}
 Locale={Lookup=function(value) return value end}

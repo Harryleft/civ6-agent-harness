@@ -516,7 +516,13 @@ end
     async def get_pantheon_status(self) -> lq.PantheonStatus: return await self._query(lq.build_pantheon_status_query(), lq.parse_pantheon_status_response)
     async def get_religion_founding_status(self) -> lq.ReligionFoundingStatus: return await self._query(lq.build_religion_beliefs_query(), lq.parse_religion_beliefs_response)
     async def get_religion_status(self) -> lq.ReligionStatus: return await self._query(lq.build_religion_status_query(), lq.parse_religion_status_response)
-    async def get_trade_routes(self) -> lq.TradeRouteStatus: return await self._query(lq.build_trade_routes_query(), lq.parse_trade_routes_response)
+    async def get_trade_routes(self) -> lq.TradeRouteStatus:
+        rows, final = await self._gameplay_rows(lq.build_trade_routes_query())
+        status = lq.parse_trade_routes_response(rows)
+        if final:
+            decision.close_trade(status)
+        return status
+
     async def get_trade_destinations(self, unit_index: int) -> list[lq.TradeDestination]:
         return await self._query(lq.build_trade_destinations_query(unit_index),
                                  lambda rows: lq.parse_trade_destinations_response(rows, expected_unit=unit_index))

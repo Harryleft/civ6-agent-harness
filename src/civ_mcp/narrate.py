@@ -953,11 +953,12 @@ def narrate_trade_routes(status: lq.TradeRouteStatus) -> str:
     idle = [t for t in status.traders if not t.on_route]
     free = status.capacity - status.occupied_slots if status.occupied_slots is not None else None
     return render_lines(
+        fragment("GAME OVER", status.game_over),
         f"Trade Routes: {status.active_count}/{status.capacity} active",
         section(f"\nOn route ({len(on_route)}):", on_route, lambda t: f"  Trader (id:{t.unit_id}) {t.route_origin or '?'} -> {t.route_dest or '?'} ({'Domestic' if t.is_domestic else 'City-State' if t.is_city_state else t.route_owner or '?'}){trade_suffix(t)}", when=bool(on_route)),
-        section(f"\nIdle ({len(idle)}):", idle, lambda t: f"  Trader (id:{t.unit_id}) at ({t.x},{t.y}) — {'moves available' if t.has_moves else 'no moves left'}", when=bool(idle)),
+        section(f"\nIdle ({len(idle)}):", idle, lambda t: f"  Trader (id:{t.unit_id}) at ({t.x},{t.y})" + ("" if status.game_over else " — moves available" if t.has_moves else " — no moves left"), when=bool(idle)),
         fragment("\nNo trader units.", not status.traders),
-        fragment(f"\n{free} free route slot(s).", free is not None and free > 0),
+        fragment(f"\n{free} free route slot(s).", not status.game_over and free is not None and free > 0),
         fragment(f"\nWARNING: {status.ghost_count} ghost route record(s) in engine (observed route records: {status.active_count + status.ghost_count}, only {status.active_count} have living traders).", status.ghost_count > 0),
     )
 

@@ -61,7 +61,7 @@ UnitManager={GetUnit=function() return unit end,GetActivityType=function() retur
  RequestOperation=function() writes=writes+1; error('query wrote native state') end}
 tradeManager={GetTradeRoutePath=function(_,_,_,owner,id)
  for _,c in pairs(cities[owner]) do if c:GetID()==id then return paths[c:GetX()..','..c:GetY()] end end end}
-Game={GetLocalPlayer=function() return 0 end,GetTradeManager=function() return tradeManager end,
+Game={GetWinningTeam=function() return -1 end,GetLocalPlayer=function() return 0 end,GetTradeManager=function() return tradeManager end,
  GetQuestsManager=function() return {} end}
 GameInfo={Units={[1]={MakeTradeRoute=true}},UnitOperations={UNITOPERATION_MAKE_TRADE_ROUTE={Hash=100}},Quests={}}
 CityManager={GetCityAt=function() return origin end}
@@ -284,3 +284,65 @@ def test_active_route_is_more_specific_than_zero_moves_and_full_capacity():
       OriginCityID=10,DestinationCityPlayer=1,DestinationCityID=20}}""")
     with pytest.raises(ValueError, match="already has a trade route"):
         conn.query()
+
+
+def test_game_over_precedes_native_route_suggestions():
+    conn = TradeConn()
+    conn.lua.execute("Game.GetWinningTeam=function() return 2 end")
+    with pytest.raises(ValueError, match="UNAVAILABLE.*GAME_OVER"):
+        conn.query()
+    assert conn.lua.eval("next(checks)") is None
+
+
+@pytest.mark.parametrize("change", [
+    "moves=-1", "GameInfo.Units[1]=nil", "GameInfo.UnitOperations.UNITOPERATION_MAKE_TRADE_ROUTE.Hash=nil",
+    "known.GetX=function() return -1 end",
+    "unit.GetX=function() return -1 end; origin.GetX=unit.GetX; revealed={}",
+])
+def test_incomplete_route_eligibility_cannot_certify_a_choice_or_absence(change):
+    conn = TradeConn()
+    conn.lua.execute(change)
+    with pytest.raises(ValueError, match="TRADE_DESTINATIONS_UNKNOWN"):
+        conn.query()
+
+
+@pytest.mark.parametrize("change", [
+    "GameInfo.Quests={}", "GameInfo.Quests=nil",
+    "GameInfo.Quests.QUEST_SEND_TRADE_ROUTE.Index=0.5",
+    "Game.GetQuestsManager=function() error('unknown') end",
+])
+def test_missing_city_state_quest_evidence_preserves_destinations(change):
+    conn = TradeConn()
+    conn.lua.execute("""
+Players[1]=player(1)
+Players[1].GetInfluence=function() return {CanReceiveInfluence=function()return true end} end
+GameInfo.Quests.QUEST_SEND_TRADE_ROUTE={Index=0}
+Game.GetQuestsManager=function()return {HasActiveQuestFromPlayer=function()return true end}end
+""")
+    assert conn.query()[0].has_quest is True
+    conn.lua.execute(change)
+    assert [d.has_quest for d in conn.query()] == [None, None]
+
+
+@pytest.mark.parametrize('change', [
+    "amount='8'", "factor='1'", "amount=math.huge", "factor=0/0", "amount=1e308;factor=2",
+])
+def test_bad_origin_yields_preserve_the_other_side_and_route(change):
+    conn = TradeConn()
+    conn.lua.execute("""
+amount=8;factor=1
+for id=0,1 do
+ local p=player(id)
+ local trade=p:GetTrade()
+ trade.GetInternationalYieldModifier=function()return id==0 and factor or 1 end
+ p.GetTrade=function()return trade end
+ Players[id]=p
+end
+for _,side in ipairs({'Origin','Destination'})do
+ tradeManager['Calculate'..side..'YieldsFromPotentialRoute']=function()return {0,0,side=='Origin' and amount or 3,0,0,0}end
+ tradeManager['Calculate'..side..'YieldsFromPath']=function()return {0,0,0,0,0,0}end
+ tradeManager['Calculate'..side..'YieldsFromModifiers']=function()return {0,0,0,0,0,0}end
+end
+""" + change)
+    dest = conn.query()[0]
+    assert dest.origin_yields is None and dest.dest_yields == 'Gold:3'

@@ -127,14 +127,18 @@ local function fmtY(tbl)
 end"""
 
 _LUA_FMT_FLAT = """\
+local function finiteYield(value)
+    assert(type(value)=="number" and math.abs(value)<math.huge)
+    return value
+end
 local function sumFlat(route, path, modifiers, internationalPlayer)
     local totals = {}
     for j = 1, 6 do
-        local total = route[j] + path[j] + modifiers[j]
+        local total = finiteYield(route[j]) + finiteYield(path[j]) + finiteYield(modifiers[j])
         if total > 0 and internationalPlayer ~= nil then
-            total = total * Players[internationalPlayer]:GetTrade():GetInternationalYieldModifier(j - 1)
+            total = total * finiteYield(Players[internationalPlayer]:GetTrade():GetInternationalYieldModifier(j - 1))
         end
-        totals[j] = total
+        totals[j] = finiteYield(total)
     end
     return totals
 end
@@ -144,8 +148,7 @@ local function fmtFlat(arr)
     for j = 1, 6 do
         local v = arr[j]
         if v and v ~= 0 then
-            if v == math.floor(v) then v = math.floor(v) end
-            s = s .. yN[j] .. v
+            s = s .. yN[j] .. string.format("%.17g", v)
         end
     end
     return s
