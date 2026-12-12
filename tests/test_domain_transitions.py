@@ -85,13 +85,15 @@ PLEDGE_POINTS += [("EN", n) for n in (59, 74, 109, 198, 224)]
 SPAIN = SAMPLE.with_name("domain-mali-spain.json")
 SPAIN_POINTS = [("EN", n) for n in (334, 349, 372, 385, 463, 486, 496, 517, 532, 642)]
 SPAIN_POINTS += [("EO", n) for n in (60, 139, 158, 210, 282, 320, 366, 388, 415)]
-SPAIN_POINTS += [("EP", n) for n in (44, 121, 168, 229, 262, 291, 336, 374, 386, 425, 443, 458, 529, 542, 569,
-                                      679, 706, 735, 752, 815, 849, 862, 917)]
-SPAIN_POINTS += [("EP", n) for n in (973, 1015, 1038, 1068,)]
-SPAIN_POINTS += [("EP", n) for n in (1115, 1130, 1172, 1193,)]
+SPAIN_POINTS += [("EP", n) for n in (
+    44, 121, 168, 229, 262, 291, 336, 374, 386, 425, 443, 458, 529, 542, 569, 679, 706, 735, 752, 815,
+    849, 862, 917, 973, 1015, 1038, 1068, 1115, 1130, 1172, 1193, 1272, 1317, 1351, 1383, 1399, 1470,
+    1573, 1594, 1615,
+)]
+# Terminal state is a held-out observation, outside the benchmark timelines.
+FINAL_MALI = SAMPLE.with_name("terminal-mali.json")
+FINAL_POINTS = [("ES", 15)]
 LATE_MALI_ITEMS = (*REPAIR_ITEMS, "BUILDING_SEWER", "BUILDING_SHRINE", "BUILDING_TEMPLE", "DISTRICT_HOLY_SITE")
-
-
 SPAIN_ITEMS = (*LATE_MALI_ITEMS, "PROJECT_SEND_AID", "BUILDING_GILDED_VAULT")
 
 
@@ -828,6 +830,30 @@ def test_congress_aid_alliance_expiry_and_commerce():
         assert not quote.can_produce and not any(q.can_purchase for q in quote.purchases)
 
 
+def test_final_trade_replacement_and_mission_beyond_terminal_turn():
+    states = mali_states(SPAIN, SPAIN_POINTS, [1, 2, 3])
+    before, lost, bought, started = (states[k] for k in ("EP1470", "EP1573", "EP1594", "EP1615"))
+
+    def traders(state):
+        return {t.unit_id for t in state["routes"].traders}
+
+    assert traders(before) - traders(lost) == {2359306}
+    assert traders(bought) - traders(lost) == {2490378}
+    assert 2359306 % 65536 == 2490378 % 65536
+    assert lost["trade_1"].our_gold - bought["trade_1"].our_gold == 225
+    assert [s["routes"].active_count for s in (lost, bought, started)] == [1, 1, 3]
+    final = mali_states(FINAL_MALI, FINAL_POINTS, [1, 2, 3])["ES15"]
+    assert json.loads(FINAL_MALI.read_text())[0]["turn"] == 251
+    assert not started["envoys"].game_over and final["envoys"].game_over
+    assert started["envoys"].tokens_available == final["envoys"].tokens_available == 15
+    assert {c.player_id: (c.effective_envoys, c.can_send_envoy)
+            for c in final["envoys"].city_states} == {4: (13, False), 9: (13, False)}
+    assert final["trade_2"].current_alliance == "ECONOMIC"
+    assert final["queues"][65536] == final["queues"][196610] == ("QUEUE_CURRENT_ITEM_UNKNOWN", -1)
+    agent, = final["spies"]
+    assert agent.unit_id == 2424832 and agent.mission_end_turn == 253
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
@@ -836,6 +862,7 @@ if __name__ == "__main__":
                          (INDONESIA, project(index, INDONESIA_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (SESSION, project(index, SESSION_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (BENTZ, project(index, BENTZ_POINTS, LATE_MALI_ITEMS, CITIES, [2], routes=True, governors=True, queues=True)),
+                         (FINAL_MALI, project(index, FINAL_POINTS, SPAIN_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (SPAIN, project(index, SPAIN_POINTS, SPAIN_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (PLEDGE, project(index, PLEDGE_POINTS, LATE_MALI_ITEMS, CITIES, [1, 2], routes=True, governors=True, queues=True)),
                          (REPAIRS, project(index, REPAIR_POINTS, REPAIR_ITEMS, routes=True, governors=True, queues=True)),
@@ -881,4 +908,5 @@ if __name__ == "__main__":
     test_simultaneous_spy_arrival_recruitment_and_district_repairs()
     test_harbor_escape_promotion_and_same_turn_interruption()
     test_congress_aid_alliance_expiry_and_commerce()
+    test_final_trade_replacement_and_mission_beyond_terminal_turn()
     print(f"Verified {total} live observations against raw receipts")
