@@ -128,3 +128,25 @@ end
     assert "OUTCOME_UNKNOWN" in asyncio.run(state.upgrade_unit(655363))
     assert state.pending_action_summary is not None
     assert conn.lua.eval("#submissions") == 1
+
+
+def test_known_other_unit_event_cannot_invalidate_replacement_upgrade():
+    conn = ReplacementConn()
+    conn.lua.execute("""
+makeReplacement(1310729)
+local apply=applyReplacement
+function applyReplacement()
+ Events.UnitUpgraded.Fire(0,1310729,47)
+ apply()
+end
+""")
+    result = asyncio.run(GameState(conn).upgrade_unit(655363))
+    assert result.startswith("UPGRADED|unit:1245193")
+    assert conn.lua.eval("#submissions") == 1
+
+
+def test_confirmed_upgrade_retires_only_its_event_handlers():
+    conn = ReplacementConn()
+    conn.lua.execute("Events.UnitUpgraded.Add(function() end)")
+    assert asyncio.run(GameState(conn).upgrade_unit(655363)).startswith("UPGRADED|")
+    assert conn.lua.eval("upgradeListeners()") == 1

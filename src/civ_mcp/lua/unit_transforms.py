@@ -47,7 +47,10 @@ local armed=pcall(function()
   if id==r.id then r.chainInvalid=true;return end;if x~=r.x or y~=r.y then return end
   if r.stage~="REMOVED" or r.owned[id] then r.chainInvalid=true;return end;r.newID,r.stage=id,"ADDED"
  end)
- bind("UnitUpgraded",function(id,target) if r.stage=="ADDED" and id==r.newID and target==r.target then r.stage="UPGRADED" else r.chainInvalid=true end end)
+ bind("UnitUpgraded",function(id,target)
+  if id~=r.id and r.owned[id] then return end
+  if r.stage=="ADDED" and id==r.newID and target==r.target then r.stage="UPGRADED" else r.chainInvalid=true end
+ end)
 end)
 r.replacementCapable=armed;if not armed then wRetire(r) end
 r.entered=true;UnitManager.RequestCommand(unitFor(r.owner,r.id),r.command,{{}});r.returned=true
@@ -78,7 +81,7 @@ local ok,id,details=pcall(function()
  assert(sameScope(r));if replaced then assert(r.stage=="UPGRADED" and not r.chainInvalid and not r.uncertain) end
  return id,details
 end)
-if ok then print("UNIT_TRANSFORM_CONFIRMED|{token}|{unit_id}|UPGRADED|"..id.."|"..details)
+if ok then wRetire(r);print("UNIT_TRANSFORM_CONFIRMED|{token}|{unit_id}|UPGRADED|"..id.."|"..details)
 else print("UNIT_TRANSFORM_OBSERVED|{token}|UNKNOWN") end''', _CTX)
 
 
