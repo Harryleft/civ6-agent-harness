@@ -1,5 +1,6 @@
 import json
 from civ_mcp.lua import diplomacy
+from civ_mcp.lua._witness import confirmed_effect
 from civ_mcp.lua._helpers import SENTINEL
 
 _ACTIONS = {
@@ -203,15 +204,15 @@ local ok,result=pcall(function()
  if r.dispose then r.dispose();r.dispose=nil end
  return {label}
 end)
-if ok then print((r.refused and "RELATIONSHIP_REJECTED|" or "RELATIONSHIP_CONFIRMED|").."{token}|"..result)
+if ok then print((r.refused and "RELATIONSHIP_REJECTED|" or r.noop and not r.entered and "RELATIONSHIP_UNCHANGED|" or "RELATIONSHIP_CONFIRMED|").."{token}|"..result)
 else print("RELATIONSHIP_OBSERVED|{token}|"..tostring(result)) end
 print("{SENTINEL}")
 '''
 
 
 def parse_confirmation(rows: list[str], token: str) -> str | None:
-    matching=[row.split('|') for row in rows if row.startswith(('RELATIONSHIP_CONFIRMED|', 'RELATIONSHIP_REJECTED|'))]
+    matching=[row.split('|') for row in rows if row.startswith(('RELATIONSHIP_CONFIRMED|', 'RELATIONSHIP_REJECTED|', 'RELATIONSHIP_UNCHANGED|'))]
     if len(matching)==1 and len(matching[0])==3 and matching[0][1]==token:
         outcome = 'REJECTED' if matching[0][0] == 'RELATIONSHIP_REJECTED' else 'ACCEPTED'
-        return outcome+'|'+matching[0][2]
+        return confirmed_effect(outcome+'|'+matching[0][2], noop=matching[0][0] == 'RELATIONSHIP_UNCHANGED')
     return None

@@ -1,4 +1,4 @@
-from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row
+from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, one_row
 
 
 _CONTEXT = W_CORE + '''
@@ -136,4 +136,4 @@ def parse_governor_confirmation(lines: list[str], operation: str, governor_type:
         'appoint_governor': 'APPOINTED', 'promote_governor': 'PROMOTED',
         'assign_governor': 'ASSIGNED',
     }[operation]
-    return f'{label}|{governor_type}|{row[5]}'
+    return confirmed_effect(f'{label}|{governor_type}|{row[5]}', noop=row[4] == 'true')

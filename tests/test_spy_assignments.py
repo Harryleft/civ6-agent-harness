@@ -264,6 +264,7 @@ def test_travel_already_at_destination_is_noop_without_an_assignment():
     conn=AssignmentConn();state=GameState(conn);conn.lua.execute('u.x=10;u.y=10;u.allowed=false')
     result=asyncio.run(state.spy_travel(196608,10,10))
     assert result.startswith('SPY_ALREADY_AT_DESTINATION|')
+    assert result.outcome["data"]["submitted"] is False
     assert conn.lua.eval('#submissions')==0
     assert state.pending_action_summary is None
 

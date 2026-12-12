@@ -1,5 +1,6 @@
 import json
 
+from civ_mcp.lua._witness import confirmed_effect
 from civ_mcp.lua._helpers import SENTINEL
 from civ_mcp.lua.government_conditions import LUA_GOVERNMENT_CONDITIONS
 
@@ -185,4 +186,4 @@ def parse_player_choice_confirmation(lines: list[str], operation: str, target: s
         return None
     if row[4] not in {'ALREADY_SELECTED', 'RESEARCHING', 'PROGRESSING', 'GOVERNMENT_UNCHANGED', 'GOVERNMENT_CHANGED', 'GOVERNMENT_CHANGE_STARTED', 'DEDICATION_UNCHANGED', 'DEDICATION_CHOSEN'}:
         return None
-    return f'{row[4]}|{row[5]}'
+    return confirmed_effect(f'{row[4]}|{row[5]}', noop=row[4] in {'ALREADY_SELECTED', 'DEDICATION_UNCHANGED'})

@@ -114,6 +114,7 @@ def test_satisfied_governor_intent_is_noop_even_without_titles_or_eligibility(me
     conn.lua.execute(setup+'; points=0; eligible=false')
     result = asyncio.run(getattr(state,method)(*args))
     assert result.startswith('GOVERNOR_UNCHANGED|'), result
+    assert result.outcome["data"]["submitted"] is False
     assert conn.lua.eval('#submissions') == conn.lua.eval('spent') == 0
     assert state.pending_action_summary is None
 

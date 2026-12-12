@@ -126,7 +126,9 @@ def test_anarchy_start_is_confirmed_without_claiming_final_government_or_blockin
 def test_heroic_choices_consume_one_choice_each_and_repeating_active_choice_is_noop():
     conn = ChoiceConn(); state = GameState(conn); ctx = make_ctx(game=state)
     assert asyncio.run(server.choose_dedication(ctx,7)).startswith('DEDICATION_CHOSEN|')
-    assert asyncio.run(server.choose_dedication(ctx,7)).startswith('DEDICATION_UNCHANGED|')
+    result = asyncio.run(server.choose_dedication(ctx,7))
+    assert result.startswith('DEDICATION_UNCHANGED|')
+    assert result.outcome["data"]["submitted"] is False
     assert asyncio.run(server.choose_dedication(ctx,8)).startswith('DEDICATION_CHOSEN|')
     assert conn.lua.eval('#submissions') == 2
     assert conn.lua.eval('allowed') == 1

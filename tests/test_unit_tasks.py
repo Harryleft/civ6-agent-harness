@@ -85,7 +85,9 @@ def test_native_heal_start_retains_unknown_readback_and_ownership_without_replay
 def test_already_satisfied_native_goal_is_noop(kind,setup,label):
     conn=TaskConn();state=GameState(conn);ctx=make_ctx();app_of(ctx).game=state
     conn.lua.execute(setup+';u.allowed=false')
-    assert asyncio.run(server.unit_action(ctx,196608,kind)).startswith(label+'|')
+    result = asyncio.run(server.unit_action(ctx,196608,kind))
+    assert result.startswith(label+'|')
+    assert result.outcome["data"]["submitted"] is False
     assert conn.lua.eval('#submissions')==0
     assert conn.lua.eval('u.moves')==3
     assert state.pending_action_summary is None

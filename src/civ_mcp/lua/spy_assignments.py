@@ -1,4 +1,4 @@
-from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row
+from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, one_row
 from civ_mcp.lua.espionage import _SPY_OP_HASHES
 from civ_mcp.lua.spy_roster import SPY_ROSTER
 
@@ -222,5 +222,6 @@ def parse_spy_assignment(lines: list[str], unit_id: int, mission: str, token: st
             suffix = f'|end_turn:{row[7]}' if row[8] == 'SPY_ASSIGNMENT_STARTED' else ''
             if len(row) == 10:
                 suffix += '|confirmation:native_assignment|start_event:unobserved'
-            return f'{row[8]}|spy:{row[4]}|{mission}|target:{row[6]}|city:{row[5]}' + suffix
+            message = f'{row[8]}|spy:{row[4]}|{mission}|target:{row[6]}|city:{row[5]}' + suffix
+            return confirmed_effect(message, noop=row[8] == 'SPY_ALREADY_AT_DESTINATION')
     return None

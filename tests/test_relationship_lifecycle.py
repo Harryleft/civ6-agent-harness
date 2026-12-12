@@ -92,8 +92,10 @@ friendship_baseline=95;readbacks={{[0]=95,[1]=95}}
     else:conn=WarConn(action!='MAKE_PEACE')
     gs=GameState(conn)
     call=gs.propose_peace(1) if action=='MAKE_PEACE' else gs.form_alliance(1,'RESEARCH') if action.startswith('ALLIANCE_') else gs.send_diplomatic_action(1,action)
-    assert asyncio.run(call).startswith('ACCEPTED|')
+    result = asyncio.run(call)
+    assert result.startswith('ACCEPTED|')
     assert len(conn.lua.globals().friendship_requests)==0
+    assert result.outcome["data"]["submitted"] is False
     assert list(conn.lua.globals().mutations.values())==[]
 
 @pytest.mark.parametrize('phase',['AddResponse','CloseSession'])

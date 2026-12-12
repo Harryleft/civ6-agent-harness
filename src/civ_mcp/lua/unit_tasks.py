@@ -1,4 +1,4 @@
-from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row
+from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, one_row
 from civ_mcp.lua.units import _LUA_UNIT_READINESS
 
 _TASKS = {'automate': ('AUTOMATE_EXPLORE', 'AUTOMATED', None), 'heal': ('HEAL', 'HEALING', 'ACTIVITY_HEAL'), 'alert': ('ALERT', 'ALERT', 'ACTIVITY_SENTRY'), 'sleep': ('SLEEP', 'SLEEPING', 'ACTIVITY_SLEEP')}
@@ -73,5 +73,5 @@ def parse_task_confirmation(lines: list[str], unit_id: int, kind: str, token: st
     labels = {_TASKS[kind][1]} | ({f'ALREADY_{_TASKS[kind][1]}'} if kind != 'automate' else set()) | ({'ALREADY_HEALTHY'} if kind == 'heal' else set())
     if row and row[1:4] == [token, str(unit_id), kind] and row[4].isdigit() and row[5] in labels:
         detail = 'No new operation submitted.' if row[5].startswith('ALREADY_') else ('Native exploration request accepted; movement and continued exploration not measured.' if kind == 'automate' else 'Native task started; completion not measured.')
-        return f'{row[5]}|unit:{row[4]}|{detail}'
+        return confirmed_effect(f'{row[5]}|unit:{row[4]}|{detail}', noop=row[5].startswith('ALREADY_'))
     return None

@@ -205,7 +205,9 @@ end
 ])
 def test_already_satisfied_tile_goal_does_not_consume_charges(method,args,setup,label):
     conn=TileActionConn();state=GameState(conn);conn.lua.execute('u.allowed=false;'+setup)
-    assert asyncio.run(getattr(state,method)(*args)).startswith(label+'|')
+    result = asyncio.run(getattr(state,method)(*args))
+    assert result.startswith(label+'|')
+    assert result.outcome["data"]["submitted"] is False
     assert conn.lua.eval('#submissions')==0
     assert conn.lua.eval('u.charges')==3
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 
+from civ_mcp.results import ResultText
 from civ_mcp.lua._helpers import SENTINEL, _LUA_ACTION_SCOPE
 
 j = json.dumps
@@ -105,3 +106,9 @@ def finite_num(text: str, *, minimum: float | None = None, maximum: float | None
 
 def fmt_num(value: float) -> str:
     return str(int(value)) if value == int(value) else str(value)
+
+
+def confirmed_effect(message: str, *, noop: bool) -> str:
+    if noop:
+        return ResultText(message, kind="action", status="confirmed", data={"submitted": False, "noop": True})
+    return message
