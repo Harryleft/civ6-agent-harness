@@ -158,7 +158,15 @@ end
 local function agreementName(item,st,vt)
  local k=DealAgreementTypes or {}
  if k.OPEN_BORDERS~=nil and st==k.OPEN_BORDERS then return "Open Borders" end
- if k.JOINT_WAR~=nil and st==k.JOINT_WAR then return "Joint War" end
+ if (k.JOINT_WAR~=nil and st==k.JOINT_WAR) or (k.THIRD_PARTY_WAR~=nil and st==k.THIRD_PARTY_WAR) then
+  local label=st==k.JOINT_WAR and "Joint War" or "Third-party War"
+  if type(vt)~="number" or vt~=math.floor(vt) or vt<0 or vt>63 then return label.." (target unknown)" end
+  local id="player "..vt
+  local ok,name=pcall(function()
+   if vt==me or Players[me]:GetDiplomacy():HasMet(vt)==true then return Locale.Lookup(PlayerConfigurations[vt]:GetCivilizationShortDescription()) end
+  end)
+  return label.." against "..(ok and type(name)=="string" and name~="" and (name.." ["..id.."]") or id)
+ end
  if k.ALLIANCE~=nil and st==k.ALLIANCE then return (({"Research","Cultural","Economic","Military","Religious"})[vt+1] or "Unknown").." Alliance" end
  local function loc(fn) local ok,key=pcall(fn); if not ok or type(key)~="string" or key=="" then return nil end; local okL,lb=pcall(Locale.Lookup,key); if okL and type(lb)=="string" and lb~="" then return lb end end
  return loc(function() return item:GetSubTypeNameID() end) or loc(function() return GameInfo.DiplomaticActions[st].Name end) or ("Unknown Agreement (subtype:"..tostring(st)..", value:"..tostring(vt)..")")

@@ -25,12 +25,25 @@ deal.Items=function() local used=false; return function()
     return conn
 
 
-@pytest.mark.parametrize("subtype,value,name", [(11,-1,"Open Borders"),(12,-1,"Joint War"),(13,4,"Religious Alliance")])
-def test_existing_agreement_labels_remain_unchanged(subtype,value,name):
+@pytest.mark.parametrize("subtype,value,name", [(11,-1,"Open Borders"),(12,-1,"Joint War (target unknown)"),(13,4,"Religious Alliance")])
+def test_agreement_labels_with_known_and_missing_details(subtype,value,name):
     conn = agreement_connection(f'''agreement.GetSubType=function() return {subtype} end
 agreement.GetValueType=function() return {value} end
 agreement.GetSubTypeNameID=function() error("must not read") end
 GameInfo=nil''')
     item = run(GameState(conn).get_pending_deals()).deals[0].items_from_them[0]
     assert item.name == name
+    assert list(conn.lua.globals().mutations.values()) == []
+
+@pytest.mark.parametrize("subtype,label", [(12, "Joint War"), (14, "Third-party War")])
+@pytest.mark.parametrize("met,target", [(True, "Rome [player 2]"), (False, "player 2")])
+def test_war_agreement_identifies_target_from_terms_and_respects_contact(subtype,label,met,target):
+    conn = agreement_connection(f"""
+        DealAgreementTypes.THIRD_PARTY_WAR=14
+        agreement.GetSubType=function() return {subtype} end
+        agreement.GetValueType=function() return 2 end
+        Players[0]:GetDiplomacy().HasMet=function() return {str(met).lower()} end
+    """)
+    deal = run(GameState(conn).get_pending_deals()).deals[0]
+    assert deal.items_from_them[0].name == f"{label} against {target}"
     assert list(conn.lua.globals().mutations.values()) == []
