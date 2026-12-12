@@ -109,3 +109,15 @@ def test_registered_original_only_starts_run_after_native_world_readback(observe
     else:
         assert "OUTCOME_UNKNOWN" in result
         assert checkpoints.current_run() == previous
+
+
+def test_reload_explains_which_entry_can_open_a_registered_original():
+    _, game = SaveToolFixture().prepare_real_menu_load()
+    payload = b"CIV6" + checkpoints._SAVE_TURN_PROPERTY + (12).to_bytes(4, "little")
+    path = Path(game_launcher.SINGLE_SAVE_DIR) / "New opening.Civ6Save"
+    path.write_bytes(payload)
+    checkpoints.register_original(path.name, hashlib.sha256(payload).hexdigest(), "CIVILIZATION_ROME", 4242, 12)
+    result = asyncio.run(game.reload_game_save("New opening"))
+    assert result.outcome["code"] == "ORIGINAL_REQUIRES_MENU"
+    assert "save load 'New opening'" in result
+    assert game.conn.load_calls == []
