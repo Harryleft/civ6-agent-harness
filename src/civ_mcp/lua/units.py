@@ -690,10 +690,26 @@ end''')
 
 def build_skip_remaining_units() -> str:
     return end_lua(_LUA_UNIT_READINESS + f"""local me=Game.GetLocalPlayer()
+local op=GameInfo.UnitOperations.UNITOPERATION_SKIP_TURN
+local candidates,blocked={{}},{{}}
 for _,unit in Players[me]:GetUnits():Members() do if unit:GetX()~=-9999 then
  local ready=unitReady(unit); if ready==nil then print("ERR:READINESS_UNKNOWN|Cannot determine unit readiness"); print("{SENTINEL}"); return end
- if ready then print("READY_UNIT|"..unit:GetID()) end
-end end; print("OK:READY_UNITS")""")
+ if ready then
+  local id=unit:GetID()
+  if type(id)~="number" or id<0 or id%1~=0 then {_bail("ERR:READINESS_UNKNOWN|Invalid unit identity; no units submitted")} end
+  local ok,allowed=pcall(function() return UnitManager.CanStartOperation(unit,op.Hash,nil,true) end)
+  if not ok or type(allowed)~="boolean" then {_bail("ERR:READINESS_UNKNOWN|Cannot verify skip eligibility; no units submitted")} end
+  if not allowed then blocked[#blocked+1]=id else candidates[#candidates+1]=id end
+ end
+end end
+if #blocked>0 then
+ table.sort(blocked)
+ print("ERR:CANNOT_OPERATE|Native skip unavailable for units "..table.concat(blocked,",").."; no units submitted. Inspect unit list.")
+ print("{SENTINEL}");return
+end
+table.sort(candidates)
+for _,id in ipairs(candidates) do print("READY_UNIT|"..id) end
+print("OK:READY_UNITS|"..table.concat(candidates,","))""")
 
 
 def _build_readiness_action(unit_index: int, kind: str, witness_token: str) -> str:

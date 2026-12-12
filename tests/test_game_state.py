@@ -618,7 +618,7 @@ class TestSkipRemainingUnits:
     """
 
     def test_empty_ready_list_does_not_submit(self):
-        gs, conn = _gs([("write", ["OK:READY_UNITS"])])
+        gs, conn = _gs([("write", ["OK:READY_UNITS|"])])
         assert run(gs.skip_remaining_units()) == "SKIPPED|0 candidates checked"
         assert conn.exhausted
 

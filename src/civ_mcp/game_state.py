@@ -781,11 +781,18 @@ class GameState:
         if isinstance(scope := await self._actions.prepare_scope(self._game_identity), str): return scope
         try: lines = await self._query(scope.guard(lq.build_skip_remaining_units()))
         except (OSError, TimeoutError, LuaError) as exc: return f"Error: READINESS_UNKNOWN|Candidate query failed: {exc}; no units submitted"
-        if _action_result(lines) != "READY_UNITS": return preparation_refusal(lines)
-        try:
-            candidates = [int(r.split("|", 1)[1]) for r in lines if r.startswith("READY_UNIT|")]
-            if len(candidates) != len(set(candidates)) or any(uid < 0 for uid in candidates): raise ValueError
-        except ValueError: return "Error: READINESS_UNKNOWN|Malformed candidate list; no units submitted"
+        # Check the complete native roster before the first irreversible skip.
+        # Per-unit readiness is checked again because it can change in between.
+        if not lines or not lines[-1].startswith("OK:READY_UNITS|"):
+            return preparation_refusal(lines)
+        candidates = []
+        for line in lines[:-1]:
+            if not (match := re.fullmatch(r"READY_UNIT\|([0-9]{1,10})", line)):
+                return preparation_refusal(lines)
+            candidates.append(int(match[1]))
+        if (len(candidates) != len(set(candidates))
+                or lines[-1] != "OK:READY_UNITS|" + ",".join(map(str, candidates))):
+            return preparation_refusal(["ERR:READINESS_UNKNOWN|Malformed candidate list; no units submitted"])
         results, outcomes, completed = [], [], []
         for uid in sorted(candidates):
             result = await self._set_unit_readiness(uid, "skip", scope=scope)
