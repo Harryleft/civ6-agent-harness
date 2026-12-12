@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 import math
 import re
 
@@ -930,8 +931,8 @@ def parse_post_move_visibility(lines: list[str]) -> list[tuple[int, int, dict]]:
 
 
 def build_builder_tasks_query() -> str:
-    from civ_mcp.lua.resource_facts import LUA_CITY_TERRITORY, LUA_RESOURCE_FACTS
-    return end_lua(LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_RESOURCE_FACTS + LUA_CITY_TERRITORY + _LUA_UNIT_READINESS + LUA_READ_SAFE + r"""
+    from civ_mcp.lua.resource_facts import LUA_CITY_TERRITORY, LUA_RESOURCE_FACTS, LUA_VISIBLE_HOSTILE
+    return end_lua(LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_VISIBLE_HOSTILE + LUA_RESOURCE_FACTS + LUA_CITY_TERRITORY + _LUA_UNIT_READINESS + LUA_READ_SAFE + r"""
 local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local builders={}
 for _,u in Players[me]:GetUnits():Members() do
  local e=GameInfo.Units[u:GetType()]
@@ -940,6 +941,10 @@ for _,u in Players[me]:GetUnits():Members() do
  end
 end
 local function emitTask(pri,px,py,imp,res,cls,city,note)
+ if visibleHostile(me,px,py) then
+  emit("TASK",pri,px,py,imp,res,cls,city,-1,999,"VISIBLE_HOSTILE_OCCUPANT")
+  return
+ end
  local nid,nd=-1,999; for _,b in ipairs(builders) do local d=Map.GetPlotDistance(b.x,b.y,px,py); if d<nd then nid,nd=b.id,d end end
  emit("TASK",pri,px,py,imp,res,cls,city,nid,nd,note or "NATIVE_ELIGIBILITY_UNCHECKED")
 end
@@ -965,7 +970,7 @@ local function currentImprovements(plot,resource,installed,cityName,priority,res
  local px,py=plot:GetX(),plot:GetY()
  local candidates={}
  for _,builder in ipairs(builders) do
-  if builder.x==px and builder.y==py and builder.moves>0 then candidates[#candidates+1]=builder end
+  if builder.x==px and builder.y==py and builder.ready==true and builder.moves>0 then candidates[#candidates+1]=builder end
  end
  if #candidates==0 then return false end
  -- Native eligibility can allow a land-domain Industry on marine luxuries.
@@ -1051,7 +1056,7 @@ for _,city in Players[me]:GetCities():Members() do
 end
 emit("RESOURCE_VISIBILITY",resourceVisibilityKnown)
 for _,b in ipairs(builders) do emit("BUILDER",b.id,b.idx,b.x,b.y,b.charges,b.moves,b.ready) end
-print("BUILDERS_JSON|"..encode({schema_version=1,rows=rows}))""")
+print("BUILDERS_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows}))""")
 
 
 def parse_builder_tasks(lines: list[str]) -> BuilderTaskReport:
@@ -1065,7 +1070,25 @@ def parse_builder_tasks(lines: list[str]) -> BuilderTaskReport:
             else: rows_complete = False
         except (ValueError, TypeError, IndexError, OverflowError):
             rows_complete = False
-    return BuilderTaskReport(tasks, builders, visibility, rows_complete and visibility is not None)
+    counts = Counter(b.unit_index for b in builders)
+    roster = {b.unit_id: b for b in builders
+              if counts[b.unit_index] == 1 and b.unit_id >= 0 and b.unit_id % 65536 == b.unit_index
+              and min(b.x, b.y, b.moves) >= 0 and b.charges > 0}
+
+    def supported(task: BuilderTask) -> bool:
+        if min(task.x, task.y, task.distance) < 0:
+            return False
+        builder = roster.get(task.nearest_builder_id)
+        if task.eligibility_note == "NATIVE_CURRENT_TILE_ELIGIBLE":
+            return (builder is not None and builder.ready is True and builder.moves > 0
+                    and (task.x, task.y, task.distance) == (builder.x, builder.y, 0))
+        if task.eligibility_note == "VISIBLE_HOSTILE_OCCUPANT":
+            return task.nearest_builder_id == -1
+        return task.nearest_builder_id == -1 or builder is not None
+
+    confirmed = [task for task in tasks if supported(task)]
+    complete = rows_complete and visibility is not None and len(confirmed) == len(tasks) and len(roster) == len(builders)
+    return BuilderTaskReport(confirmed, list(roster.values()), visibility, complete)
 
 
 def confirm_unit_readiness(rows: list[str], kind: str, unit_id: int, owner: int, token: str) -> str | None:

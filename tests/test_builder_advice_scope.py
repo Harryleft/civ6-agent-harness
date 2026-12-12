@@ -83,7 +83,8 @@ GameInfo.Improvement_ValidResources=rows({
  {ResourceType='RESOURCE_WHALES',ImprovementType='IMPROVEMENT_INDUSTRY'}})
 """)
     for setup, expected in (("bx=1; allowed=true", True), ("allowed=false", False),
-                            ("bx=2; allowed=true", False)):
+                            ("bx=2; allowed=true", False),
+                            ("bx=1; builder.IsReadyToMove=function()return false end", False)):
         conn.lua.execute(setup)
         report = asyncio.run(GameState(conn).get_builder_tasks())
         eligible = [t for t in report.tasks if t.improvement == "IMPROVEMENT_INDUSTRY"]
@@ -153,3 +154,33 @@ end
         if site == 1:
             assert current[0].resource_class == "strategic"
     assert any(t.x == 3 - site for t in tasks)
+
+
+@pytest.mark.parametrize("plot_seen,unit_seen,war,blocked", [
+    (True, True, True, True), (False, True, True, False),
+    (True, False, True, False), (True, True, False, False),
+])
+def test_repair_advice_respects_visible_occupants(plot_seen, unit_seen, war, blocked):
+    from civ_api import narrate_cities
+    conn = ResourceConn()
+    g = conn.lua.globals()
+    g.plot_seen, g.unit_seen, g.war = plot_seen, unit_seen, war
+    conn.lua.execute("""
+PlayersVisibility={[0]={IsVisible=function()return plot_seen end,IsUnitVisible=function()return unit_seen end}}
+Players[0].GetDiplomacy=function()return {IsAtWarWith=function()return war end}end
+Map.GetUnitsAt=function(x,y)
+ if x~=3 then return end
+ return {Units=function()
+  local nextUnit={GetOwner=function()return 2 end}
+  return function()local result=nextUnit;nextUnit=nil;return result end
+ end}
+end
+""")
+    city, tasks = conn.advice()
+    report = narrate_cities([city])
+    assert ("visible hostile occupant" in report) == blocked
+    assert "MINE (3,0)" in report
+    repair = next(t for t in tasks if t.improvement == "REPAIR")
+    assert (repair.eligibility_note == "VISIBLE_HOSTILE_OCCUPANT") == blocked
+    if blocked:
+        assert "send builder" not in report and repair.nearest_builder_id == -1

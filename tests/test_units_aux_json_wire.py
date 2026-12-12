@@ -61,3 +61,34 @@ def test_malformed_builder_rows_cannot_certify_an_empty_territory():
     assert "incomplete" in report
     assert "No improvement candidates identified in your territory" not in report
     assert "No builders with charges available" not in report
+
+
+@pytest.mark.parametrize("fault", ["duplicate", "wrong_slot", "missing", "no_charges", "negative_distance",
+                                    "remote", "busy", "wrong_tile"])
+def test_builder_tasks_require_consistent_unit_evidence(fault):
+    rows = builder_rows(True)
+    task, builder, _ = rows
+    if fault == "duplicate": rows.append(builder.copy())
+    if fault == "wrong_slot": builder[2] = 2
+    if fault == "missing": rows.remove(builder)
+    if fault == "no_charges": builder[5] = 0
+    if fault == "negative_distance": task[9] = -1
+    if fault in ("remote", "busy", "wrong_tile"):
+        task[10] = "NATIVE_CURRENT_TILE_ELIGIBLE"
+        if fault != "remote": task[9] = 0
+        if fault != "wrong_tile": builder[3] = task[2]
+        if fault == "busy": builder[7] = False
+    report = lq.parse_builder_tasks(frame("BUILDERS_JSON", rows))
+    assert not report.rows_complete and not report.tasks
+    if fault in ("duplicate", "wrong_slot", "no_charges"):
+        assert not report.builders
+
+
+def test_lost_builder_or_task_rows_are_detectable_on_native_wire():
+    from test_resource_hint_visibility import ResourceConn
+    conn = ResourceConn()
+    conn.advice()
+    payload = json.loads(next(r.split("|", 1)[1] for r in conn.rows if r.startswith("BUILDERS_JSON|")))
+    payload["rows"].pop(0)
+    with pytest.raises(ValueError):
+        lq.parse_builder_tasks(["BUILDERS_JSON|" + json.dumps(payload)])

@@ -1,3 +1,22 @@
+LUA_VISIBLE_HOSTILE = r"""
+local function visibleHostile(me,x,y)
+ local ok,occupied=pcall(function()
+  local vis=PlayersVisibility[me]
+  if vis:IsVisible(x,y)~=true then return end
+  local units=Map.GetUnitsAt(x,y)
+  if units then for unit in units:Units() do
+   if vis:IsUnitVisible(unit)==true then
+    local owner=unit:GetOwner()
+    if owner~=me and (owner==63 or Players[me]:GetDiplomacy():IsAtWarWith(owner)==true) then return true end
+   end
+  end end
+ end)
+ -- An absent warning never certifies that the path or tile is safe.
+ return ok and occupied==true
+end
+"""
+
+
 LUA_RESOURCE_FACTS = r'''
 local function resourceWorkUnit(r)
  local c=r.ResourceClassType

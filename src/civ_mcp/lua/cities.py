@@ -13,7 +13,7 @@ from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_CLEA
                                     LUA_READ_SAFE, end_lua)
 from civ_mcp.lua.models import CityInfo, ProductionOption, PurchaseQuote
 from civ_mcp.lua.purchase_facts import LUA_PURCHASE_FACTS
-from civ_mcp.lua.resource_facts import LUA_CITY_TERRITORY, LUA_RESOURCE_FACTS
+from civ_mcp.lua.resource_facts import LUA_CITY_TERRITORY, LUA_RESOURCE_FACTS, LUA_VISIBLE_HOSTILE
 from civ_mcp.observation import Observation
 
 _LUA_CITY_MAJORITY = r'''
@@ -29,7 +29,7 @@ end
 
 
 def build_cities_query() -> str:
-    return end_lua(LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_RESOURCE_FACTS + LUA_CITY_TERRITORY + LUA_CITY_CENTER + LUA_CLEAN_BAR + LUA_INT + LUA_READ_SAFE + _LUA_CITY_MAJORITY + r"""
+    return end_lua(LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_VISIBLE_HOSTILE + LUA_RESOURCE_FACTS + LUA_CITY_TERRITORY + LUA_CITY_CENTER + LUA_CLEAN_BAR + LUA_INT + LUA_READ_SAFE + _LUA_CITY_MAJORITY + r"""
 local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local hashName={}
 for _,tbl in ipairs({{GameInfo.Units,"UnitType"},{GameInfo.Buildings,"BuildingType"},{GameInfo.Districts,"DistrictType"},{GameInfo.Projects,"ProjectType"}}) do
  for row in tbl[1]() do hashName[row.Hash]=row[tbl[2]] end
@@ -81,7 +81,7 @@ for _,c in Players[me]:GetCities():Members() do
   if damaged==true then pillBuildings[#pillBuildings+1]=bldg.BuildingType
   elseif damaged~=false then buildingDamageKnown=false end
  end end
- local unimproved,archaeology,resourceVisibilityKnown,pillImprov={},{},true,{}
+ local unimproved,archaeology,resourceVisibilityKnown,pillImprov,occupied={},{},true,{},{}
  local cx2,cy2=c:GetX(),c:GetY()
  local territory,territoryKnown=cityTerritory(c)
  resourceVisibilityKnown=territoryKnown
@@ -96,7 +96,11 @@ for _,c in Players[me]:GetCities():Members() do
      if resourceWorkUnit(rInfo)=="UNIT_ARCHAEOLOGIST" then archaeology[#archaeology+1]=hint else unimproved[#unimproved+1]=hint end
     end end
     if imp>=0 and observed(function() return plot:IsImprovementPillaged() end) then
-     local iInfo=GameInfo.Improvements[imp]; if iInfo then pillImprov[#pillImprov+1]=iInfo.ImprovementType:gsub("IMPROVEMENT_","").."@"..px..","..py end
+     local iInfo=GameInfo.Improvements[imp]; if iInfo then
+      local hint=iInfo.ImprovementType:gsub("IMPROVEMENT_","").."@"..px..","..py
+      pillImprov[#pillImprov+1]=hint
+      if visibleHostile(me,px,py) then occupied[#occupied+1]=hint end
+     end
     end
    end
  end
@@ -114,7 +118,7 @@ for _,c in Players[me]:GetCities():Members() do
   observed(function() return g:GetOverallGrowthModifier() end))
  emit("CITYATTACKS",c:GetID(),cityTargetsKnown); emit("CITYRESOURCES",c:GetID(),resourceVisibilityKnown)
  if #archaeology>0 then emit("CITYSITES",c:GetID(),A(archaeology)) end
- if #unimproved>0 or #pillImprov>0 then emit("CITYTILES",c:GetID(),A(unimproved),A(pillImprov)) end
+ if #unimproved>0 or #pillImprov>0 then emit("CITYTILES",c:GetID(),A(unimproved),A(pillImprov),A(occupied)) end
  emit("CITYBLDG",c:GetID(),A(allBuildings),buildingDamageKnown)
  if producing:sub(1,8)=="PROJECT_" then pcall(function()
   local project=GameInfo.Projects_XP2 and GameInfo.Projects_XP2[producing]
@@ -566,7 +570,10 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
                 if tag == "CITYATTACKS" and len(parts) == 3: city.attack_targets_known = parts[2] if type(parts[2]) is bool else None
                 elif tag == "CITYRESOURCES" and len(parts) == 3 and type(parts[2]) is bool: city.resource_visibility_known = parts[2]
                 elif tag == "CITYSITES" and len(parts) == 3: city.archaeology_sites = _tile_hints(parts[2])
-                elif tag == "CITYTILES" and len(parts) >= 4: city.unimproved_resources, city.pillaged_improvements = _tile_hints(parts[2]), _tile_hints(parts[3])
+                elif tag == "CITYTILES" and len(parts) in (4, 5):
+                    city.unimproved_resources, city.pillaged_improvements = _tile_hints(parts[2]), _tile_hints(parts[3])
+                    if len(parts) == 5:
+                        city.occupied_repairs = [v for v in _tile_hints(parts[4]) if v in city.pillaged_improvements]
                 elif tag == "CITYBLDG" and len(parts) >= 3:
                     city.buildings = _string_list(parts[2])
                     city.building_damage_known = len(parts) == 4 and parts[3] is True

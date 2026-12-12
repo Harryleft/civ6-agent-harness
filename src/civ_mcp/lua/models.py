@@ -69,7 +69,7 @@ CityInfo = _dto('CityInfo', (
     'attack_targets: list[str] = []; attack_targets_known: bool | None = None; pillaged_districts: list[str] = []; '
     'pillaged_buildings: list[str] = []; districts: list[str] = []; loyalty: float = 100.0; loyalty_max: float = 100.0; '
     "loyalty_per_turn: float = 0.0; turns_to_loyalty_flip: int = 0; garrison_unit: str = ''; unimproved_resources: list[str] = []; "
-    'pillaged_improvements: list[str] = []; buildings: list[str] = []; owner_id: int | None = None; '
+    'pillaged_improvements: list[str] = []; occupied_repairs: list[str] = []; buildings: list[str] = []; owner_id: int | None = None; '
     'game_identity: tuple[str, int] | None = None; completed_districts: list[str] | None = None; '
     'resource_visibility_known: bool | None = None; archaeology_sites: list[str] = []; religion_majority_id: int | None = None; '
     'religion_majority_name: str | None = None; religion_majority_source: str | None = None; turns_to_starvation: int | None = None; '
