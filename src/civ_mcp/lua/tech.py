@@ -92,6 +92,57 @@ local function boostDescription(boost)
 end
 local techPrereqs = {}
 pcall(collectPrereqs, techPrereqs, "TechnologyPrereqs", "Technology", "PrereqTech")
+-- Restrict to the local player before grouping by tech. A replacement may be
+-- unlocked by a different tech, or even a civic, from the item it replaces.
+local traits, included, excluded, candidates, byTech = {}, {}, {}, {}, {}
+local cfg = PlayerConfigurations and PlayerConfigurations[id]
+local function readTraits(source, key, value)
+    if source and value then
+        for row in source() do if row[key] == value then traits[row.TraitType] = true end end
+    end
+end
+readTraits(GameInfo.CivilizationTraits, "CivilizationType", cfg and cfg:GetCivilizationTypeName())
+readTraits(GameInfo.LeaderTraits, "LeaderType", cfg and cfg.GetLeaderTypeName and cfg:GetLeaderTypeName())
+local function collect(source, key, prefix)
+    if not source then return end
+    for row in source() do
+        if not row.TraitType or (row.TraitType ~= "TRAIT_BARBARIAN" and traits[row.TraitType]) then
+            local item = row[key]
+            if item then included[item] = true end
+            local tech = row.PrereqTech or row.InitiatorPrereqTech
+            if tech and row.Name then candidates[#candidates+1] = {item,tech,row.Name,prefix or ""} end
+        end
+    end
+end
+collect(GameInfo.Units, "UnitType")
+collect(GameInfo.Buildings, "BuildingType")
+collect(GameInfo.Districts, "DistrictType")
+collect(GameInfo.Improvements, "ImprovementType")
+collect(GameInfo.Resources, "ResourceType", "Reveals ")
+collect(GameInfo.Projects, "ProjectType", "Project: ")
+collect(GameInfo.Governments, "GovernmentType")
+collect(GameInfo.Policies, "PolicyType")
+collect(GameInfo.DiplomaticActions, "DiplomaticActionType")
+for _,kind in ipairs({"Unit","Building","District"}) do
+    local source = GameInfo[kind.."Replaces"]
+    if source then
+        for row in source() do
+            if included[row["CivUnique"..kind.."Type"]] then excluded[row["Replaces"..kind.."Type"]] = true end
+        end
+    end
+end
+if GameInfo.ExcludedDistricts then
+    for row in GameInfo.ExcludedDistricts() do
+        if traits[row.TraitType] then excluded[row.DistrictType] = true end
+    end
+end
+for _,entry in ipairs(candidates) do
+    local key, tech = entry[1], entry[2]
+    if not excluded[key] then
+        byTech[tech] = byTech[tech] or {}
+        table.insert(byTech[tech], entry[4]..Locale.Lookup(entry[3]))
+    end
+end
 local techEligibility = {}
 for tech in GameInfo.Technologies() do
     if tech.Repeatable==true or not te:HasTech(tech.Index) then
@@ -110,19 +161,7 @@ for tech in GameInfo.Technologies() do
         local pct = cost > 0 and math.floor(progress * 100 / cost) or 0
         local boosted = te:HasBoostBeenTriggered(tech.Index)
         local boostDesc = boostDescription(boostsByTech[tech.TechnologyType])
-        local unlocks = {}
-        for u in GameInfo.Units() do if u.PrereqTech == tech.TechnologyType then table.insert(unlocks, Locale.Lookup(u.Name)) end end
-        for bld in GameInfo.Buildings() do if bld.PrereqTech == tech.TechnologyType then table.insert(unlocks, Locale.Lookup(bld.Name)) end end
-        for d in GameInfo.Districts() do if d.PrereqTech == tech.TechnologyType then table.insert(unlocks, Locale.Lookup(d.Name)) end end
-        for imp in GameInfo.Improvements() do if imp.PrereqTech == tech.TechnologyType then table.insert(unlocks, Locale.Lookup(imp.Name)) end end
-        for r in GameInfo.Resources() do
-            if r.PrereqTech == tech.TechnologyType then table.insert(unlocks, "Reveals " .. Locale.Lookup(r.Name)) end
-        end
-        pcall(function()
-            for proj in GameInfo.Projects() do
-                if proj.PrereqTech == tech.TechnologyType then table.insert(unlocks, "Project: " .. Locale.Lookup(proj.Name)) end
-            end
-        end)
+        local unlocks = byTech[tech.TechnologyType] or {}
         emit("TECH", Locale.Lookup(tech.Name), tech.TechnologyType, cost, pct, turns, boosted, boostDesc,
             table.concat(unlocks, ", "), table.concat(techPrereqs[tech.TechnologyType] or {}, ","), tech.EraType or "")
     end

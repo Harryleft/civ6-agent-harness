@@ -166,3 +166,42 @@ GameInfo.Eras=setmetatable({[4]=era},{__call=function()
 GameInfo.Civics.CIVIC_PARTIAL.EraType='ERA_INDUSTRIAL'
 """)
     assert any(c.civic_type=='CIVIC_PARTIAL' for c in conn.query().available_civics)
+
+
+@pytest.mark.parametrize("trait,expected", [
+    ("CIV", {"Unique district", "Basic building", "Basic unit", "Hacienda"}),
+    ("LEADER", {"Basic district", "Unique building", "Basic unit"}),
+    ("OTHER", {"Basic district", "Basic building", "Foreign unit"}),
+    ("LATER", {"Basic building"}),
+])
+def test_unlocks_use_player_traits_and_global_replacements(trait, expected):
+    conn = SelectionConn()
+    conn.lua.globals().who = trait
+    conn.lua.execute("""
+local function rows(list)
+    return function()
+        local i=0
+        return function() i=i+1;return list[i] end
+    end
+end
+PlayerConfigurations[0].GetLeaderTypeName=function() return "LEADER_TEST" end
+GameInfo.CivilizationTraits=rows({{CivilizationType="CIVILIZATION_SUMERIA",TraitType=who}})
+GameInfo.LeaderTraits=rows({{LeaderType="LEADER_TEST",TraitType="SHARED"}})
+GameInfo.Units=rows({
+    {UnitType="BASE",Name="Basic unit",PrereqTech="TECH_POTTERY"},
+    {UnitType="OTHER",Name="Foreign unit",PrereqTech="TECH_POTTERY",TraitType="OTHER"},
+    {UnitType="LATER",Name="Later unit",PrereqTech="TECH_OTHER",TraitType="LATER"}})
+GameInfo.UnitReplaces=rows({{CivUniqueUnitType="OTHER",ReplacesUnitType="BASE"},
+                           {CivUniqueUnitType="LATER",ReplacesUnitType="BASE"}})
+GameInfo.Districts=rows({{DistrictType="D",Name="Basic district",PrereqTech="TECH_POTTERY"},
+    {DistrictType="UD",Name="Unique district",PrereqTech="TECH_POTTERY",TraitType="CIV"}})
+GameInfo.DistrictReplaces=rows({{CivUniqueDistrictType="UD",ReplacesDistrictType="D"}})
+GameInfo.ExcludedDistricts=rows({{TraitType="LATER",DistrictType="D"}})
+GameInfo.Buildings=rows({{BuildingType="B",Name="Basic building",PrereqTech="TECH_POTTERY"},
+    {BuildingType="UB",Name="Unique building",PrereqTech="TECH_POTTERY",TraitType="LEADER"}})
+GameInfo.BuildingReplaces=rows({{CivUniqueBuildingType="UB",ReplacesBuildingType="B"}})
+GameInfo.Improvements=rows({{ImprovementType="H",Name="Hacienda",TraitType="CIV",PrereqTech="TECH_POTTERY"}})
+GameInfo.DiplomaticActions=rows({{DiplomaticActionType="DIPLO",Name="Access",TraitType="SHARED",InitiatorPrereqTech="TECH_POTTERY"}})
+""")
+    tech, = conn.query().available_techs
+    assert set(tech.unlocks.split(", ")) == expected | {"Access"}
