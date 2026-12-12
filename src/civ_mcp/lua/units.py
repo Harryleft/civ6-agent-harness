@@ -185,6 +185,35 @@ end
 print("UNITS_JSON|"..encode({schema_version=1,rows=rows}))""")
 
 
+_LUA_MOVE_OCCUPANTS = """
+local function moveOccupants(me,units,x,y)
+ local capture=false
+ if units then for other in units:Units() do
+  local owner=other:GetOwner()
+  if owner~=me then
+   local plotVisible=PlayersVisibility[me]:IsVisible(x,y)
+   assert(type(plotVisible)=="boolean","Plot visibility unknown")
+   local visible=plotVisible and PlayersVisibility[me]:IsUnitVisible(other)
+   assert(type(visible)=="boolean","Unit visibility unknown")
+   if visible then
+    local war=owner==63 or Players[me]:GetDiplomacy():IsAtWarWith(owner)
+    assert(type(war)=="boolean","War relation unknown")
+    if war then
+     local info=GameInfo.Units[other:GetType()]
+     assert(info and type(info.FormationClass)=="string","Unit formation class unknown")
+     if info.FormationClass~="FORMATION_CLASS_CIVILIAN" and info.FormationClass~="FORMATION_CLASS_SUPPORT" then
+      return nil,"ENEMY_UNIT_MOVE|Visible hostile combat unit occupies the destination; use unit attack."
+     end
+     capture=true
+    end
+   end
+  end
+ end end
+ return capture
+end
+"""
+
+
 def build_move_unit(unit_index: int, target_x: int, target_y: int, *, witness_token: str | None = None,
                     seed_visibility: bool = False) -> str:
     visibility = ""
@@ -231,7 +260,7 @@ local partialArmed=pcall(function()
 end)
 q.moveCapable=partialArmed
 if not partialArmed then for name,handler in pairs(q.moveHandlers) do pcall(function() Events[name].Remove(handler) end) end end"""
-    return end_lua(f"""{_LUA_ACTION_SCOPE}{LUA_INT}{LUA_DENSE_LEN}{LUA_READ_SAFE}
+    return end_lua(f"""{_LUA_ACTION_SCOPE}{LUA_INT}{LUA_DENSE_LEN}{LUA_READ_SAFE}{_LUA_MOVE_OCCUPANTS}
 {_lua_get_unit(unit_index)}
 if CityManager and CityManager.GetCityAt then
  if not pcall(function() if PlayersVisibility[me]:IsVisible({target_x},{target_y})==true then
@@ -274,12 +303,9 @@ local ignoreFog=observed(function() return UnitOperationMoveModifiers.MOVE_IGNOR
 local function mFlag(v) return integer(v) and v>0 end
 if not mFlag(ignoreFog) or UnitOperationTypes.PARAM_MODIFIERS==nil then {_bail("ERR:MOVE_MODIFIER_UNAVAILABLE|Native fog movement modifier unavailable; no move submitted.")} end
 params[UnitOperationTypes.PARAM_MODIFIERS]=ignoreFog
-local hasHostile=false
-if tgtUnits then for other in tgtUnits:Units() do local owner=other:GetOwner(); if owner~=me then
- local atWar=observed(function() return Players[me]:GetDiplomacy():IsAtWarWith(owner) end)
- if type(atWar)~="boolean" then {_bail("ERR:MOVE_RELATION_UNKNOWN|Native target war relationship unavailable; no move submitted.")} end
- if atWar then hasHostile=true end
-end end end
+local known,hasHostile,refusal=pcall(moveOccupants,me,tgtUnits,{target_x},{target_y})
+if not known then {_bail("ERR:MOVE_TARGET_UNKNOWN|Native target occupancy or war relationship unavailable; no move submitted.")} end
+if refusal then {_bail_lua('"ERR:"..refusal.." No move submitted."')} end
 if hasHostile then
  local atk=UnitOperationMoveModifiers.ATTACK; if not mFlag(atk) then {_bail("ERR:MOVE_MODIFIER_UNAVAILABLE|Native hostile movement modifier unavailable; no move submitted.")} end
  params[UnitOperationTypes.PARAM_MODIFIERS]=ignoreFog+atk
@@ -749,20 +775,19 @@ def observe_threat_scan_response(lines: list[str]) -> Observation[list[ThreatInf
 
 
 def build_pathing_estimate_query(unit_index: int, target_x: int, target_y: int) -> str:
-    return LUA_JSON + LUA_FINITE_NN + LUA_INT + LUA_DENSE_LEN + f"""{_lua_get_unit(unit_index)}
+    return LUA_JSON + LUA_FINITE_NN + LUA_INT + LUA_DENSE_LEN + _LUA_MOVE_OCCUPANTS + f"""{_lua_get_unit(unit_index)}
 local rows,emit=rowSink()
 local function read(fn,valid) local ok,v=pcall(fn); if ok and valid(v) then return v end end
 local function boolean(v) return type(v)=="boolean" end
 local moves,movement,zoc,busy=read(function() return unit:GetMovesRemaining() end,finiteNonnegative),read(function() return unit:GetMovementMovesRemaining() end,finiteNonnegative),read(function() return unit:HasMovedIntoZOC() end,boolean),read(function() return UI.IsGameCoreBusy() end,boolean)
 local targetOK,targetPlot=pcall(function() return Map.GetPlot({target_x},{target_y}) end)
-local flags=nil
+local flags,moveRefusal=nil,nil
 local canTarget=read(function()
  local fog=UnitOperationMoveModifiers.MOVE_IGNORE_UNEXPLORED_DESTINATION
  if not integer(fog) or fog<1 or UnitOperationTypes.PARAM_MODIFIERS==nil then return nil end
- local mods,me,occ,hostile=fog,Game.GetLocalPlayer(),Map.GetUnitsAt({target_x},{target_y}),false
- if occ then for o in occ:Units() do if o:GetOwner()~=me then
-  local war=Players[me]:GetDiplomacy():IsAtWarWith(o:GetOwner()); if not boolean(war) then return nil end; if war then hostile=true end
- end end end
+ local mods=fog
+ local known,hostile,reason=pcall(moveOccupants,Game.GetLocalPlayer(),Map.GetUnitsAt({target_x},{target_y}),{target_x},{target_y})
+ if not known or reason then moveRefusal=reason or "Native target occupancy or war relationship unavailable"; return nil end
  if hostile then local atk=UnitOperationMoveModifiers.ATTACK; if not integer(atk) or atk<1 then return nil end; mods=mods+atk end
  flags=mods; return UnitManager.CanStartOperation(unit,UnitOperationTypes.MOVE_TO,nil,{{[UnitOperationTypes.PARAM_X]={target_x},[UnitOperationTypes.PARAM_Y]={target_y},[UnitOperationTypes.PARAM_MODIFIERS]=mods}})
 end,boolean)
@@ -770,6 +795,7 @@ local function finish() print("PATHING_JSON|"..encode({{schema_version=1,rows=ro
 local function unavailable(reason,turns) emit("PATH",turns,0,0,A(),"native",A(),moves,movement,zoc,busy,canTarget,flags,reason); finish() end
 if not targetOK then unavailable("Native target plot unavailable") return end
 if not targetPlot then {_bail(f"ERR:INVALID_TARGET|Target ({target_x},{target_y}) is out of bounds")} end
+if moveRefusal then unavailable(moveRefusal) return end
 if busy~=false then unavailable("GameCore readiness unknown or busy") return end
 local interpreted=pcall(function()
  local path=UnitManager.GetMoveToPathEx(unit,targetPlot:GetIndex())

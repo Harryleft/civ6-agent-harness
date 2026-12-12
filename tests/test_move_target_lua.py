@@ -59,6 +59,7 @@ def test_only_a_native_war_target_adds_attack_and_the_final_parameters_are_valid
     conn.lua.globals().occupant_owner = owner
     conn.lua.execute('''
 can_target=true
+PlayersVisibility[0].IsUnitVisible=function() return true end
 GameInfo.Units[2]={UnitType="UNIT_BUILDER",FormationClass="FORMATION_CLASS_CIVILIAN"}
 local occupant={GetOwner=function() return occupant_owner end,GetType=function() return 2 end}
 Map.GetUnitsAt=function() return {Units=function()
@@ -196,3 +197,20 @@ PlayersVisibility[0].IsRevealed=function(_,px,py) return px==19 and py==17 end
         second = run(state.move_unit(6, 19, 17))
         assert second.outcome["status"] == "confirmed" and "Revealed" not in second
         assert conn.lua.globals().baseline_reads == 2
+
+
+def test_move_to_visible_barbarian_defender_requires_combat_and_preserves_request_slot():
+    conn = TargetMovementConn()
+    conn.lua.execute("""
+can_target=true
+GameInfo.Units[2]={UnitType='UNIT_RANGER',FormationClass='FORMATION_CLASS_RECON'}
+PlayersVisibility[0].IsUnitVisible=function()return true end
+local enemy={GetOwner=function()return 63 end,GetType=function()return 2 end}
+Map.GetUnitsAt=function()return{Units=function()
+ local done=false;return function()if not done then done=true;return enemy end end
+end}end
+""")
+    game = GameState(conn)
+    result = run(game.move_unit(6, 20, 17))
+    assert 'ENEMY_UNIT_MOVE' in result
+    assert game.pending_action_summary is None and conn.lua.eval('submissions') == 0

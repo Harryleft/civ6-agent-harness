@@ -107,10 +107,12 @@ UnitManager.CanStartOperation=function() return {str(can_start).lower()} end
 @pytest.mark.parametrize("at_war,flags", [(False, 16384), (True, 16400)])
 def test_target_eligibility_uses_move_flags_without_submitting(at_war, flags):
     conn = NativePathConn(f"""
+GameInfo.Units[2]={{FormationClass="FORMATION_CLASS_CIVILIAN"}}
+PlayersVisibility[0].IsUnitVisible=function() return true end
 Players[0].GetDiplomacy=function() return {{IsAtWarWith=function() return {str(at_war).lower()} end}} end
 Map.GetUnitsAt=function() return {{Units=function()
     local done=false
-    return function() if not done then done=true; return {{GetOwner=function() return 1 end}} end end
+    return function() if not done then done=true; return {{GetOwner=function() return 1 end,GetType=function() return 2 end}} end end
 end}} end
 UnitManager.CanStartOperation=function(u,operation,testVisible,params)
     assert(u==unit and operation==UnitOperationTypes.MOVE_TO and testVisible==nil)
