@@ -53,14 +53,16 @@ for _,c in Players[me]:GetCities():Members() do
     if PlayersVisibility[me]:IsVisible(pIdx) then
      local tx,ty=plot:GetX(),plot:GetY()
      local allowed=CityManager.CanStartCommand(c,CityCommandTypes.RANGE_ATTACK,{[CityCommandTypes.PARAM_X]=tx,[CityCommandTypes.PARAM_Y]=ty}); assert(type(allowed)=="boolean")
-     if allowed then local units=Map.GetUnitsAt(tx,ty); if units then for other in units:Units() do
+     if allowed then local occupants={}; local units=Map.GetUnitsAt(tx,ty); if units then for other in units:Units() do
       local atWar=Players[me]:GetDiplomacy():IsAtWarWith(other:GetOwner()); assert(type(atWar)=="boolean")
       local vis=PlayersVisibility[me]:IsUnitVisible(other); assert(type(vis)=="boolean","UNIT_VISIBILITY_UNKNOWN")
       if other:GetOwner()~=me and atWar and vis then
        local info=GameInfo.Units[other:GetType()]
-       cityTargets[#cityTargets+1]=(info and info.UnitType or "UNKNOWN").."@"..tx..","..ty.."("..(other:GetMaxDamage()-other:GetDamage()).."hp)"
+       occupants[#occupants+1]=(info and info.UnitType or "UNKNOWN").."@"..tx..","..ty.."("..(other:GetMaxDamage()-other:GetDamage()).."hp)"
       end
-     end end end
+     end end
+     if #occupants>0 then cityTargets[#cityTargets+1]=table.concat(occupants,", ") end
+     end
     end
    end end
   end); cityTargetsKnown=ok; if not ok then cityTargets={} end

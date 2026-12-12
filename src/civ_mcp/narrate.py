@@ -252,7 +252,7 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
         pillaged = [v.replace("DISTRICT_", "") for v in (c.pillaged_districts or [])] + [v.replace("BUILDING_", "") for v in (c.pillaged_buildings or [])]
         p_tiles = [v.replace("@", " (") + ")" for v in (c.pillaged_improvements or [])]
         res = [v.replace("@", " (") + ")" for v in (c.unimproved_resources or [])]
-        tgt_lbl = "NATIVE RANGED TARGET" if c.attack_targets_known is True else "UNVERIFIED TARGET"
+        tgt_lbl = "RANGED TARGET TILE (visible hostile occupants)" if c.attack_targets_known is True else "UNVERIFIED TARGET TILE"
         return [
             row, warn,
             fragment("    !! INVALID QUEUE (nonempty, zero item hash; unchanged) — inspect production before choosing a new item", c.currently_building == "CORRUPTED_QUEUE"),

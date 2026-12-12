@@ -50,3 +50,23 @@ def test_unknown_individual_visibility_marks_the_target_board_incomplete():
     conn.lua.execute('PlayersVisibility[0].IsUnitVisible=function()return nil end')
     city=read(conn)
     assert city.attack_targets==[] and city.attack_targets_known is False
+
+
+def test_city_shot_offers_one_tile_when_a_civilian_shares_a_defenders_plot():
+    from civ_api import narrate_cities
+
+    conn = attack_conn()
+    conn.lua.execute('''
+local defender = Map.GetUnitsAt(1,0):Units()()
+GameInfo.Units[2] = {UnitType="UNIT_BUILDER"}
+local builder = setmetatable({GetType=function() return 2 end}, {__index=defender})
+Map.GetUnitsAt = function() return {Units=function()
+ local stack, i = {builder, defender}, 0
+ return function() i=i+1; return stack[i] end
+end} end
+''')
+    city = read(conn)
+    assert len(city.attack_targets) == 1
+    report = narrate_cities([city])
+    assert "RANGED TARGET TILE" in report
+    assert "UNIT_BUILDER" in report and "UNIT_WARRIOR" in report
