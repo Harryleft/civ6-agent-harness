@@ -1,0 +1,1112 @@
+{
+  "FI7": {
+    "source": "FI7",
+    "digest": "928f1879427e26463d63659120613ea929b3da309d2f54743b85d205ef88be28",
+    "turn": 215,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -35,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -38,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1572875,
+        "COUNTERSPY",
+        221,
+        1,
+        0,
+        null,
+        null
+      ]
+    },
+    "envoys": [
+      17,
+      9,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        10
+      ],
+      "131073": [
+        "BUILDING_MARKET",
+        1
+      ],
+      "196610": [
+        "BUILDING_FACTORY",
+        1
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        17
+      ]
+    },
+    "congress": [
+      95,
+      7
+    ]
+  },
+  "FI46": {
+    "source": "FI46",
+    "digest": "b6f9560e75938f00ec5f4197e8aace1f60b2ecb23a38ca8d67fdb289647cb29c",
+    "turn": 215,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -35,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -38,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1572875,
+        "COUNTERSPY",
+        221,
+        1,
+        0,
+        null,
+        null
+      ]
+    },
+    "envoys": [
+      15,
+      11,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        10
+      ],
+      "131073": [
+        "BUILDING_MARKET",
+        1
+      ],
+      "196610": [
+        "BUILDING_FACTORY",
+        1
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        17
+      ]
+    },
+    "congress": [
+      95,
+      7
+    ]
+  },
+  "FI63": {
+    "source": "FI63",
+    "digest": "ec5dfa1835df8a0e7299140ca30f40fb7b6bd1b41fb01dac7d9810c2d08b0a56",
+    "turn": 216,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -35,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -38,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1572875,
+        "COUNTERSPY",
+        221,
+        1,
+        0,
+        null,
+        null
+      ]
+    },
+    "envoys": [
+      15,
+      11,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        7
+      ],
+      "131073": [
+        "QUEUE_CURRENT_ITEM_UNKNOWN",
+        -1
+      ],
+      "196610": [
+        "nothing",
+        0
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        16
+      ]
+    },
+    "congress": [
+      98,
+      6
+    ]
+  },
+  "FI89": {
+    "source": "FI89",
+    "digest": "a78938e30e81549353cd38da5c29dd3e18287682f5e2e64a72740860f85d9642",
+    "turn": 216,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -35,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -38,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1572875,
+        "COUNTERSPY",
+        221,
+        1,
+        0,
+        null,
+        null
+      ]
+    },
+    "envoys": [
+      14,
+      12,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        7
+      ],
+      "131073": [
+        "BUILDING_BANK",
+        3
+      ],
+      "196610": [
+        "UNIT_SPY",
+        7
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        16
+      ]
+    },
+    "congress": [
+      98,
+      6
+    ]
+  },
+  "FI106": {
+    "source": "FI106",
+    "digest": "a261b869a0dd586f7c869e36589a05e76d0159f0ccd6865db95af4670aa74389",
+    "turn": 217,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -35,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -38,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1572875,
+        "COUNTERSPY",
+        221,
+        1,
+        0,
+        null,
+        null
+      ]
+    },
+    "envoys": [
+      14,
+      12,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        6
+      ],
+      "131073": [
+        "BUILDING_BANK",
+        2
+      ],
+      "196610": [
+        "UNIT_SPY",
+        6
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        15
+      ]
+    },
+    "congress": [
+      101,
+      5
+    ]
+  },
+  "FI129": {
+    "source": "FI129",
+    "digest": "e9de6e5d1b530bcc3099f563c8d4bedd64583c952854ce25d567d897a3c2dec6",
+    "turn": 218,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -35,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -38,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1572875,
+        "COUNTERSPY",
+        221,
+        1,
+        0,
+        null,
+        null
+      ]
+    },
+    "envoys": [
+      13,
+      13,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        5
+      ],
+      "131073": [
+        "BUILDING_BANK",
+        1
+      ],
+      "196610": [
+        "UNIT_SPY",
+        5
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        14
+      ]
+    },
+    "congress": [
+      104,
+      4
+    ]
+  },
+  "FI152": {
+    "source": "FI152",
+    "digest": "89bb43814547efde71c42d11e555cdb9a34accc3a24fe99063344d934a70b389",
+    "turn": 219,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -35,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -38,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1572875,
+        "COUNTERSPY",
+        221,
+        1,
+        0,
+        null,
+        null
+      ]
+    },
+    "envoys": [
+      12,
+      14,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        4
+      ],
+      "131073": [
+        "QUEUE_CURRENT_ITEM_UNKNOWN",
+        -1
+      ],
+      "196610": [
+        "UNIT_SPY",
+        4
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        13
+      ]
+    },
+    "congress": [
+      107,
+      3
+    ]
+  },
+  "FI208": {
+    "source": "FI208",
+    "digest": "1a986407259cd12da6c4ace954da8143477c42a7b2a3024184b63eff106c7a9b",
+    "turn": 220,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -35,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -38,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1572875,
+        "COUNTERSPY",
+        221,
+        1,
+        0,
+        null,
+        null
+      ]
+    },
+    "envoys": [
+      11,
+      15,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        3
+      ],
+      "131073": [
+        "BUILDING_GOV_TALL",
+        1
+      ],
+      "196610": [
+        "UNIT_SPY",
+        3
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        12
+      ]
+    },
+    "congress": [
+      110,
+      2
+    ]
+  },
+  "FI239": {
+    "source": "FI239",
+    "digest": "8019c6fa77684f6eeddd30e4e371f7cf501d109f446e35b29e8695697fe0277b",
+    "turn": 221,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -35,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -39,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1572875,
+        "none",
+        null,
+        1,
+        0,
+        null,
+        null
+      ]
+    },
+    "envoys": [
+      10,
+      16,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        2
+      ],
+      "131073": [
+        "QUEUE_CURRENT_ITEM_UNKNOWN",
+        -1
+      ],
+      "196610": [
+        "UNIT_SPY",
+        2
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        12
+      ]
+    },
+    "congress": [
+      113,
+      1
+    ]
+  },
+  "FI256": {
+    "source": "FI256",
+    "digest": "b8388cdf522faad190370db4d912b697487820ecb560ac15a437846b5e7a2e48",
+    "turn": 221,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -35,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -39,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        null,
+        "TRAVEL",
+        null,
+        1,
+        null,
+        null,
+        224
+      ]
+    },
+    "envoys": [
+      10,
+      16,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        2
+      ],
+      "131073": [
+        "BUILDING_EIFFEL_TOWER",
+        57
+      ],
+      "196610": [
+        "UNIT_SPY",
+        2
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        12
+      ]
+    },
+    "congress": [
+      113,
+      1
+    ]
+  },
+  "FI297": {
+    "source": "FI297",
+    "digest": "38e7dd1c12f25ae8f58bfbe111d8c557a04518f75df7e6e8e013a257c0a132c4",
+    "turn": 222,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -35,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -39,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        null,
+        "TRAVEL",
+        null,
+        1,
+        null,
+        null,
+        224
+      ]
+    },
+    "envoys": [
+      10,
+      16,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        1
+      ],
+      "131073": [
+        "BUILDING_EIFFEL_TOWER",
+        56
+      ],
+      "196610": [
+        "UNIT_SPY",
+        1
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        11
+      ]
+    },
+    "congress": [
+      116,
+      0
+    ]
+  },
+  "FI355": {
+    "source": "FI355",
+    "digest": "610614a623f34b3beb62046c2071eb65ed2eb29976d704fcc5780dcb011d418e",
+    "turn": 223,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -34,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -37,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "哈马迪": [
+        1703947,
+        "none",
+        null,
+        1,
+        0,
+        null,
+        null
+      ],
+      "阿梅斯": [
+        null,
+        "TRAVEL",
+        null,
+        1,
+        null,
+        null,
+        224
+      ]
+    },
+    "envoys": [
+      10,
+      16,
+      1
+    ],
+    "production": {
+      "65536": [
+        "nothing",
+        0
+      ],
+      "131073": [
+        "BUILDING_EIFFEL_TOWER",
+        55
+      ],
+      "196610": [
+        "UNIT_SPY",
+        2
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        10
+      ]
+    },
+    "congress": [
+      57,
+      19
+    ]
+  },
+  "FI385": {
+    "source": "FI385",
+    "digest": "42e49695d18dc9cebab6e2d034d6ddbff571814a42fbaae05c5a88884db68feb",
+    "turn": 224,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -34,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -37,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1769472,
+        "none",
+        null,
+        1,
+        0,
+        null,
+        null
+      ],
+      "哈马迪": [
+        1703947,
+        "COUNTERSPY",
+        231,
+        1,
+        0,
+        null,
+        null
+      ]
+    },
+    "envoys": [
+      10,
+      16,
+      1
+    ],
+    "production": {
+      "65536": [
+        "QUEUE_CURRENT_ITEM_UNKNOWN",
+        -1
+      ],
+      "131073": [
+        "BUILDING_EIFFEL_TOWER",
+        54
+      ],
+      "196610": [
+        "UNIT_SPY",
+        1
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        9
+      ]
+    },
+    "congress": [
+      60,
+      18
+    ]
+  },
+  "FI434": {
+    "source": "FI434",
+    "digest": "a5d3f35e476ee6c0b9ecf1aceb9a5eac52dcc7e2c13a993a807612f4d640f067",
+    "turn": 225,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -34,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -37,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1769472,
+        "FABRICATE_SCANDAL",
+        232,
+        1,
+        0,
+        null,
+        null
+      ],
+      "费米": [
+        1835017,
+        "none",
+        null,
+        1,
+        0,
+        null,
+        null
+      ],
+      "哈马迪": [
+        1703947,
+        "none",
+        null,
+        1,
+        15,
+        null,
+        null
+      ]
+    },
+    "envoys": [
+      10,
+      16,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_TRADER",
+        3
+      ],
+      "131073": [
+        "QUEUE_CURRENT_ITEM_UNKNOWN",
+        -1
+      ],
+      "196610": [
+        "nothing",
+        0
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        8
+      ]
+    },
+    "congress": [
+      63,
+      17
+    ]
+  },
+  "FJ7": {
+    "source": "FJ7",
+    "digest": "4ee6b30c5ff8965512e67a0ba5a1ac55b8699119fc6fa2299dacdb8dadf71826",
+    "turn": 225,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -34,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -37,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1769472,
+        "FABRICATE_SCANDAL",
+        232,
+        1,
+        0,
+        false,
+        null
+      ],
+      "费米": [
+        1835017,
+        "none",
+        null,
+        1,
+        0,
+        false,
+        null
+      ],
+      "哈马迪": [
+        1703947,
+        "none",
+        null,
+        1,
+        15,
+        true,
+        null
+      ]
+    },
+    "envoys": [
+      10,
+      16,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_TRADER",
+        3
+      ],
+      "131073": [
+        "QUEUE_CURRENT_ITEM_UNKNOWN",
+        -1
+      ],
+      "196610": [
+        "nothing",
+        0
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        8
+      ]
+    },
+    "congress": [
+      63,
+      17
+    ]
+  },
+  "FJ44": {
+    "source": "FJ44",
+    "digest": "b22b00eecc6ddb77071c64cdd1968744f079d6978d27e051289082bbb25e709f",
+    "turn": 225,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -34,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -37,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1769472,
+        "FABRICATE_SCANDAL",
+        232,
+        1,
+        0,
+        false,
+        null
+      ],
+      "哈马迪": [
+        1703947,
+        "COUNTERSPY",
+        233,
+        2,
+        15,
+        false,
+        null
+      ],
+      "费米": [
+        null,
+        "TRAVEL",
+        null,
+        1,
+        null,
+        null,
+        227
+      ]
+    },
+    "envoys": [
+      10,
+      16,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_TRADER",
+        3
+      ],
+      "131073": [
+        "DISTRICT_GOVERNMENT",
+        1
+      ],
+      "196610": [
+        "BUILDING_SEWER",
+        5
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        8
+      ]
+    },
+    "congress": [
+      63,
+      17
+    ]
+  },
+  "FJ58": {
+    "source": "FJ58",
+    "digest": "1961fb84850eccf2b5c41dc4c965811d4b445e8771661e045706046a1c08e482",
+    "turn": 225,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -34,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -37,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -20,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1769472,
+        "FABRICATE_SCANDAL",
+        232,
+        1,
+        0,
+        false,
+        null
+      ],
+      "哈马迪": [
+        1703947,
+        "COUNTERSPY",
+        233,
+        2,
+        15,
+        false,
+        null
+      ],
+      "费米": [
+        null,
+        "TRAVEL",
+        null,
+        1,
+        null,
+        null,
+        227
+      ]
+    },
+    "envoys": [
+      9,
+      17,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_TRADER",
+        3
+      ],
+      "131073": [
+        "DISTRICT_GOVERNMENT",
+        1
+      ],
+      "196610": [
+        "BUILDING_SEWER",
+        5
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        8
+      ]
+    },
+    "congress": [
+      63,
+      17
+    ]
+  }
+}
