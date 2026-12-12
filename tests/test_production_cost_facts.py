@@ -142,3 +142,27 @@ def test_production_suffix_cannot_relabel_normal_orders(row):
         rows += [f"PURCHASE|{kind}|{name}|YIELD_{c}|nil|nil|false|false|" for c in ("GOLD", "FAITH")]
     with pytest.raises(ValueError):
         lua.parse_city_production_response(rows + ["PRODUCTION_COUNT|7|1"], expected_city=7)
+
+
+def test_blocked_building_repair_matches_focused_quote_and_keeps_investment():
+    conn = QuoteConn()
+    conn.lua.execute("""
+built[21]=true
+local b,q=city:GetBuildings(),city:GetBuildQueue()
+b.IsPillaged=function(_,index)return index==21 end
+city.GetBuildings=function()return b end
+q.GetBuildingProgress=function()return 86 end
+q.GetBuildingCost=function()return 115 end
+city.GetBuildQueue=function()return q end
+CityOperationResults={FAILURE_REASONS="reasons"}
+CityManager.CanStartOperation=function(_,_,params)
+ if params.building then return false,{reasons={"该建筑需要市场建筑。"}} end
+ return true
+end
+""")
+    state = GameState(conn)
+    exact, = asyncio.run(state.list_city_production(65537, "BUILDING", "BUILDING_MONUMENT"))
+    full = asyncio.run(state.list_city_production(65537))
+    assert [o for o in full if o.is_repair] == [exact]
+    assert exact.can_produce is False and exact.turns is None and exact.production_progress == 86
+    assert exact.production_reasons == ["该建筑需要市场建筑。"]

@@ -210,7 +210,8 @@ b.IsPillaged=function(_,index) return index==21 end
 city.GetBuildings=function() return b end
 CityManager.CanStartOperation=function() return """ + allowed + " end")
     if allowed == 'false':
-        assert not any(o.is_repair for o in options(conn))
+        repair, = [o for o in options(conn) if o.is_repair]
+        assert repair.can_produce is False and repair.turns is None
     else:
         with pytest.raises(ValueError, match="PRODUCTION_OPTIONS_INCOMPLETE"):
             options(conn)

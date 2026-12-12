@@ -253,9 +253,9 @@ local function productionEligibility(pCity,bq,kind,item,filtered,escape)
   local built=pCity:GetBuildings():HasBuilding(item.Index)
   if type(built)~="boolean" then return "UNKNOWN" end
   if built then
-   if not filtered then return "SKIP" end
    repair=pCity:GetBuildings():IsPillaged(item.Index)
    if type(repair)~="boolean" then return "UNKNOWN" end
+   if not filtered and not repair then return "SKIP" end
   end
  end
  local prodOK,prodVisible=pcall(function() return bq:CanProduce(item.Hash,true) end)
@@ -310,10 +310,10 @@ local function candidate(kind,item)
  local name=kind=="UNIT" and item.UnitType or item.BuildingType
  if filterName and (filterKind~=kind or filterName~=name) then return end
  local state,canProduce,repair,prodVisible,blocked,capacity=productionEligibility(pCity,bq,kind,item,filterName,purchaseEscape)
- if state=="UNKNOWN" then productionReadUnknown=true; return end
+ if state=="UNKNOWN" or (not filterName and repair and canProduce==nil) then productionReadUnknown=true; return end
  if state=="SKIP" then return end
  local gold,faith=purchaseFacts(pCity,kind,item,"YIELD_GOLD",true,capacity),purchaseFacts(pCity,kind,item,"YIELD_FAITH",true,capacity)
- if not filterName and prodVisible~=true and gold.visible~=true and faith.visible~=true and gold.can_purchase~=true and faith.can_purchase~=true then return end
+ if not filterName and not repair and prodVisible~=true and gold.visible~=true and faith.visible~=true and gold.can_purchase~=true and faith.can_purchase~=true then return end
  printProduction(kind,item,canProduce,gold.cost or -1,repair); print("PRODUCIBLE|"..kind.."|"..name.."|"..tostring(canProduce)..(#blocked>0 and "|"..table.concat(blocked,";") or ""))
  printPurchase(kind,name,gold); printPurchase(kind,name,faith)
 end
@@ -356,10 +356,6 @@ if not filterName then
  listOrders("DISTRICT",GameInfo.Districts)
  print("PROJECTS:")
  listOrders("PROJECT",GameInfo.Projects)
- print("REPAIRS:"); local pB=pCity:GetBuildings()
- for b in GameInfo.Buildings() do if repairFlag(pB:HasBuilding(b.Index)) and repairFlag(pB:IsPillaged(b.Index)) and repairFlag(CityManager.CanStartOperation(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_BUILDING_TYPE]=b.Hash}},true)) then
-  printProduction('BUILDING',b,true,-1,true)
- end end
  if productionReadUnknown then print("ERR:PRODUCTION_OPTIONS_INCOMPLETE"); print("{SENTINEL}"); return end
 end
 print("PRODUCTION_COUNT|"..pCity:GetID().."|"..optionCount)""")

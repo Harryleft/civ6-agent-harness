@@ -290,7 +290,7 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
             fragment(f"    Districts: {dists}", bool(c.districts)),
             fragment(f"    Buildings: {', '.join(c.buildings or [])}", bool(c.buildings)),
             fragment(f"    Repair in progress: {(repairing or '').split('_', 1)[-1]}", bool(repairing)),
-            fragment(f"    !! PILLAGED: {', '.join(pillaged)} (check city production {c.city_id} for currently available repairs)", bool(pillaged)),
+            fragment(f"    !! PILLAGED: {', '.join(pillaged)} (check city production {c.city_id} for repair eligibility)", bool(pillaged)),
             fragment(f"    !! PILLAGED TILES: {', '.join(p_tiles)} (check builder eligibility before repair)", bool(c.pillaged_improvements)),
             fragment("    Resource advice incomplete: native resource visibility unknown.", c.resource_visibility_known is False),
             fragment(f"    Unimproved owned resources (eligibility unchecked): {', '.join(res)}", bool(c.unimproved_resources)),
