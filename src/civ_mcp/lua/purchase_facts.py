@@ -1,6 +1,24 @@
-LUA_PURCHASE_FACTS = r'''
+LUA_TRADER_CAPACITY = r'''
+local function traderCapacity(owner)
+ local ok,count,cap=pcall(function()
+  local n=0
+  for _,u in Players[owner]:GetUnits():Members() do
+   local kind=GameInfo.Units[u:GetType()].UnitType
+   assert(type(kind)=="string" and kind~="")
+   if kind=="UNIT_TRADER" then n=n+1 end
+  end
+  return n,Players[owner]:GetTrade():GetOutgoingRouteCapacity()
+ end)
+ if ok and type(cap)=="number" and cap>=0 and cap<math.huge and cap%1==0 then
+  return {count=count,limit=cap,full=count>=cap}
+ end
+ return {}
+end
+'''
+
+LUA_PURCHASE_FACTS = LUA_TRADER_CAPACITY + r'''
 local function purchaseNumber(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
-local function purchaseFacts(city,kind,item,currency,withVis)
+local function purchaseFacts(city,kind,item,currency,withVis,capacity)
  local q={currency=currency,reasons={}}
  local function addR(v) table.insert(q.reasons,tostring(v)) end
  local yr=GameInfo.Yields[currency];if not yr then addR("CURRENCY_UNAVAILABLE");return q end
@@ -51,12 +69,13 @@ local function purchaseFacts(city,kind,item,currency,withVis)
   if okP and pr==true then q.can_purchase=false;addR("BUILDING_ALREADY_PRESENT")
   elseif not okP or pr~=false then if q.can_purchase==true then q.can_purchase=nil end;addR("BUILDING_PRESENCE_UNAVAILABLE") end
  elseif item.UnitType=="UNIT_TRADER" then
-  local okC,cnt,cap=pcall(function()
-   local n=0;for _,u in Players[city:GetOwner()]:GetUnits():Members() do if GameInfo.Units[u:GetType()].UnitType=="UNIT_TRADER" then n=n+1 end end
-   return n,Players[city:GetOwner()]:GetTrade():GetOutgoingRouteCapacity()
-  end)
-  if okC and purchaseNumber(cap) then if cnt>=cap then q.capacity_reached,q.can_purchase=true,false;addR("TRADER_CAPACITY_REACHED ("..cnt.."/"..cap..")") end
-  else if q.can_purchase==true then q.can_purchase=nil end;addR("TRADER_CAPACITY_UNAVAILABLE") end
+  local slots=capacity or traderCapacity(city:GetOwner())
+  if slots.full then
+   q.can_purchase=false;addR("TRADER_CAPACITY_REACHED ("..slots.count.."/"..slots.limit..")")
+  elseif slots.full==nil then
+   if q.can_purchase==true then q.can_purchase=nil end
+   addR("TRADER_CAPACITY_UNAVAILABLE")
+  end
  end
  if q.can_purchase==false and q.currency_enabled==true and kind=="UNIT" then
   pcall(function()

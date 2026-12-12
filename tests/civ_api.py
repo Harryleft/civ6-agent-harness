@@ -33,6 +33,8 @@ from civ_mcp.actions import (
     preparation_refusal,
 )
 from civ_mcp.city_workforce import read_context
+from civ_mcp.lua.cities import LUA_PRODUCTION_ELIGIBILITY
+from civ_mcp.lua.purchase_facts import LUA_TRADER_CAPACITY
 from civ_mcp.cli import main
 from civ_mcp.congress import (
     CongressProgress,

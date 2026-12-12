@@ -7,15 +7,13 @@ import re
 import shlex
 from statistics import median
 
-from civ_api import lua, decision, end_turn
+from civ_api import LUA_PRODUCTION_ELIGIBILITY, LUA_TRADER_CAPACITY, lua, decision, end_turn
 from test_domain_batch import CITIES, sample
 
 
 def command(names):
     # Use the same CanProduce + CanStartOperation predicate as a targeted request.
-    src = lua.build_city_production_query(0)
-    predicate = src[src.index('local repair=false'):src.index('local gold,faith=purchaseFacts')]
-    body = [decision.LUA_TURN_WORLD, '''
+    body = [decision.LUA_TURN_WORLD, LUA_TRADER_CAPACITY, LUA_PRODUCTION_ELIGIBILITY, '''
 local before=turnWorld()
 local m,results=Game.GetLocalPlayer(),{}
 local function city(id,targets)
@@ -25,18 +23,8 @@ local function city(id,targets)
  for name in string.gmatch(targets,"[^ ]+") do
  local unit=name:match("^UNIT_")
  local kind,item=unit and "UNIT" or "BUILDING",(unit and GameInfo.Units or GameInfo.Buildings)[name]
- local filterName,productionReadUnknown=name,false
- ''' + predicate + '''
- if name=="UNIT_TRADER" then
-  local ok,n,cap=pcall(function()
-   local count=0
-   for _,u in Players[m]:GetUnits():Members() do
-    if GameInfo.Units[u:GetType()].UnitType=="UNIT_TRADER" then count=count+1 end
-   end
-   return count,Players[m]:GetTrade():GetOutgoingRouteCapacity()
-  end)
-  if ok and type(cap)=="number" and n>=cap then canProduce=false end
- end
+ local state,canProduce=productionEligibility(pCity,bq,kind,item,true)
+ if state~="OK" then print("PRODUCTION_UNKNOWN|"..id.."|"..name);return end
  results[#results+1]=id.."|"..name.."|"..tostring(canProduce)
  end
 end
@@ -117,6 +105,26 @@ def measure(path, first, count, cities, rounds, batches):
         times.append(ms(i-3, i))
     assert len(scopes) == 1
     print(scopes, f"{len(times)} eligibility rounds {min(times):.2f}/{median(times):.2f}/{max(times):.2f} ms, {base/median(times):.2f}x")
+
+
+def test_native_projection_handles_localized_refusals_and_unknown_capacity():
+    import asyncio
+    from test_purchase_quotes import QuoteConn
+
+    conn = QuoteConn()
+    conn.lua.execute("""
+local trader=GameInfo.Units.UNIT_WARRIOR
+trader.UnitType='UNIT_TRADER';GameInfo.Units.UNIT_TRADER=trader
+Players[0].GetTrade=function() return {GetOutgoingRouteCapacity=function()return 1.5 end} end
+CityOperationResults={FAILURE_REASONS='why'}
+CityManager.CanStartOperation=function(_,_,params)
+ if params.building then return false,{why={'LOC_NEEDS_TEMPLE'}} end
+ return true
+end
+""")
+    script = shlex.split(command({65537: ["BUILDING_MONUMENT", "UNIT_TRADER"]}))[2]
+    lines = asyncio.run(conn.execute_write(script))
+    assert lines[0].splitlines() == ["65537|BUILDING_MONUMENT|false", "65537|UNIT_TRADER|nil"]
 
 
 if __name__ == '__main__':

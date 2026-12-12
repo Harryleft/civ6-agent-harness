@@ -192,3 +192,29 @@ production_deferred=true
     conn.lua.execute('queueX=19')
     assert command().startswith('PRODUCING|DISTRICT_NEIGHBORHOOD')
     assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize("bad", ["1.5", "0/0", "math.huge", "nil", "-1"])
+def test_trader_build_requires_known_integral_capacity(bad):
+    from civ_api import lua
+    from test_purchase_quotes import QuoteConn
+    conn = QuoteConn()
+    conn.lua.execute("""
+local trader=GameInfo.Units.UNIT_WARRIOR
+trader.UnitType='UNIT_TRADER';GameInfo.Units.UNIT_TRADER=trader
+Players[0].GetTrade=function() return {GetOutgoingRouteCapacity=function()return BAD end} end
+CityOperationTypes.PARAM_INSERT_MODE="mode"; CityOperationTypes.VALUE_EXCLUSIVE=1
+CityManager.RequestOperation=function() table.insert(submissions, 'build') end
+""".replace("BAD", bad))
+    result = asyncio.run(conn.execute_write(lua.build_produce_item(65537, "UNIT", "UNIT_TRADER", token="trade")))
+    assert conn.lua.eval("#submissions") == 0
+    assert any("PREFLIGHT_UNAVAILABLE" in line for line in result)
+
+
+@pytest.mark.parametrize("invalid", ["0", '"false"', "nil", "error('missing')"])
+def test_production_submission_requires_typed_visibility(invalid):
+    conn = production_engine()
+    conn.lua.execute("city:GetBuildQueue().CanProduce=function()return " + invalid + " end")
+    result = asyncio.run(GameState(conn).set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
+    assert result.outcome["status"] == "not_submitted"
+    assert "PREFLIGHT_UNAVAILABLE" in result and conn.lua.eval("#submissions") == 0

@@ -360,7 +360,7 @@ def narrate_city_production(options: list[lq.ProductionOption]) -> str:
             f"production {number(o.cost)}{f', {o.turns} turns' if o.turns is not None else ', turns unknown'}, invested {number(o.production_progress)}"
             if o.can_produce is True else ("production unavailable" if o.can_produce is False else "production eligibility unknown")
         )
-        if o.can_produce is not True and o.production_progress:
+        if o.can_produce is not True and (o.production_progress is not None or o.cost is not None):
             prod += f", invested {number(o.production_progress)}, current cost {number(o.cost)}"
         if o.production_reasons:
             prod += ", " + " / ".join(o.production_reasons).replace("[NEWLINE]", " / ").replace("\n", " / ")

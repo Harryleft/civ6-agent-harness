@@ -12,7 +12,7 @@ from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_CLEAN_BAR, LUA_FINITE_NN, LUA_INT,
                                     LUA_READ_SAFE, end_lua)
 from civ_mcp.lua.models import CityInfo, ProductionOption, PurchaseQuote
-from civ_mcp.lua.purchase_facts import LUA_PURCHASE_FACTS
+from civ_mcp.lua.purchase_facts import LUA_PURCHASE_FACTS, LUA_TRADER_CAPACITY
 from civ_mcp.lua.resource_facts import LUA_CITY_TERRITORY, LUA_RESOURCE_FACTS, LUA_VISIBLE_HOSTILE
 from civ_mcp.observation import Observation
 
@@ -233,9 +233,50 @@ end)
 ''' + build_attack_followup_query(target_x, target_y)
 
 
+LUA_PRODUCTION_ELIGIBILITY = r'''
+local function productionEligibility(pCity,bq,kind,item,filtered,escape)
+ local repair=false
+ if kind=="BUILDING" then
+  local built=pCity:GetBuildings():HasBuilding(item.Index)
+  if type(built)~="boolean" then return "UNKNOWN" end
+  if built then
+   if not filtered then return "SKIP" end
+   repair=pCity:GetBuildings():IsPillaged(item.Index)
+   if type(repair)~="boolean" then return "UNKNOWN" end
+  end
+ end
+ local prodOK,prodVisible=pcall(function() return bq:CanProduce(item.Hash,true) end)
+ if not filtered and (not prodOK or type(prodVisible)~="boolean") then return "UNKNOWN" end
+ local canProduce,blocked=nil,{}
+ if prodOK and type(prodVisible)=="boolean" then canProduce=false
+  if (prodVisible or repair) and item.MustPurchase~=1 and item.MustPurchase~=true then
+   local ok,val,details=pcall(CityManager.CanStartOperation,pCity,CityOperationTypes.BUILD,{[kind=="UNIT" and CityOperationTypes.PARAM_UNIT_TYPE or CityOperationTypes.PARAM_BUILDING_TYPE]=item.Hash},true)
+   if ok and type(val)=="boolean" then canProduce=val else canProduce=nil end
+   if escape and canProduce==false and type(details)=="table" and CityOperationResults then
+    local reasons=details[CityOperationResults.FAILURE_REASONS]
+    if type(reasons)=="table" then for _,reason in ipairs(reasons) do
+     if type(reason)=="string" and reason~="" then
+      local localized,text=pcall(Locale.Lookup,reason)
+      blocked[#blocked+1]=escape(localized and text or reason)
+     end
+    end end
+   end
+  end
+ end
+ local capacity
+ if item.UnitType=="UNIT_TRADER" then
+  capacity=traderCapacity(pCity:GetOwner())
+  if capacity.full then canProduce=false
+  elseif capacity.full==nil and canProduce==true then canProduce=nil end
+ end
+ return "OK",canProduce,repair,prodVisible,blocked,capacity
+end
+'''
+
+
 def build_city_production_query(city_id: int, item_type: str | None = None, item_name: str | None = None) -> str:
     return end_lua(f"""{_lua_get_city(city_id)}
-{LUA_PURCHASE_FACTS}{LUA_FINITE_NN}{LUA_INT}
+{LUA_PURCHASE_FACTS}{LUA_PRODUCTION_ELIGIBILITY}{LUA_FINITE_NN}{LUA_INT}
 if pCity:GetOwner()~=me then print("ERR:CITY_NOT_OWNED"); print("{SENTINEL}"); return end
 local bq,filterKind,filterName,productionReadUnknown=pCity:GetBuildQueue(),{json.dumps(item_type) if item_type else 'nil'},{json.dumps(item_name) if item_name else 'nil'},false
 local function productionNumber(fn,isInt) local ok,v=pcall(fn); if ok and finiteNonnegative(v) and (not isInt or integer(v)) then return v end end
@@ -255,37 +296,11 @@ end
 local function candidate(kind,item)
  local name=kind=="UNIT" and item.UnitType or item.BuildingType
  if filterName and (filterKind~=kind or filterName~=name) then return end
- local repair=false
- if kind=="BUILDING" then
-  local built=pCity:GetBuildings():HasBuilding(item.Index)
-  if type(built)~="boolean" then productionReadUnknown=true; return end
-  if built then
-   if not filterName then return end
-   repair=pCity:GetBuildings():IsPillaged(item.Index)
-   if type(repair)~="boolean" then productionReadUnknown=true; return end
-  end
- end
- local prodOK,prodVisible=pcall(function() return bq:CanProduce(item.Hash,true) end)
- if not filterName and (not prodOK or type(prodVisible)~="boolean") then productionReadUnknown=true end
- local canProduce,blocked=nil,{{}}
- if prodOK and type(prodVisible)=="boolean" then canProduce=false
-  if (prodVisible or repair) and item.MustPurchase~=1 and item.MustPurchase~=true then
-   local ok,val,details=pcall(CityManager.CanStartOperation,pCity,CityOperationTypes.BUILD,{{[kind=="UNIT" and CityOperationTypes.PARAM_UNIT_TYPE or CityOperationTypes.PARAM_BUILDING_TYPE]=item.Hash}},true)
-   if ok and type(val)=="boolean" then canProduce=val else canProduce=nil end
-   if canProduce==false and type(details)=="table" and CityOperationResults then
-    local reasons=details[CityOperationResults.FAILURE_REASONS]
-    if type(reasons)=="table" then for _,reason in ipairs(reasons) do
-     if type(reason)=="string" and reason~="" then
-      local localized,text=pcall(Locale.Lookup,reason)
-      blocked[#blocked+1]=purchaseEscape(localized and text or reason)
-     end
-    end end
-   end
-  end
- end
- local gold,faith=purchaseFacts(pCity,kind,item,"YIELD_GOLD",true),purchaseFacts(pCity,kind,item,"YIELD_FAITH",true)
- if gold.capacity_reached or faith.capacity_reached then canProduce=false end
- if not filterName and prodVisible~=true and gold.visible~=true and faith.visible~=true then return end
+ local state,canProduce,repair,prodVisible,blocked,capacity=productionEligibility(pCity,bq,kind,item,filterName,purchaseEscape)
+ if state=="UNKNOWN" then productionReadUnknown=true; return end
+ if state=="SKIP" then return end
+ local gold,faith=purchaseFacts(pCity,kind,item,"YIELD_GOLD",true,capacity),purchaseFacts(pCity,kind,item,"YIELD_FAITH",true,capacity)
+ if not filterName and prodVisible~=true and gold.visible~=true and faith.visible~=true and gold.can_purchase~=true and faith.can_purchase~=true then return end
  printProduction(kind,item,canProduce,gold.cost or -1,repair); print("PRODUCIBLE|"..kind.."|"..name.."|"..tostring(canProduce)..(#blocked>0 and "|"..table.concat(blocked,";") or ""))
  printPurchase(kind,name,gold); printPurchase(kind,name,faith)
 end
@@ -366,7 +381,13 @@ local function rejectionFacts(results)
  end)
  return facts
 end
-if "{itype}"~="DISTRICT" and not bq:CanProduce(item.Hash,true) then
+local visible=true
+if "{itype}"~="DISTRICT" then
+ local ok,value=pcall(function() return bq:CanProduce(item.Hash,true) end)
+ if not ok or type(value)~="boolean" then {_bail(f"ERR:PREFLIGHT_UNAVAILABLE|{item_name}|not submitted|native visibility unknown")} end
+ visible=value
+end
+if not visible then
  local ok,allowed,results=pcall(CityManager.CanStartOperation,pCity,CityOperationTypes.BUILD,tParams,true)
  local facts=ok and allowed==false and rejectionFacts(results) or {{}}
  if "{itype}"=="BUILDING" then
@@ -378,9 +399,10 @@ if "{itype}"~="DISTRICT" and not bq:CanProduce(item.Hash,true) then
 end
 {wonder_chk}
 if "{item_name}"=="UNIT_TRADER" then
- local tc,cap=0,Players[me]:GetTrade():GetOutgoingRouteCapacity()
- for _,u in Players[me]:GetUnits():Members() do if GameInfo.Units[u:GetType()].UnitType=="UNIT_TRADER" then tc=tc+1 end end
- if tc>=cap then {_bail_lua('"ERR:TRADER_CAP|Cannot build Trader: you have "..tc.." Traders but only "..cap.." trade route capacity. Build Markets or Lighthouses to increase capacity."')} end
+ {LUA_TRADER_CAPACITY}
+ local slots=traderCapacity(me)
+ if slots.full==nil then {_bail("ERR:PREFLIGHT_UNAVAILABLE|UNIT_TRADER|not submitted|TRADER_CAPACITY_UNAVAILABLE")} end
+ if slots.full then {_bail_lua('"ERR:TRADER_CAP|Cannot build Trader: you have "..slots.count.." Traders but only "..slots.limit.." trade route capacity. Build Markets or Lighthouses to increase capacity."')} end
 end
 local checkOk,canStart,checkResults=pcall(function() return CityManager.CanStartOperation(pCity,CityOperationTypes.BUILD,tParams,true) end)
 if not checkOk or type(canStart)~="boolean" then {_bail(f"ERR:PREFLIGHT_UNAVAILABLE|{item_name}|{target_tag}not submitted|native eligibility unknown")} end

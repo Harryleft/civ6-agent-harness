@@ -230,3 +230,50 @@ def test_repair_row_must_match_the_native_repair_kind_tile_and_payment(suffix):
     with pytest.raises(ValueError):
         parse_city_production_response(["REPAIRS:", suffix, f"PRODUCTION_FACTS|{kind}|{name}|80|40",
                                         "PRODUCTION_COUNT|65537|1"], expected_city=65537)
+
+
+def test_blocked_trader_still_reports_live_cost_and_zero_investment():
+    conn = QuoteConn()
+    conn.lua.execute("""
+local trader=GameInfo.Units.UNIT_WARRIOR
+trader.UnitType='UNIT_TRADER';GameInfo.Units.UNIT_TRADER=trader
+Players[0].GetTrade=function() return {GetOutgoingRouteCapacity=function()return 1 end} end
+local q=city:GetBuildQueue()
+q.GetUnitCost=function()return 57 end
+q.GetUnitProgress=function()return 0 end
+city.GetBuildQueue=function()return q end
+""")
+    item, = options(conn, item_type="UNIT", item_name="UNIT_TRADER")
+    text = narrate.narrate_city_production([item])
+    assert item.can_produce is False and "production unavailable" in text
+    assert "current cost 57" in text and "invested 0" in text and "static base 40" in text
+
+
+@pytest.mark.parametrize("bad", ["1.5", "0/0", "math.huge", "nil", "-1"])
+def test_unknown_trade_capacity_never_grants_trader_quotes_or_purchase(bad):
+    conn = QuoteConn()
+    conn.lua.execute("""
+local trader=GameInfo.Units.UNIT_WARRIOR
+trader.UnitType='UNIT_TRADER';GameInfo.Units.UNIT_TRADER=trader
+Players[0].GetTrade=function() return {GetOutgoingRouteCapacity=function()return BAD end} end
+""".replace("BAD", bad))
+    item, = options(conn, item_type="UNIT", item_name="UNIT_TRADER")
+    assert item.can_produce is None and item.turns is None
+    assert item.purchases[0].can_purchase is None
+    assert "TRADER_CAPACITY_UNAVAILABLE" in asyncio.run(GameState(conn).purchase_item(65537, "UNIT", "UNIT_TRADER"))
+    assert conn.lua.eval("#submissions") == 0 and conn.lua.eval("gold") == 600.5
+
+
+def test_purchase_only_candidate_survives_missing_visibility_when_eligible():
+    conn = QuoteConn()
+    conn.lua.execute("""
+purchaseOnly=true
+local command=CityManager.CanStartCommand
+CityManager.CanStartCommand=function(c,op,visibility,params,...)
+ if visibility and params.unit==1003 then return nil end
+ return command(c,op,visibility,params,...)
+end
+""")
+    exact, = options(conn, item_type="UNIT", item_name="UNIT_APOSTLE")
+    assert exact.purchases[1].can_purchase and exact.purchases[1].visible is None
+    assert exact in options(conn)
