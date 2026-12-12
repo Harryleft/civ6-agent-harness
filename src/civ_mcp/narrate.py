@@ -884,14 +884,16 @@ def narrate_world_congress(status: lq.WorldCongressStatus) -> str:
         f"{_w(v.kind == 'resolution' and not any(f.kind == 'target' and f.stage == v.stage and f.key == v.key and f.status != 'UNKNOWN' for f in status.review_facts), '; individual resolution target unverified')}"
         for v in status.vote_review
     ] + [fact_row(f) for f in status.review_facts]
+    request_review = []
     if status.local_request in ("CONTINUE_REQUESTED", "FINISHED"):
-        return render_lines(
+        request_review = [
             f"World Congress: local request {status.local_request} | native stage: {status.native_stage}",
             "Local request recorded, not a receipt of vote acceptance. Do not repeat votes, submission or continuation.",
-            "Use end_turn only to confirm the original ordinary turn request; this recorded window needs no new voting plan.",
+            "Check turn status for an outstanding ordinary turn request.",
             fragment(f"Local plan allocation (not acceptance): {status.vote_allocation}", bool(status.vote_allocation)),
-            f"Favor: {status.favor}", vote_review,
-        )
+        ]
+        if status.is_in_session or status.local_request == "CONTINUE_REQUESTED":
+            return render_lines(request_review, f"Favor: {status.favor}", vote_review)
     imminent = not status.is_in_session and status.turns_until_next == 0
     if status.is_in_session or imminent:
         elig = {"EMPTY": "EMPTY (no eligible proposals)", "CHOICES": "CHOICES (eligible proposals require explicit votes)"}.get(status.proposal_status, "UNKNOWN (eligibility not verified)")
@@ -931,7 +933,7 @@ def narrate_world_congress(status: lq.WorldCongressStatus) -> str:
         fragment(f'  Explicit choice format (choose option/votes): {{"proposal_key": "{p.proposal_key}", "option": {1 if p.can_upvote else 2}, "votes": 1}}', p.eligible),
     ]
     return render_lines(
-        vote_review, status_block, fragment("", bool(status.resolutions)),
+        request_review, vote_review, status_block, fragment("", bool(status.resolutions)),
         section(None, enumerate(status.resolutions, 1), res_row, when=bool(status.resolutions)),
         fragment("These are active effects from the last session. Read the new choices when the meeting opens.", bool(status.resolutions) and imminent),
         section("\nProposals:", status.proposals, prop_row, when=bool(status.proposals)),

@@ -116,3 +116,19 @@ def test_border_control_effect_requires_a_new_active_modifier_owned_by_the_local
     assert facts["effect"].status == expected
     if expected == "OBSERVED":
         assert facts["effect"].data["instance"] == 171
+
+
+def test_finished_vote_keeps_the_native_next_meeting_and_active_results():
+    conn = ProposalConn()
+    state = GameState(conn)
+    run(state.queue_wc_votes([RES_VOTE, PROP_VOTE]))
+    conn.lua.execute("""
+Game.GetWorldCongress().GetMeetingStatus=function() return {TurnsLeft=19} end
+resolutions[1].ChosenLabel="B"
+""")
+    status = after_review(state, conn)
+    assert status.local_request == "FINISHED"
+    report = narrate_world_congress(status)
+    assert "Next session in 19 turns" in report
+    assert "Resolution — Outcome B" in report
+    assert "Local plan allocation" in report
