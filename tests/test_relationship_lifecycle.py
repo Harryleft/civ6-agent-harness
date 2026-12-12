@@ -110,3 +110,18 @@ end''')
         assert 'OUTCOME_UNKNOWN' in await gs.send_diplomatic_action(1,'DECLARE_FRIENDSHIP')
         assert len(conn.lua.globals().friendship_requests)==1
     asyncio.run(scenario())
+
+
+def test_pending_friendship_points_to_popup_check_then_the_retained_request(quick):
+    conn = RelationshipConn()
+    state = GameState(conn)
+    result = asyncio.run(state.send_diplomatic_action(1, "DECLARE_FRIENDSHIP"))
+    assert "OUTCOME_UNKNOWN" in result
+    pending = state.pending_recovery_facts["action"]
+    assert pending["next_command"] == "diplomacy action 1 DECLARE_FRIENDSHIP"
+    assert "turn status" in result
+    conn.lua.execute("readbacks={{[0]=87,[1]=87}}")
+    confirmed = asyncio.run(state.send_diplomatic_action(1, "DECLARE_FRIENDSHIP"))
+    assert confirmed.startswith("ACCEPTED|")
+    assert confirmed.outcome["data"]["request_id"] == pending["request_id"]
+    assert conn.lua.eval("#friendship_requests") == 1

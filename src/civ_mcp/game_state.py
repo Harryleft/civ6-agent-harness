@@ -232,6 +232,14 @@ class GameState:
                    else f"unit improve {i} {shlex.quote(a.intent[1])} --x {a.intent[2]} --y {a.intent[3]}"
                    if a.kind == "tile_action" and a.intent is not None and len(a.intent) == 4
                    else "city list" if k == "city" else "unit list")
+            if a.kind == "relationship" and a.intent:
+                target, action = a.intent
+                if self._actions.tool == "form_alliance":
+                    cmd = f"diplomacy alliance {target} --type {action.removeprefix('ALLIANCE_')}"
+                elif self._actions.tool == "propose_peace":
+                    cmd = f"diplomacy peace {target}"
+                else:
+                    cmd = f"diplomacy action {target} {action}"
             details["action"] = {"journal_id": self._actions.pending.journal_id, "kind": a.kind, "entity": a.entity,
                                  "request_id": a.request_id, "acknowledged": a.acknowledged, "submitted": a.submitted, "next_command": cmd}
             if self.pending_action_confirmation_entry is not None:
@@ -1124,7 +1132,7 @@ class GameState:
             build_query=lambda s, t: relationships.build_confirmation(target, action, t, s),
             build_submit=lambda t: relationships.build_request(target, action, t),
             confirm=lambda r, _, t: relationships.parse_confirmation(r, t),
-            guidance=f"Repeat {entrypoint} with the original request to confirm only; get_diplomacy remains readable. ",
+            guidance=f"Run turn status to check for blocking popups. Repeat {entrypoint} with the original request to confirm only; get_diplomacy remains readable. ",
         )
 
     @_guard_pending_mutation
