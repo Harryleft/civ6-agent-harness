@@ -114,3 +114,22 @@ def test_registry_listing_ignores_unrelated_json_with_checkpoint_like_fields(tmp
     record = json.loads(checkpoints._record_path("official").read_text())
     (checkpoints.CHECKPOINT_DIR / "copied-metadata.json").write_text(json.dumps(record | {"name": "misleading"}))
     assert checkpoints.registered_names() == ["official"]
+
+
+def test_copy_of_registered_checkpoint_cannot_become_an_independent_original(tmp_path, monkeypatch):
+    import hashlib
+    import pytest
+
+    monkeypatch.setattr(checkpoints, "CHECKPOINT_DIR", tmp_path / "records")
+    monkeypatch.setattr(game_launcher, "SINGLE_SAVE_DIR", str(tmp_path))
+    assert checkpoints.begin_baseline_run() is None
+    contents = b"CIV6" + checkpoints._SAVE_TURN_PROPERTY + (70).to_bytes(4, 'little') + b"archived"
+    (tmp_path / "existing.Civ6Save").write_bytes(contents)
+    checkpoints.mark_complete("existing")
+    assert checkpoints.record_checkpoint("existing", ("sumeria", 719665280), 70) is None
+    copy = tmp_path / "new-name.Civ6Save"
+    copy.write_bytes(contents)
+    assert not copy.samefile(tmp_path / "existing.Civ6Save")
+    with pytest.raises(ValueError, match="checkpoint"):
+        checkpoints.register_original(copy.name, hashlib.sha256(contents).hexdigest(), "CIVILIZATION_SUMERIA", 719665280, 70)
+    assert checkpoints.registered_original("new-name") is None

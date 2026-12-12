@@ -67,11 +67,16 @@ def register_original(name: str, expected_sha256: str, civilization: str, seed: 
     path = save_target(stem)
     if path.is_symlink() or not path.is_file() or _digest(stem, expected_turn=turn) != digest:
         raise ValueError("Opening file unavailable or its fingerprint differs from the supplied SHA-256")
-    recorded_slots = (_read_json(record) for record in CHECKPOINT_DIR.glob("*.json")
-                      if re.fullmatch(r"[0-9a-f]{64}\.json", record.name))
-    if _record_path(stem).exists() or any(isinstance(row, dict) and isinstance(row.get("name"), str)
-                                          and _same_slot(path, row["name"]) for row in recorded_slots):
+    if _record_path(stem).exists():
         raise ValueError("A checkpoint already occupies this source name")
+    for record in CHECKPOINT_DIR.glob("*.json"):
+        if not re.fullmatch(r"[0-9a-f]{64}\.json", record.name):
+            continue
+        row = _read_json(record)
+        if row is None or not isinstance(row.get("name"), str) or record != _record_path(row["name"]):
+            continue
+        if row.get("sha256") == digest or _same_slot(path, row["name"]):
+            raise ValueError("This save is already registered as a checkpoint")
     CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
     entry = (stem, digest, civ, seed, turn)
     with closing(sqlite3.connect(CHECKPOINT_DIR / "originals.sqlite3")) as db, db:
