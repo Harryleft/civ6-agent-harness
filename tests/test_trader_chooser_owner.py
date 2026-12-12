@@ -105,3 +105,34 @@ end
     assert conn.lua.eval('#modeChanges')==0
     assert conn.lua.eval('#submissions')==1
     assert state.pending_action_kind=='trade_route'
+
+
+def test_transfer_preserves_another_traders_transfer_chooser():
+    conn = ChooserOwnerConn()
+    conn.lua.execute("""
+UnitManager.CanStartOperation=function(u,op) return u==original and op==20 end
+function applyTrader(op,params)
+ original.x,original.y=params.x,params.y
+ selected=other;mode=InterfaceModeTypes.TELEPORT_TO_CITY
+end
+""")
+    result = asyncio.run(GameState(conn).teleport_to_city(1966090, 40, 25))
+    assert result.startswith("TELEPORTED|")
+    assert conn.lua.eval("mode == InterfaceModeTypes.TELEPORT_TO_CITY")
+    assert conn.lua.eval("#modeChanges") == 0
+
+
+def test_unavailable_original_roster_lookup_cannot_authorize_chooser_close():
+    conn = TraderConn()
+    conn.lua.execute("""
+local apply=applyTrader
+function applyTrader(op,params)
+ apply(op,params)
+ Players[0].GetUnits=function() return {FindID=function() return nil end} end
+ mode=InterfaceModeTypes.MAKE_TRADE_ROUTE
+end
+""")
+    result = asyncio.run(GameState(conn).make_trade_route(196608, 30, 30))
+    assert "OUTCOME_UNKNOWN" in result
+    assert conn.lua.eval("#modeChanges") == 0
+    assert conn.lua.eval("#submissions") == 1

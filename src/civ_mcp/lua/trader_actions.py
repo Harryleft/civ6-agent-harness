@@ -39,9 +39,10 @@ local function currentChooserOwner(r)
  local sel=traderIdentity(UI.GetHeadSelectedUnit())
  if sel.owner==r.owner and sel.id==r.unit then
   assert(sel.unitType==r.unitType,"ORIGINAL_SELECTED_TYPE_CHANGED")
-  for _,u in ipairs({UnitManager.GetUnit(r.owner,r.unit%65536),Players[r.owner]:GetUnits():FindID(r.unit),UI.GetHeadSelectedUnit()}) do
-   eqMap(sel,traderIdentity(u),"ORIGINAL_SELECTION_INCONSISTENT")
-  end;return "original"
+  eqMap(sel,traderIdentity(UnitManager.GetUnit(r.owner,r.unit%65536)),"ORIGINAL_SELECTION_INCONSISTENT")
+  eqMap(sel,traderIdentity(Players[r.owner]:GetUnits():FindID(r.unit)),"ORIGINAL_SELECTION_INCONSISTENT")
+  eqMap(sel,traderIdentity(UI.GetHeadSelectedUnit()),"ORIGINAL_SELECTION_INCONSISTENT")
+  return "original"
  end
  assert(anotherTraderOwnsChooser(r));return "other"
 end
@@ -93,11 +94,9 @@ if not (__civmcpTraderAction and __civmcpTraderAction.token==token) then
  r.cleanupOK,r.cleanupError=pcall(function()
   assert(sameScope(r),"SCOPE_CHANGED");local mode=UI.GetInterfaceMode();assert(scopeInteger(mode),"INTERFACE_MODE_UNKNOWN")
   if mode==r.chooser then
-   if r.kind=="trade_route" then
-    local known,owner=pcall(currentChooserOwner,r);local cm=UI.GetInterfaceMode()
-    assert(sameScope(r),"SCOPE_CHANGED");assert(scopeInteger(cm),"INTERFACE_MODE_UNKNOWN")
-    if cm~=r.chooser then return end;assert(known,"CHOOSER_OWNER_UNKNOWN");if owner=="other" then return end;assert(owner=="original","CHOOSER_OWNER_UNKNOWN")
-   end
+   local known,owner=pcall(currentChooserOwner,r);local cm=UI.GetInterfaceMode()
+   assert(sameScope(r),"SCOPE_CHANGED");assert(scopeInteger(cm),"INTERFACE_MODE_UNKNOWN")
+   if cm~=r.chooser then return end;assert(known,"CHOOSER_OWNER_UNKNOWN");if owner=="other" then return end;assert(owner=="original","CHOOSER_OWNER_UNKNOWN")
    UI.SetInterfaceMode(r.selection);assert(UI.GetInterfaceMode()==r.selection,"INTERFACE_TRANSITION_UNCONFIRMED")
   end
  end)
@@ -125,7 +124,7 @@ local ok,active,capacity,unit=pcall(function()
  else reason="TRANSFER_UNCONFIRMED";assert(matches==0 and #routes==r.active and unit:GetX()==r.destination.x and unit:GetY()==r.destination.y) end
  reason=(r.kind=="trade_route" and "ROUTE_ESTABLISHED" or "TRANSFER_ESTABLISHED").."_INTERFACE_CLEANUP_UNCONFIRMED"
  local mode=UI.GetInterfaceMode();assert(scopeInteger(mode))
- if mode==r.chooser then assert(r.kind=="trade_route" and anotherTraderOwnsChooser(r)) end
+ if mode==r.chooser then assert(anotherTraderOwnsChooser(r)) end
  if r.kind=="trade_route" then originalRouteEntities(r) end;return #routes,capacity,unit
 end)
 local moves="?"
