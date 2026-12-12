@@ -690,7 +690,10 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
             options[-1].base_cost, options[-1].production_progress = number(parts[3]), number(parts[4])
         elif parts[0] == "PRODUCIBLE":
             if len(parts) != 4: raise ValueError("Malformed production eligibility")
-            indexed[(parts[1], parts[2])].can_produce = flag(parts[3])
+            option = indexed[(parts[1], parts[2])]
+            option.can_produce = flag(parts[3])
+            if option.turns is not None and option.can_produce is not True:
+                raise ValueError("Production duration requires a producible item")
         elif parts[0] == "PURCHASE":
             if len(parts) != 9: raise ValueError("Malformed purchase quote")
             option = indexed[(parts[1], parts[2])]
@@ -701,8 +704,11 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
             # Both fields are serialized from gold.cost, with different Lua precision.
             if parts[3] == "YIELD_GOLD" and not math.isclose(option.gold_cost, -1 if cost is None else cost):
                 raise ValueError("Inconsistent gold purchase quote")
+            allowed = flag(parts[6])
+            if allowed and (cost is None or balance is None or balance < cost):
+                raise ValueError("Purchase eligibility conflicts with price or balance")
             option.purchases.append(PurchaseQuote(
-                currency=parts[3], cost=cost, balance=balance, can_purchase=flag(parts[6]),
+                currency=parts[3], cost=cost, balance=balance, can_purchase=allowed,
                 visible=flag(parts[7]), reasons=[unquote(v) for v in parts[8].split(";") if v]))
         elif len(parts) >= 3 and parts[0] in ("UNIT", "BUILDING", "DISTRICT", "PROJECT"):
             if len(parts) > 3 and parts[3] != "nil" and not re.fullmatch(r"[0-9]+", parts[3]):

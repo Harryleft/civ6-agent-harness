@@ -57,8 +57,15 @@ def substitutions(key, row):
             yield 4, "-1"
         if tag == "PRODUCIBLE":
             yield 3, "0"
+            if row[3] == "true":
+                yield 3, "false"  # Only test if the matching option includes a duration.
         if tag == "PURCHASE":
             yield 6, "1"
+            if row[6] == "true" and float(row[4]) > 0:
+                yield 5, "0"
+                yield 5, "nil"
+            if row[4] == "nil":
+                yield 6, "true"
 
 
 def variants(key, lines):
@@ -71,6 +78,8 @@ def variants(key, lines):
         payload = None
     for i, row in enumerate(rows):
         for pos, bad in substitutions(key, row):
+            if row[0] == "PRODUCIBLE" and bad == "false" and rows[i-2][3] == "nil":
+                continue
             original = row[pos]
             row[pos] = bad
             if payload is not None:
