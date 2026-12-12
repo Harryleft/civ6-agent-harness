@@ -242,3 +242,36 @@ def test_adjacent_ranged_target_still_requires_native_attack_eligibility():
     conn.lua.execute('allowed.range=false')
     assert asyncio.run(state_for(conn).get_units())[0].targets==[]
     assert conn.operations==[]
+
+
+@pytest.mark.parametrize(('domain', 'distance', 'operation', 'permitted'), [
+    ('DOMAIN_LAND', 1, 'range', False),
+    ('DOMAIN_LAND', 2, 'range', True),
+    ('DOMAIN_AIR', 1, 'air', False),
+    ('DOMAIN_AIR', 4, 'air', True),
+])
+def test_bombard_and_air_targets_match_native_range_and_permission(domain, distance, operation, permitted):
+    conn = CandidateAttackConn()
+    native = conn.lua.globals()
+    native.domain, native.target_distance = domain, distance
+    native.operation, native.permitted = operation, permitted
+    conn.lua.execute("""
+unitInfo.Domain=domain
+unitInfo.Combat=45
+unitInfo.RangedCombat=0
+unitInfo.Bombard=80
+unitInfo.Range=target_distance
+allowed[operation]=permitted
+local unitsAt=Map.GetUnitsAt
+Map.GetPlotDistance=function(sx,sy,tx,ty)
+    if tx==x-target_distance and ty==y then return target_distance end
+    return 99
+end
+Map.GetUnitsAt=function(tx,ty)
+    if tx==x-target_distance and ty==y then return unitsAt(19,16) end
+end
+""")
+    targets = asyncio.run(state_for(conn).get_units())[0].targets
+    assert bool(targets) == permitted
+    assert (operation, 'table') in conn.checks
+    assert conn.operations == []

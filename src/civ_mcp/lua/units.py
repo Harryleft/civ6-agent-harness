@@ -110,18 +110,21 @@ for _,u in Players[id]:GetUnits():Members() do
   local relName,rIdx="",observed(function() return u:GetReligionType() end)
   if rIdx and rIdx>=0 then for row in GameInfo.Religions() do if row.Index==rIdx then relName=row.ReligionType; break end end end
   local targets=A()
-  if u:GetMovesRemaining()>0 and (cs>0 or rs>0) then
-   local rng=(rs>0) and (entry and entry.Range or 1) or 1
+  local mode,_,attackRange=classifyUnitAttack(u)
+  local rng=mode=="MELEE" and 1 or attackRange
+  if mode and rng and rng>0 and (mode=="AIR" or u:GetMovesRemaining()>0) then
    for dy=-rng,rng do for dx=-rng,rng do
     local tx,ty=x+dx,y+dy; local d=Map.GetPlotDistance(x,y,tx,ty)
     if d>=1 and d<=rng and PlayersVisibility[id]:IsVisible(tx,ty)==true then
      local pu=Map.GetUnitsAt(tx,ty); if pu then for other in pu:Units() do
       local oo=other:GetOwner()
       if observed(function() return PlayersVisibility[id]:IsUnitVisible(other) end)==true and oo~=id and (oo==63 or Players[id]:GetDiplomacy():IsAtWarWith(oo)) then
-       local mode,losOK=classifyUnitAttack(u),nil
-       losOK=mode~=nil
+       local losOK
        if mode=="MELEE" then losOK=meleeAttackEligibility(u,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty,[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK})==nil
-       elseif rs>0 then losOK=UnitManager.CanStartOperation(u,UnitOperationTypes.RANGE_ATTACK,nil,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty})==true end
+       else
+        local op=mode=="AIR" and UnitOperationTypes.AIR_ATTACK or UnitOperationTypes.RANGE_ATTACK
+        losOK=observed(function() return UnitManager.CanStartOperation(u,op,nil,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty}) end)==true
+       end
        if losOK then local eI=GameInfo.Units[other:GetType()]; targets[#targets+1]=(eI and eI.UnitType or "UNKNOWN").."@"..tx..","..ty.."("..(other:GetMaxDamage()-other:GetDamage()).."hp)" end
       end
      end end
