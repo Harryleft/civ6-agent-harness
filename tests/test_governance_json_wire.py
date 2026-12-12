@@ -1,4 +1,6 @@
 import json
+
+import pytest
 from civ_api import lua as lq
 
 
@@ -7,10 +9,43 @@ def frame(prefix, rows):
     return [f"{prefix}|{payload}", lq.SENTINEL]
 
 
-def test_typed_rows_keep_exact_optional_defaults():
-    policy = lq.parse_policies_response(frame("POLICY_JSON", [
+def policy_rows():
+    return [
+        ["GOV", "GOVERNMENT_TEST", "Test", 1],
+        ["SLOT", 0, "SLOT_WILDCARD", "NONE", "Empty"],
+        ["POLICY_PAYMENT", None, None, None],
+        ["POLICY_PLAN", None, "OBSERVATION_UNAVAILABLE", None],
+        ["POLICY_COVERAGE", 0, 1, 0, 0, 1],
         ["AVAIL", "POLICY_TEST", "Name", "Description", "SLOT_WILDCARD", None, None, "OBSERVATION_UNAVAILABLE"],
-    ]))
+    ]
+
+
+@pytest.mark.parametrize("index", range(6))
+def test_policy_observation_cannot_drop_or_duplicate_a_row(index):
+    rows = policy_rows()
+    for corrupted in (rows[:index] + rows[index+1:], rows + [rows[index]]):
+        with pytest.raises(ValueError):
+            lq.parse_policies_response(frame("POLICY_JSON", corrupted))
+
+
+@pytest.mark.parametrize("row,field,value", [(1, 1, False), (1, 1, 1), (2, 1, False),
+                                            (4, 1, -1), (4, 2, True), (5, 6, "true")])
+def test_policy_observation_rejects_invalid_cells(row, field, value):
+    rows = policy_rows()
+    rows[row][field] = value
+    with pytest.raises(ValueError):
+        lq.parse_policies_response(frame("POLICY_JSON", rows))
+
+
+def test_policy_identity_cannot_repeat_even_with_consistent_totals():
+    rows = policy_rows()
+    rows[4][2] = 2
+    with pytest.raises(ValueError):
+        lq.parse_policies_response(frame("POLICY_JSON", rows + [rows[-1]]))
+
+
+def test_typed_rows_keep_exact_optional_defaults():
+    policy = lq.parse_policies_response(frame("POLICY_JSON", policy_rows()[::-1]))
     candidate = policy.available_policies[0]
     assert candidate.obsolete is None and candidate.can_use_now is None
     assert candidate.reason == "OBSERVATION_UNAVAILABLE"

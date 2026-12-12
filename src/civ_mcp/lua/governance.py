@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import json
-import math
 import re
 
 from civ_mcp.lua._helpers import SENTINEL
-from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
+from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
 from civ_mcp.lua._query_lib import LUA_BOOL_FIELD, LUA_CS_TYPES, LUA_FINITE_NN, LUA_GOVERNOR_COUNTDOWN, LUA_READ_SAFE, end_lua
 from civ_mcp.lua.models import (
     AppointedGovernor, CityStateInfo, DedicationChoice, DedicationStatus,
@@ -173,26 +172,34 @@ end""")
 def _bool(value): return value if type(value) is bool else None
 
 
-def _number(value):
-    try:
-        n = float(value); return n if math.isfinite(n) and n >= 0 else None
-    except (TypeError, ValueError):
-        return None
-
-
 def parse_policies_response(lines: list[str]) -> GovernmentStatus:
-    gov_name, gov_type, slots, available = "None", "NONE", [], []
-    unlock_cost = unlock_currency = unlock_balance = can_change_now = changed_this_turn = None
-    change_reason, coverage = "OBSERVATION_UNAVAILABLE", {}
-    for p in decode_rows(lines, "POLICY_JSON"):
-        t = p[0]
-        if t == "POLICY_PAYMENT" and len(p) == 4: unlock_cost, unlock_currency, unlock_balance = _number(p[1]), p[2] if p[2] in {"GOLD", "FAITH"} else None, _number(p[3])
-        elif t == "POLICY_PLAN" and len(p) == 4: can_change_now, change_reason, changed_this_turn = _bool(p[1]), p[2], _bool(p[3])
-        elif t == "POLICY_COVERAGE" and len(p) == 6: coverage = dict(zip(("unlocked", "shown", "obsolete", "no_add_slot", "unknown"), map(int, p[1:])))
-        elif t == "GOV" and len(p) == 4: gov_type, gov_name = p[1], p[2]
-        elif t == "SLOT" and len(p) == 5: slots.append(PolicySlot(int(p[1]), p[2], None if p[3] == "NONE" else p[3], None if p[4] == "Empty" else p[4]))
-        elif t == "AVAIL" and len(p) == 8: available.append(PolicyInfo(p[1], p[2], p[3], p[4], _bool(p[5]), _bool(p[6]), p[7]))
-    return GovernmentStatus(gov_name, gov_type, slots, available, unlock_cost, unlock_currency, unlock_balance, can_change_now, change_reason, changed_this_turn, coverage)
+    schemas = {"GOV": "ssi", "POLICY_PAYMENT": "NSN", "POLICY_PLAN": "BsB",
+               "POLICY_COVERAGE": "iiiii", "SLOT": "isss", "AVAIL": "ssssBBs"}
+    headers, slots, available = {}, [], []
+    for tag, *cells in decode_rows(lines, "POLICY_JSON"):
+        if tag not in schemas or not valid_cells(cells, schemas[tag]) or tag in headers:
+            raise ValueError(f"Invalid or repeated policy row {tag}")
+        if tag == "SLOT":
+            index, kind, card, name = cells
+            slots.append(PolicySlot(index, kind, None if card == "NONE" else card, None if card == "NONE" else name))
+        elif tag == "AVAIL":
+            available.append(PolicyInfo(*cells))
+        else:
+            headers[tag] = cells
+    if len(headers) != 4:
+        raise ValueError("Incomplete policy headers")
+    gov_type, gov_name, slot_count = headers["GOV"]
+    slots.sort(key=lambda s: s.slot_index)
+    if slot_count != len(slots) or any(s.slot_index != i for i, s in enumerate(slots)):
+        raise ValueError("Inconsistent policy slots")
+    coverage = dict(zip(("unlocked", "shown", "obsolete", "no_add_slot", "unknown"), headers["POLICY_COVERAGE"]))
+    if (min(coverage.values()) < 0 or coverage["shown"] != len(available)
+            or len({p.policy_type for p in available}) != len(available)):
+        raise ValueError("Inconsistent policy candidates")
+    cost, currency, balance = headers["POLICY_PAYMENT"]
+    if currency not in (None, "GOLD", "FAITH") or any(v is not None and v < 0 for v in (cost, balance)):
+        raise ValueError("Invalid policy payment")
+    return GovernmentStatus(gov_name, gov_type, slots, available, cost, currency, balance, *headers["POLICY_PLAN"], coverage)
 
 
 def parse_governors_response(lines: list[str]) -> GovernorStatus:
