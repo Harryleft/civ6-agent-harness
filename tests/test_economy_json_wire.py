@@ -34,6 +34,7 @@ local units={{GetID=function() return 101 end,GetType=function() return 7 end,Ge
   GetX=function() return 0 end,GetY=function() return 0 end},
  {GetID=function() return 102 end,GetType=function() return 7 end,GetMovesRemaining=function()return 2 end,
   GetX=function() return 4 end,GetY=function() return 5 end}}
+for _,unit in ipairs(units) do unit.GetOwner=function()return 0 end end
 Players={[0]={GetTrade=function() return {GetOutgoingRouteCapacity=function() return 3 end,GetNumOutgoingRoutes=function() return 2 end} end,
   GetCities=function() return originCities end,
   GetUnits=function() return {Members=function() return ipairs(units) end} end},
@@ -285,3 +286,56 @@ Players[1]:GetCities():FindID(20).GetTrade=function() error("unknown") end
     trader = status.traders[0]
     assert trader.is_city_state is trader.has_quest is trader.has_trading_post is None
     assert "trading post unknown" in narrate.narrate_trade_routes(status)
+
+
+@pytest.mark.parametrize("change", [
+    "GameInfo.Units[7].MakeTradeRoute=0",
+    "GameInfo.Units[7].MakeTradeRoute=nil",
+    "GameInfo.Units[7]=nil",
+    "origin.GetOwner=function()return 2 end",
+    "trader.GetOwner=function()return 2 end",
+    "trader.GetX=function()return -9999 end",
+])
+def test_unverified_trader_identity_cannot_certify_local_routes(change):
+    conn = RouteConn()
+    conn.lua.execute("""
+local origin=Players[0]:GetCities():FindID(10)
+local trader
+for _,unit in Players[0]:GetUnits():Members() do if unit:GetID()==101 then trader=unit end end
+""" + change)
+    with pytest.raises(ValueError, match="route roster"):
+        asyncio.run(GameState(conn).get_trade_routes())
+
+
+def test_one_trader_census_binds_idle_and_running_units():
+    conn = RouteConn()
+    conn.lua.execute("""
+local roster=Players[0]:GetUnits()
+local members=roster.Members
+reads=0
+roster.Members=function()
+ reads=reads+1
+ if reads==1 then return members() end
+ local swapped={}
+ for i,u in members() do swapped[i]=u end
+ swapped[2].GetID=function()return 103 end
+ return ipairs(swapped)
+end
+Players[0].GetUnits=function()return roster end
+""")
+    status = asyncio.run(GameState(conn).get_trade_routes())
+    assert [t.unit_id for t in status.traders] == [101, 102]
+    assert conn.lua.eval("reads") == 1
+
+
+@pytest.mark.parametrize("value", ["-2", "0.5", "0/0", "math.huge"])
+def test_invalid_majority_cannot_create_an_observed_route_pressure(value):
+    conn = RouteConn()
+    conn.lua.execute("""
+local origin=Players[0]:GetCities():FindID(10)
+origin.GetReligion=function()return {GetMajorityReligion=function()return VALUE end}end
+Game.GetTradeManager=function()return {CalculateDestinationReligiousPressureFromPotentialRoute=function()return 7 end}end
+""".replace("VALUE", value))
+    trader = asyncio.run(GameState(conn).get_trade_routes()).traders[0]
+    assert trader.pressure_out is None and trader.religion_out == ""
+    assert trader.pressure_in == 0

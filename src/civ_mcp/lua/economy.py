@@ -46,7 +46,7 @@ local function routeFacts(player, city)
 end
 local function routeReligion(city)
     local ok, id = pcall(function() return city:GetReligion():GetMajorityReligion() end)
-    if not ok or type(id) ~= "number" then return nil, "" end
+    if not ok or not integer(id) or id < -1 then return nil, "" end
     local name = ""
     if id >= 0 then name = foundedReligionName(id) end
     return id, name
@@ -66,7 +66,7 @@ end
 
 
 def build_trade_routes_query() -> str:
-    return (LUA_JSON + LUA_TRADER_ROUTES + _LUA_YIELD_LABELS + "\n" + _LUA_FMT_Y + r"""
+    return (LUA_JSON + LUA_INT + LUA_TRADER_ROUTES + _LUA_YIELD_LABELS + "\n" + _LUA_FMT_Y + r"""
 local rows,emit=rowSink()
 local me = Game.GetLocalPlayer()
 local pTrade = Players[me]:GetTrade()
@@ -77,26 +77,26 @@ local function movesAvailable(unit)
     if type(moves)=="number" and moves>=0 and moves<math.huge then return moves>0 end
     return nil
 end
-local function traderPosition(unit)
-    local x = unit:GetX()
-    if x ~= -9999 then
-        local unitType = unit:GetType()
-        local info = unitType and GameInfo.Units[unitType]
-        if info and info.MakeTradeRoute then return true, x end
+-- Take one census. Two enumerations can disagree even at equal counts.
+local traderUIDs,order = {},{}
+local rosterKnown=pcall(function()
+    for _,unit in Players[me]:GetUnits():Members() do
+        local info = GameInfo.Units[unit:GetType()]
+        assert(info and type(info.MakeTradeRoute)=="boolean")
+        if info.MakeTradeRoute then
+            local tid,x,y=unit:GetID(),unit:GetX(),unit:GetY()
+            assert(unit:GetOwner()==me and integer(tid) and tid>=0 and not traderUIDs[tid])
+            assert(integer(x) and integer(y) and x>=0 and y>=0)
+            traderUIDs[tid]={x=x,y=y,moves=movesAvailable(unit)}
+            order[#order+1]=tid
+        end
     end
-end
-local traderUIDs = {}
-local traderCount = 0
-for _, unit in Players[me]:GetUnits():Members() do
-    if traderPosition(unit) then
-        traderUIDs[unit:GetID()] = unit
-        traderCount = traderCount + 1
-    end
-end
+end)
 local routedTraders,seenGhosts = {},{}
 local activeCount = 0
 local ghostCount = 0
 local function recordRoute(city,r)
+    assert(city:GetOwner()==me)
     checkRoute(me,city,r)
     local tid = r.TraderUnitID
     local trader = traderUIDs[tid]
@@ -125,10 +125,9 @@ local function recordRoute(city,r)
         local pIn = routePressure("Origin", r.OriginCityPlayer, r.OriginCityID, r.DestinationCityPlayer, r.DestinationCityID, destRel)
         local oy = fmtY(r.OriginYields)
         local dy = fmtY(r.DestinationYields)
-        emit("ROUTE", tid, origName, destName, ownerName, isDom, isCS, hasQ, hasTP, pOut, relOut, pIn, relIn, oy, dy, trader:GetX(), trader:GetY(), movesAvailable(trader))
+        emit("ROUTE", tid, origName, destName, ownerName, isDom, isCS, hasQ, hasTP, pOut, relOut, pIn, relIn, oy, dy, trader.x, trader.y, trader.moves)
     end
 end
-local rosterKnown=true
 for _, city in Players[me]:GetCities():Members() do
     local ok=pcall(function()
         local routes = city:GetTrade():GetOutgoingRoutes()
@@ -137,14 +136,11 @@ for _, city in Players[me]:GetCities():Members() do
     end)
     if not ok then rosterKnown=false end
 end
-for _, unit in Players[me]:GetUnits():Members() do
-    local trader, x = traderPosition(unit)
-    if trader then
-        local uid = unit:GetID()
-        if not routedTraders[uid] then emit("IDLE_TRADER", uid, x .. "," .. unit:GetY(), movesAvailable(unit)) end
-    end
+for _,uid in ipairs(order) do
+    local trader=traderUIDs[uid]
+    if not routedTraders[uid] then emit("IDLE_TRADER",uid,trader.x..","..trader.y,trader.moves) end
 end
-emit("TRADE_STATUS", cap, activeCount, ghostCount, rosterKnown, pTrade:GetNumOutgoingRoutes(), traderCount)
+emit("TRADE_STATUS", cap, activeCount, ghostCount, rosterKnown, pTrade:GetNumOutgoingRoutes(), #order)
 print("TRADE_ROUTES_JSON|"..encode({schema_version=1,rows=rows}))
 print("{SENTINEL}")
 """).replace("{SENTINEL}", SENTINEL)
