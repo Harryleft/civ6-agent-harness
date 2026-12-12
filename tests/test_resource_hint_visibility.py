@@ -62,7 +62,8 @@ Players={[0]={GetResources=function() return resource_read end,
     GetCities=function() return members({city}) end,GetUnits=function() return members({}) end,
     GetTechs=function() return {HasTech=function() return true end} end}}
 local function plot(x,resource,improvement)
-    return {GetOwner=function() return 0 end,GetResourceType=function() return resource end,
+    return {GetX=function()return x end,GetY=function()return 0 end,GetIndex=function()return x end,
+        GetOwner=function() return 0 end,GetResourceType=function() return resource end,
         GetImprovementType=function() return improvement end,IsImprovementPillaged=function() return true end,
         IsWater=function() return false end,IsMountain=function() return false end,
         GetDistrictType=function() return -1 end,GetTerrainType=function() return 0 end,
@@ -70,6 +71,8 @@ local function plot(x,resource,improvement)
 end
 plots={[1]=plot(1,7,-1),[2]=plot(2,-1,-1),[3]=plot(3,-1,1)}
 Map={GetPlot=function(x,y) if y==0 then return plots[x] end end,
+    GetCityPlots=function()return{GetPurchasedPlots=function()local ids={};for i in pairs(plots)do ids[#ids+1]=i end;return ids end}end,
+    GetPlotByIndex=function(i)return plots[i] end,
     GetUnitsAt=function() return nil end,GetPlotDistance=function() return 1 end}
 ''')
 
@@ -144,3 +147,24 @@ GameInfo.Terrains[1]={TerrainType="TERRAIN_DESERT"}
     assert "No tiles need improvement" not in text
     assert "OIL" not in text
     assert conn.lua.globals().native_requests == 0
+
+
+def test_city_territories_bind_resource_and_builder_advice_to_one_city_even_beyond_three_hexes():
+    conn = ResourceConn()
+    conn.lua.execute("""
+visible=true
+local other=setmetatable({GetID=function()return 65537 end,GetX=function()return 4 end,
+ GetName=function()return 'Ur'end},{__index=city})
+Players[0].GetCities=function()return {Members=function()return ipairs({city,other})end}end
+plots[8]=plots[1]
+Map.GetCityPlots=function()return{GetPurchasedPlots=function(_,c)return c==city and {2,3} or {1,8} end}end
+Map.GetPlotByIndex=function(i)local base=plots[i];if not base then return nil end
+ return setmetatable({GetX=function()return i end,GetY=function()return 0 end,
+ GetIndex=function()return i end},{__index=base})end
+""")
+    state = GameState(conn)
+    cities, _ = asyncio.run(state.get_cities())
+    assert cities[0].unimproved_resources == []
+    assert cities[1].unimproved_resources == ['OIL@1,0', 'OIL@8,0']
+    tasks = asyncio.run(state.get_builder_tasks()).tasks
+    assert {(t.x, t.city_name) for t in tasks if t.resource == 'OIL'} == {(1, 'Ur'), (8, 'Ur')}

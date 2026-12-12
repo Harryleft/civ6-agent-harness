@@ -836,8 +836,8 @@ def parse_post_move_visibility(lines: list[str]) -> list[tuple[int, int, dict]]:
 
 
 def build_builder_tasks_query() -> str:
-    from civ_mcp.lua.resource_facts import LUA_RESOURCE_FACTS
-    return end_lua(LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_RESOURCE_FACTS + _LUA_UNIT_READINESS + LUA_READ_SAFE + r"""
+    from civ_mcp.lua.resource_facts import LUA_CITY_TERRITORY, LUA_RESOURCE_FACTS
+    return end_lua(LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_RESOURCE_FACTS + LUA_CITY_TERRITORY + _LUA_UNIT_READINESS + LUA_READ_SAFE + r"""
 local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local builders={}
 for _,u in Players[me]:GetUnits():Members() do
  local e=GameInfo.Units[u:GetType()]
@@ -863,12 +863,14 @@ for link in GameInfo.Improvement_ValidResources() do
   options[#options+1]=info; resourceImprovements[key]=options
  end
 end
-local seen,resourceVisibilityKnown={},true
+local resourceVisibilityKnown=true
 for _,city in Players[me]:GetCities():Members() do
- local cx,cy,cityName=city:GetX(),city:GetY(),Locale.Lookup(city:GetName())
- for dy=-3,3 do for dx=-3,3 do local px,py=cx+dx,cy+dy; local key=px..","..py
-  if not seen[key] then seen[key]=true; local plot=Map.GetPlot(px,py)
-   if plot and plot:GetOwner()==me and not plot:IsMountain() then
+ local cityName=Locale.Lookup(city:GetName())
+ local territory,complete=cityTerritory(city)
+ if not complete then resourceVisibilityKnown=false end
+ for _,plot in ipairs(territory) do
+   local px,py=plot:GetX(),plot:GetY()
+   if not plot:IsMountain() then
     local distIdx,impIdx,resIdx=plot:GetDistrictType(),plot:GetImprovementType(),knownResourceIndex(me,plot)
     if resIdx==nil then resourceVisibilityKnown=false end
     if distIdx<0 then
@@ -907,8 +909,7 @@ for _,city in Players[me]:GetCities():Members() do
      end
     end
    end
-  end
- end end
+ end
 end
 emit("RESOURCE_VISIBILITY",resourceVisibilityKnown)
 for _,b in ipairs(builders) do emit("BUILDER",b.id,b.idx,b.x,b.y,b.charges,b.moves,b.ready) end

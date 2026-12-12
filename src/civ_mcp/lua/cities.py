@@ -12,7 +12,7 @@ from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_CLEAN_BAR, LUA_FINITE_N
                                     LUA_READ_SAFE, end_lua)
 from civ_mcp.lua.models import CityInfo, ProductionOption, PurchaseQuote
 from civ_mcp.lua.purchase_facts import LUA_PURCHASE_FACTS
-from civ_mcp.lua.resource_facts import LUA_RESOURCE_FACTS
+from civ_mcp.lua.resource_facts import LUA_CITY_TERRITORY, LUA_RESOURCE_FACTS
 from civ_mcp.observation import Observation
 
 _LUA_CITY_MAJORITY = r'''
@@ -28,7 +28,7 @@ end
 
 
 def build_cities_query() -> str:
-    return end_lua(LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_RESOURCE_FACTS + LUA_CITY_CENTER + LUA_CLEAN_BAR + LUA_INT + LUA_READ_SAFE + _LUA_CITY_MAJORITY + r"""
+    return end_lua(LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_RESOURCE_FACTS + LUA_CITY_TERRITORY + LUA_CITY_CENTER + LUA_CLEAN_BAR + LUA_INT + LUA_READ_SAFE + _LUA_CITY_MAJORITY + r"""
 local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local hashName={}
 for _,tbl in ipairs({{GameInfo.Units,"UnitType"},{GameInfo.Buildings,"BuildingType"},{GameInfo.Districts,"DistrictType"},{GameInfo.Projects,"ProjectType"}}) do
  for row in tbl[1]() do hashName[row.Hash]=row[tbl[2]] end
@@ -78,9 +78,10 @@ for _,c in Players[me]:GetCities():Members() do
  end end
  local unimproved,archaeology,resourceVisibilityKnown,pillImprov={},{},true,{}
  local cx2,cy2=c:GetX(),c:GetY()
- for dy=-3,3 do for dx=-3,3 do
-  local px,py=cx2+dx,cy2+dy; local plot=Map.GetPlot(px,py)
-  if plot and plot:GetOwner()==me then
+ local territory,territoryKnown=cityTerritory(c)
+ resourceVisibilityKnown=territoryKnown
+ for _,plot in ipairs(territory) do
+   local px,py=plot:GetX(),plot:GetY()
    local okD,district=pcall(function() return plot:GetDistrictType() end)
    if (px~=cx2 or py~=cy2) and okD and district==-1 then
     local res=knownResourceIndex(me,plot); if res==nil then resourceVisibilityKnown=false end
@@ -93,8 +94,7 @@ for _,c in Players[me]:GetCities():Members() do
      local iInfo=GameInfo.Improvements[imp]; if iInfo then pillImprov[#pillImprov+1]=iInfo.ImprovementType:gsub("IMPROVEMENT_","").."@"..px..","..py end
     end
    end
-  end
- end end
+ end
  cityCoords[#cityCoords+1]={name=nm,x=cx2,y=cy2}; local cult=c:GetCulturalIdentity()
  local loy,loyMax,loyPT,loyFlip=(cult and cult:GetLoyalty() or 100),(cult and cult:GetMaxLoyalty() or 100),(cult and cult:GetLoyaltyPerTurn() or 0),(cult and cult:GetTurnsToConversion() or 0)
  local garrisonUnit,garUnitsAt="",Map.GetUnitsAt(cx2,cy2)

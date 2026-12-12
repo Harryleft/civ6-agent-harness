@@ -34,3 +34,28 @@ local function printResourceFacts(scope,me,plot,row,obs)
  print('RESOURCE_DETAIL|'..scope..'|'..plot:GetX()..','..plot:GetY()..'|'..w(f.owner_id)..'|'..w(f.visible_now)..'|'..w(f.improvement_type)..'|'..w(f.pillaged)..'|'..w(f.work_unit))
 end
 '''
+
+
+LUA_CITY_TERRITORY = """
+local function cityTerritory(city)
+ local ok,indices=pcall(function() return Map.GetCityPlots():GetPurchasedPlots(city) end)
+ local plots,complete={},ok and type(indices)=="table"
+ if complete then
+  local ordered={}
+  for _,index in pairs(indices) do
+   if type(index)=="number" and index>=0 and index%1==0 then ordered[#ordered+1]=index else complete=false end
+  end
+  table.sort(ordered)
+  for i,index in ipairs(ordered) do
+   local readable,plot=pcall(function()
+    local candidate=Map.GetPlotByIndex(index)
+    if candidate and candidate:GetIndex()==index and candidate:GetOwner()==city:GetOwner() then return candidate end
+   end)
+   if ordered[i-1]~=index and readable and plot then
+    plots[#plots+1]=plot
+   else complete=false end
+  end
+ end
+ return plots,complete
+end
+"""
