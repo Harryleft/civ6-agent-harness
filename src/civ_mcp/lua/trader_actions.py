@@ -1,9 +1,9 @@
 import re
 
-from civ_mcp.lua._query_lib import LUA_TRADER_ROUTES
+from civ_mcp.lua._query_lib import LUA_TRADE_PATH, LUA_TRADER_ROUTES
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, fmt_num, j, one_row
 
-_CTX = W_CORE + LUA_TRADER_ROUTES + '''
+_CTX = W_CORE + LUA_TRADER_ROUTES + LUA_TRADE_PATH + '''
 local function integer(v) return wInt(v,0,"IDENTITY_OR_COUNT_UNAVAILABLE") end
 local function traderFor(owner,id) local u=wUnit(owner,id,"TRADER_ID_CHANGED",true);local row=GameInfo.Units[u:GetType()];assert(row and row.MakeTradeRoute==true,"NOT_A_TRADER");return u end
 local function cityAt(x,y) local c=CityManager.GetCityAt(x,y);assert(c and c:GetX()==x and c:GetY()==y,"CITY_UNAVAILABLE");return {id=integer(c:GetID()),owner=integer(c:GetOwner()),x=x,y=y} end
@@ -65,6 +65,8 @@ local ok,r=pcall(function()
  if kind=="trade_route" then
   local trade=Players[owner]:GetTrade()
   assert(unit:GetMovesRemaining()>0,"NO_MOVES");assert(integer(trade:GetNumOutgoingRoutes())<integer(trade:GetOutgoingRouteCapacity()),"CAPACITY_FULL")
+  assert(destination.owner==owner or Players[owner]:GetDiplomacy():HasMet(destination.owner)==true,"TRADE_PARTNER_UNKNOWN")
+  assert(PlayersVisibility[owner]:IsRevealed(destination.x,destination.y)==true,"DESTINATION_UNREVEALED")
   operation=UnitOperationTypes.MAKE_TRADE_ROUTE
   params[UnitOperationTypes.PARAM_X0],params[UnitOperationTypes.PARAM_Y0],params[UnitOperationTypes.PARAM_X1],params[UnitOperationTypes.PARAM_Y1]={x},{y},origin.x,origin.y
  else
@@ -73,6 +75,9 @@ local ok,r=pcall(function()
  end
  assert(operation~=nil and type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
  assert(UnitManager.CanStartOperation(unit,operation,nil,params)==true,"CANNOT_START_OPERATION")
+ if kind=="trade_route" then
+  assert(tradePath(Game.GetTradeManager(),owner,origin.id,origin.x,origin.y,destination.owner,destination.id,destination.x,destination.y),"TRADE_PATH_UNAVAILABLE")
+ end
  local chooser=InterfaceModeTypes and InterfaceModeTypes[kind=="trade_route" and "MAKE_TRADE_ROUTE" or "TELEPORT_TO_CITY"]
  local selection=InterfaceModeTypes and InterfaceModeTypes.SELECTION
  assert(scopeInteger(chooser) and scopeInteger(selection) and chooser~=selection,"INTERFACE_MODE_UNAVAILABLE")

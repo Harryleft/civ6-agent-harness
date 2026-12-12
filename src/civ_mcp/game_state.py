@@ -445,7 +445,9 @@ class GameState:
     async def get_religion_founding_status(self) -> lq.ReligionFoundingStatus: return await self._query(lq.build_religion_beliefs_query(), lq.parse_religion_beliefs_response)
     async def get_religion_status(self) -> lq.ReligionStatus: return await self._query(lq.build_religion_status_query(), lq.parse_religion_status_response)
     async def get_trade_routes(self) -> lq.TradeRouteStatus: return await self._query(lq.build_trade_routes_query(), lq.parse_trade_routes_response)
-    async def get_trade_destinations(self, unit_index: int) -> list[lq.TradeDestination]: return await self._query(lq.build_trade_destinations_query(unit_index), lq.parse_trade_destinations_response)
+    async def get_trade_destinations(self, unit_index: int) -> list[lq.TradeDestination]:
+        return await self._query(lq.build_trade_destinations_query(unit_index),
+                                 lambda rows: lq.parse_trade_destinations_response(rows, expected_unit=unit_index))
     async def get_artifact_choices(self) -> str: return "\n".join(await self._query(archaeology.build_choices()))
     async def get_dedications(self) -> lq.DedicationStatus: return await self._query(lq.build_dedications_query(), lq.parse_dedications_response)
     async def get_district_advisor(self, city_id: int, district_type: str) -> list[lq.DistrictPlacement] | str: return await self._query(lq.build_district_advisor_query(city_id, district_type), lq.parse_district_advisor_response, err_mode="return")

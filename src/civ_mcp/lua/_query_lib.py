@@ -106,6 +106,21 @@ LUA_DENSE_LEN = (
     'for k in pairs(t) do if type(k)~="number" or k<1 or k>=math.huge or k~=math.floor(k) then return nil end; n=n+1 end; '
     'for i=1,n do if t[i]==nil then return nil end end; return n end\n'
 )
+LUA_TRADE_PATH = LUA_DENSE_LEN + """
+local function tradePath(tm,owner,origin,ox,oy,target,destination,dx,dy)
+ local path=tm:GetTradeRoutePath(owner,origin,target,destination)
+ if path==nil then return false end
+ local n=_denseLen(path)
+ assert(n,"TRADE_PATH_UNKNOWN")
+ if n==0 then return false end
+ for _,plot in ipairs(path) do
+  assert(type(plot)=="number" and plot>=0 and plot<math.huge and plot==math.floor(plot),"TRADE_PATH_UNKNOWN")
+ end
+ assert(n>=2 and path[1]==Map.GetPlot(ox,oy):GetIndex() and path[n]==Map.GetPlot(dx,dy):GetIndex(),"TRADE_PATH_ENDPOINT_CHANGED")
+ return true
+end
+"""
+
 LUA_NOTIFICATION_IDS = LUA_DENSE_LEN + """
 local function validNotificationIDs(ids)
     if not _denseLen(ids) then return false end

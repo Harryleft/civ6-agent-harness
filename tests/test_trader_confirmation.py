@@ -44,6 +44,15 @@ function cityAt(x,y)
  for _,c in pairs({origin,domestic,foreign}) do if c.x==x and c.y==y then return c end end
 end
 CityManager={GetCityAt=cityAt}
+Map=Map or {}
+Map.GetPlot=function(x,y) return {GetIndex=function() return y*100+x end} end
+PlayersVisibility={[0]={IsRevealed=function() return true end}}
+Players[0].GetDiplomacy=function()return {HasMet=function() return true end} end
+Game.GetTradeManager=function()return {GetTradeRoutePath=function(_,owner,oid,target,tid)
+ local to=target==0 and domestic or foreign
+ assert(owner==0 and origin.id==oid and to.id==tid)
+ return {origin.y*100+origin.x,to.y*100+to.x}
+end} end
 function activeCount() return #origin.routes+#domestic.routes end
 Players[0].GetCities=function() return {Members=function() return pairs(cities) end} end
 Players[0].GetTrade=function() return {GetOutgoingRouteCapacity=function() return capacity end,GetNumOutgoingRoutes=activeCount} end
@@ -167,3 +176,17 @@ def test_route_confirmation_binds_coordinates_endpoints_and_active_count():
         ("6:65536", "0:65536"), ("6:65536", "64:65536")
     ]:
         assert parse(wire.replace(original, invalid)) is None
+
+
+@pytest.mark.parametrize("change", [
+    "PlayersVisibility[0].IsRevealed=function() return false end",
+    "Players[0].GetDiplomacy=function()return {HasMet=function()return false end}end",
+    "Game.GetTradeManager=function()return {GetTradeRoutePath=function()return {} end} end",
+    "Game.GetTradeManager=function()return {GetTradeRoutePath=function()return {1010,2020} end} end",
+    "Game.GetTradeManager=function()return {GetTradeRoutePath=function()return {2020,3030} end} end",
+])
+def test_direct_request_rechecks_preview_constraints_even_if_native_start_returns_true(change):
+    conn = TraderConn()
+    conn.lua.execute(change)
+    result = asyncio.run(GameState(conn).make_trade_route(196608,30,30))
+    assert conn.lua.eval("#submissions") == 0 and "TRADE_ROUTE_STARTED" not in result

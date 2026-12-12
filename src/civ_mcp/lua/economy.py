@@ -10,7 +10,7 @@ from civ_mcp.lua._helpers import (
     _lua_get_unit,
 )
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
-from civ_mcp.lua._query_lib import LUA_RELIGION_NAME, LUA_TRADER_ROUTES
+from civ_mcp.lua._query_lib import LUA_INT, LUA_RELIGION_NAME, LUA_TRADE_PATH, LUA_TRADER_ROUTES
 from civ_mcp.lua.models import TradeDestination, TraderInfo, TradeRouteStatus
 
 
@@ -137,7 +137,7 @@ print("{SENTINEL}")
 
 
 def build_trade_destinations_query(unit_index: int) -> str:
-    return (LUA_JSON + LUA_TRADER_ROUTES + f"""
+    return (LUA_JSON + LUA_INT + LUA_TRADER_ROUTES + LUA_TRADE_PATH + f"""
 local rows,emit=rowSink()
 local destRows,emitDest=rowSink()
 local function nativeBoolean(value)
@@ -149,18 +149,19 @@ local me = Game.GetLocalPlayer()
 local unit = UnitManager.GetUnit(me, {unit_index % 65536})
 if unit == nil then return "UNAVAILABLE", "Trader no longer exists" end
 if {unit_index} >= 65536 and unit:GetID() ~= {unit_index} then return "UNAVAILABLE", "Trader identity changed" end
+assert(unit:GetOwner()==me and integer(unit:GetID()) and unit:GetID()>=0 and unit:GetID()%65536=={unit_index % 65536})
 local unitInfo = GameInfo.Units[unit:GetType()]
-if not unitInfo or not unitInfo.MakeTradeRoute then return "UNAVAILABLE", "Unit is not a trader" end
+if not unitInfo or not nativeBoolean(unitInfo.MakeTradeRoute) then return "UNAVAILABLE", "Unit is not a trader" end
 local moves = unit:GetMovesRemaining()
 if type(moves) ~= "number" or moves~=moves or math.abs(moves)==math.huge then error("Trader movement unknown") end
-if moves <= 0 then return "UNAVAILABLE", "Trader has no moves" end
-local playerTrade = Players[me]:GetTrade()
-if playerTrade:GetNumOutgoingRoutes() >= playerTrade:GetOutgoingRouteCapacity() then
-    return "UNAVAILABLE", "Trade route capacity is full"
-end
 for _,route in ipairs(routesFor(me)) do
     if route.TraderUnitID==unit:GetID() then return "UNAVAILABLE", "Trader already has a trade route" end
 end
+if moves <= 0 then return "UNAVAILABLE", "Trader has no moves" end
+local playerTrade = Players[me]:GetTrade()
+local used,cap=playerTrade:GetNumOutgoingRoutes(),playerTrade:GetOutgoingRouteCapacity()
+assert(integer(used) and used>=0 and integer(cap) and cap>=0)
+if used >= cap then return "UNAVAILABLE", "Trade route capacity is full" end
 local opInfo = GameInfo.UnitOperations["UNITOPERATION_MAKE_TRADE_ROUTE"]
 if opInfo == nil then error("Trade operation unavailable") end
 local opHash = opInfo.Hash
@@ -171,6 +172,7 @@ local ux, uy = unit:GetX(), unit:GetY()
 local origCity = CityManager.GetCityAt(ux, uy)
 if not origCity or origCity:GetOwner() ~= me then return "UNAVAILABLE", "Trader must stand in its own city" end
 local origCID = origCity:GetID()
+assert(integer(origCID) and origCID>=0 and ux==origCity:GetX() and uy==origCity:GetY())
 local majRel, relName = routeReligion(origCity)
 local function enrichDest(i, city, cx, cy)
     local isDom, civ, isCS, hasQ, hasTP = routeFacts(i, city)
@@ -197,9 +199,10 @@ local diplo = Players[me]:GetDiplomacy()
 local visibility = PlayersVisibility[me]
 for i = 0, 62 do
     local player = Players[i]
-    if player and player:IsAlive() and (i == me or nativeBoolean(diplo:HasMet(i))) then
+    if player and nativeBoolean(player:IsAlive()) and (i == me or nativeBoolean(diplo:HasMet(i))) then
         for _, city in player:GetCities():Members() do
             local cx, cy = city:GetX(), city:GetY()
+            assert(city:GetOwner()==i and integer(city:GetID()) and city:GetID()>=0)
             if not (i == me and city:GetID() == origCID) and nativeBoolean(visibility:IsRevealed(cx, cy)) then
                 local tParams = {{}}
                 tParams[UnitOperationTypes.PARAM_X0] = cx
@@ -207,9 +210,7 @@ for i = 0, 62 do
                 tParams[UnitOperationTypes.PARAM_X1] = ux
                 tParams[UnitOperationTypes.PARAM_Y1] = uy
                 if nativeBoolean(UnitManager.CanStartOperation(unit, opHash, nil, tParams)) then
-                    local path = tm:GetTradeRoutePath(me, origCID, i, city:GetID())
-                    if path ~= nil and type(path) ~= "table" then error("Trade path is unknown") end
-                    if path and next(path) ~= nil then
+                    if tradePath(tm,me,origCID,ux,uy,i,city:GetID(),cx,cy) then
                         enrichDest(i, city, cx, cy)
                     end
                 end
@@ -221,9 +222,9 @@ return #destRows > 0 and "AVAILABLE" or "EMPTY", ""
 end
 local ok, status, reason = pcall(collectDestinations)
 if not ok then
-    emit("TDEST_STATUS", "UNKNOWN", "Native candidate facts could not be read; no destinations returned", 0)
+    emit("TDEST_STATUS", "UNKNOWN", "Native candidate facts could not be read; no destinations returned", 0, {unit_index})
 else
-    emit("TDEST_STATUS", status, reason, #destRows)
+    emit("TDEST_STATUS", status, reason, #destRows, {unit_index})
     for _, row in ipairs(destRows) do rows[#rows+1]=row end
 end
 print("TRADE_DESTINATIONS_JSON|"..encode({{schema_version=1,rows=rows}}))
@@ -332,15 +333,17 @@ def parse_trade_routes_response(lines: list[str]) -> TradeRouteStatus:
     )
 
 
-def parse_trade_destinations_response(lines: list[str]) -> list[TradeDestination]:
+def parse_trade_destinations_response(lines: list[str], *, expected_unit: int) -> list[TradeDestination]:
     try:
         records = decode_rows(lines, "TRADE_DESTINATIONS_JSON")
     except ValueError as exc:
         raise ValueError(f"TRADE_DESTINATIONS_UNKNOWN|{exc}") from exc
     receipts = [parts for parts in records if parts[0] == "TDEST_STATUS"]
-    if len(receipts) != 1 or not valid_cells(receipts[0], "sssi"):
+    if len(receipts) != 1 or not valid_cells(receipts[0], "sssii"):
         raise ValueError("TRADE_DESTINATIONS_UNKNOWN|Expected one native query receipt")
-    _, status, reason, count = receipts[0]
+    _, status, reason, count, trader = receipts[0]
+    if trader != expected_unit:
+        raise ValueError("TRADE_DESTINATIONS_UNKNOWN|Mismatched trader receipt")
     if len(records) != count + 1 or (status != "AVAILABLE" and count != 0):
         raise ValueError("TRADE_DESTINATIONS_UNKNOWN|Inconsistent native candidate count")
     if status == "UNAVAILABLE":

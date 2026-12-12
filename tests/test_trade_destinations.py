@@ -23,6 +23,10 @@ met={[1]=true}; revealed={['20,20']=true,['21,20']=true}
 allowed={['20,20']=true,['21,20']=true,['40,40']=true,['60,60']=true}
 paths={['20,20']={1,2},['21,20']={1,3},['40,40']={1,4},['60,60']={1,5}}
 checks={}; enriched={}
+Map={GetPlot=function(x,y)
+ local ids={['10,10']=1,['20,20']=2,['21,20']=3,['40,40']=4,['60,60']=5}
+ return {GetIndex=function() return ids[x..','..y] end}
+end}
 function city(owner,id,name,x,y)
  return {GetOwner=function() return owner end,GetID=function() return id end,
  GetName=function() enriched[name]=true; return name end,
@@ -137,12 +141,12 @@ def test_held_idle_trader_can_preview_a_natively_authorized_route():
 
 
 @pytest.mark.parametrize('response', [
-    [], ['WARN:CANNOT_START|All rejected'], frame(['TDEST_STATUS', 'AVAILABLE', '', 1]),
-    frame(['TDEST_STATUS', 'EMPTY', '', 0], ['TDEST', 'Known', 'Civ1', '20,20', False]),
-    frame(['TDEST_STATUS', 'AVAILABLE', '', 1], ['TDEST', 'Known', 'Civ1', 'bad coordinates', False]),
-    frame(['TDEST_STATUS', 'EMPTY', '', 0], ['TDEST_STATUS', 'AVAILABLE', '', 1]),
+    [], ['WARN:CANNOT_START|All rejected'], frame(['TDEST_STATUS', 'AVAILABLE', '', 1, 5]),
+    frame(['TDEST_STATUS', 'EMPTY', '', 0, 5], ['TDEST', 'Known', 'Civ1', '20,20', False]),
+    frame(['TDEST_STATUS', 'AVAILABLE', '', 1, 5], ['TDEST', 'Known', 'Civ1', 'bad coordinates', False]),
+    frame(['TDEST_STATUS', 'EMPTY', '', 0, 5], ['TDEST_STATUS', 'AVAILABLE', '', 1, 5]),
     frame(['TDEST', 'Known', 'Civ1', '20,20', False, False, False, False, 0, '', 0, '', '', '']),
-    frame(['TDEST_STATUS', 'AVAILABLE', '', 1], ['TDEST', 'Known', 'Civ1', '20,20', False]),
+    frame(['TDEST_STATUS', 'AVAILABLE', '', 1, 5], ['TDEST', 'Known', 'Civ1', '20,20', False]),
 ])
 def test_incomplete_or_conflicting_query_receipt_is_not_a_legal_empty_list(response):
     from test_game_state import FakeConn
@@ -247,3 +251,36 @@ def test_missing_foreign_civilization_name_never_labels_international_route_dome
     assert not destinations[0].is_domestic
     assert destinations[0].owner_name == "Player 1"
     assert "Known (Player 1)" in narrate_trade_destinations(destinations)
+
+
+@pytest.mark.parametrize("change", [
+    "paths['20,20']={1,3}", "paths['20,20']={4,2}", "paths['20,20']={[1]=1,[3]=2}",
+    "paths['20,20']={1,-1,2}", "paths['20,20']={1,'x',2}", "paths['20,20']={1}",
+    "known.GetOwner=function() return 2 end", "known.GetID=function()return -1 end",
+    "unit.GetOwner=function()return 1 end", "unit.GetID=function()return 65542 end",
+    "GameInfo.Units[1].MakeTradeRoute=0", "capacity=2.5", "outgoing=-1",
+    "Players[1]=player(1); Players[1].IsAlive=function()return nil end",
+    "origin.GetX=function() return 11 end",
+])
+def test_candidates_require_consistent_trader_city_and_path(change):
+    conn = TradeConn()
+    conn.lua.execute(change)
+    with pytest.raises(ValueError, match="TRADE_DESTINATIONS_UNKNOWN"):
+        conn.query()
+    assert conn.lua.eval("writes") == 0
+
+
+def test_foreign_candidate_receipt_cannot_be_reused_for_a_different_trader():
+    conn = TradeConn()
+    conn.query()
+    from test_game_state import FakeConn
+    with pytest.raises(ValueError, match="TRADE_DESTINATIONS_UNKNOWN"):
+        asyncio.run(GameState(FakeConn([("write", conn.rows)])).get_trade_destinations(131077))
+
+
+def test_active_route_is_more_specific_than_zero_moves_and_full_capacity():
+    conn = TradeConn()
+    conn.lua.execute("""moves=0;outgoing=1;routes={{TraderUnitID=65541,OriginCityPlayer=0,
+      OriginCityID=10,DestinationCityPlayer=1,DestinationCityID=20}}""")
+    with pytest.raises(ValueError, match="already has a trade route"):
+        conn.query()
