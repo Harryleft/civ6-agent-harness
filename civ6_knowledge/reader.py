@@ -57,6 +57,12 @@ def check_snapshot(snapshot):
     for table, rows in snapshot['tables'].items():
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
             raise ValueError('invalid table rows: ' + table)
+    adjacency_ids = set()
+    for row in snapshot['tables']['Adjacency_YieldChanges']:
+        ident = row.get('ID')
+        if not isinstance(ident, str) or not ident or ident in adjacency_ids:
+            raise ValueError('missing or duplicate adjacency definition ID: ' + str(ident))
+        adjacency_ids.add(ident)
 
 
 class VerifiedSnapshot:

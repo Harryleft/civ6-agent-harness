@@ -131,3 +131,18 @@ def test_validation_rejects_unbound_native_code_excerpt(tmp_path):
                              '--source', str(source), '--output', str(tmp_path / 'invalid')],
                             text=True, capture_output=True)
     assert result.returncode == 2 and 'listed source' in result.stdout
+
+
+def test_conflicting_adjacency_definitions_cannot_be_certified_by_row_order(tmp_path):
+    data = snapshot()
+    rows = data['tables']['Adjacency_YieldChanges']
+    rows.append(dict(rows[0], YieldChange=3))
+    source = tmp_path / 'conflicted.json'
+    for order in (rows[:], list(reversed(rows))):
+        data['tables']['Adjacency_YieldChanges'] = order
+        source.write_text(json.dumps(data))
+        result = subprocess.run([sys.executable, str(legacy_distribution(tmp_path) / 'build.py'),
+                                 '--source', str(source), '--output', str(tmp_path / 'generated')],
+                                capture_output=True, text=True)
+        assert result.returncode == 2
+        assert 'duplicate adjacency' in json.loads(result.stdout)['error']
