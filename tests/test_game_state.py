@@ -371,6 +371,15 @@ class TestDiffSnapshots:
         event, = self.diff(before, _snap(turn=2))
         assert "cause unknown" in event.message
 
+    def test_unknown_loss_identifies_the_missing_unit_among_identical_units(self):
+        missing = _unit(851968, name="Pike and Shot", x=43, y=6)
+        other = _unit(1048577, name="Pike and Shot", x=36, y=11)
+        missing.unit_type = other.unit_type = "UNIT_PIKE_AND_SHOT"
+        before = _snap(units={u.unit_id: u for u in (missing, other)})
+        event, = self.diff(before, _snap(turn=2, units={other.unit_id: other}))
+        assert "UNIT_PIKE_AND_SHOT, id:851968" in event.message
+        assert "cause unknown" in event.message
+
     def test_lost_city_is_critical(self):
         events = self.diff(_snap(cities={5: _city(5)}), _snap())
         assert events[0].priority == 1

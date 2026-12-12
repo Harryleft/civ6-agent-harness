@@ -1342,7 +1342,7 @@ class GameState:
                 captured, plundered = uid in before.captured_after, uid in before.plundered_after
                 killed = uid in before.combat_deaths_after
                 if sum((captured, plundered, killed)) != 1:
-                    message = f"Your {ub.name} ({ub.unit_type}) no longer appears in the unit snapshot; cause unknown."
+                    message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) no longer appears in the unit snapshot; cause unknown."
                 elif killed:
                     message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) was killed in combat."
                 elif plundered:
