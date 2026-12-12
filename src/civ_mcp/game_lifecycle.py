@@ -416,7 +416,8 @@ async def save_game_result(conn: GameConnection, name: str) -> NativeTransition:
                 return NativeTransition("unknown", "ERR:OUTCOME_UNKNOWN|Earlier native save completion is unresolved; no new save submitted. Run save list.", submitted=False, code="OUTCOME_UNKNOWN")
             if refusal == "MCP_SAVE_POPUP_BLOCKED":
                 popup = next((r.split("|", 1)[1] for r in lines if r.startswith("MCP_SAVE_POPUP|")), "information popup")
-                return NativeTransition("not_submitted", f"Error: SAVE_POPUP_BLOCKED|{popup}; dismiss_popup before saving; no save submitted.")
+                return NativeTransition("not_submitted", f"Error: SAVE_POPUP_BLOCKED|{popup}; dismiss_popup before saving; no save submitted.",
+                                        submitted=False, code="SAVE_POPUP_BLOCKED")
             if refusal in _SAVE_REFUSALS:
                 return NativeTransition("not_submitted", _SAVE_REFUSALS[refusal])
             while True:

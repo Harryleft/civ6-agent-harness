@@ -1527,7 +1527,8 @@ class GameState:
             if saved.status == "not_submitted":
                 self._pending_save = False; complete_submission(self._save_attempt["journal_id"]); self._save_attempt = None
             return ResultText(result, kind="action", status=saved.status, code=saved.code,
-                              data={"name": save_name, "submitted": saved.submitted, "next_command": "save list"}) if saved.code else result
+                              data={"name": save_name, "submitted": saved.submitted,
+                                    "next_command": "popup dismiss" if saved.code == "SAVE_POPUP_BLOCKED" else "save list"}) if saved.code else result
         try:
             after_id, after = await self.get_game_identity(), await self.get_game_overview()
         except (OSError, TimeoutError, LuaError, ValueError) as exc:
