@@ -635,6 +635,9 @@ def narrate_governors(gov: lq.GovernorStatus) -> str:
         f"Governor Points: {gov.points_available} available, {gov.points_spent} spent",
         f"Native-ineligible choices omitted: {gov.omitted_promotions} promotions, {gov.omitted_appointments} appointments. Full current tree: governor list --include-ineligible.",
         fragment("** Can appoint a new governor! **", gov.can_appoint),
+        fragment("Can promote an appointed governor.", gov.points_available > 0 and any(
+            promotion.can_earn is True for governor in gov.appointed for promotion in governor.available_promotions
+        )),
         section(f"\nAppointed ({len(gov.appointed)}):", gov.appointed, lambda g: [
             f"  {g.name} ({g.governor_type}) — {g.assigned_city_name}" + (" (established)" if g.is_established else f" ({g.turns_to_establish} turns to establish)")
             if g.assigned_city_id >= 0 else f"  {g.name} ({g.governor_type}) — Unassigned",

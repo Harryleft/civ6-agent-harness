@@ -80,7 +80,8 @@ print("POLICY_JSON|"..encode({{schema_version=1,rows=rows}}))""")
 def build_governors_query(include_ineligible: bool = False) -> str:
     return LUA_JSON + LUA_BOOL_FIELD + end_lua(f"""local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local pGovs=Players[me]:GetGovernors()
 local expand={str(include_ineligible).lower()}; local omittedPromotions,omittedAppointments=0,0
-emit("STATUS",pGovs:GetGovernorPoints(),pGovs:GetGovernorPointsSpent(),pGovs:CanAppoint() and true or false)
+local canSpendTitle=bool(function() return pGovs:CanAppoint() end)
+emit("STATUS",pGovs:GetGovernorPoints(),pGovs:GetGovernorPointsSpent(),canSpendTitle)
 local function emitPromos(govType,govHash,g)
     for promo in GameInfo.GovernorPromotionSets() do
         if promo.GovernorType==govType then
@@ -110,7 +111,7 @@ for row in GameInfo.Governors() do
 end
 for gov in GameInfo.Governors() do
     if gov.TransitionStrength and gov.TransitionStrength>0 and not appointedTypes[gov.GovernorType] then
-        local ever,now=bool(function() return pGovs:CanEverAppointGovernor(gov.Hash) end),bool(function() return pGovs:CanAppoint() end)
+        local ever,now=bool(function() return pGovs:CanEverAppointGovernor(gov.Hash) end),canSpendTitle
         local allowed=nil; if ever==false or now==false then allowed=false elseif ever==true and now==true then allowed=true end
         if expand or allowed~=false then
             emit("AVAILABLE",gov.GovernorType,Locale.Lookup(gov.Name),Locale.Lookup(gov.Title),gov.Description and Locale.Lookup(gov.Description) or "",allowed)
@@ -201,6 +202,7 @@ def parse_governors_response(lines: list[str]) -> GovernorStatus:
         for pr in promos_by_gov.get(gov.governor_type, []):
             if pr.level == 0: gov.base_ability, gov.base_ability_desc = pr.name, pr.description
             else: gov.promotions.append(pr)
+    can_appoint = can_appoint and pts_avail > 0 and any(gov.can_appoint is True for gov in available)
     return GovernorStatus(pts_avail, pts_spent, can_appoint, appointed, available, omitted_p, omitted_a)
 
 

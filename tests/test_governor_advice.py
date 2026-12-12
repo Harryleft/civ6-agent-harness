@@ -22,3 +22,26 @@ def test_expansion_keeps_unowned_tree_and_explicit_native_refusal():
     assert status.available_to_appoint[0].can_appoint is False
     assert 'native can earn no' in narrate_governors(status)
     assert conn.lua.eval('#submissions')==0
+
+
+def test_final_title_can_pay_for_a_promotion_after_every_governor_is_appointed():
+    conn = GovernorConn()
+    conn.lua.execute("""
+local list={GameInfo.Governors[1],GameInfo.Governors[2]}
+for index=3,7 do
+ list[index]={GovernorType='GOVERNOR_'..index,Index=index,Hash=100+index,
+              Name='Governor '..index,Title='Title',TransitionStrength=1}
+end
+GameInfo.Governors=database(list,'GovernorType')
+for _,row in ipairs(list) do addGovernor(row.Hash) end
+points,spent=8,7
+""")
+    for expand in (False, True):
+        status = asyncio.run(GameState(conn).get_governors(include_ineligible=expand))
+        text = narrate_governors(status)
+        assert len(status.appointed) == 7 and status.points_available == 1
+        assert not status.can_appoint and "Can appoint a new governor" not in text
+        assert "Can promote an appointed governor" in text
+    conn.lua.execute("governors[102]=nil")
+    status = asyncio.run(GameState(conn).get_governors())
+    assert status.can_appoint and "Can appoint a new governor" in narrate_governors(status)
