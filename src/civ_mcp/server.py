@@ -164,7 +164,7 @@ def _finish_request(app, tool: str, result: str, tracker: SubmissionTracker, bef
 # unit arrivals settle. Keep these reads available while the original turn is pending.
 _TURN_REPORTS = {
     "get_game_overview", "get_cities", "get_units", "get_spies", "get_diplomacy",
-    "get_city_states", "get_city_production", "get_world_congress", "get_trade_routes",
+    "get_city_states", "get_city_production", "get_trade_routes",
     "get_tech_civics", "get_dedications",
 }
 
@@ -409,7 +409,6 @@ _AUTO_NARRATED = [
     ("get_city_states", "", nr.narrate_city_states),
     ("get_dedications", "", nr.narrate_dedications),
     ("get_trade_routes", "", nr.narrate_trade_routes),
-    ("get_world_congress", "", nr.narrate_world_congress),
     ("get_victory_progress", "", nr.narrate_victory_progress),
 ]
 _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
@@ -509,6 +508,19 @@ async def get_game_overview(ctx: Context) -> str:
             text += f"\n\nGAME OVER: {'DEFEAT' if go.is_defeat else 'VICTORY'} — {go.winner_name}, {go.victory_type}"
         return ResultText(text, kind="query", status="observed", data={"turn": ov.turn})
     return await _logged(ctx, "get_game_overview", {}, _run)
+
+
+@_tool("get_world_congress")
+async def get_world_congress(ctx: Context) -> str:
+    gs = _get_game(ctx)
+    async def _run():
+        status = await gs.get_world_congress()
+        report = nr.narrate_world_congress(status)
+        # Voting can itself block turn resolution. Its review belongs to the same request.
+        if gs.turn_pending is True and not status.is_in_session and status.local_request not in ("CONTINUE_REQUESTED", "FINISHED"):
+            return _provisional_report("get_world_congress", {}, report)
+        return report
+    return await _logged(ctx, "get_world_congress", {}, _run)
 
 
 @_tool("get_units")

@@ -935,3 +935,21 @@ def test_provisional_city_options_stay_machine_readable():
     response = run(server.get_city_production(ctx, 65536, view="structured"))
     assert json.loads(response)["options"] == []
     assert json.loads(response)["provisional"] and response.outcome["data"]["next_command"] == "turn status"
+
+
+@pytest.mark.parametrize("stage,local,provisional", [
+    ("STAGE1", "NONE", False), ("STAGE2", "NONE", False),
+    ("NONE", "CONTINUE_REQUESTED", False), ("NONE", "FINISHED", False),
+    ("NONE", "NONE", True),
+])
+def test_turn_wait_does_not_hide_congress_vote_or_review(stage, local, provisional):
+    from civ_api import lua as lq
+    ctx = make_ctx()
+    game = app_of(ctx).game
+    game._pending_end_turn = True
+    game.script["get_world_congress"] = lq.WorldCongressStatus(
+        stage != "NONE", 0, 10, 2, [0, 4], [], [], native_stage=stage, local_request=local,
+    )
+    report = run(server.get_world_congress(ctx))
+    assert ("Provisional" in report) is provisional
+    assert game.turn_pending and not game.called("end_turn")
