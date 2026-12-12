@@ -15,7 +15,8 @@ QUERIES = readers([65536], [2], governors=True)
 
 
 class Replay:
-    def __init__(self, outcome):
+    def __init__(self, outcome, frames=None):
+        self.frames = FINAL["frames"] if frames is None else frames
         self.lua = LuaRuntime()
         self.lua.execute("""
         Game={GetLocalPlayer=function() return 0 end, GetWinningTeam=function() return winner end}
@@ -40,7 +41,7 @@ class Replay:
                 'PURCHASE|UNIT|UNIT_SETTLER|YIELD_FAITH|nil|404.76953125|false|false|CURRENCY_NOT_SUPPORTED',
                 'PRODUCTION_COUNT|65536|1',
             ]
-        return rows + FINAL['frames'][section]
+        return rows + self.frames[section]
 
 
 @pytest.mark.parametrize("outcome", ["winner=2; alive=true", "winner=-1; alive=false"])
@@ -90,3 +91,53 @@ def test_final_policy_report_keeps_slots_without_suggesting_changes():
     assert gov.slots and gov.can_change_now is False and not gov.available_policies
     report = narrate.narrate_policies(gov)
     assert "GAME OVER" in report and "set_policies" not in report
+
+
+def test_historical_spy_orders_and_congress_reports_at_a_terminal_transition():
+    # Inject only a change of outcome, preserving the original roster, ballot
+    # and native stage. This is an adversarial replay, not a live vote.
+    from test_domain_pairs import timelines
+
+    operations = set()
+    conn = Replay('alive=true')
+    game = GameState(conn)
+
+    async def check():
+        for group in timelines():
+            for point in group:
+                conn.frames = point['frames']
+                conn.lua.execute('winner=-1')
+                before = await game.get_spies()
+                wc = await game.get_world_congress()
+                operations.update(op for s in before for op in getattr(s, "available_ops", []))
+                conn.lua.execute('winner=2')
+                after = await game.get_spies()
+                closed = await game.get_world_congress()
+                assert [(s.name, s.rank) for s in before] == [(s.name, s.rank) for s in after]
+                assert not any(getattr(s, "available_ops", []) or getattr(s, "escape_routes", []) for s in after)
+                assert "spy_action" not in narrate.narrate_spies(after)
+                assert (wc.favor, wc.native_stage, wc.vote_review) == (closed.favor, closed.native_stage, closed.vote_review)
+                assert not closed.proposals and not closed.max_votes
+                assert "queue_wc_votes" not in narrate.narrate_world_congress(closed)
+
+    run(check())
+    assert {"COUNTERSPY", "TRAVEL", "FABRICATE_SCANDAL"} <= operations
+
+
+@pytest.mark.parametrize('stage', ['STAGE1', 'STAGE2'])
+def test_terminal_meeting_keeps_stage_evidence_without_choices(stage):
+    from test_congress_proposals_lua import ProposalConn
+
+    conn = ProposalConn(stage=stage)
+    if stage == 'STAGE2':
+        conn.lua.execute('resolutions={}')
+    game = GameState(conn)
+    opened = run(game.get_world_congress())
+    assert opened.proposals and opened.proposal_status == "CHOICES"
+    assert bool(opened.resolutions) == (stage == 'STAGE1')
+    conn.lua.execute("Game.GetWinningTeam=function() return 2 end")
+    closed = run(game.get_world_congress())
+    assert closed.game_over and closed.native_stage == stage
+    assert closed.proposal_status == 'GAME_OVER' and not closed.proposals
+    assert not closed.resolutions and not closed.max_votes
+    assert "queue_wc_votes" not in narrate.narrate_world_congress(closed)

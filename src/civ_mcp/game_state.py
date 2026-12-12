@@ -599,6 +599,11 @@ end
         if final:
             status.game_over, status.turns_until_next = True, -1
             status.proposals, status.max_votes, status.favor_costs = [], 0, []
+            status.proposal_status = status.vote_cost_status = "GAME_OVER"
+            # During a vote resolutions are choices. Between meetings they
+            # describe historical rules and must remain available for review.
+            if status.is_in_session:
+                status.resolutions = []
         return status
 
     async def get_combat_preview(self, unit_id: int, target_x: int, target_y: int) -> str:
