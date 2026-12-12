@@ -92,7 +92,7 @@ if Game.GetPlayers then
  local ours=Players[me]:GetDiplomacy()
  for _,p in ipairs(Game.GetPlayers()) do
   local holder=p:GetID()
-  if holder==me or (p:IsMajor() and ours:HasMet(holder)) then
+  if holder==me or (p:IsMajor()==true and ours:HasMet(holder)==true) then
    local dip=p:GetDiplomacy()
    local n=dip:GetNumSpiesCaptured()
    assert(n>=0 and n==math.floor(n))

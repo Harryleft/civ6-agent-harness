@@ -219,3 +219,57 @@ end
     assert 'We can return: Andrei (name index 20)' in text and 'Hidden' not in text
     conn.lua.execute("DealManager.GetPossibleDealItems=function() return nil end")
     assert 'captive eligibility unknown' in asyncio.run(server.get_trade_options(ctx, 2))
+
+
+@pytest.mark.parametrize("boundary", ["report", "options", "alliance"])
+def test_unverified_contact_cannot_expose_or_open_diplomacy(boundary):
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute("Players[0]:GetDiplomacy().HasMet=function() return 0 end")
+    state = GameState(conn)
+    if boundary == "report":
+        civ, = asyncio.run(state.get_diplomacy())
+        assert not civ.has_met and civ.civ_name == "Unmet Civilization"
+    elif boundary == "options":
+        with pytest.raises(ValueError, match="NOT_MET"):
+            asyncio.run(state.get_deal_options(2))
+    else:
+        assert "NOT_MET" in asyncio.run(state.form_alliance(2, "RESEARCH"))
+        assert not list(conn.lua.globals().mutations.values())
+
+
+def test_diplomatic_choices_and_pacts_require_positive_native_flags():
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute("""
+local d=Players[0]:GetDiplomacy()
+d.IsDiplomaticActionValid=function() return "false" end
+d.CanDeclareWarOn=function() return 0 end
+Players[2]:GetDiplomacy().HasDefensivePact=function() return 0 end
+""")
+    civ, = asyncio.run(GameState(conn).get_diplomacy())
+    assert not civ.available_actions
+    assert not civ.defensive_pact_with_us
+
+
+def test_city_count_does_not_authorize_unverified_city_visibility():
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute("""
+PlayersVisibility[0].IsRevealed=function() return 0 end
+local city={GetX=function() return 5 end,GetY=function() return 4 end,
+ GetName=function() return "Unknown" end,GetPopulation=function() return 3 end,
+ GetCulturalIdentity=function() return nil end}
+Players[2].GetCities=function() return {Members=function() return ipairs({city}) end} end
+""")
+    civ, = asyncio.run(GameState(conn).get_diplomacy())
+    assert civ.num_cities == 1 and not civ.visible_cities
+
+
+def test_unverified_peace_cannot_authorize_a_new_alliance():
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute("Players[0]:GetDiplomacy().IsAtWarWith=function() return nil end")
+    result = asyncio.run(GameState(conn).form_alliance(2, "RESEARCH"))
+    assert not list(conn.lua.globals().mutations.values())
+    assert "RELATIONSHIP_REFUSED" in result

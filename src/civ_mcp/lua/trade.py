@@ -123,7 +123,8 @@ def build_trade_open(nonce: str, token: str, target: int, *, ai_only: bool = Fal
     ai_chk = 'if Players[target]:IsHuman()~=false then return "TARGET_NOT_AI" end; ' if ai_only else ""
     return _observer(nonce) + f'''local me,target=Game.GetLocalPlayer(),{int(target)}
 local function blocked()
- if not Players[target] or not Players[me]:GetDiplomacy():HasMet(target) or Players[me]:GetDiplomacy():IsAtWarWith(target) then return "TARGET" end
+ local diplo=Players[me]:GetDiplomacy()
+ if not Players[target] or Players[target]:IsAlive()~=true or diplo:HasMet(target)~=true or diplo:IsAtWarWith(target)~=false then return "TARGET" end
  {ai_chk}local q=DiplomacyManager.HasQueuedSession(me); if type(q)~="boolean" then return "QUEUED_UNKNOWN" end; if q then return "QUEUED_SESSION" end
  for o=0,63 do if o~=me and Players[o] then local sid,p=DiplomacyManager.FindOpenSessionID(me,o),DealManager.HasPendingDeal(me,o)
   if (sid~=nil and type(sid)~="number") or type(p)~="boolean" then return "SESSION_UNKNOWN" end; if sid and sid>=0 then return "OPEN_SESSION" end; if p then return "PENDING_DEAL" end

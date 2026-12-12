@@ -54,10 +54,12 @@ def _native_relationship_lua() -> str:
 def build_diplomacy_query() -> str:
     return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + LUA_CIV_IDS + LUA_CITY_CENTER + _LUA_READ + """
 local me=Game.GetLocalPlayer(); local pDiplo=Players[me]:GetDiplomacy(); local pVis=PlayersVisibility[me]
+local contacts={}
 local checkActions={"DIPLOACTION_DIPLOMATIC_DELEGATION","DIPLOACTION_DECLARE_FRIENDSHIP","DIPLOACTION_DENOUNCE","DIPLOACTION_RESIDENT_EMBASSY","DIPLOACTION_OPEN_BORDERS"}
 for i=0,62 do
- if i~=me and Players[i] and Players[i]:IsAlive() and Players[i]:IsMajor() then
-  if pDiplo:HasMet(i) then
+ if i~=me and Players[i] and Players[i]:IsAlive()==true and Players[i]:IsMajor()==true then
+  if pDiplo:HasMet(i)==true then
+   contacts[i]=true
    local cfg=PlayerConfigurations[i]; local civName=Locale.Lookup(cfg:GetCivilizationShortDescription()); local leaderName=Locale.Lookup(cfg:GetLeaderName())
    local civType,leaderType=_civIds(cfg); emit("IDENTITY",i,civType,leaderType)
    local ai=Players[i]:GetDiplomaticAI(); local rel=nativeRelationship(i,me); local vis=pDiplo:GetVisibilityOn(i)
@@ -68,7 +70,7 @@ for i=0,62 do
    local nCities=0
    for _,ec in Players[i]:GetCities():Members() do
     nCities=nCities+1; local ecx,ecy=ec:GetX(),ec:GetY()
-    if pVis:IsRevealed(ecx,ecy) then
+    if pVis:IsRevealed(ecx,ecy)==true then
      local ecCult=ec:GetCulturalIdentity(); local ecLoy,ecLoyPT=(ecCult and ecCult:GetLoyalty() or 100),(ecCult and ecCult:GetLoyaltyPerTurn() or 0)
      local ecWalls,ecDef=0,0
      pcall(function() local d=_cityCenter(ec); if d then ecWalls=d:GetMaxDamage(DefenseTypes.DISTRICT_OUTER) or 0; ecDef=ec:GetStrengthValue() or 0 end end)
@@ -80,12 +82,12 @@ for i=0,62 do
    local alliance=currentAlliance(pDiplo,i,rel); if alliance then emit("ALLIANCE",i,alliance,observed(function() return pDiplo:GetAllianceLevel(i) end) or 1) end
    local avail={}
    for _,an in ipairs(checkActions) do
-    if observed(function() return pDiplo:IsDiplomaticActionValid(an,i,false) end) then
+    if observed(function() return pDiplo:IsDiplomaticActionValid(an,i,false) end)==true then
      local lb=an:gsub("DIPLOACTION_",""); avail[#avail+1]=(lb=="OPEN_BORDERS" and "Open Borders (via propose_trade)" or lb)
     end
    end
    if anyNativeAllianceEligible(pDiplo,me,i) then avail[#avail+1]="MAKE_ALLIANCE" end
-   if not pDiplo:IsAtWarWith(i) and observed(function() return pDiplo:CanDeclareWarOn(i) end) then avail[#avail+1]="DECLARE_WAR" end
+   if pDiplo:IsAtWarWith(i)==false and observed(function() return pDiplo:CanDeclareWarOn(i) end)==true then avail[#avail+1]="DECLARE_WAR" end
    if #avail>0 then emit("ACTIONS",i,A(avail)) end
    local agendas=observed(function() return Players[i]:GetAgendaTypes() end)
    if agendas then
@@ -96,13 +98,13 @@ for i=0,62 do
      else emit("AGENDA",i,"HIDDEN","???","Requires Secret diplomatic visibility (spy or alliance)") end
     end end
    end
-   if observed(function() return Players[i]:GetDiplomacy():HasDefensivePact(me) end) then emit("PACT",i,"DEFENSIVE") end
+   if observed(function() return Players[i]:GetDiplomacy():HasDefensivePact(me) end)==true then emit("PACT",i,"DEFENSIVE") end
   else emit("CIV",i,"Unmet Civilization","Unknown Leader",false,pDiplo:IsAtWarWith(i),"UNKNOWN",0,0,false,false,false,false) end
  end
 end
-for i=0,62 do if i~=me and Players[i] and Players[i]:IsAlive() and Players[i]:IsMajor() and pDiplo:HasMet(i) then
- for j=i+1,62 do if j~=me and Players[j] and Players[j]:IsAlive() and Players[j]:IsMajor() and pDiplo:HasMet(j)
-  and observed(function() return Players[i]:GetDiplomacy():HasDefensivePact(j) end) then emit("PACT",i,j,"DEFENSIVE") end end
+for i=0,62 do if contacts[i] then
+ for j=i+1,62 do if contacts[j]
+  and observed(function() return Players[i]:GetDiplomacy():HasDefensivePact(j) end)==true then emit("PACT",i,j,"DEFENSIVE") end end
 end end
 print("DIPLOMACY_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows}))""")
 
@@ -228,11 +230,11 @@ if accOk and accPres==true then print("OK:ALREADY_ESTABLISHED|"..Locale.Lookup(P
     if is_war:
         validation = f"""if pDiplo:IsAtWarWith(target) then {_bail("ERR:ALREADY_AT_WAR|Already at war with this player")} end
 local canWar=false; pcall(function() canWar=pDiplo:CanDeclareWarOn(target) end)
-if not canWar then {_bail("ERR:CANNOT_DECLARE_WAR|Cannot declare war. Possible reasons: friendship/alliance active, 10-turn peace cooldown, or target is invalid.")} end"""
+if canWar~=true then {_bail("ERR:CANNOT_DECLARE_WAR|Cannot declare war. Possible reasons: friendship/alliance active, 10-turn peace cooldown, or target is invalid.")} end"""
     else:
         validation = f"""{access_precheck}
 local valid,results=pDiplo:IsDiplomaticActionValid("DIPLOACTION_"..action,target,true)
-if not valid then
+if valid~=true then
  local reasons="unknown"
  if results and results.FailureReasons then
   local parts={{}}
@@ -248,6 +250,7 @@ end"""
     close_s = "" if is_war else ' _rel_step("close",function() return DiplomacyManager.CloseSession(sid) end)'
     return end_lua(f"""
 local me=Game.GetLocalPlayer(); local pDiplo=Players[me]:GetDiplomacy(); local target={other_player_id}; local action="{action_name}"
+if pDiplo:HasMet(target)~=true then {_bail("ERR:NOT_MET|No verified contact with this civilization")} end
 {validation}
 local existingSid=DiplomacyManager.FindOpenSessionID(me,target)
 if existingSid and existingSid>=0 then {_bail("ERR:DIPLOMACY_SESSION_OPEN|Existing target session preserved; inspect diplomacy pending, then explicitly use diplomacy respond or diplomacy close before starting a new action")} end
@@ -301,8 +304,8 @@ def build_check_alliance_state(other_player_id: int, owner_id: int, alliance_typ
 def build_deal_options_query(other_player_id: int) -> str:
     hdr = (f'\nlocal me=Game.GetLocalPlayer(); local target={other_player_id}; local pDiplo=Players[me]:GetDiplomacy()\n'
            f'if target==me then {_bail("ERR:SELF_TARGET|Choose another player")} end\n'
-           f'if not Players[target] or not Players[target]:IsAlive() then {_bail(f"ERR:INVALID_PLAYER|Player {other_player_id} not found")} end\n'
-           f'if not pDiplo:HasMet(target) then {_bail(f"ERR:NOT_MET|Have not met player {other_player_id}")} end')
+           f'if not Players[target] or Players[target]:IsAlive()~=true then {_bail(f"ERR:INVALID_PLAYER|Player {other_player_id} not found")} end\n'
+           f'if pDiplo:HasMet(target)~=true then {_bail(f"ERR:NOT_MET|Have not met player {other_player_id}")} end')
     return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + LUA_DENSE_LEN + _LUA_READ + hdr + """
 emit("CIV",target,(Locale.Lookup(PlayerConfigurations[target]:GetCivilizationShortDescription()):gsub("|","/")))
 local function econ(p)
@@ -496,9 +499,11 @@ def _build_form_alliance(other_player_id: int, alliance_type: str) -> str:
 local me=Game.GetLocalPlayer(); local target={other_player_id}; local allianceKey={ak}; local row=GameInfo.Alliances and GameInfo.Alliances[allianceKey]
 if not row or row.AllianceType~=allianceKey or not integer(row.Index) or row.Index<0 then {_bail("ERR:UNKNOWN_ALLIANCE_TYPE|Requested native alliance type unavailable; no proposal submitted")} end
 local pDiplo=Players[me]:GetDiplomacy()
-if not Players[target] or not Players[target]:IsAlive() then {_bail("ERR:INVALID_PLAYER|Player not found")} end
-if not pDiplo:HasMet(target) then {_bail("ERR:NOT_MET|Have not met this civilization")} end
-if pDiplo:IsAtWarWith(target) then {_bail("ERR:AT_WAR|Cannot ally while at war")} end
+if not Players[target] or Players[target]:IsAlive()~=true then {_bail("ERR:INVALID_PLAYER|Player not found")} end
+if pDiplo:HasMet(target)~=true then {_bail("ERR:NOT_MET|Have not met this civilization")} end
+local war=pDiplo:IsAtWarWith(target)
+if type(war)~="boolean" then {_bail("ERR:RELATIONSHIP_UNKNOWN|Cannot confirm peace")} end
+if war then {_bail("ERR:AT_WAR|Cannot ally while at war")} end
 local rel=nativeRelationship(target,me)
 local allied=matchesRelationship(rel,"DIPLO_STATE_ALLIED",DiplomaticStates and DiplomaticStates.ALLIED)
 local friends=matchesRelationship(rel,"DIPLO_STATE_DECLARED_FRIEND",DiplomaticStates and DiplomaticStates.DECLARED_FRIEND)

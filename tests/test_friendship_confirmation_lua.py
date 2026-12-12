@@ -95,3 +95,21 @@ def test_native_prevalidation_rejection_stays_original_and_has_zero_requests_or_
     assert conn.lua.globals().observations == 0
     assert len(conn.calls) == 2
     assert list(conn.lua.globals().mutations.values()) == []
+
+
+@pytest.mark.parametrize("value", [0, "false"])
+def test_unknown_eligibility_does_not_start_a_friendship_session(value):
+    conn = FriendshipConn()
+    conn.lua.globals().valid = value
+    state = GameState(conn)
+    result = run(state.send_diplomatic_action(1, "DECLARE_FRIENDSHIP"))
+    assert len(conn.lua.globals().friendship_requests) == 0
+    assert "RELATIONSHIP_REFUSED" in result and not state.pending_action_summary
+
+
+def test_native_action_may_be_valid_for_an_unverified_contact():
+    conn = FriendshipConn()
+    conn.lua.execute('Players[0]:GetDiplomacy().HasMet=function() return 0 end')
+    result = run(GameState(conn).send_diplomatic_action(1, "DECLARE_FRIENDSHIP"))
+    assert len(conn.lua.globals().friendship_requests) == 0
+    assert "NOT_MET" in result

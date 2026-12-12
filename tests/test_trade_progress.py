@@ -656,3 +656,13 @@ def test_repeat_evaluation_with_same_terms_requires_fresh_review(quick_trade):
     second = asyncio.run(state.get_pending_deals()).outgoing_summary.split("fingerprint=")[1]
     assert first != second
     assert "cleanup confirmed" in asyncio.run(state.respond_to_deal(1, False))
+
+
+@pytest.mark.parametrize("change", ["HasMet=function() return 0 end", "IsAtWarWith=function() return nil end"])
+def test_trade_unknown_partner_preserves_working_deal(change, quick_trade):
+    conn = TradeConn()
+    conn.setup("Players[0]:GetDiplomacy()." + change + "; working_outgoing={{}}")
+    state = GameState(conn)
+    result = asyncio.run(state.propose_trade(1, [{"type": "GOLD", "amount": 20}], []))
+    assert conn.lua.eval("requests")==0 and conn.lua.eval("#working_outgoing")==1
+    assert "TARGET" in result

@@ -436,7 +436,8 @@ end
     assert "Travel: spy_action" not in text
 
 
-def test_captive_spies_in_both_directions_are_separate_from_commandable_units():
+@pytest.mark.parametrize("met", [True, False, 0, "false"])
+def test_captive_spies_in_both_directions_are_separate_from_commandable_units(met):
     from civ_api import narrate_spies
 
     conn = AssignmentConn()
@@ -446,7 +447,7 @@ Locale={Lookup=function(text) return text end}
 EndTurnBlockingTypes={ENDTURN_BLOCKING_SPY_CHOOSE_ESCAPE_ROUTE=7}
 NotificationManager={GetList=function() return {} end}
 local ours=Players[0]:GetDiplomacy()
-ours.HasMet=function(_,id) return id==1 end
+ours.HasMet=function(_,id) return id==1 and met end
 ours.GetNumSpiesCaptured=function() return 1 end
 ours.GetNthCapturedSpy=function(_,holder,index)
  assert(holder==0 and index==0)
@@ -464,9 +465,11 @@ local rival={GetID=function() return 1 end,IsMajor=function() return true end,
  end} end}
 Game.GetPlayers=function() return {Players[0],rival} end
 """)
+    conn.lua.globals().met = met
     spies = asyncio.run(GameState(conn).get_spies())
     report = narrate_spies(spies)
-    assert 'Held by us: Andrei' in report and 'Our spy held by player 1: Agent' in report
+    assert 'Held by us: Andrei' in report
+    assert ('Our spy held by player 1: Agent' in report) is (met is True)
     assert 'Unrelated' not in report and 'spy_action' not in report and 'id:' not in report
     assert conn.lua.eval('#submissions') == 0
 
