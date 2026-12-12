@@ -1572,9 +1572,13 @@ class GameState:
         if result.status in {"confirmed", "not_submitted"}:
             if result.status == "confirmed": self.reset_session(); game_lifecycle.clear_save_listing()
             complete_submission(self._replacement_journal_id); self._pending_load = False
-            return "MAIN_MENU|Native main menu confirmed; no save or load was submitted." if result.status == "confirmed" else f"Error: {result.message}"
+            if result.status == "confirmed":
+                return ResultText("MAIN_MENU|Native main menu confirmed; no save or load was submitted.",
+                                  kind="action", status="confirmed", data={"submitted": result.submitted})
+            return ResultText(result.message, kind="action", status="not_submitted", data={"submitted": False})
         self._pending_load = True
-        return result.message if result.message.startswith("ERR:") else f"ERR:OUTCOME_UNKNOWN|{result.message}"
+        message = result.message if result.message.startswith("ERR:") else f"ERR:OUTCOME_UNKNOWN|{result.message}"
+        return ResultText(message, kind="action", status="unknown", code="OUTCOME_UNKNOWN", data={"submitted": result.submitted})
 
     async def restart_and_load(self, save_name: str | None = None) -> str:
         begin_preparation()

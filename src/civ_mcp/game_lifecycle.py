@@ -544,11 +544,12 @@ async def is_in_frontend(conn: GameConnection, *, timeout: float = 5.0) -> bool 
 
 async def return_to_main_menu_result(conn: GameConnection, *, timeout: float = 30.0) -> NativeTransition:
     attempted = False
+    submitted = None
     try:
         async with asyncio.timeout(min(timeout, 30.0)):
             frontend = await is_in_frontend(conn)
             if frontend is True:
-                return NativeTransition("confirmed", "Main menu confirmed.")
+                return NativeTransition("confirmed", "Main menu confirmed.", submitted=False)
             if frontend is None:
                 return NativeTransition("not_submitted", "Error: Native frontend state unavailable; no exit sent.")
             if (index := _state_index(conn, "InGame")) is None:
@@ -568,14 +569,18 @@ async def return_to_main_menu_result(conn: GameConnection, *, timeout: float = 3
                 lines = []
             if lines == ["MCP_MENU_EXIT|UNAVAILABLE"]:
                 return NativeTransition("not_submitted", "Error: Native exit unavailable; no exit sent.")
+            if lines == ["MCP_MENU_EXIT|SUBMITTED"]:
+                submitted = True
+            elif lines == ["MCP_MENU_EXIT|ALREADY"]:
+                submitted = False
             while True:
                 if await is_in_frontend(conn) is True:
-                    return NativeTransition("confirmed", "Main menu confirmed.")
+                    return NativeTransition("confirmed", "Main menu confirmed.", submitted=submitted)
                 await asyncio.sleep(0.2)
     except TimeoutError:
         if not attempted:
             return NativeTransition("not_submitted", "Error: Native frontend discovery timed out; no exit sent.")
-    return NativeTransition("unknown", "ERR:OUTCOME_UNKNOWN|Return to main menu was attempted once but not confirmed; do not resend. Use explicit restart_and_load for fault recovery.")
+    return NativeTransition("unknown", "ERR:OUTCOME_UNKNOWN|Return to main menu was attempted once but not confirmed; do not resend. Use explicit restart_and_load for fault recovery.", submitted=submitted)
 
 
 async def return_to_main_menu(conn: GameConnection, *, timeout: float = 30.0) -> str:

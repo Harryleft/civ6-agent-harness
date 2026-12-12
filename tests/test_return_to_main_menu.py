@@ -25,12 +25,14 @@ def patch_result(monkeypatch, transition):
 
 
 def test_confirmed_menu_clears_the_replacement_gate(monkeypatch):
-    patch_result(monkeypatch, game_lifecycle.NativeTransition("confirmed", "Main menu confirmed."))
+    patch_result(monkeypatch, game_lifecycle.NativeTransition("confirmed", "Main menu confirmed.", submitted=False))
     game = state()
 
     result = run(game.return_to_main_menu())
 
     assert result.startswith("MAIN_MENU|")
+    assert result.outcome["status"] == "confirmed"
+    assert result.outcome["data"]["submitted"] is False
     assert game.replacement_pending is False
 
 
@@ -45,4 +47,5 @@ def test_unconfirmed_exit_retains_the_gate(monkeypatch):
 
     assert result.startswith("ERR:OUTCOME_UNKNOWN|")
     assert result.count("ERR:OUTCOME_UNKNOWN|") == 1
+    assert result.outcome["status"] == "unknown"
     assert game.replacement_pending is True
