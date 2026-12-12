@@ -4,7 +4,7 @@ import asyncio
 import pytest
 from lupa.lua51 import LuaRuntime
 
-from civ_api import GameState
+from civ_api import GameState, lua
 
 
 class AttackConn:
@@ -278,8 +278,7 @@ end
 
 
 def test_visible_plot_does_not_reveal_an_undetected_defender_after_combat():
-    from civ_mcp.lua.units import build_attack_followup_query
     conn = AttackConn()
     conn.lua.execute('PlayersVisibility[0].IsUnitVisible=function() return false end')
-    conn.lua.execute(build_attack_followup_query(19, 16))
+    conn.lua.execute(lua.build_attack_followup_query(19, 16))
     assert not any("UNIT_SWEDEN_CAROLEAN" in row for row in conn.rows)
