@@ -93,6 +93,7 @@ def build_get_spies_query() -> str:
     sentinel = SENTINEL
     return LUA_JSON + _spy_escape_context() + SPY_ROSTER + LUA_DENSE_LEN + f"""
 local rows,emit=rowSink()
+emit("SPY_OWNER",me)
 if escapeGate.status=="UNKNOWN" then print("SPY_ESCAPE_QUERY_UNKNOWN") end
 local escapeMatched=false
 local SPY_OPS = {{{op_entries}}}
@@ -206,6 +207,8 @@ def _string_list(value):
 def parse_spies_response(lines: list[str]) -> list[SpyInfo]:
     spies = []
     records = decode_rows([line for line in lines if line not in _SPY_UNKNOWN_MARKERS], "SPY_JSON")
+    owners = [r[1] for r in records if len(r) == 2 and r[0] == "SPY_OWNER"]
+    owner = owners[0] if len(owners) == 1 and type(owners[0]) is int and 0 <= owners[0] < 64 else None
     for parts in records:
         if parts[0] == "OFFMAP_SPY":
             try:
@@ -213,7 +216,7 @@ def parse_spies_response(lines: list[str]) -> list[SpyInfo]:
                     continue
                 spies.append(SpyInfo(
                     unit_id=None, unit_index=None, name=parts[1], x=int(parts[2]), y=int(parts[3]),
-                    rank=int(parts[4]), xp=None, moves=None, city_name=parts[6], city_owner=int(parts[7]),
+                    rank=int(parts[4]), xp=None, moves=None, city_name=parts[6], city_owner=int(parts[7]), local_player_id=owner,
                     available_ops=[], current_mission="TRAVEL", status="in_transit", return_turn=int(parts[5]),
                 ))
             except (ValueError, TypeError, IndexError):
@@ -233,7 +236,7 @@ def parse_spies_response(lines: list[str]) -> list[SpyInfo]:
             spies.append(SpyInfo(
                 unit_id=uid, unit_index=uid % 65536, name=parts[1], x=int(parts[2]), y=int(parts[3]),
                 rank=int(parts[4]), xp=int(parts[5]), moves=_int(parts[6]), city_name=parts[7],
-                city_owner=int(parts[8]), available_ops=available_ops, current_mission=current_mission,
+                city_owner=int(parts[8]), local_player_id=owner, available_ops=available_ops, current_mission=current_mission,
                 is_escaping=status_str == "escaping", status=status_str, escape_routes=escape_routes,
             ))
         except (ValueError, TypeError, IndexError, AttributeError):

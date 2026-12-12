@@ -35,3 +35,15 @@ def test_json_short_roster_row_does_not_fabricate_optional_defaults():
         "rows": [["SPY", 65537, "Short", 1, 2, 3, 4, 2.9, "none", -1, []]],
     }
     assert lq.parse_spies_response(["SPY_JSON|" + json.dumps(envelope)]) == []
+
+
+def test_hotseat_spy_city_ownership_uses_active_player():
+    from civ_api import narrate_spies
+
+    for local, owner, own in [(1, 0, False), (1, 1, True), (0, 0, True)]:
+        envelope = {"schema_version": 1, "rows": [
+            ["SPY_OWNER", local],
+            ["SPY", 65537, "Agent", 1, 2, 1, 0, 1, "Paris", owner, [], "none", "idle", []],
+        ]}
+        spies = lq.parse_spies_response(["SPY_JSON|" + json.dumps(envelope)])
+        assert ("[own]" in narrate_spies(spies)) is own

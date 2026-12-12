@@ -115,7 +115,7 @@ def narrate_spies(spies: list[lq.SpyInfo]) -> str:
 
     def spy_row(s: lq.SpyInfo) -> str:
         rank = _RANK_NAMES.get(s.rank, f"Rank {s.rank}")
-        loc = f"{s.city_name}{_w(s.city_owner == 0, ' [own]')} ({s.x},{s.y})" if s.city_name != "none" else f"({s.x},{s.y})"
+        loc = f"{s.city_name}{_w(s.city_owner == s.local_player_id, ' [own]')} ({s.x},{s.y})" if s.city_name != "none" else f"({s.x},{s.y})"
         if s.unit_id is None:
             return f"  [{rank}] {s.name} — in transit to {loc} | return_turn:{s.return_turn} | unit ID unavailable until arrival"
         routes = ", ".join(s.escape_routes) or "UNKNOWN"
