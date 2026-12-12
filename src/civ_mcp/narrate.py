@@ -842,7 +842,7 @@ def narrate_gp_advisor(result: lq.GPAdvisorResult) -> str:
         f"Activation city observations for {result.gp_name} ({_label(result.gp_class, 'GREAT_PERSON_CLASS_')} -> {_label(result.target_district, 'DISTRICT_')}):{_w(result.charges > 0, f' [{result.charges} charge(s)]')}",
         "Revealed native activation highlights: " + ("unknown" if result.activation_plots is None else
             ", ".join(f"({x},{y})" for x,y in result.activation_plots) or "none"),
-        "City observations below cover the class district. Unit readiness and activation effects require separate checks.",
+        "City observations use the individual's required district when available, otherwise the class district. Check readiness and effects separately.",
         fragment("City scan: unknown or incomplete.", result.cities_known is not True),
         fragment("  No matching city confirmed in this observation.", not result.cities),
         section(None, enumerate(result.cities or [], 1), lambda ic: (

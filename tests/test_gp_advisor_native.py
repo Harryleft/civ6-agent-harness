@@ -78,3 +78,24 @@ Map.GetPlotByIndex=function(index)return {GetIndex=function()return index end,
     assert result.cities[0].can_activate is False
     assert result.activation_plots == [(12, 8)]
     assert '(12,8)' in narrate_gp_advisor(result)
+
+
+def test_individual_activation_district_overrides_scientist_class_default():
+    conn = connection()
+    conn.lua.execute("""
+local p=unit:GetGreatPerson()
+p.GetIndividual=function()return 147 end
+GameInfo.GreatPersonIndividuals={[147]={ActionRequiresCompletedDistrictType="DISTRICT_SPACEPORT"}}
+GameInfo.Districts.DISTRICT_SPACEPORT={Index=33}
+city.GetDistricts=function()return {
+ HasDistrict=function(_,kind)return kind==33 end,
+ GetDistrict=function(_,kind)assert(kind==33);return district end}end
+PlayersVisibility={[0]={IsRevealed=function()return true end}}
+Map.GetPlotByIndex=function(index)return {GetIndex=function()return index end,
+ GetX=function()return district:GetX() end,GetY=function()return district:GetY() end}end
+""")
+    result = read(conn)
+    assert result.target_district == "DISTRICT_SPACEPORT"
+    assert result.cities[0].can_activate is True
+    assert result.activation_plots == [(result.cities[0].district_x, result.cities[0].district_y)]
+    assert "Spaceport" in narrate_gp_advisor(result)

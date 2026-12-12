@@ -258,6 +258,11 @@ local classFacts = {{
 local facts = classFacts[gpClass]
 if not facts then {_bail("ERR:UNKNOWN_GP_CLASS")} end
 local targetDist,yieldType = facts[1],facts[2]
+-- Some individuals require a different district from their class default.
+local ok,required = pcall(function()
+    return GameInfo.GreatPersonIndividuals[gp:GetIndividual()].ActionRequiresCompletedDistrictType
+end)
+if ok and type(required)=="string" and required~="" then targetDist=required end
 local charges = -1
 if gp then pcall(function() charges = gp:GetActionCharges() end) end
 emit("GP_INFO",Locale.Lookup(unit:GetName()),gpClass,targetDist,unit:GetX(),unit:GetY(),charges)
