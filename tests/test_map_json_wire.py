@@ -60,7 +60,8 @@ visiblePlot.river = true
 visiblePlot.pillaged = true
 visiblePlot.route = 4
 fogPlot = addPlot(4, 4, false)
-Game = {GetLocalPlayer=function() return 0 end}
+Game = {GetLocalPlayer=function() return 0 end,GetCurrentGameTurn=function() return 13 end}
+GameConfiguration={GetValue=function()return 555 end}
 Locale = {Lookup=function(value) return value end}
 GameInfo = {
     Terrains={[0]={TerrainType="TERRAIN_GRASSLAND"}},
@@ -71,6 +72,9 @@ GameInfo = {
     Units={[5]={UnitType="UNIT_WARRIOR"},[6]={UnitType="UNIT_SCOUT"}},
     Technologies={},
 }
+GameInfo.Resources[2].Index=2
+setmetatable(GameInfo.Resources,{__call=function(rows)
+ local done=false;return function()if not done then done=true;return rows[2]end end end})
 local ownUnit = {GetX=function() return 4 end,GetY=function() return 5 end,GetType=function() return 5 end}
 local rivalUnit = {GetX=function() return 4 end,GetY=function() return 5 end,GetType=function() return 6 end}
 local function units(rows)
@@ -89,6 +93,7 @@ Players = {
 }
 ownerName = "Rome|\"Quoted\"\nRome"
 PlayerConfigurations = {
+    [0]={GetCivilizationTypeName=function()return "CIVILIZATION_TEST" end},
     [1]={GetCivilizationShortDescription=function() return ownerName end},
 }
 PlayersVisibility = {[0]={
@@ -97,6 +102,9 @@ PlayersVisibility = {[0]={
 }}
 Map = {GetPlot=function(x, y) return plots[x..","..y] end}
 ''')
+
+    async def execute_write(self, source):
+        return await self.execute_read(source)
 
     async def execute_read(self, source):
         self.calls.append(source)
@@ -137,7 +145,7 @@ PlayerConfigurations[1].GetCivilizationShortDescription=function() return "Rome"
 def test_native_resource_visibility_overrides_prerequisite_tech_for_both_maps():
     conn = MapAreaConn()
     conn.lua.execute("""
-GameInfo.Resources[2]={ResourceType='RESOURCE_ANTIQUITY_SITE',ResourceClassType='RESOURCECLASS_ARTIFACT'}
+GameInfo.Resources[2]={Index=2,ResourceType='RESOURCE_ANTIQUITY_SITE',ResourceClassType='RESOURCECLASS_ARTIFACT'}
 Players[0].GetResources=function()return {IsResourceVisible=function()return canSee end}end
 canSee=false
 function visiblePlot:IsCity() return false end
@@ -154,3 +162,27 @@ PlayerConfigurations[1].GetCivilizationShortDescription=function()return 'Rome' 
         assert next(t for t in tiles if t.y == 5).resource == resource
         rows = asyncio.run(conn.execute_read(lq.build_post_move_visibility_query(4, 5, radius=1)))
         assert next(t for _, y, t in lq.parse_post_move_visibility(rows) if y == 5)['resource'] == resource
+
+
+def test_core_cannot_observe_resources_and_stale_ingame_permissions_are_rejected():
+    import pytest
+
+    class SplitContexts(MapAreaConn):
+        changed_world = False
+
+        async def execute_write(self, source):
+            self.lua.execute("Players[0].GetResources=function()return {IsResourceVisible=function()return true end}end")
+            return await super().execute_read(source)
+
+        async def execute_read(self, source):
+            self.lua.execute("Players[0].GetResources=nil")
+            if self.changed_world:
+                self.lua.execute("Game.GetCurrentGameTurn=function()return 14 end")
+            return await super().execute_read(source)
+
+    conn = SplitContexts()
+    tiles = asyncio.run(GameState(conn).get_map_area(4, 5, radius=1))
+    assert next(t for t in tiles if t.y == 5).resource == 'RESOURCE_IRON'
+    conn.changed_world = True
+    with pytest.raises(ValueError, match="World changed"):
+        asyncio.run(GameState(conn).get_map_area(4, 5, radius=1))

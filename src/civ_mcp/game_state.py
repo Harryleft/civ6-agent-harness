@@ -417,8 +417,12 @@ class GameState:
     async def get_city_workforce(self, city_id, view="brief") -> dict: return await city_workforce.read_context(self, city_id, view)
     async def get_pathing_estimate(self, unit_index: int, target_x: int, target_y: int) -> lq.PathingEstimate: return await self._query(lq.build_pathing_estimate_query(unit_index, target_x, target_y), lq.parse_pathing_estimate)
     async def get_victory_progress(self) -> lq.VictoryProgress: return await self._query(lq.build_victory_progress_query(), lq.parse_victory_progress_response)
-    async def get_map_area(self, center_x: int, center_y: int, radius: int = 2) -> list[lq.TileInfo]: return await self._query(lq.build_map_area_query(center_x, center_y, radius), lq.parse_map_response, context="read")
-    async def get_strategic_map(self) -> lq.StrategicMapData: return await self._query(lq.build_strategic_map_query(), lq.parse_strategic_map_response, context="read")
+    async def get_map_area(self, center_x: int, center_y: int, radius: int = 2) -> list[lq.TileInfo]:
+        return await map_queries.read_core_map(self.conn, lambda lookup: lq.build_map_area_query(
+            center_x, center_y, radius, resource_lookup=lookup), lq.parse_map_response)
+    async def get_strategic_map(self) -> lq.StrategicMapData:
+        return await map_queries.read_core_map(self.conn, lambda lookup: lq.build_strategic_map_query(
+            resource_lookup=lookup), lq.parse_strategic_map_response)
     async def get_diplomacy(self) -> list[lq.CivInfo]: return await self._query(lq.build_diplomacy_query(), lq.parse_diplomacy_response)
     async def get_tech_civics(self) -> lq.TechCivicStatus: return await self._query(lq.build_tech_civics_query(), lq.parse_tech_civics_response)
     async def get_deal_options(self, other_player_id: int) -> lq.DealOptions: return await self._query(lq.build_deal_options_query(other_player_id), lq.parse_deal_options_response)
@@ -605,7 +609,8 @@ class GameState:
                 try:
                     if pos := re.search(r"now_at:(\d+),(\d+)", result):
                         x, y = map(int, pos.groups())
-                        tiles = lq.parse_post_move_visibility(await self._query(movement_scope.guard(lq.build_post_move_visibility_query(x, y)), context="read"))
+                        tiles = await map_queries.read_core_map(self.conn, lambda lookup: movement_scope.guard(
+                            lq.build_post_move_visibility_query(x, y, resource_lookup=lookup)), lq.parse_post_move_visibility)
                         if newly := {(tx, ty) for tx, ty, _ in tiles} - self._revealed_tiles:
                             self._revealed_tiles.update((tx, ty) for tx, ty, _ in tiles)
                             result = _action_presentation(result, result + "\n" + narrate_move_discoveries(

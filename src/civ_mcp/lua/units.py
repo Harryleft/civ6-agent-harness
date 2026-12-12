@@ -790,9 +790,9 @@ def parse_pathing_estimate(lines: list[str]) -> PathingEstimate:
         return _unknown_path()
 
 
-def build_post_move_visibility_query(now_x: int, now_y: int, radius: int = 4) -> str:
+def build_post_move_visibility_query(now_x: int, now_y: int, radius: int = 4, *, resource_lookup=_LUA_KNOWN_RESOURCE) -> str:
     return end_lua(f"""local cx,cy,r={now_x},{now_y},{radius}; local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]
-{_LUA_KNOWN_RESOURCE}
+{resource_lookup}
 for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
  if plot and vis:IsRevealed(plot:GetX(),plot:GetY()) then
   local x,y=plot:GetX(),plot:GetY()

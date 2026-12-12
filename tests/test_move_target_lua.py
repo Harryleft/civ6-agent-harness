@@ -141,12 +141,18 @@ def test_unavailable_or_malformed_native_paths_are_unknown_and_never_submit(setu
 @pytest.mark.parametrize("baseline_available", [True, False])
 def test_first_move_uses_its_own_visibility_baseline(baseline_available):
     class ExplorationConn(TargetMovementConn):
+        async def execute_write(self, code):
+            if "MAP_RESOURCE_TYPES|" in code:
+                return ["MAP_RESOURCE_TYPES|CIVILIZATION_TEST|42|0|1|2"]
+            return await super().execute_write(code)
+
         async def execute_read(self, code):
             assert 'print("TILE|' in code
             assert self.lua.globals().submissions == 1
             return [
                 "TILE|19,17|TERRAIN_GRASS|none|none|0|0|none|none",
                 "TILE|20,17|TERRAIN_PLAINS|none|RESOURCE_HORSES:RESOURCECLASS_STRATEGIC|0|0|none|none",
+                "MAP_SCOPE_OK",
             ]
 
     conn = ExplorationConn()

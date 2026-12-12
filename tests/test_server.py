@@ -238,9 +238,11 @@ def test_generated_strategy_readers_return_named_reports():
             return _json_frame("STRATEGIC_JSON", [
                 ["FOG", "Capital", 10, 20, [4, -1, 6, -1, -1, -1]],
                 ["UNCLAIMED", "RESOURCE_SILK", 12, 20, "RESOURCECLASS_LUXURY"],
-            ])
+            ]) + ["MAP_SCOPE_OK"]
 
         async def execute_write(self, source, timeout=None):
+            if "MAP_RESOURCE_TYPES|" in source:
+                return ["MAP_RESOURCE_TYPES|CIVILIZATION_TEST|1|0|20|2"]
             assert "GetPlayerCommemorateChoices" in source
             return ["STATUS|Golden|1|42|35|50|1", "CHOICE|3|Monumentality|Normal|Golden bonus|Dark"]
 

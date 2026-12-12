@@ -10,6 +10,7 @@ from civ_mcp.lua.models import (
     DistrictPlacement, FogBoundary, NearbyResource, OwnedResource, PurchasableTile,
     ResourceStockpile, SettleCandidate, StrategicMapData, TileInfo, UnclaimedResource, WonderPlacement,
 )
+from civ_mcp.lua.notifications import LUA_TURN_WORLD
 from civ_mcp.lua.resource_facts import LUA_RESOURCE_FACTS
 from civ_mcp.lua.tile_facts import LUA_TILE_PURCHASE_FACTS
 
@@ -64,10 +65,48 @@ for i=1,#candidates do local c=candidates[i]; print("SETTLE|"..c.x..","..c.y.."|
 if #candidates==0 then print("NONE") end; print("SETTLE_TOTAL|"..#candidates)""")
 
 
-def build_map_area_query(center_x: int, center_y: int, radius: int = 2) -> str:
+_RESOURCE_VISIBILITY_QUERY = LUA_TURN_WORLD + end_lua("""
+local before=turnWorld()
+local ids={}
+local resources=Players[Game.GetLocalPlayer()]:GetResources()
+for row in GameInfo.Resources() do
+    local visible=resources:IsResourceVisible(row.Index)
+    assert(type(visible)=="boolean","Native resource visibility unavailable")
+    if visible then ids[#ids+1]=tostring(row.Index) end
+end
+if before and turnWorld()==before then print("MAP_RESOURCE_TYPES|"..before.."|"..table.concat(ids,",")) end
+""")
+
+
+async def read_core_map(conn, build, parse):
+    """GameCore supplies terrain and yields; only InGame exposes resource visibility."""
+    probe = [line for line in await conn.execute_write(_RESOURCE_VISIBILITY_QUERY) if line != SENTINEL]
+    pattern = r"MAP_RESOURCE_TYPES\|(CIVILIZATION_[A-Z0-9_]+\|-?\d+\|\d+\|\d+)\|((?:\d+(?:,\d+)*)?)"
+    match = re.fullmatch(pattern, probe[0]) if len(probe) == 1 else None
+    if match is None:
+        raise ValueError("Native resource visibility unavailable or world changed")
+    world, indices = match.groups()
+    entries = ",".join(f"[{int(index)}]=true" for index in indices.split(",") if index)
+    lookup = f"""local allowedResources={{{entries}}}
+local function knownResourceIndex(_,plot)
+ local index=plot:GetResourceType(); if allowedResources[index] then return index end; return -1
+end
+"""
+    # Both observations must refer to the same player, world and turn.
+    source = build(lookup).removesuffix(end_lua(""))
+    check = f'turnWorld()=="{world}"'
+    guarded = LUA_TURN_WORLD + f"if {check} then\n{source}\nend\n"
+    rows = await conn.execute_read(guarded + end_lua(f'if {check} then print("MAP_SCOPE_OK") end'))
+    rows = [row for row in rows if row != SENTINEL]
+    if not rows or rows[-1] != "MAP_SCOPE_OK":
+        raise ValueError("World changed while reading map")
+    return parse(rows[:-1])
+
+
+def build_map_area_query(center_x: int, center_y: int, radius: int = 2, *, resource_lookup=_LUA_KNOWN_RESOURCE) -> str:
     return LUA_JSON + end_lua(f"""local cx,cy,r={center_x},{center_y},{radius}
 local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]; local rows,emit=rowSink()
-{_LUA_KNOWN_RESOURCE}
+{resource_lookup}
 for dy=-r,r do for dx=-r,r do
     local plot=Map.GetPlot(cx+dx,cy+dy)
     if plot then
@@ -122,8 +161,8 @@ end end
 print("MAP_JSON|"..encode({{schema_version=1,rows=rows}}))""")
 
 
-def build_strategic_map_query() -> str:
-    return LUA_JSON + _LUA_KNOWN_RESOURCE + end_lua("""local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]
+def build_strategic_map_query(*, resource_lookup=_LUA_KNOWN_RESOURCE) -> str:
+    return LUA_JSON + resource_lookup + end_lua("""local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]
 local rows,emit=rowSink(); local w,h=Map.GetGridSize(); local directions={DirectionTypes.DIRECTION_NORTHEAST,DirectionTypes.DIRECTION_EAST,DirectionTypes.DIRECTION_SOUTHEAST,
  DirectionTypes.DIRECTION_SOUTHWEST,DirectionTypes.DIRECTION_WEST,DirectionTypes.DIRECTION_NORTHWEST}
 for _,c in Players[me]:GetCities():Members() do
