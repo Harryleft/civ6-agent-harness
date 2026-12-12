@@ -734,10 +734,10 @@ def narrate_religion_founding_status(status: lq.ReligionFoundingStatus) -> str:
 
 def narrate_dedications(status: lq.DedicationStatus) -> str:
     eras = ("Ancient", "Classical", "Medieval", "Renaissance", "Industrial", "Modern", "Atomic", "Information")
-    era = eras[status.era] if 0 <= status.era < len(eras) else f"Era {status.era}"
+    era = status.era_name or (f"{eras[status.era]} Era" if 0 <= status.era < len(eras) else f"Era {status.era}")
     choosing = status.selections_allowed > 0
     return render_lines(
-        f"{status.age_type} Age — {era} Era",
+        f"{status.age_type} Age — {era}",
         f"Era score: {status.era_score} | Next-era thresholds (Dark: {status.dark_threshold}, Golden: {status.golden_threshold})",
         fragment(f"\nActive dedications: {', '.join(status.active or [])}", bool(status.active)),
         section(f"\n{status.selections_allowed} dedication(s) to choose:", status.choices, lambda c: f"  [{c.index}] {c.name}: {c.golden_desc if status.age_type in ('Golden', 'Heroic') else c.dark_desc if status.age_type == 'Dark' else c.normal_desc}", when=choosing),

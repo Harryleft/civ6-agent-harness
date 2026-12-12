@@ -244,13 +244,13 @@ def test_generated_strategy_readers_return_named_reports():
             if "MAP_RESOURCE_TYPES|" in source:
                 return ["MAP_RESOURCE_TYPES|CIVILIZATION_TEST|1|0|20|2"]
             assert "GetPlayerCommemorateChoices" in source
-            return ["STATUS|Golden|1|42|35|50|1", "CHOICE|3|Monumentality|Normal|Golden bonus|Dark"]
+            return ["STATUS|Golden|8|42|35|50|1|未来时代", "CHOICE|3|Monumentality|Normal|Golden bonus|Dark"]
 
     ctx = make_ctx(game=server.GameState(StrategyConn()))
     strategic = run(server.get_strategic_map(ctx))
     assert "Capital (10,20): NE:4" in strategic and "SILK+ at (12,20)" in strategic
     dedications = run(server.get_dedications(ctx))
-    assert "Golden Age — Classical Era" in dedications and "[3] Monumentality: Golden bonus" in dedications
+    assert "Golden Age — 未来时代" in dedications and "[3] Monumentality: Golden bonus" in dedications
 
 
 class TestGetSpies:

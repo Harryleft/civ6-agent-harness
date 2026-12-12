@@ -161,7 +161,8 @@ end""")
 def build_dedications_query() -> str:
     return end_lua("""local me=Game.GetLocalPlayer(); local pEras=Game.GetEras(); local age="Normal"
 if pEras:HasHeroicGoldenAge(me) then age="Heroic" elseif pEras:HasGoldenAge(me) then age="Golden" elseif pEras:HasDarkAge(me) then age="Dark" end
-print("STATUS|"..age.."|"..pEras:GetCurrentEra().."|"..pEras:GetPlayerCurrentScore(me).."|"..(pEras:GetPlayerDarkAgeThreshold(me) or 0).."|"..(pEras:GetPlayerGoldenAgeThreshold(me) or 0).."|"..pEras:GetPlayerNumAllowedCommemorations(me))
+local era=pEras:GetCurrentEra(); local row=GameInfo.Eras[era]
+print("STATUS|"..age.."|"..era.."|"..pEras:GetPlayerCurrentScore(me).."|"..(pEras:GetPlayerDarkAgeThreshold(me) or 0).."|"..(pEras:GetPlayerGoldenAgeThreshold(me) or 0).."|"..pEras:GetPlayerNumAllowedCommemorations(me).."|"..(row and Locale.Lookup(row.Name) or ""))
 for _,a in ipairs(pEras:GetPlayerActiveCommemorations(me) or {}) do local row=GameInfo.CommemorationTypes[a]; if row then print("ACTIVE|"..row.CommemorationType) end end
 for _,idx in ipairs(pEras:GetPlayerCommemorateChoices(me) or {}) do
     local r=GameInfo.CommemorationTypes[idx]
@@ -230,12 +231,14 @@ def parse_city_states_response(lines: list[str]) -> EnvoyStatus:
 
 def parse_dedications_response(lines: list[str]) -> DedicationStatus:
     age_type, era, era_score, dark_t, gold_t, allowed = "Normal", 0, 0, 0, 0, 0; active, choices = [], []
+    era_name = None
     for line in lines:
         if line.startswith("STATUS|"):
-            p = line.split("|")
+            p = line.split("|", 7)
+            era_name = p[7].strip() or None if len(p) == 8 else None
             if len(p) >= 7: age_type, era, era_score, dark_t, gold_t, allowed = p[1], int(p[2]), int(p[3]), int(p[4]), int(p[5]), int(p[6])
         elif line.startswith("ACTIVE|"): active.append(line.split("|", 1)[1])
         elif line.startswith("CHOICE|"):
             p = line.split("|", 5)
             if len(p) >= 6: choices.append(DedicationChoice(int(p[1]), p[2], p[3], p[4], p[5]))
-    return DedicationStatus(age_type, era, era_score, dark_t, gold_t, allowed, active, choices)
+    return DedicationStatus(age_type, era, era_score, dark_t, gold_t, allowed, active, choices, era_name)

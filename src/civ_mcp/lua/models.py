@@ -279,7 +279,7 @@ UnitUpgradeInfo = _dto('UnitUpgradeInfo', (
 DedicationChoice = _dto('DedicationChoice', 'index: int; name: str; normal_desc: str; golden_desc: str; dark_desc: str')
 DedicationStatus = _dto('DedicationStatus', (
     'age_type: str; era: int; era_score: int; dark_threshold: int; golden_threshold: int; selections_allowed: int; '
-    'active: list[str] = []; choices: list[DedicationChoice] = []'
+    'active: list[str] = []; choices: list[DedicationChoice] = []; era_name: str | None = None'
 ))
 DistrictPlacement = _dto('DistrictPlacement', (
     'x: int; y: int; adjacency: dict[str, float | None]; total_adjacency: float | None; terrain_desc: str'
