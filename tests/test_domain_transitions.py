@@ -97,6 +97,13 @@ LATE_MALI_ITEMS = (*REPAIR_ITEMS, "BUILDING_SEWER", "BUILDING_SHRINE", "BUILDING
 SPAIN_ITEMS = (*LATE_MALI_ITEMS, "PROJECT_SEND_AID", "BUILDING_GILDED_VAULT")
 
 
+BALLOT_MALI = SAMPLE.with_name("ballot-mali.json")
+BALLOT_POINTS = [("EV", n) for n in (311, 374, 388)]
+BRANCH_MALI = SAMPLE.with_name("branch-mali.json")
+BRANCH_POINTS = [("EV", n) for n in (107, 188, 211)]
+BRANCH_ITEMS = (*SPAIN_ITEMS, "UNIT_SETTLER", "PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB")
+
+
 def project(index, sources=POINTS, item="UNIT_CULTIST", cities=CITIES, partners=(), *, routes=False, governors=False, queues=False):
     points = []
     selected = readers(cities, partners, routes=routes, governors=governors, queues=queues)
@@ -854,6 +861,37 @@ def test_final_trade_replacement_and_mission_beyond_terminal_turn():
     assert agent.unit_id == 2424832 and agent.mission_end_turn == 253
 
 
+def test_new_ballot_branch_and_arriving_spy():
+    states = mali_states(BALLOT_MALI, BALLOT_POINTS, [1, 2, 3])
+    before, arrived, assigned = states.values()
+    assert [s["congress"].favor for s in states.values()] == [73, 54, 54]
+    assert [s["queues"][131073] for s in states.values()] == [("PROJECT_SEND_AID", n) for n in (8, 7, 7)]
+    travel, = [s for s in before["spies"] if s.status == "in_transit"]
+    assert travel.unit_id is None and travel.return_turn == 238
+    idle, active = [next(s for s in state["spies"] if s.unit_id == 2293766) for state in (arrived, assigned)]
+    assert travel.name == idle.name == active.name
+    assert idle.status == "idle" and "FABRICATE_SCANDAL" in idle.available_ops
+    assert active.status == "on_mission" and not active.available_ops
+    assert (active.current_mission, active.city_owner, active.x, active.y, active.mission_end_turn) == (
+        "FABRICATE_SCANDAL", 9, 16, 19, 246)
+    assert arrived["envoys"] == assigned["envoys"]  # Assignment is not completion.
+
+
+def test_changed_envoy_and_production_survive_score_boundary():
+    states = mali_states(BRANCH_MALI, BRANCH_POINTS, [1, 2, 3])
+    before, changed, final = states.values()
+    assert [s["envoys"].tokens_available for s in states.values()] == [15, 14, 14]
+    assert [s["envoys"].game_over for s in states.values()] == [False, False, True]
+    assert [next(c.effective_envoys for c in s["envoys"].city_states if c.player_id == 9)
+            for s in states.values()] == [13, 14, 14]
+    assert before["queues"][131073] == ("PROJECT_SEND_AID", 5)
+    project = "PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB"
+    assert [s["queues"][131073] for s in (changed, final)] == [(project, 13), (project, 12)]
+    assert changed["trade_2"].our_gold == before["trade_2"].our_gold
+    assert changed["trade_2"].our_favor == before["trade_2"].our_favor
+    assert not any(c.can_send_envoy for c in final["envoys"].city_states)
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
@@ -862,6 +900,8 @@ if __name__ == "__main__":
                          (INDONESIA, project(index, INDONESIA_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (SESSION, project(index, SESSION_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (BENTZ, project(index, BENTZ_POINTS, LATE_MALI_ITEMS, CITIES, [2], routes=True, governors=True, queues=True)),
+                         (BALLOT_MALI, project(index, BALLOT_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
+                         (BRANCH_MALI, project(index, BRANCH_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (FINAL_MALI, project(index, FINAL_POINTS, SPAIN_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (SPAIN, project(index, SPAIN_POINTS, SPAIN_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (PLEDGE, project(index, PLEDGE_POINTS, LATE_MALI_ITEMS, CITIES, [1, 2], routes=True, governors=True, queues=True)),
@@ -909,4 +949,6 @@ if __name__ == "__main__":
     test_harbor_escape_promotion_and_same_turn_interruption()
     test_congress_aid_alliance_expiry_and_commerce()
     test_final_trade_replacement_and_mission_beyond_terminal_turn()
+    test_new_ballot_branch_and_arriving_spy()
+    test_changed_envoy_and_production_survive_score_boundary()
     print(f"Verified {total} live observations against raw receipts")

@@ -100,6 +100,15 @@ def timelines(*, terminal=False):
             assert final["turn"] > points[-1]["turn"]
             points.append(dict(final, final=True))
         yield points
+    if terminal:
+        # Same world, different checkpoint branches. Never pair a donor from
+        # the T237 ballot replay with a target in the separate T250 reload.
+        for name in ("ballot-mali.json", "branch-mali.json"):
+            points = json.loads(SAMPLE.with_name(name).read_text())
+            if name == "branch-mali.json":
+                assert points[-1]["source"] == "EV211"
+                points[-1]["final"] = True  # EV203 and EV217
+            yield points
 
 
 @lru_cache(maxsize=16)
