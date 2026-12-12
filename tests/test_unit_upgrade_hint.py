@@ -1,7 +1,8 @@
 """Upgrade hints must use the target already returned by the native command."""
 import asyncio
 from lupa.lua51 import LuaRuntime
-from civ_api import GameState
+from civ_api import GameState, server
+from test_server import make_ctx
 
 
 class UpgradeHintConn:
@@ -52,3 +53,47 @@ def read(conn):
 def test_native_zero_reference_is_not_treated_as_absent():
     value = read(UpgradeHintConn("target=0"))
     assert value.upgrade_target == "UNIT_NATIVE_ZERO"
+
+
+def test_unit_roster_reports_only_native_promotions_available_now():
+    conn=UpgradeHintConn("""
+UnitCommandTypes.PROMOTE=8;UnitCommandResults.PROMOTIONS='promotions'
+GameInfo.UnitPromotions={[3]={Index=3,UnitPromotionType='PROMOTION_BATTLECRY'}}
+local base=UnitManager.CanStartCommand
+choices={3};available=true
+UnitManager.CanStartCommand=function(u,command,loose,details)
+ if command==8 then
+  assert(u==unit and loose==false and details==true)
+  return available,{promotions=choices}
+ end
+ return base(u,command,loose,details)
+end
+""")
+    state=GameState(conn)
+    assert asyncio.run(state.get_units())[0].needs_promotion is True
+    assert "NEEDS PROMOTION" in asyncio.run(server.get_units(make_ctx(game=state)))
+    conn.lua.execute('available=false')
+    assert asyncio.run(state.get_units())[0].needs_promotion is False
+    conn.lua.execute('available=true;choices={}')
+    assert asyncio.run(state.get_units())[0].needs_promotion is False
+    conn.lua.execute('choices=nil')
+    assert asyncio.run(state.get_units())[0].needs_promotion is None
+    assert conn.lua.eval('requests')==0
+
+
+def test_spent_great_person_has_zero_remaining_charges_even_when_starting_total_is_three():
+    conn=UpgradeHintConn("""
+GameInfo.Units[21]={UnitType='UNIT_GREAT_ARTIST'}
+local artist={Index=5,ActionCharges=3}
+GameInfo.GreatPersonIndividuals=function()
+ local seen=false;return function() if not seen then seen=true;return artist end end end
+remaining=0
+unit.GetGreatPerson=function() return {
+ GetIndividual=function() return 5 end,GetActionCharges=function() return remaining end} end
+""")
+    state=GameState(conn)
+    assert asyncio.run(state.get_units())[0].build_charges==0
+    assert 'charges:3' not in asyncio.run(server.get_units(make_ctx(game=state)))
+    conn.lua.execute('remaining=1')
+    assert asyncio.run(state.get_units())[0].build_charges==1
+    assert conn.lua.eval('requests')==0

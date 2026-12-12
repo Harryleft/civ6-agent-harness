@@ -98,10 +98,6 @@ for _,u in Players[id]:GetUnits():Members() do
   local gp=u:GetGreatPerson()
   if gp then
    local gpc=observed(function() return gp:GetActionCharges() end); if gpc and gpc>0 then charges=gpc end
-   if charges==0 then pcall(function()
-    local indIdx=gp:GetIndividual()
-    for ind in GameInfo.GreatPersonIndividuals() do if ind.Index==indIdx then charges=ind.ActionCharges or 0; break end end
-   end) end
   end
   if charges==0 then local sp=observed(function() return u:GetSpreadCharges() end); if sp and sp>0 then charges=sp end end
   local relName,rIdx="",observed(function() return u:GetReligionType() end)
@@ -125,6 +121,19 @@ for _,u in Players[id]:GetUnits():Members() do
     end
    end end
   end
+  local promotable=observed(function()
+   if not UnitCommandTypes or not UnitCommandTypes.PROMOTE then return nil end
+   local allowed,result=UnitManager.CanStartCommand(u,UnitCommandTypes.PROMOTE,false,true)
+   if type(allowed)~="boolean" then return nil end
+   if not allowed then return false end
+   local candidates=result and result[UnitCommandResults.PROMOTIONS]
+   if type(candidates)~="table" then return nil end
+   for _,index in pairs(candidates) do
+    local promotion=GameInfo.UnitPromotions[index]
+    if promotion and promotion.Index==index then return true end
+   end
+   return false
+  end)
   local canUp,upName,upCost=false,"",0
   pcall(function()
    local allowed,res=UnitManager.CanStartCommand(u,UnitCommandTypes.UPGRADE,nil,true)
@@ -151,7 +160,7 @@ for _,u in Players[id]:GetUnits():Members() do
    end
   end
   emit("UNIT",uid,uid%65536,nm,ut,x,y,u:GetMovesRemaining(),u:GetMaxMoves(),u:GetMaxDamage()-u:GetDamage(),u:GetMaxDamage(),
-   cs,rs,charges,targets,false,canUp,upName,upCost,validImps,relName,unitReady(u))
+   cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u))
  end
 end
 print("UNITS_JSON|"..encode({schema_version=1,rows=rows}))""")
@@ -690,7 +699,7 @@ def _wire_row(row, tag, schema):
 
 
 _UNIT_SCHEMA = ("int", "int", "str", "str", "int", "int", "float", "float", "int", "int", "int", "int",
-                "int", "str[]", "bool", "bool", "str", "int", "str[]", "str", "bool?")
+                "int", "str[]", "bool?", "bool", "str", "int", "str[]", "str", "bool?")
 _THREAT_SCHEMA = ("str", "int", "int", "int", "int", "int", "int", "int", "int", "str", "bool", "int")
 
 
