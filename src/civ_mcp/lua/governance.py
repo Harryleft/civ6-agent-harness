@@ -5,7 +5,7 @@ import re
 
 from civ_mcp.lua._helpers import SENTINEL, native_integer
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
-from civ_mcp.lua._query_lib import LUA_BOOL_FIELD, LUA_CS_TYPES, LUA_FINITE_NN, LUA_GOVERNOR_COUNTDOWN, LUA_READ_SAFE, end_lua
+from civ_mcp.lua._query_lib import LUA_BOOL_FIELD, LUA_CS_TYPES, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_GOVERNOR_COUNTDOWN, LUA_READ_SAFE, end_lua
 from civ_mcp.lua.models import (
     AppointedGovernor, CityStateInfo, DedicationChoice, DedicationStatus,
     EnvoyStatus, GovernmentStatus, GovernorInfo, GovernorPromotion,
@@ -177,15 +177,32 @@ print("CS_COUNT|"..count)""")
 
 
 def build_dedications_query() -> str:
-    return end_lua("""local me=Game.GetLocalPlayer(); local pEras=Game.GetEras(); local age="Normal"
-if pEras:HasHeroicGoldenAge(me) then age="Heroic" elseif pEras:HasGoldenAge(me) then age="Golden" elseif pEras:HasDarkAge(me) then age="Dark" end
-local era=pEras:GetCurrentEra(); local row=GameInfo.Eras[era]
-print("STATUS|"..age.."|"..era.."|"..pEras:GetPlayerCurrentScore(me).."|"..(pEras:GetPlayerDarkAgeThreshold(me) or 0).."|"..(pEras:GetPlayerGoldenAgeThreshold(me) or 0).."|"..pEras:GetPlayerNumAllowedCommemorations(me).."|"..(row and Locale.Lookup(row.Name) or ""))
-for _,a in ipairs(pEras:GetPlayerActiveCommemorations(me) or {}) do local row=GameInfo.CommemorationTypes[a]; if row then print("ACTIVE|"..row.CommemorationType) end end
-for _,idx in ipairs(pEras:GetPlayerCommemorateChoices(me) or {}) do
-    local r=GameInfo.CommemorationTypes[idx]
-    if r then print("CHOICE|"..idx.."|"..r.CommemorationType.."|"..(r.NormalAgeBonusDescription and Locale.Lookup(r.NormalAgeBonusDescription) or "").."|"..(r.GoldenAgeBonusDescription and Locale.Lookup(r.GoldenAgeBonusDescription) or "").."|"..(r.DarkAgeBonusDescription and Locale.Lookup(r.DarkAgeBonusDescription) or "")) end
-end""")
+    return LUA_JSON + LUA_DENSE_LEN + end_lua("""local me,e=Game.GetLocalPlayer(),Game.GetEras()
+local rows,emit=rowSink()
+local heroic,golden,dark=e:HasHeroicGoldenAge(me),e:HasGoldenAge(me),e:HasDarkAge(me)
+assert(type(heroic)=="boolean" and type(golden)=="boolean" and type(dark)=="boolean"
+ and not (dark and (heroic or golden)), "Dedication age unknown")
+local age=heroic and "Heroic" or golden and "Golden" or dark and "Dark" or "Normal"
+local era=e:GetCurrentEra(); local entry=GameInfo.Eras[era]
+local allowed=e:GetPlayerNumAllowedCommemorations(me)
+local active=e:GetPlayerActiveCommemorations(me)
+local choices=allowed==0 and {} or e:GetPlayerCommemorateChoices(me)
+emit("STATUS",age,era,e:GetPlayerCurrentScore(me),e:GetPlayerDarkAgeThreshold(me),
+ e:GetPlayerGoldenAgeThreshold(me),allowed,entry and Locale.Lookup(entry.Name) or "",
+ _denseLen(active),_denseLen(choices))
+local function info(index)
+ local r=GameInfo.CommemorationTypes[index]
+ assert(r and r.Index==index,"Dedication index unavailable")
+ return r
+end
+for _,index in ipairs(active or {}) do emit("ACTIVE",index,info(index).CommemorationType) end
+local function description(key) return key and Locale.Lookup(key) or "" end
+for _,index in ipairs(choices or {}) do
+ local r=info(index)
+ emit("CHOICE",index,r.CommemorationType,description(r.NormalAgeBonusDescription),
+  description(r.GoldenAgeBonusDescription),description(r.DarkAgeBonusDescription))
+end
+print("DEDICATION_JSON|"..encode({schema_version=1,rows=rows}))""")
 
 
 def _bool(value): return value if type(value) is bool else None
@@ -269,25 +286,32 @@ def parse_city_states_response(lines: list[str]) -> EnvoyStatus:
 
 
 def parse_dedications_response(lines: list[str]) -> DedicationStatus:
-    headers = [line.split("|", 7) for line in lines if line.startswith("STATUS|")]
-    if len(headers) != 1 or len(headers[0]) < 7:
-        raise ValueError("Dedication status missing, truncated or repeated")
-    header = headers[0]
-    age_type = header[1]
     try:
-        era, era_score, dark_t, gold_t, allowed = map(int, header[2:7])
+        records = decode_rows(lines, "DEDICATION_JSON")
     except ValueError as exc:
-        raise ValueError("Dedication status contains invalid numbers") from exc
-    if age_type not in {"Normal", "Golden", "Heroic", "Dark"} or era < 0 or allowed < 0:
+        raise ValueError("Dedication response unavailable") from exc
+    if not records or records[0][0] != "STATUS" or not valid_cells(records[0][1:], "siiiiisii"):
+        raise ValueError("Dedication status missing or malformed")
+    _, age, era, score, dark, gold, allowed, name, nactive, nchoices = records[0]
+    if age not in {"Normal", "Golden", "Heroic", "Dark"} or min(era, allowed, nactive, nchoices) < 0:
         raise ValueError("Dedication age, era or selection count invalid")
-    era_name = header[7].strip() if len(header) == 8 else None
-    active, choices = [], []
-    for line in lines:
-        if line.startswith("ACTIVE|"): active.append(line.split("|", 1)[1])
-        elif line.startswith("CHOICE|"):
-            p = line.split("|", 5)
-            if len(p) != 6: raise ValueError("Dedication choice is truncated")
-            choices.append(DedicationChoice(int(p[1]), p[2], p[3], p[4], p[5]))
-    if len({c.index for c in choices}) != len(choices) or len(choices) < allowed:
+    active, choices = {}, {}
+    for tag, *cells in records[1:]:
+        if tag not in ("ACTIVE", "CHOICE") or not valid_cells(cells, "is" if tag == "ACTIVE" else "issss"):
+            raise ValueError("Dedication entry malformed")
+        target = active if tag == "ACTIVE" else choices
+        index, key = cells[:2]
+        if index < 0 or index in target or not key:
+            raise ValueError("Dedication identity invalid or repeated")
+        target[index] = key if tag == "ACTIVE" else DedicationChoice(*cells)
+    if len(active) != nactive or len(choices) != nchoices:
+        raise ValueError("Dedication count mismatch")
+    # The native candidate pool can retain selections already used this era.
+    identities = dict(active)
+    for index, choice in choices.items():
+        if identities.setdefault(index, choice.name) != choice.name:
+            raise ValueError("Dedication identity changed")
+    available = [choice for i, choice in choices.items() if i not in active]
+    if len(set(identities.values())) != len(identities) or len(available) < allowed:
         raise ValueError("Dedication choices missing or repeated")
-    return DedicationStatus(age_type, era, era_score, dark_t, gold_t, allowed, active, choices, era_name)
+    return DedicationStatus(age, era, score, dark, gold, allowed, list(active.values()), available if allowed else [], name)

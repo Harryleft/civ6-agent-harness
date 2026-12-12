@@ -256,7 +256,10 @@ def test_generated_strategy_readers_return_named_reports():
             if "MAP_RESOURCE_TYPES|" in source:
                 return ["MAP_RESOURCE_TYPES|CIVILIZATION_TEST|1|0|20|2"]
             assert "GetPlayerCommemorateChoices" in source
-            return ["STATUS|Golden|8|42|35|50|1|未来时代", "CHOICE|3|Monumentality|Normal|Golden bonus|Dark"]
+            return _json_frame("DEDICATION_JSON", [
+                ["STATUS", "Golden", 8, 42, 35, 50, 1, "未来时代", 0, 1],
+                ["CHOICE", 3, "Monumentality", "Normal", "Golden bonus", "Dark"],
+            ])
 
     ctx = make_ctx(game=server.GameState(StrategyConn()))
     strategic = run(server.get_strategic_map(ctx))
@@ -268,12 +271,11 @@ def test_generated_strategy_readers_return_named_reports():
 @pytest.mark.parametrize("damage", ["missing", "truncated", "conflicting", "no_choices"])
 def test_incomplete_dedication_state_cannot_report_an_ancient_normal_age_or_no_choice(damage):
     from civ_api import lua as lq
-    status = "STATUS|Normal|7|13|11|22|0|信息时代"
-    rows = {"missing": [], "truncated": [status[:12]],
-            "conflicting": [status, "STATUS|Normal|0|0|0|0|0|Ancient Era"],
-            "no_choices": ["STATUS|Golden|8|39|57|68|1|未来时代"]}[damage]
+    status = ["STATUS", "Normal", 7, 13, 11, 22, 0, "信息时代", 0, 0]
+    rows = {"missing": [], "truncated": [status[:4]], "conflicting": [status, status],
+            "no_choices": [["STATUS", "Golden", 8, 39, 57, 68, 1, "未来时代", 0, 0]]}[damage]
     with pytest.raises(ValueError, match="Dedication"):
-        lq.parse_dedications_response(rows)
+        lq.parse_dedications_response(_json_frame("DEDICATION_JSON", rows))
 
 
 class TestGetSpies:

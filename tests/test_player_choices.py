@@ -204,3 +204,46 @@ def test_malformed_native_choice_lists_never_submit(mutation):
     conn.lua.execute(mutation)
     assert 'CHOICE_REFUSED' in asyncio.run(GameState(conn).choose_dedication(7))
     assert conn.lua.eval('#submissions') == 0
+
+
+def age_conn():
+    conn = ChoiceConn()
+    conn.lua.execute("""
+Locale={Lookup=function(v) return v end}
+GameInfo.Eras[2].Name="Classical"
+eras.HasHeroicGoldenAge=function() return true end
+eras.HasGoldenAge=function() return true end
+eras.HasDarkAge=function() return false end
+eras.GetPlayerCurrentScore=function() return 21 end
+eras.GetPlayerDarkAgeThreshold=function() return 28 end
+eras.GetPlayerGoldenAgeThreshold=function() return 39 end
+GameInfo.CommemorationTypes[8].NormalAgeBonusDescription='normal|continued'
+GameInfo.CommemorationTypes[8].GoldenAgeBonusDescription='gold|heroic'
+allowed=1
+""")
+    return conn
+
+
+def test_heroic_picker_masks_already_active_choices_and_preserves_localized_text():
+    conn = age_conn()
+    conn.lua.execute("active={7}")
+    status = asyncio.run(GameState(conn).get_dedications())
+    assert [c.index for c in status.choices] == [8]
+    assert status.choices[0].golden_desc == 'gold|heroic'
+    conn.lua.execute('active={7,8};allowed=0')
+    assert asyncio.run(GameState(conn).get_dedications()).choices == []
+
+
+@pytest.mark.parametrize("setup", [
+    "active={[2]=8}", "active={7,7}", "active={7,8}",
+    "choices={[1]=7,[3]=8}", "choices={7,88}",
+    "GameInfo.CommemorationTypes[8].Index=10",
+    "eras.GetPlayerDarkAgeThreshold=function() return nil end",
+    "eras.HasHeroicGoldenAge=function() return nil end",
+])
+def test_unavailable_age_or_incomplete_dedications_cannot_be_presented_as_complete(setup):
+    from civ_api import LuaError
+    conn = age_conn()
+    conn.lua.execute(setup)
+    with pytest.raises((LuaError, ValueError)):
+        asyncio.run(GameState(conn).get_dedications())
