@@ -15,6 +15,15 @@
           },
           "target": "TECH_ADVANCED_FLIGHT",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 22,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_AERODROME",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -91,6 +100,13 @@
         "prerequisites": [
           {
             "id": "TECH_ADVANCED_FLIGHT",
+            "source_ref": {
+              "row": 22,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_AERODROME",
             "source_ref": {
               "row": 22,
               "table": "Buildings"
@@ -595,6 +611,15 @@
           },
           "target": "CIVIC_DRAMA_POETRY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 28,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_THEATER",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -667,6 +692,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_DRAMA_POETRY",
+            "source_ref": {
+              "row": 28,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_THEATER",
             "source_ref": {
               "row": 28,
               "table": "Buildings"
@@ -749,6 +781,15 @@
           },
           "target": "CIVIC_NATURAL_HISTORY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 40,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_WATER_ENTERTAINMENT_COMPLEX",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -825,6 +866,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_NATURAL_HISTORY",
+            "source_ref": {
+              "row": 40,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_WATER_ENTERTAINMENT_COMPLEX",
             "source_ref": {
               "row": 40,
               "table": "Buildings"
@@ -1220,6 +1268,15 @@
           },
           "target": "CIVIC_PROFESSIONAL_SPORTS",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 41,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_WATER_ENTERTAINMENT_COMPLEX",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -1296,6 +1353,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_PROFESSIONAL_SPORTS",
+            "source_ref": {
+              "row": 41,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_WATER_ENTERTAINMENT_COMPLEX",
             "source_ref": {
               "row": 41,
               "table": "Buildings"
@@ -1647,6 +1711,15 @@
           },
           "target": "CIVIC_GAMES_RECREATION",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 42,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_ENTERTAINMENT_COMPLEX",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -1723,6 +1796,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_GAMES_RECREATION",
+            "source_ref": {
+              "row": 42,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_ENTERTAINMENT_COMPLEX",
             "source_ref": {
               "row": 42,
               "table": "Buildings"
@@ -1819,6 +1899,15 @@
           },
           "target": "TECH_MILITARY_ENGINEERING",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 23,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_ENCAMPMENT",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -1895,6 +1984,13 @@
         "prerequisites": [
           {
             "id": "TECH_MILITARY_ENGINEERING",
+            "source_ref": {
+              "row": 23,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_ENCAMPMENT",
             "source_ref": {
               "row": 23,
               "table": "Buildings"
@@ -2129,6 +2225,15 @@
           },
           "target": "TECH_BANKING",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 43,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_COMMERCIAL_HUB",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -2201,6 +2306,13 @@
         "prerequisites": [
           {
             "id": "TECH_BANKING",
+            "source_ref": {
+              "row": 43,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_COMMERCIAL_HUB",
             "source_ref": {
               "row": 43,
               "table": "Buildings"
@@ -2297,6 +2409,15 @@
           },
           "target": "TECH_BRONZE_WORKING",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 24,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_ENCAMPMENT",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -2373,6 +2494,13 @@
         "prerequisites": [
           {
             "id": "TECH_BRONZE_WORKING",
+            "source_ref": {
+              "row": 24,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_ENCAMPMENT",
             "source_ref": {
               "row": 24,
               "table": "Buildings"
@@ -3137,6 +3265,15 @@
           },
           "target": "TECH_RADIO",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 29,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_THEATER",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -3209,6 +3346,13 @@
         "prerequisites": [
           {
             "id": "TECH_RADIO",
+            "source_ref": {
+              "row": 29,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_THEATER",
             "source_ref": {
               "row": 29,
               "table": "Buildings"
@@ -3727,6 +3871,15 @@
           },
           "target": "TECH_CASTLES",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 44,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_CITY_CENTER",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -3803,6 +3956,13 @@
         "prerequisites": [
           {
             "id": "TECH_CASTLES",
+            "source_ref": {
+              "row": 44,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_CITY_CENTER",
             "source_ref": {
               "row": 44,
               "table": "Buildings"
@@ -3912,7 +4072,17 @@
         "en_US": "Cathedral",
         "zh_Hans_CN": "大教堂"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 96,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HOLY_SITE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -3980,7 +4150,15 @@
             "zh_Hans_CN": "大教堂"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_HOLY_SITE",
+            "source_ref": {
+              "row": 96,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -4579,6 +4757,15 @@
           },
           "target": "TECH_INDUSTRIALIZATION",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 46,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_INDUSTRIAL_ZONE",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -4655,6 +4842,13 @@
         "prerequisites": [
           {
             "id": "TECH_INDUSTRIALIZATION",
+            "source_ref": {
+              "row": 46,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_INDUSTRIAL_ZONE",
             "source_ref": {
               "row": 46,
               "table": "Buildings"
@@ -5621,7 +5815,17 @@
         "en_US": "Dar-e Mehr",
         "zh_Hans_CN": "拜火神庙"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 97,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HOLY_SITE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -5693,7 +5897,15 @@
             "zh_Hans_CN": "拜火神庙"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_HOLY_SITE",
+            "source_ref": {
+              "row": 97,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -6054,6 +6266,15 @@
           },
           "target": "TECH_INDUSTRIALIZATION",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 47,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_INDUSTRIAL_ZONE",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -6130,6 +6351,13 @@
         "prerequisites": [
           {
             "id": "TECH_INDUSTRIALIZATION",
+            "source_ref": {
+              "row": 47,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_INDUSTRIAL_ZONE",
             "source_ref": {
               "row": 47,
               "table": "Buildings"
@@ -6628,6 +6856,15 @@
           },
           "target": "TECH_INDUSTRIALIZATION",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 48,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_INDUSTRIAL_ZONE",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -6704,6 +6941,13 @@
         "prerequisites": [
           {
             "id": "TECH_INDUSTRIALIZATION",
+            "source_ref": {
+              "row": 48,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_INDUSTRIAL_ZONE",
             "source_ref": {
               "row": 48,
               "table": "Buildings"
@@ -6868,6 +7112,15 @@
           },
           "target": "CIVIC_NATURAL_HISTORY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 49,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_WATER_ENTERTAINMENT_COMPLEX",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -6944,6 +7197,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_NATURAL_HISTORY",
+            "source_ref": {
+              "row": 49,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_WATER_ENTERTAINMENT_COMPLEX",
             "source_ref": {
               "row": 49,
               "table": "Buildings"
@@ -7081,6 +7341,15 @@
           },
           "target": "TECH_RADIO",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 31,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_THEATER",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -7157,6 +7426,13 @@
         "prerequisites": [
           {
             "id": "TECH_RADIO",
+            "source_ref": {
+              "row": 31,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_THEATER",
             "source_ref": {
               "row": 31,
               "table": "Buildings"
@@ -7381,6 +7657,15 @@
           },
           "target": "TECH_COMPUTERS",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 50,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_CITY_CENTER",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -7461,6 +7746,13 @@
               "row": 50,
               "table": "Buildings"
             }
+          },
+          {
+            "id": "DISTRICT_CITY_CENTER",
+            "source_ref": {
+              "row": 50,
+              "table": "Buildings"
+            }
           }
         ],
         "related_records": [
@@ -7520,6 +7812,15 @@
             "table": "Buildings"
           },
           "target": "TECH_REPLACEABLE_PARTS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 51,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_NEIGHBORHOOD",
           "type": "prerequisite"
         }
       ],
@@ -7597,6 +7898,13 @@
         "prerequisites": [
           {
             "id": "TECH_REPLACEABLE_PARTS",
+            "source_ref": {
+              "row": 51,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_NEIGHBORHOOD",
             "source_ref": {
               "row": 51,
               "table": "Buildings"
@@ -7964,6 +8272,15 @@
           },
           "target": "TECH_ELECTRICITY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 52,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_INDUSTRIAL_ZONE",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -8040,6 +8357,13 @@
         "prerequisites": [
           {
             "id": "TECH_ELECTRICITY",
+            "source_ref": {
+              "row": 52,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_INDUSTRIAL_ZONE",
             "source_ref": {
               "row": 52,
               "table": "Buildings"
@@ -8660,7 +8984,17 @@
         "en_US": "Foreign Ministry",
         "zh_Hans_CN": "外交部"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 54,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_GOVERNMENT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -8732,7 +9066,15 @@
             "zh_Hans_CN": "外交部"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_GOVERNMENT",
+            "source_ref": {
+              "row": 54,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -9221,7 +9563,17 @@
         "en_US": "Warlord's Throne",
         "zh_Hans_CN": "军阀宝座"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 55,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_GOVERNMENT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -9293,7 +9645,15 @@
             "zh_Hans_CN": "军阀宝座"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_GOVERNMENT",
+            "source_ref": {
+              "row": 55,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -9515,7 +9875,17 @@
         "en_US": "National History Museum",
         "zh_Hans_CN": "国家历史博物馆"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 56,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_GOVERNMENT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -9587,7 +9957,15 @@
             "zh_Hans_CN": "国家历史博物馆"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_GOVERNMENT",
+            "source_ref": {
+              "row": 56,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -9668,7 +10046,17 @@
         "en_US": "Grand Master's Chapel",
         "zh_Hans_CN": "骑士团长礼拜堂"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 57,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_GOVERNMENT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -9740,7 +10128,15 @@
             "zh_Hans_CN": "骑士团长礼拜堂"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_GOVERNMENT",
+            "source_ref": {
+              "row": 57,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -10557,7 +10953,17 @@
         "en_US": "War Department",
         "zh_Hans_CN": "作战部"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 58,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_GOVERNMENT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -10629,7 +11035,15 @@
             "zh_Hans_CN": "作战部"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_GOVERNMENT",
+            "source_ref": {
+              "row": 58,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -10779,7 +11193,17 @@
         "en_US": "Royal Society",
         "zh_Hans_CN": "皇家学会"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 59,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_GOVERNMENT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -10851,7 +11275,15 @@
             "zh_Hans_CN": "皇家学会"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_GOVERNMENT",
+            "source_ref": {
+              "row": 59,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -11001,7 +11433,17 @@
         "en_US": "Intelligence Agency",
         "zh_Hans_CN": "情报局"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 60,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_GOVERNMENT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -11073,7 +11515,15 @@
             "zh_Hans_CN": "情报局"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_GOVERNMENT",
+            "source_ref": {
+              "row": 60,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -11407,7 +11857,17 @@
         "en_US": "Audience Chamber",
         "zh_Hans_CN": "谒见厅"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 61,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_GOVERNMENT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -11479,7 +11939,15 @@
             "zh_Hans_CN": "谒见厅"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_GOVERNMENT",
+            "source_ref": {
+              "row": 61,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -11865,7 +12333,17 @@
         "en_US": "Ancestral Hall",
         "zh_Hans_CN": "祠堂"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 62,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_GOVERNMENT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -11937,7 +12415,15 @@
             "zh_Hans_CN": "祠堂"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_GOVERNMENT",
+            "source_ref": {
+              "row": 62,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -12201,6 +12687,15 @@
           },
           "target": "TECH_POTTERY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 63,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_CITY_CENTER",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -12277,6 +12772,13 @@
               "row": 63,
               "table": "Buildings"
             }
+          },
+          {
+            "id": "DISTRICT_CITY_CENTER",
+            "source_ref": {
+              "row": 63,
+              "table": "Buildings"
+            }
           }
         ],
         "related_records": [
@@ -12326,6 +12828,15 @@
             "table": "Buildings"
           },
           "target": "TECH_BANKING",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 64,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_COMMERCIAL_HUB",
           "type": "prerequisite"
         }
       ],
@@ -12403,6 +12914,13 @@
         "prerequisites": [
           {
             "id": "TECH_BANKING",
+            "source_ref": {
+              "row": 64,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_COMMERCIAL_HUB",
             "source_ref": {
               "row": 64,
               "table": "Buildings"
@@ -13923,7 +14441,17 @@
         "en_US": "Gurdwara",
         "zh_Hans_CN": "谒师所"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 98,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HOLY_SITE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -13991,7 +14519,15 @@
             "zh_Hans_CN": "谒师所"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_HOLY_SITE",
+            "source_ref": {
+              "row": 98,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -14357,6 +14893,15 @@
           },
           "target": "TECH_FLIGHT",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 25,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_AERODROME",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -14433,6 +14978,13 @@
         "prerequisites": [
           {
             "id": "TECH_FLIGHT",
+            "source_ref": {
+              "row": 25,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_AERODROME",
             "source_ref": {
               "row": 25,
               "table": "Buildings"
@@ -15555,6 +16107,15 @@
           },
           "target": "TECH_ELECTRICITY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 67,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_DAM",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -15631,6 +16192,13 @@
         "prerequisites": [
           {
             "id": "TECH_ELECTRICITY",
+            "source_ref": {
+              "row": 67,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_DAM",
             "source_ref": {
               "row": 67,
               "table": "Buildings"
@@ -15905,7 +16473,17 @@
         "en_US": "Large Rocket",
         "zh_Hans_CN": "大型火箭"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 100,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_SPACEPORT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -15973,7 +16551,15 @@
             "zh_Hans_CN": "大型火箭"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_SPACEPORT",
+            "source_ref": {
+              "row": 100,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [],
         "unlocks": []
       },
@@ -16005,6 +16591,15 @@
             "table": "Buildings"
           },
           "target": "TECH_WRITING",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 91,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_CAMPUS",
           "type": "prerequisite"
         }
       ],
@@ -16078,6 +16673,13 @@
         "prerequisites": [
           {
             "id": "TECH_WRITING",
+            "source_ref": {
+              "row": 91,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_CAMPUS",
             "source_ref": {
               "row": 91,
               "table": "Buildings"
@@ -16174,6 +16776,15 @@
           },
           "target": "TECH_CELESTIAL_NAVIGATION",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 68,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HARBOR",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -16250,6 +16861,13 @@
         "prerequisites": [
           {
             "id": "TECH_CELESTIAL_NAVIGATION",
+            "source_ref": {
+              "row": 68,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_HARBOR",
             "source_ref": {
               "row": 68,
               "table": "Buildings"
@@ -18921,6 +19539,15 @@
           },
           "target": "CIVIC_THEOLOGY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 93,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_CAMPUS",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -18997,6 +19624,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_THEOLOGY",
+            "source_ref": {
+              "row": 93,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_CAMPUS",
             "source_ref": {
               "row": 93,
               "table": "Buildings"
@@ -19401,6 +20035,15 @@
           },
           "target": "CIVIC_DRAMA_POETRY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 33,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_THEATER",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -19477,6 +20120,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_DRAMA_POETRY",
+            "source_ref": {
+              "row": 33,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_THEATER",
             "source_ref": {
               "row": 33,
               "table": "Buildings"
@@ -19895,6 +20545,15 @@
           },
           "target": "TECH_CURRENCY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 69,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_COMMERCIAL_HUB",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -19971,6 +20630,13 @@
         "prerequisites": [
           {
             "id": "TECH_CURRENCY",
+            "source_ref": {
+              "row": 69,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_COMMERCIAL_HUB",
             "source_ref": {
               "row": 69,
               "table": "Buildings"
@@ -20127,7 +20793,17 @@
         "en_US": "Medium Rocket",
         "zh_Hans_CN": "中型火箭"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 101,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_SPACEPORT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -20195,7 +20871,15 @@
             "zh_Hans_CN": "中型火箭"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_SPACEPORT",
+            "source_ref": {
+              "row": 101,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [],
         "unlocks": []
       },
@@ -20650,7 +21334,17 @@
         "en_US": "Meeting House",
         "zh_Hans_CN": "礼拜堂"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 102,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HOLY_SITE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -20718,7 +21412,15 @@
             "zh_Hans_CN": "礼拜堂"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_HOLY_SITE",
+            "source_ref": {
+              "row": 102,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -20811,6 +21513,15 @@
           },
           "target": "TECH_MILITARY_SCIENCE",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 26,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_ENCAMPMENT",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -20887,6 +21598,13 @@
         "prerequisites": [
           {
             "id": "TECH_MILITARY_SCIENCE",
+            "source_ref": {
+              "row": 26,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_ENCAMPMENT",
             "source_ref": {
               "row": 26,
               "table": "Buildings"
@@ -21445,7 +22163,17 @@
         "en_US": "Monument",
         "zh_Hans_CN": "纪念碑"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 34,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_CITY_CENTER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -21517,7 +22245,15 @@
             "zh_Hans_CN": "纪念碑"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_CITY_CENTER",
+            "source_ref": {
+              "row": 34,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -21762,7 +22498,17 @@
         "en_US": "Mosque",
         "zh_Hans_CN": "清真寺"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 103,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HOLY_SITE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -21834,7 +22580,15 @@
             "zh_Hans_CN": "清真寺"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_HOLY_SITE",
+            "source_ref": {
+              "row": 103,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -22048,6 +22802,15 @@
           },
           "target": "CIVIC_HUMANISM",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 35,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_THEATER",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -22124,6 +22887,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_HUMANISM",
+            "source_ref": {
+              "row": 35,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_THEATER",
             "source_ref": {
               "row": 35,
               "table": "Buildings"
@@ -22220,6 +22990,15 @@
           },
           "target": "CIVIC_HUMANISM",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 36,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_THEATER",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -22296,6 +23075,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_HUMANISM",
+            "source_ref": {
+              "row": 36,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_THEATER",
             "source_ref": {
               "row": 36,
               "table": "Buildings"
@@ -24197,7 +24983,17 @@
         "en_US": "Pagoda",
         "zh_Hans_CN": "宝塔"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 104,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HOLY_SITE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -24269,7 +25065,15 @@
             "zh_Hans_CN": "宝塔"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_HOLY_SITE",
+            "source_ref": {
+              "row": 104,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -24407,7 +25211,17 @@
         "en_US": "Palace",
         "zh_Hans_CN": "宫殿"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 71,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_CITY_CENTER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -24475,7 +25289,15 @@
             "zh_Hans_CN": "宫殿"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_CITY_CENTER",
+            "source_ref": {
+              "row": 71,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -25512,6 +26334,15 @@
           },
           "target": "TECH_NUCLEAR_FISSION",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 74,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_INDUSTRIAL_ZONE",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -25588,6 +26419,13 @@
         "prerequisites": [
           {
             "id": "TECH_NUCLEAR_FISSION",
+            "source_ref": {
+              "row": 74,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_INDUSTRIAL_ZONE",
             "source_ref": {
               "row": 74,
               "table": "Buildings"
@@ -26073,7 +26911,17 @@
         "en_US": "Queen's Bibliotheque",
         "zh_Hans_CN": "女王图书馆"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 38,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_GOVERNMENT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -26145,7 +26993,15 @@
             "zh_Hans_CN": "女王图书馆"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_GOVERNMENT",
+            "source_ref": {
+              "row": 38,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -26263,6 +27119,15 @@
           },
           "target": "TECH_CHEMISTRY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 94,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_CAMPUS",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -26335,6 +27200,13 @@
         "prerequisites": [
           {
             "id": "TECH_CHEMISTRY",
+            "source_ref": {
+              "row": 94,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_CAMPUS",
             "source_ref": {
               "row": 94,
               "table": "Buildings"
@@ -26885,6 +27757,15 @@
           },
           "target": "TECH_ELECTRICITY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 76,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HARBOR",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -26961,6 +27842,13 @@
         "prerequisites": [
           {
             "id": "TECH_ELECTRICITY",
+            "source_ref": {
+              "row": 76,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_HARBOR",
             "source_ref": {
               "row": 76,
               "table": "Buildings"
@@ -27369,6 +28257,15 @@
           },
           "target": "TECH_SANITATION",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 77,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_CITY_CENTER",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -27445,6 +28342,13 @@
               "row": 77,
               "table": "Buildings"
             }
+          },
+          {
+            "id": "DISTRICT_CITY_CENTER",
+            "source_ref": {
+              "row": 77,
+              "table": "Buildings"
+            }
           }
         ],
         "related_records": [],
@@ -27478,6 +28382,15 @@
             "table": "Buildings"
           },
           "target": "TECH_MASS_PRODUCTION",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 78,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HARBOR",
           "type": "prerequisite"
         }
       ],
@@ -27555,6 +28468,13 @@
         "prerequisites": [
           {
             "id": "TECH_MASS_PRODUCTION",
+            "source_ref": {
+              "row": 78,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_HARBOR",
             "source_ref": {
               "row": 78,
               "table": "Buildings"
@@ -27895,6 +28815,15 @@
           },
           "target": "CIVIC_CAPITALISM",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 39,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_NEIGHBORHOOD",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -27971,6 +28900,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_CAPITALISM",
+            "source_ref": {
+              "row": 39,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_NEIGHBORHOOD",
             "source_ref": {
               "row": 39,
               "table": "Buildings"
@@ -28134,6 +29070,15 @@
           },
           "target": "TECH_ASTROLOGY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 88,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HOLY_SITE",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -28214,6 +29159,13 @@
               "row": 88,
               "table": "Buildings"
             }
+          },
+          {
+            "id": "DISTRICT_HOLY_SITE",
+            "source_ref": {
+              "row": 88,
+              "table": "Buildings"
+            }
           }
         ],
         "related_records": [
@@ -28283,7 +29235,17 @@
         "en_US": "Small Rocket",
         "zh_Hans_CN": "小型火箭"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 105,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_SPACEPORT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -28351,7 +29313,15 @@
             "zh_Hans_CN": "小型火箭"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_SPACEPORT",
+            "source_ref": {
+              "row": 105,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [],
         "unlocks": []
       },
@@ -28383,6 +29353,15 @@
             "table": "Buildings"
           },
           "target": "TECH_HORSEBACK_RIDING",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 27,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_ENCAMPMENT",
           "type": "prerequisite"
         }
       ],
@@ -28460,6 +29439,13 @@
         "prerequisites": [
           {
             "id": "TECH_HORSEBACK_RIDING",
+            "source_ref": {
+              "row": 27,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_ENCAMPMENT",
             "source_ref": {
               "row": 27,
               "table": "Buildings"
@@ -28680,6 +29666,15 @@
           },
           "target": "CIVIC_PROFESSIONAL_SPORTS",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 79,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_ENTERTAINMENT_COMPLEX",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -28756,6 +29751,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_PROFESSIONAL_SPORTS",
+            "source_ref": {
+              "row": 79,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_ENTERTAINMENT_COMPLEX",
             "source_ref": {
               "row": 79,
               "table": "Buildings"
@@ -29105,6 +30107,15 @@
           },
           "target": "TECH_SIEGE_TACTICS",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 80,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_CITY_CENTER",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -29181,6 +30192,13 @@
         "prerequisites": [
           {
             "id": "TECH_SIEGE_TACTICS",
+            "source_ref": {
+              "row": 80,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_CITY_CENTER",
             "source_ref": {
               "row": 80,
               "table": "Buildings"
@@ -29336,6 +30354,15 @@
           },
           "target": "CIVIC_THEOLOGY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 89,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HOLY_SITE",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -29412,6 +30439,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_THEOLOGY",
+            "source_ref": {
+              "row": 89,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_HOLY_SITE",
             "source_ref": {
               "row": 89,
               "table": "Buildings"
@@ -29810,6 +30844,15 @@
           },
           "target": "TECH_ECONOMICS",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 81,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_COMMERCIAL_HUB",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -29882,6 +30925,13 @@
         "prerequisites": [
           {
             "id": "TECH_ECONOMICS",
+            "source_ref": {
+              "row": 81,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_COMMERCIAL_HUB",
             "source_ref": {
               "row": 81,
               "table": "Buildings"
@@ -30508,7 +31558,17 @@
         "en_US": "Stupa",
         "zh_Hans_CN": "窣堵波"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 106,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HOLY_SITE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -30576,7 +31636,15 @@
             "zh_Hans_CN": "窣堵波"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_HOLY_SITE",
+            "source_ref": {
+              "row": 106,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -30793,7 +31861,17 @@
         "en_US": "Synagogue",
         "zh_Hans_CN": "犹太教堂"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 107,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HOLY_SITE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -30861,7 +31939,15 @@
             "zh_Hans_CN": "犹太教堂"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_HOLY_SITE",
+            "source_ref": {
+              "row": 107,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -30939,6 +32025,15 @@
           },
           "target": "CIVIC_THEOLOGY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 90,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HOLY_SITE",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -31015,6 +32110,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_THEOLOGY",
+            "source_ref": {
+              "row": 90,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_HOLY_SITE",
             "source_ref": {
               "row": 90,
               "table": "Buildings"
@@ -31536,6 +32638,15 @@
           },
           "target": "CIVIC_NATURAL_HISTORY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 82,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_ENTERTAINMENT_COMPLEX",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -31612,6 +32723,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_NATURAL_HISTORY",
+            "source_ref": {
+              "row": 82,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_ENTERTAINMENT_COMPLEX",
             "source_ref": {
               "row": 82,
               "table": "Buildings"
@@ -31903,6 +33021,15 @@
           },
           "target": "CIVIC_GAMES_RECREATION",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 108,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_ENTERTAINMENT_COMPLEX",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -31983,6 +33110,13 @@
               "row": 108,
               "table": "Buildings"
             }
+          },
+          {
+            "id": "DISTRICT_ENTERTAINMENT_COMPLEX",
+            "source_ref": {
+              "row": 108,
+              "table": "Buildings"
+            }
           }
         ],
         "related_records": [
@@ -32047,6 +33181,15 @@
             "table": "Buildings"
           },
           "target": "TECH_EDUCATION",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 95,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_CAMPUS",
           "type": "prerequisite"
         }
       ],
@@ -32120,6 +33263,13 @@
         "prerequisites": [
           {
             "id": "TECH_EDUCATION",
+            "source_ref": {
+              "row": 95,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_CAMPUS",
             "source_ref": {
               "row": 95,
               "table": "Buildings"
@@ -33229,6 +34379,15 @@
           },
           "target": "TECH_MASONRY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 83,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_CITY_CENTER",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -33309,6 +34468,13 @@
               "row": 83,
               "table": "Buildings"
             }
+          },
+          {
+            "id": "DISTRICT_CITY_CENTER",
+            "source_ref": {
+              "row": 83,
+              "table": "Buildings"
+            }
           }
         ],
         "related_records": [
@@ -33349,7 +34515,17 @@
         "en_US": "Wat",
         "zh_Hans_CN": "佛寺"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 109,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_HOLY_SITE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -33417,7 +34593,15 @@
             "zh_Hans_CN": "佛寺"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "DISTRICT_HOLY_SITE",
+            "source_ref": {
+              "row": 109,
+              "table": "Buildings"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -33510,6 +34694,15 @@
           },
           "target": "TECH_THE_WHEEL",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 84,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_CITY_CENTER",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -33586,6 +34779,13 @@
         "prerequisites": [
           {
             "id": "TECH_THE_WHEEL",
+            "source_ref": {
+              "row": 84,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_CITY_CENTER",
             "source_ref": {
               "row": 84,
               "table": "Buildings"
@@ -33948,6 +35148,15 @@
           },
           "target": "TECH_APPRENTICESHIP",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 85,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_INDUSTRIAL_ZONE",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -34020,6 +35229,13 @@
         "prerequisites": [
           {
             "id": "TECH_APPRENTICESHIP",
+            "source_ref": {
+              "row": 85,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_INDUSTRIAL_ZONE",
             "source_ref": {
               "row": 85,
               "table": "Buildings"
@@ -34102,6 +35318,15 @@
           },
           "target": "CIVIC_NATURAL_HISTORY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 86,
+            "table": "Buildings"
+          },
+          "target": "DISTRICT_ENTERTAINMENT_COMPLEX",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -34178,6 +35403,13 @@
         "prerequisites": [
           {
             "id": "CIVIC_NATURAL_HISTORY",
+            "source_ref": {
+              "row": 86,
+              "table": "Buildings"
+            }
+          },
+          {
+            "id": "DISTRICT_ENTERTAINMENT_COMPLEX",
             "source_ref": {
               "row": 86,
               "table": "Buildings"

@@ -714,15 +714,18 @@ def generate(snapshot, root=None):
                     target['rule']['prerequisites'].append({'id': parent, 'source_ref': target_ref})
                     relation(target, 'prerequisite', parent, target_ref)
 
-    for index, row in enumerate(tables.get('Projects', [])):
-        card = cards.get(row['ProjectType'])
-        if card is None:
-            continue
-        for field in ('PrereqDistrict', 'PrereqResource', 'RequiredBuilding'):
-            if row.get(field):
-                ref = attach(card, 'Projects', index)
-                card['rule']['prerequisites'].append({'id': row[field], 'source_ref': ref})
-                relation(card, 'prerequisite', row[field], ref)
+    for table, fields in [('Projects', ('PrereqDistrict', 'PrereqResource', 'RequiredBuilding')),
+                          ('Buildings', ('PrereqDistrict',)), ('Units', ('PrereqDistrict',)),
+                          ('Routes', ('PrereqEra',))]:
+        for index, row in enumerate(tables.get(table, [])):
+            card = cards.get(row[UNLOCKS[table]])
+            if card is None:
+                continue
+            for field in fields:
+                if row.get(field):
+                    ref = attach(card, table, index)
+                    card['rule']['prerequisites'].append({'id': row[field], 'source_ref': ref})
+                    relation(card, 'prerequisite', row[field], ref)
 
     for index, row in enumerate(tables.get('Boosts', [])):
         for key in ('TechnologyType', 'CivicType'):

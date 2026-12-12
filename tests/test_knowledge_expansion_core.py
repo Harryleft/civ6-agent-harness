@@ -78,3 +78,17 @@ def test_snapshot_named_entities_have_queryable_cards(committed_knowledge_root):
     assert result.returncode == 0 and 'EMERGENCY_CAPTURE_CITY_STATE' in [r['id'] for r in payload['results']]
     assert any(r['facts'].get('UnitType') == 'UNIT_BUILDER' and
                r['source_ref']['table'] == 'Improvement_ValidBuildUnits' for r in records)
+
+
+def test_explicit_native_district_and_era_requirements_reach_entity_prerequisites(committed_knowledge_root):
+    root = committed_knowledge_root
+    for topic, table, field in [('economy', 'Buildings', 'PrereqDistrict'), ('combat', 'Units', 'PrereqDistrict'),
+                                ('combat', 'Routes', 'PrereqEra')]:
+        document = json.loads((root / 'rules' / (topic + '.json')).read_bytes())
+        applicable = [card for card in document['cards'] if card['summary']['entity_type'] == table
+                      and card['rule']['facts'].get(field)]
+        assert applicable
+        for card in applicable:
+            target = card['rule']['facts'][field]
+            assert any(item['id'] == target and item['source_ref']['table'] == table
+                       for item in card['rule']['prerequisites'])

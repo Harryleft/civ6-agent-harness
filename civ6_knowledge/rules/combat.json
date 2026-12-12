@@ -68298,7 +68298,17 @@
         "en_US": "Industrial Road",
         "zh_Hans_CN": "工业时代道路"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 1,
+            "table": "Routes"
+          },
+          "target": "ERA_INDUSTRIAL",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -68333,7 +68343,15 @@
             "zh_Hans_CN": "工业时代道路"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "ERA_INDUSTRIAL",
+            "source_ref": {
+              "row": 1,
+              "table": "Routes"
+            }
+          }
+        ],
         "related_records": [],
         "unlocks": []
       },
@@ -68357,7 +68375,17 @@
         "en_US": "Classical Road",
         "zh_Hans_CN": "古典时代道路"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 2,
+            "table": "Routes"
+          },
+          "target": "ERA_CLASSICAL",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -68392,7 +68420,15 @@
             "zh_Hans_CN": "古典时代道路"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "ERA_CLASSICAL",
+            "source_ref": {
+              "row": 2,
+              "table": "Routes"
+            }
+          }
+        ],
         "related_records": [],
         "unlocks": []
       },
@@ -68416,7 +68452,17 @@
         "en_US": "Modern Road",
         "zh_Hans_CN": "现代道路"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 3,
+            "table": "Routes"
+          },
+          "target": "ERA_MODERN",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -68451,7 +68497,15 @@
             "zh_Hans_CN": "现代道路"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "ERA_MODERN",
+            "source_ref": {
+              "row": 3,
+              "table": "Routes"
+            }
+          }
+        ],
         "related_records": [],
         "unlocks": []
       },
@@ -75787,6 +75841,15 @@
           },
           "target": "TECH_ADVANCED_FLIGHT",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 0,
+            "table": "Units"
+          },
+          "target": "DISTRICT_AERODROME",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -75884,6 +75947,13 @@
         "prerequisites": [
           {
             "id": "TECH_ADVANCED_FLIGHT",
+            "source_ref": {
+              "row": 0,
+              "table": "Units"
+            }
+          },
+          {
+            "id": "DISTRICT_AERODROME",
             "source_ref": {
               "row": 0,
               "table": "Units"
@@ -78548,6 +78618,15 @@
           },
           "target": "TECH_FLIGHT",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 83,
+            "table": "Units"
+          },
+          "target": "DISTRICT_AERODROME",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -78645,6 +78724,13 @@
         "prerequisites": [
           {
             "id": "TECH_FLIGHT",
+            "source_ref": {
+              "row": 83,
+              "table": "Units"
+            }
+          },
+          {
+            "id": "DISTRICT_AERODROME",
             "source_ref": {
               "row": 83,
               "table": "Units"
@@ -78978,6 +79064,15 @@
           },
           "target": "TECH_ADVANCED_FLIGHT",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 1,
+            "table": "Units"
+          },
+          "target": "DISTRICT_AERODROME",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -79075,6 +79170,13 @@
         "prerequisites": [
           {
             "id": "TECH_ADVANCED_FLIGHT",
+            "source_ref": {
+              "row": 1,
+              "table": "Units"
+            }
+          },
+          {
+            "id": "DISTRICT_AERODROME",
             "source_ref": {
               "row": 1,
               "table": "Units"
@@ -82482,6 +82584,15 @@
           },
           "target": "TECH_ADVANCED_FLIGHT",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 84,
+            "table": "Units"
+          },
+          "target": "DISTRICT_AERODROME",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -82579,6 +82690,13 @@
         "prerequisites": [
           {
             "id": "TECH_ADVANCED_FLIGHT",
+            "source_ref": {
+              "row": 84,
+              "table": "Units"
+            }
+          },
+          {
+            "id": "DISTRICT_AERODROME",
             "source_ref": {
               "row": 84,
               "table": "Units"
@@ -87792,6 +87910,15 @@
           },
           "target": "TECH_STEALTH_TECHNOLOGY",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 3,
+            "table": "Units"
+          },
+          "target": "DISTRICT_AERODROME",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -87889,6 +88016,13 @@
         "prerequisites": [
           {
             "id": "TECH_STEALTH_TECHNOLOGY",
+            "source_ref": {
+              "row": 3,
+              "table": "Units"
+            }
+          },
+          {
+            "id": "DISTRICT_AERODROME",
             "source_ref": {
               "row": 3,
               "table": "Units"
@@ -87993,6 +88127,15 @@
           },
           "target": "TECH_LASERS",
           "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 2,
+            "table": "Units"
+          },
+          "target": "DISTRICT_AERODROME",
+          "type": "prerequisite"
         }
       ],
       "rule": {
@@ -88090,6 +88233,13 @@
         "prerequisites": [
           {
             "id": "TECH_LASERS",
+            "source_ref": {
+              "row": 2,
+              "table": "Units"
+            }
+          },
+          {
+            "id": "DISTRICT_AERODROME",
             "source_ref": {
               "row": 2,
               "table": "Units"
