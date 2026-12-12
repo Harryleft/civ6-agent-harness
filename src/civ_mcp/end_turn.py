@@ -305,6 +305,27 @@ class TurnProgress:
         attempt = (self.attempt_token, self.world, self.from_turn) if (
             self.pending and not self._scope_invalid and self.attempt_token and self.world and self.from_turn is not None) else None
         status = await read_turn_status(gs, row_observer=self._observe_rows, attempt=attempt); self.observe(status)
+        # At a terminal boundary the player is inactive just as between turns.
+        # Inspect the same world without settling or replaying a pending request.
+        if status.local_turn_active is False:
+            facts = {"submitted": False, "pending": self.pending, "observed_turn": status.observed_turn}
+            try:
+                rows = await gs.conn.execute_read(_scoped_outcome_query())
+                self._observe_rows(rows)
+                if (_world_observation(rows) != (status.world, status.observed_turn)
+                        or self.pending and self.scope_state(status) != "match"):
+                    raise ValueError("Outcome does not match the observed world and turn")
+                winner = lq.parse_gameover_response(rows)
+            except (OSError, TimeoutError, LuaError, ValueError) as exc:
+                return ResultText(f"UNKNOWN | observed_turn={status.observed_turn} | game outcome unavailable: {exc}",
+                                  kind="query", status="unknown",
+                                  data={**facts, "phase": "UNKNOWN", "next_command": "turn status"})
+            if winner is not None:
+                terminal = _game_over_result(winner)
+                return ResultText(f"{terminal} | observed_turn={status.observed_turn} | pending={str(self.pending).lower()}",
+                                  kind="query", status="observed",
+                                  data={**terminal.outcome["data"], **facts, "phase": "GAME_OVER",
+                                        "next_command": "turn end" if self.pending else "state overview"})
         interactions, active = [], {}
         history = status.native_event_history if not self._scope_invalid else None
         if attempt:

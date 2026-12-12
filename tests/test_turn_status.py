@@ -209,3 +209,46 @@ def test_world_evidence_survives_later_read_cancellation(monkeypatch, observatio
         assert len(conn.requests) == 1
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("result", ["victory", "defeat", "active", "stale", "unreadable", "pending"])
+def test_inactive_player_is_not_always_waiting_for_another_player(result):
+    from test_end_turn import _json_frame
+
+    conn = GameStateConn()
+    conn.ready = False
+    state = GameState(conn)
+    if result != "active":
+        side = "VICTORY" if result == "victory" else "DEFEAT"
+        conn.game_over_status = _json_frame("GAME_OVER", [
+            ["GAME_OVER", side, "Georgia", "VICTORY_DIPLOMATIC", "alive", "Tamar", 3],
+        ])
+    if result == "stale":
+        def replace_world(c):
+            c.seed += 1
+            return _json_frame("GAME_OVER", [
+                ["GAME_OVER", "DEFEAT", "Egypt", "VICTORY_SCORE", "alive", "Ramses", 2],
+            ])
+        conn.game_over_status = replace_world
+    if result == "unreadable":
+        conn.game_over_status = []
+    if result == "pending":
+        state._pending_end_turn = True
+        state._pending_end_turn_from = conn.turn
+        state._turn_progress.world = (conn.civ, conn.seed, conn.player)
+
+    report = asyncio.run(state.get_turn_status())
+    facts = report.outcome["data"]
+    assert not conn.requests and facts["submitted"] is False
+    if result == "active":
+        assert facts["phase"] == "WAITING_FOR_PLAYERS"
+    elif result in ("stale", "unreadable"):
+        assert report.outcome["status"] == "unknown"
+        assert facts["phase"] == "UNKNOWN"
+    else:
+        assert facts["phase"] == "GAME_OVER" and facts["terminal"]
+        assert facts["victory_type"] == "VICTORY_DIPLOMATIC"
+        assert facts["is_defeat"] is (result != "victory")
+        assert "WAITING_FOR_PLAYERS" not in report and "GAME OVER" in report
+        assert state.turn_pending is (result == "pending")
+        assert (facts["next_command"] == "turn end") is state.turn_pending
