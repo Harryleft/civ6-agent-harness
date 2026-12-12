@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import re
 
-from civ_mcp.lua._helpers import _LUA_KNOWN_RESOURCE, _LUA_RES_VISIBLE, SENTINEL, _bail, _bail_lua, _lua_get_city, _lua_get_unit
+from civ_mcp.lua._helpers import _LUA_KNOWN_RESOURCE, SENTINEL, _bail, _bail_lua, _lua_get_city, _lua_get_unit
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import _BOOL, LUA_CLEAN_BAR, end_lua
 from civ_mcp.lua.models import (
@@ -66,8 +66,8 @@ if #candidates==0 then print("NONE") end; print("SETTLE_TOTAL|"..#candidates)"""
 
 def build_map_area_query(center_x: int, center_y: int, radius: int = 2) -> str:
     return LUA_JSON + end_lua(f"""local cx,cy,r={center_x},{center_y},{radius}
-local me=Game.GetLocalPlayer(); local vis,pTech=PlayersVisibility[me],Players[me]:GetTechs(); local rows,emit=rowSink()
-{_LUA_RES_VISIBLE}
+local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]; local rows,emit=rowSink()
+{_LUA_KNOWN_RESOURCE}
 for dy=-r,r do for dx=-r,r do
     local plot=Map.GetPlot(cx+dx,cy+dy)
     if plot then
@@ -82,8 +82,8 @@ for dy=-r,r do for dx=-r,r do
                 elseif owner==63 then ownerName="Barbarian" end
             end
             local featureIdx=plot:GetFeatureType(); local feature=featureIdx>=0 and GameInfo.Features[featureIdx].FeatureType or nil
-            local resIdx,resource,resourceClass=plot:GetResourceType(),nil,nil
-            if resIdx>=0 then local rE=GameInfo.Resources[resIdx]; if resVisible(rE) then resource,resourceClass=rE.ResourceType,rE.ResourceClassType end end
+            local resIdx,resource,resourceClass=knownResourceIndex(me,plot),nil,nil
+            if resIdx and resIdx>=0 then local rE=GameInfo.Resources[resIdx]; if rE then resource,resourceClass=rE.ResourceType,rE.ResourceClassType end end
             local impIdx,imp,pillaged=plot:GetImprovementType(),nil,false
             if impIdx>=0 then imp=GameInfo.Improvements[impIdx].ImprovementType; pillaged=plot:IsImprovementPillaged() and true or false end
             local freshWater,yields,unitList,visTag=false,nil,nil,"revealed"
@@ -123,7 +123,7 @@ print("MAP_JSON|"..encode({{schema_version=1,rows=rows}}))""")
 
 
 def build_strategic_map_query() -> str:
-    return LUA_JSON + end_lua("""local me=Game.GetLocalPlayer(); local vis,pTech=PlayersVisibility[me],Players[me]:GetTechs()
+    return LUA_JSON + _LUA_KNOWN_RESOURCE + end_lua("""local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]
 local rows,emit=rowSink(); local w,h=Map.GetGridSize(); local dirVecs={{0,-1},{1,-1},{1,1},{0,1},{-1,1},{-1,-1}}
 for _,c in Players[me]:GetCities():Members() do
     local cx,cy,fogDists=c:GetX(),c:GetY(),{}
@@ -131,9 +131,8 @@ for _,c in Players[me]:GetCities():Members() do
     emit("FOG",Locale.Lookup(c:GetName()),cx,cy,A(fogDists))
 end
 for y=0,h-1 do for x=0,w-1 do local plot=Map.GetPlot(x,y); if plot and vis:IsRevealed(plot:GetIndex()) and plot:GetOwner()==-1 then
-    local rIdx=plot:GetResourceType(); if rIdx>=0 then local res=GameInfo.Resources[rIdx]; if res and res.ResourceClassType~="RESOURCECLASS_BONUS" then
-        local ok=true; if res.PrereqTech then local t=GameInfo.Technologies[res.PrereqTech]; if t and not pTech:HasTech(t.Index) then ok=false end end
-        if ok then emit("UNCLAIMED",res.ResourceType,x,y,res.ResourceClassType) end
+    local rIdx=knownResourceIndex(me,plot); if rIdx and rIdx>=0 then local res=GameInfo.Resources[rIdx]; if res and res.ResourceClassType~="RESOURCECLASS_BONUS" then
+        emit("UNCLAIMED",res.ResourceType,x,y,res.ResourceClassType)
     end end
 end end end
 print("STRATEGIC_JSON|"..encode({schema_version=1,rows=rows}))""")

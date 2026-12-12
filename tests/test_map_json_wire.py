@@ -79,7 +79,7 @@ end
 Players = {
     [0]={
         IsAlive=function() return true end,IsMajor=function() return true end,
-        GetTechs=function() return {HasTech=function() return true end} end,
+        GetResources=function() return {IsResourceVisible=function() return true end} end,
         GetUnits=function() return units({ownUnit}) end,
     },
     [1]={
@@ -132,3 +132,25 @@ PlayerConfigurations[1].GetCivilizationShortDescription=function() return "Rome"
 
     assert [(x, y) for x, y, _ in tiles] == [(4, 4), (4, 5)]
     assert tiles[1][2]["units"] == ["Rome SCOUT"]
+
+
+def test_native_resource_visibility_overrides_prerequisite_tech_for_both_maps():
+    conn = MapAreaConn()
+    conn.lua.execute("""
+GameInfo.Resources[2]={ResourceType='RESOURCE_ANTIQUITY_SITE',ResourceClassType='RESOURCECLASS_ARTIFACT'}
+Players[0].GetResources=function()return {IsResourceVisible=function()return canSee end}end
+canSee=false
+function visiblePlot:IsCity() return false end
+function fogPlot:IsCity() return false end
+PlayersVisibility[0].IsRevealed=function()return true end
+PlayersVisibility[0].IsVisible=function()return true end
+function fogPlot:IsFreshWater()return false end
+function fogPlot:GetYield()return 0 end
+PlayerConfigurations[1].GetCivilizationShortDescription=function()return 'Rome' end
+""")
+    for reveal, resource in ((False, None), (True, 'RESOURCE_ANTIQUITY_SITE')):
+        conn.lua.globals().canSee = reveal
+        tiles = asyncio.run(GameState(conn).get_map_area(4, 5, radius=1))
+        assert next(t for t in tiles if t.y == 5).resource == resource
+        rows = asyncio.run(conn.execute_read(lq.build_post_move_visibility_query(4, 5, radius=1)))
+        assert next(t for _, y, t in lq.parse_post_move_visibility(rows) if y == 5)['resource'] == resource

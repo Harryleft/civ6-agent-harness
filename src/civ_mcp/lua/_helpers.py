@@ -72,13 +72,6 @@ def _int(s: str) -> int:
     return int(float(s))
 
 
-_LUA_RES_VISIBLE = """\
-local function resVisible(resEntry)
-    if not resEntry.PrereqTech then return true end
-    local t = GameInfo.Technologies[resEntry.PrereqTech]
-    return t and pTech:HasTech(t.Index)
-end"""
-
 _LUA_KNOWN_RESOURCE = """\
 local function knownResourceIndex(playerId, plot)
     local index = plot:GetResourceType()

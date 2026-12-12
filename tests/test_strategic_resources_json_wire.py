@@ -15,17 +15,18 @@ Locale={Lookup=function(value)return value end}
 local city={GetX=function()return 0 end,GetY=function()return 0 end,
  GetName=function()return "Kish|\"North\"\nCity"end}
 Players={[0]={GetCities=function()return{Members=function()return ipairs({city})end}end,
- GetTechs=function()return{HasTech=function()return false end}end}}
+ GetResources=function()return{IsResourceVisible=function(_,r)return r~=3 end}end}}
 GameInfo={Resources={
  [1]={ResourceType="RESOURCE_IRON",ResourceClassType="RESOURCECLASS_STRATEGIC"},
  [2]={ResourceType="RESOURCE_BANANAS",ResourceClassType="RESOURCECLASS_BONUS"},
+ [3]={ResourceType="RESOURCE_ANTIQUITY_SITE",ResourceClassType="RESOURCECLASS_ARTIFACT"},
 },Technologies={}}
 local function plot(resource)
  return{GetIndex=function()return 0 end,GetOwner=function()return -1 end,
   GetResourceType=function()return resource end}
 end
-local plots={["0,0"]=plot(1),["1,0"]=plot(2)}
-Map={GetGridSize=function()return 2,1 end,GetPlot=function(x,y)return plots[x..","..y]end}
+local plots={["0,0"]=plot(1),["1,0"]=plot(2),["2,0"]=plot(3)}
+Map={GetGridSize=function()return 3,1 end,GetPlot=function(x,y)return plots[x..","..y]end}
 PlayersVisibility={[0]={IsRevealed=function()return true end}}
 ''')
     lua.execute(lq.build_strategic_map_query())

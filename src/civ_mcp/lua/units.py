@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import re
 
-from civ_mcp.lua._helpers import (_LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE, _LUA_RES_VISIBLE,
+from civ_mcp.lua._helpers import (_LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE,
                                   SENTINEL, _bail, _bail_lua, _lua_get_unit)
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_INT,
@@ -791,15 +791,15 @@ def parse_pathing_estimate(lines: list[str]) -> PathingEstimate:
 
 
 def build_post_move_visibility_query(now_x: int, now_y: int, radius: int = 4) -> str:
-    return end_lua(f"""local cx,cy,r={now_x},{now_y},{radius}; local me=Game.GetLocalPlayer(); local vis,pTech=PlayersVisibility[me],Players[me]:GetTechs()
-{_LUA_RES_VISIBLE}
+    return end_lua(f"""local cx,cy,r={now_x},{now_y},{radius}; local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]
+{_LUA_KNOWN_RESOURCE}
 for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
  if plot and vis:IsRevealed(plot:GetX(),plot:GetY()) then
   local x,y=plot:GetX(),plot:GetY()
   local terrain=GameInfo.Terrains[plot:GetTerrainType()].TerrainType
-  local fi,ri,ii=plot:GetFeatureType(),plot:GetResourceType(),plot:GetImprovementType()
+  local fi,ri,ii=plot:GetFeatureType(),knownResourceIndex(me,plot),plot:GetImprovementType()
   local feature=(fi>=0 and GameInfo.Features[fi].FeatureType or "none")
-  local resource="none"; if ri>=0 then local re=GameInfo.Resources[ri]; if resVisible(re) then resource=re.ResourceType..":"..(re.ResourceClassType or "") end end
+  local resource="none"; if ri and ri>=0 then local re=GameInfo.Resources[ri]; if re then resource=re.ResourceType..":"..(re.ResourceClassType or "") end end
   local hills,camp=(plot:IsHills() and "1" or "0"),((ii>=0 and GameInfo.Improvements[ii] and GameInfo.Improvements[ii].ImprovementType=="IMPROVEMENT_BARBARIAN_CAMP") and "1" or "0")
   local units="none"
   if vis:IsVisible(x,y) then local uP={{}}
