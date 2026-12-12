@@ -155,3 +155,35 @@ Events.GreatWorkCreated.Add=function(handler)add(handler);''' + change + ''' end
     assert 'REFUSED' in asyncio.run(state.excavate_unit(196608))
     assert conn.lua.eval('#submissions') == 0
     assert state.pending_action_summary is None
+
+
+@pytest.mark.parametrize("kind,alter", [
+    ("choose", lambda s: s.replace("|artifact:8|", "|artifact:18|")),
+    ("choose", lambda s: s.replace("|player:1|", "|player:0|")),
+    ("choose", lambda s: s.split("|slot:")[0]),
+    ("choose", lambda s: s.replace("|work:900|", "|work:-1|")),
+    ("excavate", lambda s: s.replace("|unit:196608|", "|unit:262144|")),
+    ("excavate", lambda s: s.replace("|type:3|", "|type:bad|")),
+    ("excavate", lambda s: s.replace("|target_player:1|", "|target_player:-1|")),
+    ("excavate", lambda s: s.replace("|target_player:1|", "|target_player:64|")),
+    ("excavate", lambda s: s + "\nARCHAEOLOGY_PENDING|SCOPE_OR_ACTOR_UNKNOWN"),
+])
+def test_damaged_confirmation_keeps_original_artifact_request_pending(kind, alter):
+    class DamagedReceipt(ArchaeologyConn):
+        async def execute_write(self, code):
+            rows = await super().execute_write(code)
+            return [item for row in rows for item in (
+                alter(row).splitlines() if row.startswith("ARCHAEOLOGY_CONFIRMED|") else [row]
+            )]
+
+    conn = DamagedReceipt()
+    state = GameState(conn)
+    if kind == "choose":
+        conn.lua.execute("extracting=true")
+        action, args = state.choose_artifact, (196608, 8, 1)
+    else:
+        action, args = state.excavate_unit, (196608,)
+    for _ in range(2):
+        assert "OUTCOME_UNKNOWN" in asyncio.run(action(*args))
+        assert state.pending_action_summary is not None
+    assert conn.lua.eval("#submissions") == 1

@@ -1,3 +1,5 @@
+import re
+
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row
 
 _CTX = W_CORE + '''
@@ -110,10 +112,27 @@ if ok then wRetire(r);print("ARCHAEOLOGY_CONFIRMED|"..r.token.."|"..r.kind.."|".
 else print("ARCHAEOLOGY_PENDING|"..tostring(result)) end''', _CTX)
 
 
-def parse_confirmation(rows: list[str], kind: str, unit_id: int, token: str) -> str | None:
-    row = one_row(rows, "ARCHAEOLOGY_CONFIRMED|")
-    if row and row[1:4] == [token, kind, str(unit_id)]:
-        result = "|".join(row[4:])
-        if result.startswith("EXCAVATED|" if kind == "excavate" else "ARTIFACT_CHOSEN|"):
-            return result
-    return None
+def parse_confirmation(rows: list[str], kind: str, unit_id: int, token: str,
+                       artifact_index: int, player_id: int) -> str | None:
+    row = one_row(rows, "ARCHAEOLOGY_CONFIRMED|", 12, forbidden=("ARCHAEOLOGY_PENDING|", "ERR:"))
+    if not row or row[1:4] != [token, kind, str(unit_id)]:
+        return None
+    result = "|".join(row[4:])
+    if kind == "choose_artifact":
+        pattern = (rf"ARTIFACT_CHOSEN\|unit:{unit_id}\|artifact:{artifact_index}\|player:{player_id}"
+                   r"\|work:[0-9]+\|city:[0-9]+\|building:[0-9]+\|slot:[0-9]+")
+        return result if re.fullmatch(pattern, result) else None
+    if kind != "excavate":
+        return None
+    match = re.fullmatch(
+        rf"EXCAVATED\|unit:{unit_id}\|artifact:[0-9]+\|era:[0-9]+\|type:([0-9]+)"
+        r"\|acting_player:([0-9]{1,2})\|target_player:(-1|[0-9]{1,2})\|artifact selection still required",
+        result,
+    )
+    if not match:
+        return None
+    artifact_type, acting, target = match.groups()
+    single_player = artifact_type in {"1", "2", "5"}
+    if int(acting) > 63 or int(target) > 63 or (target == "-1") != single_player:
+        return None
+    return result

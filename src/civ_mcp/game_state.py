@@ -1195,7 +1195,7 @@ class GameState:
             token_detail=True, explicit_confirmation=True, tool_action="excavate" if is_excavate else None,
             build_query=lambda t: archaeology.build_confirm(kind, unit_id, t),
             build_submit=lambda t: archaeology.build_submit(kind, unit_id, t, artifact_index, player_id),
-            confirm=lambda r, t: archaeology.parse_confirmation(r, kind, unit_id, t),
+            confirm=lambda r, t: archaeology.parse_confirmation(r, kind, unit_id, t, artifact_index, player_id),
             guidance="Repeat the identical excavation or artifact choice only to confirm; never resubmit an unknown request. ",
         )
 
