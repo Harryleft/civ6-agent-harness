@@ -548,7 +548,8 @@ class TestFoundCity:
         gs, _ = _gs(
             [
                 ("write", ["ERR:CANNOT_FOUND|too close to another city"]),
-                ("write", ["SETTLE|11,21|42.5|4|2|river|1|"]),
+                ("write", ["SETTLE|11,21|42.5|4|2|fresh|1||?|true|-1|true|1|1|1|1|1|4|2",
+                           "SETTLE_TOTAL|1"]),
             ]
         )
         gs.dismiss_popup = _no_dismiss
@@ -558,7 +559,7 @@ class TestFoundCity:
 
         result = run(go())
         assert result.startswith("Error: CANNOT_FOUND|too close to another city")
-        assert "\n\n" in result
+        assert "(11,21)" in result
 
     def test_advisor_failure_leaves_the_plain_error(self):
         gs, conn = _gs(
