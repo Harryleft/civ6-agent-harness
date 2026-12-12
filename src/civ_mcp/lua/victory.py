@@ -5,7 +5,7 @@ import math
 from civ_mcp.observation import Observation
 from civ_mcp.lua._helpers import _int
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
-from civ_mcp.lua._query_lib import LUA_FINITE_NN, LUA_READ_SAFE, end_lua
+from civ_mcp.lua._query_lib import LUA_FINITE_NN, LUA_READ_SAFE, LUA_RELIGION_SLOTS, end_lua
 from civ_mcp.lua.models import DemographicEntry, SpaceProject, VictoryPlayerProgress, VictoryProgress
 
 
@@ -165,12 +165,8 @@ local function emitDemo(label,arr)
     emit("DEMO",label,myRank,tonumber(string.format("%.1f",myVal)),tonumber(string.format("%.1f",best)),tonumber(string.format("%.1f",total/#arr)),tonumber(string.format("%.1f",worst)))
 end
 emitDemo("Population",dPop); emitDemo("Soldiers",dMil); emitDemo("CropYield",dFood); emitDemo("GNP",dGold); emitDemo("Land",dLand); emitDemo("Goods",dProd)
-local nMajors,nRels,foundedKnown=0,0,true
-for i=0,62 do if Players[i] and Players[i]:IsMajor() and Players[i]:IsAlive() then
-    nMajors=nMajors+1; local cr=religionID(observed(function() return Players[i]:GetReligion():GetReligionTypeCreated() end))
-    if cr==nil then foundedKnown=false elseif cr>=0 then nRels=nRels+1 end
-end end
-if not foundedKnown then nRels=nil end; emit("RELSLOTS",nRels,math.floor(nMajors/2)+1)
+{LUA_RELIGION_SLOTS}
+emit("RELSLOTS",religionSlots())
 {_LUA_VICTORY_FACTS}
 print("VICTORY_JSON|"..encode({{schema_version=1,rows=rows}}))""")
 
@@ -184,7 +180,7 @@ _PLAYER_FIELDS = (int, _same, _int, _number, _number, _number, _int, _int, _int,
 _PROJECT_FIELDS = (_same, _same, _same, _number, _number, _number, _same, _bool, _same, _bool, _number)
 _SCHEMA = {
     "PLAYER": "isnNNNnnnnnNBnnnn", "CULTURE": "sNNB", "CULTURE_NATIVE": "iN", "CULTURE_DOMINANCE": "iiB",
-    "CAPITAL": "sb", "RELMAJ": "ss", "RELFOUNDED": "ss", "RELSLOTS": "Nn", "SPACEPROJ": "sssNNNsBsBN",
+    "CAPITAL": "sb", "RELMAJ": "ss", "RELFOUNDED": "ss", "RELSLOTS": "NN", "SPACEPROJ": "sssNNNsBsBN",
     "DEMO": "snnnnn", "VICTORY_CONTEXT": "nn", "VICTORY_ENABLED_KNOWN": "b", "VICTORY_CONTACTS_KNOWN": "b",
     "DIPLO_REQUIRED": "N", "VFACT": "isNNNNNNNNNNN", "VICTORY_COMPLETE": "", "VENABLED": "s",
 }
@@ -205,7 +201,7 @@ def _parse_records(records) -> VictoryProgress:
     players, facts, space_projects = [], [], []
     our_tourists, their_stay, culture_forecasts, culture_dominance = {}, {}, {}, {}
     capitals, rel_majority, rel_founded_names, demographics, enabled_victories = {}, {}, {}, {}, set()
-    religions_founded = religions_max = 0; turn = local_player_id = diplomatic_vp_needed = None
+    religions_founded = religions_max = None; turn = local_player_id = diplomatic_vp_needed = None
     enabled_known = complete = contacts_known = False; contexts = completions = enabled_markers = 0
     for p in records:
         t = p[0]
@@ -216,7 +212,7 @@ def _parse_records(records) -> VictoryProgress:
         elif t == "CAPITAL": capitals[p[1]] = p[2] is True
         elif t == "RELMAJ": rel_majority[p[1]] = p[2]
         elif t == "RELFOUNDED": rel_founded_names[p[1]] = p[2]
-        elif t == "RELSLOTS": religions_founded, religions_max = _number(p[1]), int(p[2])
+        elif t == "RELSLOTS": religions_founded, religions_max = _number(p[1]), int(p[2]) if p[2] is not None else None
         elif t == "SPACEPROJ": space_projects.append(SpaceProject(*_fields(p, _PROJECT_FIELDS)))
         elif t == "DEMO": demographics[p[1]] = DemographicEntry(*_fields(p, (_same, int, float, float, float, float))[1:])
         elif t == "VICTORY_CONTEXT":

@@ -41,7 +41,7 @@ GameOverview = _dto('GameOverview', (
     'turn: int; player_id: int; civ_name: str; leader_name: str; gold: float; gold_per_turn: float; science_yield: float; '
     'culture_yield: float; faith: float; current_research: str; current_civic: str; num_cities: int; num_units: int; score: int = 0; '
     'diplomatic_favor: int = 0; favor_per_turn: int = 0; explored_land: int = 0; total_land: int = 0; '
-    'rankings: list[ScoreEntry] | None = None; religions_founded: int = 0; religions_max: int = 0; our_religion: str | None = None; '
+    'rankings: list[ScoreEntry] | None = None; religions_founded: int | None = None; religions_max: int | None = None; our_religion: str | None = None; '
     "founded_religions: list[ReligionInfo] | None = None; total_population: int = 0; era_name: str = ''; era_score: int = 0; "
     "era_dark_threshold: int = 0; era_golden_threshold: int = 0; max_turns: int = 0; difficulty: str = ''; gold_income: float = 0.0; "
     "total_maintenance: float = 0.0; unit_maintenance: int = 0; unit_breakdown: dict[str, int] | None = None; game_speed: str = ''; "
@@ -189,7 +189,7 @@ DemographicEntry = _dto('DemographicEntry', 'rank: int; value: float; best: floa
 VictoryProgress = _dto('VictoryProgress', (
     'players: list[VictoryPlayerProgress]; our_tourists_from: dict[str, float | None] = {}; '
     'their_staycationers: dict[str, float | None] = {}; capitals_held: dict[str, bool] = {}; religion_majority: dict[str, str] = {}; '
-    'religion_founded_names: dict[str, str] = {}; religions_founded: float | None = 0; religions_max: int = 0; '
+    'religion_founded_names: dict[str, str] = {}; religions_founded: float | None = None; religions_max: int | None = None; '
     'demographics: dict[str, DemographicEntry] = {}; space_projects: list[SpaceProject] = []; enabled_victories: set[str] = set(); '
     'enabled_known: bool = False; turn: float | None = None; local_player_id: float | None = None; complete: bool = False; '
     'diplomatic_vp_needed: float | None = None; contacts_known: bool = False; culture_turns_until_victory: dict[int, float | None] = {}; '

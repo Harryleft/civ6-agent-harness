@@ -175,3 +175,23 @@ Players[1]:GetCulture().GetStaycationers=nil
     assert 'unknown/unknown VP' in text
     assert 'Unknown observations:' in text
     assert '/50 VP' not in text and '/20 VP' not in text
+
+
+def test_religion_slots_follow_map_rules_and_founded_religions_survive_elimination():
+    conn = VictoryConn()
+    conn.lua.execute("""
+Map.GetMapSize=function()return 4 end
+GameInfo.Maps={[4]={MapSizeType='MAPSIZE_LARGE'}}
+GameInfo.Map_GreatPersonClasses=function()
+ local rows={{MapSizeType='MAPSIZE_LARGE',GreatPersonClassType='GREAT_PERSON_CLASS_PROPHET',MaxWorldInstances=6}}
+ local i=0;return function()i=i+1;return rows[i]end
+end
+Game.GetReligion=function()return{
+ GetReligions=function()return {{Religion=0},{Religion=2}}end,
+ HasBeenFounded=function(_,i)return i==2 end
+}end
+GameInfo.Religions[0]={Pantheon=true,ReligionType='RELIGION_PANTHEON'}
+GameInfo.Religions[2]={Pantheon=false,ReligionType='RELIGION_FROM_ELIMINATED_FOUNDER'}
+""")
+    facts = asyncio.run(GameState(conn).get_victory_progress())
+    assert (facts.religions_founded, facts.religions_max) == (1, 6)

@@ -71,6 +71,8 @@ def narrate_overview(ov: lq.GameOverview) -> str:
         return [f"Score categories (GetCategoryScore, positive-weight): {cats}", f"Diagnostic category sum: {ov.score_category_total} ({ok})."]
 
     def religion_line():
+        if ov.religions_max is None or ov.religions_founded is None:
+            return f"Religion: {ov.our_religion or 'none reported'} (founded {number(ov.religions_founded)}/{number(ov.religions_max)})"
         if ov.religions_max <= 0:
             return None
         if ov.our_religion:
@@ -971,7 +973,7 @@ def narrate_victory_progress(vp: lq.VictoryProgress, *, compact: bool = False) -
                             lambda it: _compact_row(*it) if compact else f"  {it[0]} -> {it[1]}: native cultural dominance {'unknown' if it[2] is None else str(it[2]).lower()}"),
                 ], bool(vp.culture_turns_until_victory or vp.culture_dominance)),
             ]),
-        sec("VICTORY_RELIGIOUS", f"\nRELIGION (founded {vn(vp.religions_founded)}/{vp.religions_max})", "[player,majority,native religion cities,founded religion,religion name]; cities=engine statistic; not owned-city count; empty name=not reported.", vp.players,
+        sec("VICTORY_RELIGIOUS", f"\nRELIGION (founded {vn(vp.religions_founded)}/{vn(vp.religions_max)})", "[player,majority,native religion cities,founded religion,religion name]; cities=engine statistic; not owned-city count; empty name=not reported.", vp.players,
             lambda p: (p.name, vp.religion_majority.get(p.name, "unknown"), p.religion_cities, p.has_religion if p.has_religion is not None else "unknown", vp.religion_founded_names.get(p.name) or ""),
             lambda p: f"  {p.name}: majority={vp.religion_majority.get(p.name, 'unknown')} | native religion cities {p.religion_cities} (engine statistic; not owned-city count) | founded religion={p.has_religion if p.has_religion is not None else 'unknown'}{_w(vp.religion_founded_names.get(p.name), f' ({vp.religion_founded_names.get(p.name)})')}"),
         sec("VICTORY_DIPLOMATIC", "\nDIPLOMATIC", "[player,VP/needed].", sorted(vp.players, key=lambda p: p.diplomatic_vp if p.diplomatic_vp is not None else -1, reverse=True),

@@ -4,6 +4,7 @@ import re
 
 from civ_mcp.observation import Observation
 from civ_mcp.lua._helpers import SENTINEL, _int
+from civ_mcp.lua._query_lib import LUA_RELIGION_SLOTS
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua.models import (
     GameOverStatus,
@@ -15,7 +16,7 @@ from civ_mcp.lua.models import (
 
 
 def build_overview_query() -> str:
-    return LUA_JSON + r"""
+    return LUA_JSON + LUA_RELIGION_SLOTS + r"""
 local rows,emit=rowSink()
 local id = Game.GetLocalPlayer()
 local p = Players[id]
@@ -91,14 +92,10 @@ for i = 0, totalPlots - 1 do
     end
 end
 emit("EXPLORE", revLand, totalLand)
-local nMajors = 0
-local nReligions = 0
 for i = 0, 62 do
     if Players[i] and Players[i]:IsMajor() and Players[i]:IsAlive() then
-        nMajors = nMajors + 1
         local rType = Players[i]:GetReligion():GetReligionTypeCreated()
         if rType >= 0 then
-            nReligions = nReligions + 1
             if i == id or pDiplo:HasMet(i) then
                 local rName = "Unknown"
                 local rEntry = GameInfo.Religions[rType]
@@ -110,8 +107,7 @@ for i = 0, 62 do
         end
     end
 end
-local maxRel = math.floor(nMajors / 2) + 1
-emit("RELSLOTS", nReligions, maxRel)
+emit("RELSLOTS", religionSlots())
 local eraManager = Game.GetEras()
 local eraIdx = eraManager:GetCurrentEra()
 local eraEntry = GameInfo.Eras[eraIdx]
@@ -312,8 +308,8 @@ def parse_overview_response(lines: list[str]) -> GameOverview:
         raise ValueError(f"Overview response has {len(parts)} fields, expected {len(_MAIN_FIELDS)}: {lines[0]}")
     values = {
         "unit_maintenance": 0, "unit_breakdown": None,
-        "explored_land": 0, "total_land": 0, "religions_founded": 0,
-        "religions_max": 0, "our_religion": None, "era_name": "",
+        "explored_land": 0, "total_land": 0, "religions_founded": None,
+        "religions_max": None, "our_religion": None, "era_name": "",
         "current_age": None, "era_score": 0, "era_dark_threshold": 0,
         "era_golden_threshold": 0, "max_turns": 0, "difficulty": "",
         "game_speed": "", "game_speed_name": "", "speed_cost_multiplier": 100,
@@ -356,7 +352,7 @@ def parse_overview_response(lines: list[str]) -> GameOverview:
             if int(p[1]) == player_id:
                 values["our_religion"] = p[3]
         elif tag == "RELSLOTS" and len(p) >= 3:
-            values["religions_founded"], values["religions_max"] = int(p[1]), int(p[2])
+            values["religions_founded"], values["religions_max"] = p[1:3]
         elif tag == "ERA" and len(p) >= 5:
             values.update(era_name=p[1], era_score=int(p[2]), era_dark_threshold=int(p[3]),
                           era_golden_threshold=int(p[4]))

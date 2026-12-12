@@ -65,3 +65,33 @@ LUA_CITY_CENTER = (
     'if not cc then return nil end; for _,d in city:GetDistricts():Members() do if d:GetType()==cc.Index then return d end end end\n'
 )
 LUA_CLEAN_BAR = 'local function _cleanBar(s) return tostring(s or ""):gsub("|","/"):gsub("[\\r\\n]"," ") end\n'
+
+
+# ReligionScreen uses the world's founded list and the loaded map's prophet limit.
+LUA_RELIGION_SLOTS = """
+local function religionSlots()
+ local countOK,count=pcall(function()
+  local religion=Game.GetReligion()
+  local founded=0
+  for _,entry in ipairs(religion:GetReligions()) do
+   local id=entry.Religion
+   if GameInfo.Religions[id].Pantheon==false then
+    local created=religion:HasBeenFounded(id)
+    assert(type(created)=="boolean")
+    if created then founded=founded+1 end
+   end
+  end
+  return founded
+ end)
+ local limitOK,limit=pcall(function()
+  local size=GameInfo.Maps[Map.GetMapSize()].MapSizeType
+  for row in GameInfo.Map_GreatPersonClasses() do
+   if row.MapSizeType==size and row.GreatPersonClassType=="GREAT_PERSON_CLASS_PROPHET" then
+    local n=row.MaxWorldInstances
+    if type(n)=="number" and n>=0 and n%1==0 then return n end
+   end
+  end
+ end)
+ return countOK and count or nil, limitOK and limit or nil
+end
+"""
