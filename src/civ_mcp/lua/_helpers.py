@@ -105,12 +105,16 @@ local function fmtY(tbl)
 end"""
 
 _LUA_FMT_FLAT = """\
-local function sumFlat(...)
-    local s = {0,0,0,0,0,0}
-    for _, t in ipairs({...}) do
-        if t then for j = 1, 6 do s[j] = s[j] + (t[j] or 0) end end
+local function sumFlat(route, path, modifiers, internationalPlayer)
+    local totals = {}
+    for j = 1, 6 do
+        local total = route[j] + path[j] + modifiers[j]
+        if total > 0 and internationalPlayer ~= nil then
+            total = total * Players[internationalPlayer]:GetTrade():GetInternationalYieldModifier(j - 1)
+        end
+        totals[j] = total
     end
-    return s
+    return totals
 end
 local function fmtFlat(arr)
     if not arr then return "" end

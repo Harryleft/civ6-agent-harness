@@ -155,3 +155,28 @@ def test_public_tool_keeps_unavailable_unknown_and_empty_distinct(native_state, 
     assert text.startswith(expected)
     assert 'Unmet' not in text and 'Unseen' not in text
     assert conn.lua.eval('writes') == 0
+
+
+def test_route_preview_applies_each_international_players_yield_modifiers():
+    conn = TradeConn()
+    conn.lua.execute("""
+local original = player
+player = function(id)
+ local p = original(id)
+ local trade = p:GetTrade()
+ trade.GetInternationalYieldModifier = function(_,idx)
+  assert(idx>=0 and idx<=5)
+  return id==0 and 0.75 or 1.5
+ end
+ p.GetTrade = function()return trade end
+ return p
+end
+for _,side in ipairs({'Origin','Destination'})do
+ tradeManager['Calculate'..side..'YieldsFromPotentialRoute']=function()return {0,0,4,0,0,0}end
+ tradeManager['Calculate'..side..'YieldsFromPath']=function()return {0,0,1,0,0,0}end
+ tradeManager['Calculate'..side..'YieldsFromModifiers']=function()return {0,0,3,0,0,0}end
+end
+""")
+    dest = conn.query()[0]
+    assert dest.origin_yields == 'Gold:6'
+    assert dest.dest_yields == 'Gold:12'
