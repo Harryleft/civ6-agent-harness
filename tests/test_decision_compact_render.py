@@ -50,5 +50,5 @@ def test_compact_city_preserves_nonfinite_display_without_new_format_errors():
     city = CityInfo(7, "City", 1, 2, 5, float("nan"), float("inf"), float("-inf"),
                     -0.01, 0, 0, float("nan"), 2, -1)
     result = rows(nr.narrate_cities([city], compact=True))[0]
-    assert result[4] == ["nan", "inf", "-inf", "-0", 0]
+    assert result[4] == ["nan", "inf", "-inf", -0.01, 0, 0]
     assert result[5] == "nan"

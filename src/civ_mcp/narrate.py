@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 import json
+import math
 
 from civ_mcp import lua as lq
 from civ_mcp.render import (
@@ -20,6 +21,10 @@ _RES_MARKERS = {"strategic": "*", "luxury": "+"}
 
 def _compact_row(*values: object) -> str:
     return json.dumps(values, ensure_ascii=False, separators=(",", ":"))
+
+
+def _compact_number(value: float) -> float | str:
+    return value if math.isfinite(value) else str(value)
 
 
 def _victory_number(value: float | int | None) -> str:
@@ -228,8 +233,8 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
             growth = f"no growth currently predicted ({rate})"
         rel = "none (id:-1)" if c.religion_majority_id == -1 else (f"{c.religion_majority_name or 'name unknown'} (id:{c.religion_majority_id})" if c.religion_majority_id is not None else "unknown")
         row = _compact_row(
-            c.city_id, c.name, c.population, [c.x, c.y], [c.food, c.production, c.gold, c.science, c.culture, c.faith],
-            c.housing, c.amenities, growth, prod.removeprefix("Building: "), (defense + loy).removeprefix(" | "), rel,
+            c.city_id, c.name, c.population, [c.x, c.y], [_compact_number(v) for v in (c.food, c.production, c.gold, c.science, c.culture, c.faith)],
+            _compact_number(c.housing), c.amenities, growth, prod.removeprefix("Building: "), (defense + loy).removeprefix(" | "), rel,
         ) if compact else (
             f"  {c.name} (pop {c.population}) at ({c.x},{c.y}) — Food {number(c.food)} Prod {number(c.production)} Gold {number(c.gold)} Sci {number(c.science)} Cul {number(c.culture)} Faith {number(c.faith)} | "
             f"Housing {number(c.housing)} Amenities {c.amenities} | Growth: {growth} | {prod}{defense}{loy} | Religion:{rel} [id:{c.city_id}]"
