@@ -79,7 +79,7 @@ for i=0,62 do
    end
    emit("CIVCITIES",i,nCities)
    local mods=ai:GetDiplomaticModifiers(me); if mods then for _,m in ipairs(mods) do emit("MOD",i,m.Score,tostring(m.Text):gsub("|","/")) end end
-   local alliance=currentAlliance(pDiplo,i,rel); if alliance then emit("ALLIANCE",i,alliance,observed(function() return pDiplo:GetAllianceLevel(i) end) or 1) end
+   local alliance=currentAlliance(pDiplo,i,rel); if alliance then emit("ALLIANCE",i,alliance,observed(function() return pDiplo:GetAllianceLevel(i) end) or 0) end
    local avail={}
    for _,an in ipairs(checkActions) do
     if observed(function() return pDiplo:IsDiplomaticActionValid(an,i,false) end)==true then
@@ -348,7 +348,7 @@ for _,source in ipairs({me,target}) do
   if not items then return nil end
   for _,item in ipairs(items) do
    local row=GameInfo.Resources[item.ForType]
-   if not row or not integer(item.MaxAmount) or item.MaxAmount<=0 then return nil end
+   if not row or row.Index~=item.ForType or not integer(item.MaxAmount) or item.MaxAmount<=0 then return nil end
    result[#result+1]={Locale.Lookup(row.Name),row.ResourceType,row.ResourceClassType,item.MaxAmount}
   end
   return result
@@ -359,10 +359,15 @@ for _,source in ipairs({me,target}) do
   local items=choices(source,dest,DealItemTypes.CITIES)
   if not items then return nil end
   local byId,result={},{}
-  for _,c in Players[source]:GetCities():Members() do byId[c:GetID()]=c end
+  for _,c in Players[source]:GetCities():Members() do
+   local id=c:GetID()
+   if not integer(id) or id<0 or byId[id] or c:GetOwner()~=source then return nil end
+   byId[id]=c
+  end
   for _,item in ipairs(items) do
    local city=byId[item.ForType]
    if not city or city:IsCapital()~=false or type(item.ForTypeName)~="string" or item.ForTypeName=="" then return nil end
+   if Locale.Lookup(city:GetName())~=item.ForTypeName then return nil end
    local population=nil
    if ours or PlayersVisibility[me]:IsRevealed(city:GetX(),city:GetY())==true then population=city:GetPopulation() end
    result[#result+1]={item.ForType,item.ForTypeName,population}

@@ -15,7 +15,7 @@ def egypt():
 DealDirection={OUTGOING=1}
 DealItemTypes.RESOURCES=3; DealItemTypes.CITIES=4
 DealManager.GetWorkingDeal=function() return {} end
-GameInfo.Resources={[3]={Name="Niter",ResourceType="RESOURCE_NITER",ResourceClassType="RESOURCECLASS_STRATEGIC"}}
+GameInfo.Resources={[3]={Index=3,Name="Niter",ResourceType="RESOURCE_NITER",ResourceClassType="RESOURCECLASS_STRATEGIC"}}
 ours={Type=3,ForType=3,IsValid=true,MaxAmount=25}
 theirs={Type=3,ForType=3,IsValid=false,MaxAmount=12}
 town={Type=4,ForType=131073,ForTypeName="Town",IsValid=true,MaxAmount=0}
@@ -27,7 +27,7 @@ end
 PlayersVisibility={[0]={IsRevealed=function() return false end}}
 for _,id in ipairs({0,2}) do
  local function city(n)
-  return {GetID=function() return n end,GetName=function() return n==65536 and "Capital" or "Town" end,
+  return {GetOwner=function() return id end,GetID=function() return n end,GetName=function() return n==65536 and "Capital" or "Town" end,
     GetPopulation=function() return 14 end,IsCapital=function() return n==65536 end,
     GetX=function()return 10 end,GetY=function()return 10 end}
  end
@@ -128,3 +128,28 @@ def test_public_query_rejects_a_complete_response_for_a_different_civilization()
     conn.execute_write = wrong
     with pytest.raises(ValueError):
         read(conn)
+
+
+@pytest.mark.parametrize("change", [
+    "town.GetOwner=function()return 0 end",
+    "table.insert(roster,town)",
+    "town.GetName=function()return 'Another City' end",
+])
+def test_trade_preview_does_not_attach_a_name_to_the_wrong_city(change):
+    conn = egypt()
+    conn.lua.execute("""
+local _,roster=Players[2]:GetCities():Members()
+local town=roster[2]
+Players[2].GetCities=function()return {Members=function()return ipairs(roster) end} end
+""" + change)
+    opts = read(conn)
+    assert not opts.their_city_offers_known and not opts.their_cities
+    assert opts.our_city_offers_known and opts.our_cities[0].name == "Town"
+
+
+def test_trade_resource_index_must_match_the_native_deal():
+    conn = egypt()
+    conn.lua.execute("GameInfo.Resources[3].Index=5")
+    opts = read(conn)
+    assert not opts.our_resource_offers_known and not opts.our_strategics
+    assert opts.their_resource_offers_known and opts.their_city_offers_known

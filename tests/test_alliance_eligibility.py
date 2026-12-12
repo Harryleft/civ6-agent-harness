@@ -300,3 +300,18 @@ def test_trade_offers_require_a_known_war_state():
     conn.lua.execute("Players[0]:GetDiplomacy().IsAtWarWith=function() return nil end")
     with pytest.raises(ValueError, match="RELATIONSHIP_UNKNOWN"):
         asyncio.run(GameState(conn).get_deal_options(2))
+
+
+@pytest.mark.parametrize("level", ["nil", "false", "error('unknown')"])
+def test_unobserved_alliance_level_is_not_a_level_one_alliance(level):
+    from civ_api import narrate
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute(f"""
+pre_state=44
+alliance_steps[1].alliance=9
+Players[0]:GetDiplomacy().GetAllianceLevel=function()return {level} end
+""")
+    civ, = asyncio.run(GameState(conn).get_diplomacy())
+    assert civ.alliance_type == "MILITARY"
+    assert " Lv" not in narrate.narrate_diplomacy([civ])
