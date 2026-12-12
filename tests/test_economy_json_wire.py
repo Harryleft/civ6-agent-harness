@@ -29,11 +29,11 @@ local origin=city(10,'Origin|"City"',{active,ghost})
 local destination=city(20,'Dest|"City"',{})
 local originCities=citySet({origin})
 local destinationCities=citySet({destination})
-local units={{GetID=function() return 101 end,GetType=function() return 7 end,
+local units={{GetID=function() return 101 end,GetType=function() return 7 end,GetMovesRemaining=function()return 2 end,
   GetX=function() return 0 end,GetY=function() return 0 end},
- {GetID=function() return 102 end,GetType=function() return 7 end,
+ {GetID=function() return 102 end,GetType=function() return 7 end,GetMovesRemaining=function()return 2 end,
   GetX=function() return 4 end,GetY=function() return 5 end}}
-Players={[0]={GetTrade=function() return {GetOutgoingRouteCapacity=function() return 3 end} end,
+Players={[0]={GetTrade=function() return {GetOutgoingRouteCapacity=function() return 3 end,GetNumOutgoingRoutes=function() return 2 end} end,
   GetCities=function() return originCities end,
   GetUnits=function() return {Members=function() return ipairs(units) end} end},
  [1]={GetCities=function() return destinationCities end,
@@ -91,3 +91,23 @@ origin.GetTrade=function()return{GetOutgoingRoutes=function()error('unavailable'
 """)
     with pytest.raises(ValueError, match='route roster'):
         asyncio.run(GameState(conn).get_trade_routes())
+
+
+def test_trader_positions_moves_and_free_slots_use_current_native_state():
+    conn = RouteConn()
+    conn.lua.execute("""
+local t=Players[0]:GetTrade()
+t.GetNumOutgoingRoutes=function()return 3 end
+Players[0].GetTrade=function()return t end
+for _,u in Players[0]:GetUnits():Members()do
+ u.GetMovesRemaining=function()return 0 end
+ if u:GetID()==101 then u.GetX=function()return 9 end; u.GetY=function()return 7 end end
+end
+""")
+    status = asyncio.run(GameState(conn).get_trade_routes())
+    active, idle = status.traders
+    assert (active.x, active.y) == (9, 7)
+    assert idle.has_moves is False
+    text = narrate.narrate_trade_routes(status)
+    assert 'free route slot' not in text
+    assert 'needs trade_route' not in text

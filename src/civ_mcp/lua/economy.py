@@ -67,7 +67,7 @@ local function traderPosition(unit)
 end
 local traderUIDs = {}
 for _, unit in Players[me]:GetUnits():Members() do
-    if traderPosition(unit) then traderUIDs[unit:GetID()] = true end
+    if traderPosition(unit) then traderUIDs[unit:GetID()] = unit end
 end
 local seenRoutes = {}
 local activeCount = 0
@@ -77,7 +77,8 @@ local function recordRoute(r)
     local key = tid .. "_" .. r.DestinationCityPlayer .. "_" .. r.DestinationCityID
     if seenRoutes[key] then return end
     seenRoutes[key] = true
-    if not traderUIDs[tid] then
+    local trader = traderUIDs[tid]
+    if not trader then
         ghostCount = ghostCount + 1
     else
         activeCount = activeCount + 1
@@ -92,7 +93,7 @@ local function recordRoute(r)
         local pIn = routePressure("Origin", r.OriginCityPlayer, r.OriginCityID, r.DestinationCityPlayer, r.DestinationCityID, destRel)
         local oy = fmtY(r.OriginYields)
         local dy = fmtY(r.DestinationYields)
-        emit("ROUTE", tid, origName, destName, ownerName, isDom, isCS, hasQ, hasTP, pOut, relOut, pIn, relIn, oy, dy)
+        emit("ROUTE", tid, origName, destName, ownerName, isDom, isCS, hasQ, hasTP, pOut, relOut, pIn, relIn, oy, dy, trader:GetX(), trader:GetY(), trader:GetMovesRemaining()>0)
     end
 end
 local rosterKnown=true
@@ -113,10 +114,10 @@ for _, unit in Players[me]:GetUnits():Members() do
     local trader, x = traderPosition(unit)
     if trader then
         local uid = unit:GetID()
-        if not routedTraders[uid] then emit("IDLE_TRADER", uid, x .. "," .. unit:GetY()) end
+        if not routedTraders[uid] then emit("IDLE_TRADER", uid, x .. "," .. unit:GetY(), unit:GetMovesRemaining()>0) end
     end
 end
-emit("TRADE_STATUS", cap, activeCount, ghostCount, rosterKnown)
+emit("TRADE_STATUS", cap, activeCount, ghostCount, rosterKnown, pTrade:GetNumOutgoingRoutes())
 print("TRADE_ROUTES_JSON|"..encode({schema_version=1,rows=rows}))
 print("{SENTINEL}")
 """).replace("{SENTINEL}", SENTINEL)
@@ -296,24 +297,24 @@ def parse_trade_routes_response(lines: list[str]) -> TradeRouteStatus:
     traders: list[TraderInfo] = []
     records = decode_rows(lines, "TRADE_ROUTES_JSON")
     receipts = [row for row in records if row[0] == "TRADE_STATUS"]
-    if len(receipts) != 1 or len(receipts[0]) != 5 or receipts[0][4] is not True:
+    if len(receipts) != 1 or len(receipts[0]) != 6 or receipts[0][4] is not True:
         raise ValueError("Native trade route roster incomplete")
     capacity, active, ghost = map(int, receipts[0][1:4])
     for parts in records:
         tag = parts[0]
-        if tag == "ROUTE" and len(parts) >= 15:
+        if tag == "ROUTE" and len(parts) == 18:
             traders.append(TraderInfo(
-                unit_id=int(parts[1]), x=0, y=0, has_moves=False, on_route=True,
+                unit_id=int(parts[1]), x=int(parts[15]), y=int(parts[16]), has_moves=_flag(parts[17]), on_route=True,
                 route_origin=parts[2], route_dest=parts[3], route_owner=parts[4],
                 **_trade_facts(parts, 5),
             ))
-        elif tag == "IDLE_TRADER" and len(parts) >= 3:
+        elif tag == "IDLE_TRADER" and len(parts) == 4:
             x, y = _xy(parts[2])
             traders.append(TraderInfo(
-                unit_id=int(parts[1]), x=x, y=y, has_moves=True, on_route=False
+                unit_id=int(parts[1]), x=x, y=y, has_moves=_flag(parts[3]), on_route=False
             ))
     return TradeRouteStatus(
-        capacity=capacity, active_count=active, traders=traders, ghost_count=ghost
+        capacity=capacity, active_count=active, traders=traders, ghost_count=ghost, occupied_slots=int(receipts[0][5])
     )
 
 
