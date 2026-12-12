@@ -74,9 +74,15 @@ CT60、CT137 核对大哥伦比亚 T223，379 分、1519.5625 金，CT62 和 CT1
 
 旧版 CT57 逐一删除或复制 JSON 内记录，外交漏检 59 次删除和 56 次复制，间谍和议会各漏检 3 次删除。新版核对原生行数。议会 10 个变体只覆盖 JSON 里的五行，个人票据另以 CT27 的请求令牌与 CT157 的真实复盘关联。单独替换目标、删去目标、使用其他令牌、移除提案，分别检验计分不符、未知、未知和不影响决议计分。每次换回合、投票或改变局面后都要重新采集。这里没有测得整局推进或独立问题发现速度提高 100 倍。
 
+### T227 同盟到期和重建
+
+同盟到期后、重新宣友前，CY147–171 分查合计 614.84 ms。CY175–215 的 11 次联合读取中位数 456.81 ms，实时读取约 1.35 倍。每次均校验相同世界、回合、原始行与七组解析对象。首次 101 次本地重放中位数 1.471 ms，约 418 倍，增加字段校验后重测 1.582 ms，约 389 倍。删除和重复行合计 1450 个，重测 62.66 ms。两种计时不能用来推断独立问题发现速度。
+
+重新建立同盟后另取 CY251。保持总数、行序与其他字段不变，每次只替换一个值，逐一调用实际解析器。保留原生空值约定，先验证未修改的响应可以通过。无效输入必须走 ValueError，意外的 KeyError 等单列为失败。第一轮 1290 个反例，第二轮再加入 275 个工期、购买力与缺价反例。最终共 1565 个，外交 69、间谍 10、使者 12、世界议会 8、三城分别 486、504、476，耗时约 275 ms。每次运行计时会波动。只把不同失效原因计入主表。
+
 ### 复跑入口
 
-仓库根目录执行。第一条可单独离线运行，后续比对需要对应机器的原始日志。CM 的命令文本按当时 Git 版本核对，解包到临时目录即可，不改动当前源码。
+仓库根目录执行。第一条可单独离线运行，后续比对需要对应机器的原始日志。CM 和 CT 的命令文本按当时 Git 版本核对，解包到临时目录即可，不改动当前源码。
 
 ```sh
 .venv/bin/pytest -q tests/test_domain_batch.py tests/test_domain_transitions.py tests/test_production_batch.py tests/test_import_boundary.py
@@ -84,7 +90,12 @@ CT60、CT137 核对大哥伦比亚 T223，379 分、1519.5625 金，CT62 和 CT1
 CM=.scratch/civ6/AdvancedSeven-20261212-CM/debug.jsonl
 CN=.scratch/civ6/AdvancedSeven-20261212-CN/debug.jsonl
 CT=.scratch/civ6/AdvancedSeven-20261212-CT/debug.jsonl
-.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 --verify "$CT" --first 66
+CY=.scratch/civ6/AdvancedSeven-20261212-CY/debug.jsonl
+.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 --verify "$CY" --first 147
+.venv/bin/python tests/test_domain_invariants.py
+v223=$(mktemp -d)
+git archive 650f82ec src tests | tar -x -C "$v223"
+PYTHONPATH="$v223/src" .venv/bin/python "$v223/tests/test_domain_batch.py" 65536 131073 196610 --verify "$CT" --first 66
 snap=$(mktemp -d)
 git archive 5bbeefbc src tests | tar -x -C "$snap"
 PYTHONPATH="$snap/src" .venv/bin/python "$snap/tests/test_domain_batch.py" 65536 131073 196610 --verify "$CM" --unpacked --first 23
