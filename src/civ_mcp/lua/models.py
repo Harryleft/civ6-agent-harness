@@ -44,7 +44,7 @@ GameOverview = _dto('GameOverview', (
     'rankings: list[ScoreEntry] | None = None; religions_founded: int | None = None; religions_max: int | None = None; our_religion: str | None = None; '
     "founded_religions: list[ReligionInfo] | None = None; total_population: int = 0; era_name: str = ''; era_score: int = 0; "
     "era_dark_threshold: int = 0; era_golden_threshold: int = 0; max_turns: int = 0; difficulty: str = ''; gold_income: float = 0.0; "
-    "total_maintenance: float = 0.0; unit_maintenance: int = 0; unit_breakdown: dict[str, int] | None = None; game_speed: str = ''; "
+    "total_maintenance: float = 0.0; unit_maintenance: float | None = None; unit_breakdown: dict[str, int] | None = None; game_speed: str = ''; "
     "game_speed_name: str = ''; speed_cost_multiplier: int = 100; enabled_victories: set[str] = set(); "
     'score_categories: list[ScoreCategory] | None = None; civilization_type: str | None = None; leader_type: str | None = None; '
     'current_age: str | None = None'

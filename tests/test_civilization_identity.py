@@ -192,3 +192,23 @@ end
     from civ_api import narrate_diplomacy
     text = narrate_diplomacy([first])
     assert "Secret random agenda" not in text and "Hidden preferences" not in text
+
+
+def test_overview_uses_treasury_unit_upkeep_and_keeps_native_score_labels():
+    conn = IdentityConn()
+    conn.lua.execute("""
+local treasury=Players[0]:GetTreasury()
+treasury.GetUnitMaintenance=function()return 2 end
+Players[0].GetTreasury=function()return treasury end
+local unit={GetType=function()return 7 end}
+Players[0].GetUnits=function()return{Members=function()return ipairs({unit})end}end
+GameInfo.Units[7]={Name='Army',Maintenance=6}
+GameInfo.ScoringCategories=function()
+ local row={Index=0,CategoryType='CATEGORY_EMPIRE',Name='International|Ranking',Multiplier=1}
+ return function()local result=row;row=nil;return result end
+end
+Players[0].GetCategoryScore=function()return 3 end
+""")
+    overview = asyncio.run(GameState(conn).get_game_overview())
+    assert overview.unit_maintenance == 2
+    assert overview.score_categories[0].name == 'International|Ranking'

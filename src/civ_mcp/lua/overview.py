@@ -43,21 +43,21 @@ if civicIdx >= 0 then civicName = Locale.Lookup(GameInfo.Civics[civicIdx].Name) 
 local nCities = 0; local totalPop = 0; for i, c in p:GetCities():Members() do nCities = nCities + 1; totalPop = totalPop + c:GetPopulation() end
 local nUnits = 0
 local unitCounts = {}
-local unitMaint = 0
+local unitMaint
+pcall(function() unitMaint=tr:GetUnitMaintenance() end)
 for i, u in p:GetUnits():Members() do
     nUnits = nUnits + 1
     local entry = GameInfo.Units[u:GetType()]
     if entry then
         local shortName = Locale.Lookup(entry.Name)
         unitCounts[shortName] = (unitCounts[shortName] or 0) + 1
-        unitMaint = unitMaint + (entry.Maintenance or 0)
     end
 end
 local myScore = p:GetScore()
 local favor = p:GetFavor()
 local favorPerTurn = p:GetFavorPerTurn()
 local pDiplo = p:GetDiplomacy()
-emit("OVERVIEW", Game.GetCurrentGameTurn(), id, Locale.Lookup(cfg:GetCivilizationShortDescription()):gsub("|", "/"), Locale.Lookup(cfg:GetLeaderName()):gsub("|", "/"), tonumber(string.format("%.1f", tr:GetGoldBalance())), tonumber(string.format("%.1f", tr:GetGoldYield() - tr:GetTotalMaintenance())), tonumber(string.format("%.1f", te:GetScienceYield())), tonumber(string.format("%.1f", cu:GetCultureYield())), tonumber(string.format("%.1f", re:GetFaithBalance())), techName, civicName, nCities, nUnits, myScore, favor, favorPerTurn, totalPop, tonumber(string.format("%.1f", tr:GetGoldYield())), tonumber(string.format("%.1f", tr:GetTotalMaintenance())))
+emit("OVERVIEW", Game.GetCurrentGameTurn(), id, Locale.Lookup(cfg:GetCivilizationShortDescription()), Locale.Lookup(cfg:GetLeaderName()), tonumber(string.format("%.1f", tr:GetGoldBalance())), tonumber(string.format("%.1f", tr:GetGoldYield() - tr:GetTotalMaintenance())), tonumber(string.format("%.1f", te:GetScienceYield())), tonumber(string.format("%.1f", cu:GetCultureYield())), tonumber(string.format("%.1f", re:GetFaithBalance())), techName, civicName, nCities, nUnits, myScore, favor, favorPerTurn, totalPop, tonumber(string.format("%.1f", tr:GetGoldYield())), tonumber(string.format("%.1f", tr:GetTotalMaintenance())))
 emit("IDENTITY", id, civilizationType, leaderType)
 local categoryCount = 0
 local categoriesOK = pcall(function()
@@ -69,7 +69,7 @@ local categoriesOK = pcall(function()
             assert(type(value) == "number" and value >= 0 and value % 1 == 0)
             local name = row.CategoryType
             pcall(function() name = Locale.Lookup(row.Name or row.CategoryType) end)
-            emit("SCORECATEGORY", row.CategoryType, tostring(name):gsub("[|\\r\\n]", "/"), row.Multiplier, value)
+            emit("SCORECATEGORY", row.CategoryType, tostring(name), row.Multiplier, value)
             categoryCount = categoryCount + 1
         end
     end
@@ -78,7 +78,7 @@ emit("SCORECATEGORIES", categoriesOK and categoryCount or nil, Game.GetCurrentGa
 for i = 0, 62 do
     if i ~= id and Players[i] and Players[i]:IsAlive() and Players[i]:IsMajor() and pDiplo:HasMet(i) then
         local oCfg = PlayerConfigurations[i]
-        emit("RANK", i, Locale.Lookup(oCfg:GetCivilizationShortDescription()):gsub("|", "/"), Players[i]:GetScore())
+        emit("RANK", i, Locale.Lookup(oCfg:GetCivilizationShortDescription()), Players[i]:GetScore())
     end
 end
 local pVis = PlayersVisibility[id]
@@ -307,7 +307,7 @@ def parse_overview_response(lines: list[str]) -> GameOverview:
     if len(parts) != len(_MAIN_FIELDS):
         raise ValueError(f"Overview response has {len(parts)} fields, expected {len(_MAIN_FIELDS)}: {lines[0]}")
     values = {
-        "unit_maintenance": 0, "unit_breakdown": None,
+        "unit_maintenance": None, "unit_breakdown": None,
         "explored_land": 0, "total_land": 0, "religions_founded": None,
         "religions_max": None, "our_religion": None, "era_name": "",
         "current_age": None, "era_score": 0, "era_dark_threshold": 0,
@@ -382,7 +382,7 @@ def parse_overview_response(lines: list[str]) -> GameOverview:
                     except ValueError:
                         pass
             try:
-                values["unit_maintenance"] = int(p[2])
+                values["unit_maintenance"] = float(p[2])
             except (TypeError, ValueError):
                 pass
     try:
