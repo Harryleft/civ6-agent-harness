@@ -777,7 +777,8 @@ def _json_unit(row: list) -> UnitInfo:
 
 def _json_threat(row: list) -> ThreatInfo: return ThreatInfo(*_wire_row(row, "THREAT", _THREAT_SCHEMA))
 def parse_units_response(lines: list[str]) -> list[UnitInfo]:
-    return observe_units_response(lines).require_complete()
+    units = [_json_unit(row) for row in decode_rows(lines, "UNITS_JSON") if row[0] == "UNIT"]
+    return _check_unit_slots(Observation(units)).require_complete()
 def parse_threat_scan_response(lines: list[str]) -> list[ThreatInfo]: return [_json_threat(r) for r in decode_rows(lines, "THREATS_JSON") if r[0] == "THREAT"]
 
 
@@ -792,7 +793,10 @@ def _observe_records(lines, prefix, reader, problem):
 
 
 def observe_units_response(lines: list[str]) -> Observation[list[UnitInfo]]:
-    result = _observe_records(lines, "UNITS_JSON", _json_unit, "Unit rows could not all be parsed")
+    return _check_unit_slots(_observe_records(lines, "UNITS_JSON", _json_unit, "Unit rows could not all be parsed"))
+
+
+def _check_unit_slots(result):
     if len({u.unit_index for u in result.value}) != len(result.value):
         return Observation([], (*result.problems, "Conflicting local unit slots"))
     return result
