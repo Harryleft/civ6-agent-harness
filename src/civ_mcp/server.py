@@ -582,12 +582,13 @@ def _trade_items(gold: int, gpt: int, resources: str, favor: int, open_borders: 
 async def propose_trade(ctx: Context, other_player_id: EntityId, offer_gold: int = 0, offer_gold_per_turn: int = 0,
                         offer_resources: str = "", offer_favor: int = 0, offer_open_borders: bool = False,
                         request_gold: int = 0, request_gold_per_turn: int = 0, request_resources: str = "",
-                        request_favor: int = 0, request_open_borders: bool = False, joint_war_target: EntityId = 0,
-                        mode: str = "send", joint_war_type: int | None = None) -> str:
-    if joint_war_type is not None and joint_war_target <= 0: return "Error: joint_war_type requires an explicit joint_war_target"
+                        request_favor: int = 0, request_open_borders: bool = False, joint_war_target: EntityId | None = None,
+                        mode: Literal["test", "send"] = "send", joint_war_type: int | None = None) -> str:
+    if error := _validation_msg("propose_trade", locals(), "Error: "):
+        return ResultText(error, kind="action", status="not_submitted", code="INVALID_TOOL_ARGUMENT", data={"submitted": False})
     offer_items = _trade_items(offer_gold, offer_gold_per_turn, offer_resources, offer_favor, offer_open_borders)
     request_items = _trade_items(request_gold, request_gold_per_turn, request_resources, request_favor, request_open_borders)
-    if joint_war_target > 0:
+    if joint_war_target is not None:
         request_items.append({"type": "WAR_AGREEMENT", "target": joint_war_target, **({"war_type": joint_war_type} if joint_war_type is not None else {})})
     if not offer_items and not request_items: return "Error: must specify at least one offer or request item"
     gs, tool = _get_game(ctx), "test_trade" if mode == "test" else "propose_trade"

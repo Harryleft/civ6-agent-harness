@@ -106,6 +106,17 @@ def validate_arguments(tool: str, arguments: dict) -> list[dict]:
     for name in _NONNEG_INT_FIELDS:
         if (v := arguments.get(name)) is not None and (type(v) is not int or v < 0):
             return _issue(name, "minimum", f"{name} must be a nonnegative integer.")
+    if tool == "propose_trade":
+        if arguments.get("mode", "send") not in ("send", "test"):
+            return _issue("mode", "enum", "Trade mode must be send or test.")
+        for side in ("offer", "request"):
+            for kind in ("gold", "gold_per_turn", "favor"):
+                field = f"{side}_{kind}"
+                amount = arguments.get(field, 0)
+                if type(amount) is not int or amount < 0:
+                    return _issue(field, "minimum", f"{field} must be a nonnegative integer.")
+        if arguments.get("joint_war_type") is not None and arguments.get("joint_war_target") is None:
+            return _issue("joint_war_target", "dependentRequired", "joint_war_type requires an explicit joint_war_target.")
     if tool == "get_decision_context" and isinstance(arguments.get("city_ids"), list):
         for i, cid in enumerate(arguments["city_ids"]):
             if type(cid) is not int or cid < 0:

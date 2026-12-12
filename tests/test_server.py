@@ -269,6 +269,21 @@ class TestGetSpies:
 
 class TestProposeTrade:
 
+    @pytest.mark.parametrize("extra", [
+        {"mode": "preview"}, {"offer_gold": -1}, {"request_gold_per_turn": -1}, {"offer_favor": -1},
+    ])
+    def test_invalid_trade_intent_never_dispatches_partial_deal(self, extra):
+        ctx = make_ctx()
+        result = run(server.propose_trade(ctx, 2, request_gold=10, **extra))
+        assert app_of(ctx).game.calls == []
+        assert result.outcome["data"]["submitted"] is False
+
+    def test_zero_player_can_be_the_explicit_joint_war_target(self):
+        ctx = make_ctx()
+        run(server.propose_trade(ctx, 2, joint_war_target=0, joint_war_type=1941490022, mode="test"))
+        _, _, request = app_of(ctx).game.last_args("test_trade")
+        assert request == [{"type": "WAR_AGREEMENT", "target": 0, "war_type": 1941490022}]
+
     def test_explicit_native_war_type_is_preserved_with_target(self):
         ctx=make_ctx();gs=app_of(ctx).game
         run(server.propose_trade(ctx,2,joint_war_target=5,joint_war_type=1941490022,mode="test"))
