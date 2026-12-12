@@ -84,7 +84,8 @@ def result_error(tool: str, result) -> dict | None:
         if not result.isError and outcome["code"] is None: return None
         code, message, source = outcome["code"] or "MCP_TOOL_ERROR", "\n".join(texts) or (outcome["code"] or "MCP_TOOL_ERROR"), "domain_outcome"
     else:
-        legacy = next((t for t in texts if t.startswith(("Error:", "ERR:"))), None)
+        error_prefixes = ("Error:", "ERR:", "FAILED:") if tool == "launch_game" else ("Error:", "ERR:")
+        legacy = next((t for t in texts if t.startswith(error_prefixes)), None)
         structured = None
         for t in texts:
             try:

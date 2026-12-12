@@ -69,3 +69,15 @@ def test_disposition_explains_named_next_steps_for_blocked_queries_and_native_re
     guidance = command_disposition("set_research", {"category": "civic"},
                                    legacy.model_dump(mode="json"), error, readonly=False)
     assert error["code"] == "INVALID_RESEARCH" and guidance["next_command"] == "civic status"
+
+
+def test_steam_launch_failure_is_reported_as_an_error():
+    from civ_api import command_disposition
+
+    message = "FAILED: Game process not detected after launch. Check Steam."
+    result = CallToolResult(content=[TextContent(type="text", text=message)])
+    error = result_error("launch_game", result)
+    assert error and error["message"] == message
+    disposition = command_disposition("launch_game", {}, result.model_dump(mode="json"), error, readonly=False)
+    assert disposition["status"] == "error"
+    assert disposition["submitted"] is None
