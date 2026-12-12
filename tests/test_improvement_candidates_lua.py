@@ -67,6 +67,7 @@ def test_unconfirmed_native_improvement_eligibility_is_not_advertised(unit_type,
 
 
 @pytest.mark.parametrize(("unit_type", "owner", "charges", "improvement"), [
+    ("UNIT_BUILDER", 0, 1, "IMPROVEMENT_SOLAR_FARM"),
     ("UNIT_GREAT_MERCHANT", 0, 0, "IMPROVEMENT_CORPORATION"),
     ("UNIT_PORTUGUESE_NAU", 1, 2, "IMPROVEMENT_FEITORIA"),
     ("UNIT_MILITARY_ENGINEER", -1, 2, "IMPROVEMENT_AIRSTRIP"),
@@ -80,7 +81,7 @@ unit.GetBuildCharges=function() return charges end
 local function one(row) return function() local sent=false; return function()
  if not sent then sent=true; return row end end end end
 GameInfo.Improvement_ValidBuildUnits=one({UnitType=builder_type,ImprovementType=imp})
-GameInfo.Improvements=one({ImprovementType=imp,Hash=105,Buildable=true})
+GameInfo.Improvements=one({ImprovementType=imp,Hash=105,Buildable=imp~="IMPROVEMENT_SOLAR_FARM"})
 Map.GetPlot=function() return {GetOwner=function() return tile_owner end} end
 UnitManager.CanStartOperation=function(_,operation,_,p)
  return operation=='improvement' and p.improvement_type==105

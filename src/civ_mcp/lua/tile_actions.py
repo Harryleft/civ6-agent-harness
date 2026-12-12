@@ -118,7 +118,7 @@ local ok,r=pcall(function()
    if "{kind}"=="improve" then
     local alternatives={{}}
     for candidate in GameInfo.Improvements() do
-     if candidate.Buildable==true and buildsAdjacent(candidate)==adjacent then
+     if buildsAdjacent(candidate)==adjacent then
       local candidateParams={{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y,
        [UnitOperationTypes.PARAM_IMPROVEMENT_TYPE]=candidate.Hash}}
       local known,canBuild=pcall(canStart,unit,op.Hash,candidateParams,adjacent)

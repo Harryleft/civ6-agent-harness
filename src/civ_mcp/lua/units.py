@@ -172,13 +172,14 @@ for _,u in Players[id]:GetUnits():Members() do
     if op and UnitManager.CanStartOperation(u,op.Hash,nil,{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y}) then validImps[#validImps+1]="BUILD_ROUTE" end
    end) end
    if (buildCharges>0 or improvementActors[ut]) and GameInfo.Improvements then
-    for imp in GameInfo.Improvements() do if imp.Buildable then
+    -- Expansion improvements such as solar farms can have Buildable=false.
+    for imp in GameInfo.Improvements() do
      pcall(function()
       if UnitManager.CanStartOperation(u,UnitOperationTypes.BUILD_IMPROVEMENT,nil,{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y,[UnitOperationTypes.PARAM_IMPROVEMENT_TYPE]=imp.Hash})==true then
        validImps[#validImps+1]=imp.ImprovementType
       end
      end)
-    end end
+    end
    end
   end
   emit("UNIT",uid,uid%65536,nm,ut,x,y,u:GetMovesRemaining(),u:GetMaxMoves(),u:GetMaxDamage()-u:GetDamage(),u:GetMaxDamage(),

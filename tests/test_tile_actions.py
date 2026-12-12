@@ -307,3 +307,17 @@ def test_turn_status_keeps_visible_popup_guidance_for_deferred_construction(monk
     conn.lua.execute("applyTile(submissions[1].op,submissions[1].params)")
     assert asyncio.run(state.improve_tile(196608, "IMPROVEMENT_FARM")).endswith("charges:3->2")
     assert conn.lua.eval("#submissions") == 1
+
+
+def test_refusal_includes_native_solar_alternative_despite_static_flag():
+    conn = TileActionConn()
+    conn.lua.execute("""
+local solar={Index=7,Hash=107,ImprovementType='IMPROVEMENT_SOLAR_FARM',Buildable=false}
+GameInfo.Improvements=rows({GameInfo.Improvements[6],solar},GameInfo.Improvements)
+UnitManager.CanStartOperation=function(_,op,_,params)
+ return op==31 and params.improvement==107
+end
+""")
+    result = asyncio.run(GameState(conn).improve_tile(196608, "IMPROVEMENT_FARM"))
+    assert "can build here: IMPROVEMENT_SOLAR_FARM" in result
+    assert conn.lua.eval("#submissions") == 0
