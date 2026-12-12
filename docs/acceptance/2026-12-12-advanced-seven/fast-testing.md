@@ -165,8 +165,33 @@ PYTHONPATH="$snapshot/src" .venv/bin/python "$snapshot/tests/test_domain_batch.p
 - 单字段另测 12 个变体，旧版漏掉 11 个，按约束归并为 265–271。跨时点和单字段检查均只在本地改动样本，未把异常数据写入游戏。没有测得实机整局或发现独立问题提速 100 倍。
 
 ```sh
-.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 262147 --partners 1 2 3 --first 230 --json-call --routes --verify .scratch/civ6/AdvancedSeven-20261212-DP/debug.jsonl
+snapshot=$(mktemp -d)
+git archive ba26cd03 src tests | tar -x -C "$snapshot"
+PYTHONPATH="$snapshot/src" .venv/bin/python "$snapshot/tests/test_domain_batch.py" 65536 131073 196610 262147 --partners 1 2 3 --first 230 --json-call --routes --verify .scratch/civ6/AdvancedSeven-20261212-DP/debug.jsonl
 .venv/bin/python tests/test_domain_transitions.py
 .venv/bin/python tests/test_domain_splices.py
 .venv/bin/pytest -q tests/test_domain_{batch,transitions,splices,invariants}.py
+```
+
+## 印度尼西亚的十项联查
+
+同一局面联查外交、间谍、使者、世界议会、三座城市的生产、刚果交易选项、本国商路与总督。遇到回合未决、外交暂停、议会投票或其他待确认操作，先通过专用命令确认原请求。以下脚本只读取本地回执。采集新局时去掉 --verify 和 --first，并依据当前城市和外交对象生成命令，交给同一调试会话执行。
+
+|对照项目|基线|本次实测|含义|
+|---|---:|---:|---|
+|DV18–45 与 DV48–78，T218|10 项分查共 771.28 ms|11 次合查中位 490.02 ms，1.57 倍|每次均读取真实游戏，分区原文和解析值相同|
+|26 个时点，5898 个跨时点替换|逐次解析 2548.2 ms|复用 13.7 ms，185.91 倍|本地重放。第二轮 2527.3 ms 和 13.7 ms，184.91 倍，按未取整数值计算|
+|8 个后续实机时点|独立保留 DV140–529 中的 8 次读数|首都同时训练第三名间谍，两名在执行任务|核对真实新组合，无提速推断|
+
+[跨领域检查](../../../tests/test_domain_interactions.py)把 26 个实机时点的 10 个分区逐对替换，保留方向，排除内容不变的替换。两组均先解析原始数据并核对共同事实。对照组每次重算，优化组对相同分区只解析一次，替换时只检查受影响的关系。两种方法交替各三轮，以中位数比较，逐个比较返回的冲突和未见搭配。城市生产只投影间谍、军医、开拓者和建造者。计时不含采集、加载文件、实际过回合及人工判断问题。
+
+- 3080 组共享事实冲突，如两个窗口的支持度或余额不同。它们是故意拼接的记录。
+- 1780 组出现未见的两项特征组合，供挑选实机行动。1038 组各对特征都曾出现，整体可达性尚未证明。未见组合也可能只由新的成本等单项数值产生。
+- 第一版复用耗时 36.8 ms，约 69.90 倍。缓存相同输入并限制重查范围后达到上表速度。未测得真实整局或独立问题发现速度提高 100 倍。
+
+```sh
+.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 --partners 2 --routes --governors --json-call --first 18 --verify .scratch/civ6/AdvancedSeven-20261212-DV/debug.jsonl
+.venv/bin/python tests/test_domain_transitions.py
+.venv/bin/python tests/test_domain_interactions.py
+.venv/bin/pytest -q tests/test_domain*.py
 ```
