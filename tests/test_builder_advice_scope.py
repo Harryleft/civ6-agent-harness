@@ -79,3 +79,24 @@ end
         assert bool(eligible) == expected
         if eligible:
             assert eligible[0].eligibility_note == "NATIVE_CURRENT_TILE_ELIGIBLE"
+
+
+def test_kampung_on_empty_coast_uses_current_builder_permission():
+    conn = ResourceConn()
+    conn.lua.execute("""
+visible=true
+GameInfo.Units[99]={UnitType='UNIT_BUILDER'}
+GameInfo.Improvements=rows({{Index=2,Hash=20,ImprovementType='IMPROVEMENT_KAMPUNG',Domain='DOMAIN_SEA'}})
+GameInfo.Improvement_ValidBuildUnits=rows({{UnitType='UNIT_BUILDER',ImprovementType='IMPROVEMENT_KAMPUNG'}})
+plots[2].IsWater=function() return true end
+local builder={GetType=function()return 99 end,GetBuildCharges=function()return 3 end,
+ GetX=function()return 2 end,GetY=function()return 0 end,GetID=function()return 65537 end,
+ GetMovesRemaining=function()return 1 end,IsReadyToMove=function()return true end}
+Players[0].GetUnits=function()return {Members=function()return ipairs({builder})end}end
+UnitOperationTypes={BUILD_IMPROVEMENT=3,PARAM_X='x',PARAM_Y='y',PARAM_IMPROVEMENT_TYPE='imp'}
+UnitManager.CanStartOperation=function(u,op,_,p)
+ return u==builder and op==3 and p.x==2 and p.y==0 and p.imp==20
+end
+""")
+    report = asyncio.run(GameState(conn).get_builder_tasks())
+    assert [(t.x, t.y, t.nearest_builder_id) for t in report.tasks if t.improvement == "IMPROVEMENT_KAMPUNG"] == [(2, 0, 65537)]

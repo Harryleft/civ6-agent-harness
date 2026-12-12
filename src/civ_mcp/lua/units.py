@@ -880,10 +880,16 @@ for link in GameInfo.Improvement_ValidResources() do
   options[#options+1]=info; resourceImprovements[key]=options
  end
 end
-local function currentReplacement(plot,resource,installed,cityName)
+local allBuilderOptions={}
+for imp in GameInfo.Improvements() do
+ if buildable[imp.ImprovementType] then allBuilderOptions[#allBuilderOptions+1]=imp end
+end
+local function currentImprovements(plot,resource,installed,cityName)
  local px,py=plot:GetX(),plot:GetY()
  local domain=plot:IsWater() and "DOMAIN_SEA" or "DOMAIN_LAND"
- for _,info in ipairs(resourceImprovements[resource.ResourceType..":"..domain] or {}) do
+ local options=resource and (resourceImprovements[resource.ResourceType..":"..domain] or {}) or allBuilderOptions
+ local found=false
+ for _,info in ipairs(options) do
   if info.Index~=installed then
    for _,builder in ipairs(builders) do
     if builder.x==px and builder.y==py and builder.moves>0 then
@@ -893,13 +899,16 @@ local function currentReplacement(plot,resource,installed,cityName)
        {[op.PARAM_X]=px,[op.PARAM_Y]=py,[op.PARAM_IMPROVEMENT_TYPE]=info.Hash})
      end)
      if allowed==true then
-      emitTask("normal",px,py,info.ImprovementType,resource.ResourceType:gsub("^RESOURCE_",""),"replacement",cityName,"NATIVE_CURRENT_TILE_ELIGIBLE")
+      emit("TASK","normal",px,py,info.ImprovementType,resource and resource.ResourceType:gsub("^RESOURCE_","") or "",
+       installed>=0 and "replacement" or "none",cityName,builder.id,0,"NATIVE_CURRENT_TILE_ELIGIBLE")
+      found=true
       break
      end
     end
    end
   end
  end
+ return found
 end
 local resourceVisibilityKnown=true
 for _,city in Players[me]:GetCities():Members() do
@@ -917,7 +926,7 @@ for _,city in Players[me]:GetCities():Members() do
       if pillaged then
        local ii=GameInfo.Improvements[impIdx]; emitTask("urgent",px,py,"REPAIR",(ii and ii.ImprovementType or "UNKNOWN"):gsub("IMPROVEMENT_",""),"pillaged",cityName)
       elseif pillaged==false and resIdx and resIdx>=0 and GameInfo.Resources[resIdx] then
-       currentReplacement(plot,GameInfo.Resources[resIdx],impIdx,cityName)
+       currentImprovements(plot,GameInfo.Resources[resIdx],impIdx,cityName)
       end
      elseif resIdx and resIdx>=0 and impIdx<0 then
       local ri=GameInfo.Resources[resIdx]
@@ -940,13 +949,16 @@ for _,city in Players[me]:GetCities():Members() do
         emitTask(pri,px,py,info.ImprovementType,rn,class,cityName,eligibility)
        end
       end
-     elseif impIdx<0 and not plot:IsWater() and (resIdx==nil or resIdx<0) then
-      local fi,ti=plot:GetFeatureType(),plot:GetTerrainType()
-      local tn,bestImp=(ti>=0 and GameInfo.Terrains[ti] and GameInfo.Terrains[ti].TerrainType or ""),nil
-      if plot:IsHills() then bestImp="IMPROVEMENT_MINE"
-      elseif fi>=0 then local f=GameInfo.Features[fi]; if (f and f.FeatureType or "")=="FEATURE_FOREST" then bestImp="IMPROVEMENT_LUMBER_MILL" end
-      elseif tn~="TERRAIN_DESERT" and tn~="TERRAIN_SNOW" and tn~="TERRAIN_TUNDRA" then bestImp="IMPROVEMENT_FARM" end
-      if bestImp then emitTask("normal",px,py,bestImp,"","none",cityName) end
+     elseif impIdx<0 and (resIdx==nil or resIdx<0) then
+      local current=resIdx~=nil and currentImprovements(plot,nil,impIdx,cityName)
+      if not current and not plot:IsWater() then
+       local fi,ti=plot:GetFeatureType(),plot:GetTerrainType()
+       local tn,bestImp=(ti>=0 and GameInfo.Terrains[ti] and GameInfo.Terrains[ti].TerrainType or ""),nil
+       if plot:IsHills() then bestImp="IMPROVEMENT_MINE"
+       elseif fi>=0 then local f=GameInfo.Features[fi]; if (f and f.FeatureType or "")=="FEATURE_FOREST" then bestImp="IMPROVEMENT_LUMBER_MILL" end
+       elseif tn~="TERRAIN_DESERT" and tn~="TERRAIN_SNOW" and tn~="TERRAIN_TUNDRA" then bestImp="IMPROVEMENT_FARM" end
+       if bestImp then emitTask("normal",px,py,bestImp,"","none",cityName) end
+      end
      end
     end
    end
