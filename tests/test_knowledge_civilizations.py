@@ -174,3 +174,21 @@ def test_installed_unique_unit_ability_uses_package_type_tags_without_shared_tag
     assert not any(row.get('Type') == 'UNIT_OTHER_INSTALLED' or row.get('UnitAbilityType') == 'ABILITY_OTHER_PACKAGE' or row.get('ModifierId') == 'MOD_OTHER' for row in facts)
     assert card['rule']['applied'] is False
     assert query(root, 'validate')['status'] == 'valid'
+
+
+def test_unique_unit_follows_native_upgrade_and_training_owner_columns(tmp_path):
+    data = installed_unit_ability_fixture()
+    data['tables']['UnitUpgrades'] = [
+        {'Unit': 'UNIT_UNIQUE', 'UpgradeUnit': 'UNIT_SUCCESSOR'},
+        {'Unit': 'UNIT_PREDECESSOR', 'UpgradeUnit': 'UNIT_UNIQUE'},
+    ]
+    context = data['tables']['InstalledRuleRows'][0]
+    data['tables']['InstalledRuleRows'].append(context | {
+        'table': 'Unit_BuildingPrereqs',
+        'facts': {'Unit': 'UNIT_INSTALLED', 'PrereqBuilding': 'BUILDING_INSTALLED', 'NumSupported': -1},
+    })
+    root = build(tmp_path, data)
+    cached = query(root, 'show', 'LEADER_BASE', '--level', 'evidence')
+    assert [r['facts']['Unit'] for r in cached['evidence'] if r['source_ref']['table'] == 'UnitUpgrades'] == ['UNIT_UNIQUE']
+    installed = query(root, 'show', 'CIVILIZATION_INSTALLED', '--level', 'rule')
+    assert any(r.get('table') == 'Unit_BuildingPrereqs' for r in installed['rule']['related_records'])

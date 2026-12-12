@@ -411,6 +411,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_AMERICAN_P51",
+              "UpgradeUnit": "UNIT_JET_FIGHTER"
+            },
+            "source_ref": {
+              "row": 0,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_AMERICAN_P51",
               "ReplacesUnitType": "UNIT_FIGHTER"
             },
@@ -1535,6 +1545,10 @@
         },
         {
           "row": 0,
+          "table": "UnitUpgrades"
+        },
+        {
+          "row": 0,
           "table": "UnitReplaces"
         },
         {
@@ -2310,6 +2324,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_ARABIAN_MAMLUK",
+              "UpgradeUnit": "UNIT_CUIRASSIER"
+            },
+            "source_ref": {
+              "row": 3,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_ARABIAN_MAMLUK",
               "ReplacesUnitType": "UNIT_KNIGHT"
             },
@@ -2941,6 +2965,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 3,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 2,
           "table": "UnitReplaces"
         },
@@ -3521,6 +3549,28 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_GREEK_HOPLITE",
+              "UpgradeUnit": "UNIT_PIKEMAN"
+            },
+            "source_ref": {
+              "row": 30,
+              "table": "UnitUpgrades"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_GREEK_HOPLITE",
+              "ReplacesUnitType": "UNIT_SPEARMAN"
+            },
+            "source_ref": {
+              "row": 9,
+              "table": "UnitReplaces"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "Tag": "CLASS_HOPLITE",
               "Type": "UNIT_GREEK_HOPLITE"
             },
@@ -3546,17 +3596,6 @@
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
             "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_GREEK_HOPLITE",
-              "ReplacesUnitType": "UNIT_SPEARMAN"
-            },
-            "source_ref": {
-              "row": 9,
-              "table": "UnitReplaces"
-            },
-            "source_scope": "cached_reference_only"
           },
           {
             "facts": {
@@ -3644,16 +3683,20 @@
           "table": "Units"
         },
         {
+          "row": 30,
+          "table": "UnitUpgrades"
+        },
+        {
+          "row": 9,
+          "table": "UnitReplaces"
+        },
+        {
           "row": 211,
           "table": "InstalledRuleRows"
         },
         {
           "row": 252,
           "table": "InstalledRuleRows"
-        },
-        {
-          "row": 9,
-          "table": "UnitReplaces"
         },
         {
           "row": 27,
@@ -4221,6 +4264,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_DIGGER",
+              "ReplacesUnitType": "UNIT_INFANTRY"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 268,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_DIGGER",
               "Type": "UNIT_DIGGER"
             },
@@ -4245,20 +4302,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_DIGGER",
-              "ReplacesUnitType": "UNIT_INFANTRY"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 268,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -5317,15 +5360,15 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 268,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 372,
           "table": "InstalledRuleRows"
         },
         {
           "row": 373,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 268,
           "table": "InstalledRuleRows"
         },
         {
@@ -5969,6 +6012,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_AZTEC_EAGLE_WARRIOR",
+              "UpgradeUnit": "UNIT_SWORDSMAN"
+            },
+            "source_ref": {
+              "row": 7,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_AZTEC_EAGLE_WARRIOR",
               "ReplacesUnitType": "UNIT_WARRIOR"
             },
@@ -6593,6 +6646,10 @@
         {
           "row": 100,
           "table": "Units"
+        },
+        {
+          "row": 7,
+          "table": "UnitUpgrades"
         },
         {
           "row": 3,
@@ -12398,6 +12455,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_TEUTONIC_KNIGHT",
+              "ReplacesUnitType": "UNIT_SWORDSMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 1643,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_MELEE",
               "Type": "UNIT_TEUTONIC_KNIGHT"
             },
@@ -12465,20 +12536,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_TEUTONIC_KNIGHT",
-              "ReplacesUnitType": "UNIT_SWORDSMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 1643,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -12838,6 +12895,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 1643,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 1813,
           "table": "InstalledRuleRows"
         },
@@ -12855,10 +12916,6 @@
         },
         {
           "row": 1704,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 1643,
           "table": "InstalledRuleRows"
         },
         {
@@ -16059,6 +16116,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_BRAZILIAN_MINAS_GERAES",
+              "UpgradeUnit": "UNIT_MISSILE_CRUISER"
+            },
+            "source_ref": {
+              "row": 13,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_BRAZILIAN_MINAS_GERAES",
               "ReplacesUnitType": "UNIT_BATTLESHIP"
             },
@@ -16887,6 +16954,10 @@
         {
           "row": 37,
           "table": "Units_XP2"
+        },
+        {
+          "row": 13,
+          "table": "UnitUpgrades"
         },
         {
           "row": 4,
@@ -17727,6 +17798,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_BYZANTINE_DROMON",
+              "ReplacesUnitType": "UNIT_QUADRIREME"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 1842,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_DROMON",
               "Type": "UNIT_BYZANTINE_DROMON"
             },
@@ -17852,20 +17937,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_BYZANTINE_DROMON",
-              "ReplacesUnitType": "UNIT_QUADRIREME"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 1842,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -18591,6 +18662,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 1842,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 2088,
           "table": "InstalledRuleRows"
         },
@@ -18624,10 +18699,6 @@
         },
         {
           "row": 1926,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 1842,
           "table": "InstalledRuleRows"
         },
         {
@@ -21072,6 +21143,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_CHINESE_CROUCHING_TIGER",
+              "UpgradeUnit": "UNIT_FIELD_CANNON"
+            },
+            "source_ref": {
+              "row": 17,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "Tag": "CLASS_RANGED",
               "Type": "UNIT_CHINESE_CROUCHING_TIGER"
             },
@@ -21690,6 +21771,10 @@
         {
           "row": 13,
           "table": "Units"
+        },
+        {
+          "row": 17,
+          "table": "UnitUpgrades"
         },
         {
           "row": 656,
@@ -27114,6 +27199,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_CREE_OKIHTCITAW",
+              "ReplacesUnitType": "UNIT_SCOUT"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 7214,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_CREE_OKIHTCITAW",
               "Type": "UNIT_CREE_OKIHTCITAW"
             },
@@ -27181,20 +27280,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_CREE_OKIHTCITAW",
-              "ReplacesUnitType": "UNIT_SCOUT"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 7214,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -27968,6 +28053,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 7214,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 7831,
           "table": "InstalledRuleRows"
         },
@@ -27985,10 +28074,6 @@
         },
         {
           "row": 5884,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 7214,
           "table": "InstalledRuleRows"
         },
         {
@@ -28875,6 +28960,16 @@
             "source_ref": {
               "row": 10,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_EGYPTIAN_CHARIOT_ARCHER",
+              "UpgradeUnit": "UNIT_CROSSBOWMAN"
+            },
+            "source_ref": {
+              "row": 21,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -29991,6 +30086,10 @@
           "table": "Units"
         },
         {
+          "row": 21,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 347,
           "table": "TypeTags"
         },
@@ -30668,6 +30767,16 @@
             "source_ref": {
               "row": 64,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_ENGLISH_SEADOG",
+              "UpgradeUnit": "UNIT_SUBMARINE"
+            },
+            "source_ref": {
+              "row": 23,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -32430,6 +32539,10 @@
           "table": "Units"
         },
         {
+          "row": 23,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 6,
           "table": "UnitReplaces"
         },
@@ -33167,6 +33280,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_ETHIOPIAN_OROMO_CAVALRY",
+              "ReplacesUnitType": "UNIT_COURSER"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 4220,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_ETHIOPIAN_OROMO_CAVALRY",
               "Type": "UNIT_ETHIOPIAN_OROMO_CAVALRY"
             },
@@ -33234,20 +33361,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_ETHIOPIAN_OROMO_CAVALRY",
-              "ReplacesUnitType": "UNIT_COURSER"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 4220,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -33859,6 +33972,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 4220,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 3644,
           "table": "InstalledRuleRows"
         },
@@ -33876,10 +33993,6 @@
         },
         {
           "row": 3150,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 4220,
           "table": "InstalledRuleRows"
         },
         {
@@ -34437,6 +34550,16 @@
             "source_ref": {
               "row": 51,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_FRENCH_GARDE_IMPERIALE",
+              "UpgradeUnit": "UNIT_INFANTRY"
+            },
+            "source_ref": {
+              "row": 26,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -35419,6 +35542,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 26,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 7,
           "table": "UnitReplaces"
         },
@@ -36280,6 +36407,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_GAUL_GAESATAE",
+              "ReplacesUnitType": "UNIT_WARRIOR"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 1844,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_GAESATAE",
               "Type": "UNIT_GAUL_GAESATAE"
             },
@@ -36361,20 +36502,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_GAUL_GAESATAE",
-              "ReplacesUnitType": "UNIT_WARRIOR"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 1844,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -37734,6 +37861,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 1844,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 2090,
           "table": "InstalledRuleRows"
         },
@@ -37755,10 +37886,6 @@
         },
         {
           "row": 1938,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 1844,
           "table": "InstalledRuleRows"
         },
         {
@@ -38758,6 +38885,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_GEORGIAN_KHEVSURETI",
+              "ReplacesUnitType": "UNIT_MAN_AT_ARMS"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 7216,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_GEORGIAN_KHEVSURETI",
               "Type": "UNIT_GEORGIAN_KHEVSURETI"
             },
@@ -38839,20 +38980,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_GEORGIAN_KHEVSURETI",
-              "ReplacesUnitType": "UNIT_MAN_AT_ARMS"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 7216,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -39656,6 +39783,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 7216,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 7834,
           "table": "InstalledRuleRows"
         },
@@ -39677,10 +39808,6 @@
         },
         {
           "row": 5466,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 7216,
           "table": "InstalledRuleRows"
         },
         {
@@ -40125,6 +40252,16 @@
             "source_ref": {
               "row": 56,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_GERMAN_UBOAT",
+              "UpgradeUnit": "UNIT_NUCLEAR_SUBMARINE"
+            },
+            "source_ref": {
+              "row": 29,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -41115,6 +41252,10 @@
         {
           "row": 56,
           "table": "Units"
+        },
+        {
+          "row": 29,
+          "table": "UnitUpgrades"
         },
         {
           "row": 8,
@@ -42151,6 +42292,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_COLOMBIAN_LLANERO",
+              "ReplacesUnitType": "UNIT_CAVALRY"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 14794,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_COLOMBIAN_LLANERO",
               "Type": "UNIT_COLOMBIAN_LLANERO"
             },
@@ -42218,20 +42373,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_COLOMBIAN_LLANERO",
-              "ReplacesUnitType": "UNIT_CAVALRY"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 14794,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -42715,6 +42856,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 14794,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 15263,
           "table": "InstalledRuleRows"
         },
@@ -42732,10 +42877,6 @@
         },
         {
           "row": 14961,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 14794,
           "table": "InstalledRuleRows"
         },
         {
@@ -43111,6 +43252,16 @@
             "source_ref": {
               "row": 11,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_GREEK_HOPLITE",
+              "UpgradeUnit": "UNIT_PIKEMAN"
+            },
+            "source_ref": {
+              "row": 30,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -43868,6 +44019,10 @@
         {
           "row": 11,
           "table": "Units"
+        },
+        {
+          "row": 30,
+          "table": "UnitUpgrades"
         },
         {
           "row": 9,
@@ -44671,6 +44826,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_HUNGARY_HUSZAR",
+              "UpgradeUnit": "UNIT_HELICOPTER"
+            },
+            "source_ref": {
+              "row": 34,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_HUNGARY_HUSZAR",
               "ReplacesUnitType": "UNIT_CAVALRY"
             },
@@ -45443,6 +45608,10 @@
         {
           "row": 53,
           "table": "Units_XP2"
+        },
+        {
+          "row": 34,
+          "table": "UnitUpgrades"
         },
         {
           "row": 11,
@@ -46232,6 +46401,16 @@
             "source_ref": {
               "row": 45,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_INCA_WARAKAQ",
+              "UpgradeUnit": "UNIT_RANGER"
+            },
+            "source_ref": {
+              "row": 35,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -47774,6 +47953,10 @@
           "table": "Units"
         },
         {
+          "row": 35,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 12,
           "table": "UnitReplaces"
         },
@@ -48442,6 +48625,16 @@
             "source_ref": {
               "row": 41,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_INDIAN_VARU",
+              "UpgradeUnit": "UNIT_CUIRASSIER"
+            },
+            "source_ref": {
+              "row": 36,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -49719,6 +49912,10 @@
           "table": "Units"
         },
         {
+          "row": 36,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 224,
           "table": "TypeTags"
         },
@@ -50375,6 +50572,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_INDONESIAN_JONG",
+              "ReplacesUnitType": "UNIT_FRIGATE"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 16276,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_JONG",
               "Type": "UNIT_INDONESIAN_JONG"
             },
@@ -50456,20 +50667,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_INDONESIAN_JONG",
-              "ReplacesUnitType": "UNIT_FRIGATE"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 16276,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -51505,6 +51702,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 16276,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 16445,
           "table": "InstalledRuleRows"
         },
@@ -51526,10 +51727,6 @@
         },
         {
           "row": 16332,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 16276,
           "table": "InstalledRuleRows"
         },
         {
@@ -52344,6 +52541,16 @@
             "source_ref": {
               "row": 54,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_JAPANESE_SAMURAI",
+              "UpgradeUnit": "UNIT_MUSKETMAN"
+            },
+            "source_ref": {
+              "row": 39,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -53549,6 +53756,10 @@
         {
           "row": 54,
           "table": "Units_XP2"
+        },
+        {
+          "row": 39,
+          "table": "UnitUpgrades"
         },
         {
           "row": 13,
@@ -55181,6 +55392,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_KHMER_DOMREY",
+              "ReplacesUnitType": "UNIT_TREBUCHET"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 16277,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_FORWARD_OBSERVER",
               "Type": "UNIT_KHMER_DOMREY"
             },
@@ -55205,20 +55430,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_KHMER_DOMREY",
-              "ReplacesUnitType": "UNIT_TREBUCHET"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 16277,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -57056,15 +57267,15 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 16277,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 16443,
           "table": "InstalledRuleRows"
         },
         {
           "row": 16449,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 16277,
           "table": "InstalledRuleRows"
         },
         {
@@ -58094,6 +58305,16 @@
             "source_ref": {
               "row": 73,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_KONGO_SHIELD_BEARER",
+              "UpgradeUnit": "UNIT_MAN_AT_ARMS"
+            },
+            "source_ref": {
+              "row": 41,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -59857,6 +60078,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 41,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 14,
           "table": "UnitReplaces"
         },
@@ -60565,6 +60790,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_KOREAN_HWACHA",
+              "ReplacesUnitType": "UNIT_FIELD_CANNON"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 7217,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_FIELD_SETUP",
               "Type": "UNIT_KOREAN_HWACHA"
             },
@@ -60630,20 +60869,6 @@
               "table": "UnitAbilityModifiers"
             },
             "source_scope": "cached_reference_only"
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_KOREAN_HWACHA",
-              "ReplacesUnitType": "UNIT_FIELD_CANNON"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 7217,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
           },
           {
             "facts": {
@@ -60910,6 +61135,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 7217,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 7833,
           "table": "InstalledRuleRows"
         },
@@ -60928,10 +61157,6 @@
         {
           "row": 116,
           "table": "UnitAbilityModifiers"
-        },
-        {
-          "row": 7217,
-          "table": "InstalledRuleRows"
         },
         {
           "row": 7202,
@@ -62726,6 +62951,48 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_MACEDONIAN_HYPASPIST",
+              "ReplacesUnitType": "UNIT_SWORDSMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18175,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_MACEDONIAN_HYPASPIST",
+              "ReplacesUnitType": "UNIT_SWORDSMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18390,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_MACEDONIAN_HYPASPIST",
+              "ReplacesUnitType": "UNIT_SWORDSMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18614,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_HYPASPIST",
               "Type": "UNIT_MACEDONIAN_HYPASPIST"
             },
@@ -62977,48 +63244,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_MACEDONIAN_HYPASPIST",
-              "ReplacesUnitType": "UNIT_SWORDSMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18175,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_MACEDONIAN_HYPASPIST",
-              "ReplacesUnitType": "UNIT_SWORDSMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18390,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_MACEDONIAN_HYPASPIST",
-              "ReplacesUnitType": "UNIT_SWORDSMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18614,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -67142,6 +67367,18 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 18175,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 18390,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 18614,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 18361,
           "table": "InstalledRuleRows"
         },
@@ -67211,18 +67448,6 @@
         },
         {
           "row": 18816,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18175,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18390,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18614,
           "table": "InstalledRuleRows"
         },
         {
@@ -68282,6 +68507,16 @@
             "source_ref": {
               "row": 55,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_MALI_MANDEKALU_CAVALRY",
+              "UpgradeUnit": "UNIT_CUIRASSIER"
+            },
+            "source_ref": {
+              "row": 43,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -69627,6 +69862,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 43,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 15,
           "table": "UnitReplaces"
         },
@@ -70394,6 +70633,16 @@
             "source_ref": {
               "row": 74,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_MAORI_TOA",
+              "UpgradeUnit": "UNIT_MAN_AT_ARMS"
+            },
+            "source_ref": {
+              "row": 45,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -72817,6 +73066,10 @@
         {
           "row": 74,
           "table": "Units_XP2"
+        },
+        {
+          "row": 45,
+          "table": "UnitUpgrades"
         },
         {
           "row": 16,
@@ -75677,6 +75930,17 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_SCYTHIAN_HORSE_ARCHER",
+              "UpgradeUnit": "UNIT_CROSSBOWMAN"
+            },
+            "source_ref": {
+              "row": 61,
+              "table": "UnitUpgrades"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "Tag": "CLASS_MOBILE_RANGED",
               "Type": "UNIT_SCYTHIAN_HORSE_ARCHER"
             },
@@ -75773,6 +76037,10 @@
         {
           "row": 60,
           "table": "Units"
+        },
+        {
+          "row": 61,
+          "table": "UnitUpgrades"
         },
         {
           "row": 421,
@@ -76051,6 +76319,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_MAYAN_HULCHE",
+              "ReplacesUnitType": "UNIT_ARCHER"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 14795,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_MAYAN_HULCHE",
               "Type": "UNIT_MAYAN_HULCHE"
             },
@@ -76118,20 +76400,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_MAYAN_HULCHE",
-              "ReplacesUnitType": "UNIT_ARCHER"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 14795,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -76690,6 +76958,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 14795,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 15289,
           "table": "InstalledRuleRows"
         },
@@ -76707,10 +76979,6 @@
         },
         {
           "row": 14951,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 14795,
           "table": "InstalledRuleRows"
         },
         {
@@ -79226,6 +79494,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_DE_ZEVEN_PROVINCIEN",
+              "ReplacesUnitType": "UNIT_FRIGATE"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 7215,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_DUTCH_ZEVEN_PROVINCIEN",
               "Type": "UNIT_DE_ZEVEN_PROVINCIEN"
             },
@@ -79293,20 +79575,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_DE_ZEVEN_PROVINCIEN",
-              "ReplacesUnitType": "UNIT_FRIGATE"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 7215,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -80031,6 +80299,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 7215,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 7832,
           "table": "InstalledRuleRows"
         },
@@ -80048,10 +80320,6 @@
         },
         {
           "row": 6236,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 7215,
           "table": "InstalledRuleRows"
         },
         {
@@ -80620,6 +80888,16 @@
             "source_ref": {
               "row": 56,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_NORWEGIAN_BERSERKER",
+              "UpgradeUnit": "UNIT_MUSKETMAN"
+            },
+            "source_ref": {
+              "row": 48,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -81945,6 +82223,10 @@
         {
           "row": 56,
           "table": "Units_XP2"
+        },
+        {
+          "row": 48,
+          "table": "UnitUpgrades"
         },
         {
           "row": 17,
@@ -83606,6 +83888,48 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_NUBIAN_PITATI",
+              "ReplacesUnitType": "UNIT_ARCHER"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18834,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_NUBIAN_PITATI",
+              "ReplacesUnitType": "UNIT_ARCHER"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18961,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_NUBIAN_PITATI",
+              "ReplacesUnitType": "UNIT_ARCHER"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 19090,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_RANGED",
               "Type": "UNIT_NUBIAN_PITATI"
             },
@@ -83776,48 +84100,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_NUBIAN_PITATI",
-              "ReplacesUnitType": "UNIT_ARCHER"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18834,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_NUBIAN_PITATI",
-              "ReplacesUnitType": "UNIT_ARCHER"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18961,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_NUBIAN_PITATI",
-              "ReplacesUnitType": "UNIT_ARCHER"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 19090,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -88443,6 +88725,18 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 18834,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 18961,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 19090,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 18952,
           "table": "InstalledRuleRows"
         },
@@ -88488,18 +88782,6 @@
         },
         {
           "row": 19213,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18834,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18961,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 19090,
           "table": "InstalledRuleRows"
         },
         {
@@ -89841,6 +90123,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_OTTOMAN_BARBARY_CORSAIR",
+              "UpgradeUnit": "UNIT_SUBMARINE"
+            },
+            "source_ref": {
+              "row": 51,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_OTTOMAN_BARBARY_CORSAIR",
               "ReplacesUnitType": "UNIT_PRIVATEER"
             },
@@ -91154,6 +91446,10 @@
           "table": "Units"
         },
         {
+          "row": 51,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 19,
           "table": "UnitReplaces"
         },
@@ -92209,6 +92505,17 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_INDIAN_VARU",
+              "UpgradeUnit": "UNIT_CUIRASSIER"
+            },
+            "source_ref": {
+              "row": 36,
+              "table": "UnitUpgrades"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
               "Tag": "CLASS_HEAVY_CAVALRY",
               "Type": "UNIT_INDIAN_VARU"
             },
@@ -92552,6 +92859,10 @@
         {
           "row": 41,
           "table": "Units"
+        },
+        {
+          "row": 36,
+          "table": "UnitUpgrades"
         },
         {
           "row": 224,
@@ -93474,6 +93785,48 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_PERSIAN_IMMORTAL",
+              "ReplacesUnitType": "UNIT_SWORDSMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18176,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_PERSIAN_IMMORTAL",
+              "ReplacesUnitType": "UNIT_SWORDSMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18391,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_PERSIAN_IMMORTAL",
+              "ReplacesUnitType": "UNIT_SWORDSMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18615,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_MELEE",
               "Type": "UNIT_PERSIAN_IMMORTAL"
             },
@@ -93554,48 +93907,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_PERSIAN_IMMORTAL",
-              "ReplacesUnitType": "UNIT_SWORDSMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18176,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_PERSIAN_IMMORTAL",
-              "ReplacesUnitType": "UNIT_SWORDSMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18391,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_PERSIAN_IMMORTAL",
-              "ReplacesUnitType": "UNIT_SWORDSMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18615,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -94817,6 +95128,18 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 18176,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 18391,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 18615,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 18365,
           "table": "InstalledRuleRows"
         },
@@ -94838,18 +95161,6 @@
         },
         {
           "row": 18823,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18176,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18391,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18615,
           "table": "InstalledRuleRows"
         },
         {
@@ -95350,6 +95661,16 @@
             "source_ref": {
               "row": 61,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_PHOENICIA_BIREME",
+              "UpgradeUnit": "UNIT_CARAVEL"
+            },
+            "source_ref": {
+              "row": 52,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -95911,6 +96232,10 @@
         {
           "row": 61,
           "table": "Units"
+        },
+        {
+          "row": 52,
+          "table": "UnitUpgrades"
         },
         {
           "row": 20,
@@ -99280,6 +99605,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_POLISH_HUSSAR",
+              "ReplacesUnitType": "UNIT_CUIRASSIER"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 20008,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_HEAVY_CAVALRY",
               "Type": "UNIT_POLISH_HUSSAR"
             },
@@ -99304,20 +99643,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_POLISH_HUSSAR",
-              "ReplacesUnitType": "UNIT_CUIRASSIER"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 20008,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -99815,15 +100140,15 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 20008,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 20000,
           "table": "InstalledRuleRows"
         },
         {
           "row": 20001,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 20008,
           "table": "InstalledRuleRows"
         },
         {
@@ -100399,6 +100724,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_PORTUGUESE_NAU",
+              "ReplacesUnitType": "UNIT_CARAVEL"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 20163,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_NAU",
               "Type": "UNIT_PORTUGUESE_NAU"
             },
@@ -100466,20 +100805,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_PORTUGUESE_NAU",
-              "ReplacesUnitType": "UNIT_CARAVEL"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 20163,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -101367,6 +101692,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 20163,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 20268,
           "table": "InstalledRuleRows"
         },
@@ -101384,10 +101713,6 @@
         },
         {
           "row": 20206,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 20163,
           "table": "InstalledRuleRows"
         },
         {
@@ -103598,6 +103923,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_ROMAN_LEGION",
+              "UpgradeUnit": "UNIT_MAN_AT_ARMS"
+            },
+            "source_ref": {
+              "row": 58,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_ROMAN_LEGION",
               "ReplacesUnitType": "UNIT_SWORDSMAN"
             },
@@ -104211,6 +104546,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 58,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 21,
           "table": "UnitReplaces"
         },
@@ -104732,6 +105071,16 @@
             "source_ref": {
               "row": 58,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_RUSSIAN_COSSACK",
+              "UpgradeUnit": "UNIT_HELICOPTER"
+            },
+            "source_ref": {
+              "row": 59,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -106674,6 +107023,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 59,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 22,
           "table": "UnitReplaces"
         },
@@ -107789,6 +108142,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_SCOTTISH_HIGHLANDER",
+              "ReplacesUnitType": "UNIT_RANGER"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 7218,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_RECON",
               "Type": "UNIT_SCOTTISH_HIGHLANDER"
             },
@@ -107856,20 +108223,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_SCOTTISH_HIGHLANDER",
-              "ReplacesUnitType": "UNIT_RANGER"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 7218,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -109119,6 +109472,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 7218,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 7843,
           "table": "InstalledRuleRows"
         },
@@ -109136,10 +109493,6 @@
         },
         {
           "row": 5408,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 7218,
           "table": "InstalledRuleRows"
         },
         {
@@ -109714,6 +110067,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_SCYTHIAN_HORSE_ARCHER",
+              "UpgradeUnit": "UNIT_CROSSBOWMAN"
+            },
+            "source_ref": {
+              "row": 61,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "Tag": "CLASS_MOBILE_RANGED",
               "Type": "UNIT_SCYTHIAN_HORSE_ARCHER"
             },
@@ -110265,6 +110628,10 @@
         {
           "row": 60,
           "table": "Units"
+        },
+        {
+          "row": 61,
+          "table": "UnitUpgrades"
         },
         {
           "row": 421,
@@ -112087,6 +112454,16 @@
             "source_ref": {
               "row": 59,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_SPANISH_CONQUISTADOR",
+              "UpgradeUnit": "UNIT_LINE_INFANTRY"
+            },
+            "source_ref": {
+              "row": 65,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -114229,6 +114606,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 65,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 23,
           "table": "UnitReplaces"
         },
@@ -115045,6 +115426,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_SUMERIAN_WAR_CART",
+              "UpgradeUnit": "UNIT_KNIGHT"
+            },
+            "source_ref": {
+              "row": 69,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "Tag": "CLASS_HEAVY_CHARIOT",
               "Type": "UNIT_SUMERIAN_WAR_CART"
             },
@@ -115844,6 +116235,10 @@
           "table": "Units"
         },
         {
+          "row": 69,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 246,
           "table": "TypeTags"
         },
@@ -116310,6 +116705,16 @@
             "source_ref": {
               "row": 51,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_SWEDEN_CAROLEAN",
+              "UpgradeUnit": "UNIT_AT_CREW"
+            },
+            "source_ref": {
+              "row": 70,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -117450,6 +117855,10 @@
         {
           "row": 51,
           "table": "Units"
+        },
+        {
+          "row": 70,
+          "table": "UnitUpgrades"
         },
         {
           "row": 25,
@@ -120319,6 +120728,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_VIETNAMESE_VOI_CHIEN",
+              "ReplacesUnitType": "UNIT_CROSSBOWMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 17256,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_RANGED",
               "Type": "UNIT_VIETNAMESE_VOI_CHIEN"
             },
@@ -120386,20 +120809,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_VIETNAMESE_VOI_CHIEN",
-              "ReplacesUnitType": "UNIT_CROSSBOWMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 17256,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -121121,6 +121530,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 17256,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 17369,
           "table": "InstalledRuleRows"
         },
@@ -121138,10 +121551,6 @@
         },
         {
           "row": 17344,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 17256,
           "table": "InstalledRuleRows"
         },
         {
@@ -125393,6 +125802,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_ZULU_IMPI",
+              "ReplacesUnitType": "UNIT_PIKEMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 7219,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_ANTI_CAVALRY",
               "Type": "UNIT_ZULU_IMPI"
             },
@@ -125474,20 +125897,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_ZULU_IMPI",
-              "ReplacesUnitType": "UNIT_PIKEMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 7219,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -126608,6 +127017,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 7219,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 7830,
           "table": "InstalledRuleRows"
         },
@@ -126629,10 +127042,6 @@
         },
         {
           "row": 5419,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 7219,
           "table": "InstalledRuleRows"
         },
         {
@@ -139709,6 +140118,48 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_MACEDONIAN_HETAIROI",
+              "ReplacesUnitType": "UNIT_HORSEMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18174,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_MACEDONIAN_HETAIROI",
+              "ReplacesUnitType": "UNIT_HORSEMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18389,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_MACEDONIAN_HETAIROI",
+              "ReplacesUnitType": "UNIT_HORSEMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18613,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_HEAVY_CAVALRY",
               "Type": "UNIT_MACEDONIAN_HETAIROI"
             },
@@ -140002,48 +140453,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_MACEDONIAN_HETAIROI",
-              "ReplacesUnitType": "UNIT_HORSEMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18174,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_MACEDONIAN_HETAIROI",
-              "ReplacesUnitType": "UNIT_HORSEMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18389,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_MACEDONIAN_HETAIROI",
-              "ReplacesUnitType": "UNIT_HORSEMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18613,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -150152,6 +150561,18 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 18174,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 18389,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 18613,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 18356,
           "table": "InstalledRuleRows"
         },
@@ -150233,18 +150654,6 @@
         },
         {
           "row": 18814,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18174,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18389,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18613,
           "table": "InstalledRuleRows"
         },
         {
@@ -182822,6 +183231,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_BYZANTINE_TAGMA",
+              "ReplacesUnitType": "UNIT_KNIGHT"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 1843,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_HEAVY_CAVALRY",
               "Type": "UNIT_BYZANTINE_TAGMA"
             },
@@ -182933,20 +183356,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_BYZANTINE_TAGMA",
-              "ReplacesUnitType": "UNIT_KNIGHT"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 1843,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -190393,6 +190802,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 1843,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 2093,
           "table": "InstalledRuleRows"
         },
@@ -190422,10 +190835,6 @@
         },
         {
           "row": 1974,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 1843,
           "table": "InstalledRuleRows"
         },
         {
@@ -430007,6 +430416,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_NORWEGIAN_LONGSHIP",
+              "UpgradeUnit": "UNIT_CARAVEL"
+            },
+            "source_ref": {
+              "row": 49,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_NORWEGIAN_LONGSHIP",
               "ReplacesUnitType": "UNIT_GALLEY"
             },
@@ -437909,6 +438328,10 @@
         {
           "row": 49,
           "table": "Units"
+        },
+        {
+          "row": 49,
+          "table": "UnitUpgrades"
         },
         {
           "row": 18,
@@ -596001,6 +596424,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_HUNGARY_BLACK_ARMY",
+              "UpgradeUnit": "UNIT_CAVALRY"
+            },
+            "source_ref": {
+              "row": 33,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_HUNGARY_BLACK_ARMY",
               "ReplacesUnitType": "UNIT_COURSER"
             },
@@ -603219,6 +603652,10 @@
         {
           "row": 52,
           "table": "Units_XP2"
+        },
+        {
+          "row": 33,
+          "table": "UnitUpgrades"
         },
         {
           "row": 10,
@@ -1135523,6 +1135960,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_SULEIMAN_JANISSARY",
+              "UpgradeUnit": "UNIT_LINE_INFANTRY"
+            },
+            "source_ref": {
+              "row": 68,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_SULEIMAN_JANISSARY",
               "ReplacesUnitType": "UNIT_MUSKETMAN"
             },
@@ -1142589,6 +1143036,10 @@
         {
           "row": 60,
           "table": "Units_XP2"
+        },
+        {
+          "row": 68,
+          "table": "UnitUpgrades"
         },
         {
           "row": 24,
@@ -1207916,6 +1208367,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_AMERICAN_ROUGH_RIDER",
+              "UpgradeUnit": "UNIT_TANK"
+            },
+            "source_ref": {
+              "row": 1,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_AMERICAN_ROUGH_RIDER",
               "ReplacesUnitType": "UNIT_CUIRASSIER"
             },
@@ -1215665,6 +1216126,10 @@
         },
         {
           "row": 1,
+          "table": "UnitUpgrades"
+        },
+        {
+          "row": 1,
           "table": "UnitReplaces"
         },
         {
@@ -1218775,6 +1219240,31 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_AMERICAN_ROUGH_RIDER",
+              "UpgradeUnit": "UNIT_TANK"
+            },
+            "source_ref": {
+              "row": 1,
+              "table": "UnitUpgrades"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_AMERICAN_ROUGH_RIDER",
+              "ReplacesUnitType": "UNIT_CUIRASSIER"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 20812,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_HEAVY_CAVALRY",
               "Type": "UNIT_AMERICAN_ROUGH_RIDER"
             },
@@ -1218799,20 +1219289,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_AMERICAN_ROUGH_RIDER",
-              "ReplacesUnitType": "UNIT_CUIRASSIER"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 20812,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1226032,15 +1226508,19 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 1,
+          "table": "UnitUpgrades"
+        },
+        {
+          "row": 20812,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 20808,
           "table": "InstalledRuleRows"
         },
         {
           "row": 20809,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 20812,
           "table": "InstalledRuleRows"
         },
         {
@@ -1228840,6 +1229320,16 @@
             "source_ref": {
               "row": 50,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_ENGLISH_REDCOAT",
+              "UpgradeUnit": "UNIT_INFANTRY"
+            },
+            "source_ref": {
+              "row": 22,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1235941,6 +1236431,10 @@
         {
           "row": 50,
           "table": "Units_XP2"
+        },
+        {
+          "row": 22,
+          "table": "UnitUpgrades"
         },
         {
           "row": 5,
@@ -1462038,6 +1462532,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_MAYAN_HULCHE",
+              "ReplacesUnitType": "UNIT_ARCHER"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 14795,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_MAYAN_HULCHE",
               "Type": "UNIT_MAYAN_HULCHE"
             },
@@ -1462105,20 +1462613,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_MAYAN_HULCHE",
-              "ReplacesUnitType": "UNIT_ARCHER"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 14795,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1462296,6 +1462790,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 14795,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 15289,
           "table": "InstalledRuleRows"
         },
@@ -1462313,10 +1462811,6 @@
         },
         {
           "row": 14951,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 14795,
           "table": "InstalledRuleRows"
         },
         {
@@ -1478862,6 +1479356,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_COLOMBIAN_LLANERO",
+              "ReplacesUnitType": "UNIT_CAVALRY"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 14794,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_COLOMBIAN_LLANERO",
               "Type": "UNIT_COLOMBIAN_LLANERO"
             },
@@ -1478929,20 +1479437,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_COLOMBIAN_LLANERO",
-              "ReplacesUnitType": "UNIT_CAVALRY"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 14794,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1479152,6 +1479646,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 14794,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 15263,
           "table": "InstalledRuleRows"
         },
@@ -1479169,10 +1479667,6 @@
         },
         {
           "row": 14961,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 14794,
           "table": "InstalledRuleRows"
         },
         {
@@ -1498636,6 +1499130,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_AMERICAN_P51",
+              "UpgradeUnit": "UNIT_JET_FIGHTER"
+            },
+            "source_ref": {
+              "row": 0,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_AMERICAN_P51",
               "ReplacesUnitType": "UNIT_FIGHTER"
             },
@@ -1499335,6 +1499839,10 @@
         },
         {
           "row": 0,
+          "table": "UnitUpgrades"
+        },
+        {
+          "row": 0,
           "table": "UnitReplaces"
         },
         {
@@ -1499659,6 +1500167,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_ARABIAN_MAMLUK",
+              "UpgradeUnit": "UNIT_CUIRASSIER"
+            },
+            "source_ref": {
+              "row": 3,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_ARABIAN_MAMLUK",
               "ReplacesUnitType": "UNIT_KNIGHT"
             },
@@ -1499975,6 +1500493,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 3,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 2,
           "table": "UnitReplaces"
         },
@@ -1500192,6 +1500714,16 @@
             "source_ref": {
               "row": 100,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_AZTEC_EAGLE_WARRIOR",
+              "UpgradeUnit": "UNIT_SWORDSMAN"
+            },
+            "source_ref": {
+              "row": 7,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1500583,6 +1501115,10 @@
         {
           "row": 100,
           "table": "Units"
+        },
+        {
+          "row": 7,
+          "table": "UnitUpgrades"
         },
         {
           "row": 3,
@@ -1501328,6 +1501864,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_BRAZILIAN_MINAS_GERAES",
+              "UpgradeUnit": "UNIT_MISSILE_CRUISER"
+            },
+            "source_ref": {
+              "row": 13,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_BRAZILIAN_MINAS_GERAES",
               "ReplacesUnitType": "UNIT_BATTLESHIP"
             },
@@ -1501471,6 +1502017,10 @@
         {
           "row": 37,
           "table": "Units_XP2"
+        },
+        {
+          "row": 13,
+          "table": "UnitUpgrades"
         },
         {
           "row": 4,
@@ -1501623,6 +1502173,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_BYZANTINE_DROMON",
+              "ReplacesUnitType": "UNIT_QUADRIREME"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 1842,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_DROMON",
               "Type": "UNIT_BYZANTINE_DROMON"
             },
@@ -1501690,20 +1502254,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_BYZANTINE_DROMON",
-              "ReplacesUnitType": "UNIT_QUADRIREME"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 1842,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1501884,6 +1502434,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 1842,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 2088,
           "table": "InstalledRuleRows"
         },
@@ -1501901,10 +1502455,6 @@
         },
         {
           "row": 1932,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 1842,
           "table": "InstalledRuleRows"
         },
         {
@@ -1502890,6 +1503440,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_CHINESE_CROUCHING_TIGER",
+              "UpgradeUnit": "UNIT_FIELD_CANNON"
+            },
+            "source_ref": {
+              "row": 17,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "Tag": "CLASS_RANGED",
               "Type": "UNIT_CHINESE_CROUCHING_TIGER"
             },
@@ -1503001,6 +1503561,10 @@
         {
           "row": 13,
           "table": "Units"
+        },
+        {
+          "row": 17,
+          "table": "UnitUpgrades"
         },
         {
           "row": 656,
@@ -1503184,6 +1503748,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_CREE_OKIHTCITAW",
+              "ReplacesUnitType": "UNIT_SCOUT"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 7214,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_CREE_OKIHTCITAW",
               "Type": "UNIT_CREE_OKIHTCITAW"
             },
@@ -1503251,20 +1503829,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_CREE_OKIHTCITAW",
-              "ReplacesUnitType": "UNIT_SCOUT"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 7214,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1503399,6 +1503963,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 7214,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 7831,
           "table": "InstalledRuleRows"
         },
@@ -1503416,10 +1503984,6 @@
         },
         {
           "row": 5884,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 7214,
           "table": "InstalledRuleRows"
         },
         {
@@ -1503584,6 +1504148,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_DIGGER",
+              "ReplacesUnitType": "UNIT_INFANTRY"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 268,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_DIGGER",
               "Type": "UNIT_DIGGER"
             },
@@ -1503608,20 +1504186,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_DIGGER",
-              "ReplacesUnitType": "UNIT_INFANTRY"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 268,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           }
         ],
@@ -1503672,15 +1504236,15 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 268,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 372,
           "table": "InstalledRuleRows"
         },
         {
           "row": 373,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 268,
           "table": "InstalledRuleRows"
         }
       ],
@@ -1503862,6 +1504426,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_DE_ZEVEN_PROVINCIEN",
+              "ReplacesUnitType": "UNIT_FRIGATE"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 7215,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_DUTCH_ZEVEN_PROVINCIEN",
               "Type": "UNIT_DE_ZEVEN_PROVINCIEN"
             },
@@ -1503929,20 +1504507,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_DE_ZEVEN_PROVINCIEN",
-              "ReplacesUnitType": "UNIT_FRIGATE"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 7215,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1504126,6 +1504690,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 7215,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 7832,
           "table": "InstalledRuleRows"
         },
@@ -1504143,10 +1504711,6 @@
         },
         {
           "row": 6236,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 7215,
           "table": "InstalledRuleRows"
         },
         {
@@ -1504338,6 +1504902,16 @@
             "source_ref": {
               "row": 10,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_EGYPTIAN_CHARIOT_ARCHER",
+              "UpgradeUnit": "UNIT_CROSSBOWMAN"
+            },
+            "source_ref": {
+              "row": 21,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1504650,6 +1505224,10 @@
           "table": "Units"
         },
         {
+          "row": 21,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 347,
           "table": "TypeTags"
         },
@@ -1504864,6 +1505442,16 @@
             "source_ref": {
               "row": 64,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_ENGLISH_SEADOG",
+              "UpgradeUnit": "UNIT_SUBMARINE"
+            },
+            "source_ref": {
+              "row": 23,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1505596,6 +1506184,10 @@
           "table": "Units"
         },
         {
+          "row": 23,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 6,
           "table": "UnitReplaces"
         },
@@ -1505876,6 +1506468,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_ETHIOPIAN_OROMO_CAVALRY",
+              "ReplacesUnitType": "UNIT_COURSER"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 4220,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_ETHIOPIAN_OROMO_CAVALRY",
               "Type": "UNIT_ETHIOPIAN_OROMO_CAVALRY"
             },
@@ -1505943,20 +1506549,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_ETHIOPIAN_OROMO_CAVALRY",
-              "ReplacesUnitType": "UNIT_COURSER"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 4220,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1506108,6 +1506700,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 4220,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 3644,
           "table": "InstalledRuleRows"
         },
@@ -1506125,10 +1506721,6 @@
         },
         {
           "row": 3150,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 4220,
           "table": "InstalledRuleRows"
         },
         {
@@ -1506331,6 +1506923,16 @@
             "source_ref": {
               "row": 51,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_FRENCH_GARDE_IMPERIALE",
+              "UpgradeUnit": "UNIT_INFANTRY"
+            },
+            "source_ref": {
+              "row": 26,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1506816,6 +1507418,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 26,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 7,
           "table": "UnitReplaces"
         },
@@ -1507044,6 +1507650,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_GAUL_GAESATAE",
+              "ReplacesUnitType": "UNIT_WARRIOR"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 1844,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_GAESATAE",
               "Type": "UNIT_GAUL_GAESATAE"
             },
@@ -1507125,20 +1507745,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_GAUL_GAESATAE",
-              "ReplacesUnitType": "UNIT_WARRIOR"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 1844,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1507393,6 +1507999,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 1844,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 2090,
           "table": "InstalledRuleRows"
         },
@@ -1507414,10 +1508024,6 @@
         },
         {
           "row": 1938,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 1844,
           "table": "InstalledRuleRows"
         },
         {
@@ -1507640,6 +1508246,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_GEORGIAN_KHEVSURETI",
+              "ReplacesUnitType": "UNIT_MAN_AT_ARMS"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 7216,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_GEORGIAN_KHEVSURETI",
               "Type": "UNIT_GEORGIAN_KHEVSURETI"
             },
@@ -1507721,20 +1508341,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_GEORGIAN_KHEVSURETI",
-              "ReplacesUnitType": "UNIT_MAN_AT_ARMS"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 7216,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1507981,6 +1508587,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 7216,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 7834,
           "table": "InstalledRuleRows"
         },
@@ -1508002,10 +1508612,6 @@
         },
         {
           "row": 5466,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 7216,
           "table": "InstalledRuleRows"
         },
         {
@@ -1508213,6 +1508819,16 @@
             "source_ref": {
               "row": 56,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_GERMAN_UBOAT",
+              "UpgradeUnit": "UNIT_NUCLEAR_SUBMARINE"
+            },
+            "source_ref": {
+              "row": 29,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1508996,6 +1509612,10 @@
           "table": "Units"
         },
         {
+          "row": 29,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 8,
           "table": "UnitReplaces"
         },
@@ -1509314,6 +1509934,16 @@
             "source_ref": {
               "row": 11,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_GREEK_HOPLITE",
+              "UpgradeUnit": "UNIT_PIKEMAN"
+            },
+            "source_ref": {
+              "row": 30,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1509860,6 +1510490,10 @@
           "table": "Units"
         },
         {
+          "row": 30,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 9,
           "table": "UnitReplaces"
         },
@@ -1510161,6 +1510795,16 @@
             "source_ref": {
               "row": 53,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_HUNGARY_HUSZAR",
+              "UpgradeUnit": "UNIT_HELICOPTER"
+            },
+            "source_ref": {
+              "row": 34,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1510493,6 +1511137,10 @@
         {
           "row": 53,
           "table": "Units_XP2"
+        },
+        {
+          "row": 34,
+          "table": "UnitUpgrades"
         },
         {
           "row": 11,
@@ -1510836,6 +1511484,48 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_MACEDONIAN_HYPASPIST",
+              "ReplacesUnitType": "UNIT_SWORDSMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18175,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_MACEDONIAN_HYPASPIST",
+              "ReplacesUnitType": "UNIT_SWORDSMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18390,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_MACEDONIAN_HYPASPIST",
+              "ReplacesUnitType": "UNIT_SWORDSMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18614,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_HYPASPIST",
               "Type": "UNIT_MACEDONIAN_HYPASPIST"
             },
@@ -1511087,48 +1511777,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_MACEDONIAN_HYPASPIST",
-              "ReplacesUnitType": "UNIT_SWORDSMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18175,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_MACEDONIAN_HYPASPIST",
-              "ReplacesUnitType": "UNIT_SWORDSMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18390,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_MACEDONIAN_HYPASPIST",
-              "ReplacesUnitType": "UNIT_SWORDSMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18614,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1513046,6 +1513694,18 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 18175,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 18390,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 18614,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 18361,
           "table": "InstalledRuleRows"
         },
@@ -1513115,18 +1513775,6 @@
         },
         {
           "row": 18816,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18175,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18390,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18614,
           "table": "InstalledRuleRows"
         },
         {
@@ -1513492,6 +1514140,48 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_PERSIAN_IMMORTAL",
+              "ReplacesUnitType": "UNIT_SWORDSMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18176,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_PERSIAN_IMMORTAL",
+              "ReplacesUnitType": "UNIT_SWORDSMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18391,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_PERSIAN_IMMORTAL",
+              "ReplacesUnitType": "UNIT_SWORDSMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18615,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_MELEE",
               "Type": "UNIT_PERSIAN_IMMORTAL"
             },
@@ -1513572,48 +1514262,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_PERSIAN_IMMORTAL",
-              "ReplacesUnitType": "UNIT_SWORDSMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18176,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_PERSIAN_IMMORTAL",
-              "ReplacesUnitType": "UNIT_SWORDSMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18391,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_PERSIAN_IMMORTAL",
-              "ReplacesUnitType": "UNIT_SWORDSMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18615,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           }
         ],
@@ -1513784,6 +1514432,18 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 18176,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 18391,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 18615,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 18365,
           "table": "InstalledRuleRows"
         },
@@ -1513805,18 +1514465,6 @@
         },
         {
           "row": 18823,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18176,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18391,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18615,
           "table": "InstalledRuleRows"
         }
       ],
@@ -1513981,6 +1514629,16 @@
             "source_ref": {
               "row": 45,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_INCA_WARAKAQ",
+              "UpgradeUnit": "UNIT_RANGER"
+            },
+            "source_ref": {
+              "row": 35,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1514260,6 +1514918,10 @@
           "table": "Units"
         },
         {
+          "row": 35,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 12,
           "table": "UnitReplaces"
         },
@@ -1514469,6 +1515131,16 @@
             "source_ref": {
               "row": 41,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_INDIAN_VARU",
+              "UpgradeUnit": "UNIT_CUIRASSIER"
+            },
+            "source_ref": {
+              "row": 36,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1514889,6 +1515561,10 @@
           "table": "Units"
         },
         {
+          "row": 36,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 224,
           "table": "TypeTags"
         },
@@ -1515115,6 +1515791,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_INDONESIAN_JONG",
+              "ReplacesUnitType": "UNIT_FRIGATE"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 16276,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_JONG",
               "Type": "UNIT_INDONESIAN_JONG"
             },
@@ -1515196,20 +1515886,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_INDONESIAN_JONG",
-              "ReplacesUnitType": "UNIT_FRIGATE"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 16276,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1515440,6 +1516116,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 16276,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 16445,
           "table": "InstalledRuleRows"
         },
@@ -1515461,10 +1516141,6 @@
         },
         {
           "row": 16332,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 16276,
           "table": "InstalledRuleRows"
         },
         {
@@ -1515684,6 +1516360,16 @@
             "source_ref": {
               "row": 54,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_JAPANESE_SAMURAI",
+              "UpgradeUnit": "UNIT_MUSKETMAN"
+            },
+            "source_ref": {
+              "row": 39,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1516069,6 +1516755,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 39,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 13,
           "table": "UnitReplaces"
         },
@@ -1516282,6 +1516972,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_KHMER_DOMREY",
+              "ReplacesUnitType": "UNIT_TREBUCHET"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 16277,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_FORWARD_OBSERVER",
               "Type": "UNIT_KHMER_DOMREY"
             },
@@ -1516306,20 +1517010,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_KHMER_DOMREY",
-              "ReplacesUnitType": "UNIT_TREBUCHET"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 16277,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           }
         ],
@@ -1516370,15 +1517060,15 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 16277,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 16443,
           "table": "InstalledRuleRows"
         },
         {
           "row": 16449,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 16277,
           "table": "InstalledRuleRows"
         }
       ],
@@ -1516562,6 +1517252,16 @@
             "source_ref": {
               "row": 73,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_KONGO_SHIELD_BEARER",
+              "UpgradeUnit": "UNIT_MAN_AT_ARMS"
+            },
+            "source_ref": {
+              "row": 41,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1517148,6 +1517848,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 41,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 14,
           "table": "UnitReplaces"
         },
@@ -1517454,6 +1518158,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_KOREAN_HWACHA",
+              "ReplacesUnitType": "UNIT_FIELD_CANNON"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 7217,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_FIELD_SETUP",
               "Type": "UNIT_KOREAN_HWACHA"
             },
@@ -1517519,20 +1518237,6 @@
               "table": "UnitAbilityModifiers"
             },
             "source_scope": "cached_reference_only"
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_KOREAN_HWACHA",
-              "ReplacesUnitType": "UNIT_FIELD_CANNON"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 7217,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
           },
           {
             "facts": {
@@ -1517676,6 +1518380,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 7217,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 7833,
           "table": "InstalledRuleRows"
         },
@@ -1517694,10 +1518402,6 @@
         {
           "row": 116,
           "table": "UnitAbilityModifiers"
-        },
-        {
-          "row": 7217,
-          "table": "InstalledRuleRows"
         },
         {
           "row": 1608,
@@ -1517895,6 +1518599,16 @@
             "source_ref": {
               "row": 55,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_MALI_MANDEKALU_CAVALRY",
+              "UpgradeUnit": "UNIT_CUIRASSIER"
+            },
+            "source_ref": {
+              "row": 43,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1518382,6 +1519096,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 43,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 15,
           "table": "UnitReplaces"
         },
@@ -1518663,6 +1519381,16 @@
             "source_ref": {
               "row": 74,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_MAORI_TOA",
+              "UpgradeUnit": "UNIT_MAN_AT_ARMS"
+            },
+            "source_ref": {
+              "row": 45,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1519143,6 +1519871,10 @@
         {
           "row": 74,
           "table": "Units_XP2"
+        },
+        {
+          "row": 45,
+          "table": "UnitUpgrades"
         },
         {
           "row": 16,
@@ -1520417,6 +1521149,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_NORWEGIAN_BERSERKER",
+              "UpgradeUnit": "UNIT_MUSKETMAN"
+            },
+            "source_ref": {
+              "row": 48,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_NORWEGIAN_BERSERKER",
               "ReplacesUnitType": "UNIT_MAN_AT_ARMS"
             },
@@ -1521112,6 +1521854,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 48,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 17,
           "table": "UnitReplaces"
         },
@@ -1521559,48 +1522305,6 @@
           },
           {
             "facts": {
-              "Tag": "CLASS_RANGED",
-              "Type": "UNIT_NUBIAN_PITATI"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18952,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "Tag": "CLASS_RANGED",
-              "Type": "UNIT_NUBIAN_PITATI"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 19080,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "Tag": "CLASS_RANGED",
-              "Type": "UNIT_NUBIAN_PITATI"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 19214,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
               "CivUniqueUnitType": "UNIT_NUBIAN_PITATI",
               "ReplacesUnitType": "UNIT_ARCHER"
             },
@@ -1521639,6 +1522343,48 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "Tag": "CLASS_RANGED",
+              "Type": "UNIT_NUBIAN_PITATI"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18952,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "TypeTags",
+            "where": {}
+          },
+          {
+            "facts": {
+              "Tag": "CLASS_RANGED",
+              "Type": "UNIT_NUBIAN_PITATI"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 19080,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "TypeTags",
+            "where": {}
+          },
+          {
+            "facts": {
+              "Tag": "CLASS_RANGED",
+              "Type": "UNIT_NUBIAN_PITATI"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 19214,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "TypeTags",
             "where": {}
           }
         ],
@@ -1521809,18 +1522555,6 @@
           "table": "InstalledRuleRows"
         },
         {
-          "row": 18952,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 19080,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 19214,
-          "table": "InstalledRuleRows"
-        },
-        {
           "row": 18834,
           "table": "InstalledRuleRows"
         },
@@ -1521830,6 +1522564,18 @@
         },
         {
           "row": 19090,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 18952,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 19080,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 19214,
           "table": "InstalledRuleRows"
         }
       ],
@@ -1521997,6 +1522743,16 @@
             "source_ref": {
               "row": 63,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_OTTOMAN_BARBARY_CORSAIR",
+              "UpgradeUnit": "UNIT_SUBMARINE"
+            },
+            "source_ref": {
+              "row": 51,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1522729,6 +1523485,10 @@
           "table": "Units"
         },
         {
+          "row": 51,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 19,
           "table": "UnitReplaces"
         },
@@ -1523035,6 +1523795,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_PHOENICIA_BIREME",
+              "UpgradeUnit": "UNIT_CARAVEL"
+            },
+            "source_ref": {
+              "row": 52,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_PHOENICIA_BIREME",
               "ReplacesUnitType": "UNIT_GALLEY"
             },
@@ -1523316,6 +1524086,10 @@
           "table": "Units"
         },
         {
+          "row": 52,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 20,
           "table": "UnitReplaces"
         },
@@ -1523522,6 +1524296,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_POLISH_HUSSAR",
+              "ReplacesUnitType": "UNIT_CUIRASSIER"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 20008,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_HEAVY_CAVALRY",
               "Type": "UNIT_POLISH_HUSSAR"
             },
@@ -1523546,20 +1524334,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_POLISH_HUSSAR",
-              "ReplacesUnitType": "UNIT_CUIRASSIER"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 20008,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           }
         ],
@@ -1523610,15 +1524384,15 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 20008,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 20000,
           "table": "InstalledRuleRows"
         },
         {
           "row": 20001,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 20008,
           "table": "InstalledRuleRows"
         }
       ],
@@ -1523754,6 +1524528,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_PORTUGUESE_NAU",
+              "ReplacesUnitType": "UNIT_CARAVEL"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 20163,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_NAU",
               "Type": "UNIT_PORTUGUESE_NAU"
             },
@@ -1523821,20 +1524609,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_PORTUGUESE_NAU",
-              "ReplacesUnitType": "UNIT_CARAVEL"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 20163,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1523971,6 +1524745,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 20163,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 20268,
           "table": "InstalledRuleRows"
         },
@@ -1523988,10 +1524766,6 @@
         },
         {
           "row": 20206,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 20163,
           "table": "InstalledRuleRows"
         },
         {
@@ -1524187,6 +1524961,16 @@
             "source_ref": {
               "row": 57,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_ROMAN_LEGION",
+              "UpgradeUnit": "UNIT_MAN_AT_ARMS"
+            },
+            "source_ref": {
+              "row": 58,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1524511,6 +1525295,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 58,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 21,
           "table": "UnitReplaces"
         },
@@ -1524748,6 +1525536,16 @@
             "source_ref": {
               "row": 58,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_RUSSIAN_COSSACK",
+              "UpgradeUnit": "UNIT_HELICOPTER"
+            },
+            "source_ref": {
+              "row": 59,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1525206,6 +1526004,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 59,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 22,
           "table": "UnitReplaces"
         },
@@ -1525475,6 +1526277,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_SCOTTISH_HIGHLANDER",
+              "ReplacesUnitType": "UNIT_RANGER"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 7218,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_RECON",
               "Type": "UNIT_SCOTTISH_HIGHLANDER"
             },
@@ -1525542,20 +1526358,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_SCOTTISH_HIGHLANDER",
-              "ReplacesUnitType": "UNIT_RANGER"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 7218,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1525786,6 +1526588,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 7218,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 7843,
           "table": "InstalledRuleRows"
         },
@@ -1525803,10 +1526609,6 @@
         },
         {
           "row": 5408,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 7218,
           "table": "InstalledRuleRows"
         },
         {
@@ -1526014,6 +1526816,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_SCYTHIAN_HORSE_ARCHER",
+              "UpgradeUnit": "UNIT_CROSSBOWMAN"
+            },
+            "source_ref": {
+              "row": 61,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "Tag": "CLASS_MOBILE_RANGED",
               "Type": "UNIT_SCYTHIAN_HORSE_ARCHER"
             },
@@ -1526196,6 +1527008,10 @@
         {
           "row": 60,
           "table": "Units"
+        },
+        {
+          "row": 61,
+          "table": "UnitUpgrades"
         },
         {
           "row": 421,
@@ -1526560,6 +1527376,16 @@
             "source_ref": {
               "row": 59,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_SPANISH_CONQUISTADOR",
+              "UpgradeUnit": "UNIT_LINE_INFANTRY"
+            },
+            "source_ref": {
+              "row": 65,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1527059,6 +1527885,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 65,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 23,
           "table": "UnitReplaces"
         },
@@ -1527325,6 +1528155,16 @@
             "source_ref": {
               "row": 47,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_SUMERIAN_WAR_CART",
+              "UpgradeUnit": "UNIT_KNIGHT"
+            },
+            "source_ref": {
+              "row": 69,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1527635,6 +1528475,10 @@
           "table": "Units"
         },
         {
+          "row": 69,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 246,
           "table": "TypeTags"
         },
@@ -1527849,6 +1528693,16 @@
             "source_ref": {
               "row": 51,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_SWEDEN_CAROLEAN",
+              "UpgradeUnit": "UNIT_AT_CREW"
+            },
+            "source_ref": {
+              "row": 70,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1528312,6 +1529166,10 @@
           "table": "Units"
         },
         {
+          "row": 70,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 25,
           "table": "UnitReplaces"
         },
@@ -1528550,6 +1529408,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_VIETNAMESE_VOI_CHIEN",
+              "ReplacesUnitType": "UNIT_CROSSBOWMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 17256,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_RANGED",
               "Type": "UNIT_VIETNAMESE_VOI_CHIEN"
             },
@@ -1528617,20 +1529489,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_VIETNAMESE_VOI_CHIEN",
-              "ReplacesUnitType": "UNIT_CROSSBOWMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 17256,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1528767,6 +1529625,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 17256,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 17369,
           "table": "InstalledRuleRows"
         },
@@ -1528784,10 +1529646,6 @@
         },
         {
           "row": 17344,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 17256,
           "table": "InstalledRuleRows"
         },
         {
@@ -1528978,6 +1529836,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_ZULU_IMPI",
+              "ReplacesUnitType": "UNIT_PIKEMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 7219,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_ANTI_CAVALRY",
               "Type": "UNIT_ZULU_IMPI"
             },
@@ -1529059,20 +1529931,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_ZULU_IMPI",
-              "ReplacesUnitType": "UNIT_PIKEMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 7219,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1529257,6 +1530115,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 7219,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 7830,
           "table": "InstalledRuleRows"
         },
@@ -1529278,10 +1530140,6 @@
         },
         {
           "row": 5419,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 7219,
           "table": "InstalledRuleRows"
         },
         {
@@ -1592276,6 +1593134,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_AMERICAN_ROUGH_RIDER",
+              "UpgradeUnit": "UNIT_TANK"
+            },
+            "source_ref": {
+              "row": 1,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_AMERICAN_ROUGH_RIDER",
               "ReplacesUnitType": "UNIT_CUIRASSIER"
             },
@@ -1592929,6 +1593797,10 @@
         },
         {
           "row": 1,
+          "table": "UnitUpgrades"
+        },
+        {
+          "row": 1,
           "table": "UnitReplaces"
         },
         {
@@ -1593214,6 +1594086,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_BYZANTINE_TAGMA",
+              "ReplacesUnitType": "UNIT_KNIGHT"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 1843,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_HEAVY_CAVALRY",
               "Type": "UNIT_BYZANTINE_TAGMA"
             },
@@ -1593295,20 +1594181,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_BYZANTINE_TAGMA",
-              "ReplacesUnitType": "UNIT_KNIGHT"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 1843,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1593663,6 +1594535,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 1843,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 2093,
           "table": "InstalledRuleRows"
         },
@@ -1593684,10 +1594560,6 @@
         },
         {
           "row": 1974,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 1843,
           "table": "InstalledRuleRows"
         },
         {
@@ -1594092,6 +1594964,16 @@
             "source_ref": {
               "row": 50,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_ENGLISH_REDCOAT",
+              "UpgradeUnit": "UNIT_INFANTRY"
+            },
+            "source_ref": {
+              "row": 22,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1594563,6 +1595445,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 22,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 5,
           "table": "UnitReplaces"
         },
@@ -1594947,6 +1595833,48 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_MACEDONIAN_HETAIROI",
+              "ReplacesUnitType": "UNIT_HORSEMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18174,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_MACEDONIAN_HETAIROI",
+              "ReplacesUnitType": "UNIT_HORSEMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18389,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
+              "CivUniqueUnitType": "UNIT_MACEDONIAN_HETAIROI",
+              "ReplacesUnitType": "UNIT_HORSEMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 18613,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_HEAVY_CAVALRY",
               "Type": "UNIT_MACEDONIAN_HETAIROI"
             },
@@ -1595240,48 +1596168,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "TypeTags",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_MACEDONIAN_HETAIROI",
-              "ReplacesUnitType": "UNIT_HORSEMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18174,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_MACEDONIAN_HETAIROI",
-              "ReplacesUnitType": "UNIT_HORSEMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18389,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_MACEDONIAN_HETAIROI",
-              "ReplacesUnitType": "UNIT_HORSEMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 18613,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1597708,6 +1598594,18 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 18174,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 18389,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 18613,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 18356,
           "table": "InstalledRuleRows"
         },
@@ -1597789,18 +1598687,6 @@
         },
         {
           "row": 18814,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18174,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18389,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 18613,
           "table": "InstalledRuleRows"
         },
         {
@@ -1598147,6 +1599033,16 @@
           },
           {
             "facts": {
+              "Unit": "UNIT_HUNGARY_BLACK_ARMY",
+              "UpgradeUnit": "UNIT_CAVALRY"
+            },
+            "source_ref": {
+              "row": 33,
+              "table": "UnitUpgrades"
+            }
+          },
+          {
+            "facts": {
               "CivUniqueUnitType": "UNIT_HUNGARY_BLACK_ARMY",
               "ReplacesUnitType": "UNIT_COURSER"
             },
@@ -1598477,6 +1599373,10 @@
           "table": "Units_XP2"
         },
         {
+          "row": 33,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 10,
           "table": "UnitReplaces"
         },
@@ -1598695,6 +1599595,16 @@
             "source_ref": {
               "row": 49,
               "table": "Units"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_NORWEGIAN_LONGSHIP",
+              "UpgradeUnit": "UNIT_CARAVEL"
+            },
+            "source_ref": {
+              "row": 49,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1599076,6 +1599986,10 @@
           "table": "Units"
         },
         {
+          "row": 49,
+          "table": "UnitUpgrades"
+        },
+        {
           "row": 18,
           "table": "UnitReplaces"
         },
@@ -1599342,6 +1600256,16 @@
             "source_ref": {
               "row": 60,
               "table": "Units_XP2"
+            }
+          },
+          {
+            "facts": {
+              "Unit": "UNIT_SULEIMAN_JANISSARY",
+              "UpgradeUnit": "UNIT_LINE_INFANTRY"
+            },
+            "source_ref": {
+              "row": 68,
+              "table": "UnitUpgrades"
             }
           },
           {
@@ -1599823,6 +1600747,10 @@
         {
           "row": 60,
           "table": "Units_XP2"
+        },
+        {
+          "row": 68,
+          "table": "UnitUpgrades"
         },
         {
           "row": 24,
@@ -1611560,6 +1612488,20 @@
           },
           {
             "facts": {
+              "CivUniqueUnitType": "UNIT_TEUTONIC_KNIGHT",
+              "ReplacesUnitType": "UNIT_SWORDSMAN"
+            },
+            "operation": "Row",
+            "source_ref": {
+              "row": 1643,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "UnitReplaces",
+            "where": {}
+          },
+          {
+            "facts": {
               "Tag": "CLASS_MELEE",
               "Type": "UNIT_TEUTONIC_KNIGHT"
             },
@@ -1611627,20 +1612569,6 @@
             },
             "source_scope": "installed_definition_catalog",
             "table": "UnitAbilityModifiers",
-            "where": {}
-          },
-          {
-            "facts": {
-              "CivUniqueUnitType": "UNIT_TEUTONIC_KNIGHT",
-              "ReplacesUnitType": "UNIT_SWORDSMAN"
-            },
-            "operation": "Row",
-            "source_ref": {
-              "row": 1643,
-              "table": "InstalledRuleRows"
-            },
-            "source_scope": "installed_definition_catalog",
-            "table": "UnitReplaces",
             "where": {}
           },
           {
@@ -1611822,6 +1612750,10 @@
           "table": "InstalledRuleRows"
         },
         {
+          "row": 1643,
+          "table": "InstalledRuleRows"
+        },
+        {
           "row": 1813,
           "table": "InstalledRuleRows"
         },
@@ -1611839,10 +1612771,6 @@
         },
         {
           "row": 1704,
-          "table": "InstalledRuleRows"
-        },
-        {
-          "row": 1643,
           "table": "InstalledRuleRows"
         },
         {

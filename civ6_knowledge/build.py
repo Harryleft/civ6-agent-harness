@@ -89,6 +89,10 @@ ENTITY_RECORDS = {
     'Alliances': ('AllianceEffects',),
     'Beliefs': ('BeliefModifiers',),
 }
+CONTENT_OWNER_KEYS = {
+    'UnitReplaces': 'CivUniqueUnitType', 'TypeTags': 'Type',
+    'UnitUpgrades': 'Unit', 'Unit_BuildingPrereqs': 'Unit',
+}
 REFERENCE_TABLES = {
     'ModifierId': ('Modifiers', 'ModifierArguments'),
     'ModifierType': ('DynamicModifiers',),
@@ -334,7 +338,7 @@ def civilization_records(topics, cards, tables, snapshot, attach, relation):
                 ref = attach(card, table, index)
                 for related_table in ENTITY_RECORDS.get(table, ()):
                     for related_index, related_row in enumerate(tables.get(related_table, [])):
-                        related_key = {'UnitReplaces': 'CivUniqueUnitType', 'TypeTags': 'Type'}.get(related_table, id_key)
+                        related_key = CONTENT_OWNER_KEYS.get(related_table, id_key)
                         if related_row.get(related_key) == row[id_key]:
                             attach(card, related_table, related_index)
                 content = {'id': row[id_key], 'entity_type': table, 'trait': row['TraitType'],
@@ -504,7 +508,7 @@ def installed_civilizations(topics, cards, snapshot):
                                 'names': names(snapshot, record.get('Name'), content_id), 'source_ref': source_ref(table_name, index),
                                 'prerequisites': {key: record[key] for key in ('PrereqTech', 'PrereqCivic') if record.get(key)}, 'replaces': []}
                         for related in ENTITY_RECORDS.get(table, ()):
-                            rows(related, 'Type' if related == 'TypeTags' else id_key, content_id)
+                            rows(related, CONTENT_OWNER_KEYS.get(related, id_key), content_id)
                         if table == 'Units':
                             def select(table, key, value):
                                 return [(t, i, r) for t, i, r in find(table, key, value)
