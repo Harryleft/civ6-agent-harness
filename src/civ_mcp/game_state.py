@@ -1338,6 +1338,11 @@ class GameState:
         add = lambda p, cat, msg: events.append(lq.TurnEvent(priority=p, category=cat, message=msg))
         for uid, ub in before.units.items():
             if (ua := after.units.get(uid)) is None:
+                if uid in before.captured_after:
+                    captor = before.captured_after[uid]
+                    label = "Barbarians" if captor == 63 else f"Player {captor}"
+                    add(1, "unit", f"{label} captured your {ub.name} ({ub.unit_type}, id:{uid}). Last seen at ({ub.x},{ub.y}).")
+                    continue
                 add(1, "unit", f"Your {ub.name} ({ub.unit_type}) no longer appears in the unit snapshot; cause unknown. Last seen at ({ub.x},{ub.y}).")
             elif (dmg := ub.health - ua.health) > 0:
                 add(2, "unit", f"Your {ua.name} ({ua.unit_type}) took {dmg} damage! HP: {ua.health}/{ua.max_health} at ({ua.x},{ua.y}).")

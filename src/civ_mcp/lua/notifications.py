@@ -228,7 +228,7 @@ if not attempt.capable then retireAttempt(attempt) end
 -- Order 0 trains units and order 3 runs projects. Firaxis can repeat the
 -- same CityProductionCompleted event during playback.
 retireAttempt(__civmcpProduction)
-local production={token=REQUEST_TOKEN,scope=nextScope,byCity={},handlers={}}
+local production={token=REQUEST_TOKEN,scope=nextScope,byCity={},captures={},handlers={}}
 __civmcpProduction=production
 local function onProduction(owner,city,order,item,canceled)
     if __civmcpProduction~=production or not advance.entered or owner~=me or canceled~=false then return end
@@ -242,15 +242,26 @@ local function onProduction(owner,city,order,item,canceled)
         production.byCity[city]=items
     end
 end
-pcall(function()
-    local event=Events.CityProductionCompleted
-    if type(event.Remove)=="function" then
-        production.handlers.CityProductionCompleted=onProduction
-        event.Add(onProduction)
-    end
-end)
+local function onCapture(owner,id,originalOwner,captor)
+    if __civmcpProduction~=production or not advance.entered or owner~=me then return end
+    local scope=turnWorld()
+    if scope~=advance.original and scope~=nextScope then return end
+    if not integer(id) or id<0 or not integer(captor) or captor<0 or captor>63 or captor==me then return end
+    local seen=production.captures[id]
+    if seen==nil then production.captures[id]=captor
+    elseif seen~=captor then production.captures[id]=false end
+end
+for name,handler in pairs({CityProductionCompleted=onProduction,UnitCaptured=onCapture}) do
+    pcall(function()
+        local event=Events[name]
+        if type(event.Remove)=="function" then
+            event.Add(handler)
+            production.handlers[name]=handler
+        end
+    end)
+end
 reason=scopeReason()
-if reason then retireAttempt(advance);retireAttempt(attempt);stop(reason);return end
+if reason then retireAttempt(advance);retireAttempt(attempt);retireAttempt(production);stop(reason);return end
 attempt.entered=true
 advance.entered=true
 advance.returned=UI.RequestAction(ActionTypes.ACTION_ENDTURN)~=false
@@ -261,10 +272,14 @@ print("{SENTINEL}")
 """.replace("EXPECTED_TURN", expected).replace("EXPECTED_WORLD", world).replace("REQUEST_TOKEN", token).replace("{SENTINEL}", SENTINEL)
 
 
-def build_production_receipts_query(token: str, world: tuple[str, int, int], turn: int) -> str:
+def build_interturn_receipts_query(token: str, world: tuple[str, int, int], turn: int) -> str:
     scope = json.dumps("|".join(map(str, (*world, turn))))
     return LUA_TURN_WORLD + f'''local r=__civmcpProduction
 if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.scope then
+    for name,handler in pairs(r.handlers) do pcall(function() Events[name].Remove(handler) end) end
+    for id,captor in pairs(r.captures or {{}}) do
+        if captor~=false then print("CAPTURED|"..r.token.."|"..id.."|"..captor) end
+    end
     for city,items in pairs(r.byCity) do
         for item in pairs(items) do print("COMPLETED|"..city.."|"..item) end
     end

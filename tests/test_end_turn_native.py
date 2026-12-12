@@ -1,7 +1,7 @@
 """Execute native preconditions atomically in an isolated Lua 5.1 context."""
 import pytest
 from lupa.lua51 import LuaRuntime
-from civ_api import build_end_turn, build_production_receipts_query
+from civ_api import build_end_turn, build_interturn_receipts_query
 
 
 class NativeTurn:
@@ -122,9 +122,29 @@ def test_production_receipts_require_next_turn_matching_world_owner_token_and_co
     """)
     def read(token):
         game.rows.clear()
-        game.lua.execute(build_production_receipts_query(token, world, 79))
+        game.lua.execute(build_interturn_receipts_query(token, world, 79))
         return [row for row in game.rows if row.startswith("COMPLETED|")]
     assert sorted(read("original")) == ["COMPLETED|11|PROJECT_TRAIN_ATHLETES", "COMPLETED|11|UNIT_BIPLANE"]
     assert read("other") == []
     game.lua.execute("seed=2")
     assert read("original") == []
+
+
+def test_captured_unit_receipt_accepts_only_owned_unit_and_unambiguous_captor():
+    game = NativeTurn()
+    world = ("CIVILIZATION_SUMERIA", 1, 0)
+    game.lua.execute("Events={UnitCaptured={Add=function(cb) captured=cb end,Remove=function() end}}")
+    game.lua.execute(build_end_turn(78, world, request_token="original"))
+    game.lua.execute("""
+        captured(0,851973,0,63);captured(0,851973,0,63)
+        captured(1,22,1,0);captured(0,23,0,0);captured(0,24,0,64)
+        captured(0,25,0,1);captured(0,25,0,2)
+        seed=2;captured(0,26,0,63);seed=1
+        turn=79
+    """)
+    def read(token):
+        game.rows.clear()
+        game.lua.execute(build_interturn_receipts_query(token, world, 79))
+        return [row for row in game.rows if row.startswith("CAPTURED|")]
+    assert read("other") == []
+    assert read("original") == ["CAPTURED|original|851973|63"]
