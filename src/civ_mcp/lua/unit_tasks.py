@@ -52,7 +52,12 @@ local ok,r=pcall(function()
  if activity~=nil and unitReady(unit)==false and UnitManager.GetActivityType(unit)==activity then r.noop="ALREADY_{label}";return r end
  local op=GameInfo.UnitOperations["UNITOPERATION_{operation}"];assert(op and type(op.Hash)=="number","OPERATION_UNAVAILABLE")
  -- UnitPanel's fourth argument true is only its loose UI visibility check.
- assert(UnitManager.CanStartOperation(unit,op.Hash,nil,false)==true,"CANNOT_OPERATE");assert(type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
+ local allowed=UnitManager.CanStartOperation(unit,op.Hash,nil,false)
+ if "{kind}"=="heal" and allowed==false then
+  local repair=GameInfo.UnitOperations["UNITOPERATION_REST_REPAIR"]
+  if repair and type(repair.Hash)=="number" then op=repair;allowed=UnitManager.CanStartOperation(unit,op.Hash,nil,false) end
+ end
+ assert(allowed==true,"CANNOT_OPERATE");assert(type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
  if "{kind}"=="automate" then assert(scopeIndex(op.Index),"OPERATION_INDEX_UNAVAILABLE") end
  local events,addedAvailable={{}},false
  for _,name in ipairs({{"UnitOperationStarted","UnitOperationAdded"}}) do

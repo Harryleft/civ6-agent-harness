@@ -60,6 +60,24 @@ def quick_confirmation(monkeypatch):
     patch_runtime(monkeypatch, 'game_state.ACTION_CONFIRM_INTERVAL',.001)
 
 
+def test_heal_uses_native_rest_repair_when_the_unit_cannot_start_heal():
+    conn = TaskConn()
+    conn.lua.execute('''
+GameInfo.UnitOperations.UNITOPERATION_REST_REPAIR={Hash=25,Index=7}
+UnitManager.CanStartOperation=function(unit,op,params,visibility)
+ assert(unit==u and params==nil and visibility==false)
+ return op==25
+end
+function applyTask(op)
+ u.ready=false;u.activity=ActivityTypes.ACTIVITY_HEAL
+ Events.UnitOperationAdded.Fire(0,u.id,0,7)
+end
+''')
+    result = asyncio.run(GameState(conn).heal_unit(196608))
+    assert result.startswith('HEALING|unit:196608|')
+    assert conn.lua.eval('#submissions==1 and submissions[1].op==25')
+
+
 @pytest.mark.parametrize('unconfirmed',[
     'u.ready=true', 'u.ready=nil', 'u.IsReadyToMove=function() error("ready unknown") end',
     'u.activity=2', 'UnitManager.GetActivityType=function() return nil end',
