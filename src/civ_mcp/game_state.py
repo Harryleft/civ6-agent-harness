@@ -1371,6 +1371,7 @@ class GameState:
                     (item.startswith("DISTRICT_") and cb.completed_districts is not None and ca.completed_districts is not None
                      and any(d.split("@", 1)[0] == item for d in set(ca.completed_districts) - set(cb.completed_districts)))
                     or (item.startswith("BUILDING_") and cb.buildings is not None and ca.buildings is not None and item in set(ca.buildings) - set(cb.buildings))
+                    or (item.startswith("UNIT_") and before.trained_after.get(cid) == item)
                     or (item.startswith("UNIT_") and any(uid not in before.units and u.unit_type == item and (u.x, u.y) == (ca.x, ca.y) for uid, u in after.units.items()))
                 ))
                 add(2, "city", f"{ca.name} finished building {item}. Now: {now}." if completed

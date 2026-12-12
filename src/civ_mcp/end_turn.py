@@ -11,7 +11,7 @@ from civ_mcp.connection import GameConnection, LuaError
 from civ_mcp.game_lifecycle import visible_information_popups
 from civ_mcp.lua._helpers import native_integer
 from civ_mcp.lua.congress import build_congress_phase_query, parse_congress_phase
-from civ_mcp.lua.notifications import LUA_TURN_WORLD, build_turn_reopened_query, observe_end_turn_blocking, turn_event_history_lua
+from civ_mcp.lua.notifications import LUA_TURN_WORLD, build_training_receipts_query, build_turn_reopened_query, observe_end_turn_blocking, turn_event_history_lua
 from civ_mcp.lua.turn_readiness import build_turn_readiness_query
 from civ_mcp.pending import ObserverTiming, WorldIdentity, latch_scope_invalidation, scope_conflicts, world_conflict, world_identity
 from civ_mcp.results import ResultText
@@ -346,7 +346,18 @@ class TurnProgress:
 
     async def _report_advance(self, gs: TurnContext, before: int, after: int) -> str:
         if self._scope_invalid: return self._scope_error()
-        previous = self.baseline; complete_submission(self.journal_id); self.reset()
+        previous, token, world = self.baseline, self.attempt_token, self.world
+        complete_submission(self.journal_id); self.reset()
+        if (previous and token and world and after == before + 1 and previous.turn == before
+                and any(c.currently_building.startswith("UNIT_") for c in previous.cities.values())):
+            try:
+                rows = await gs.conn.execute_write(build_training_receipts_query(token, world, after))
+                for _, cid, item in tagged_parts(rows, "TRAINED|"):
+                    city = previous.cities.get(int(cid))
+                    if city and city.owner_id == world[2] and city.currently_building == item:
+                        previous.trained_after[city.city_id] = item
+            except (OSError, TimeoutError, LuaError, ValueError):
+                previous.trained_after.clear()
         try: message = await gs.report_turn_advance(before, after, previous)
         except (OSError, TimeoutError, LuaError, ValueError): message = f"Turn {before} -> {after}\nPost-turn report unavailable; read game state to confirm changes."
         return ResultText(message, kind="action", status="confirmed", data={"from_turn": before, "to_turn": after, "submitted": True, "next_command": "state decision"})

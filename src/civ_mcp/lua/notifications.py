@@ -225,6 +225,23 @@ for _,name in ipairs({"LocalPlayerTurnEnd","UnitOperationDeactivated","UnitOpera
     else attempt.capable=false end
 end
 if not attempt.capable then retireAttempt(attempt) end
+-- City training can finish at an aerodrome or a harbor outside the city center.
+retireAttempt(__civmcpTraining)
+local training={token=REQUEST_TOKEN,scope=nextScope,units={},handlers={}}
+__civmcpTraining=training
+local function onProduction(owner,city,order,item,canceled)
+    if __civmcpTraining~=training or not advance.entered or owner~=me or order~=0 or canceled~=false then return end
+    if turnWorld()~=nextScope or not integer(city) or not integer(item) then return end
+    local unit=GameInfo.Units[item]
+    if unit then training.units[city]=unit.UnitType end
+end
+pcall(function()
+    local event=Events.CityProductionCompleted
+    if type(event.Remove)=="function" then
+        training.handlers.CityProductionCompleted=onProduction
+        event.Add(onProduction)
+    end
+end)
 reason=scopeReason()
 if reason then retireAttempt(advance);retireAttempt(attempt);stop(reason);return end
 attempt.entered=true
@@ -235,6 +252,16 @@ if not advance.returned then print("END_TURN|UNKNOWN");return end
 print("END_TURN|SUBMITTED")
 print("{SENTINEL}")
 """.replace("EXPECTED_TURN", expected).replace("EXPECTED_WORLD", world).replace("REQUEST_TOKEN", token).replace("{SENTINEL}", SENTINEL)
+
+
+def build_training_receipts_query(token: str, world: tuple[str, int, int], turn: int) -> str:
+    scope = json.dumps("|".join(map(str, (*world, turn))))
+    return LUA_TURN_WORLD + f'''local r=__civmcpTraining
+if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.scope then
+    for city,unit in pairs(r.units) do print("TRAINED|"..city.."|"..unit) end
+end
+print("{SENTINEL}")
+'''
 
 
 def turn_event_history_lua(token: str, world: tuple[str, int, int], turn: int) -> str:

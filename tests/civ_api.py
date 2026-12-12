@@ -171,6 +171,7 @@ from civ_mcp.lua.models import (
 )
 from civ_mcp.lua.notifications import (
     build_end_turn,
+    build_training_receipts_query,
     build_notifications_query,
     observe_end_turn_blocking,
     observe_notifications_response,

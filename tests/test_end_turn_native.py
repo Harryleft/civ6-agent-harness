@@ -1,7 +1,7 @@
 """Execute native preconditions atomically in an isolated Lua 5.1 context."""
 import pytest
 from lupa.lua51 import LuaRuntime
-from civ_api import build_end_turn
+from civ_api import build_end_turn, build_training_receipts_query
 
 
 class NativeTurn:
@@ -99,3 +99,28 @@ def test_world_and_turn_are_rechecked_after_native_precondition_callbacks(mutati
     game.lua.execute('UI.CanEndTurn=function() ' + mutation + ';return true end')
     assert any(row.startswith("END_TURN|NOT_SUBMITTED|") for row in game.run())
     assert game.lua.globals().requests == 0 and game.lua.globals().mode_changes == 0
+
+def test_training_receipts_require_next_turn_matching_world_owner_token_and_completed_order():
+    game = NativeTurn()
+    world = ("CIVILIZATION_SUMERIA", 1, 0)
+    game.lua.execute("""
+        Events={CityProductionCompleted={Add=function(cb) trained=cb end, Remove=function() end}}
+        GameInfo={Units={[67]={UnitType="UNIT_BIPLANE"}}}
+    """)
+    game.lua.execute(build_end_turn(78, world, request_token="original"))
+    game.lua.execute("""
+        trained(0,7,0,67,false)
+        turn=79
+        trained(1,8,0,67,false)
+        trained(0,9,0,67,true)
+        trained(0,10,1,67,false)
+        trained(0,11,0,67,false)
+    """)
+    def read(token):
+        game.rows.clear()
+        game.lua.execute(build_training_receipts_query(token, world, 79))
+        return [row for row in game.rows if row.startswith("TRAINED|")]
+    assert read("original") == ["TRAINED|11|UNIT_BIPLANE"]
+    assert read("other") == []
+    game.lua.execute("seed=2")
+    assert read("original") == []
