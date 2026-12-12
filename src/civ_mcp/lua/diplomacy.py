@@ -22,6 +22,15 @@ local function nativeAllianceEligibility(diplo,target,key)
   return el,el and "" or "ALLIANCE_NOT_ELIGIBLE"
  end); if not ok then return nil,"ALLIANCE_ELIGIBILITY_UNKNOWN" end; return valid,reason
 end
+local function currentAlliance(diplo,target,rel)
+ if not rel or rel.StateType~="DIPLO_STATE_ALLIED" then return nil end
+ local ok,kind=pcall(function()
+  local index=diplo:GetAllianceType(target)
+  local row=integer(index) and GameInfo.Alliances[index]
+  if row and row.Index==index then return row.AllianceType:match("^ALLIANCE_(.+)$") end
+ end)
+ if ok then return kind end
+end
 local function anyNativeAllianceEligible(diplo,owner,target)
  local ok,el=pcall(function()
   if diplo:IsAtWarWith(target)~=false or matchesRelationship(nativeRelationship(target,owner),"DIPLO_STATE_DECLARED_FRIEND",DiplomaticStates and DiplomaticStates.DECLARED_FRIEND)~=true then return false end
@@ -45,16 +54,14 @@ def _native_relationship_lua() -> str:
 def build_diplomacy_query() -> str:
     return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + LUA_CIV_IDS + LUA_CITY_CENTER + _LUA_READ + """
 local me=Game.GetLocalPlayer(); local pDiplo=Players[me]:GetDiplomacy(); local pVis=PlayersVisibility[me]
-local states={"ALLIED","DECLARED_FRIEND","FRIENDLY","NEUTRAL","UNFRIENDLY","DENOUNCED","WAR"}
 local checkActions={"DIPLOACTION_DIPLOMATIC_DELEGATION","DIPLOACTION_DECLARE_FRIENDSHIP","DIPLOACTION_DENOUNCE","DIPLOACTION_RESIDENT_EMBASSY","DIPLOACTION_OPEN_BORDERS"}
-local aNames={"RESEARCH","CULTURAL","ECONOMIC","MILITARY","RELIGIOUS"}
 for i=0,62 do
  if i~=me and Players[i] and Players[i]:IsAlive() and Players[i]:IsMajor() then
-  local cfg=PlayerConfigurations[i]; local civName=Locale.Lookup(cfg:GetCivilizationShortDescription()); local leaderName=Locale.Lookup(cfg:GetLeaderName())
   if pDiplo:HasMet(i) then
+   local cfg=PlayerConfigurations[i]; local civName=Locale.Lookup(cfg:GetCivilizationShortDescription()); local leaderName=Locale.Lookup(cfg:GetLeaderName())
    local civType,leaderType=_civIds(cfg); emit("IDENTITY",i,civType,leaderType)
-   local ai=Players[i]:GetDiplomaticAI(); local stateIdx=ai:GetDiplomaticStateIndex(me); local vis=pDiplo:GetVisibilityOn(i)
-   emit("CIV",i,civName,leaderName,true,pDiplo:IsAtWarWith(i),states[stateIdx+1] or tostring(stateIdx),pDiplo:GetGrievancesAgainst(i),vis,
+   local ai=Players[i]:GetDiplomaticAI(); local rel=nativeRelationship(i,me); local vis=pDiplo:GetVisibilityOn(i)
+   emit("CIV",i,civName,leaderName,true,pDiplo:IsAtWarWith(i),rel and rel.StateType:match("^DIPLO_STATE_(.+)$") or "UNKNOWN",pDiplo:GetGrievancesAgainst(i),vis,
     pDiplo:HasDelegationAt(i),pDiplo:HasEmbassyAt(i),Players[i]:GetDiplomacy():HasDelegationAt(me),Players[i]:GetDiplomacy():HasEmbassyAt(me))
    local m1,m2=observed(function() return Players[i]:GetStats():GetMilitaryStrength() or 0 end),observed(function() return Players[me]:GetStats():GetMilitaryStrength() or 0 end)
    if m1 and m2 then emit("MILITARY",i,m1,m2) end
@@ -70,7 +77,7 @@ for i=0,62 do
    end
    emit("CIVCITIES",i,nCities)
    local mods=ai:GetDiplomaticModifiers(me); if mods then for _,m in ipairs(mods) do emit("MOD",i,m.Score,tostring(m.Text):gsub("|","/")) end end
-   if stateIdx==0 then local aT=observed(function() return pDiplo:GetAllianceType(i) end); if aT and aT>=0 then emit("ALLIANCE",i,aNames[aT+1] or tostring(aT),observed(function() return pDiplo:GetAllianceLevel(i) end) or 1) end end
+   local alliance=currentAlliance(pDiplo,i,rel); if alliance then emit("ALLIANCE",i,alliance,observed(function() return pDiplo:GetAllianceLevel(i) end) or 1) end
    local avail={}
    for _,an in ipairs(checkActions) do
     if observed(function() return pDiplo:IsDiplomaticActionValid(an,i,false) end) then
@@ -315,8 +322,7 @@ for _,source in ipairs({me,target}) do
 end
 local borders=observed(function() return pDiplo:HasOpenBordersFrom(target) end)
 if type(borders)~="boolean" then borders=nil end; emit("OB",borders)
-local stIdx=Players[target]:GetDiplomaticAI():GetDiplomaticStateIndex(me); local curA=""
-if stIdx==0 then local aT=observed(function() return pDiplo:GetAllianceType(target) end); if aT and aT>=0 then curA=({"RESEARCH","CULTURAL","ECONOMIC","MILITARY","RELIGIOUS"})[aT+1] or "" end end
+local curA=currentAlliance(pDiplo,target,nativeRelationship(target,me)) or ""
 emit("ALLIANCE",anyNativeAllianceEligible(pDiplo,me,target),curA)
 for _,s in ipairs({{"OURS",me},{"THEIRS",target}}) do
  for _,c in Players[s[2]]:GetCities():Members() do emit("CITY",s[1],c:GetID(),Locale.Lookup(c:GetName()):gsub("|","/"),c:GetPopulation(),c:IsCapital()) end

@@ -189,3 +189,15 @@ def test_trade_options_preserve_native_target_refusal(target, reason):
     conn.lua.execute('Players[0]:GetDiplomacy().HasMet=function() return false end')
     with pytest.raises(ValueError, match=reason):
         asyncio.run(GameState(conn).get_deal_options(target))
+
+
+@pytest.mark.parametrize("index,kind", [(0, "RESEARCH"), (9, "MILITARY")])
+def test_nonordinal_allied_state_is_consistent_across_diplomacy_and_trade(index, kind):
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute(f"pre_state=44; alliance_steps[1].alliance={index}")
+    state = GameState(conn)
+    civ, = asyncio.run(state.get_diplomacy())
+    options = asyncio.run(state.get_deal_options(2))
+    assert civ.diplomatic_state == "ALLIED"
+    assert civ.alliance_type == options.current_alliance == kind

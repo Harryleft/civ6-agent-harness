@@ -54,6 +54,7 @@ Game={GetLocalPlayer=function() return 0 end,
 GameConfiguration={GetValue=function() return 0 end}
 Locale={Lookup=function(text) return text end}
 GameInfo={Technologies={},Civics={},Units={},Governments={},Religions={},
+          DiplomaticStates={[3]={StateType="DIPLO_STATE_NEUTRAL",Hash=1234}},
           Eras={[0]={Name="Ancient"}},Victories={}}
 Map={GetPlotCount=function() return 0 end}
 PlayersVisibility={[0]={IsRevealed=function() return false end}}
@@ -230,3 +231,9 @@ Players[0].GetTechs=function()return techs end
     overview = asyncio.run(GameState(conn).get_game_overview())
     assert overview.current_civic == "None"
     assert overview.current_research == "Future Tech"
+
+
+def test_missing_diplomatic_state_definition_never_guesses_by_index():
+    conn = IdentityConn()
+    conn.lua.execute("GameInfo.DiplomaticStates=nil")
+    assert asyncio.run(GameState(conn).get_diplomacy())[0].diplomatic_state == "UNKNOWN"
