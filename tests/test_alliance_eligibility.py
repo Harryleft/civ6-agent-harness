@@ -273,3 +273,30 @@ def test_unverified_peace_cannot_authorize_a_new_alliance():
     result = asyncio.run(GameState(conn).form_alliance(2, "RESEARCH"))
     assert not list(conn.lua.globals().mutations.values())
     assert "RELATIONSHIP_REFUSED" in result
+
+
+def test_wartime_economy_is_read_only_and_never_quotes_a_working_deal():
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute("""
+Players[0]:GetDiplomacy().IsAtWarWith=function() return true end
+DealDirection={OUTGOING=1}
+lookups=0
+DealManager.GetWorkingDeal=function() lookups=lookups+1; return {} end
+DealManager.GetPossibleDealItems=function() return {} end
+""")
+    state = GameState(conn)
+    opts = asyncio.run(state.get_deal_options(2))
+    report = asyncio.run(server.get_trade_options(make_ctx(game=state), 2))
+    assert conn.lua.eval("lookups") == 0
+    assert opts.is_at_war and opts.our_gold == opts.their_gold == 100
+    assert "AT WAR" in report and "ordinary trade unavailable" in report
+    assert "eligible cities" not in report and "tradeable resources" not in report
+
+
+def test_trade_offers_require_a_known_war_state():
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute("Players[0]:GetDiplomacy().IsAtWarWith=function() return nil end")
+    with pytest.raises(ValueError, match="RELATIONSHIP_UNKNOWN"):
+        asyncio.run(GameState(conn).get_deal_options(2))

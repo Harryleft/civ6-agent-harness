@@ -631,10 +631,16 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
         default="  Alliance: no currently verified eligible native type",
     )
     borders = {True: "active", False: "not active", None: "unknown"}[opts.has_open_borders]
-    return render_lines(
-        f"Trade options with {opts.other_civ_name} (player {opts.other_player_id}):", "\nEconomy:",
+    economy = [
+        f"Trade options with {opts.other_civ_name} (player {opts.other_player_id}):",
+        fragment("AT WAR — ordinary trade unavailable. Economy only.", opts.is_at_war), "\nEconomy:",
         f"  Our gold: {number(opts.our_gold)} ({'+' if opts.our_gpt >= 0 else ''}{number(opts.our_gpt)}/turn) | Favor: {number(opts.our_favor)}",
         f"  Their gold: {number(opts.their_gold)} ({'+' if opts.their_gpt >= 0 else ''}{number(opts.their_gpt)}/turn) | Favor: {number(opts.their_favor)}",
+    ]
+    if opts.is_at_war:
+        return render_lines(economy)
+    return render_lines(
+        economy,
         res_sec("Our", opts.our_luxuries, opts.our_strategics, opts.our_resource_offers_known),
         res_sec("Their", opts.their_luxuries, opts.their_strategics, opts.their_resource_offers_known),
         "\nCaptured spies (read only):",

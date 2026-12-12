@@ -305,9 +305,11 @@ def build_deal_options_query(other_player_id: int) -> str:
     hdr = (f'\nlocal me=Game.GetLocalPlayer(); local target={other_player_id}; local pDiplo=Players[me]:GetDiplomacy()\n'
            f'if target==me then {_bail("ERR:SELF_TARGET|Choose another player")} end\n'
            f'if not Players[target] or Players[target]:IsAlive()~=true then {_bail(f"ERR:INVALID_PLAYER|Player {other_player_id} not found")} end\n'
-           f'if pDiplo:HasMet(target)~=true then {_bail(f"ERR:NOT_MET|Have not met player {other_player_id}")} end')
+           f'if pDiplo:HasMet(target)~=true then {_bail(f"ERR:NOT_MET|Have not met player {other_player_id}")} end\n'
+           'local war=observed(function() return pDiplo:IsAtWarWith(target) end)\n'
+           f'if type(war)~="boolean" then {_bail("ERR:RELATIONSHIP_UNKNOWN|Cannot verify peace for trade")} end')
     return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + LUA_DENSE_LEN + _LUA_READ + hdr + """
-emit("CIV",target,(Locale.Lookup(PlayerConfigurations[target]:GetCivilizationShortDescription()):gsub("|","/")))
+emit(war and "CIV_AT_WAR" or "CIV",target,(Locale.Lookup(PlayerConfigurations[target]:GetCivilizationShortDescription()):gsub("|","/")))
 local function econ(p)
  local t=Players[p]:GetTreasury()
  local favor=observed(function() return Players[p]:GetFavor() end)
@@ -315,6 +317,8 @@ local function econ(p)
  return t:GetGoldBalance(),t:GetGoldYield()-t:GetTotalMaintenance(),favor
 end
 local og,ogpt,ofav=econ(me); local tg,tgpt,tfav=econ(target); emit("ECON",og,ogpt,ofav,tg,tgpt,tfav)
+-- A wartime working deal can contain peace terms that ordinary trade cannot submit.
+if not war then
 local deal=observed(function()
  if type(DealManager.GetPossibleDealItems)=="function" then return DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target) end
 end)
@@ -383,6 +387,7 @@ local borders=observed(function() return pDiplo:HasOpenBordersFrom(target) end)
 if type(borders)~="boolean" then borders=nil end; emit("OB",borders)
 local curA=currentAlliance(pDiplo,target,nativeRelationship(target,me)) or ""
 emit("ALLIANCE",anyNativeAllianceEligible(pDiplo,me,target),curA)
+end
 print("DEAL_OPTIONS_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows}))""")
 
 
@@ -390,7 +395,7 @@ def parse_deal_options_response(lines: list[str], *, expected_player: int | None
     singles, directional = {}, {}
     offers, towns = {}, {}
     for tag, *fields in decode_rows(lines, "DEAL_OPTIONS_JSON"):
-        if tag in ("CIV", "ECON", "OB", "ALLIANCE"):
+        if tag in ("CIV", "CIV_AT_WAR", "ECON", "OB", "ALLIANCE"):
             if tag in singles:
                 raise ValueError("Repeated trade header")
             singles[tag] = fields
@@ -432,15 +437,21 @@ def parse_deal_options_response(lines: list[str], *, expected_player: int | None
             towns[side, city] = TradeableCity(city, name, pop, capital)
         else:
             raise ValueError("Unknown trade option")
-    if len(singles) != 4 or len(directional) != 6:
+    war = "CIV_AT_WAR" in singles
+    if war:
+        if set(singles) != {"CIV_AT_WAR", "ECON"} or directional or offers or towns:
+            raise ValueError("Unexpected wartime trade options")
+    elif len(singles) != 4 or len(directional) != 6:
         raise ValueError("Incomplete trade summaries")
-    civ, econ = singles["CIV"], singles["ECON"]
+    civ, econ = singles["CIV_AT_WAR" if war else "CIV"], singles["ECON"]
     if (not valid_cells(civ, "is") or not 0 <= civ[0] <= 62 or not civ[1]
             or (expected_player is not None and civ[0] != expected_player)):
         raise ValueError("Wrong trade partner")
     if (len(econ) != 6 or not valid_cells(econ[:2] + econ[3:5], "nnnn")
             or any(v is not None and (type(v) is not int or v < 0) for v in econ[2::3])):
         raise ValueError("Invalid trade economy")
+    if war:
+        return DealOptions(*civ, *econ, is_at_war=True)
     if not valid_cells(singles["OB"], "B") or not valid_cells(singles["ALLIANCE"], "bs"):
         raise ValueError("Invalid agreement state")
     opts = DealOptions(*civ, *econ, has_open_borders=singles["OB"][0],
