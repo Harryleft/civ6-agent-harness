@@ -545,6 +545,54 @@ class TestLoadGameSave:
 
 class TestDismissPopup:
 
+    @pytest.mark.parametrize("queued", [0, 2])
+    def test_only_the_camera_owner_restores_the_lens(self, queued):
+        from lupa.lua51 import LuaRuntime
+
+        lua = LuaRuntime()
+        lua.globals().queued = queued
+        lua.execute("""
+            mode, restores, stops, closes = 2, 0, 0, 0
+            Game = {GetLocalPlayer = function() return 0 end}
+            NotificationManager = {GetList = function() return {} end}
+            EndTurnBlockingTypes = {}
+            InterfaceModeTypes = {CINEMATIC = 2, SELECTION = 1}
+            UI = {GetInterfaceMode = function() return mode end,
+                  SetInterfaceMode = function(m) mode = m end,
+                  ClearTemporaryPlotVisibility = function() end}
+            UILens = {RestoreActiveLens = function() restores = restores + 1 end}
+            Events = {StopAllCameraAnimations = function() stops = stops + 1 end}
+            ContextPtr = {
+                GetID = function() return "NaturalWonderPopup" end,
+                IsHidden = function() return queued == 0 end,
+                LookUpControl = function(_, path)
+                    if path == "/InGame/NaturalWonderPopup" then return ContextPtr end
+                end
+            }
+            function Close()
+                closes, queued = closes + 1, queued - 1
+                Events.StopAllCameraAnimations()
+                if queued == 0 then
+                    UI.SetInterfaceMode(InterfaceModeTypes.SELECTION)
+                    UILens.RestoreActiveLens()
+                end
+            end
+        """)
+
+        def execute(source):
+            rows = []
+            lua.globals().print = rows.append
+            lua.execute(source)
+            return rows
+
+        conn = FakeConn(lua_states={5: "NaturalWonderPopup"}, on_write=execute,
+                        on_state=lambda _, source: execute(source))
+        result = run(gl.dismiss_popup_result(conn))
+        assert result.status == "confirmed", result.message
+        assert lua.globals().closes == queued
+        assert lua.globals().mode == 1 and lua.globals().restores == 1
+        assert lua.globals().stops == max(1, queued)
+
     def test_pending_diplomacy_is_reported_not_dismissed(self, monkeypatch):
 
         async def go():

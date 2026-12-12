@@ -241,9 +241,26 @@ async def dismiss_popup_result(
         ),
         'do local dv = ContextPtr:LookUpControl("/InGame/DiplomacyActionView") if dv then print("DIPLOMACY_VIEW_PRESENT") end if dv and not dv:IsHidden() then print("PENDING|DiplomacyActionView") end end',
         'do local ddv = ContextPtr:LookUpControl("/InGame/DiplomacyDealView") if ddv and not ddv:IsHidden() then print("PENDING|DiplomacyDealView") end end',
-        'if UI.GetInterfaceMode() == InterfaceModeTypes.CINEMATIC then pcall(function() UI.ClearTemporaryPlotVisibility("NaturalDisaster") end) '
-        'pcall(function() UI.ClearTemporaryPlotVisibility("NaturalWonder") end) pcall(function() Events.StopAllCameraAnimations() end) '
-        'pcall(function() UILens.RestoreActiveLens() end) UI.SetInterfaceMode(InterfaceModeTypes.SELECTION) print("DISMISSED|cinematic_camera") end',
+        # Firaxis closes queued movies in their own context and restores the lens
+        # only after the last movie. The fallback is for an orphaned camera.
+        f"""
+if UI.GetInterfaceMode() == InterfaceModeTypes.CINEMATIC then
+    local readable, orphaned = pcall(function()
+        for _, name in ipairs({{{", ".join(map(json.dumps, INFORMATION_POPUPS))}}}) do
+            local control = ContextPtr:LookUpControl("/InGame/" .. name)
+            if control and control:IsHidden() ~= true then return false end
+        end
+        return true
+    end)
+    if readable and orphaned then
+        pcall(function() UI.ClearTemporaryPlotVisibility("NaturalDisaster") end)
+        pcall(function() UI.ClearTemporaryPlotVisibility("NaturalWonder") end)
+        pcall(function() Events.StopAllCameraAnimations() end)
+        pcall(function() UILens.RestoreActiveLens() end)
+        UI.SetInterfaceMode(InterfaceModeTypes.SELECTION)
+        print("DISMISSED|cinematic_camera")
+    end
+end""",
     ]
     pending_deal = pending_promotion = pending_diplomacy = diplomacy_view_present = False
     try:
