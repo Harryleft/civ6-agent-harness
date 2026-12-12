@@ -248,3 +248,26 @@ snapshot=$(mktemp -d)
 git archive c7d2093d src tests | tar -x -C "$snapshot"
 PYTHONPATH="$snapshot/src" .venv/bin/python "$snapshot/tests/test_domain_batch.py" 65536 131073 196610 --routes --governors --queues --json-call --first 633 --verify .scratch/civ6/AdvancedSeven-20261212-EC/debug.jsonl
 ```
+
+## 五领域双重过期检查
+
+以 234b6a46 为复现版本。实机采集使用 3899d1ca，两版生成的采集命令相同。保留每条观察的来源，在同一局、同一份投影内取两个有顺序的时点。只替换原文确有变化的两个分区。每个分区保留能与其他分区互证的事实，例如玩家接触、城邦宗主、在岗间谍驻地、金币与信仰余额、议会回合和交易中的外交支持。未知信息不参与推断。
+
+先验证两个原始时点内部均一致。设旧分区 A 所有与新读数不符的分区为集合 D(A)。换入 A、B 后，只有 D(A) 和 D(B) 中落在 A、B 之外的冲突仍然成立。原始旧分区彼此已核对，未替换的新分区彼此也已核对，剩下只需检查新旧交界处。议会回合必须和目标时点一致，目标时点不可替换。这个简化仅适用于这里的两两相等约束。总额、操作次序和未决请求仍单独复验。
+
+|比较范围|旧方法|新方法|实测|
+|---|---:|---:|---|
+|T179 实机 EE7–67，十组完整输出|分查 759.32 ms|11 次合查中位 520.63 ms|1.46 倍，逐行一致|
+|162 个输入的 5212 个反例位置|逐次重读所有相关分区 1.284 s|复用内容相同的分区 0.204 s|6.29 倍，15 类全部检出|
+|161 个时点，33,664 组两分区替换|完整重算 7.8844 s|集合检查 0.0560 s|140.79 倍，每一组结论一致|
+
+后两项本地交替运行 3 轮，以未取整中位数计算，不含游戏采集和读文件。162 个输入包含 161 个投影及时点 CY251 的完整观察。30,734 组人为替换与共享事实矛盾，另 2930 组仅凭已知信息无法判断。两者均不计为独立问题。测试速度不代表游戏过回合或新问题发现的速度。
+
+在仓库根目录运行下列命令。前两项只依赖 Git 内样本，后两项还需要本机原始调试日志。
+
+```sh
+.venv/bin/python tests/test_domain_contracts.py
+.venv/bin/python tests/test_domain_pairs.py
+.venv/bin/python tests/test_domain_transitions.py
+.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 --routes --governors --queues --json-call --first 7 --verify .scratch/civ6/AdvancedSeven-20261212-EE/debug.jsonl
+```
