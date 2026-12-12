@@ -197,3 +197,13 @@ PlayerConfigurations[1]={GetCivilizationShortDescription=function() error("unmet
     assert resolution.possible_targets == ["0:Colombia", "1:Unmet Player"]
     if not in_session:
         assert resolution.chosen_thing == "Colombia"
+
+
+def test_absent_meeting_schedule_does_not_announce_an_immediate_vote():
+    conn = ProposalConn()
+    conn.lua.execute("in_session=false; Game.GetWorldCongress().GetMeetingStatus=function() return nil end")
+    status = run(GameState(conn).get_world_congress())
+    assert status.turns_until_next == -1
+    report = narrate_world_congress(status)
+    assert "schedule unknown" in report
+    assert "FIRES THIS TURN" not in report

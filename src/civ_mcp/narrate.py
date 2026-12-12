@@ -892,7 +892,7 @@ def narrate_world_congress(status: lq.WorldCongressStatus) -> str:
             fragment(f"Local plan allocation (not acceptance): {status.vote_allocation}", bool(status.vote_allocation)),
             f"Favor: {status.favor}", vote_review,
         )
-    imminent = not status.is_in_session and status.turns_until_next <= 0
+    imminent = not status.is_in_session and status.turns_until_next == 0
     if status.is_in_session or imminent:
         elig = {"EMPTY": "EMPTY (no eligible proposals)", "CHOICES": "CHOICES (eligible proposals require explicit votes)"}.get(status.proposal_status, "UNKNOWN (eligibility not verified)")
         costs = ", ".join(f"{i+1}={c}" for i, c in enumerate(status.favor_costs)) if status.vote_cost_status == "KNOWN" else "UNKNOWN"
@@ -908,7 +908,7 @@ def narrate_world_congress(status: lq.WorldCongressStatus) -> str:
             fragment(f"Local plan allocation (not acceptance): {status.vote_allocation}", bool(status.vote_allocation)),
         ]
     else:
-        status_block = [f"World Congress: Next session in {status.turns_until_next} turns" if status.turns_until_next >= 0 else "World Congress: Not yet convened", f"Favor: {status.favor}"]
+        status_block = [f"World Congress: Next session in {status.turns_until_next} turns" if status.turns_until_next >= 0 else "World Congress: next meeting schedule unknown", f"Favor: {status.favor}"]
 
     def res_row(ir):
         i, r = ir
