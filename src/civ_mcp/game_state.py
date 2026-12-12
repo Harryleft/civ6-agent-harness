@@ -35,6 +35,7 @@ from civ_mcp.lua.combat_evidence import CombatEvidence
 from civ_mcp.lua.movement_evidence import MovementEvidence
 from civ_mcp.lua.units import observe_units_response
 from civ_mcp.narrate import (
+    PRODUCTION_STATUS_TEXT,
     narrate_combat_estimate, narrate_move_discoveries, narrate_notification_message,
     narrate_score_comparison, narrate_settle_candidates, narrate_victory_warnings,
 )
@@ -1355,7 +1356,6 @@ class GameState:
         for uid, ua in after.units.items():
             if uid not in before.units:
                 add(3, "unit", f"Appeared in your unit list: {ua.name} ({ua.unit_type}, id:{uid}) at ({ua.x},{ua.y}).")
-        now_map = {"NONE": "nothing", "nothing": "nothing", "CORRUPTED_QUEUE": "invalid queue (nonempty, zero item hash; unchanged)"}
         for cid, cb in before.cities.items():
             if (ca := after.cities.get(cid)) is None:
                 add(1, "city", f"City {cb.name} was lost!"); continue
@@ -1366,8 +1366,8 @@ class GameState:
             if ca.population > cb.population: add(3, "city", f"{ca.name} grew to population {ca.population}.")
             item = cb.currently_building
             witnessed = same and before.completed_after.get(cid) == item
-            if item not in ("NONE", "nothing", "CORRUPTED_QUEUE", "UNKNOWN") and (ca.currently_building != item or witnessed):
-                now = now_map.get(ca.currently_building, ca.currently_building)
+            if item not in PRODUCTION_STATUS_TEXT and (ca.currently_building != item or witnessed):
+                now = PRODUCTION_STATUS_TEXT.get(ca.currently_building, ca.currently_building)
                 if (same and item in (cb.pillaged_buildings or ()) and item in (ca.buildings or ())
                         and ca.pillaged_buildings is not None and item not in ca.pillaged_buildings):
                     add(2, "city", f"{ca.name} repaired {item}. Now: {now}.")

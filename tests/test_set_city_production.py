@@ -13,6 +13,25 @@ from civ_api import GameState
 from action_scope_support import scope_rows, with_action_identity
 
 
+def test_nonempty_queue_without_current_item_reports_native_state_without_diagnosing_corruption():
+    from civ_api import narrate_cities
+    from test_resource_hint_visibility import ResourceConn
+
+    conn = ResourceConn()
+    conn.lua.execute("""
+city.GetBuildQueue=function() return {
+ GetSize=function() return 1 end, GetCurrentProductionTypeHash=function() return 0 end,
+ GetTurnsLeft=function() return -1 end} end
+""")
+    cities, _ = asyncio.run(GameState(conn).get_cities())
+    assert cities[0].currently_building == "QUEUE_CURRENT_ITEM_UNKNOWN"
+    assert cities[0].production_turns_left == -1
+    for compact in (True, False):
+        report = narrate_cities(cities, compact=compact)
+        assert "nonempty queue" in report and "current item hash is zero" in report
+        assert "CORRUPTED" not in report and "INVALID QUEUE" not in report
+
+
 class _StubConnection:
     """Stubs execute_write and execute_read with queued responses."""
 

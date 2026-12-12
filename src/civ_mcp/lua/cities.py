@@ -37,7 +37,7 @@ local cityCoords,cityCount={},0
 for _,c in Players[me]:GetCities():Members() do
  cityCount=cityCount+1; local nm=_cleanBar(Locale.Lookup(c:GetName())); local bq=c:GetBuildQueue()
  local producing,turnsLeft="nothing",0
- if bq:GetSize()>0 then local h=bq:GetCurrentProductionTypeHash(); producing=(h==0 and "CORRUPTED_QUEUE" or (hashName[h] or "UNKNOWN")); turnsLeft=bq:GetTurnsLeft() end
+ if bq:GetSize()>0 then local h=bq:GetCurrentProductionTypeHash(); producing=(h==0 and "QUEUE_CURRENT_ITEM_UNKNOWN" or (hashName[h] or "UNKNOWN")); turnsLeft=bq:GetTurnsLeft() end
  local g=c:GetGrowth(); local amTotal=g:GetAmenities(); local defStr,garHP,garMax,wallHP,wallMax=0,0,0,0,0
  pcall(function() local d=_cityCenter(c); if d then
   defStr=d:GetDefenseStrength() or 0; garMax=d:GetMaxDamage(DefenseTypes.DISTRICT_GARRISON) or 0; garHP=garMax-(d:GetDamage(DefenseTypes.DISTRICT_GARRISON) or 0)

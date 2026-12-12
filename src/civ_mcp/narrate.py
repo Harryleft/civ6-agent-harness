@@ -16,6 +16,9 @@ _VICTORY_NAMES = {
 }
 _RANK_NAMES = {1: "Recruit", 2: "Agent", 3: "Special Agent", 4: "Senior Agent"}
 _RES_MARKERS = {"strategic": "*", "luxury": "+"}
+_NO_CURRENT_ITEM = "unknown (nonempty queue, native current item hash is zero)"
+PRODUCTION_STATUS_TEXT = {"NONE": "nothing", "nothing": "nothing", "UNKNOWN": "unknown",
+                          "QUEUE_CURRENT_ITEM_UNKNOWN": _NO_CURRENT_ITEM, "CORRUPTED_QUEUE": _NO_CURRENT_ITEM}
 
 
 def _compact_row(*values: object) -> str:
@@ -205,7 +208,7 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
         return "No cities."
 
     def city_row(c: lq.CityInfo):
-        bldg = c.currently_building if c.currently_building not in ("NONE", "nothing") else "nothing"
+        bldg = PRODUCTION_STATUS_TEXT.get(c.currently_building, c.currently_building)
         prod = f"Building: {bldg}{_w(bldg != 'nothing' and c.production_turns_left > 0, f' ({c.production_turns_left} turns)')}"
         strength = number(c.defense_strength)
         defense = match(
@@ -255,7 +258,6 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
         tgt_lbl = "RANGED TARGET TILE (visible hostile occupants)" if c.attack_targets_known is True else "UNVERIFIED TARGET TILE"
         return [
             row, warn,
-            fragment("    !! INVALID QUEUE (nonempty, zero item hash; unchanged) — inspect production before choosing a new item", c.currently_building == "CORRUPTED_QUEUE"),
             fragment("    City ranged targets: unknown (native observation unavailable)", c.attack_targets_known is False),
             section(None, c.attack_targets or [], lambda t: f"    >> {tgt_lbl}: {t}"),
             fragment(f"    Districts: {dists}", bool(c.districts)),
