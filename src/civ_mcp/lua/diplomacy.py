@@ -4,7 +4,7 @@ import json
 import re
 
 from civ_mcp.lua._helpers import SENTINEL, _bail, _bail_lua
-from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
+from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
 from civ_mcp.lua._query_lib import LUA_CITY_CENTER, LUA_CIV_IDS, LUA_DENSE_LEN, LUA_INT, LUA_READ_SAFE, end_lua
 from civ_mcp.lua.models import (AgendaInfo, CivInfo, DealItem, DealOptions, DiplomacyContext,
                                 DiplomacyModifier, DiplomacySession, PendingDeal, TestTradeItem,
@@ -485,6 +485,7 @@ _rel_step("close",function() return DiplomacyManager.CloseSession(sid) end); pri
 def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
     civs: dict[int, CivInfo] = {}
     identities: dict[int, tuple[str | None, str | None]] = {}
+    singletons = set()
     # Bind children by player, even if the provider groups rows by record type.
     records = decode_rows(lines, "DIPLOMACY_JSON")
     for parts in sorted(records, key=lambda row: row[0] != "CIV"):
@@ -492,6 +493,11 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
         if tag not in ("CIV", "IDENTITY") and (
                 len(parts) < 2 or type(parts[1]) is not int or parts[1] not in civs or not civs[parts[1]].has_met):
             raise ValueError("Unidentified diplomatic participant")
+        if tag in ("ALLIANCE", "MILITARY", "CIVCITIES", "ACTIONS") or (tag == "PACT" and len(parts) == 3):
+            key = tag, parts[1]
+            if key in singletons:
+                raise ValueError("Conflicting diplomatic evidence")
+            singletons.add(key)
         if tag == "IDENTITY":
             if len(parts) != 4 or type(parts[1]) is not int or parts[1] < 0:
                 continue
@@ -502,7 +508,7 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
         elif tag == "CIV":
             if len(parts) != 13 or type(parts[1]) is not int or not 0 <= parts[1] <= 62 or parts[1] in civs:
                 raise ValueError("Invalid or duplicate diplomatic player")
-            if any(type(parts[i]) is not bool for i in (4, 5, 9, 10, 11, 12)):
+            if not valid_cells(parts[2:], "ssbbsiibbbb"):
                 raise ValueError("Unknown diplomatic relationship flag")
             pid = parts[1]
             civs[pid] = CivInfo(
@@ -524,25 +530,38 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
                 civs[b].defensive_pacts.append(a)
         else:
             civ = civs[parts[1]]
-            if tag == "MOD" and len(parts) >= 4:
-                civ.modifiers.append(DiplomacyModifier(score=int(parts[2]), text=parts[3])); civ.relationship_score += int(parts[2])
-            elif tag == "ALLIANCE" and len(parts) >= 3:
-                civ.alliance_type = parts[2]
-                if len(parts) >= 4:
-                    try: civ.alliance_level = int(parts[3])
-                    except (ValueError, TypeError): pass
-            elif tag == "MILITARY" and len(parts) >= 4:
-                try: civ.military_strength, civ._our_military = int(parts[2]), int(parts[3])  # type: ignore[attr-defined]
-                except (ValueError, TypeError): pass
-            elif tag == "ECITY" and len(parts) == 10:
-                try:
-                    civ.visible_cities.append(VisibleCity(
-                        parts[2], int(parts[3]), int(parts[4]), int(parts[5]), float(parts[6]), float(parts[7]), int(parts[8]) > 0, int(parts[9])))
-                except (ValueError, TypeError): pass
-            elif tag == "CIVCITIES" and len(parts) >= 3: civ.num_cities = int(parts[2])
-            elif tag == "ACTIONS" and len(parts) >= 3: civ.available_actions = list(parts[2])
+            if tag == "MOD":
+                # Lua gsub may append its replacement count after the text.
+                if not valid_cells(parts[2:4], "is"):
+                    raise ValueError("Invalid diplomatic modifier")
+                civ.modifiers.append(DiplomacyModifier(score=parts[2], text=parts[3]))
+                civ.relationship_score += parts[2]
+            elif tag == "ALLIANCE":
+                if not valid_cells(parts[2:], "si") or parts[3] < 0:
+                    raise ValueError("Invalid alliance level")
+                civ.alliance_type, civ.alliance_level = parts[2:]
+            elif tag == "MILITARY":
+                if not valid_cells(parts[2:], "ii") or min(parts[2:]) < 0:
+                    raise ValueError("Invalid military strength")
+                civ.military_strength, civ._our_military = parts[2:]
+            elif tag == "ECITY":
+                if (not valid_cells(parts[2:], "siiinnii") or min(parts[3:5]) < 0 or parts[5] < 1):
+                    raise ValueError("Invalid city observation")
+                civ.visible_cities.append(VisibleCity(*parts[2:8], parts[8] > 0, parts[9]))
+            elif tag == "CIVCITIES":
+                if not valid_cells(parts[2:], "i"):
+                    raise ValueError("Invalid city count")
+                civ.num_cities = parts[2]
+            elif tag == "ACTIONS":
+                if (len(parts) != 3 or not isinstance(parts[2], list)
+                        or any(not isinstance(a, str) or not a.strip() for a in parts[2])
+                        or len(set(parts[2])) != len(parts[2])):
+                    raise ValueError("Invalid diplomatic action list")
+                civ.available_actions = list(parts[2])
             elif tag == "AGENDA" and len(parts) >= 5: civ.agendas.append(AgendaInfo(parts[2], parts[3], parts[4]))
     for pid, civ in civs.items():
+        if ("CIVCITIES", pid) in singletons and civ.num_cities < len(civ.visible_cities):
+            raise ValueError("Visible cities exceed the reported total")
         if civ.has_met and pid in identities: civ.civilization_type, civ.leader_type = identities[pid]
     return list(civs.values())
 

@@ -284,10 +284,13 @@ def parse_city_states_response(lines: list[str]) -> EnvoyStatus:
         seen.add(player)
         cap = native_integer(row[8], minimum=0) if row[8] else None
         suzerain = None if row[5] == "?" else native_integer(row[5], minimum=-1, maximum=62)
-        if suzerain == player or (suzerain is None and row[6] not in ("unknown", "Unmet Civilization")):
+        if ((suzerain == -1) != (row[6] == "None")
+                or (suzerain is None and row[6] not in ("unknown", "Unmet Civilization"))):
             raise ValueError("Invalid suzerain observation")
         city_states.append(CityStateInfo(player, row[2], row[3], native_integer(row[4], minimum=0),
             suzerain, row[6], {"0": False, "1": True, "?": None}[row[7]], cap))
+    if any(city.suzerain_id in seen for city in city_states):
+        raise ValueError("A city-state cannot be a suzerain")
     return EnvoyStatus(tokens, city_states)
 
 

@@ -672,8 +672,14 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
             raise ValueError("Mismatched production city or count")
     options, indexed, tristate = [], {}, {"true": True, "false": False, "nil": None}
     def number(v):
-        try: r = float(v); return r if math.isfinite(r) and r >= 0 else None
-        except (TypeError, ValueError): return None
+        if v == "nil": return None
+        r = float(v)
+        if not math.isfinite(r) or r < 0: raise ValueError("Invalid production amount")
+        return r
+
+    def flag(raw):
+        if raw not in tristate: raise ValueError("Unknown production eligibility")
+        return tristate[raw]
     for line in lines:
         if line.startswith("ERR:"): raise ValueError(line)
         if line.startswith(("UNITS:", "BUILDINGS:", "DISTRICTS:", "PROJECTS:", "REPAIRS:")): continue
@@ -682,24 +688,35 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
             if len(parts) != 5 or not options or (options[-1].category, options[-1].item_name) != (parts[1], parts[2]):
                 raise ValueError("Malformed or unbound production facts")
             options[-1].base_cost, options[-1].production_progress = number(parts[3]), number(parts[4])
-        elif parts[0] == "PRODUCIBLE": indexed[(parts[1], parts[2])].can_produce = tristate[parts[3]]
+        elif parts[0] == "PRODUCIBLE":
+            if len(parts) != 4: raise ValueError("Malformed production eligibility")
+            indexed[(parts[1], parts[2])].can_produce = flag(parts[3])
         elif parts[0] == "PURCHASE":
             if len(parts) != 9: raise ValueError("Malformed purchase quote")
-            if ((parts[4] != "nil" and number(parts[4]) is None)
-                    or (parts[5] != "nil" and not math.isfinite(float(parts[5])))):
-                raise ValueError("Invalid purchase amount")
-            indexed[(parts[1], parts[2])].purchases.append(PurchaseQuote(
-                currency=parts[3], cost=float(parts[4]) if parts[4] != "nil" else None,
-                balance=float(parts[5]) if parts[5] != "nil" else None, can_purchase=tristate[parts[6]],
-                visible=tristate[parts[7]], reasons=[unquote(v) for v in parts[8].split(";") if v]))
+            option = indexed[(parts[1], parts[2])]
+            cost = number(parts[4])
+            balance = None if parts[5] == "nil" else float(parts[5])
+            if balance is not None and not math.isfinite(balance):
+                raise ValueError("Invalid purchase balance")
+            # Both fields are serialized from gold.cost, with different Lua precision.
+            if parts[3] == "YIELD_GOLD" and not math.isclose(option.gold_cost, -1 if cost is None else cost):
+                raise ValueError("Inconsistent gold purchase quote")
+            option.purchases.append(PurchaseQuote(
+                currency=parts[3], cost=cost, balance=balance, can_purchase=flag(parts[6]),
+                visible=flag(parts[7]), reasons=[unquote(v) for v in parts[8].split(";") if v]))
         elif len(parts) >= 3 and parts[0] in ("UNIT", "BUILDING", "DISTRICT", "PROJECT"):
+            if len(parts) > 3 and parts[3] != "nil" and not re.fullmatch(r"[0-9]+", parts[3]):
+                raise ValueError("Invalid production duration")
+            gold = float(parts[4]) if len(parts) > 4 else -1
+            if not math.isfinite(gold) or (gold < 0 and gold != -1):
+                raise ValueError("Invalid production gold price")
             is_repair, rx, ry = len(parts) > 5 and parts[5] == "REPAIR", None, None
             if is_repair and parts[0] == "DISTRICT" and len(parts) > 6 and len(c := parts[6].split(",")) == 2:
                 rx, ry = int(c[0]), int(c[1])
             opt = ProductionOption(
                 category=parts[0], item_name=parts[1], cost=number(parts[2]),
                 turns=int(parts[3]) if len(parts) > 3 and re.fullmatch(r"\d+", parts[3]) else None,
-                gold_cost=float(parts[4]) if len(parts) > 4 else -1, is_repair=is_repair, repair_x=rx, repair_y=ry)
+                gold_cost=gold, is_repair=is_repair, repair_x=rx, repair_y=ry)
             options.append(opt)
             if is_repair:
                 indexed.setdefault((opt.category, opt.item_name), opt)

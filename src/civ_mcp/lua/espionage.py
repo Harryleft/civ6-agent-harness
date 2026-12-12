@@ -249,7 +249,7 @@ def _string_list(value):
     return value
 
 
-def _validate_spies(records):
+def _validate_spies(records, owner):
     ids = set()
     for row in records:
         if row[0] == "SPY_OWNER":
@@ -263,6 +263,11 @@ def _validate_spies(records):
                 or row[1] < 0 or row[1] in ids or type(row[6]) not in (int, float)
                 or type(row[7]) not in (int, float) or not isinstance(row[11], str)):
             raise ValueError("Malformed or duplicate spy")
+        if min(row[5:8]) < 0 or not -1 <= row[9] <= 62:
+            raise ValueError("Invalid spy progress or host")
+        if ((row[12] != "on_mission" and row[11] != "none")
+                or (row[11] == "COUNTERSPY" and row[9] not in (-1, owner))):
+            raise ValueError("Spy mission conflicts with status or host")
         ids.add(row[1])
         ops = _string_list(row[10])
         routes = _string_list(row[13]) if len(row) >= 14 else []
@@ -295,7 +300,7 @@ def parse_spies_response(lines: list[str]) -> list[SpyInfo | CapturedSpy]:
     if any(r[0] == "SPY_OWNER" for r in records):
         if owner is None or sum(r[0] == "SPY_OWNER" for r in records) != 1:
             raise ValueError("Invalid or duplicate spy owner")
-        _validate_spies(records)
+        _validate_spies(records, owner)
     for parts in records:
         if parts[0] == "OFFMAP_SPY":
             try:

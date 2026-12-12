@@ -279,6 +279,7 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
     costs = [r for r in records if r[0] == "WC_COST_STATUS"]
     if (len(headers) != 1 or len(headers[0]) != 6 or type(headers[0][1]) is not bool
             or any(type(v) is not int for v in headers[0][2:5])
+            or headers[0][2] < -1 or headers[0][3] < 0
             or costs not in ([["WC_COST_STATUS", "KNOWN"]], [["WC_COST_STATUS", "UNKNOWN"]])):
         raise ValueError("Invalid World Congress status")
     _check_prices(headers[0][4], headers[0][5], costs[0][1] == "KNOWN")
@@ -300,6 +301,8 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
             if len(p) != 12 or type(p[1]) is not int or p[1] in resolutions:
                 raise ValueError("Invalid or duplicate World Congress resolution")
             if (type(p[7]) is not bool or type(p[8]) is not int or p[11] not in ("", "A", "B")
+                    or not all(isinstance(p[i], str) for i in (2, 3, 4, 5, 6, 9))
+                    or (not p[7] and (p[8] != -1 or p[9] or p[11]))
                     or not isinstance(p[10], list) or any(not isinstance(t, str) for t in p[10])):
                 raise ValueError("Malformed World Congress outcome or targets")
             resolutions.add(p[1])
