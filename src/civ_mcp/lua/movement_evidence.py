@@ -41,9 +41,8 @@ class MovementEvidence:
                 origin = witness[0]
             if origin is None and interrupted is not None:
                 origin = interrupted[0]
-            suffix = f"|now_at:{x},{y}"
-            if origin:
-                suffix += f"|(moved dx:{x-origin[0]:+d} dy:{y-origin[1]:+d})"
+            suffix = f"|from:{origin[0]},{origin[1]}" if origin and origin_from_receipt is None else ""
+            suffix += f"|now_at:{x},{y}"
             suffix += _move_observation_suffix(meta)
             if (x, y) == target and busy == "false":
                 return receipt + suffix

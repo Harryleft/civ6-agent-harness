@@ -195,6 +195,16 @@ def test_truncated_position_response_with_segment_witness_stays_unknown():
     assert state.pending_action_summary
 
 
+def test_move_across_map_seam_reports_endpoints_without_cartesian_travel():
+    engine = Engine(writes=[['OK:MOVING_TO|59,11|from:0,11']],
+                    reads=[['POS|59|11|moves:0|movement_moves:0|zoc:false|busy:false']])
+    state = GameState(engine)
+    state.dismiss_popup = no_dismiss
+    result = asyncio.run(state.move_unit(0, 59, 11))
+    assert 'from:0,11|now_at:59,11' in result
+    assert 'dx:+59' not in result
+
+
 @pytest.mark.parametrize('native,marker', [
     ('moves:0|movement_moves:0|zoc:false', 'moves exhausted'),
     ('moves:1|movement_moves:0|zoc:false', 'native movement exhausted'),
