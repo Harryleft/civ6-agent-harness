@@ -85,6 +85,12 @@ local function knownResourceIndex(playerId, plot)
 end
 """
 
+_LUA_VISIBLE_UNIT = """
+local function visibleMapUnit(owner,unit,x,y)
+ return PlayersVisibility[Game.GetLocalPlayer()]:IsUnitVisible(unit)==true
+end
+"""
+
 _LUA_YIELD_LABELS = 'local yN = {"F","P","G","S","C","A"}'
 
 _LUA_FMT_Y = """\

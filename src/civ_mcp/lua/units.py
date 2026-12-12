@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import re
 
-from civ_mcp.lua._helpers import (_LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE,
+from civ_mcp.lua._helpers import (_LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE, _LUA_VISIBLE_UNIT,
                                   SENTINEL, _bail, _bail_lua, _lua_get_unit)
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_INT,
@@ -790,7 +790,7 @@ def parse_pathing_estimate(lines: list[str]) -> PathingEstimate:
         return _unknown_path()
 
 
-def build_post_move_visibility_query(now_x: int, now_y: int, radius: int = 4, *, resource_lookup=_LUA_KNOWN_RESOURCE) -> str:
+def build_post_move_visibility_query(now_x: int, now_y: int, radius: int = 4, *, resource_lookup=_LUA_KNOWN_RESOURCE + _LUA_VISIBLE_UNIT) -> str:
     return end_lua(f"""local cx,cy,r={now_x},{now_y},{radius}; local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]
 {resource_lookup}
 for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
@@ -804,7 +804,7 @@ for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
   local units="none"
   if vis:IsVisible(x,y) then local uP={{}}
    for pid=0,63 do if pid~=me and Players[pid] and Players[pid]:IsAlive() then for _,u in Players[pid]:GetUnits():Members() do
-    if u:GetX()==x and u:GetY()==y then
+    if u:GetX()==x and u:GetY()==y and visibleMapUnit(pid,u,x,y) then
      local e=GameInfo.Units[u:GetType()]; local nm,ol=(e and e.UnitType or "UNKNOWN"),"Barbarian"
      if pid~=63 then local cfg=PlayerConfigurations[pid]; if cfg then ol=Locale.Lookup(cfg:GetCivilizationShortDescription()) end end
      uP[#uP+1]=ol.." "..nm:gsub("UNIT_","")

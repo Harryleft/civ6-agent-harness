@@ -420,7 +420,7 @@ class GameState:
     async def get_victory_progress(self) -> lq.VictoryProgress: return await self._query(lq.build_victory_progress_query(), lq.parse_victory_progress_response)
     async def get_map_area(self, center_x: int, center_y: int, radius: int = 2) -> list[lq.TileInfo]:
         return await map_queries.read_core_map(self.conn, lambda lookup: lq.build_map_area_query(
-            center_x, center_y, radius, resource_lookup=lookup), lq.parse_map_response)
+            center_x, center_y, radius, resource_lookup=lookup), lq.parse_map_response, include_units=True)
     async def get_strategic_map(self) -> lq.StrategicMapData:
         return await map_queries.read_core_map(self.conn, lambda lookup: lq.build_strategic_map_query(
             resource_lookup=lookup), lq.parse_strategic_map_response)
@@ -611,7 +611,7 @@ class GameState:
                     if pos := re.search(r"now_at:(\d+),(\d+)", result):
                         x, y = map(int, pos.groups())
                         tiles = await map_queries.read_core_map(self.conn, lambda lookup: movement_scope.guard(
-                            lq.build_post_move_visibility_query(x, y, resource_lookup=lookup)), lq.parse_post_move_visibility)
+                            lq.build_post_move_visibility_query(x, y, resource_lookup=lookup)), lq.parse_post_move_visibility, include_units=True)
                         if newly := {(tx, ty) for tx, ty, _ in tiles} - self._revealed_tiles:
                             self._revealed_tiles.update((tx, ty) for tx, ty, _ in tiles)
                             result = _action_presentation(result, result + "\n" + narrate_move_discoveries(
@@ -1625,6 +1625,10 @@ class GameState:
         expected_source = (CheckpointSource.from_record(source_record) if source_record else None) if historical else recovery_source or target_checkpoint()
         if expected_source is None:
             if historical: return "Error: HISTORICAL_CHECKPOINT_UNVERIFIED|Source run, registered identity or SHA-256 does not match; no load sent. Preserve the source and inspect its original checkpoint record."
+            if return_to_menu and checkpoints.is_original_baseline_name(save_name):
+                return _checkpoint_refusal(
+                    f"Error: This name belongs to a registered original. To start from it, return to the main menu "
+                    f"and use save load {shlex.quote(save_name)}. No load was submitted.", "ORIGINAL_REQUIRES_MENU")
             return _unregistered_checkpoint_message(save_name, "no load sent")
         expected, saved_score = expected_source.identity, (source_record["score"] if historical else checkpoints.expected_score(save_name))
         submitted, replacing = False, recovering

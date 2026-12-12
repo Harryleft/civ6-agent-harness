@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import re
 
-from civ_mcp.lua._helpers import _LUA_KNOWN_RESOURCE, SENTINEL, _bail, _bail_lua, _lua_get_city, _lua_get_unit
+from civ_mcp.lua._helpers import _LUA_KNOWN_RESOURCE, _LUA_VISIBLE_UNIT, SENTINEL, _bail, _bail_lua, _lua_get_city, _lua_get_unit
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import _BOOL, LUA_CLEAN_BAR, end_lua
 from civ_mcp.lua.models import (
@@ -65,7 +65,25 @@ for i=1,#candidates do local c=candidates[i]; print("SETTLE|"..c.x..","..c.y.."|
 if #candidates==0 then print("NONE") end; print("SETTLE_TOTAL|"..#candidates)""")
 
 
-_RESOURCE_VISIBILITY_QUERY = LUA_TURN_WORLD + end_lua("""
+_MAP_UNIT_SIGHTINGS = """
+local me=Game.GetLocalPlayer()
+local vis=PlayersVisibility[me]
+for pid=0,63 do
+ local player=Players[pid]
+ if pid~=me and player and player:IsAlive() then
+  for _,unit in player:GetUnits():Members() do
+   local x,y=unit:GetX(),unit:GetY()
+   if x>=0 and y>=0 and vis:IsVisible(x,y) and vis:IsUnitVisible(unit)==true then
+    print("MAP_VISIBLE_UNIT|"..pid..","..unit:GetID()..","..x..","..y)
+   end
+  end
+ end
+end
+"""
+
+
+def _map_visibility_query(include_units):
+    return LUA_TURN_WORLD + end_lua("""
 local before=turnWorld()
 local ids={}
 local resources=Players[Game.GetLocalPlayer()]:GetResources()
@@ -74,20 +92,32 @@ for row in GameInfo.Resources() do
     assert(type(visible)=="boolean","Native resource visibility unavailable")
     if visible then ids[#ids+1]=tostring(row.Index) end
 end
+""" + (_MAP_UNIT_SIGHTINGS if include_units else "") + """
 if before and turnWorld()==before then print("MAP_RESOURCE_TYPES|"..before.."|"..table.concat(ids,",")) end
 """)
 
 
-async def read_core_map(conn, build, parse):
+async def read_core_map(conn, build, parse, *, include_units=False):
     """GameCore supplies terrain and yields; only InGame exposes resource visibility."""
-    probe = [line for line in await conn.execute_write(_RESOURCE_VISIBILITY_QUERY) if line != SENTINEL]
+    probe = [line for line in await conn.execute_write(_map_visibility_query(include_units)) if line != SENTINEL]
     pattern = r"MAP_RESOURCE_TYPES\|(CIVILIZATION_[A-Z0-9_]+\|-?\d+\|\d+\|\d+)\|((?:\d+(?:,\d+)*)?)"
-    match = re.fullmatch(pattern, probe[0]) if len(probe) == 1 else None
+    match = re.fullmatch(pattern, probe[-1]) if probe else None
     if match is None:
         raise ValueError("Native resource visibility unavailable or world changed")
     world, indices = match.groups()
     entries = ",".join(f"[{int(index)}]=true" for index in indices.split(",") if index)
+    sightings = []
+    for row in probe[:-1]:
+        sighting = re.fullmatch(r"MAP_VISIBLE_UNIT\|(\d+,\d+,\d+,\d+)", row)
+        if not include_units or sighting is None:
+            raise ValueError("Native unit visibility unavailable")
+        sightings.append(f'["{sighting[1]}"]=true')
+    units = ",".join(sightings)
     lookup = f"""local allowedResources={{{entries}}}
+local allowedUnits={{{units}}}
+local function visibleMapUnit(owner,unit,x,y)
+ return allowedUnits[owner..","..unit:GetID()..","..x..","..y]==true
+end
 local function knownResourceIndex(_,plot)
  local index=plot:GetResourceType(); if allowedResources[index] then return index end; return -1
 end
@@ -103,7 +133,7 @@ end
     return parse(rows[:-1])
 
 
-def build_map_area_query(center_x: int, center_y: int, radius: int = 2, *, resource_lookup=_LUA_KNOWN_RESOURCE) -> str:
+def build_map_area_query(center_x: int, center_y: int, radius: int = 2, *, resource_lookup=_LUA_KNOWN_RESOURCE + _LUA_VISIBLE_UNIT) -> str:
     return LUA_JSON + end_lua(f"""local cx,cy,r={center_x},{center_y},{radius}
 local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]; local rows,emit=rowSink()
 {resource_lookup}
@@ -132,7 +162,7 @@ for dy=-r,r do for dx=-r,r do
                 local uParts={{}}
                 for i=0,63 do if i~=me and Players[i] and Players[i]:IsAlive() then
                     local units=Players[i]:GetUnits()
-                    if units then for _,u in units:Members() do if u:GetX()==x and u:GetY()==y then
+                    if units then for _,u in units:Members() do if u:GetX()==x and u:GetY()==y and visibleMapUnit(i,u,x,y) then
                         local e=GameInfo.Units[u:GetType()]; local ut=e and e.UnitType or "UNKNOWN"
                         local lbl=i==63 and "Barbarian" or Locale.Lookup(PlayerConfigurations[i]:GetCivilizationShortDescription())
                         uParts[#uParts+1]=lbl.." "..ut:gsub("UNIT_","")

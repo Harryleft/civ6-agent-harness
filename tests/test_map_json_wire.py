@@ -76,7 +76,7 @@ GameInfo.Resources[2].Index=2
 setmetatable(GameInfo.Resources,{__call=function(rows)
  local done=false;return function()if not done then done=true;return rows[2]end end end})
 local ownUnit = {GetX=function() return 4 end,GetY=function() return 5 end,GetType=function() return 5 end}
-local rivalUnit = {GetX=function() return 4 end,GetY=function() return 5 end,GetType=function() return 6 end}
+local rivalUnit = {GetID=function() return 14 end,GetX=function() return 4 end,GetY=function() return 5 end,GetType=function() return 6 end}
 local function units(rows)
     return {Members=function() return ipairs(rows) end}
 end
@@ -97,8 +97,9 @@ PlayerConfigurations = {
     [1]={GetCivilizationShortDescription=function() return ownerName end},
 }
 PlayersVisibility = {[0]={
+    IsUnitVisible=function()return true end,
     IsRevealed=function(_, index) return plotsByIndex[index] ~= nil end,
-    IsVisible=function(_, index) return plotsByIndex[index].visible end,
+    IsVisible=function(_, index, y) if y then local p=plots[index..","..y];return p and p.visible end;return plotsByIndex[index].visible end,
 }}
 Map = {GetPlot=function(x, y) return plots[x..","..y] end}
 ''')
@@ -186,3 +187,12 @@ def test_core_cannot_observe_resources_and_stale_ingame_permissions_are_rejected
     conn.changed_world = True
     with pytest.raises(ValueError, match="World changed"):
         asyncio.run(GameState(conn).get_map_area(4, 5, radius=1))
+
+
+def test_undetected_rival_on_visible_tile_is_not_revealed_by_the_map():
+    conn = MapAreaConn()
+    conn.lua.execute("PlayersVisibility[0].IsUnitVisible=function()return false end")
+    tiles = asyncio.run(GameState(conn).get_map_area(4, 5, radius=1))
+    tile = next(t for t in tiles if t.y == 5)
+    assert tile.visibility == 'visible' and tile.own_units == ['WARRIOR']
+    assert tile.units is None
