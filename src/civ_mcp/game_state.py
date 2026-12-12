@@ -1282,7 +1282,7 @@ class GameState:
             kind, ("unit", unit_id), tag="TRADER", tool="unit_action", entrypoint=entrypoint, intent=(x, y),
             details={"target": (x, y)}, token_detail=True, build_query=lambda t: lq.build_trader_action_query(kind, unit_id, x, y, t),
             build_submit=lambda t: lq.build_trader_action(kind, unit_id, x, y, t),
-            confirm=lambda r, t: lq.parse_trader_confirmation(r, t, kind, unit_id),
+            confirm=lambda r, t: lq.parse_trader_confirmation(r, t, kind, unit_id, x, y),
             guidance="Repeat the original trader action and destination to confirm only; inspect get_trade_routes. ",
         )
 

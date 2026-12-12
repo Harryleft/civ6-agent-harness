@@ -100,16 +100,16 @@ def test_legacy_primary_receipt_and_optional_post_moves_have_separate_validation
     from civ_api import parse_trader_confirmation
     main='TRADER_CONFIRMED|token|teleport|196608|0:65537->0:65538|at:20,20|routes:0/2'
     post='TRADER_POST_MOVES|token|teleport|196608|moves:0'
-    assert 'moves_remaining:unknown' in parse_trader_confirmation([main],'token','teleport',196608)
-    assert 'moves_remaining:0' in parse_trader_confirmation([main,post],'token','teleport',196608)
+    assert 'moves_remaining:unknown' in parse_trader_confirmation([main],'token','teleport',196608,20,20)
+    assert 'moves_remaining:0' in parse_trader_confirmation([main,post],'token','teleport',196608,20,20)
     for extra in [[post,post],[post.replace('token','other')],[post.replace('teleport','trade_route')],
                   [post.replace('196608','262144')],[post+'|extra'],[post.replace('moves:0','moves:nan')],
                   [post.replace('moves:0','moves:-1')],[post.replace('moves:0','moves:?')],
                   [post.replace('TRADER_POST_MOVES','TRADER_POST_MOVES_OTHER')]]:
-        result=parse_trader_confirmation([main,*extra],'token','teleport',196608)
+        result=parse_trader_confirmation([main,*extra],'token','teleport',196608,20,20)
         assert result.startswith('TELEPORTED|') and 'moves_remaining:unknown' in result
-    assert parse_trader_confirmation([main+'|moves:0'],'token','teleport',196608) is None
-    assert parse_trader_confirmation([main.replace('token','other'),post],'token','teleport',196608) is None
+    assert parse_trader_confirmation([main+'|moves:0'],'token','teleport',196608,20,20) is None
+    assert parse_trader_confirmation([main.replace('token','other'),post],'token','teleport',196608,20,20) is None
 
 
 @pytest.mark.parametrize('args',[(True,30,30),(196608,-1,30),(196608,30.5,30),('196608',30,30)])
@@ -153,3 +153,17 @@ origin.routes[2]={TraderUnitID=196608,OriginCityPlayer=0,OriginCityID=origin.id,
 """)
     assert 'TRADER_ALREADY_HAS_ROUTE' in asyncio.run(state.make_trade_route(196608,30,30))
     assert conn.lua.eval('#submissions')==0
+
+def test_route_confirmation_binds_coordinates_endpoints_and_active_count():
+    from civ_api import parse_trader_confirmation
+    wire = "TRADER_CONFIRMED|token|trade_route|720906|0:65536->6:65536|at:31,28|routes:1/1"
+
+    def parse(row):
+        return parse_trader_confirmation([row], "token", "trade_route", 720906, 31, 28)
+
+    assert "route_eligibility:confirmed_at_submission" in parse(wire)
+    for original, invalid in [
+        ("31,28", "32,28"), ("1/1", "0/1"), ("1/1", "unknown"),
+        ("6:65536", "0:65536"), ("6:65536", "64:65536")
+    ]:
+        assert parse(wire.replace(original, invalid)) is None

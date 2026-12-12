@@ -1,3 +1,5 @@
+import re
+
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, fmt_num, j, one_row
 
 _CTX = W_CORE + '''
@@ -141,16 +143,31 @@ if ok then
 else print("TRADER_OBSERVED|{token}|"..reason) end''', _CTX)
 
 
-def parse_trader_confirmation(lines: list[str], token: str, kind: str, unit_id: int) -> str | None:
-    row = one_row(lines, "TRADER_CONFIRMED|", 7)
+def parse_trader_confirmation(lines: list[str], token: str, kind: str, unit_id: int, x: int, y: int) -> str | None:
+    row = one_row(lines, "TRADER_CONFIRMED|", 7, forbidden=("TRADER_OBSERVED|",))
     if not row or row[1:4] != [token, kind, str(unit_id)]:
+        return None
+    if kind not in {"trade_route", "teleport"} or row[5] != f"at:{x},{y}":
+        return None
+    owner = r"(0|[1-9][0-9]?)"
+    number = r"(0|[1-9][0-9]*)"
+    endpoints = re.fullmatch(rf"{owner}:{number}->{owner}:{number}", row[4])
+    counts = re.fullmatch(rf"routes:{number}/{number}", row[6])
+    if not endpoints or not counts:
+        return None
+    source_owner, source_city, dest_owner, dest_city = endpoints.groups()
+    if max(int(source_owner), int(dest_owner)) > 63 or (source_owner, source_city) == (dest_owner, dest_city):
+        return None
+    if kind == "teleport" and source_owner != dest_owner:
+        return None
+    if kind == "trade_route" and counts[1] == "0":
         return None
     moves = "unknown"
     post = one_row(lines, "TRADER_POST_MOVES", 5)
     if post and post[0] == "TRADER_POST_MOVES" and post[1:4] == [token, kind, str(unit_id)] and post[4].startswith("moves:"):
         if (val := finite_num(post[4][6:], minimum=0)) is not None:
             moves = fmt_num(val)
-    suffix = f"|moves_remaining:{moves}|route_eligibility:unchecked"
+    suffix = f"|moves_remaining:{moves}"
     if kind == "trade_route":
-        return f"TRADE_ROUTE_STARTED|unit:{unit_id}|{row[4]}|{row[6]}|Route established; future yields not yet earned.{suffix}"
-    return f"TELEPORTED|unit:{unit_id}|{row[4]}|{row[5]}|Trader relocated; no trade route started.{suffix}"
+        return f"TRADE_ROUTE_STARTED|unit:{unit_id}|{row[4]}|{row[6]}|Route established; future yields not yet earned.{suffix}|route_eligibility:confirmed_at_submission"
+    return f"TELEPORTED|unit:{unit_id}|{row[4]}|{row[5]}|Trader relocated; no trade route started.{suffix}|route_eligibility:unchecked"
