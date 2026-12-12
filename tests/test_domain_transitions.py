@@ -27,11 +27,17 @@ EGYPT = SAMPLE.with_name("domain-egypt.json")
 EGYPT_POINTS = [("DL", n) for n in (499, 521, 588, 613)]
 EGYPT_CITIES = [*CITIES, 262147]
 PARTNERS = [1, 2, 3]
+INTEL = SAMPLE.with_name("domain-intelligence.json")
+INTEL_POINTS = [("DP", n) for n in (57, 83, 121, 179, 218)]
+AMANI = SAMPLE.with_name("domain-amani.json")
+AMANI_POINTS = [("DP", n) for n in (761, 786, 801, 841, 962)]
+TRANSFER = SAMPLE.with_name("domain-transfer.json")
+TRANSFER_POINTS = [("DQ", n) for n in (133, 155, 246, 303, 326, 362, 419, 440, 467, 565)]
 
 
-def project(index, sources=POINTS, item="UNIT_CULTIST", cities=CITIES, partners=()):
+def project(index, sources=POINTS, item="UNIT_CULTIST", cities=CITIES, partners=(), *, routes=False):
     points = []
-    selected = readers(cities, partners)
+    selected = readers(cities, partners, routes=routes)
     for session, seq in sources:
         path = Path(f".scratch/civ6/AdvancedSeven-20261212-{session}/debug.jsonl")
         raw = next(line for line in path.read_bytes().splitlines() if json.loads(line)['sequence'] == seq)
@@ -230,11 +236,103 @@ def test_congress_with_concurrent_arrival_and_spy_training():
         assert spy.current_mission == ("COUNTERSPY" if spy.city_owner == 0 else "GAIN_SOURCES")
 
 
+def test_occupied_district_pauses_intelligence_agency_without_losing_progress():
+    selected = readers(EGYPT_CITIES, PARTNERS, routes=True)
+    points = json.loads(INTEL.read_text())
+    assert [p["source"] for p in points] == [f"{s}{i}" for s, i in INTEL_POINTS]
+    assert all(p["world"] == ["CIVILIZATION_EGYPT", 54122368, 0] for p in points)
+    assert [p["turn"] for p in points] == [229, 230, 231, 231, 232]
+    states = [{key: selected[key][1](rows) for key, rows in p["frames"].items()} for p in points]
+    for state in states:
+        check_shared_facts(state)
+        routes = state["routes"]
+        assert (routes.active_count, routes.capacity, routes.occupied_slots) == (2, 2, 2)
+        assert {(r.unit_id, r.route_origin, r.route_dest, r.origin_yields) for r in routes.traders} == {
+            (1900557, "底比斯", "亚历山大", "Food:3 Prod:1 Gold:4 Faith:1"),
+            (1966082, "亚历山大", "底比斯", "Food:2 Prod:2 Gold:4 Faith:1")}
+    orders = [state["production_131073"][0] for state in states[:-1]]
+    assert all(item.cost == 101 and item.base_cost == 290 for item in orders)
+    assert [(item.production_progress, item.can_produce, item.turns) for item in orders] == [
+        (76, True, 2), (96, True, 1), (96, False, None), (96, True, 1)]
+    assert orders[2].production_reasons == ["所需区域被敌人占领。"]
+    assert not orders[3].production_reasons
+    assert not states[-1]["production_131073"]
+    before = {s.unit_id for s in states[0]["spies"]}
+    assert all({s.unit_id for s in state["spies"]} == before for state in states[:-1])
+    assert {s.unit_id for s in states[-1]["spies"]} == before | {2031631}
+    recruit, = [s for s in states[-1]["spies"] if s.unit_id == 2031631]
+    assert (recruit.city_name, recruit.city_owner) == ("埃赫塔吞", 0)
+    assert [11, 9] in recruit.mission_targets["COUNTERSPY"]
+
+
+def egypt_states(path, sources, turns):
+    selected = readers(EGYPT_CITIES, PARTNERS, routes=True)
+    points = json.loads(path.read_text())
+    assert [p["source"] for p in points] == [f"{s}{i}" for s, i in sources]
+    assert [p["turn"] for p in points] == turns
+    states = []
+    for p in points:
+        assert p["world"] == ["CIVILIZATION_EGYPT", 54122368, 0]
+        assert p["frames"].keys() == selected.keys()
+        state = {key: selected[key][1](rows) for key, rows in p["frames"].items()}
+        check_shared_facts(state)
+        states.append(state)
+    return states
+
+
+def test_amani_establishment_and_manual_envoy_have_distinct_costs():
+    states = egypt_states(AMANI, AMANI_POINTS, [236, 237, 237, 238, 239])
+    kumasi = []
+    for state in states:
+        envoys = state["envoys"]
+        cs, = [x for x in envoys.city_states if x.player_id == 4]
+        kumasi.append((envoys.tokens_available, cs.effective_envoys, cs.suzerain_id))
+        assert state["routes"].active_count == 2
+    assert kumasi == [(22, 7, 1), (22, 18, 0), (21, 20, 0), (21, 20, 0), (19, 20, 0)]
+    assert {cs.player_id: cs.capital_city_id for cs in states[-1]["envoys"].city_states} == {4: 65536, 7: 65536}
+    assert [s.unit_id for state in states for s in state["spies"] if s.name == "阿梅斯"] == [
+        None, None, None, 2162699, 2162699]
+    assert [(s.rank, s.current_mission) for state in states for s in state["spies"] if s.unit_id == 2097161] == [
+        (1, "SIPHON_FUNDS")] * 4 + [(2, "STEAL_TECH_BOOST")]
+
+
+def test_transfer_congress_production_and_spy_return():
+    states = egypt_states(TRANSFER, TRANSFER_POINTS, [241, 241, 243, 243, 244, 245, 246, 246, 247, 248])
+    for i, state in enumerate(states):
+        envoys = state["envoys"]
+        assert envoys.tokens_available == (22 if i < 7 else 21)
+        assert {(x.player_id, x.capital_city_id): (x.effective_envoys, x.suzerain_id) for x in envoys.city_states} == {
+            (4, 65536): (20, 0) if i == 0 else (8, 1),
+            (7, 65536): (3, 3) if i < 6 else (10 if i == 6 else 12, 0)}
+        # Only these recorded trade windows offered all the captives held here.
+        held = [s for s in state["spies"] if hasattr(s, "holder")]
+        assert {(s.owner, s.holder, s.name_index) for s in held} == (
+            set() if i < 5 else {(1, 0, 5)} if i == 5 else {(1, 0, 5), (1, 0, 1)})
+        assert sorted(state["trade_1"].our_captive_offers) == sorted(
+            f"{s.name} (name index {s.name_index})" for s in held)
+    assert [s["routes"].active_count for s in states] == [2, 2, 1, 1, 0, 0, 0, 0, 0, 1]
+    assert [s["congress"].favor for s in states] == [114, 114, 160, 160, 163, 166, 169, 169, 173, 177]
+    # The new wildcard changes the estimate, not the work already invested.
+    orders = [s["production_196610"][0] for s in states[2:6]]
+    assert [(o.production_progress, o.turns, o.cost) for o in orders] == [
+        (229, 2, 262), (229, 1, 262), (260, 1, 262), (0, 11, 300)]
+    assert any(getattr(s, "unit_id", None) == 2228237 for s in states[5]["spies"])
+    escaping, transit, home, reassigned = [
+        s for state in states[6:] for s in state["spies"] if s.name == "阿布巴卡尔"]
+    assert escaping.unit_id == 2097161 and "DISTRICT_AERODROME" in escaping.escape_routes
+    assert transit.unit_id is None and transit.return_turn == 247
+    assert home.unit_id == reassigned.unit_id == 2293769
+    assert home.city_owner == 0 and reassigned.current_mission == "COUNTERSPY"
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
     for path, points in ((SERIES, project(index)), (OVERLAP, project(index, LATE_POINTS, "UNIT_SPY")),
                          (MISSIONS, project(index, MISSION_POINTS, "UNIT_SPY")),
+                         (INTEL, project(index, INTEL_POINTS, "BUILDING_GOV_SPIES", EGYPT_CITIES, PARTNERS, routes=True)),
+                         (AMANI, project(index, AMANI_POINTS, "UNIT_SPY", EGYPT_CITIES, PARTNERS, routes=True)),
+                         (TRANSFER, project(index, TRANSFER_POINTS, "UNIT_SPY", EGYPT_CITIES, PARTNERS, routes=True)),
                          (EGYPT, project(index, EGYPT_POINTS, "UNIT_SPY", EGYPT_CITIES, PARTNERS)),
                          (ESCAPE, project(index, ESCAPE_POINTS, "DISTRICT_THEATER"))):
         if path.exists():
@@ -246,4 +344,7 @@ if __name__ == "__main__":
     test_spy_training_and_concurrent_assignments()
     test_operation_escape_return_and_redeployment()
     test_congress_with_concurrent_arrival_and_spy_training()
-    print("Verified 39 live observations against raw receipts")
+    test_occupied_district_pauses_intelligence_agency_without_losing_progress()
+    test_amani_establishment_and_manual_envoy_have_distinct_costs()
+    test_transfer_congress_production_and_spy_return()
+    print("Verified 59 live observations against raw receipts")

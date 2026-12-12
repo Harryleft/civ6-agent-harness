@@ -1,0 +1,338 @@
+[
+  {
+    "source": "DP761",
+    "digest": "3eb2039e1813206477aa1e5d709f34e370138e9b1d88dee3e2ebea07d66791fe",
+    "world": [
+      "CIVILIZATION_EGYPT",
+      54122368,
+      0
+    ],
+    "turn": 236,
+    "frames": {
+      "diplomacy": [
+        "DIPLOMACY_JSON|{\"row_count\":36,\"rows\":[[\"IDENTITY\",1,\"CIVILIZATION_CHINA\",\"LEADER_QIN_ALT\"],[\"CIV\",1,\"中国\",\"秦始皇（大一统）\",true,false,\"DENOUNCED\",13,1,false,false,false,true],[\"MILITARY\",1,723,534],[\"ECITY\",1,\"邯郸\",23,29,14,100,32,400,0],[\"CIVCITIES\",1,5],[\"MOD\",1,-1,\"对您的第一印象\",0],[\"MOD\",1,-40,\"不同的政体\",0],[\"MOD\",1,8,\"相同秘密结社的成员\",0],[\"MOD\",1,6,\"他们很高兴看到你没有肃清蛮族哨站所\",0],[\"MOD\",1,-4,\"未知原因\",0],[\"ACTIONS\",1,[\"DECLARE_WAR\"]],[\"AGENDA\",1,\"HISTORICAL\",\"四海\",\"希望所有蛮族跟随他。讨厌摧毁蛮族哨站所的文明。\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",2,\"CIVILIZATION_MONGOLIA\",\"LEADER_KUBLAI_KHAN_MONGOLIA\"],[\"CIV\",2,\"蒙古\",\"忽必烈（蒙古）\",true,false,\"DENOUNCED\",16,1,false,false,false,false],[\"MILITARY\",2,258,534],[\"CIVCITIES\",2,6],[\"MOD\",2,-40,\"不同的政体\",0],[\"MOD\",2,2,\"友好会见\",0],[\"ACTIONS\",2,[\"DECLARE_WAR\"]],[\"AGENDA\",2,\"HISTORICAL\",\"蒙古治世\",\"喜欢军事力量强和每回合金币收入高的文明。讨厌军力孱弱或金币收入低的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",2,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",3,\"CIVILIZATION_BRAZIL\",\"LEADER_PEDRO\"],[\"CIV\",3,\"巴西\",\"佩德罗二世\",true,false,\"UNFRIENDLY\",0,1,false,false,false,false],[\"MILITARY\",3,0,534],[\"ECITY\",3,\"里约热内卢\",36,15,16,100,38,400,0],[\"CIVCITIES\",3,3],[\"MOD\",3,-20,\"不同的政体\",0],[\"MOD\",3,2,\"友好会见\",0],[\"ACTIONS\",3,[\"DECLARE_FRIENDSHIP\",\"DENOUNCE\",\"RESIDENT_EMBASSY\",\"Open Borders (via propose_trade)\",\"DECLARE_WAR\"]],[\"AGENDA\",3,\"HISTORICAL\",\"艺术赞助人\",\"会不失时机地招募大量 [ICON_GreatPerson] 伟人，喜欢不与之争夺 [ICON_GreatPerson] 伟人的文明。讨厌夺走 [ICON_GreatPerson] 伟人的文明。\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"PACT\",2,3,\"DEFENSIVE\"]],\"schema_version\":2}"
+      ],
+      "spies": [
+        "SPY_JSON|{\"row_count\":6,\"rows\":[[\"SPY_OWNER\",0],[\"SPY\",1769472,\"巴希蒂\",14,14,1,0,1,\"底比斯\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2097161,\"阿布巴卡尔\",36,12,1,0,1,\"里约热内卢\",3,[],\"SIPHON_FUNDS\",\"on_mission\",[],[],{}],[\"SPY\",2031631,\"奥克帕拉\",11,9,1,0,1,\"埃赫塔吞\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"OFFMAP_SPY\",\"阿梅斯\",14,9,2,238,\"亚历山大\",0],[\"CAPTIVE_COUNT\",0]],\"schema_version\":2}"
+      ],
+      "envoys": [
+        "TOKENS|22",
+        "CS|4|库马西|Cultural|7|1|中国|1|65536",
+        "CS_COUNT|1"
+      ],
+      "congress": [
+        "WC_STATUS|{\"row_count\":5,\"rows\":[[\"WC_COST_STATUS\",\"KNOWN\"],[\"WC_STATUS\",false,6,99,7,[0,4,12,24,40,60,84]],[\"WC_RES\",1698464291,\"WC_RES_DEFORESTATION_TREATY\",\"森林砍伐条约\",\"FEATURE\",\"禁止砍伐或清除所选地貌类型。\",\"清除所选地貌类型产出的 [ICON_Gold] 金币等同于 [ICON_Production] 生产力与 [ICON_Food] 食物。\",true,1,\"森林\",[],\"A\"],[\"WC_RES\",-1027166762,\"WC_RES_MERCENARY_COMPANIES\",\"雇佣兵公司\",\"YIELD\",\"下次世界议会召开前，使用此类型货币建造或购买军事单位时花费+100%。\",\"下次世界议会召开前，使用此类型货币建造或购买军事单位时花费-50%。\",true,0,\"生产力\",[],\"B\"],[\"WC_RES\",334823573,\"WC_RES_DIPLOVICTORY\",\"外交胜利\",\"PLAYER\",\"所选文明获得2点外交胜利点数。\",\"所选文明失去2点外交胜利点数。\",true,0,\"蒙古\",[],\"A\"]],\"schema_version\":2}",
+        "WC_PHASE|false|NONE|236|NONE|-109025925"
+      ],
+      "production_65536": [
+        "UNIT|UNIT_SPY|262|10|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|31.3828125|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2485.50390625|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_131073": [
+        "UNIT|UNIT_SPY|262|22|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|31.3828125|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2485.50390625|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_196610": [
+        "UNIT|UNIT_SPY|262|9|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|75",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|31.3828125|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2485.50390625|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_262147": [
+        "UNIT|UNIT_SPY|262|49|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|31.3828125|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2485.50390625|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "trade_1": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":28,\"rows\":[[\"CIV\",1,\"中国\"],[\"ECON\",31.3828125,-5.61328125,99,356.95703125,208.08984375,96],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"硝石\",\"RESOURCE_NITER\",\"RESOURCECLASS_STRATEGIC\",25,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"棉花\",\"RESOURCE_COTTON\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",0,3],[\"RES\",\"茶叶\",\"RESOURCE_TEA\",\"RESOURCECLASS_LUXURY\",0,2],[\"RES\",\"铝\",\"RESOURCE_ALUMINUM\",\"RESOURCECLASS_STRATEGIC\",0,59],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,60],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,57],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,10],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,60],[\"RES\",\"琥珀\",\"RESOURCE_AMBER\",\"RESOURCECLASS_LUXURY\",0,1],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"广州\",null,false],[\"CITY\",\"THEIRS\",196610,\"邯郸\",14,false],[\"CITY\",\"THEIRS\",262147,\"胶东\",null,false],[\"CITY\",\"THEIRS\",327684,\"太原\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "trade_2": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":27,\"rows\":[[\"CIV\",2,\"蒙古\"],[\"ECON\",31.3828125,-5.61328125,99,36.07421875,9.47265625,29],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"柑橘\",\"RESOURCE_CITRUS\",\"RESOURCECLASS_LUXURY\",0,3],[\"RES\",\"糖\",\"RESOURCE_SUGAR\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"烟草\",\"RESOURCE_TOBACCO\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"铝\",\"RESOURCE_ALUMINUM\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"乌兰巴托\",null,false],[\"CITY\",\"THEIRS\",196610,\"乌鲁木齐\",null,false],[\"CITY\",\"THEIRS\",262147,\"乔伊尔\",null,false],[\"CITY\",\"THEIRS\",327684,\"喀什\",null,false],[\"CITY\",\"THEIRS\",393221,\"青城\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "trade_3": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":24,\"rows\":[[\"CIV\",3,\"巴西\"],[\"ECON\",31.3828125,-5.61328125,99,0,23.296875,96],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"硝石\",\"RESOURCE_NITER\",\"RESOURCECLASS_STRATEGIC\",25,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"柑橘\",\"RESOURCE_CITRUS\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"烟草\",\"RESOURCE_TOBACCO\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"海龟\",\"RESOURCE_TURTLES\",\"RESOURCECLASS_LUXURY\",0,1],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"福塔雷萨\",null,false],[\"CITY\",\"THEIRS\",196610,\"巴西利亚\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "routes": [
+        "TRADE_ROUTES_JSON|{\"rows\":[[\"ROUTE\",1966082,\"亚历山大\",\"底比斯\",\"Domestic\",true,false,false,false,0,\"\",0,\"\",\"F2P2G4A1\",\"\",15,10,true],[\"ROUTE\",1900557,\"底比斯\",\"亚历山大\",\"Domestic\",true,false,false,false,0,\"\",0,\"\",\"F3P1G4A1\",\"\",15,12,true],[\"TRADE_STATUS\",2,2,0,true,2,2]],\"schema_version\":1}"
+      ]
+    }
+  },
+  {
+    "source": "DP786",
+    "digest": "51c7f7b7e32ade0c3673acc833ccc6e85b313ed25576745113d2d81a64d5faf1",
+    "world": [
+      "CIVILIZATION_EGYPT",
+      54122368,
+      0
+    ],
+    "turn": 237,
+    "frames": {
+      "diplomacy": [
+        "DIPLOMACY_JSON|{\"row_count\":37,\"rows\":[[\"IDENTITY\",1,\"CIVILIZATION_CHINA\",\"LEADER_QIN_ALT\"],[\"CIV\",1,\"中国\",\"秦始皇（大一统）\",true,false,\"DENOUNCED\",10,1,false,false,false,true],[\"MILITARY\",1,657,534],[\"ECITY\",1,\"邯郸\",23,29,14,100,24,400,0],[\"CIVCITIES\",1,5],[\"MOD\",1,-1,\"对您的第一印象\",0],[\"MOD\",1,-40,\"不同的政体\",0],[\"MOD\",1,8,\"相同秘密结社的成员\",0],[\"MOD\",1,6,\"他们很高兴看到你没有肃清蛮族哨站所\",0],[\"MOD\",1,-4,\"未知原因\",0],[\"ACTIONS\",1,[\"DECLARE_WAR\"]],[\"AGENDA\",1,\"HISTORICAL\",\"四海\",\"希望所有蛮族跟随他。讨厌摧毁蛮族哨站所的文明。\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",2,\"CIVILIZATION_MONGOLIA\",\"LEADER_KUBLAI_KHAN_MONGOLIA\"],[\"CIV\",2,\"蒙古\",\"忽必烈（蒙古）\",true,false,\"DENOUNCED\",13,1,false,false,false,false],[\"MILITARY\",2,428,534],[\"CIVCITIES\",2,6],[\"MOD\",2,-40,\"不同的政体\",0],[\"MOD\",2,2,\"友好会见\",0],[\"ACTIONS\",2,[\"DECLARE_WAR\"]],[\"AGENDA\",2,\"HISTORICAL\",\"蒙古治世\",\"喜欢军事力量强和每回合金币收入高的文明。讨厌军力孱弱或金币收入低的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",2,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",3,\"CIVILIZATION_BRAZIL\",\"LEADER_PEDRO\"],[\"CIV\",3,\"巴西\",\"佩德罗二世\",true,false,\"UNFRIENDLY\",0,1,false,false,false,false],[\"MILITARY\",3,1,534],[\"ECITY\",3,\"里约热内卢\",36,15,16,100,38,400,0],[\"CIVCITIES\",3,3],[\"MOD\",3,-20,\"不同的政体\",0],[\"MOD\",3,2,\"友好会见\",0],[\"MOD\",3,4,\"未知原因\",0],[\"ACTIONS\",3,[\"DECLARE_FRIENDSHIP\",\"DENOUNCE\",\"RESIDENT_EMBASSY\",\"Open Borders (via propose_trade)\",\"DECLARE_WAR\"]],[\"AGENDA\",3,\"HISTORICAL\",\"艺术赞助人\",\"会不失时机地招募大量 [ICON_GreatPerson] 伟人，喜欢不与之争夺 [ICON_GreatPerson] 伟人的文明。讨厌夺走 [ICON_GreatPerson] 伟人的文明。\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"PACT\",2,3,\"DEFENSIVE\"]],\"schema_version\":2}"
+      ],
+      "spies": [
+        "SPY_JSON|{\"row_count\":6,\"rows\":[[\"SPY_OWNER\",0],[\"SPY\",1769472,\"巴希蒂\",14,14,1,0,1,\"底比斯\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2097161,\"阿布巴卡尔\",36,12,1,0,1,\"里约热内卢\",3,[],\"SIPHON_FUNDS\",\"on_mission\",[],[],{}],[\"SPY\",2031631,\"奥克帕拉\",11,9,1,0,1,\"埃赫塔吞\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"OFFMAP_SPY\",\"阿梅斯\",14,9,2,238,\"亚历山大\",0],[\"CAPTIVE_COUNT\",0]],\"schema_version\":2}"
+      ],
+      "envoys": [
+        "TOKENS|22",
+        "CS|4|库马西|Cultural|18|0|埃及|1|65536",
+        "CS_COUNT|1"
+      ],
+      "congress": [
+        "WC_STATUS|{\"row_count\":5,\"rows\":[[\"WC_COST_STATUS\",\"KNOWN\"],[\"WC_STATUS\",false,5,102,7,[0,4,12,24,40,60,84]],[\"WC_RES\",1698464291,\"WC_RES_DEFORESTATION_TREATY\",\"森林砍伐条约\",\"FEATURE\",\"禁止砍伐或清除所选地貌类型。\",\"清除所选地貌类型产出的 [ICON_Gold] 金币等同于 [ICON_Production] 生产力与 [ICON_Food] 食物。\",true,1,\"森林\",[],\"A\"],[\"WC_RES\",-1027166762,\"WC_RES_MERCENARY_COMPANIES\",\"雇佣兵公司\",\"YIELD\",\"下次世界议会召开前，使用此类型货币建造或购买军事单位时花费+100%。\",\"下次世界议会召开前，使用此类型货币建造或购买军事单位时花费-50%。\",true,0,\"生产力\",[],\"B\"],[\"WC_RES\",334823573,\"WC_RES_DIPLOVICTORY\",\"外交胜利\",\"PLAYER\",\"所选文明获得2点外交胜利点数。\",\"所选文明失去2点外交胜利点数。\",true,0,\"蒙古\",[],\"A\"]],\"schema_version\":2}",
+        "WC_PHASE|false|NONE|237|NONE|-109025925"
+      ],
+      "production_65536": [
+        "UNIT|UNIT_SPY|262|9|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|25.76953125|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2523.40234375|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_131073": [
+        "UNIT|UNIT_SPY|262|22|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|25.76953125|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2523.40234375|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_196610": [
+        "UNIT|UNIT_SPY|262|8|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|97",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|25.76953125|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2523.40234375|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_262147": [
+        "UNIT|UNIT_SPY|262|49|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|25.76953125|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2523.40234375|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "trade_1": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":27,\"rows\":[[\"CIV\",1,\"中国\"],[\"ECON\",25.76953125,7.3828125,102,565.046875,189.28125,102],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"棉花\",\"RESOURCE_COTTON\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",0,3],[\"RES\",\"茶叶\",\"RESOURCE_TEA\",\"RESOURCECLASS_LUXURY\",0,2],[\"RES\",\"铝\",\"RESOURCE_ALUMINUM\",\"RESOURCECLASS_STRATEGIC\",0,60],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,60],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,59],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,10],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,60],[\"RES\",\"琥珀\",\"RESOURCE_AMBER\",\"RESOURCECLASS_LUXURY\",0,1],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"广州\",null,false],[\"CITY\",\"THEIRS\",196610,\"邯郸\",14,false],[\"CITY\",\"THEIRS\",262147,\"胶东\",null,false],[\"CITY\",\"THEIRS\",327684,\"太原\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "trade_2": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":27,\"rows\":[[\"CIV\",2,\"蒙古\"],[\"ECON\",25.76953125,7.3828125,102,45.546875,5.75390625,30],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"柑橘\",\"RESOURCE_CITRUS\",\"RESOURCECLASS_LUXURY\",0,3],[\"RES\",\"糖\",\"RESOURCE_SUGAR\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"烟草\",\"RESOURCE_TOBACCO\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"铝\",\"RESOURCE_ALUMINUM\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"乌兰巴托\",null,false],[\"CITY\",\"THEIRS\",196610,\"乌鲁木齐\",null,false],[\"CITY\",\"THEIRS\",262147,\"乔伊尔\",null,false],[\"CITY\",\"THEIRS\",327684,\"喀什\",null,false],[\"CITY\",\"THEIRS\",393221,\"青城\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "trade_3": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":24,\"rows\":[[\"CIV\",3,\"巴西\"],[\"ECON\",25.76953125,7.3828125,102,139.86328125,27.4921875,99],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"硝石\",\"RESOURCE_NITER\",\"RESOURCECLASS_STRATEGIC\",25,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"柑橘\",\"RESOURCE_CITRUS\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"烟草\",\"RESOURCE_TOBACCO\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"海龟\",\"RESOURCE_TURTLES\",\"RESOURCECLASS_LUXURY\",0,1],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"福塔雷萨\",null,false],[\"CITY\",\"THEIRS\",196610,\"巴西利亚\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "routes": [
+        "TRADE_ROUTES_JSON|{\"rows\":[[\"ROUTE\",1966082,\"亚历山大\",\"底比斯\",\"Domestic\",true,false,false,false,0,\"\",0,\"\",\"F2P2G4A1\",\"\",14,9,true],[\"ROUTE\",1900557,\"底比斯\",\"亚历山大\",\"Domestic\",true,false,false,false,0,\"\",0,\"\",\"F3P1G4A1\",\"\",15,11,true],[\"TRADE_STATUS\",2,2,0,true,2,2]],\"schema_version\":1}"
+      ]
+    }
+  },
+  {
+    "source": "DP801",
+    "digest": "32303345dccf9ae2d259d94c5e1c30b9998b608ab014aa64ac47a15a88a99203",
+    "world": [
+      "CIVILIZATION_EGYPT",
+      54122368,
+      0
+    ],
+    "turn": 237,
+    "frames": {
+      "diplomacy": [
+        "DIPLOMACY_JSON|{\"row_count\":37,\"rows\":[[\"IDENTITY\",1,\"CIVILIZATION_CHINA\",\"LEADER_QIN_ALT\"],[\"CIV\",1,\"中国\",\"秦始皇（大一统）\",true,false,\"DENOUNCED\",10,1,false,false,false,true],[\"MILITARY\",1,657,534],[\"ECITY\",1,\"邯郸\",23,29,14,100,24,400,0],[\"CIVCITIES\",1,5],[\"MOD\",1,-1,\"对您的第一印象\",0],[\"MOD\",1,-40,\"不同的政体\",0],[\"MOD\",1,8,\"相同秘密结社的成员\",0],[\"MOD\",1,6,\"他们很高兴看到你没有肃清蛮族哨站所\",0],[\"MOD\",1,-4,\"未知原因\",0],[\"ACTIONS\",1,[\"DECLARE_WAR\"]],[\"AGENDA\",1,\"HISTORICAL\",\"四海\",\"希望所有蛮族跟随他。讨厌摧毁蛮族哨站所的文明。\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",2,\"CIVILIZATION_MONGOLIA\",\"LEADER_KUBLAI_KHAN_MONGOLIA\"],[\"CIV\",2,\"蒙古\",\"忽必烈（蒙古）\",true,false,\"DENOUNCED\",13,1,false,false,false,false],[\"MILITARY\",2,428,534],[\"CIVCITIES\",2,6],[\"MOD\",2,-40,\"不同的政体\",0],[\"MOD\",2,2,\"友好会见\",0],[\"ACTIONS\",2,[\"DECLARE_WAR\"]],[\"AGENDA\",2,\"HISTORICAL\",\"蒙古治世\",\"喜欢军事力量强和每回合金币收入高的文明。讨厌军力孱弱或金币收入低的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",2,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",3,\"CIVILIZATION_BRAZIL\",\"LEADER_PEDRO\"],[\"CIV\",3,\"巴西\",\"佩德罗二世\",true,false,\"UNFRIENDLY\",0,1,false,false,false,false],[\"MILITARY\",3,1,534],[\"ECITY\",3,\"里约热内卢\",36,15,16,100,38,400,0],[\"CIVCITIES\",3,3],[\"MOD\",3,-20,\"不同的政体\",0],[\"MOD\",3,2,\"友好会见\",0],[\"MOD\",3,4,\"未知原因\",0],[\"ACTIONS\",3,[\"DECLARE_FRIENDSHIP\",\"DENOUNCE\",\"RESIDENT_EMBASSY\",\"Open Borders (via propose_trade)\",\"DECLARE_WAR\"]],[\"AGENDA\",3,\"HISTORICAL\",\"艺术赞助人\",\"会不失时机地招募大量 [ICON_GreatPerson] 伟人，喜欢不与之争夺 [ICON_GreatPerson] 伟人的文明。讨厌夺走 [ICON_GreatPerson] 伟人的文明。\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"PACT\",2,3,\"DEFENSIVE\"]],\"schema_version\":2}"
+      ],
+      "spies": [
+        "SPY_JSON|{\"row_count\":6,\"rows\":[[\"SPY_OWNER\",0],[\"SPY\",1769472,\"巴希蒂\",14,14,1,0,1,\"底比斯\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2097161,\"阿布巴卡尔\",36,12,1,0,1,\"里约热内卢\",3,[],\"SIPHON_FUNDS\",\"on_mission\",[],[],{}],[\"SPY\",2031631,\"奥克帕拉\",11,9,1,0,1,\"埃赫塔吞\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"OFFMAP_SPY\",\"阿梅斯\",14,9,2,238,\"亚历山大\",0],[\"CAPTIVE_COUNT\",0]],\"schema_version\":2}"
+      ],
+      "envoys": [
+        "TOKENS|21",
+        "CS|4|库马西|Cultural|20|0|埃及|1|65536",
+        "CS_COUNT|1"
+      ],
+      "congress": [
+        "WC_STATUS|{\"row_count\":5,\"rows\":[[\"WC_COST_STATUS\",\"KNOWN\"],[\"WC_STATUS\",false,5,102,7,[0,4,12,24,40,60,84]],[\"WC_RES\",1698464291,\"WC_RES_DEFORESTATION_TREATY\",\"森林砍伐条约\",\"FEATURE\",\"禁止砍伐或清除所选地貌类型。\",\"清除所选地貌类型产出的 [ICON_Gold] 金币等同于 [ICON_Production] 生产力与 [ICON_Food] 食物。\",true,1,\"森林\",[],\"A\"],[\"WC_RES\",-1027166762,\"WC_RES_MERCENARY_COMPANIES\",\"雇佣兵公司\",\"YIELD\",\"下次世界议会召开前，使用此类型货币建造或购买军事单位时花费+100%。\",\"下次世界议会召开前，使用此类型货币建造或购买军事单位时花费-50%。\",true,0,\"生产力\",[],\"B\"],[\"WC_RES\",334823573,\"WC_RES_DIPLOVICTORY\",\"外交胜利\",\"PLAYER\",\"所选文明获得2点外交胜利点数。\",\"所选文明失去2点外交胜利点数。\",true,0,\"蒙古\",[],\"A\"]],\"schema_version\":2}",
+        "WC_PHASE|false|NONE|237|NONE|-109025925"
+      ],
+      "production_65536": [
+        "UNIT|UNIT_SPY|262|9|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|25.76953125|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2523.40234375|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_131073": [
+        "UNIT|UNIT_SPY|262|22|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|25.76953125|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2523.40234375|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_196610": [
+        "UNIT|UNIT_SPY|262|8|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|97",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|25.76953125|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2523.40234375|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_262147": [
+        "UNIT|UNIT_SPY|262|49|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|25.76953125|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2523.40234375|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "trade_1": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":27,\"rows\":[[\"CIV\",1,\"中国\"],[\"ECON\",25.76953125,9.3828125,102,565.046875,189.28125,102],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"棉花\",\"RESOURCE_COTTON\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",0,3],[\"RES\",\"茶叶\",\"RESOURCE_TEA\",\"RESOURCECLASS_LUXURY\",0,2],[\"RES\",\"铝\",\"RESOURCE_ALUMINUM\",\"RESOURCECLASS_STRATEGIC\",0,60],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,60],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,59],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,10],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,60],[\"RES\",\"琥珀\",\"RESOURCE_AMBER\",\"RESOURCECLASS_LUXURY\",0,1],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"广州\",null,false],[\"CITY\",\"THEIRS\",196610,\"邯郸\",14,false],[\"CITY\",\"THEIRS\",262147,\"胶东\",null,false],[\"CITY\",\"THEIRS\",327684,\"太原\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "trade_2": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":27,\"rows\":[[\"CIV\",2,\"蒙古\"],[\"ECON\",25.76953125,9.3828125,102,45.546875,5.75390625,30],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"柑橘\",\"RESOURCE_CITRUS\",\"RESOURCECLASS_LUXURY\",0,3],[\"RES\",\"糖\",\"RESOURCE_SUGAR\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"烟草\",\"RESOURCE_TOBACCO\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"铝\",\"RESOURCE_ALUMINUM\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"乌兰巴托\",null,false],[\"CITY\",\"THEIRS\",196610,\"乌鲁木齐\",null,false],[\"CITY\",\"THEIRS\",262147,\"乔伊尔\",null,false],[\"CITY\",\"THEIRS\",327684,\"喀什\",null,false],[\"CITY\",\"THEIRS\",393221,\"青城\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "trade_3": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":24,\"rows\":[[\"CIV\",3,\"巴西\"],[\"ECON\",25.76953125,9.3828125,102,139.86328125,27.4921875,99],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"硝石\",\"RESOURCE_NITER\",\"RESOURCECLASS_STRATEGIC\",25,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"柑橘\",\"RESOURCE_CITRUS\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"烟草\",\"RESOURCE_TOBACCO\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"海龟\",\"RESOURCE_TURTLES\",\"RESOURCECLASS_LUXURY\",0,1],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"福塔雷萨\",null,false],[\"CITY\",\"THEIRS\",196610,\"巴西利亚\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "routes": [
+        "TRADE_ROUTES_JSON|{\"rows\":[[\"ROUTE\",1966082,\"亚历山大\",\"底比斯\",\"Domestic\",true,false,false,false,0,\"\",0,\"\",\"F2P2G4A1\",\"\",14,9,true],[\"ROUTE\",1900557,\"底比斯\",\"亚历山大\",\"Domestic\",true,false,false,false,0,\"\",0,\"\",\"F3P1G4A1\",\"\",15,11,true],[\"TRADE_STATUS\",2,2,0,true,2,2]],\"schema_version\":1}"
+      ]
+    }
+  },
+  {
+    "source": "DP841",
+    "digest": "e1ca6034caf7fa2a92169ea69180fad54e0f28ca8f71b784b5a6ede4e8bf1088",
+    "world": [
+      "CIVILIZATION_EGYPT",
+      54122368,
+      0
+    ],
+    "turn": 238,
+    "frames": {
+      "diplomacy": [
+        "DIPLOMACY_JSON|{\"row_count\":37,\"rows\":[[\"IDENTITY\",1,\"CIVILIZATION_CHINA\",\"LEADER_QIN_ALT\"],[\"CIV\",1,\"中国\",\"秦始皇（大一统）\",true,false,\"DENOUNCED\",7,1,false,false,false,true],[\"MILITARY\",1,637,534],[\"ECITY\",1,\"邯郸\",23,29,14,100,35,400,0],[\"CIVCITIES\",1,5],[\"MOD\",1,-1,\"对您的第一印象\",0],[\"MOD\",1,-40,\"不同的政体\",0],[\"MOD\",1,8,\"相同秘密结社的成员\",0],[\"MOD\",1,6,\"他们很高兴看到你没有肃清蛮族哨站所\",0],[\"MOD\",1,-10,\"未知原因\",0],[\"ACTIONS\",1,[\"DECLARE_WAR\"]],[\"AGENDA\",1,\"HISTORICAL\",\"四海\",\"希望所有蛮族跟随他。讨厌摧毁蛮族哨站所的文明。\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",2,\"CIVILIZATION_MONGOLIA\",\"LEADER_KUBLAI_KHAN_MONGOLIA\"],[\"CIV\",2,\"蒙古\",\"忽必烈（蒙古）\",true,false,\"DENOUNCED\",10,1,false,false,false,false],[\"MILITARY\",2,429,534],[\"CIVCITIES\",2,6],[\"MOD\",2,-40,\"不同的政体\",0],[\"MOD\",2,2,\"友好会见\",0],[\"ACTIONS\",2,[\"DECLARE_WAR\"]],[\"AGENDA\",2,\"HISTORICAL\",\"蒙古治世\",\"喜欢军事力量强和每回合金币收入高的文明。讨厌军力孱弱或金币收入低的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",2,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",3,\"CIVILIZATION_BRAZIL\",\"LEADER_PEDRO\"],[\"CIV\",3,\"巴西\",\"佩德罗二世\",true,false,\"UNFRIENDLY\",0,1,false,false,false,false],[\"MILITARY\",3,13,534],[\"ECITY\",3,\"里约热内卢\",36,15,16,100,38,400,0],[\"CIVCITIES\",3,3],[\"MOD\",3,-20,\"不同的政体\",0],[\"MOD\",3,2,\"友好会见\",0],[\"MOD\",3,4,\"未知原因\",0],[\"ACTIONS\",3,[\"DECLARE_FRIENDSHIP\",\"DENOUNCE\",\"RESIDENT_EMBASSY\",\"Open Borders (via propose_trade)\",\"DECLARE_WAR\"]],[\"AGENDA\",3,\"HISTORICAL\",\"艺术赞助人\",\"会不失时机地招募大量 [ICON_GreatPerson] 伟人，喜欢不与之争夺 [ICON_GreatPerson] 伟人的文明。讨厌夺走 [ICON_GreatPerson] 伟人的文明。\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"PACT\",2,3,\"DEFENSIVE\"]],\"schema_version\":2}"
+      ],
+      "spies": [
+        "SPY_JSON|{\"row_count\":6,\"rows\":[[\"SPY_OWNER\",0],[\"SPY\",1769472,\"巴希蒂\",14,14,1,0,1,\"底比斯\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2097161,\"阿布巴卡尔\",36,12,1,0,1,\"里约热内卢\",3,[],\"SIPHON_FUNDS\",\"on_mission\",[],[],{}],[\"SPY\",2162699,\"阿梅斯\",16,9,2,15,0,\"亚历山大\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2031631,\"奥克帕拉\",11,9,1,0,1,\"埃赫塔吞\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"CAPTIVE_COUNT\",0]],\"schema_version\":2}"
+      ],
+      "envoys": [
+        "TOKENS|21",
+        "CS|4|库马西|Cultural|20|0|埃及|1|65536",
+        "CS_COUNT|1"
+      ],
+      "congress": [
+        "WC_STATUS|{\"row_count\":5,\"rows\":[[\"WC_COST_STATUS\",\"KNOWN\"],[\"WC_STATUS\",false,4,106,7,[0,4,12,24,40,60,84]],[\"WC_RES\",1698464291,\"WC_RES_DEFORESTATION_TREATY\",\"森林砍伐条约\",\"FEATURE\",\"禁止砍伐或清除所选地貌类型。\",\"清除所选地貌类型产出的 [ICON_Gold] 金币等同于 [ICON_Production] 生产力与 [ICON_Food] 食物。\",true,1,\"森林\",[],\"A\"],[\"WC_RES\",-1027166762,\"WC_RES_MERCENARY_COMPANIES\",\"雇佣兵公司\",\"YIELD\",\"下次世界议会召开前，使用此类型货币建造或购买军事单位时花费+100%。\",\"下次世界议会召开前，使用此类型货币建造或购买军事单位时花费-50%。\",true,0,\"生产力\",[],\"B\"],[\"WC_RES\",334823573,\"WC_RES_DIPLOVICTORY\",\"外交胜利\",\"PLAYER\",\"所选文明获得2点外交胜利点数。\",\"所选文明失去2点外交胜利点数。\",true,0,\"蒙古\",[],\"A\"]],\"schema_version\":2}",
+        "WC_PHASE|false|NONE|238|NONE|-109025925"
+      ],
+      "production_65536": [
+        "UNIT|UNIT_SPY|262|9|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|35.15234375|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2562.6015625|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_131073": [
+        "UNIT|UNIT_SPY|262|22|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|35.15234375|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2562.6015625|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_196610": [
+        "UNIT|UNIT_SPY|262|7|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|119",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|35.15234375|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2562.6015625|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_262147": [
+        "UNIT|UNIT_SPY|262|49|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|35.15234375|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2562.6015625|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "trade_1": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":27,\"rows\":[[\"CIV\",1,\"中国\"],[\"ECON\",35.15234375,11.3828125,106,438.9609375,168.921875,107],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"棉花\",\"RESOURCE_COTTON\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",0,3],[\"RES\",\"茶叶\",\"RESOURCE_TEA\",\"RESOURCECLASS_LUXURY\",0,2],[\"RES\",\"铝\",\"RESOURCE_ALUMINUM\",\"RESOURCECLASS_STRATEGIC\",0,60],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,60],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,59],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,10],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,60],[\"RES\",\"琥珀\",\"RESOURCE_AMBER\",\"RESOURCECLASS_LUXURY\",0,1],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"广州\",null,false],[\"CITY\",\"THEIRS\",196610,\"邯郸\",14,false],[\"CITY\",\"THEIRS\",262147,\"胶东\",null,false],[\"CITY\",\"THEIRS\",327684,\"太原\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "trade_2": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":27,\"rows\":[[\"CIV\",2,\"蒙古\"],[\"ECON\",35.15234375,11.3828125,106,76.30078125,4.27734375,32],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"柑橘\",\"RESOURCE_CITRUS\",\"RESOURCECLASS_LUXURY\",0,2],[\"RES\",\"糖\",\"RESOURCE_SUGAR\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"烟草\",\"RESOURCE_TOBACCO\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"铝\",\"RESOURCE_ALUMINUM\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"乌兰巴托\",null,false],[\"CITY\",\"THEIRS\",196610,\"乌鲁木齐\",null,false],[\"CITY\",\"THEIRS\",262147,\"乔伊尔\",null,false],[\"CITY\",\"THEIRS\",327684,\"喀什\",null,false],[\"CITY\",\"THEIRS\",393221,\"青城\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "trade_3": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":24,\"rows\":[[\"CIV\",3,\"巴西\"],[\"ECON\",35.15234375,11.3828125,106,142.35546875,27.56640625,102],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"硝石\",\"RESOURCE_NITER\",\"RESOURCECLASS_STRATEGIC\",25,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"柑橘\",\"RESOURCE_CITRUS\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"烟草\",\"RESOURCE_TOBACCO\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"海龟\",\"RESOURCE_TURTLES\",\"RESOURCECLASS_LUXURY\",0,1],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"福塔雷萨\",null,false],[\"CITY\",\"THEIRS\",196610,\"巴西利亚\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "routes": [
+        "TRADE_ROUTES_JSON|{\"rows\":[[\"ROUTE\",1966082,\"亚历山大\",\"底比斯\",\"Domestic\",true,false,false,false,0,\"\",0,\"\",\"F2P2G4A1\",\"\",15,10,true],[\"ROUTE\",1900557,\"底比斯\",\"亚历山大\",\"Domestic\",true,false,false,false,0,\"\",0,\"\",\"F3P1G4A1\",\"\",15,10,true],[\"TRADE_STATUS\",2,2,0,true,2,2]],\"schema_version\":1}"
+      ]
+    }
+  },
+  {
+    "source": "DP962",
+    "digest": "88a52d123968d8d537cc976b9f3b28377e913455c8671fd4cb0823c633f39457",
+    "world": [
+      "CIVILIZATION_EGYPT",
+      54122368,
+      0
+    ],
+    "turn": 239,
+    "frames": {
+      "diplomacy": [
+        "DIPLOMACY_JSON|{\"row_count\":37,\"rows\":[[\"IDENTITY\",1,\"CIVILIZATION_CHINA\",\"LEADER_QIN_ALT\"],[\"CIV\",1,\"中国\",\"秦始皇（大一统）\",true,false,\"DENOUNCED\",4,1,false,false,false,true],[\"MILITARY\",1,607,535],[\"ECITY\",1,\"邯郸\",23,29,14,100,35,400,0],[\"CIVCITIES\",1,5],[\"MOD\",1,-1,\"对您的第一印象\",0],[\"MOD\",1,-40,\"不同的政体\",0],[\"MOD\",1,8,\"相同秘密结社的成员\",0],[\"MOD\",1,6,\"他们很高兴看到你没有肃清蛮族哨站所\",0],[\"MOD\",1,-10,\"未知原因\",0],[\"ACTIONS\",1,[\"DECLARE_WAR\"]],[\"AGENDA\",1,\"HISTORICAL\",\"四海\",\"希望所有蛮族跟随他。讨厌摧毁蛮族哨站所的文明。\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",2,\"CIVILIZATION_MONGOLIA\",\"LEADER_KUBLAI_KHAN_MONGOLIA\"],[\"CIV\",2,\"蒙古\",\"忽必烈（蒙古）\",true,false,\"DENOUNCED\",7,1,false,false,false,false],[\"MILITARY\",2,431,535],[\"CIVCITIES\",2,6],[\"MOD\",2,-40,\"不同的政体\",0],[\"MOD\",2,2,\"友好会见\",0],[\"ACTIONS\",2,[\"DECLARE_WAR\"]],[\"AGENDA\",2,\"HISTORICAL\",\"蒙古治世\",\"喜欢军事力量强和每回合金币收入高的文明。讨厌军力孱弱或金币收入低的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",2,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",3,\"CIVILIZATION_BRAZIL\",\"LEADER_PEDRO\"],[\"CIV\",3,\"巴西\",\"佩德罗二世\",true,false,\"UNFRIENDLY\",0,1,false,false,false,false],[\"MILITARY\",3,14,535],[\"ECITY\",3,\"里约热内卢\",36,15,16,100,38,400,0],[\"CIVCITIES\",3,3],[\"MOD\",3,-20,\"不同的政体\",0],[\"MOD\",3,2,\"友好会见\",0],[\"MOD\",3,4,\"未知原因\",0],[\"ACTIONS\",3,[\"DECLARE_FRIENDSHIP\",\"DENOUNCE\",\"RESIDENT_EMBASSY\",\"Open Borders (via propose_trade)\",\"DECLARE_WAR\"]],[\"AGENDA\",3,\"HISTORICAL\",\"艺术赞助人\",\"会不失时机地招募大量 [ICON_GreatPerson] 伟人，喜欢不与之争夺 [ICON_GreatPerson] 伟人的文明。讨厌夺走 [ICON_GreatPerson] 伟人的文明。\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"PACT\",2,3,\"DEFENSIVE\"]],\"schema_version\":2}"
+      ],
+      "spies": [
+        "SPY_JSON|{\"row_count\":6,\"rows\":[[\"SPY_OWNER\",0],[\"SPY\",1769472,\"巴希蒂\",14,13,1,0,0,\"底比斯\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2097161,\"阿布巴卡尔\",34,15,2,15,0,\"里约热内卢\",3,[],\"STEAL_TECH_BOOST\",\"on_mission\",[],[],{}],[\"SPY\",2162699,\"阿梅斯\",16,9,2,15,1,\"亚历山大\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2031631,\"奥克帕拉\",11,9,1,0,1,\"埃赫塔吞\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"CAPTIVE_COUNT\",0]],\"schema_version\":2}"
+      ],
+      "envoys": [
+        "TOKENS|19",
+        "CS|4|库马西|Cultural|20|0|埃及|1|65536",
+        "CS|7|普雷斯拉夫|Militaristic|3|3|巴西|1|65536",
+        "CS_COUNT|2"
+      ],
+      "congress": [
+        "WC_STATUS|{\"row_count\":5,\"rows\":[[\"WC_COST_STATUS\",\"KNOWN\"],[\"WC_STATUS\",false,3,110,7,[0,4,12,24,40,60,84]],[\"WC_RES\",1698464291,\"WC_RES_DEFORESTATION_TREATY\",\"森林砍伐条约\",\"FEATURE\",\"禁止砍伐或清除所选地貌类型。\",\"清除所选地貌类型产出的 [ICON_Gold] 金币等同于 [ICON_Production] 生产力与 [ICON_Food] 食物。\",true,1,\"森林\",[],\"A\"],[\"WC_RES\",-1027166762,\"WC_RES_MERCENARY_COMPANIES\",\"雇佣兵公司\",\"YIELD\",\"下次世界议会召开前，使用此类型货币建造或购买军事单位时花费+100%。\",\"下次世界议会召开前，使用此类型货币建造或购买军事单位时花费-50%。\",true,0,\"生产力\",[],\"B\"],[\"WC_RES\",334823573,\"WC_RES_DIPLOVICTORY\",\"外交胜利\",\"PLAYER\",\"所选文明获得2点外交胜利点数。\",\"所选文明失去2点外交胜利点数。\",true,0,\"蒙古\",[],\"A\"]],\"schema_version\":2}",
+        "WC_PHASE|false|NONE|239|NONE|-109025925"
+      ],
+      "production_65536": [
+        "UNIT|UNIT_SPY|262|8|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|94.53515625|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2604.80078125|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_131073": [
+        "UNIT|UNIT_SPY|262|22|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|94.53515625|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2604.80078125|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_196610": [
+        "UNIT|UNIT_SPY|262|6|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|141",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|94.53515625|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2604.80078125|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "production_262147": [
+        "UNIT|UNIT_SPY|262|49|-1",
+        "PRODUCTION_FACTS|UNIT|UNIT_SPY|225|0",
+        "PRODUCIBLE|UNIT|UNIT_SPY|true",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_GOLD|nil|94.53515625|false|false|CURRENCY_NOT_SUPPORTED",
+        "PURCHASE|UNIT|UNIT_SPY|YIELD_FAITH|nil|2604.80078125|false|false|CURRENCY_NOT_SUPPORTED"
+      ],
+      "trade_1": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":28,\"rows\":[[\"CIV\",1,\"中国\"],[\"ECON\",94.53515625,14.3828125,110,523.8828125,168.921875,112],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",24,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"棉花\",\"RESOURCE_COTTON\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",0,3],[\"RES\",\"茶叶\",\"RESOURCE_TEA\",\"RESOURCECLASS_LUXURY\",0,2],[\"RES\",\"铝\",\"RESOURCE_ALUMINUM\",\"RESOURCECLASS_STRATEGIC\",0,60],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,60],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,59],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,10],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,58],[\"RES\",\"琥珀\",\"RESOURCE_AMBER\",\"RESOURCECLASS_LUXURY\",0,1],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"广州\",null,false],[\"CITY\",\"THEIRS\",196610,\"邯郸\",14,false],[\"CITY\",\"THEIRS\",262147,\"胶东\",null,false],[\"CITY\",\"THEIRS\",327684,\"太原\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "trade_2": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":27,\"rows\":[[\"CIV\",2,\"蒙古\"],[\"ECON\",94.53515625,14.3828125,110,80.578125,-40.79296875,1],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"柑橘\",\"RESOURCE_CITRUS\",\"RESOURCECLASS_LUXURY\",0,2],[\"RES\",\"糖\",\"RESOURCE_SUGAR\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"烟草\",\"RESOURCE_TOBACCO\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"铝\",\"RESOURCE_ALUMINUM\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,25],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"乌兰巴托\",null,false],[\"CITY\",\"THEIRS\",196610,\"乌鲁木齐\",null,false],[\"CITY\",\"THEIRS\",262147,\"乔伊尔\",null,false],[\"CITY\",\"THEIRS\",327684,\"喀什\",null,false],[\"CITY\",\"THEIRS\",393221,\"青城\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "trade_3": [
+        "DEAL_OPTIONS_JSON|{\"row_count\":24,\"rows\":[[\"CIV\",3,\"巴西\"],[\"ECON\",94.53515625,14.3828125,110,169.921875,24.39453125,105],[\"RES_KNOWN\",\"OURS\",true],[\"RES\",\"钻石\",\"RESOURCE_DIAMONDS\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"玉\",\"RESOURCE_JADE\",\"RESOURCECLASS_LUXURY\",1,0],[\"RES\",\"硝石\",\"RESOURCE_NITER\",\"RESOURCECLASS_STRATEGIC\",25,0],[\"CITY_KNOWN\",\"OURS\",true],[\"CITY\",\"OURS\",196610,\"底比斯\",9,false],[\"CITY\",\"OURS\",262147,\"奥普\",9,false],[\"CAPTIVES\",\"OURS\",[]],[\"RES_KNOWN\",\"THEIRS\",true],[\"RES\",\"柑橘\",\"RESOURCE_CITRUS\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"烟草\",\"RESOURCE_TOBACCO\",\"RESOURCECLASS_LUXURY\",0,1],[\"RES\",\"煤\",\"RESOURCE_COAL\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"马\",\"RESOURCE_HORSES\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"铁\",\"RESOURCE_IRON\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"石油\",\"RESOURCE_OIL\",\"RESOURCECLASS_STRATEGIC\",0,40],[\"RES\",\"海龟\",\"RESOURCE_TURTLES\",\"RESOURCECLASS_LUXURY\",0,1],[\"CITY_KNOWN\",\"THEIRS\",true],[\"CITY\",\"THEIRS\",131073,\"福塔雷萨\",null,false],[\"CITY\",\"THEIRS\",196610,\"巴西利亚\",null,false],[\"CAPTIVES\",\"THEIRS\",[]],[\"OB\",false],[\"ALLIANCE\",false,\"\"]],\"schema_version\":2}"
+      ],
+      "routes": [
+        "TRADE_ROUTES_JSON|{\"rows\":[[\"ROUTE\",1966082,\"亚历山大\",\"底比斯\",\"Domestic\",true,false,false,false,0,\"\",0,\"\",\"F2P2G4A1\",\"\",15,11,true],[\"ROUTE\",1900557,\"底比斯\",\"亚历山大\",\"Domestic\",true,false,false,false,0,\"\",0,\"\",\"F3P1G4A1\",\"\",14,9,true],[\"TRADE_STATUS\",2,2,0,true,2,2]],\"schema_version\":1}"
+      ]
+    }
+  }
+]

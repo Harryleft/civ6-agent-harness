@@ -13,7 +13,7 @@ import pytest
 from civ_api import decision, end_turn, lua, narrate
 
 
-def readers(cities, partners=()):
+def readers(cities, partners=(), *, routes=False):
     selected = {
         "diplomacy": (lua.build_diplomacy_query(), lua.parse_diplomacy_response),
         "spies": (lua.build_get_spies_query(), lua.parse_spies_response),
@@ -29,6 +29,8 @@ def readers(cities, partners=()):
             raise ValueError("Invalid or repeated trade partner")
         selected[f"trade_{player}"] = (lua.build_deal_options_query(player),
                                        partial(lua.parse_deal_options_response, expected_player=player))
+    if routes:
+        selected['routes'] = (lua.build_trade_routes_query(), lua.parse_trade_routes_response)
     return selected
 
 
@@ -223,9 +225,9 @@ def test_egypt_directed_trade_and_repair_transition():
             check_shared_facts({**before, name: after[name]})
 
 
-def verify(path, cities, first, repeats, packed, partners=(), json_call=False):
+def verify(path, cities, first, repeats, packed, partners=(), json_call=False, routes=False):
     events = {e["sequence"]: e for e in map(json.loads, path.read_text().splitlines())}
-    selected = readers(cities, partners)
+    selected = readers(cities, partners, routes=routes)
     scope, oracle, singles = None, {}, {}
     stride = 3 if json_call else 4
 
@@ -278,7 +280,7 @@ def damaged_lines(rows):
 
 def damaged_records(rows):
     frame = json.loads(rows[0].split('|', 1)[1])
-    assert frame["schema_version"] == 2
+    assert frame["schema_version"] == (1 if rows[0].startswith("TRADE_ROUTES_JSON|") else 2)
     for i in range(len(frame["rows"])):
         yield replace_json(rows, lambda rs: rs.pop(i))
         yield replace_json(rows, lambda rs: rs.insert(i, rs[i]))
@@ -296,7 +298,7 @@ def exercise(frames):
         else:
             variants = damaged_records
             partners = [int(key.split("_")[1])] if key.startswith("trade_") else []
-            parse = readers([], partners)[key][1]
+            parse = readers([], partners, routes=key=="routes")[key][1]
         parse(rows)
         counts[key] = 0
         for variant in variants(rows):
@@ -386,15 +388,16 @@ if __name__ == "__main__":
     cli.add_argument("cities", type=int, nargs="*")
     cli.add_argument('--section')
     cli.add_argument('--json-call', action='store_true')
+    cli.add_argument('--routes', action='store_true')
     cli.add_argument('--partners', type=int, nargs='+', default=[])
     cli.add_argument('--unpacked', action='store_true')
     cli.add_argument('--verify', type=Path)
     cli.add_argument('--first', type=int, default=99)
     cli.add_argument('--repeats', type=int, default=11)
     args = cli.parse_args()
-    selected = readers(args.cities, args.partners)
+    selected = readers(args.cities, args.partners, routes=args.routes)
     if args.verify:
-        data = verify(args.verify, args.cities, args.first, args.repeats, not args.unpacked, args.partners, args.json_call)
+        data = verify(args.verify, args.cities, args.first, args.repeats, not args.unpacked, args.partners, args.json_call, args.routes)
         start = perf_counter_ns()
         print(exercise(data), f"{(perf_counter_ns()-start)/1e6:.2f} ms")
     else:
