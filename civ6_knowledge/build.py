@@ -72,7 +72,7 @@ ENTITY_RECORDS = {
     'DiplomaticVisibilitySources': ('DiplomaticVisibilitySources_XP1',),
     'CommemorationTypes': ('CommemorationModifiers',),
     'Traits': ('TraitModifiers',),
-    'Improvements': ('ImprovementModifiers', 'Improvement_YieldChanges', 'Improvement_ValidResources',
+    'Improvements': ('ImprovementModifiers', 'Improvement_YieldChanges', 'Improvement_BonusYieldChanges', 'Improvement_ValidResources',
                      'Improvement_ValidBuildUnits', 'Improvement_ValidTerrains', 'Improvement_ValidFeatures',
                      'Improvement_ValidAdjacentResources', 'Improvement_ValidAdjacentTerrains'),
     'Projects': ('Projects_XP1', 'Projects_XP2', 'Project_YieldConversions', 'Project_ResourceCosts'),

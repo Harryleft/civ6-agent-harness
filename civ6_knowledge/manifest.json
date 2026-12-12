@@ -466,7 +466,9 @@
       "packages": 34,
       "records": 21249
     },
-    "missing_optional_tables": [],
+    "missing_optional_tables": [
+      "Improvement_BonusYieldChanges"
+    ],
     "not_covered": [
       "完整 Modifier 解释",
       "当前对局模组／模式核对",
@@ -1061,7 +1063,7 @@
     "NEXT.md": "a1522fee076436cde445bffb42757f1a567ca6ba15147e492f9ca678cfcc0665",
     "README.md": "165c301bd575746fddea9988febd5683b5ca2acb31c79587aec83f1a6a41e86c",
     "brief.py": "d8771aec51da1a46e88065ff3a0b5d6c9a90af145df2bb26f896321dd8c3957e",
-    "build.py": "27f4905db044c2e775176f52d13fdeaaaf87ddf67ddd1fc0eaeaf8a365c2d1be",
+    "build.py": "3d10fe062cc6e07d2b340347ee205d2664bd46c3d689e2e79aef10d568e9f63b",
     "capture.py": "ec1e281c096ed231c9d68c9be78884270ac91f25a2bcea5a6e2de2e10bc8f992",
     "query.py": "1d8113bfc0bf25bfb0c3407b13ca3613d93b954a1a1f67fdc48252533b9739e6",
     "reader.py": "b37b2226620a6c9b764e8d0ed9836bcca9ab3f4c4d66dd4b067e54cdea59911c",

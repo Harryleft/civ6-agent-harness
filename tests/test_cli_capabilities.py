@@ -87,3 +87,15 @@ def test_research_cost_modifier_does_not_count_as_positive_yield():
               'rule': {'unlocks': [{'id': 'POLICY_TEST', 'entity_type': 'Policies'}]}}]
     value = search(snapshot, cards, filters=['faith'])
     assert value['status'] == 'not_found'
+
+
+def test_research_filter_uses_native_improvement_bonus_prerequisite_table():
+    from civ_api import search
+    card = {'id': 'TECH_CARTOGRAPHY', 'names': {'en_US': 'Cartography'}, 'summary': {}, 'rule': {}}
+    row = {'ImprovementType': 'IMPROVEMENT_FISHING_BOATS', 'YieldType': 'YIELD_GOLD',
+           'BonusYieldChange': 2, 'PrereqTech': 'TECH_CARTOGRAPHY', 'PrereqCivic': None}
+    source = {'tables': {'Improvement_BonusYieldChanges': [row]}}
+    result = search(source, [card], filters=['gold'])
+    assert result['total'] == 1
+    assert result['results'][0]['match_evidence']['gold'] == [{'table': 'Improvement_BonusYieldChanges', 'row': 0}]
+    assert search(source, [card], filters=['food'])['total'] == 0
