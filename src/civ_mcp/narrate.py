@@ -281,8 +281,9 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
 
 
 def narrate_pathing_estimate(est: lq.PathingEstimate) -> str:
+    if est.source == "native_position":
+        return "Unit is already at the destination. No movement required."
     summary = match(
-        (est.source == "native_position", "Unit is already at the destination. No movement required."),
         (est.turns is None, "Path/reachability unknown: native observation missing or inconsistent."),
         (est.turns == -2, "Unit has no moves remaining this turn."),
         (est.turns == -1 and est.source == "native", "No native path returned for the currently visible destination."),
