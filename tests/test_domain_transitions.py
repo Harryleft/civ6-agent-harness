@@ -56,12 +56,16 @@ FLOOD_ITEMS = ("DISTRICT_COMMERCIAL_HUB", "BUILDING_MARKET", "BUILDING_BANK",
                "PROJECT_SEND_AID", "PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB",
                "DISTRICT_HARBOR", "BUILDING_LIGHTHOUSE", "BUILDING_SHIPYARD", "DISTRICT_ENTERTAINMENT_COMPLEX",
                "BUILDING_ARENA", "BUILDING_ZOO", "UNIT_MEDIC", "UNIT_TRADER")
+MALI = SAMPLE.with_name("domain-mali-queues.json")
+MALI_POINTS = [("EC", n) for n in (587, 597, 607, 663, 720, 747, 788, 813, 829, 858, 872, 913,
+                                    978, 1018, 1057, 1084, 1119, 1171, 1235, 1254)]
+MALI_ITEMS = ("DISTRICT_SUGUBA", "UNIT_SPY", "BUILDING_STOCK_EXCHANGE", "BUILDING_BANK", "PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB")
 SESSION_ITEMS = ("UNIT_SPY", "UNIT_SETTLER", "UNIT_BUILDER", "UNIT_MEDIC")
 
 
-def project(index, sources=POINTS, item="UNIT_CULTIST", cities=CITIES, partners=(), *, routes=False, governors=False):
+def project(index, sources=POINTS, item="UNIT_CULTIST", cities=CITIES, partners=(), *, routes=False, governors=False, queues=False):
     points = []
-    selected = readers(cities, partners, routes=routes, governors=governors)
+    selected = readers(cities, partners, routes=routes, governors=governors, queues=queues)
     items = (item,) if isinstance(item, str) else item
     for session, seq in sources:
         path = Path(f".scratch/civ6/AdvancedSeven-20261212-{session}/debug.jsonl")
@@ -507,12 +511,59 @@ def test_flood_repairs_policy_income_and_request_aid():
     assert blocked.is_repair and not blocked.can_produce and (blocked.repair_x, blocked.repair_y) == (38, 6)
 
 
+def test_mali_orders_are_independent_of_prices_and_keep_progress_after_occupation():
+    selected = readers(CITIES, routes=True, governors=True, queues=True)
+    points = json.loads(MALI.read_text())
+    assert [p["source"] for p in points] == [f"{s}{n}" for s, n in MALI_POINTS]
+    states = {}
+    for point in points:
+        assert point["world"] == ["CIVILIZATION_MALI", -1000779520, 0]
+        state = {key: selected[key][1](rows) for key, rows in point["frames"].items()}
+        check_shared_facts(state)
+        states[int(point["source"][2:])] = state
+    assert [states[k]["queues"][65536] for k in (587, 597, 607, 663)] == [
+        ("UNIT_SPY", 10), ("PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB", 2), ("UNIT_SPY", 10), ("UNIT_SPY", 9)]
+
+    def order(n, city, name):
+        item, = (o for o in states[n][f"production_{city}"] if o.item_name == name)
+        return item.can_produce, item.production_progress, item.turns
+
+    assert [order(n, 65536, "UNIT_SPY") for n in (587, 597, 607)] == [(True, 0, 10)] * 3
+    assert [order(n, 65536, "UNIT_SPY")[1] for n in (663, 720, 788, 813)] == [12, 24, 36, 48]
+    assert [states[k]["envoys"].tokens_available for k in (720, 747, 813)] == [12, 9, 11]
+    assert states[720]["envoys"].city_states[0].effective_envoys == 3
+    assert states[747]["envoys"].city_states[0].effective_envoys == 6
+    assert not states[1018]["spies"]
+    assert order(1018, 65536, "UNIT_SPY") == (True, 108, 1)
+    assert [next(o.cost for o in states[1057][f"production_{city}"] if o.item_name == "UNIT_SPY")
+            for city in CITIES] == [150, 150, 150]
+    assert states[1057]["spies"][0].unit_id == 1179657
+    assert states[1084]["queues"][65536] == ("PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB", 1)
+    assert order(1119, 65536, "PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB") == (False, 92, None)
+    assert [states[k]["congress"].turns_until_next for k in (1119, 1171, 1235)] == [1, 0, 19]
+    for k in (1084, 1119, 1171):
+        spy, = states[k]["spies"]
+        assert spy.unit_id is None and spy.return_turn == 178 and spy.city_owner == 4
+    arrived, = states[1235]["spies"]
+    assert arrived.unit_id == 1245193 and arrived.name == spy.name and arrived.city_owner == 4
+    assert not any(c.has_met for c in states[1235]["diplomacy"])
+    assert states[1235]["envoys"].city_states[0].suzerain_id == 0
+    assert order(1235, 196610, "BUILDING_STOCK_EXCHANGE") == (False, 34, None)
+    assert states[1235]["queues"][131073] == ("BUILDING_STOCK_EXCHANGE", 14)
+    assert states[1254]["queues"][196610] == ("PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB", 23)
+    assert states[813]["queues"][196610][0] == "QUEUE_CURRENT_ITEM_UNKNOWN"
+    assert states[829]["queues"][196610][0] == "PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB"
+    assert [order(n, 196610, "BUILDING_STOCK_EXCHANGE") for n in (788, 813, 829, 858, 872, 913)] == [
+        (True, 10, 44), (False, 10, None), (False, 10, None), (True, 10, 44), (True, 10, 44), (True, 13, 34)]
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
     for path, points in ((SERIES, project(index)), (OVERLAP, project(index, LATE_POINTS, "UNIT_SPY")),
                          (INDONESIA, project(index, INDONESIA_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (SESSION, project(index, SESSION_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
+                         (MALI, project(index, MALI_POINTS, MALI_ITEMS, routes=True, governors=True, queues=True)),
                          (FLOOD, project(index, FLOOD_POINTS, FLOOD_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (RETURN, project(index, RETURN_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (MISSIONS, project(index, MISSION_POINTS, "UNIT_SPY")),
@@ -537,4 +588,5 @@ if __name__ == "__main__":
     test_congress_transition_with_two_active_spies()
     test_first_contact_during_spy_return_and_third_spy_completion()
     test_flood_repairs_policy_income_and_request_aid()
-    print("Verified 131 live observations against raw receipts")
+    test_mali_orders_are_independent_of_prices_and_keep_progress_after_occupation()
+    print(f"Verified {131 + len(MALI_POINTS)} live observations against raw receipts")

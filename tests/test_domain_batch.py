@@ -13,7 +13,14 @@ import pytest
 from civ_api import decision, end_turn, lua, narrate
 
 
-def readers(cities, partners=(), *, routes=False, governors=False):
+def read_queues(rows):
+    # A quote is not proof that the order is active. Keep the raw queue and
+    # its own native duration even when the item is absent from the chooser.
+    cities, _ = decision.observe_cities_response(rows, require_count=True).require_complete()
+    return {c.city_id: (c.currently_building, c.production_turns_left) for c in cities}
+
+
+def readers(cities, partners=(), *, routes=False, governors=False, queues=False):
     selected = {
         "diplomacy": (lua.build_diplomacy_query(), lua.parse_diplomacy_response),
         "spies": (lua.build_get_spies_query(), lua.parse_spies_response),
@@ -33,6 +40,8 @@ def readers(cities, partners=(), *, routes=False, governors=False):
         selected['routes'] = (lua.build_trade_routes_query(), lua.parse_trade_routes_response)
     if governors:
         selected['governors'] = (lua.build_governors_query(True), lua.parse_governors_response)
+    if queues:
+        selected['queues'] = (decision.readers()['cities'][0], read_queues)
     return selected
 
 
@@ -181,6 +190,10 @@ def parse_sections(selected, frames):
 
 
 def check_shared_facts(values):
+    if "queues" in values:
+        for key in values:
+            if key.startswith("production_"):
+                assert int(key.split("_")[1]) in values["queues"], "Quote has no matching city"
     partners = [value for key, value in values.items() if key.startswith("trade_")]
     if not partners:
         return
@@ -228,9 +241,9 @@ def test_egypt_directed_trade_and_repair_transition():
             check_shared_facts({**before, name: after[name]})
 
 
-def verify(path, cities, first, repeats, packed, partners=(), json_call=False, routes=False, governors=False):
+def verify(path, cities, first, repeats, packed, partners=(), json_call=False, routes=False, governors=False, queues=False):
     events = {e["sequence"]: e for e in map(json.loads, path.read_text().splitlines())}
-    selected = readers(cities, partners, routes=routes, governors=governors)
+    selected = readers(cities, partners, routes=routes, governors=governors, queues=queues)
     scope, oracle, singles = None, {}, {}
     stride = 3 if json_call else 4
 
@@ -293,7 +306,17 @@ def exercise(frames):
     counts = {}
     for key, rows in frames.items():
         variants = damaged_lines
-        if key == "envoys":
+        if key == "queues":
+            parse = read_queues
+            # Other city details are optional; this probe specifically tests
+            # loss or duplication of a queue-bearing city or the city count.
+            def variants(rows):
+                records = json.loads(rows[0].split("|", 1)[1])["rows"]
+                for i, record in enumerate(records):
+                    if record[0] in ("CITY", "CITY_COUNT"):
+                        yield replace_json(rows, lambda rs: rs.pop(i))
+                        yield replace_json(rows, lambda rs: rs.insert(i, rs[i]))
+        elif key == "envoys":
             parse = lua.parse_city_states_response
         elif key.startswith("production_"):
             def parse(lines):
@@ -393,17 +416,28 @@ if __name__ == "__main__":
     cli.add_argument('--json-call', action='store_true')
     cli.add_argument('--routes', action='store_true')
     cli.add_argument('--governors', action='store_true')
+    cli.add_argument('--queues', action='store_true')
     cli.add_argument('--partners', type=int, nargs='+', default=[])
     cli.add_argument('--unpacked', action='store_true')
     cli.add_argument('--verify', type=Path)
     cli.add_argument('--first', type=int, default=99)
     cli.add_argument('--repeats', type=int, default=11)
     args = cli.parse_args()
-    selected = readers(args.cities, args.partners, routes=args.routes, governors=args.governors)
+    selected = readers(args.cities, args.partners, routes=args.routes, governors=args.governors, queues=args.queues)
     if args.verify:
         data = verify(args.verify, args.cities, args.first, args.repeats, not args.unpacked,
-                      args.partners, args.json_call, args.routes, args.governors)
+                      args.partners, args.json_call, args.routes, args.governors, args.queues)
         start = perf_counter_ns()
         print(exercise(data), f"{(perf_counter_ns()-start)/1e6:.2f} ms")
     else:
         print(command({args.section: selected[args.section]} if args.section else selected, packed=not args.unpacked, json_call=args.json_call))
+
+
+def test_queue_probe_rejects_missing_cities_and_preserves_unknown_orders():
+    points = json.loads(SAMPLE.with_name("domain-mali-queues.json").read_text())
+    frame = next(p["frames"]["queues"] for p in points if p["source"] == "EC813")
+    assert exercise({"queues": frame}) == {"queues": 8}
+    queues = read_queues(frame)
+    assert queues[196610] == ("QUEUE_CURRENT_ITEM_UNKNOWN", -1)
+    with pytest.raises(AssertionError, match="matching city"):
+        check_shared_facts({"queues": queues, "production_262147": []})
