@@ -127,8 +127,11 @@ pcall(function()
     end
 end)
 emit("ERA", eraName, eraScore, darkThresh, goldenThresh, age)
-local maxTurns = GameConfiguration.GetValue("GAME_MAX_TURNS") or 0
-emit("MAXTURNS", maxTurns)
+-- Match the absolute turn returned by GetCurrentGameTurn. End turn is exclusive.
+local endKnown, endTurn = pcall(Game.GetGameEndTurn)
+if endKnown and type(endTurn) == "number" and endTurn > 0 then
+    emit("MAXTURNS", endTurn - 1)
+end
 local diffName = "Unknown"
 pcall(function()
     local diffHash = PlayerConfigurations[id]:GetHandicapTypeID()
