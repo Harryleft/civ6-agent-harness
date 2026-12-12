@@ -52,7 +52,7 @@ GameOverview = _dto('GameOverview', (
 UnitInfo = _dto('UnitInfo', (
     'unit_id: int; unit_index: int; name: str; unit_type: str; x: int; y: int; moves_remaining: float; max_moves: float; health: int; '
     'max_health: int; combat_strength: int = 0; ranged_strength: int = 0; build_charges: int = 0; targets: list[str] = []; '
-    "needs_promotion: bool = False; can_upgrade: bool = False; upgrade_target: str = ''; upgrade_cost: int = 0; "
+    "needs_promotion: bool | None = None; can_upgrade: bool = False; upgrade_target: str = ''; upgrade_cost: int = 0; "
     "valid_improvements: list[str] = []; religion: str = ''; ready_to_move: bool | None = None"
 ))
 SpyInfo = _dto('SpyInfo', (
@@ -244,7 +244,7 @@ GovernorPromotion = _dto('GovernorPromotion', (
 ))
 AppointedGovernor = _dto('AppointedGovernor', (
     'governor_type: str; name: str; assigned_city_id: int; assigned_city_name: str; is_established: bool; turns_to_establish: int | None = 0; '
-    'available_promotions: list[GovernorPromotion] = []'
+    'available_promotions: list[GovernorPromotion] = []; neutralized_turns: int | None = None'
 ))
 GovernorStatus = _dto('GovernorStatus', (
     'points_available: int; points_spent: int; can_appoint: bool; appointed: list[AppointedGovernor] = []; '

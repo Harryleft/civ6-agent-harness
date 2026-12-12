@@ -631,6 +631,15 @@ def narrate_policies(gov: lq.GovernmentStatus) -> str:
 
 
 def narrate_governors(gov: lq.GovernorStatus) -> str:
+    def assignment(governor):
+        if governor.neutralized_turns is not None and governor.neutralized_turns > 0:
+            return f"Neutralized ({governor.neutralized_turns} turns remaining)"
+        state = "Unassigned"
+        if governor.assigned_city_id >= 0:
+            progress = "established" if governor.is_established else f"{number(governor.turns_to_establish)} turns to establish"
+            state = f"{governor.assigned_city_name} ({progress})"
+        return state if governor.neutralized_turns is not None else state + " (neutralization unknown)"
+
     return render_lines(
         f"Governor Points: {gov.points_available} available, {gov.points_spent} spent",
         f"Native-ineligible choices omitted: {gov.omitted_promotions} promotions, {gov.omitted_appointments} appointments. Full current tree: governor list --include-ineligible.",
@@ -639,8 +648,7 @@ def narrate_governors(gov: lq.GovernorStatus) -> str:
             promotion.can_earn is True for governor in gov.appointed for promotion in governor.available_promotions
         )),
         section(f"\nAppointed ({len(gov.appointed)}):", gov.appointed, lambda g: [
-            f"  {g.name} ({g.governor_type}) — {g.assigned_city_name}" + (" (established)" if g.is_established else f" ({number(g.turns_to_establish)} turns to establish)")
-            if g.assigned_city_id >= 0 else f"  {g.name} ({g.governor_type}) — Unassigned",
+            f"  {g.name} ({g.governor_type}) — {assignment(g)}",
             fragment("    Unacquired promotions with native eligibility:", bool(g.available_promotions)),
             section(None, g.available_promotions or [], lambda p: f"      {p.name} ({p.promotion_type}): {p.description}; native can earn {yes_no_unknown(p.can_earn)}"),
         ], when=bool(gov.appointed)),

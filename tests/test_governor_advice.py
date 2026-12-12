@@ -60,3 +60,19 @@ g.GetTurnsOnSite=function()return turnsOnSite end
         assert status.appointed[0].turns_to_establish == remaining
         display = str(remaining) if remaining is not None else "unknown"
         assert f"{display} turns to establish" in narrate_governors(status)
+
+
+def test_neutralized_governor_is_reported_until_the_native_effect_expires():
+    conn = GovernorConn()
+    conn.lua.execute("""
+local g=addGovernor(101)
+g.GetNeutralizedTurns=function() return turnsNeutralized end
+""")
+    for remaining in [4, 0]:
+        conn.lua.globals().turnsNeutralized = remaining
+        text = narrate_governors(asyncio.run(GameState(conn).get_governors()))
+        if remaining:
+            assert "Neutralized (4 turns remaining)" in text
+            assert "— Unassigned" not in text
+        else:
+            assert "— Unassigned" in text and "Neutralized" not in text
