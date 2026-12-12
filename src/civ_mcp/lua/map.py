@@ -247,8 +247,16 @@ def build_verify_city_at(x: int, y: int) -> str:
     return end_lua(f'local p=Map.GetPlot({x},{y}); print((p and p:IsCity() and p:GetOwner()==Game.GetLocalPlayer()) and ("OK:CITY_EXISTS|owner:"..p:GetOwner()) or "OK:NO_CITY")')
 
 
+def _observed_city_owner(lines: list[str]) -> int | None:
+    witnesses = [line.removeprefix("OK:") for line in lines
+                 if line.removeprefix("OK:").startswith(("CITY_EXISTS", "NO_CITY", "ERR:"))]
+    if len(witnesses) == 1 and (match := re.fullmatch(r"CITY_EXISTS\|owner:([0-9]+)(?:\|city:[0-9]+)?", witnesses[0])):
+        return int(match[1])
+    return None
+
+
 def parse_verify_city_at(lines: list[str]) -> bool:
-    return any("CITY_EXISTS" in line for line in lines)
+    return _observed_city_owner(lines) is not None
 
 
 def build_settle_advisor_query(unit_index: int) -> str:
@@ -551,7 +559,4 @@ def founded_city_query(receipt: str) -> str:
 
 
 def confirm_founded_city(rows: list[str], receipt: str, owner: int) -> str | None:
-    if receipt and parse_verify_city_at(rows):
-        witness = next((re.search(r"\|owner:(\d+)", line) for line in rows if "CITY_EXISTS" in line), None)
-        if witness is not None and int(witness[1]) == owner: return receipt
-    return None
+    return receipt if receipt and _observed_city_owner(rows) == owner else None

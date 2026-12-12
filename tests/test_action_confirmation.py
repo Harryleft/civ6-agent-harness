@@ -210,3 +210,17 @@ def test_stopped_receipt_keeps_all_native_facts_once(native, marker):
     for key in ('moves_remaining', 'movement_moves_remaining', 'zoc'):
         assert result.count(f'|{key}:') == 1
     assert len(engine.submissions) == 1 and not engine.reads
+
+
+@pytest.mark.parametrize("rows", [
+    ["OK:NO_CITY", "OK:CITY_EXISTS|owner:0"],
+    ["OK:CITY_EXISTS|owner:0", "OK:CITY_EXISTS|owner:1"],
+    ["diagnostic: expected CITY_EXISTS|owner:0 but lookup failed"],
+])
+def test_founding_observation_must_unambiguously_identify_our_city(rows):
+    engine = Engine(writes=[["OK:FOUNDED|19,17"]], reads=[rows, ConnectionError("no further observation")])
+    state = GameState(engine)
+    state.dismiss_popup = no_dismiss
+    result = asyncio.run(state.found_city(0))
+    assert result.outcome["status"] == "unknown"
+    assert len(engine.submissions) == 1
