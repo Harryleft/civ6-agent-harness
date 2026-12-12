@@ -107,3 +107,15 @@ def test_search_phrase_cannot_begin_in_id_and_end_in_translation(tmp_path):
     # In the distributed JSON the English name follows the internal identifier.
     assert cli(root, 'search', 'WRITING Writing')['total'] == 0
     assert cli(root, 'search', 'Writing')['results'][0]['id'] == 'TECH_WRITING'
+
+
+def test_mislinked_research_tree_rejects_cross_domain_prerequisite(tmp_path):
+    data = snapshot()
+    data['tables']['TechnologyPrereqs'] = [{'Technology': 'TECH_WRITING', 'PrereqTech': 'CIVIC_CODE_OF_LAWS'}]
+    source = tmp_path / 'input.json'
+    source.write_text(json.dumps(data))
+    result = subprocess.run([sys.executable, str(legacy_distribution(tmp_path) / 'build.py'),
+                             '--source', str(source), '--output', str(tmp_path / 'invalid')],
+                            text=True, capture_output=True)
+    assert result.returncode == 2 and 'prerequisite' in result.stdout
+    assert not (tmp_path / 'invalid').exists()

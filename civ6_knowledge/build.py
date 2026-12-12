@@ -684,9 +684,11 @@ def generate(snapshot, root=None):
     def relation(card, kind, target, ref):
         card['relations'].append({'type': kind, 'target': target, 'coverage': 'internal' if target in cards else 'external', 'source_ref': ref})
 
-    for table, entity, prerequisite in [('TechnologyPrereqs', 'Technology', 'PrereqTech'), ('CivicPrereqs', 'Civic', 'PrereqCivic')]:
+    for table, entity, prerequisite, topic in [('TechnologyPrereqs', 'Technology', 'PrereqTech', 'technologies'),
+                                                ('CivicPrereqs', 'Civic', 'PrereqCivic', 'civics')]:
+        members = {card['id'] for card in topics[topic]}
         for index, row in enumerate(tables.get(table, [])):
-            if row.get(entity) not in cards or row.get(prerequisite) not in cards:
+            if row.get(entity) not in members or row.get(prerequisite) not in members:
                 raise ValueError('dangling prerequisite: ' + table)
             card = cards[row[entity]]
             ref = attach(card, table, index)
@@ -702,7 +704,8 @@ def generate(snapshot, root=None):
                 parent = row.get(prerequisite)
                 if not parent:
                     continue
-                if parent not in cards or not row.get(id_key):
+                if (parent not in cards or cards[parent]['topic'] != ('technologies' if prerequisite == 'PrereqTech' else 'civics')
+                        or not row.get(id_key)):
                     raise ValueError('dangling unlock: ' + table)
                 card = cards[parent]
                 ref = attach(card, table, index)
