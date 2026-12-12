@@ -26,8 +26,8 @@ def isolated_subprocess_journal(monkeypatch, tmp_path):
     bootstrap.mkdir()
     (bootstrap / "sitecustomize.py").write_text(
         "import sys\n"
-        "if sys.orig_argv[-2:] == ['-m', 'civ_mcp']:\n"
-        "    from pathlib import Path\n"
+        "from pathlib import Path\n"
+        "if sys.orig_argv[-2:] == ['-m', 'civ_mcp'] or Path(sys.argv[0]).name == 'hotseat_agent.py':\n"
         "    from civ_api import server\n"
         "    def runtime_directory():\n"
         "        directory = Path(__file__).parent / 'runtime-journal'\n"

@@ -104,6 +104,7 @@ def test_lua_schema_preview_requires_explicit_developer_session(tmp_path):
     assert any(e['event']=='dry_run'and e.get('tool')=='run_lua'for e in events)
 
 
+@pytest.mark.usefixtures("isolated_subprocess_journal")
 def test_hotseat_cli_uses_real_controller_stdio_but_previews_do_not_touch_game(tmp_path):
     run=tmp_path/'hotseat';(run/'evidence').mkdir(parents=True)
     (run/'evidence/patch-manifest.json').write_text('{}')
