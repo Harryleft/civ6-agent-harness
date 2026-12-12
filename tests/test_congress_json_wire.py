@@ -74,3 +74,27 @@ def test_congress_does_not_offer_two_choices_for_one_native_pair():
 def test_extra_or_truncated_proposal_headers_are_not_last_writer_wins(record):
     with pytest.raises(ValueError):
         lq.parse_world_congress_response(json_lines([*JSON_ROWS, record]))
+
+
+@pytest.mark.parametrize("stage", ["NONE", "STAGE2", "RESOLUTION", "UNKNOWN"])
+def test_only_phase_one_may_publish_new_resolution_choices(stage):
+    phase = f"WC_PHASE|true|{stage}|237|NONE"
+    with pytest.raises(ValueError):
+        lq.parse_world_congress_response(json_lines(JSON_ROWS, [phase]))
+
+
+@pytest.mark.parametrize("kind,targets", [
+    ("PLAYER", ["64:Out of range"]), ("YIELD", ["0:  "]),
+    ("YIELD", ["1:Science"]), ("BUILDING", ["0:Coal", "2:Oil"]),
+])
+def test_resolution_target_must_be_addressable_by_native_ballot(kind, targets):
+    rows = [list(r) for r in JSON_ROWS]
+    rows[2][4], rows[2][10] = kind, targets
+    with pytest.raises(ValueError):
+        lq.parse_world_congress_response(json_lines(rows))
+
+
+def test_player_slots_are_not_dense_target_indices():
+    rows = [list(r) for r in JSON_ROWS]
+    rows[2][4], rows[2][10] = "PLAYER", ["0:Mali", "3:Spain"]
+    assert lq.parse_world_congress_response(json_lines(rows)).resolutions

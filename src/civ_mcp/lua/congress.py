@@ -183,6 +183,8 @@ def parse_congress_phase(lines: list[str]) -> tuple[bool, str, int, str]:
     if (session not in ("true", "false") or stage not in ("NONE", "STAGE1", "STAGE2", "RESOLUTION", "UNKNOWN")
             or receipt not in ("NONE", "REGISTERED", "VOTES_REQUESTED", "SUBMIT_REQUESTED", "CONTINUE_REQUESTED", "FINISHED", "FAILED", "STALE")):
         raise ValueError("World Congress native phase is malformed")
+    if session == "true" and stage == "NONE":
+        raise ValueError("Active World Congress cannot have an inactive stage")
     if not turn.isascii() or not turn.isdecimal():
         raise ValueError("Invalid World Congress phase turn")
     return session == "true", stage, int(turn), receipt
@@ -328,7 +330,8 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
             or costs not in ([["WC_COST_STATUS", "KNOWN"]], [["WC_COST_STATUS", "UNKNOWN"]])):
         raise ValueError("Invalid World Congress status")
     _check_prices(headers[0][4], headers[0][5], costs[0][1] == "KNOWN")
-    if any(l.startswith("WC_PHASE|") for l in lines):
+    has_phase = any(l.startswith("WC_PHASE|") for l in lines)
+    if has_phase:
         session, status.native_stage, _, status.local_request = parse_congress_phase(lines)
         if session != headers[0][1]:
             raise ValueError("World Congress session changed during observation")
@@ -361,11 +364,17 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
                 raise ValueError("Malformed World Congress outcome or targets")
             if p[7] == status_in_session:
                 raise ValueError("World Congress resolution from wrong session")
+            if status_in_session and has_phase and status.native_stage != "STAGE1":
+                raise ValueError("Resolution choices outside the first voting stage")
             targets = set()
-            for target in p[10]:
-                key, sep, _ = target.partition(":")
-                if not sep or not key.isascii() or not key.isdecimal() or str(int(key)) != key or key in targets:
+            for index, target in enumerate(p[10]):
+                key, sep, label = target.partition(":")
+                if not sep or not label.strip() or not key.isascii() or not key.isdecimal() or str(int(key)) != key or key in targets:
                     raise ValueError("Invalid or duplicate resolution target")
+                # Player slots can be sparse. Other known kinds use the
+                # zero-based ordinal emitted by the native choice reader.
+                if (p[4] == "PLAYER" and int(key) >= 64) or (p[4] not in ("", "PLAYER") and int(key) != index):
+                    raise ValueError("Resolution target does not match its ballot index")
                 targets.add(key)
             resolutions.add(p[1])
             status.resolutions.append(CongressResolution(p[2], int(p[1]), p[3], p[4], p[5], p[6], list(p[10]), p[7] is True, int(p[8]), p[9], p[11] if p[11] in ("A", "B") else ""))
