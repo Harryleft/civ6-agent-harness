@@ -28,7 +28,7 @@ local queue={CanProduce=function(_,hash,check)
  assert((hash==10 or hash==11) and check==true)
  return can_produce
 end,CreateIncompleteDistrict=native_request,Add=native_request}
-city={GetID=function() return 65536 end,GetBuildQueue=function() return queue end}
+city={GetDistricts=function() return {Members=function() return ipairs({}) end} end,GetID=function() return 65536 end,GetBuildQueue=function() return queue end}
 targets={[1933683541]={1776},[745888826]={1659},[123]={1700}}
 CityManager={GetCity=function(owner,index) assert(owner==0 and index==0); return city end,
  GetOperationTargets=function(c,op,params)
@@ -152,4 +152,35 @@ def test_incomplete_placement_report_never_becomes_a_smaller_valid_list(kind, fa
     conn.execute_write = damaged_reply
     with pytest.raises(ValueError, match="placement"):
         read(conn) if kind == "wonder" else conn.advice()
+    assert conn.lua.eval("native_requests") == 0
+
+
+@pytest.mark.parametrize('complete,owner,allowed,expected', [
+    ('false', 0, 'true', 'resume'), ('true', 0, 'true', 'NO_TILES'),
+    ('false', 1, 'true', 'NO_TILES'), ('false', 0, 'false', 'CANNOT_START'),
+    ('false', 0, 'nil', 'TARGETS_UNKNOWN'),
+])
+def test_interrupted_district_must_resume_at_its_original_site(complete, owner, allowed, expected):
+    from civ_api import narrate_district_advisor
+    conn = DistrictAdvisorConn()
+    conn.lua.execute(f"""
+targets={{}}
+CityOperationTypes.PARAM_X=4;CityOperationTypes.PARAM_Y=5
+CityOperationTypes.PARAM_INSERT_MODE=6;CityOperationTypes.VALUE_EXCLUSIVE=7
+local district={{GetType=function() return 2 end,IsComplete=function() return {complete} end,
+ GetOwner=function() return {owner} end,GetX=function() return 36 end,GetY=function() return 2 end}}
+city.GetDistricts=function() return {{Members=function() return ipairs({{district}}) end}} end
+CityManager.CanStartOperation=function(c,op,p,check)
+ assert(c==city and op==1 and p[2]==10 and p[4]==36 and p[5]==2 and p[6]==7 and check)
+ return {allowed}
+end
+""")
+    result = conn.advice()
+    if expected == 'resume':
+        assert not isinstance(result, str)
+        assert [(r.x, r.y) for r in result] == [(36, 2)]
+        message = narrate_district_advisor(result, 'DISTRICT_HARBOR')
+        assert "resume" in message.lower() and "(36,2)" in message and "no adjacency" not in message
+    else:
+        assert expected in result
     assert conn.lua.eval("native_requests") == 0

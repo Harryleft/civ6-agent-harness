@@ -784,6 +784,10 @@ def _placement_warnings(p):
 
 
 def narrate_district_advisor(placements: list[lq.DistrictPlacement], district_type: str) -> str:
+    if len(placements) == 1 and placements[0].resume:
+        p = placements[0]
+        return f"Resume {district_type} at its existing unfinished site ({p.x},{p.y}) with --x {p.x} --y {p.y}."
+
     def row(ip):
         i, p = ip
         yields = ", ".join(f"{k} unknown" if v is None else f"{v:g} {k}" for k, v in p.adjacency.items())

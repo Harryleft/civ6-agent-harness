@@ -392,6 +392,18 @@ def build_district_advisor_query(city_id: int, district_type: str) -> str:
 local me=Game.GetLocalPlayer(); local dist=GameInfo.Districts["{district_type}"]
 if dist==nil then {_bail(f"ERR:DISTRICT_NOT_FOUND|{district_type}")} end
 if not pCity:GetBuildQueue():CanProduce(dist.Hash,true) then {_bail(f"ERR:CANNOT_PRODUCE|{district_type} cannot be produced in this city")} end
+-- A paused district already occupies its site. Placement targets list new sites only.
+for _,d in pCity:GetDistricts():Members() do
+ if d:GetType()==dist.Index and d:GetOwner()==me and d:IsComplete()==false then
+  local x,y,op=d:GetX(),d:GetY(),CityOperationTypes
+  local params={{[op.PARAM_DISTRICT_TYPE]=dist.Hash,[op.PARAM_INSERT_MODE]=op.VALUE_EXCLUSIVE,
+   [op.PARAM_X]=x,[op.PARAM_Y]=y}}
+  local ok,allowed=pcall(CityManager.CanStartOperation,pCity,op.BUILD,params,true)
+  if not ok or type(allowed)~="boolean" then {_bail("ERR:TARGETS_UNKNOWN|Cannot verify district resumption")} end
+  if not allowed then {_bail_lua('"ERR:CANNOT_START|Cannot resume the existing district at ("..x..","..y..") now"')} end
+  print("DRESUME|"..x..","..y);print("DRESUME_TOTAL|1");print("{SENTINEL}");return
+ end
+end
 {_placement_targets(f'CityManager.GetOperationTargets(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_DISTRICT_TYPE]=dist.Hash}})', 'CityOperationResults.PLOTS')}
 local function adj(plot,name)
     local info=GameInfo.Yields and GameInfo.Yields[name]
@@ -566,6 +578,12 @@ def _placement_rows(lines: list[str], tag: str, width: int):
 
 def parse_district_advisor_response(lines: list[str]) -> list[DistrictPlacement]:
     results = []
+    if any(l.startswith("DRESUME|") for l in lines):
+        rows = list(_placement_rows(lines, "DRESUME", 2))
+        if len(rows) != 1:
+            raise ValueError("Ambiguous district resumption placement")
+        (x, y), _ = rows[0]
+        return [DistrictPlacement(x, y, {}, None, "", resume=True)]
     for (x, y), p in _placement_rows(lines, "DPLOT", 12):
         vals = zip(("science", "production", "gold", "faith", "culture", "food"), [*p[2:7], p[9]])
         adj = {k: v for k, raw in vals if (v := _float(raw)) is None or v != 0}

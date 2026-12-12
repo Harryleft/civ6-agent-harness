@@ -284,7 +284,7 @@ DedicationStatus = _dto('DedicationStatus', (
 ))
 DistrictPlacement = _dto('DistrictPlacement', (
     'x: int; y: int; adjacency: dict[str, float | None]; total_adjacency: float | None; terrain_desc: str; '
-    "resource: str = 'unknown'; improvement: str = 'unknown'"
+    "resource: str = 'unknown'; improvement: str = 'unknown'; resume: bool = False"
 ))
 WonderPlacement = _dto('WonderPlacement', (
     'x: int; y: int; terrain: str; feature: str; has_river: bool; is_coastal: bool; resource: str; improvement: str; '
