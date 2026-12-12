@@ -160,6 +160,8 @@ def validate_arguments(tool: str, arguments: dict) -> list[dict]:
         x, y = arguments.get("target_x"), arguments.get("target_y")
         if (x is None) != (y is None):
             return _issue("target_x" if x is None else "target_y", "dependentRequired", "Provide both placement coordinates.")
+        if x is not None and kind.upper() in ("UNIT", "PROJECT"):
+            return _issue("target_x", "unexpected", "Units and projects do not accept placement coordinates.")
         for field, coordinate in (("target_x", x), ("target_y", y)):
             if coordinate is not None and (type(coordinate) is not int or coordinate < 0):
                 return _issue(field, "minimum", "Placement coordinates must be nonnegative integers.")

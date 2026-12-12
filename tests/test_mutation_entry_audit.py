@@ -36,7 +36,7 @@ city.GetBuildQueue=function() return {CanProduce=function() return true end,
  GetTurnsLeft=function() return 3 end,CurrentlyBuilding=function() return production end} end
 Players[0].GetCities=function() return {FindID=function() return city end} end
 CityProductionDirectives={TRAIN=1}
-GameInfo.Units={UNIT_WARRIOR={Hash=10,Index=3}}
+GameInfo.Units={UNIT_WARRIOR={Hash=10,Index=3,UnitType="UNIT_WARRIOR"}}
 CityOperationTypes={BUILD=1,PARAM_UNIT_TYPE='unit',PARAM_INSERT_MODE='insert',VALUE_EXCLUSIVE=1}
 CityManager={GetCity=function() return city end,CanStartOperation=function() return true end,
  RequestOperation=function() table.insert(submissions,'production');if not production_deferred then production='UNIT_WARRIOR' end end}

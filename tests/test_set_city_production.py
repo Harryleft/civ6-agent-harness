@@ -218,3 +218,52 @@ def test_production_submission_requires_typed_visibility(invalid):
     result = asyncio.run(GameState(conn).set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
     assert result.outcome["status"] == "not_submitted"
     assert "PREFLIGHT_UNAVAILABLE" in result and conn.lua.eval("#submissions") == 0
+
+
+@pytest.mark.parametrize("damage", [
+    "GameInfo.Units.UNIT_WARRIOR.Hash=0",
+    "GameInfo.Units.UNIT_WARRIOR.Index=-1",
+    "GameInfo.Units.UNIT_WARRIOR.UnitType='UNIT_SCOUT'",
+    "CityOperationTypes.VALUE_EXCLUSIVE=nil",
+    "CityOperationTypes.PARAM_INSERT_MODE=CityOperationTypes.PARAM_UNIT_TYPE",
+    "CityManager.CanStartOperation=function() city_id=131073;return true end",
+    "CityManager.CanStartOperation=function() Game.GetWinningTeam=function()return 1 end;return true end",
+])
+def test_no_order_for_unidentified_or_replaced_production_inputs(damage, fast_action_confirmation):
+    conn = production_engine()
+    conn.lua.execute(damage)
+    state = GameState(conn)
+    result = asyncio.run(state.set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
+    assert result.outcome["status"] == "not_submitted"
+    assert conn.lua.eval("#submissions==0") and state.pending_action_summary is None
+
+
+@pytest.mark.parametrize("size", ["1.5", "0/0", "math.huge"])
+def test_queue_size_must_certify_a_real_head(size, fast_action_confirmation):
+    conn = production_engine()
+    conn.lua.execute("city:GetBuildQueue().GetSize=function()return " + size + " end")
+    state = GameState(conn)
+    for _ in range(2):
+        assert "OUTCOME_UNKNOWN" in asyncio.run(state.set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
+    assert conn.lua.eval("#submissions==1")
+
+
+@pytest.mark.parametrize("time,expected", [("7", "|7 turns"), ("nil", ""), ("error('no estimate')", ""), ("1.5", "")])
+def test_production_time_comes_from_verified_queue_not_submission_hint(time, expected):
+    conn = production_engine()
+    conn.lua.execute("""
+city:GetBuildQueue().GetTurnsLeft=function(_,hash)
+ if hash then return 99 end
+ return """ + time + """
+end
+""")
+    result = asyncio.run(GameState(conn).set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
+    assert result == "PRODUCING|UNIT_WARRIOR" + expected
+    assert conn.lua.eval("#submissions==1")
+
+
+@pytest.mark.parametrize("kind,item", [("UNIT","UNIT_WARRIOR"), ("PROJECT","PROJECT_SEND_AID")])
+def test_unplaced_order_cannot_silently_discard_coordinates(kind, item):
+    state = _gs([], [])
+    result = asyncio.run(state.set_city_production(65537, kind, item, 0, 1))
+    assert result.outcome["status"] == "not_submitted" and state.conn.submissions == 0

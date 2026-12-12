@@ -21,6 +21,8 @@ GameInfo.Buildings = {BUILDING_PYRAMIDS=wonder, [4]=wonder, [19]=wonder}
 CityOperationTypes.PARAM_BUILDING_TYPE="building"
 CityOperationTypes.PARAM_X="x"; CityOperationTypes.PARAM_Y="y"
 local queue=city:GetBuildQueue()
+CityProductionDirectives.CONSTRUCT=1
+queue.GetAt=function()return {Directive=1,BuildingType=4} end
 queue.GetCurrentProductionTypeHash=function() return 19 end
 city.GetBuildQueue=function() return queue end
 Map={GetPlot=function(x,y) return {GetX=function() return x end, GetY=function() return y end,
@@ -117,3 +119,17 @@ city.GetDistricts=function() return {Members=function() return ipairs({{
     game = GameState(conn)
     assert produce(make_ctx(game=game), 11).outcome["status"] == expected
     assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("change", [
+    "city:GetBuildQueue().GetSize=function()return 0 end",
+    "city:GetBuildQueue().GetAt=function()return {Directive=1,BuildingType=9} end",
+    "city:GetBuildQueue().GetAt=function()return {Directive=0,BuildingType=4} end",
+])
+def test_wonder_plot_and_hash_cannot_override_a_different_head(change, fast_action_confirmation):
+    conn = WonderConn(old_site=10, fault=None)
+    conn.lua.execute("CityProductionDirectives.CONSTRUCT=1;" + change)
+    state = GameState(conn)
+    result = produce(make_ctx(game=state), 11)
+    assert result.outcome["status"] == "unknown" and state.pending_action_summary
+    assert conn.lua.eval("#submissions==1")

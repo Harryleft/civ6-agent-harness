@@ -1044,8 +1044,8 @@ end
         target = (target_x, target_y) if kind in {"BUILDING", "DISTRICT"} and target_x is not None and target_y is not None else None
         def setup(_scope, token):
             query = lq.build_verify_production(city_id, kind, item_name, target, token)
-            def confirm(rows, receipt):
-                return cities.confirm_production(rows, receipt, item_name, token,
+            def confirm(rows, _):
+                return cities.confirm_production(rows, item_name, token,
                                                  placed_building=kind == "BUILDING" and target is not None)
             return _plan("production", ("city", city_id), query, confirm, success=f"PRODUCING|{item_name}",
                          details=details, tool="set_city_production", accepted=(f"PRODUCING|{item_name}|",)), lq.build_produce_item(
