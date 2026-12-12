@@ -43,3 +43,12 @@ GetX=function()return 6 end,GetY=function()return 17 end}} end}} end
     text = narrate_city_states(status)
     assert '[player 7]' in text
     assert f'capital city id:{expected if expected is not None else "unknown"}' in text
+
+
+def test_envoy_prompt_requires_an_eligible_recipient():
+    lua, rows = native()
+    lua.execute(build_city_states_query(None, {7: True}))
+    status = parse_city_states_response(rows)
+    assert "Use send_envoy" in narrate_city_states(status)
+    status.city_states.clear()
+    assert "Use send_envoy" not in narrate_city_states(status)
