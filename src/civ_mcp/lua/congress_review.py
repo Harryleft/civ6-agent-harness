@@ -74,7 +74,21 @@ local function activeRules(wc, owner)
     end)
     if ok then return active, turns end
 end
-local function ballotReview(wc, owner, baseline)
+-- Request Aid can omit Sender from GetReview. Match only a unique
+-- self-request in the original agenda, including disabled alternatives.
+local function aidRequests(proposals)
+    local requests = {}
+    for _, proposal in ipairs(proposals) do
+        local p = proposal.data
+        if p.TypeName=="WC_EMERGENCY_REQUEST_AID" and p.Target>=0 then
+            local unique = requests[p.Target]==nil and p.Sender==p.Target
+            requests[p.Target] = unique and ballotInteger(p.EmergencyType,-2147483648,2147483647)
+                and p.EmergencyType or false
+        end
+    end
+    return requests
+end
+local function ballotReview(wc, owner, baseline, requests)
     local ok, review = pcall(function() return wc:GetReview(owner) end)
     if not ok or type(review)~="table" then return {} end
     local function localVote(votes, proposal, targetType)
@@ -136,6 +150,10 @@ local function ballotReview(wc, owner, baseline)
                     target=row.TargetPlayer
                     -- Generic competitions omit the -1 sender in the results.
                     if sender==nil and target==-1 then sender=-1 end
+                    if row.TypeName=="WC_EMERGENCY_REQUEST_AID" and sender==nil
+                        and requests[target] and requests[target]==row.EmergencyType then
+                        sender=target
+                    end
                 end
                 assert(ballotInteger(target,-1,63))
                 local id = row.TypeName .. "_" .. target .. "_" .. (sender~=nil and sender or "NONE")
@@ -160,7 +178,6 @@ local function printBallotReview(wc, owner)
         or type(__civmcp_wc_ballots)~="table" then return end
     local turn, civ, seed = Game.GetCurrentGameTurn(), PlayerConfigurations[owner]:GetCivilizationTypeName(),
         GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")
-    local current = ballotReview(wc,owner)
     local active, turns = activeRules(wc,owner)
     local border
     for _, q in pairs(__civmcp_wc_ballots) do
@@ -170,17 +187,21 @@ local function printBallotReview(wc, owner)
         or PlayerConfigurations[owner]:GetCivilizationTypeName()~=civ
         or GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")~=seed
         or wc:IsInSession()~=false or congressStage(Game.GetCurrentTurnSegment(),false)~="NONE" then return end
-    local records, slots = {}, {}
+    local records, slots, requests = {}, {}, {}
     for _, stage in ipairs({"STAGE1","STAGE2"}) do
         local q = __civmcp_wc_ballots[stage]
         if q and q.owner==owner and q.civ==civ and q.seed==seed and turn>=q.turn and turn<=q.turn+1 then
             records[#records+1] = {stage=stage,request=q}
+            for target, emergency in pairs(q.aidRequests or {}) do
+                requests[target] = requests[target]==nil and emergency or false
+            end
             for _, ballot in ipairs(q.ballots) do
                 local key = ballot.kind .. "|" .. ballot.key
                 slots[key] = (slots[key] or 0) + 1
             end
         end
     end
+    local current = ballotReview(wc,owner,false,requests)
     for _, record in ipairs(records) do
         local q = record.request
         if q.favorCost~=nil then

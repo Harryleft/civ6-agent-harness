@@ -218,3 +218,33 @@ def test_proposal_choice_example_round_trips_the_native_key():
     choice = json.loads(report.split("(choose option/votes): ")[1].splitlines()[0])
     assert choice["proposal_key"] == conn.lua.globals().custom + "_-1_NONE"
     assert "WC_STAGE_CONTINUE_REQUESTED" in run(state.queue_wc_votes([RES_VOTE, choice]))
+
+
+@pytest.mark.parametrize("change,expected", [
+    ("", "RECORDED"),
+    ("entry.Sender=2", "UNKNOWN"),
+    ("entry.EmergencyType=777", "UNKNOWN"),
+    ("entry.TargetPlayer=2", "UNKNOWN"),
+    ("entry.Target=1", "UNKNOWN"),
+    ("entry.PlayerVotes[1].Votes=-2", "MISMATCH"),
+    ("list[2]={TypeName=p.TypeName,Target=3,Sender=2,Name='other',Description='other',Disabled=true}", "UNKNOWN"),
+    ("review.Discussions=results", "UNKNOWN"),
+])
+def test_aid_review_needs_one_matching_request_in_the_original_agenda(change, expected):
+    conn = ProposalConn(stage="STAGE2")
+    conn.lua.execute("""
+        list=proposals.Proposals.COMPETITION.ProposalsOfType
+        p=list[1]; p.TypeName="WC_EMERGENCY_REQUEST_AID"; p.Target=3; p.Sender=3
+        p.Type=nil; p.EmergencyType=-435131240
+        review={Resolutions={},Discussions={}}
+        Game.GetWorldCongress().GetReview=function() return review end
+        entry={TypeName=p.TypeName,Type=5,TargetPlayer=3,EmergencyType=p.EmergencyType,
+               PlayerVotes={{PlayerType=0,Votes=2}}}
+        results={COMPETITION={ProposalsOfType={entry}}}
+    """ + change)
+    state = GameState(conn)
+    vote = dict(proposal_key="WC_EMERGENCY_REQUEST_AID_3_3", option=1, votes=2)
+    assert "WC_STAGE_CONTINUE_REQUESTED" in run(state.queue_wc_votes([vote]))
+    conn.lua.execute("review.Discussions=results")
+    ballot, = after_review(state, conn).vote_review
+    assert ballot.key == vote["proposal_key"] and ballot.status == expected
