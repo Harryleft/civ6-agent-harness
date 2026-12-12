@@ -39,7 +39,9 @@ GameInfo={
     Units=rows({}),Buildings=rows({}),Projects=rows({}),
     Districts=rows({{Index=0,Hash=100,DistrictType="DISTRICT_CITY_CENTER"}}),
     Resources=rows({{Index=7,ResourceType="RESOURCE_OIL",ResourceClassType="RESOURCECLASS_STRATEGIC"}}),
-    Improvements=rows({{Index=1,ImprovementType="IMPROVEMENT_MINE"},{Index=2,ImprovementType="IMPROVEMENT_OIL_WELL"}}),
+    Improvements=rows({{Index=1,ImprovementType="IMPROVEMENT_MINE"},{Index=2,ImprovementType="IMPROVEMENT_OIL_WELL",Domain="DOMAIN_LAND"}}),
+    Improvement_ValidResources=rows({{ResourceType="RESOURCE_OIL",ImprovementType="IMPROVEMENT_OIL_WELL"}}),
+    Improvement_ValidBuildUnits=rows({{UnitType="UNIT_BUILDER",ImprovementType="IMPROVEMENT_OIL_WELL"}}),
     Technologies=rows({}),Features=rows({}),
     Terrains={[0]={TerrainType="TERRAIN_GRASS"}}
 }

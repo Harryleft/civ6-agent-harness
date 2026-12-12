@@ -21,3 +21,26 @@ Players[0].GetUnits=function()return {Members=function()return ipairs({builder})
     assert 'idle builders' not in text and 'IDLE BUILDERS' not in text
     assert 'ready no' in text and 'hex distance' in text
     assert 'URGENT' not in text and 'HIGH:' not in text
+
+
+def test_builder_uses_loaded_resource_rules_and_includes_water_plots():
+    conn = ResourceConn()
+    conn.lua.execute("""
+visible=true
+GameInfo.Resources[7].ResourceType='RESOURCE_COPPER'
+GameInfo.Improvements=rows({
+ {Index=1,ImprovementType='IMPROVEMENT_MINE',Domain='DOMAIN_LAND'},
+ {Index=2,ImprovementType='IMPROVEMENT_FISHING_BOATS',Domain='DOMAIN_SEA'}})
+GameInfo.Improvement_ValidResources=rows({
+ {ResourceType='RESOURCE_COPPER',ImprovementType='IMPROVEMENT_MINE'},
+ {ResourceType='RESOURCE_COPPER',ImprovementType='IMPROVEMENT_FISHING_BOATS'}})
+GameInfo.Improvement_ValidBuildUnits=rows({
+ {UnitType='UNIT_BUILDER',ImprovementType='IMPROVEMENT_MINE'},
+ {UnitType='UNIT_BUILDER',ImprovementType='IMPROVEMENT_FISHING_BOATS'}})
+plots[2].GetResourceType=function()return 7 end
+plots[2].IsWater=function()return true end
+plots[3].IsWater=function()return true end
+""")
+    tasks = asyncio.run(GameState(conn).get_builder_tasks()).tasks
+    assert [(t.x, t.improvement) for t in tasks] == [
+        (1, 'IMPROVEMENT_MINE'), (2, 'IMPROVEMENT_FISHING_BOATS'), (3, 'REPAIR')]

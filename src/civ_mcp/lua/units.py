@@ -849,22 +849,26 @@ local function emitTask(pri,px,py,imp,res,cls,city,note)
  local nid,nd=-1,999; for _,b in ipairs(builders) do local d=Map.GetPlotDistance(b.x,b.y,px,py); if d<nd then nid,nd=b.id,d end end
  emit("TASK",pri,px,py,imp,res,cls,city,nid,nd,note or "NATIVE_ELIGIBILITY_UNCHECKED")
 end
-local resImpMap={RESOURCE_OIL="IMPROVEMENT_OIL_WELL"}
-for _,g in ipairs({
- {"IMPROVEMENT_MINE",{"RESOURCE_IRON","RESOURCE_NITER","RESOURCE_COAL","RESOURCE_ALUMINUM","RESOURCE_URANIUM","RESOURCE_DIAMONDS","RESOURCE_JADE","RESOURCE_MERCURY","RESOURCE_SALT","RESOURCE_SILVER","RESOURCE_AMBER"}},
- {"IMPROVEMENT_QUARRY",{"RESOURCE_GYPSUM","RESOURCE_MARBLE","RESOURCE_COPPER","RESOURCE_STONE"}},
- {"IMPROVEMENT_PLANTATION",{"RESOURCE_CITRUS","RESOURCE_COCOA","RESOURCE_COFFEE","RESOURCE_COTTON","RESOURCE_DYES","RESOURCE_INCENSE","RESOURCE_OLIVES","RESOURCE_SILK","RESOURCE_SPICES","RESOURCE_SUGAR","RESOURCE_TEA","RESOURCE_TOBACCO","RESOURCE_WINE","RESOURCE_BANANAS"}},
- {"IMPROVEMENT_CAMP",{"RESOURCE_FURS","RESOURCE_IVORY","RESOURCE_TRUFFLES","RESOURCE_HONEY","RESOURCE_DEER"}},
- {"IMPROVEMENT_PASTURE",{"RESOURCE_HORSES","RESOURCE_CATTLE","RESOURCE_SHEEP"}},
- {"IMPROVEMENT_FARM",{"RESOURCE_MAIZE","RESOURCE_RICE","RESOURCE_WHEAT"}},
- {"IMPROVEMENT_FISHING_BOATS",{"RESOURCE_FISH","RESOURCE_CRABS","RESOURCE_PEARLS","RESOURCE_TURTLES","RESOURCE_WHALES"}},
-}) do for _,n in ipairs(g[2]) do resImpMap[n]=g[1] end end
+local buildable,resourceImprovements={},{}
+for link in GameInfo.Improvement_ValidBuildUnits() do
+ if link.UnitType=="UNIT_BUILDER" and not (link.ValidRepairOnly==true or link.ValidRepairOnly==1) then
+  buildable[link.ImprovementType]=true
+ end
+end
+for link in GameInfo.Improvement_ValidResources() do
+ local info=GameInfo.Improvements[link.ImprovementType]
+ if info and buildable[link.ImprovementType] then
+  local key=link.ResourceType..":"..info.Domain
+  local options=resourceImprovements[key] or {}
+  options[#options+1]=info; resourceImprovements[key]=options
+ end
+end
 local seen,resourceVisibilityKnown={},true
 for _,city in Players[me]:GetCities():Members() do
  local cx,cy,cityName=city:GetX(),city:GetY(),Locale.Lookup(city:GetName())
  for dy=-3,3 do for dx=-3,3 do local px,py=cx+dx,cy+dy; local key=px..","..py
   if not seen[key] then seen[key]=true; local plot=Map.GetPlot(px,py)
-   if plot and plot:GetOwner()==me and not plot:IsWater() and not plot:IsMountain() then
+   if plot and plot:GetOwner()==me and not plot:IsMountain() then
     local distIdx,impIdx,resIdx=plot:GetDistrictType(),plot:GetImprovementType(),knownResourceIndex(me,plot)
     if resIdx==nil then resourceVisibilityKnown=false end
     if distIdx<0 then
@@ -877,11 +881,23 @@ for _,city in Players[me]:GetCities():Members() do
       if ri and resourceWorkUnit(ri)~="UNIT_ARCHAEOLOGIST" then
        local rc,rn=(ri.ResourceClassType or ""),ri.ResourceType:gsub("RESOURCE_","")
        local pri=({RESOURCECLASS_STRATEGIC="urgent",RESOURCECLASS_LUXURY="high",RESOURCECLASS_BONUS="high"})[rc] or "normal"
-       local vi,elig=resImpMap[ri.ResourceType] or "UNKNOWN","NATIVE_ELIGIBILITY_UNCHECKED"
-       if vi~="UNKNOWN" then local ii=GameInfo.Improvements[vi]; if ii and ii.PrereqTech then local ti=GameInfo.Technologies[ii.PrereqTech]; if ti and not Players[me]:GetTechs():HasTech(ti.Index) then elig="PREREQUISITE_TECH_LOCKED" end end end
-       emitTask(pri,px,py,vi,rn,({RESOURCECLASS_STRATEGIC="strategic",RESOURCECLASS_LUXURY="luxury"})[rc] or "bonus",cityName,elig)
+       local options=resourceImprovements[ri.ResourceType..":"..(plot:IsWater() and "DOMAIN_SEA" or "DOMAIN_LAND")] or {}
+       local class=({RESOURCECLASS_STRATEGIC="strategic",RESOURCECLASS_LUXURY="luxury",RESOURCECLASS_BONUS="bonus"})[rc] or "unknown"
+       if #options==0 then emitTask(pri,px,py,"UNKNOWN",rn,class,cityName,"RESOURCE_IMPROVEMENT_UNKNOWN") end
+       for _,info in ipairs(options) do
+        local eligibility="NATIVE_ELIGIBILITY_UNCHECKED"
+        if info.PrereqTech then
+         local tech=GameInfo.Technologies[info.PrereqTech]
+         if tech and not Players[me]:GetTechs():HasTech(tech.Index) then eligibility="PREREQUISITE_TECH_LOCKED" end
+        end
+        if info.PrereqCivic then
+         local civic=GameInfo.Civics[info.PrereqCivic]
+         if civic and not Players[me]:GetCulture():HasCivic(civic.Index) then eligibility="PREREQUISITE_CIVIC_LOCKED" end
+        end
+        emitTask(pri,px,py,info.ImprovementType,rn,class,cityName,eligibility)
+       end
       end
-     elseif impIdx<0 and (resIdx==nil or resIdx<0) then
+     elseif impIdx<0 and not plot:IsWater() and (resIdx==nil or resIdx<0) then
       local fi,ti=plot:GetFeatureType(),plot:GetTerrainType()
       local tn,bestImp=(ti>=0 and GameInfo.Terrains[ti] and GameInfo.Terrains[ti].TerrainType or ""),nil
       if plot:IsHills() then bestImp="IMPROVEMENT_MINE"
