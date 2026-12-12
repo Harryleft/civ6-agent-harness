@@ -278,3 +278,39 @@ def test_transient_missing_session_facts_cannot_finish_ballot(patch):
     confirmed = asyncio.run(state.queue_wc_votes(PLAN))
     assert "WC_STAGE_FINISHED" in confirmed and not state.congress_pending
     assert len(conn.actions) == 1
+
+
+def test_deferred_ballot_rechecks_pause_when_the_stage_arrives():
+    conn, state, _ = setup()
+    conn.lua.execute("in_session=false; segment='TURNSEG_NORMAL'")
+    assert "REGISTERED" in asyncio.run(state.queue_wc_votes(PLAN))
+    conn.lua.execute("""
+GameConfiguration.IsPaused=function() return true end
+in_session=true; segment='TURNSEG_WORLDCONGRESS_1'; Events.WorldCongressStage1.Fire()
+""")
+    assert conn.operations == [] and conn.actions == []
+    result = asyncio.run(state.queue_wc_votes(PLAN))
+    assert "WC_VOTE_PREFERENCES" in result and not state.congress_pending
+
+
+def test_pause_after_first_ballot_blocks_submit_and_turn_continuation():
+    conn, state, _ = setup()
+    conn.lua.execute("""
+local request=UI.RequestPlayerOperation
+UI.RequestPlayerOperation=function(...)
+ request(...)
+ GameConfiguration.IsPaused=function() return true end
+end
+""")
+    result = asyncio.run(state.queue_wc_votes(PLAN))
+    assert [op for _,op,_ in conn.operations] == ["vote"]
+    assert conn.actions == []
+    assert "OUTCOME_UNKNOWN" in result and state.congress_pending
+
+
+def test_unknown_native_pause_cannot_authorize_votes():
+    conn, state, _ = setup()
+    conn.lua.execute("GameConfiguration.IsPaused=function() return nil end")
+    result = asyncio.run(state.queue_wc_votes(PLAN))
+    assert conn.operations == [] and conn.actions == []
+    assert "WC_PAUSED" in result and not state.congress_pending

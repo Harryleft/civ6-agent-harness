@@ -313,7 +313,7 @@ if prior then
     if prior.state~="CONTINUE_REQUESTED" and prior.state~="FAILED" then {_bail("ERR:OUTCOME_UNKNOWN|Stale or partial World Congress request; no votes or continuation resent.")} end
 end
 if current and current:IsInSession() and stage~="STAGE1" and stage~="STAGE2" then {_bail("ERR:WC_PHASE_UNKNOWN|No verified local voting stage; no votes submitted.")} end
-if GameConfiguration.IsPaused() then {_bail("ERR:WC_PAUSED|Unpause before voting; no votes submitted.")} end
+if GameConfiguration.IsPaused()~=false then {_bail("ERR:WC_PAUSED|An unpaused game is required; no votes submitted.")} end
 local q={{token="{token}",owner=me,civ=civ,seed=seed,turn=turn,stage=stage,state="REGISTERED",votes={prefs_lua}}}
 local function cleanup()
     if q.handler then pcall(function() Events.WorldCongressStage1.Remove(q.handler) end); pcall(function() Events.WorldCongressStage2.Remove(q.handler) end) end
@@ -325,6 +325,7 @@ local function handler(eventPlayer)
     if __civmcp_wc_request~=q or q.state ~= "REGISTERED" or (eventPlayer~=nil and eventPlayer~=me) then return end
     local wc=Game.GetWorldCongress(); if not wc or not wc:IsInSession() then return end
     if Game.GetLocalPlayer()~=q.owner or PlayerConfigurations[Game.GetLocalPlayer()]:GetCivilizationTypeName()~=q.civ or GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")~=q.seed or Game.GetCurrentGameTurn()~=q.turn then stop("Request identity/turn changed"); return end
+    if GameConfiguration.IsPaused()~=false then stop("Game pause changed or unavailable before voting"); return end
     local nowStage=congressStage(Game.GetCurrentTurnSegment(),wc:IsInSession())
     if nowStage~="STAGE1" and nowStage~="STAGE2" then stop("Voting stage unavailable"); return end
     if q.stage~="NONE" and q.stage ~= nowStage then stop("Request stage changed"); return end; q.stage=nowStage
@@ -382,7 +383,7 @@ local function handler(eventPlayer)
     local summary={{}}; for _,item in ipairs(plan) do local signed=item.proposal and item.pref.o==2 and -item.count or item.count; summary[#summary+1]=item.pref.kind..":"..item.pref.key.." option="..item.pref.o.." votes="..signed.." cost="..item.cost end
     summary[#summary+1]="favor="..spent.."/"..startingFavor; q.summary=table.concat(summary,"; ")
     local function ownsStage()
-        if __civmcp_wc_request~=q or Game.GetLocalPlayer()~=q.owner or PlayerConfigurations[me]:GetCivilizationTypeName()~=q.civ or GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")~=q.seed or Game.GetCurrentGameTurn()~=q.turn then return false end
+        if GameConfiguration.IsPaused()~=false or __civmcp_wc_request~=q or Game.GetLocalPlayer()~=q.owner or PlayerConfigurations[me]:GetCivilizationTypeName()~=q.civ or GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")~=q.seed or Game.GetCurrentGameTurn()~=q.turn then return false end
         local active=Game.GetWorldCongress(); return active and active:IsInSession()==true and congressStage(Game.GetCurrentTurnSegment(),true)==nowStage
     end
     if not ownsStage() then stop("Request scope changed during validation"); return end
@@ -400,7 +401,7 @@ local function handler(eventPlayer)
     for _,item in ipairs(plan) do if item.proposal then
         if not canContinue() then return end
         local params={{}}; params[PlayerOperations.PARAM_PLAYER_ONE]=item.proposal.data.Sender; params[PlayerOperations.PARAM_PLAYER_TWO]=item.proposal.data.Target; params[PlayerOperations.PARAM_WORLD_CONGRESS_VOTES]=item.count*(item.pref.o==1 and 1 or -1)
-        recordBallot(q,priorReview,item)
+        recordBallot(q,priorReview,item); if not canContinue() then return end
         if UI.RequestPlayerOperation(me, PlayerOperations.WORLD_CONGRESS_DISCUSSION_VOTE,params)==false then print("ERR:OUTCOME_UNKNOWN|WC_REQUEST|"..q.state.."|Native proposal request returned false"); return end
     end end
     if not canContinue() then return end; q.state="SUBMIT_REQUESTED"
@@ -411,7 +412,7 @@ local function handler(eventPlayer)
         -- The balance getter can still return the pre-submit sample in this frame.
         if ownsStage() and (q.favorCost==0 or after~=q.favorBefore) then q.favorAfter=after end
     end
-    q.state = "CONTINUE_REQUESTED"; if UI.RequestAction(ActionTypes.ACTION_ENDTURN)==false then print("ERR:OUTCOME_UNKNOWN|WC_REQUEST|"..q.state.."|Native continuation returned false"); return end
+    if not canContinue() then return end; q.state = "CONTINUE_REQUESTED"; if UI.RequestAction(ActionTypes.ACTION_ENDTURN)==false then print("ERR:OUTCOME_UNKNOWN|WC_REQUEST|"..q.state.."|Native continuation returned false"); return end
     q.continued=true
     pcall(function() local popup = ContextPtr:LookUpControl("/InGame/WorldCongressPopup"); if popup and popup:IsVisible() then LuaEvents.DiplomacyActionView_HideCongress() end end)
     pcall(function() local intro = ContextPtr:LookUpControl("/InGame/WorldCongressIntro"); if intro and intro:IsVisible() then UIManager:DequeuePopup(intro) end end)
