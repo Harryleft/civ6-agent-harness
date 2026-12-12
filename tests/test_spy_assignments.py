@@ -691,3 +691,48 @@ def test_missing_holder_api_does_not_certify_no_prisoners():
     conn.lua.execute("Game.GetPlayers=nil")
     with pytest.raises(LuaError, match="aptive"):
         asyncio.run(GameState(conn).get_spies())
+
+
+@pytest.mark.parametrize("fault", [
+    "GameInfo.Units[1]=nil",
+    "GameInfo.Units[1].UnitType=nil",
+    "u.GetOwner=function()return 1 end",
+])
+def test_public_spy_census_cannot_hide_or_borrow_a_unit(fault):
+    from civ_api import LuaError
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute(fault)
+    with pytest.raises(LuaError, match="On-map"):
+        asyncio.run(GameState(conn).get_spies())
+
+
+@pytest.mark.parametrize("fault", [
+    "Players[1].IsMajor=function()return nil end",
+    "rival.GetNthCapturedSpy=function()return {Name='Agent',NameIndex=20,Level=2} end",
+])
+def test_unknown_holder_or_prisoner_cannot_certify_empty_custody(fault):
+    from civ_api import LuaError
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute("""
+local ours=Players[0]:GetDiplomacy()
+local rival={GetNumSpiesCaptured=function()return 1 end,
+             GetNthCapturedSpy=function()return {OwningPlayer=2} end}
+Players[0].GetDiplomacy=function()return ours end
+Players[1].GetDiplomacy=function()return rival end
+Players[1].GetID=function()return 1 end
+Players[1].IsMajor=function()return true end
+Game.GetPlayers=function()return {Players[0],Players[1]} end
+""" + fault)
+    with pytest.raises(LuaError, match="aptive"):
+        asyncio.run(GameState(conn).get_spies())
+
+
+def test_idle_spy_cannot_offer_an_operation_under_a_different_name():
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute("GameInfo.UnitOperations[14].OperationType='UNITOPERATION_SPY_GAIN_SOURCES'")
+    spy, = asyncio.run(GameState(conn).get_spies())
+    assert "SIPHON_FUNDS" in spy.unknown_ops and "SIPHON_FUNDS" not in spy.available_ops
+    assert "SIPHON_FUNDS" not in spy.mission_targets

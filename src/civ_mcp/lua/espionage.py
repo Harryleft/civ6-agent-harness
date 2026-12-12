@@ -96,13 +96,22 @@ local captiveOK=pcall(function()
   local holder=spyInteger(p:GetID(),0)
   assert(holder<64 and not seen[holder])
   seen[holder]=true
-  if holder==me or (p:IsMajor()==true and ours:HasMet(holder)==true) then
+  local inspect=holder==me
+  if not inspect then
+   local major=p:IsMajor()
+   assert(type(major)=="boolean")
+   -- Only confirmed contacts belong in the visible foreign roster.
+   inspect=major and ours:HasMet(holder)==true
+  end
+  if inspect then
    local dip=p:GetDiplomacy()
    local n=spyInteger(dip:GetNumSpiesCaptured(),0)
    for j=0,n-1 do
     local s=dip:GetNthCapturedSpy(holder,j)
-    if holder==me or s.OwningPlayer==me then
-     emit("CAPTIVE",s.OwningPlayer,holder,Locale.Lookup(s.Name),s.NameIndex,s.Level)
+    local owner=spyInteger(s.OwningPlayer,0)
+    assert(owner<64 and owner~=holder)
+    if holder==me or owner==me then
+     emit("CAPTIVE",owner,holder,Locale.Lookup(s.Name),s.NameIndex,s.Level)
      count=count+1
     end
    end
@@ -145,8 +154,11 @@ local function canTravel(spy, hash, station, targets)
 end
 for i, u in Players[me]:GetUnits():Members() do
     local entry = GameInfo.Units[u:GetType()]
-    if entry and entry.UnitType == "UNIT_SPY" then
+    if not entry or type(entry.UnitType)~="string" or entry.UnitType=="" then
+        print("SPY_ONMAP_QUERY_UNKNOWN")
+    elseif entry.UnitType == "UNIT_SPY" then
         local ok_spy, err_spy = pcall(function()
+            assert(u:GetOwner()==me)
             local x, y = u:GetX(), u:GetY()
             local name = Locale.Lookup(u:GetName())
             local uid = u:GetID()
@@ -195,6 +207,7 @@ for i, u in Players[me]:GetUnits():Members() do
                             local ok,can=pcall(function()
                                 local op=GameInfo.UnitOperations[key]
                                 if not op then return false end
+                                assert(op.OperationType==key and type(op.Hash)=="number" and op.Hash%1==0)
                                 if opName=="TRAVEL" then return canTravel(u,op.Hash,pCity,targets) end
                                 if not pCity or (opName=="COUNTERSPY")~=(cityOwner==me) then return false end
                                 local allowed,plots=missionPlots(u,op.Hash,pCity,opName=="COUNTERSPY")
