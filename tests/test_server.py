@@ -246,7 +246,7 @@ def test_generated_strategy_readers_return_named_reports():
 
     ctx = make_ctx(game=server.GameState(StrategyConn()))
     strategic = run(server.get_strategic_map(ctx))
-    assert "Capital (10,20): N:4" in strategic and "SILK+ at (12,20)" in strategic
+    assert "Capital (10,20): NE:4" in strategic and "SILK+ at (12,20)" in strategic
     dedications = run(server.get_dedications(ctx))
     assert "Golden Age — Classical Era" in dedications and "[3] Monumentality: Golden bonus" in dedications
 
@@ -298,6 +298,15 @@ class TestProposeTrade:
 
 
 class TestSetPolicies:
+
+    @pytest.mark.parametrize("assignments", [
+        "0=POLICY_DISCIPLINE,bad", "0=POLICY_DISCIPLINE,00=POLICY_AGOGE",
+    ])
+    def test_partial_or_conflicting_assignments_do_not_dispatch(self, assignments):
+        ctx = make_ctx()
+        result = run(server.set_policies(ctx, assignments))
+        assert app_of(ctx).game.calls == []
+        assert result.outcome["data"]["submitted"] is False
 
     def test_no_valid_assignments_is_an_error(self):
         ctx = make_ctx()

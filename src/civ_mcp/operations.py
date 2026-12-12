@@ -93,6 +93,22 @@ _NONNEG_INT_FIELDS = ("unit_id", "city_id", "target_unit_id", "individual_id", "
 _issue = lambda path, rule, message: [{"path": path if isinstance(path, list) else [path], "rule": rule, "message": message}]
 
 
+def parse_policy_assignments(value: str) -> dict[int, str]:
+    if "=" not in value:
+        raise ValueError("no valid assignments. Use SLOT=POLICY_ID.")
+    normalized = re.sub(r"\s*=\s*", "=", value.strip())
+    assignments = {}
+    for pair in re.split(r"\s*,\s*|\s+", normalized):
+        match = re.fullmatch(r"([0-9]+)=(POLICY_[A-Z0-9_]+|(?i:NONE))", pair)
+        if match is None:
+            raise ValueError(f"Malformed policy assignment: {pair!r}.")
+        slot = int(match[1])
+        if slot in assignments:
+            raise ValueError(f"Duplicate policy slot: {slot}.")
+        assignments[slot] = match[2].upper()
+    return assignments
+
+
 def validate_arguments(tool: str, arguments: dict) -> list[dict]:
     if tool == "restart_run" and arguments.get("abandon_current_run") is not True:
         return _issue("abandon_current_run", "const", "Explicit authorization to abandon the current run is required.")

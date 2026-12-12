@@ -2,11 +2,10 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
-import re
 import shlex
 
 from civ_mcp.devtools.evidence import CommandError
-from civ_mcp.operations import CITY_ACTIONS, UNIT_ACTIONS, operation, validate_arguments
+from civ_mcp.operations import CITY_ACTIONS, UNIT_ACTIONS, operation, parse_policy_assignments, validate_arguments
 
 GROUPS = {
     "unit": "List units or explicitly issue one unit command.", "city": "Inspect owned cities, per-city religion, workforce and production.",
@@ -257,12 +256,10 @@ def parse_command(line: str) -> Intent:
     if ("target_x" in values) != ("target_y" in values):
         raise CommandError("INVALID_DEBUG_ARGUMENT", "Target coordinates must include both --x and --y", hint=f"Use {words[0]} COMMAND --help and supply both coordinates or neither.")
     if tool == "set_policies":
-        slots, normalized = set(), []
-        for pair in re.split(r"\s*,\s*|\s+", " ".join(values["assignments"]).strip()):
-            match = re.fullmatch(r"([0-9]+)=(POLICY_[A-Z0-9_]+|NONE)", pair.strip())
-            if match is None or int(match[1]) in slots:
-                raise CommandError("INVALID_DEBUG_ARGUMENT", f"Malformed or duplicate policy slot assignment: {pair}", hint="Use policy show, then policy set SLOT=POLICY_ID [SLOT=NONE] --dry-run; assign each slot only once.")
-            slots.add(int(match[1])); normalized.append(f"{int(match[1])}={match[2]}")
-        values["assignments"] = ",".join(normalized)
+        try:
+            assignments = parse_policy_assignments(" ".join(values["assignments"]))
+        except ValueError as exc:
+            raise CommandError("INVALID_DEBUG_ARGUMENT", str(exc), hint="Assign each policy slot only once using SLOT=POLICY_ID.") from exc
+        values["assignments"] = ",".join(f"{slot}={policy}" for slot, policy in assignments.items())
     if tool == "patronize_great_person": values["yield_type"] = "YIELD_" + values.pop("currency").upper()
     return Intent(tool, values, dry_run, execute, changes, since)

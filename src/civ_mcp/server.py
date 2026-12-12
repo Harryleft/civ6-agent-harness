@@ -22,7 +22,7 @@ from civ_mcp.gate import Gate
 from civ_mcp.logger import GameLogger
 from civ_mcp.lua import religion_defense
 from civ_mcp.native_action_recovery import NativePurchaseWitness, confirm_original_purchase
-from civ_mcp.operations import operation, tool_annotations, validate_arguments
+from civ_mcp.operations import operation, parse_policy_assignments, tool_annotations, validate_arguments
 from civ_mcp.results import JournaledText, ResultText, query_result, result_tool
 from civ_mcp.runtime_journal import RuntimeJournal, runtime_directory, unresolved_without_owner
 from civ_mcp.snapshot import pending_facts, pending_requests, read_snapshot
@@ -600,11 +600,9 @@ async def propose_trade(ctx: Context, other_player_id: EntityId, offer_gold: int
 async def set_policies(ctx: Context, assignments: str) -> str:
     parsed, error = {}, None
     try:
-        for pair in assignments.split(","):
-            idx, sep, policy = pair.partition("=")
-            if sep: parsed[int(idx.strip())] = policy.strip()
-        if not parsed: error = "Error: no valid assignments. Format: '0=POLICY_AGOGE,1=POLICY_URBAN_PLANNING'"
-    except ValueError as exc: error = f"Error: Invalid policy slot: {exc}"
+        parsed = parse_policy_assignments(assignments)
+    except ValueError as exc:
+        error = f"Error: {exc}"
     return await _logged(ctx, "set_policies", {"assignments": assignments}, lambda: _get_game(ctx).set_policies(parsed), validation_error=error)
 
 
