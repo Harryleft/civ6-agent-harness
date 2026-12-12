@@ -5,7 +5,7 @@ import math
 from civ_mcp.observation import Observation
 from civ_mcp.lua._helpers import _int
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
-from civ_mcp.lua._query_lib import LUA_FINITE_NN, LUA_READ_SAFE, LUA_RELIGION_SLOTS, end_lua
+from civ_mcp.lua._query_lib import LUA_FINITE_NN, LUA_READ_SAFE, LUA_RELIGION_NAME, LUA_RELIGION_SLOTS, end_lua
 from civ_mcp.lua.models import DemographicEntry, SpaceProject, VictoryPlayerProgress, VictoryProgress
 
 
@@ -115,6 +115,7 @@ def build_victory_proximity_query() -> str:
 
 def build_victory_progress_query() -> str:
     return end_lua(f"""{_LUA_READ}
+{LUA_RELIGION_NAME}
 local me=Game.GetLocalPlayer(); local pDiplo,pCul=Players[me]:GetDiplomacy(),Players[me]:GetCulture()
 local culturePlayers,dPop,dMil,dFood,dGold,dLand,dProd={{}},{{}},{{}},{{}},{{}},{{}},{{}}
 for i=0,62 do local p=Players[i]; if p and p:IsMajor() and p:IsAlive() then
@@ -146,7 +147,7 @@ for i=0,62 do local p=Players[i]; if p and p:IsMajor() and p:IsAlive() then
         emit("CAPITAL",i,holdsOriginal)
         local majRel=religionID(observed(function() return p:GetReligion():GetReligionInMajorityOfCities() end)); local relName="unknown"
         if majRel==-1 then relName="none" elseif majRel~=nil then local r=GameInfo.Religions[majRel]; if r then relName=r.ReligionType end end; emit("RELMAJ",i,relName)
-        if createdRel~=nil and createdRel>=0 then local rE=GameInfo.Religions[createdRel]; emit("RELFOUNDED",i,rE and Locale.Lookup(rE.Name) or "Unknown") end
+        if createdRel~=nil and createdRel>=0 then emit("RELFOUNDED",i,foundedReligionName(createdRel)) end
     end
     local totalPop,totalFood,totalProd,ownedPlots=0,0,0,0
     local landKnown,seenPlots=true,{{}}

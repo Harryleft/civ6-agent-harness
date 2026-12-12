@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from civ_mcp.lua._helpers import SENTINEL
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
+from civ_mcp.lua._query_lib import LUA_RELIGION_NAME
 from civ_mcp.lua.models import (
     BeliefInfo,
     CityReligionInfo,
@@ -48,7 +49,7 @@ print("{SENTINEL}")
 
 
 def build_religion_beliefs_query() -> str:
-    return LUA_JSON + r"""
+    return LUA_JSON + LUA_RELIGION_NAME + r"""
 local rows,emit=rowSink()
 local me = Game.GetLocalPlayer()
 local pRel = Players[me]:GetReligion()
@@ -59,7 +60,7 @@ local pantheon = pRel:GetPantheon()
 if relCreated >= 0 then
     local rRow = GameInfo.Religions[relCreated]
     if rRow then
-        emit("MYRELIGION", rRow.ReligionType, Locale.Lookup(rRow.Name))
+        emit("MYRELIGION", rRow.ReligionType, foundedReligionName(relCreated))
     end
 end
 emit("STATUS", relCreated, pantheon, tonumber(string.format("%.0f", faith)))
@@ -155,7 +156,7 @@ def parse_pantheon_status_response(lines: list[str]) -> PantheonStatus:
 
 
 def build_religion_status_query() -> str:
-    return LUA_JSON + r"""
+    return LUA_JSON + LUA_RELIGION_NAME + r"""
 local rows,emit=rowSink()
 local me = Game.GetLocalPlayer()
 local pVis = PlayersVisibility[me]
@@ -173,18 +174,14 @@ for pid = 0, 62 do
                     local cityRel = c:GetReligion()
                     local majRel = cityRel:GetMajorityReligion()
                     local relName = "none"
-                    if majRel >= 0 then
-                        local r = GameInfo.Religions[majRel]
-                        if r then relName = Locale.Lookup(r.Name) end
-                    end
+                    if majRel >= 0 then relName = foundedReligionName(majRel) end
                     local pop = c:GetPopulation()
                     local followers = A()
                     local rels = cityRel:GetReligionsInCity()
                     if rels then
                         for _, r in ipairs(rels) do
                             if r.Religion >= 0 then
-                                local rn = GameInfo.Religions[r.Religion]
-                                local rName = rn and Locale.Lookup(rn.Name) or "Unknown"
+                                local rName = foundedReligionName(r.Religion)
                                 followers[#followers+1] = A({rName, r.Followers})
                             end
                         end
@@ -203,8 +200,7 @@ for i = 0, 62 do
         nMajors = nMajors + 1
         local majRel = p:GetReligion():GetReligionInMajorityOfCities()
         if majRel >= 0 then
-            local r = GameInfo.Religions[majRel]
-            local rName = r and Locale.Lookup(r.Name) or "Unknown"
+            local rName = foundedReligionName(majRel)
             relTotals[rName] = (relTotals[rName] or 0) + 1
         end
     end

@@ -95,3 +95,14 @@ local function religionSlots()
  return countOK and count or nil, limitOK and limit or nil
 end
 """
+
+
+LUA_RELIGION_NAME = """
+local function foundedReligionName(id)
+    local ok, name = pcall(function() return Game.GetReligion():GetName(id) end)
+    if ok and type(name) == "string" and name ~= "" then return Locale.Lookup(name) end
+    local entry = GameInfo.Religions[id]
+    if entry and not entry.RequiresCustomName then return Locale.Lookup(entry.Name) end
+    return "Unknown"
+end
+"""

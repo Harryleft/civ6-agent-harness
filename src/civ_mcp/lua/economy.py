@@ -10,10 +10,11 @@ from civ_mcp.lua._helpers import (
     _lua_get_unit,
 )
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
+from civ_mcp.lua._query_lib import LUA_RELIGION_NAME
 from civ_mcp.lua.models import TradeDestination, TraderInfo, TradeRouteStatus
 
 
-_TRADE_CONTEXT = r"""
+_TRADE_CONTEXT = LUA_RELIGION_NAME + r"""
 local tm = Game.GetTradeManager()
 local qm = Game.GetQuestsManager()
 local tradeQuest = GameInfo.Quests["QUEST_SEND_TRADE_ROUTE"]
@@ -35,7 +36,7 @@ local function routeReligion(city)
     local ok, id = pcall(function() return city:GetReligion():GetMajorityReligion() end)
     if not ok or type(id) ~= "number" then return nil, "" end
     local name = ""
-    if id >= 0 then pcall(function() name = Locale.Lookup(GameInfo.Religions[id].Name) end) end
+    if id >= 0 then name = foundedReligionName(id) end
     return id, name
 end
 local function routePressure(side, originPlayer, originID, player, destinationID, religion)

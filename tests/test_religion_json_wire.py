@@ -144,3 +144,17 @@ def test_json_pantheon_rows_keep_dto_and_narration():
     status = lq.parse_pantheon_status_response(encoded)
     assert status == expected
     assert narrate.narrate_pantheon_status(status) == narrate.narrate_pantheon_status(expected)
+
+
+
+def test_custom_founded_religion_uses_the_name_held_in_the_current_game():
+    conn = SpreadConn()
+    conn.lua.execute("""
+Game.GetReligion=function()return {GetName=function(_,id) if id==0 then return 'Sun and Moon' end end}end
+GameInfo.Religions[0].RequiresCustomName=true
+""")
+    status = asyncio.run(GameState(conn).get_religion_status())
+    own = status.cities[0]
+    assert own.majority_religion == 'Sun and Moon'
+    assert own.followers['Sun and Moon'] == 4
+    assert any(item.religion_name == 'Sun and Moon' for item in status.summary)

@@ -4,7 +4,7 @@ import re
 
 from civ_mcp.observation import Observation
 from civ_mcp.lua._helpers import SENTINEL, _int
-from civ_mcp.lua._query_lib import LUA_RELIGION_SLOTS
+from civ_mcp.lua._query_lib import LUA_RELIGION_NAME, LUA_RELIGION_SLOTS
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua.models import (
     GameOverStatus,
@@ -16,7 +16,7 @@ from civ_mcp.lua.models import (
 
 
 def build_overview_query() -> str:
-    return LUA_JSON + LUA_RELIGION_SLOTS + r"""
+    return LUA_JSON + LUA_RELIGION_NAME + LUA_RELIGION_SLOTS + r"""
 local rows,emit=rowSink()
 local id = Game.GetLocalPlayer()
 local p = Players[id]
@@ -97,9 +97,7 @@ for i = 0, 62 do
         local rType = Players[i]:GetReligion():GetReligionTypeCreated()
         if rType >= 0 then
             if i == id or pDiplo:HasMet(i) then
-                local rName = "Unknown"
-                local rEntry = GameInfo.Religions[rType]
-                if rEntry then rName = Locale.Lookup(rEntry.Name) end
+                local rName = foundedReligionName(rType)
                 local oCfg = PlayerConfigurations[i]
                 local civName = Locale.Lookup(oCfg:GetCivilizationShortDescription())
                 emit("REL", i, civName, rName)
