@@ -98,3 +98,9 @@ def test_player_slots_are_not_dense_target_indices():
     rows = [list(r) for r in JSON_ROWS]
     rows[2][4], rows[2][10] = "PLAYER", ["0:Mali", "3:Spain"]
     assert lq.parse_world_congress_response(json_lines(rows)).resolutions
+
+
+@pytest.mark.parametrize("phase", ["true|STAGE1", "false|RESOLUTION"])
+def test_finished_receipt_requires_inactive_session_and_segment(phase):
+    with pytest.raises(ValueError):
+        lq.parse_congress_phase([f"WC_PHASE|{phase}|237|FINISHED"])

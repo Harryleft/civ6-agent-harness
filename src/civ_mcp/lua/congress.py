@@ -193,6 +193,11 @@ def parse_congress_phase(lines: list[str]) -> tuple[bool, str, int, str]:
         raise ValueError("World Congress native phase is malformed")
     if session == "true" and stage == "NONE":
         raise ValueError("Active World Congress cannot have an inactive stage")
+    # These two receipts are produced only by the corresponding branches
+    # of _congress_phase_rows_lua, even when the segment lags the session.
+    if ((receipt == "FINISHED" and (session != "false" or stage != "NONE"))
+            or (receipt == "STALE" and session != "true")):
+        raise ValueError("World Congress receipt contradicts the session")
     if not turn.isascii() or not turn.isdecimal():
         raise ValueError("Invalid World Congress phase turn")
     return session == "true", stage, int(turn), receipt
@@ -366,7 +371,7 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
             if len(p) != 12 or type(p[1]) is not int or p[1] in resolutions:
                 raise ValueError("Invalid or duplicate World Congress resolution")
             if (type(p[7]) is not bool or type(p[8]) is not int or p[11] not in ("", "A", "B")
-                    or not all(isinstance(p[i], str) for i in (2, 3, 4, 5, 6, 9))
+                    or not all(isinstance(p[i], str) for i in (2, 3, 4, 5, 6, 9)) or not p[2].strip()
                     or (not p[7] and (p[8] != -1 or p[9] or p[11]))
                     or not isinstance(p[10], list) or any(not isinstance(t, str) for t in p[10])):
                 raise ValueError("Malformed World Congress outcome or targets")

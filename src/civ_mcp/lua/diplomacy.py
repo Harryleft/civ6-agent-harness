@@ -568,6 +568,12 @@ _rel_step("proposed",function() return DealManager.SendWorkingDeal(DealProposalA
 _rel_step("close",function() return DiplomacyManager.CloseSession(sid) end); print("OK:PROPOSED|"..name)""")
 
 
+_REPORT_ACTIONS = frozenset({
+    "DIPLOMATIC_DELEGATION", "DECLARE_FRIENDSHIP", "DENOUNCE", "RESIDENT_EMBASSY",
+    "Open Borders (via propose_trade)", "MAKE_ALLIANCE", "DECLARE_WAR",
+})
+
+
 def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
     civs: dict[int, CivInfo] = {}
     identities: dict[int, tuple[str | None, str | None]] = {}
@@ -595,7 +601,7 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
         elif tag == "CIV":
             if len(parts) != 13 or type(parts[1]) is not int or not 0 <= parts[1] <= 62 or parts[1] in civs:
                 raise ValueError("Invalid or duplicate diplomatic player")
-            if not valid_cells(parts[2:], "ssbbsiibbbb"):
+            if not valid_cells(parts[2:], "ssbbsiibbbb") or parts[8] < 0:
                 raise ValueError("Unknown diplomatic relationship flag")
             # War is read separately even before contact. Other values are redacted.
             if not parts[4] and (parts[2:4] != ["Unmet Civilization", "Unknown Leader"]
@@ -652,7 +658,8 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
                 civ.num_cities = parts[2]
             elif tag == "ACTIONS":
                 if (len(parts) != 3 or not isinstance(parts[2], list)
-                        or any(not isinstance(a, str) or not a.strip() for a in parts[2])
+                        or any(not isinstance(a, str) or a not in _REPORT_ACTIONS for a in parts[2])
+                        or (civ.is_at_war and "DECLARE_WAR" in parts[2])
                         or len(set(parts[2])) != len(parts[2])):
                     raise ValueError("Invalid diplomatic action list")
                 civ.available_actions = list(parts[2])

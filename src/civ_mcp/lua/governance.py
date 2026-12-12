@@ -5,7 +5,7 @@ import re
 
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, SENTINEL, native_integer
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
-from civ_mcp.lua._query_lib import LUA_BOOL_FIELD, LUA_CS_TYPES, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_GOVERNOR_COUNTDOWN, LUA_READ_SAFE, end_lua
+from civ_mcp.lua._query_lib import LUA_BOOL_FIELD, LUA_CS_TYPES, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_GOVERNOR_COUNTDOWN, LUA_INT, LUA_READ_SAFE, end_lua
 from civ_mcp.lua.models import (
     AppointedGovernor, CityStateInfo, DedicationChoice, DedicationStatus,
     EnvoyStatus, GovernmentStatus, GovernorInfo, GovernorPromotion,
@@ -152,8 +152,12 @@ def build_city_states_query(player_id: int | None = None, eligibility: dict[int,
         values = ",".join(f"[{t}]={str(a).lower()}" for t, a in (eligibility or {}).items() if a is not None)
         prefix = f"local finished=false; local nativeCanSend={{{values}}}\n"
         can_send = "local allowed=nativeCanSend[i]"
-    return prefix + LUA_CS_TYPES + end_lua(f"""local me={owner}; local pInfluence=Players[me]:GetInfluence(); local pDiplo=Players[me]:GetDiplomacy()
-local tokens,count=pInfluence:GetTokensToGive(),0
+    return prefix + LUA_CS_TYPES + LUA_INT + end_lua(f"""local me={owner}; local pInfluence=Players[me]:GetInfluence(); local pDiplo=Players[me]:GetDiplomacy()
+local function envoyCount(value)
+    assert(integer(value) and value>=0,"ENVOY_COUNT_UNKNOWN")
+    return value
+end
+local tokens,count=envoyCount(pInfluence:GetTokensToGive()),0
 print("TOKENS|"..tokens..(finished and "|FINAL" or ""))
 local function identityFlag(v)
     assert(type(v)=="boolean","CITY_STATE_IDENTITY_UNKNOWN")
@@ -190,7 +194,7 @@ for i=0,62 do
                     local id=cap:GetID(); if type(id)=="number" and id>=0 and id==math.floor(id) then capitalID=tostring(id) end
                 end
             end)
-            print("CS|"..i.."|"..name:gsub("|","/").."|"..csType.."|"..csInf:GetTokensReceived(me).."|"..suzID.."|"..suzName:gsub("|","/").."|"..canSend.."|"..capitalID)
+            print("CS|"..i.."|"..name:gsub("|","/").."|"..csType.."|"..envoyCount(csInf:GetTokensReceived(me)).."|"..suzID.."|"..suzName:gsub("|","/").."|"..canSend.."|"..capitalID)
         end
     end
 end

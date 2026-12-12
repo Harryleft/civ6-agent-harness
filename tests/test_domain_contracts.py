@@ -15,7 +15,8 @@ from test_domain_transitions import EGYPT_CITIES
 
 def observations():
     yield "CY251", capture()
-    for path in sorted(SAMPLE.parent.glob("domain-*.json")):
+    for path in [*sorted(SAMPLE.parent.glob("domain-*.json")),
+                 *(SAMPLE.with_name(f"{name}-mali.json") for name in ("ballot", "branch", "geneva", "terminal"))]:
         for entry in json.loads(path.read_text()):
             yield entry["source"], entry["frames"]
 
@@ -32,11 +33,18 @@ def changes(key, lines):
             copy[index][column] = value
             return [prefix + "|" + json.dumps(dict(frame, rows=copy), ensure_ascii=False), *lines[1:]]
 
-        power = center = None
+        power = center = slot = None
+        declaring = {r[1] for r in rows if r[0] == "ACTIONS" and "DECLARE_WAR" in r[2]}
         hidden = {r[1] for r in rows if r[0] == "CIV" and r[8] < 3}
         for i, r in enumerate(rows):
             if r[0] == "CIV" and not r[4]:
                 yield "unmet", edit(i, 10, True)
+            elif r[0] == "CIV":
+                yield "negative_access", edit(i, 8, -1)
+                if r[1] in declaring:
+                    yield "war_twice", edit(i, 5, True)
+            elif r[0] == "ACTIONS":
+                yield "invented_action", edit(i, 2, ["SEND_FREE_GOLD"])
             elif r[0] == "MILITARY":
                 if power is not None:
                     yield "own_strength", edit(i, 3, power + 1)
@@ -47,18 +55,27 @@ def changes(key, lines):
                 center = r[3:5]
             elif r[0] == "AGENDA" and r[1] in hidden and r[2] == "HIDDEN":
                 yield "hidden_agenda", edit(i, 4, "disclosed")
-            elif r[0] == "SPY" and r[12] == "idle" and len(r) >= 16:
+            elif r[0] == "SPY":
+                if slot is not None:
+                    yield "two_generations", edit(i, 1, slot + 65536)
+                slot = r[1]
+                if r[12] != "idle" or len(r) < 16:
+                    continue
                 yield "unknown_action", edit(i, 14, ["IMPOSSIBLE_ACTION"])
                 if r[15].get("TRAVEL"):
                     yield "duplicate_destination", edit(i, 15, dict(r[15], TRAVEL=r[15]["TRAVEL"] * 2))
-            elif r[0] == "WC_RES" and r[7]:
-                yield "wrong_phase", edit(i, 7, False)
+            elif r[0] == "WC_RES":
+                yield "missing_resolution", edit(i, 2, " ")
+                if r[7]:
+                    yield "wrong_phase", edit(i, 7, False)
         if key == "congress":
             for i, line in enumerate(lines):
                 if line.startswith("WC_PHASE|"):
                     fields = line.split("|")
                     if fields[4] == "NONE":
                         yield "unbound_allocation", [*lines, "WC_ALLOCATION|resolution:1 option=1 votes=1 cost=0"]
+                    if fields[1] == "false":
+                        yield "inactive_stale", [*lines[:i], "|".join([*fields[:4], "STALE", *fields[5:]]), *lines[i+1:]]
                     fields[3] = "-1"
                     yield "negative_turn", [*lines[:i], "|".join(fields), *lines[i+1:]]
                 if line.startswith("WC_ALLOCATION|"):
@@ -80,6 +97,11 @@ def changes(key, lines):
                 if row[5] in names:
                     yield "suzerain_identity", replace(6, names[row[5]] + "!")
                 names[row[5]] = row[6]
+        elif row[0] in ("UNIT", "BUILDING", "DISTRICT", "PROJECT"):
+            # Preserve group and detail keys. A missing item must still fail.
+            yield "blank_order", [l.replace(f"|{row[1]}|", "| |") for l in lines]
+            if row[0] in ("DISTRICT", "PROJECT"):
+                yield "unquoted_gold", replace(4, "99")
         elif row[0] == "PURCHASE":
             if row[5] != "nil":
                 if row[3] in balances:
@@ -133,7 +155,9 @@ def test_five_domains_against_live_projections():
         "unmet", "own_strength", "city_center", "hidden_agenda", "unknown_action",
         "duplicate_destination", "wrong_phase", "negative_turn", "unbound_allocation",
         "conflicting_allocation", "empty_minor", "suzerain_identity", "split_budget",
-        "blocked_purchase", "unsupported_price",
+        "blocked_purchase", "unsupported_price", "negative_access", "war_twice", "invented_action",
+        "two_generations", "missing_resolution", "inactive_stale",
+        "blank_order", "unquoted_gold",
     }
 
 

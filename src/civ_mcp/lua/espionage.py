@@ -271,7 +271,7 @@ def _string_list(value):
 
 
 def _validate_spies(records, owner):
-    ids = set()
+    slots = set()
     for row in records:
         if row[0] == "SPY_OWNER":
             continue
@@ -285,7 +285,7 @@ def _validate_spies(records, owner):
         if (row[0] != "SPY" or len(row) not in (13, 14, 15, 16, 17)
                 or any(type(row[i]) is not int for i in (1, 3, 4, 9))
                 or not isinstance(row[2], str) or not row[2].strip() or not isinstance(row[8], str)
-                or row[1] < 0 or row[1] in ids
+                or row[1] < 0 or row[1] % 65536 in slots
                 or type(row[7]) not in (int, float) or not isinstance(row[11], str)):
             raise ValueError("Malformed or duplicate spy")
         if ((row[5] is not None and (type(row[5]) is not int or row[5] < 1))
@@ -297,7 +297,9 @@ def _validate_spies(records, owner):
                 or (row[11] == "COUNTERSPY" and row[9] not in (-1, owner))
                 or (row[9] == owner and row[11] in SPY_OPERATIONS and row[11] not in ("COUNTERSPY", "TRAVEL"))):
             raise ValueError("Spy mission conflicts with status or host")
-        ids.add(row[1])
+        # Multiple spies may share a city, but two generations cannot
+        # occupy the same local unit slot at one instant.
+        slots.add(row[1] % 65536)
         ops = _string_list(row[10])
         routes = _string_list(row[13]) if len(row) >= 14 else []
         unknown = _string_list(row[14]) if len(row) >= 15 else []

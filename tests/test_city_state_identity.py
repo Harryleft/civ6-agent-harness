@@ -126,3 +126,15 @@ Players[2]=""" + player)
     lua.execute(build_city_states_query(owner, {7: True}))
     city, = parse_city_states_response(rows).city_states
     assert city.suzerain_id is None and city.suzerain_name == "unknown"
+
+
+@pytest.mark.parametrize("owner", [None, 0])
+@pytest.mark.parametrize("damage", [
+    'Players[0]:GetInfluence().GetTokensToGive=function() return "1" end',
+    'Players[7]:GetInfluence().GetTokensReceived=function() return "2" end',
+])
+def test_envoy_numbers_cannot_be_coerced_by_the_line_protocol(owner, damage):
+    lua, rows = native()
+    lua.execute(damage)
+    with pytest.raises(LuaError, match="ENVOY_COUNT_UNKNOWN"):
+        lua.execute(build_city_states_query(owner, {7: True}))

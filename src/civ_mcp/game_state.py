@@ -589,10 +589,14 @@ end
         lines = await self._query(lq.build_city_states_observation(scope.owner, scope.civilization, scope.seed, scope.turn, eligibility), context="read")
         if any(l.startswith("ERR:") for l in lines) or sum(l.startswith("TOKENS|") for l in lines) != 1:
             raise ValueError("City-state engine observation unavailable: " + "; ".join(lines))
-        if await self._actions.prepare_scope(self._game_identity) != scope:
+        # A winner can be declared while GameCore reads balances without
+        # changing the turn. Recheck on the existing final UI scope read.
+        tail, final = await self._gameplay_rows(_scope_probe("ACTION_SCOPE") + f'print("{lq.SENTINEL}")')
+        if [r for r in tail if r.startswith("ACTION_SCOPE|")] != [
+                f"ACTION_SCOPE|{scope.civilization}|{scope.seed}|{scope.turn}|{scope.owner}"]:
             raise ValueError("City-state local world/player/turn changed during observation")
         status = lq.parse_city_states_response(lines)
-        if ui.game_over:
+        if ui.game_over or final:
             status.game_over = True
             for city in status.city_states:
                 city.can_send_envoy = False

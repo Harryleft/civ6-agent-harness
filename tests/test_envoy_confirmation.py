@@ -336,3 +336,15 @@ def test_envoy_write_rechecks_terminal_state_even_with_positive_native_permissio
     result = asyncio.run(getattr(state, action)(3))
     assert "REFUSED" in result and state.pending_action_summary is None
     assert conn.lua.eval("reviews+#submissions") == 0
+
+
+def test_terminal_transition_during_core_balance_read_closes_ui_permissions():
+    class LateOutcome(EnvoyConn):
+        async def execute_read(self, code):
+            rows = await super().execute_read(code)
+            self.lua.execute('Game.GetWinningTeam=function() return 2 end')
+            return rows
+
+    status = asyncio.run(GameState(LateOutcome()).get_city_states())
+    assert status.game_over and status.tokens_available == 3
+    assert all(c.can_send_envoy is False for c in status.city_states)

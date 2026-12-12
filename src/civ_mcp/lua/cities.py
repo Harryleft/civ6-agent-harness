@@ -812,7 +812,11 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
         elif len(parts) >= 3 and parts[0] in ("UNIT", "BUILDING", "DISTRICT", "PROJECT"):
             if len(parts) > 3 and parts[3] != "nil" and not re.fullmatch(r"[0-9]+", parts[3]):
                 raise ValueError("Invalid production duration")
+            if not parts[1].strip():
+                raise ValueError("Missing production item identity")
             gold = float(parts[4]) if len(parts) > 4 else -1
+            if parts[0] in ("DISTRICT", "PROJECT") and gold != -1:
+                raise ValueError("Unexpected gold quote on a production-only order")
             if not math.isfinite(gold) or (gold < 0 and gold != -1):
                 raise ValueError("Invalid production gold price")
             is_repair, rx, ry = len(parts) > 5 and parts[5] == "REPAIR", None, None
