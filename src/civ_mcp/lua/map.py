@@ -266,7 +266,11 @@ def build_settle_advisor_query(unit_index: int) -> str:
     return f"""local me=Game.GetLocalPlayer(); local unit=UnitManager.GetUnit(me,{unit_index}%65536)
 if unit==nil then {_bail("ERR:UNIT_NOT_FOUND")} end
 if {unit_index}>=65536 and unit:GetID()~={unit_index} then {_bail("ERR:UNIT_ID_CHANGED")} end
-local sx,sy,vis,pTech=unit:GetX(),unit:GetY(),PlayersVisibility[me],Players[me]:GetTechs()
+local rule=GameInfo.Units[unit:GetType()]
+local canFound=rule and rule.FoundCity
+if canFound==false or canFound==0 then {_bail("ERR:UNIT_CANNOT_FOUND_CITY")} end
+if canFound~=true and canFound~=1 then {_bail("ERR:FOUNDING_CAPABILITY_UNKNOWN")} end
+local sx,sy,vis=unit:GetX(),unit:GetY(),PlayersVisibility[me]
 {_SETTLE_PREAMBLE}
 for dy=-5,5 do for dx=-5,5 do
     local cx,cy=sx+dx,sy+dy; local cPlot=Map.GetPlot(cx,cy)

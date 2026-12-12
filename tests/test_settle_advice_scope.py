@@ -58,3 +58,19 @@ def test_empty_local_query_does_not_hide_an_extra_global_scan_or_change_scope():
     result=asyncio.run(GameState(conn).get_settle_advisor(65541))
     assert conn.calls==1
     assert 'local' in result and 'map settle-global' in result
+
+
+def test_local_settlement_advice_requires_a_unit_with_founding_capacity():
+    conn = SettleConn()
+    conn.lua.execute("""
+GameInfo.Units={[2]={FoundCity=false}}
+UnitManager={GetUnit=function() return {
+ GetID=function() return 65541 end,GetType=function()return 2 end,
+ GetX=function() return 5 end,GetY=function() return 0 end} end}
+""")
+    state = GameState(conn)
+    assert 'UNIT_CANNOT_FOUND_CITY' in asyncio.run(state.get_settle_advisor(65541))
+    conn.lua.execute('GameInfo.Units[2].FoundCity=true')
+    assert 'settlement terrain possibilities' in asyncio.run(state.get_settle_advisor(65541))
+    conn.lua.execute('GameInfo.Units[2]=nil')
+    assert 'FOUNDING_CAPABILITY_UNKNOWN' in asyncio.run(state.get_settle_advisor(65541))
