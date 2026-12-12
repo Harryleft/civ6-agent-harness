@@ -57,10 +57,10 @@ class GameConnection:
                 f"Cannot connect to Civ 6 at {self.host}:{self.port}: {exc}. "
                 "FireTuner did not submit a game command during connection setup. "
                 "Make sure Civ 6 is running with EnableTuner enabled. "
-                "Only one FireTuner client can hold the connection: if the game is running, close any other "
-                "civ6 debug session and any leftover civ-mcp process before retrying; a restarted game also "
-                "needs its new tuner connection. At the main menu no game is loaded: use game menu "
-                "and save menu-load with a confirmed checkpoint instead of retrying gameplay reads."
+                "A world change can temporarily remove the tuner port. Keep the current controller, "
+                "inspect civ6 tuner status, and retry a read after loading finishes. "
+                "If a different controller already owns the game connection, use its session. "
+                "At the native main menu use save load with a verified save to resume a game."
             ) from exc
 
         except asyncio.CancelledError:
