@@ -1,6 +1,8 @@
 import asyncio
 import json
 
+import pytest
+
 from civ_api import lua as lq
 from civ_api import narrate_overview
 from civ_api import decode_rows
@@ -91,3 +93,18 @@ def test_treasury_display_preserves_fractional_balance_and_income():
     report = narrate_overview(lq.parse_overview_response(frame("OVERVIEW_JSON", rows)))
     assert "Gold: 99.75 (-19.5/turn) | Income: 13.5 | Maintenance: -33" in report
     assert "Faith: 14.75" in report
+
+
+@pytest.mark.parametrize("mutation", ["wrong_tag", "second_world", "fractional_player", "boolean_turn"])
+def test_overview_requires_one_typed_primary_world_row(mutation):
+    rows = [row.copy() for row in JSON_ROWS]
+    if mutation == "wrong_tag":
+        rows[0][0] = "OTHER_REPORT"
+    elif mutation == "second_world":
+        rows.append(["OVERVIEW", 250, 1, *rows[0][3:]])
+    elif mutation == "fractional_player":
+        rows[0][2] = 0.75
+    else:
+        rows[0][1] = True
+    with pytest.raises(ValueError):
+        lq.parse_overview_response(frame("OVERVIEW_JSON", rows))

@@ -5,7 +5,7 @@ import re
 from civ_mcp.observation import Observation
 from civ_mcp.lua._helpers import SENTINEL, _int
 from civ_mcp.lua._query_lib import LUA_RELIGION_NAME, LUA_RELIGION_SLOTS
-from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
+from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
 from civ_mcp.lua.models import (
     GameOverStatus,
     GameOverview,
@@ -292,9 +292,13 @@ def parse_overview_response(lines: list[str]) -> GameOverview:
     records = decode_rows(lines, "OVERVIEW_JSON")
     if not records:
         raise ValueError("Empty overview response")
+    if records[0][0] != "OVERVIEW" or any(p[0] == "OVERVIEW" for p in records[1:]):
+        raise ValueError("Overview requires one leading world row")
     parts = records[0][1:]
     if len(parts) != len(_MAIN_FIELDS):
         raise ValueError(f"Overview response has {len(parts)} fields, expected {len(_MAIN_FIELDS)}: {lines[0]}")
+    if not valid_cells(parts[:2], "ii") or parts[0] < 0 or not 0 <= parts[1] <= 63:
+        raise ValueError("Overview turn or local player ID is invalid")
     values = {
         "unit_maintenance": None, "unit_breakdown": None,
         "explored_land": 0, "total_land": 0, "religions_founded": None,
