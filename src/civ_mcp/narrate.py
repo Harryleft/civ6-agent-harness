@@ -240,7 +240,14 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
             (c.food_surplus == 0 and c.turns_to_grow <= 0, "    !! STAGNANT: 0 food surplus; cause not established by this query"),
             (c.turns_to_grow > 15, f"    !! SLOW GROWTH: {c.turns_to_grow} turns to next pop; inspect food, housing and native growth modifiers"),
         )
-        dists = " ".join(f"{k.replace('DISTRICT_', '')}({xy})" for v in (c.districts or []) for k, xy in [v.split("@")])
+        def district_label(location):
+            kind, _, xy = location.partition("@")
+            label = f"{kind.removeprefix('DISTRICT_')}({xy})"
+            if c.completed_districts is None or location not in c.completed_districts:
+                return label + " [completion unconfirmed]"
+            return label + " [complete]"
+
+        dists = " ".join(district_label(location) for location in c.districts or [])
         pillaged = [v.replace("DISTRICT_", "") for v in (c.pillaged_districts or [])] + [v.replace("BUILDING_", "") for v in (c.pillaged_buildings or [])]
         p_tiles = [v.replace("@", " (") + ")" for v in (c.pillaged_improvements or [])]
         res = [v.replace("@", " (") + ")" for v in (c.unimproved_resources or [])]

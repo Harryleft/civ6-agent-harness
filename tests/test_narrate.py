@@ -40,3 +40,17 @@ def test_city_list_preserves_yields_and_uses_native_starvation_forecast():
             assert 'STAGNANT' not in report and 'food deficit' in report
             assert ('population loss in 4t' in report) == (forecast == 4)
             assert 'will lose population!' not in report
+
+
+def test_placed_district_and_completed_district_are_distinct():
+    from civ_api import narrate_cities
+    from city_fixtures import city_row, frame
+
+    cities, _ = lq.parse_cities_response(frame([city_row()]))
+    city = cities[0]
+    city.districts = ["DISTRICT_SUGUBA@22,28", "DISTRICT_CAMPUS@22,29"]
+    city.completed_districts = city.districts[:1]
+    for compact in (False, True):
+        report = narrate_cities(cities, compact=compact)
+        assert "SUGUBA(22,28) [complete]" in report
+        assert "CAMPUS(22,29) [completion unconfirmed]" in report
