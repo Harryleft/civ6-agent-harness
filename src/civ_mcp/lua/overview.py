@@ -178,18 +178,18 @@ local function done()
     print("GAME_OVER|"..encode({schema_version=1,rows=rows}))
     print("{SENTINEL}")
 end
-local winTeam, victorySelector = nil, nil
-pcall(function() winTeam, victorySelector = Game.GetWinningTeam() end)
+local winnerKnown, winTeam, victorySelector = pcall(Game.GetWinningTeam)
 local me = Game.GetLocalPlayer()
-local meAlive = true
-pcall(function()
-    local value = Players[me]:IsAlive()
-    if type(value) == "boolean" then meAlive = value end
-end)
+local aliveKnown, meAlive = pcall(function() return Players[me]:IsAlive() end)
 local function integer(value)
     return type(value) == "number" and value == value and math.abs(value) < math.huge and value == math.floor(value)
 end
-if not integer(winTeam) or winTeam < 0 then
+if not aliveKnown or type(meAlive) ~= "boolean" or not winnerKnown or (winTeam ~= nil and not integer(winTeam)) then
+    emit("GAME_OUTCOME_UNKNOWN")
+    done()
+    return
+end
+if winTeam == nil or winTeam < 0 then
     if not meAlive then
         emit("GAME_OVER", "DEFEAT", "Unknown", "Elimination", "dead", "Unknown", -1)
     else
@@ -249,13 +249,8 @@ def _gameover_status(fields: list) -> GameOverStatus:
 
 
 def parse_gameover_response(lines: list[str]) -> GameOverStatus | None:
-    game_over = None
-    for fields in _gameover_rows(lines):
-        if fields == ["GAME_ACTIVE"]:
-            return None
-        if fields and fields[0] == "GAME_OVER":
-            game_over = fields
-    return _gameover_status(game_over) if game_over else None
+    selected = [line for line in lines if line == SENTINEL or line.startswith("GAME_OVER|{")]
+    return observe_gameover_response(selected).require_complete()
 
 
 def _valid_gameover(fields: list) -> bool:

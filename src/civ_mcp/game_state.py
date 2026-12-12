@@ -391,7 +391,7 @@ class GameState:
         for ctx, build in (("write", lq.build_gameover_check), ("read", lq.build_gameover_check_gamecore)):
             try: return await self._query(build(), lq.parse_gameover_response, context=ctx)
             except Exception: log.debug("Game-over check failed in %s", "InGame" if ctx == "write" else "GameCore", exc_info=ctx == "read")
-        return None
+        raise ValueError("Game outcome unknown: both native contexts failed to confirm the outcome")
 
     async def get_units(self, *, on_confirmation: Callable[[str], None] | None = None) -> list[lq.UnitInfo]:
         await self._maybe_confirm_before_read(on_confirmation)

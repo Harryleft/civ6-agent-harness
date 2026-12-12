@@ -172,3 +172,14 @@ def test_existing_turn_limit_detection_does_not_invent_a_score_victory():
     status=run(GameState(conn).check_game_over())
     assert status is not None and status.is_defeat
     assert status.victory_type=='TurnLimit'
+
+
+def test_unreadable_winner_or_liveness_does_not_report_active_game():
+    conn = TerminalConn()
+    conn.lua.execute('Game.GetWinningTeam=function() error("winner unavailable") end')
+    with pytest.raises(ValueError, match="outcome unknown"):
+        run(GameState(conn).check_game_over())
+    assert conn.calls == ['write', 'read']
+    conn.lua.execute('Game.GetWinningTeam=function() return -1 end; Players[0].IsAlive=function() return nil end')
+    with pytest.raises(ValueError, match="outcome unknown"):
+        run(GameState(conn).check_game_over())
