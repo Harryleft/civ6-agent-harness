@@ -78,7 +78,7 @@ local function ballotReview(wc, owner)
     local ok, review = pcall(function() return wc:GetReview(owner) end)
     if not ok or type(review)~="table" then return {} end
     local function localVote(votes, proposal, targetType)
-        assert(type(votes)=="table")
+        assert(type(votes)=="table","Missing player selections")
         local found = false
         local playerField = proposal and "PlayerType" or "PlayerID"
         for _, vote in pairs(votes) do
@@ -90,7 +90,7 @@ local function ballotReview(wc, owner)
                 assert(ballotInteger(count,proposal and -2147483647 or 0,2147483647))
                 local option = vote.OptionChosen
                 if proposal then option = count>0 and 1 or (count<0 and 2 or 0) end
-                assert(ballotInteger(option,proposal and 0 or 1,2))
+                assert(ballotInteger(option,proposal and 0 or 1,2),"Invalid vote option")
                 found = {option=option,count=math.abs(count),
                     target=not proposal and reviewTarget(targetType,vote.ResolutionTarget) or nil}
             end
@@ -98,13 +98,17 @@ local function ballotReview(wc, owner)
         return found
     end
     local knownRes, resolutions, rules = pcall(function()
-        assert(type(review.Resolutions)=="table")
+        assert(type(review.Resolutions)=="table","Resolution review unavailable")
         local rows, winners = {}, {}
         for key, row in pairs(review.Resolutions) do
             if key~="Stage" then
                 assert(type(row)=="table" and ballotInteger(row.Type,-2147483648,4294967295))
-                local id = tostring(row.Type)
-                assert(rows[id]==nil)
+                -- GetReview uses a database index. GetResolutions and our requests use the hash.
+                local definition=GameInfo.Resolutions[row.Type]
+                assert(definition and ballotInteger(definition.Hash,-2147483648,4294967295),"Unknown review resolution")
+                assert(row.Type==definition.Index or row.Type==definition.Hash,"Resolution identity mismatch")
+                local id = tostring(definition.Hash)
+                assert(rows[id]==nil,"Duplicate review resolution")
                 rows[id] = localVote(row.PlayerSelections,false,row.TargetType)
                 winners[id] = winningRule(row) or false
             end
@@ -118,8 +122,16 @@ local function ballotReview(wc, owner)
             assert(type(category)=="table" and type(category.ProposalsOfType)=="table")
             for _, row in pairs(category.ProposalsOfType) do
                 assert(type(row)=="table" and type(row.TypeName)=="string" and row.TypeName~=""
-                    and ballotInteger(row.Target,-1,63) and (row.Sender==nil or ballotInteger(row.Sender,-1,63)))
-                local id = row.TypeName .. "_" .. row.Target .. "_" .. (row.Sender~=nil and row.Sender or "NONE")
+                    and (row.Sender==nil or ballotInteger(row.Sender,-1,63)))
+                local target,sender=row.Target,row.Sender
+                if row.TargetPlayer~=nil then
+                    assert(target==nil or target==row.TargetPlayer)
+                    target=row.TargetPlayer
+                    -- Generic competitions omit the -1 sender in the results.
+                    if sender==nil and target==-1 then sender=-1 end
+                end
+                assert(ballotInteger(target,-1,63))
+                local id = row.TypeName .. "_" .. target .. "_" .. (sender~=nil and sender or "NONE")
                 assert(rows[id]==nil)
                 rows[id] = localVote(row.PlayerVotes,true)
             end
@@ -127,7 +139,7 @@ local function ballotReview(wc, owner)
         return rows
     end)
     return {resolution=knownRes and resolutions or nil,proposal=knownProp and proposals or nil,
-        rules=knownRes and rules or nil}
+        rules=knownRes and rules or nil, resolutionError=not knownRes and tostring(resolutions) or nil}
 end
 local function recordBallot(q, prior, item)
     local kind, key = item.pref.kind, item.pref.key

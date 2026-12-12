@@ -132,3 +132,42 @@ resolutions[1].ChosenLabel="B"
     assert "Next session in 19 turns" in report
     assert "Resolution — Outcome B" in report
     assert "Local plan allocation" in report
+
+
+def test_review_uses_resolution_index_while_ballot_uses_hash():
+    conn = ProposalConn()
+    conn.lua.execute("""
+        GameInfo.Resolutions[13].Index=0
+        GameInfo.Resolutions[0]=GameInfo.Resolutions[13]
+        review={Resolutions={},Discussions={}}
+        Game.GetWorldCongress().GetReview=function() return review end
+    """)
+    state = GameState(conn)
+    run(state.queue_wc_votes([RES_VOTE, PROP_VOTE]))
+    conn.lua.execute("""
+        review.Resolutions={[0]={Type=0,PlayerSelections={
+            {PlayerID=0,OptionChosen=1,Votes=3,ResolutionTarget="YIELD_SCIENCE"}}}}
+    """)
+    assert after_review(state, conn).vote_review[0].status == 'RECORDED'
+    conn.lua.execute('GameInfo.Resolutions[0].Index=8')
+    assert after_review(state, conn).vote_review[0].status == 'UNKNOWN'
+
+
+@pytest.mark.parametrize('extra,expected', [
+    ('', 'RECORDED'), ('Target=3,', 'UNKNOWN'), ('Sender=3,', 'UNKNOWN'),
+])
+def test_generic_proposal_review_has_targetplayer_and_no_sender(extra, expected):
+    conn = ProposalConn()
+    conn.lua.execute("""
+        proposals.Proposals.COMPETITION.ProposalsOfType[1].Sender=-1
+        review={Resolutions={},Discussions={}}
+        Game.GetWorldCongress().GetReview=function() return review end
+    """)
+    state = GameState(conn)
+    vote = PROP_VOTE | {'proposal_key': 'WC_EMERGENCY_WORLD_FAIR_-1_-1', 'votes': 2}
+    assert 'WC_STAGE_CONTINUE_REQUESTED' in run(state.queue_wc_votes([RES_VOTE, vote]))
+    conn.lua.execute("""
+        review.Discussions={[99]={ProposalsOfType={{TypeName="WC_EMERGENCY_WORLD_FAIR",
+        TargetPlayer=-1,""" + extra + """PlayerVotes={{PlayerType=0,Votes=2}}}}}}
+    """)
+    assert after_review(state, conn).vote_review[1].status == expected
