@@ -37,6 +37,10 @@ def scan(index):
             continue
         body = record["result"]["content"][0]["text"]
         header, item = TABLES[tool]
+        if tool == "get_policies" and "GAME OVER" in body.splitlines():
+            if re.search(item, body, re.M) or "Use set_policies" in body:
+                raise ValueError(f"Final policy choices leaked at {name}{n}")
+            header, item = r"^(\d+) policy slots:", r"^  Slot (\d+) "
         count = re.search(header, body, re.M)
         empty = {"get_spies": "No spies available yet.", "get_city_states": "No known city-states."}
         if not count and empty.get(tool) not in body.splitlines():
@@ -50,8 +54,56 @@ def scan(index):
         if len(ids) + transit != expected or len(ids) != len(set(ids)):
             flagged[tool] += 1
             print(f"{name}{n} {tool} expected={expected} observed={len(ids)+transit} unique={len(set(ids))}")
+    if ("EV", 388) in seen:
+        check_boundary(sessions)
     print(len(seen), "verified receipts", sum(checked.values()), "checked lists", dict(checked))
     print("unrecognized headers", dict(skipped), "review", dict(flagged))
+
+
+def check_boundary(sessions):
+    def receipt(session, sequence, tool):
+        event = json.loads(sessions[session][sequence])
+        assert event["tool"] == tool and not event["is_error"]
+        return event["result"]["content"][0]["text"]
+
+    for session, seq, final, expected in [
+        ("EU", 183, False, (6, 5, 100, 15)),
+        ("EU", 210, True, (6, 5, 106, 18)),
+        ("EV", 7, True, (0, 0, 0, 0)),
+        ("EV", 62, False, (6, 5, 100, 15)),
+        ("EV", 208, True, (0, 0, 0, 0)),
+    ]:
+        doc = json.loads(receipt(session, seq, "get_decision_context"))
+        assert doc["status"] == "ready" and all(doc["checks"].values())
+        assert doc["identity"] == dict(civilization="mali", seed=-1000779520, player_id=0, turn=251 if final else 250)
+        data = {k: v["data"] for k, v in doc["sections"].items()}
+        outcome = data["outcome"]
+        assert (outcome and outcome["is_defeat"] and outcome["victory_type"] == "VICTORY_SCORE") if final else outcome is None
+        items = [o for k, group in data.items() if k.startswith("production_") for o in group]
+        quotes = [q for o in items for q in o["purchases"]]
+        assert (len(items), len(quotes)) == (171, 228)
+        actual = (sum(len(c["available_actions"] or []) for c in data["diplomacy"]),
+                  sum(u["ready_to_move"] is True for u in data["units"]),
+                  sum(o["can_produce"] is True for o in items),
+                  sum(q["can_purchase"] is True for q in quotes))
+        assert actual == expected, (session, seq, actual)
+        if session == "EV" and final:
+            assert all(o["can_produce"] is False and "GAME_OVER" in o["production_reasons"] for o in items)
+            assert all(q["can_purchase"] is False and "GAME_OVER" in q["reasons"] for q in quotes)
+
+    intro = receipt("EV", 343, "get_world_congress")
+    assert "native stage: STAGE1" in intro and intro.count("Resolution #") == 3
+    review = receipt("EV", 351, "get_world_congress")
+    assert "local request FINISHED" in review and "favor=68/73" in review
+    assert "favor balance debit STAGE1 : UNKNOWN" in review
+    for key, option, count in [("1181986504", 2, 1), ("194445045", 2, 2), ("334823573", 1, 5),
+                               ("WC_EMERGENCY_CLIMATE_ACCORDS_-1_-1", 1, 4)]:
+        votes = f"option={option}, votes={count}"
+        assert f"{key}: RECORDED; planned {votes}; observed {votes}" in review
+        if key.isdecimal():
+            assert f"individual target STAGE1 {key}: MATCH" in review
+    assert "Turn 237 -> 238" in receipt("EV", 360, "end_turn")
+    assert "spy:2293766|FABRICATE_SCANDAL|target:16,19|city:9,65536|end_turn:246" in receipt("EV", 380, "spy_action")
 
 
 if __name__ == "__main__":
