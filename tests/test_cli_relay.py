@@ -118,6 +118,7 @@ def test_framing_failure_retains_owner_and_refuses_next_submission(tmp_path, mon
 
 @pytest.mark.parametrize('tcp', [False, True])
 @pytest.mark.parametrize('inherited_encoding', ['utf-8', 'cp936'])
+@pytest.mark.usefixtures('isolated_subprocess_journal')
 def test_real_offline_relay_preserves_unicode_identity_and_authentication(tmp_path, tcp, inherited_encoding):
     script = Path(__file__).resolve().parents[1] / 'scripts/civ6_cli_relay.py'
     # AF_UNIX has a much shorter path limit than the pytest temp directory.

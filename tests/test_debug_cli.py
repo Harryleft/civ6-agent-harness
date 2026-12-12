@@ -244,6 +244,7 @@ def test_malformed_commands_and_schema_errors_do_not_replace_session(tmp_path):
     assert any(event["event"] == "tool_schema" for event in events)
 
 
+@pytest.mark.usefixtures("isolated_subprocess_journal")
 def test_real_cli_offline_mode_uses_one_actual_mcp_process_and_refuses_game_tools(tmp_path):
     output = tmp_path / "cli"
     result = subprocess.run([sys.executable, "-m", "civ_mcp.cli", "debug", "--offline", "--output", str(output)],
@@ -261,6 +262,7 @@ def test_real_cli_offline_mode_uses_one_actual_mcp_process_and_refuses_game_tool
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signal delivery")
+@pytest.mark.usefixtures("isolated_subprocess_journal")
 def test_sigint_keeps_foreground_and_child_until_explicit_quit(tmp_path):
     process = subprocess.Popen([sys.executable, "-m", "civ_mcp.cli", "debug", "--offline", "--output", str(tmp_path / 'proof')],
         cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8')

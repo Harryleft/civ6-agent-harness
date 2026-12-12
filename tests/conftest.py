@@ -1,5 +1,6 @@
 """Fixtures for offline tests; never use an active controller's journal."""
 from pathlib import Path
+import os
 import subprocess
 import sys
 
@@ -16,6 +17,31 @@ def isolated_runtime_journal(monkeypatch, tmp_path):
     from civ_api import server
 
     monkeypatch.setattr(server, "runtime_directory", lambda: tmp_path / "runtime-journal")
+
+
+@pytest.fixture
+def isolated_subprocess_journal(monkeypatch, tmp_path):
+    """Apply the in-process journal fixture to a real offline MCP child as well."""
+    bootstrap = tmp_path / "child-bootstrap"
+    bootstrap.mkdir()
+    (bootstrap / "sitecustomize.py").write_text(
+        "import sys\n"
+        "if sys.orig_argv[-2:] == ['-m', 'civ_mcp']:\n"
+        "    from pathlib import Path\n"
+        "    from civ_api import server\n"
+        "    def runtime_directory():\n"
+        "        directory = Path(__file__).parent / 'runtime-journal'\n"
+        "        directory.mkdir(exist_ok=True)\n"
+        "        return directory\n"
+        "    server.runtime_directory = runtime_directory\n",
+        encoding="utf-8",
+    )
+    paths = [str(bootstrap), str(Path(__file__).resolve().parent)]
+    if existing := os.environ.get("PYTHONPATH"):
+        paths.append(existing)
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(paths))
+    yield
+    assert (bootstrap / "runtime-journal").is_dir(), "MCP child did not use its isolated journal"
 
 
 @pytest.fixture(scope='session')
