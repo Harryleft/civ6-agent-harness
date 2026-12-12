@@ -158,7 +158,7 @@ for i, u in Players[me]:GetUnits():Members() do
             local moves = u:GetMovesRemaining()
             local cityName = "none"
             local cityOwner = -1
-            local availOps, unknownOps = {{}}, {{}}
+            local availOps, unknownOps, targets = {{}}, {{}}, {{}}
             local currentOp = "none"
             local status = "idle"
             if x == -9999 then
@@ -189,12 +189,24 @@ for i, u in Players[me]:GetUnits():Members() do
                                 if not pCity or (opName=="COUNTERSPY")~=(cityOwner==me) then return false end
                                 local allowed,result=UnitManager.CanStartOperation(u,op.Hash,Map.GetPlot(pCity:GetX(),pCity:GetY()),false,true)
                                 if allowed~=true then return allowed end
-                                if opName=="COUNTERSPY" then
-                                    local count=_denseLen(result and result[UnitOperationResults.PLOTS])
-                                    if count==nil then return nil end
-                                    return count>0
+                                local indices=result and result[UnitOperationResults.PLOTS]
+                                local count=0
+                                if indices~=nil then count=_denseLen(indices) end
+                                if count==nil then return nil end
+                                if opName=="COUNTERSPY" and count==0 then return false end
+                                -- Only targetless missions use the station center. The spy may stand on another plot.
+                                local points,seen=A(),{{}}
+                                if count==0 then points[1]=A({{pCity:GetX(),pCity:GetY()}}) end
+                                for _,idx in ipairs(indices or {{}}) do
+                                    if type(idx)~="number" or idx<0 or idx%1~=0 or seen[idx] then return nil end
+                                    seen[idx]=true
+                                    local plot=Map.GetPlotByIndex(idx)
+                                    local station=plot and Cities.GetPlotPurchaseCity(plot)
+                                    if not station or station:GetOwner()~=cityOwner or station:GetID()~=pCity:GetID() then return nil end
+                                    points[#points+1]=A({{plot:GetX(),plot:GetY()}})
                                 end
-                                return allowed
+                                targets[opName]=points
+                                return true
                             end)
                             if not ok or type(can)~="boolean" then table.insert(unknownOps,opName)
                             elseif can then table.insert(availOps,opName) end
@@ -213,7 +225,7 @@ for i, u in Players[me]:GetUnits():Members() do
                 routeList=escapeRoutes(u)
                 status="escaping";currentOp="none";availOps={{}}
             end
-            emit("SPY", uid, name, x, y, rank, xp, moves, cityName, cityOwner, A(availOps), currentOp, status, A(routeList), A(unknownOps))
+            emit("SPY", uid, name, x, y, rank, xp, moves, cityName, cityOwner, A(availOps), currentOp, status, A(routeList), A(unknownOps), targets)
         end)
         if not ok_spy then
             if escapeGate.status=="ACTIVE" then print("SPY_ESCAPE_QUERY_UNKNOWN") end
@@ -258,7 +270,7 @@ def _validate_spies(records, owner):
             if len(row) != 8 or any(type(row[i]) is not int for i in (2, 3, 4, 5, 7)):
                 raise ValueError("Malformed travelling spy")
             continue
-        if (row[0] != "SPY" or len(row) not in (13, 14, 15)
+        if (row[0] != "SPY" or len(row) not in (13, 14, 15, 16)
                 or any(type(row[i]) is not int for i in (1, 3, 4, 5, 9))
                 or row[1] < 0 or row[1] in ids or type(row[6]) not in (int, float)
                 or type(row[7]) not in (int, float) or not isinstance(row[11], str)):
@@ -271,11 +283,23 @@ def _validate_spies(records, owner):
         ids.add(row[1])
         ops = _string_list(row[10])
         routes = _string_list(row[13]) if len(row) >= 14 else []
-        unknown = _string_list(row[14]) if len(row) == 15 else []
+        unknown = _string_list(row[14]) if len(row) >= 15 else []
         if (row[12] not in ("idle", "escaping", "in_transit", "on_mission", "unknown")
                 or (row[12] != "idle" and (ops or unknown)) or (routes and row[12] != "escaping")
                 or len(set(ops + unknown)) != len(ops) + len(unknown)):
             raise ValueError("Conflicting spy operations")
+        if len(row) == 16:
+            targets = row[15]
+            if (not isinstance(targets, dict) or targets.keys() != set(ops) - {"TRAVEL"}
+                    or not targets.keys() <= SPY_OPERATIONS.keys()
+                    or any(row[9] < 0 or (op == "COUNTERSPY") != (row[9] == owner) for op in targets)):
+                raise ValueError("Unbound spy mission targets")
+            for points in targets.values():
+                if (not isinstance(points, list) or not points
+                        or any(not isinstance(p, list) or len(p) != 2 or
+                               any(type(v) is not int or v < 0 for v in p) for p in points)
+                        or len(set(map(tuple, points))) != len(points)):
+                    raise ValueError("Malformed spy mission targets")
 
 
 def parse_spies_response(lines: list[str]) -> list[SpyInfo | CapturedSpy]:
@@ -297,7 +321,7 @@ def parse_spies_response(lines: list[str]) -> list[SpyInfo | CapturedSpy]:
             seen.add((row[1], row[4]))
             spies.append(CapturedSpy(*row[1:], owner))
         records = [r for r in records if r[0] not in ("CAPTIVE", "CAPTIVE_COUNT")]
-    if any(r[0] == "SPY_OWNER" for r in records):
+    if any(r[0] == "SPY_OWNER" or (r[0] == "SPY" and len(r) == 16) for r in records):
         if owner is None or sum(r[0] == "SPY_OWNER" for r in records) != 1:
             raise ValueError("Invalid or duplicate spy owner")
         _validate_spies(records, owner)
@@ -317,7 +341,7 @@ def parse_spies_response(lines: list[str]) -> list[SpyInfo | CapturedSpy]:
         if parts[0] != "SPY":
             continue
         parts = parts[1:]
-        if len(parts) not in (12, 13, 14):
+        if len(parts) not in (12, 13, 14, 15):
             continue
         try:
             uid = int(parts[0])
@@ -325,12 +349,13 @@ def parse_spies_response(lines: list[str]) -> list[SpyInfo | CapturedSpy]:
             current_mission = parts[10].strip()
             status_str = parts[11].strip()
             escape_routes = _string_list(parts[12]) if len(parts) >= 13 else []
-            unknown_ops = _string_list(parts[13]) if len(parts) == 14 else []
+            unknown_ops = _string_list(parts[13]) if len(parts) >= 14 else []
             spies.append(SpyInfo(
                 unit_id=uid, unit_index=uid % 65536, name=parts[1], x=int(parts[2]), y=int(parts[3]),
                 rank=int(parts[4]), xp=int(parts[5]), moves=_int(parts[6]), city_name=parts[7],
                 city_owner=int(parts[8]), local_player_id=owner, available_ops=available_ops, current_mission=current_mission,
                 is_escaping=status_str == "escaping", status=status_str, escape_routes=escape_routes, unknown_ops=unknown_ops,
+                mission_targets=parts[14] if len(parts) == 15 and owner is not None else {},
             ))
         except (ValueError, TypeError, IndexError, AttributeError):
             continue

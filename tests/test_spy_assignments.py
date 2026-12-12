@@ -521,3 +521,37 @@ Events.UnitOperationStarted.Add=function(f) add(f);""" + change + " end")
     state = GameState(conn)
     assert "SPY_ASSIGNMENT_REFUSED" in asyncio.run(state.spy_mission(196608, "GAIN_SOURCES", 10, 10))
     assert state.pending_action_summary is None and conn.lua.eval("#submissions")==0
+
+
+@pytest.mark.parametrize('op,owner,expected', [
+    ('SIPHON_FUNDS', 1, (11, 10)), ('GAIN_SOURCES', 1, (10, 10)), ('COUNTERSPY', 0, (11, 10)),
+])
+def test_roster_gives_an_actionable_plot_without_a_failed_write(op, owner, expected):
+    from civ_api import narrate_spies
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute(f"city.owner={owner}")
+    state = GameState(conn)
+    spy, = asyncio.run(state.get_spies())
+    assert f"{op} ({expected[0]},{expected[1]})" in narrate_spies([spy])
+    assert conn.lua.eval("#submissions") == 0
+    target, = spy.mission_targets[op]
+    assert tuple(target) == expected
+    result = asyncio.run(state.spy_mission(spy.unit_id, op, *target))
+    assert result.startswith("SPY_ASSIGNMENT_STARTED|") and conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("plots", ["{1110,9999}", "{[2]=1110}", "{1110,1110}", "{false}"])
+def test_unknown_mission_plot_does_not_publish_partial_targets(plots):
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute("""
+local check=UnitManager.CanStartOperation
+UnitManager.CanStartOperation=function(unit,op,...)
+ if op==574548564 then return true,{plots=""" + plots + """} end
+ return check(unit,op,...)
+end
+""")
+    spy, = asyncio.run(GameState(conn).get_spies())
+    assert "SIPHON_FUNDS" in spy.unknown_ops and "SIPHON_FUNDS" not in spy.mission_targets
+    assert spy.mission_targets["GAIN_SOURCES"] == [[10, 10]]

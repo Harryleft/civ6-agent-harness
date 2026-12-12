@@ -127,7 +127,10 @@ def narrate_spies(roster: list[lq.SpyInfo | lq.CapturedSpy]) -> str:
         mission = s.current_mission
         if mission == "none" and s.status in ("unknown", "on_mission"):
             mission = "unknown"
-        ops = ", ".join(s.available_ops) or ("unknown" if s.status == "unknown" or s.unknown_ops else "none")
+        def operation(name):
+            plots = s.mission_targets.get(name, [])
+            return " ".join([name, *(f"({x},{y})" for x, y in plots)])
+        ops = ", ".join(map(operation, s.available_ops)) or ("unknown" if s.status == "unknown" or s.unknown_ops else "none")
         return (
             f"  id:{s.unit_id} [{rank}] {s.name} — at {loc} | moves:{s.moves} | xp:{s.xp}"
             f"{_w(mission != 'none', f' | mission: {mission}')}"
@@ -144,7 +147,7 @@ def narrate_spies(roster: list[lq.SpyInfo | lq.CapturedSpy]) -> str:
     if "TRAVEL" in ready:
         actions.append("  Travel: spy_action(unit_id, action='travel', target_x, target_y) — send spy to an eligible city center")
     if ready - {"TRAVEL"}:
-        actions.append("  Mission: spy_action(unit_id, action=MISSION_TYPE, target_x, target_y) — spy must already be in target city")
+        actions.append("  Mission: spy_action(unit_id, action=MISSION_TYPE, target_x, target_y) — choose a plot listed beside that mission in the current city")
     if actions:
         actions.insert(0, "\nActions:")
     def captive_row(s):

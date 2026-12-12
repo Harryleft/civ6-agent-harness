@@ -47,3 +47,16 @@ def test_hotseat_spy_city_ownership_uses_active_player():
         ]}
         spies = lq.parse_spies_response(["SPY_JSON|" + json.dumps(envelope)])
         assert ("[own]" in narrate_spies(spies)) is own
+
+
+def test_plot_choices_require_an_owner_and_exact_operation_bindings():
+    import pytest
+    agent = ["SPY", 65537, "Agent", 10, 11, 1, 0, 1, "Paris", 1, ["SIPHON_FUNDS"], "none", "idle", [], []]
+    for local, choices in [
+        (None, {"SIPHON_FUNDS": [[12, 11]]}), (1, {"SIPHON_FUNDS": [[12, 11]]}),
+        (0, {}), (0, {"TRAVEL": [[12, 11]]}), (0, {"SIPHON_FUNDS": [[12, 11], [12, 11]]}),
+        (0, {"SIPHON_FUNDS": [[True, 11]]}), (0, {"SIPHON_FUNDS": []}),
+    ]:
+        rows = ([["SPY_OWNER", local]] if local is not None else []) + [[*agent, choices]]
+        with pytest.raises(ValueError):
+            lq.parse_spies_response(["SPY_JSON|" + json.dumps(dict(schema_version=2, row_count=len(rows), rows=rows))])
