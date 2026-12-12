@@ -1,3 +1,5 @@
+import re
+
 from civ_mcp.lua._query_lib import LUA_GOVERNOR_COUNTDOWN
 from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, one_row
 
@@ -127,11 +129,26 @@ else print("GOVERNOR_OBSERVED|{token}|"..tostring(detail)) end
 ''', _CONTEXT + LUA_GOVERNOR_COUNTDOWN)
 
 
-def parse_governor_confirmation(lines: list[str], operation: str, governor_type: str, token: str) -> str | None:
-    row = one_row(lines, 'GOVERNOR_CONFIRMED|', 6)
+def parse_governor_confirmation(lines: list[str], operation: str, governor_type: str, token: str,
+                                *, promotion_type: str | None = None, city_id: int | None = None,
+                                target_owner: int | None = None) -> str | None:
+    row = one_row(lines, 'GOVERNOR_CONFIRMED|', 6, forbidden=('GOVERNOR_OBSERVED|', 'ERR:'))
     if row is None:
         return None
     if row[1:4] != [token, operation, governor_type] or row[4] not in ('true', 'false'):
+        return None
+    if operation == "assign_governor":
+        prefix = f"target_owner:{target_owner},city:{city_id},"
+        progress = r"established:(?:true,turns:0|false,turns:(?:[0-9]+|unknown)|unknown,turns:unknown)"
+        if city_id is None or target_owner is None or not re.fullmatch(prefix + progress, row[5]):
+            return None
+    elif operation in ("appoint_governor", "promote_governor"):
+        if operation == "promote_governor" and not promotion_type:
+            return None
+        prefix = f"promotion:{re.escape(promotion_type)}," if promotion_type else ""
+        if not re.fullmatch(prefix + r"spent:[0-9]+", row[5]):
+            return None
+    else:
         return None
     label = 'GOVERNOR_UNCHANGED' if row[4] == 'true' else {
         'appoint_governor': 'APPOINTED', 'promote_governor': 'PROMOTED',

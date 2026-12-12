@@ -131,3 +131,34 @@ def test_pending_governor_request_blocks_other_mutations_but_allows_state_querie
     assert asyncio.run(state.get_governors()).points_spent == 0
     assert conn.lua.eval('#submissions') == 1
     assert state.pending_action_kind == 'appoint_governor'
+
+
+@pytest.mark.parametrize("method,args,old,new", [
+    ("assign_governor", (GOV, 65537), "target_owner:0", "target_owner:5"),
+    ("assign_governor", (GOV, 65537), "city:65537", "city:65538"),
+    ("assign_governor", (GOV, 65537), "established:false,turns:unknown", "established:true,turns:4"),
+    ("promote_governor", (GOV, PROMO), PROMO, "GOVERNOR_EDUCATOR_RESEARCHER"),
+    ("appoint_governor", (GOV,), "spent:1", "spent:-1"),
+])
+def test_governor_receipt_must_match_the_original_operation(method, args, old, new):
+    class DamagedReceipt(GovernorConn):
+        damaged = True
+
+        async def execute_write(self, code):
+            rows = await super().execute_write(code)
+            if self.damaged and any(r.startswith("GOVERNOR_CONFIRMED|") for r in rows):
+                assert any(old in r for r in rows)
+                return [r.replace(old, new) for r in rows]
+            return rows
+
+    conn = DamagedReceipt()
+    if method != "appoint_governor":
+        conn.lua.execute("addGovernor(101)")
+    state = GameState(conn)
+    request = getattr(state, method)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(request(*args))
+    assert state.pending_action_kind == method
+    conn.damaged = False
+    assert "OUTCOME_UNKNOWN" not in asyncio.run(request(*args))
+    assert state.pending_action_kind is None
+    assert conn.lua.eval("#submissions") == 1

@@ -1014,7 +1014,7 @@ class GameState:
             opts = {"promotion_type": promotion_type, "city_id": city_id, "target_owner": owner}
             return _plan(
                 operation, ("player", scope.owner), lq.build_governor_confirmation(operation, governor_type, token, **opts),
-                lambda r, _: lq.parse_governor_confirmation(r, operation, governor_type, token), tag="GOVERNOR",
+                lambda r, _: lq.parse_governor_confirmation(r, operation, governor_type, token, **opts), tag="GOVERNOR",
                 intent=(governor_type, promotion_type, city_id, owner),
                 details={"governor": governor_type, "promotion": promotion_type, "city": city_id, "target_owner": owner},
                 guidance=f"Repeat {operation} with the original governor and target to confirm only. ",
