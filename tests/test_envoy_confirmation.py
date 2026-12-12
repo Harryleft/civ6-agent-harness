@@ -348,3 +348,53 @@ def test_terminal_transition_during_core_balance_read_closes_ui_permissions():
     status = asyncio.run(GameState(LateOutcome()).get_city_states())
     assert status.game_over and status.tokens_available == 3
     assert all(c.can_send_envoy is False for c in status.city_states)
+
+
+@pytest.mark.parametrize("tokens_ui,influence_ui", [(2, 2), (3, 1)])
+def test_stale_envoy_display_cannot_be_used_to_issue_a_request(tokens_ui, influence_ui):
+    conn = EnvoyConn()
+    conn.lua.execute(f"cache_lag=true;uiTokens={tokens_ui};uiReceived={{[3]={influence_ui},[4]=0}}")
+    game = GameState(conn)
+    assert asyncio.run(game.get_city_states()).city_states[0].can_send_envoy is None
+    result = asyncio.run(game.send_envoy(3))
+    assert "ENVOY_REFUSED" in result and game.pending_action_summary is None
+    assert conn.lua.eval("tokens==3 and received[3]==2 and #submissions==0")
+
+
+def test_keep_cannot_use_string_core_balance_even_with_matching_ui():
+    conn, game = review_state("cache_lag=true;uiTokens=3;tokens='3'")
+    assert "KEEP_ENVOYS_REFUSED" in asyncio.run(game.keep_envoys(3))
+    assert conn.lua.eval("reviews==0 and not considered")
+
+
+@pytest.mark.parametrize("change", [
+    "Game.GetWinningTeam=function()return 1 end", "turn=turn+1", "busy=true",
+    "Players[3].IsAlive=function()return false end",
+])
+def test_envoy_revalidates_after_permission_callback(change):
+    conn = EnvoyConn()
+    conn.lua.execute("Players[0]:GetInfluence().CanGiveTokensToPlayer=function() " + change + ";return true end")
+    state = GameState(conn)
+    result = asyncio.run(state.send_envoy(3))
+    assert "ENVOY_REFUSED" in result and state.pending_action_summary is None
+    assert conn.lua.eval("#submissions==0 and tokens==3")
+
+
+def test_core_identity_change_inside_envoy_count_read_cannot_prove_delivery():
+    conn = EnvoyConn()
+    conn.lua.execute("""
+local get=Players[3].GetInfluence
+Players[3].GetInfluence=function()
+ local r=get()
+ local original=r.GetTokensReceived
+ r.GetTokensReceived=function(...)
+  if in_core and #submissions>0 then core_seed=9876 end
+  return original(...)
+ end
+ return r
+end
+""")
+    state = GameState(conn)
+    for _ in range(2):
+        assert "OUTCOME_UNKNOWN" in asyncio.run(state.send_envoy(3))
+    assert state.pending_action_summary and conn.lua.eval("#submissions==1")

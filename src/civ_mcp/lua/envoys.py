@@ -1,4 +1,4 @@
-from civ_mcp.lua._helpers import native_integer
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, native_integer
 from civ_mcp.lua._witness import SENTINEL, W_CORE, W_CORE_SCOPE, emit, j, one_row
 
 
@@ -13,11 +13,14 @@ local function recipientInfluence(target)
 end
 '''
 
-_COUNTS = _RECIPIENT + '''
+_COUNT = '''
 local function count(value)
  assert(type(value)=="number" and value>=0 and value%1==0,"INFLUENCE_COUNT_UNAVAILABLE")
  return value
 end
+'''
+
+_COUNTS = _RECIPIENT + _COUNT + '''
 local function readInfluence(owner,target)
  local influence,received=Players[owner]:GetInfluence(),recipientInfluence(target)
  return count(influence:GetTokensToGive()),count(received:GetTokensReceived(owner)),
@@ -60,14 +63,20 @@ local ok,receipt=pcall(function()
  assert(__civmcpEnvoy==nil or type(__civmcpEnvoy)=="table","RECEIPT_STORAGE_UNAVAILABLE")
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  local owner=Game.GetLocalPlayer()
+ local r=wScope(owner,{{token=token,target={target},tokens={tokens},received={received},targetCiv={j(target_civ)}}})
  local influence=Players[owner]:GetInfluence()
  assert(Players[owner]:GetDiplomacy():HasMet({target})==true,"TARGET_NOT_MET")
  recipientInfluence({target})
  assert(influence:CanGiveInfluence()==true and influence:CanGiveTokensToPlayer({target})==true,"CANNOT_SEND")
- assert(PlayerConfigurations[{target}]:GetCivilizationTypeName()=={j(target_civ)},"TARGET_CHANGED")
+ -- A UI permission is meaningful only against the same baseline as
+ -- GameCore. Do not spend against a prior balance or a replaced recipient.
+ local available,effective,civ=readInfluence(owner,r.target)
+ assert(civ==r.targetCiv,"TARGET_CHANGED")
+ assert(available==r.tokens and effective==r.received,"INFLUENCE_CHANGED")
  assert(type(UI.RequestPlayerOperation)=="function" and PlayerOperations.GIVE_INFLUENCE_TOKEN~=nil
   and PlayerOperations.PARAM_PLAYER_ONE~=nil,"OPERATION_UNAVAILABLE")
- return wScope(owner,{{token=token,target={target},tokens={tokens},received={received},targetCiv={j(target_civ)}}})
+ assert(UI.IsGameCoreBusy()==false and sameScope(r) and not gameTerminal(owner),"ENVOY_SCOPE_CHANGED")
+ return r
 end)
 if not ok then print("ERR:ENVOY_REFUSED|"..tostring(receipt));print("{SENTINEL}");return end
 if not (__civmcpEnvoy and __civmcpEnvoy.token==token) then
@@ -80,7 +89,7 @@ if not (__civmcpEnvoy and __civmcpEnvoy.token==token) then
  end
 end
 print("OK:ENVOY_REQUESTED|player:{target}")
-''', W_CORE + _RECIPIENT)
+''', W_CORE + _COUNTS + LUA_GAME_TERMINAL)
 
 
 def build_envoy_query(target: int, token: str) -> str:
@@ -104,7 +113,8 @@ local observedTokens,observedReceived
 local ok,reason=pcall(function()
  assert(type(r)=="table" and r.token=={j(token)} and r.target=={target},"CORE_RECEIPT_MISSING_OR_MISMATCHED")
  assert(coreScope(r),"CORE_SCOPE_CHANGED_OR_UNKNOWN")
- local tokens,received=readInfluence(r.owner,r.target)
+ local tokens,received,civ=readInfluence(r.owner,r.target)
+ assert(civ==r.targetCiv and coreScope(r),"CORE_SCOPE_CHANGED_OR_UNKNOWN")
  observedTokens,observedReceived=tokens,received
  assert(tokens==r.tokens-1 and received>r.received,"INFLUENCE_DELTA_UNCONFIRMED")
  print("ENVOY_CONFIRMED|"..r.token.."|"..r.owner.."|"..r.target.."|"..r.tokens.."|"..tokens.."|"..r.received.."|"..received)
@@ -155,11 +165,13 @@ def build_keep_envoys_balance(owner: int, civ: str, seed: int, turn: int, token:
 local ok,balance=pcall(function()
  local r={{owner={owner},civ={j(civ)},seed={seed},turn={turn}}}
  assert(coreScope(r))
- return Players[r.owner]:GetInfluence():GetTokensToGive()
+ local balance=count(Players[r.owner]:GetInfluence():GetTokensToGive())
+ assert(coreScope(r))
+ return balance
 end)
 if ok then print("KEEP_BALANCE|{token}|{owner}|"..tostring(balance))
 else print("ERR:KEEP_BALANCE_UNKNOWN") end
-''', W_CORE_SCOPE)
+''', _COUNT, W_CORE_SCOPE)
 
 
 def build_keep_envoys(expected: int, token: str) -> str:
