@@ -102,6 +102,9 @@ BALLOT_POINTS = [("EV", n) for n in (311, 374, 388)]
 BRANCH_MALI = SAMPLE.with_name("branch-mali.json")
 BRANCH_POINTS = [("EV", n) for n in (107, 188, 211)]
 BRANCH_ITEMS = (*SPAIN_ITEMS, "UNIT_SETTLER", "PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB")
+GENEVA = SAMPLE.with_name("geneva-mali.json")
+GENEVA_POINTS = [("EW", n) for n in (50, 73, 265, 314, 383, 431, 510, 595)]
+GENEVA_POINTS.extend(("EX", n) for n in (30, 136, 188, 211))
 
 
 def project(index, sources=POINTS, item="UNIT_CULTIST", cities=CITIES, partners=(), *, routes=False, governors=False, queues=False):
@@ -892,6 +895,57 @@ def test_changed_envoy_and_production_survive_score_boundary():
     assert not any(c.can_send_envoy for c in final["envoys"].city_states)
 
 
+def test_geneva_two_spies_one_plot_and_owner_scoped_governor():
+    states = mali_states(GENEVA, GENEVA_POINTS, [1, 2, 3])
+    def roster(k):
+        return {s.unit_id: s for s in states[k]["spies"]}
+
+    for key, owner, counts in [("EW50", 4, (12, 10)), ("EW73", 9, (10, 10)), ("EW383", 9, (10, 12))]:
+        state = states[key]
+        amani, = [g for g in state["governors"].appointed if g.governor_type == "GOVERNOR_THE_AMBASSADOR"]
+        assert (amani.assigned_city_owner, amani.assigned_city_id) == (owner, 65536)
+        assert {c.player_id: c.effective_envoys for c in state["envoys"].city_states} == dict(zip([4, 9], counts))
+        assert state["envoys"].tokens_available == 14
+    assert roster("EW314")[None].return_turn == 244
+    assert roster("EW431")[2359296].name == roster("EW314")[None].name
+    pair = roster("EW510")
+    assert set(pair) == {2359296, 2293766}
+    assert {(s.city_owner, s.x, s.y) for s in pair.values()} == {(9, 16, 19)}
+    assert pair[2293766].mission_end_turn == 246 and pair[2293766].current_mission == "FABRICATE_SCANDAL"
+    assert "FABRICATE_SCANDAL" not in pair[2359296].available_ops
+    assert set(roster("EW595")) == {2359296}
+    assert "FABRICATE_SCANDAL" in roster("EW595")[2359296].available_ops
+    assert states["EW510"]["trade_2"].current_alliance is None
+    assert states["EW595"]["trade_2"].current_alliance == "RESEARCH"
+    for k in ("EX30", "EX211"):
+        assert roster(k)[2359296].mission_end_turn == 254
+    assert states["EX211"]["envoys"].game_over
+    assert states["EX136"]["queues"][196610] == ("DISTRICT_SUGUBA", 1)
+    assert states["EX188"]["queues"][196610] == ("BUILDING_MARKET", 1)
+
+
+def replay_spy_notice(index):
+    from civ_api import GameState, lua
+    states = mali_states(GENEVA, GENEVA_POINTS, [1, 2, 3])
+
+    def snapshot(key, turn):
+        units = {s.unit_id: lua.UnitInfo(s.unit_id, s.unit_index, s.name, "UNIT_SPY", s.x, s.y, 0, 1, 100, 100)
+                 for s in states[key]["spies"]}
+        return lua.TurnSnapshot(turn, units, {}, "", "")
+
+    path = Path(".scratch/civ6/AdvancedSeven-20261212-EW/debug.jsonl")
+    raw = next(b for b in path.read_bytes().splitlines() if json.loads(b)["sequence"] == 605)
+    assert sha256(raw).hexdigest() == index["EW", 605]
+    text = json.loads(raw)["result"]["content"][0]["text"]
+    scope, frames = unpack(text, {"notifications": None})
+    assert scope == (("CIVILIZATION_MALI", -1000779520, 0), 246)
+    notices = lua.parse_notifications_response(frames["notifications"])
+    event, = GameState._diff_snapshots(snapshot("EW510", 245), snapshot("EW595", 246), notices)
+    assert "id:2293766" in event.message and "id:2359296" not in event.message
+    assert "NOTIFICATION_SPY_KILLED" in event.message and "unit ID unverified" in event.message
+    print(event.message)
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
@@ -900,6 +954,7 @@ if __name__ == "__main__":
                          (INDONESIA, project(index, INDONESIA_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (SESSION, project(index, SESSION_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (BENTZ, project(index, BENTZ_POINTS, LATE_MALI_ITEMS, CITIES, [2], routes=True, governors=True, queues=True)),
+                         (GENEVA, project(index, GENEVA_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (BALLOT_MALI, project(index, BALLOT_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (BRANCH_MALI, project(index, BRANCH_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (FINAL_MALI, project(index, FINAL_POINTS, SPAIN_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
@@ -949,6 +1004,8 @@ if __name__ == "__main__":
     test_harbor_escape_promotion_and_same_turn_interruption()
     test_congress_aid_alliance_expiry_and_commerce()
     test_final_trade_replacement_and_mission_beyond_terminal_turn()
+    test_geneva_two_spies_one_plot_and_owner_scoped_governor()
+    replay_spy_notice(index)
     test_new_ballot_branch_and_arriving_spy()
     test_changed_envoy_and_production_survive_score_boundary()
     print(f"Verified {total} live observations against raw receipts")
