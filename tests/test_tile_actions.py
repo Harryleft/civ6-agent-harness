@@ -4,7 +4,7 @@ import asyncio
 import pytest
 
 from civ_api import server
-from civ_api import GameState
+from civ_api import GameState, ResultText
 from test_server import make_ctx, app_of
 from test_unit_readiness import ReadyConn
 
@@ -293,7 +293,6 @@ end
 
 def test_turn_status_keeps_visible_popup_guidance_for_deferred_construction(monkeypatch):
     from unittest.mock import AsyncMock
-    from civ_mcp.results import ResultText
 
     conn = TileActionConn()
     state = GameState(conn)
