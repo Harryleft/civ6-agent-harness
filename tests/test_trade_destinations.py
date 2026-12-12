@@ -223,3 +223,17 @@ def test_partial_destination_set_is_not_a_complete_choice(damage):
 
     with pytest.raises(ValueError, match="TRADE_DESTINATIONS_UNKNOWN"):
         BrokenDestinations().query()
+
+
+def test_destination_preserves_zero_yields_when_other_side_cannot_be_priced():
+    from civ_api import narrate_trade_destinations
+    conn = TradeConn()
+    conn.lua.execute("""
+for _,part in ipairs({'PotentialRoute','Path','Modifiers'})do
+ tradeManager['CalculateOriginYieldsFrom'..part]=function()return {0,0,0,0,0,0}end
+end
+""")
+    destinations = conn.query()
+    assert destinations[0].origin_yields == ""
+    assert destinations[0].dest_yields is None
+    assert "destination yields unknown" in narrate_trade_destinations(destinations)

@@ -146,9 +146,13 @@ def belief_row(belief: object) -> str:
 
 def trade_suffix(item: object, *, include_trading_post: bool = False) -> str:
     yields = []
-    if item.origin_yields:
+    if item.origin_yields is None:
+        yields.append("origin yields unknown")
+    elif item.origin_yields:
         yields.append(item.origin_yields)
-    if item.dest_yields:
+    if item.dest_yields is None:
+        yields.append("destination yields unknown")
+    elif item.dest_yields:
         yields.append(f"-> dest: {item.dest_yields}")
     flags = []
     if item.has_quest:

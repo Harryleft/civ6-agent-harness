@@ -196,3 +196,26 @@ def test_corrupt_roster_cannot_report_partial_or_duplicate_traders(damage):
 
     with pytest.raises(ValueError, match="route roster"):
         asyncio.run(GameState(BrokenRoster()).get_trade_routes())
+
+
+def test_trade_yields_include_components_after_a_missing_index():
+    conn = RouteConn()
+    conn.lua.execute("""
+local y=Players[0]:GetCities():FindID(10):GetTrade():GetOutgoingRoutes()[1].OriginYields
+y[3],y[2]=y[2],nil
+""")
+    active = asyncio.run(GameState(conn).get_trade_routes()).traders[0]
+    assert active.origin_yields == "Food:1 Gold:2.5"
+
+
+def test_missing_route_yields_distinguish_unknown_from_no_income():
+    conn = RouteConn()
+    conn.lua.execute("""
+local r=Players[0]:GetCities():FindID(10):GetTrade():GetOutgoingRoutes()[1]
+r.OriginYields=nil
+r.DestinationYields={}
+""")
+    status = asyncio.run(GameState(conn).get_trade_routes())
+    active = status.traders[0]
+    assert active.origin_yields is None and active.dest_yields == ""
+    assert "origin yields unknown" in narrate.narrate_trade_routes(status)

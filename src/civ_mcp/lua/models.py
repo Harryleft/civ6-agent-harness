@@ -322,12 +322,12 @@ GPAdvisorResult = _dto('GPAdvisorResult', (
 ))
 TradeDestination = _dto('TradeDestination', (
     'city_name: str; owner_name: str; x: int; y: int; is_domestic: bool; is_city_state: bool = False; has_quest: bool = False; '
-    "has_trading_post: bool = False; origin_yields: str = ''; dest_yields: str = ''; pressure_out: float | None = None; religion_out: str = ''; "
+    "has_trading_post: bool = False; origin_yields: str | None = ''; dest_yields: str | None = ''; pressure_out: float | None = None; religion_out: str = ''; "
     "pressure_in: float | None = None; religion_in: str = ''"
 ))
 TraderInfo = _dto('TraderInfo', (
     "unit_id: int; x: int; y: int; has_moves: bool; on_route: bool = False; route_origin: str = ''; route_dest: str = ''; "
-    "route_owner: str = ''; is_domestic: bool = False; origin_yields: str = ''; dest_yields: str = ''; pressure_out: float | None = None; "
+    "route_owner: str = ''; is_domestic: bool = False; origin_yields: str | None = ''; dest_yields: str | None = ''; pressure_out: float | None = None; "
     "religion_out: str = ''; pressure_in: float | None = None; religion_in: str = ''; has_quest: bool = False; is_city_state: bool = False"
 ))
 TradeRouteStatus = _dto('TradeRouteStatus', 'capacity: int; active_count: int; traders: list[TraderInfo] = []; ghost_count: int = 0; occupied_slots: int | None = None')

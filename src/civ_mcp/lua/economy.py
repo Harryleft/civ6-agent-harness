@@ -174,7 +174,7 @@ local function enrichDest(i, city, cx, cy)
     local pOut = routePressure("Destination", me, origCID, i, destinationID, majRel)
     local destRel, relIn = routeReligion(city)
     local pIn = routePressure("Origin", me, origCID, i, destinationID, destRel)
-    local oy, dy = "", ""
+    local oy, dy
     pcall(function()
         local y1 = tm:CalculateOriginYieldsFromPotentialRoute(me, origCID, i, city:GetID())
         local y2 = tm:CalculateOriginYieldsFromPath(me, origCID, i, city:GetID())
@@ -227,9 +227,9 @@ print("{{SENTINEL}}")
 """).replace("{SENTINEL}", SENTINEL)
 
 
-def _parse_compact_yields(s: str) -> str:
+def _parse_compact_yields(s: str | None) -> str | None:
     if not s:
-        return ""
+        return s
     _names = {
         "F": "Food",
         "P": "Prod",
@@ -285,7 +285,7 @@ def _trade_facts(parts: list, start: int) -> dict:
 
 
 def _destination(parts: list) -> TradeDestination:
-    if not valid_cells(parts, "ssssbbbbNsNsss"):
+    if not valid_cells(parts, "ssssbbbbNsNsSS"):
         raise ValueError("Malformed destination row")
     x, y = _xy(parts[3])
     base = {"city_name": parts[1], "owner_name": parts[2], "x": x, "y": y}
@@ -307,7 +307,7 @@ def parse_trade_routes_response(lines: list[str]) -> TradeRouteStatus:
         tag = parts[0]
         if tag == "TRADE_STATUS":
             continue
-        if tag == "ROUTE" and valid_cells(parts, "sisssbbbbNsNsssiib"):
+        if tag == "ROUTE" and valid_cells(parts, "sisssbbbbNsNsSSiib"):
             traders.append(TraderInfo(
                 unit_id=parts[1], x=parts[15], y=parts[16], has_moves=_flag(parts[17]), on_route=True,
                 route_origin=parts[2], route_dest=parts[3], route_owner=parts[4],

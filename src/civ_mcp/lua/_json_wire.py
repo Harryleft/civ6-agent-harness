@@ -101,9 +101,9 @@ def valid_cells(values, schema: str) -> bool:
     if len(values) != len(schema):
         return False
     for value, kind in zip(values, schema):
-        if kind == "N" and value is None or kind == "B" and value is None:
+        if value is None and kind in "NBS":
             continue
-        if kind == "s" and type(value) is not str:
+        if kind in "sS" and type(value) is not str:
             return False
         if kind in "nN" and (type(value) not in (int, float) or not math.isfinite(value)):
             return False

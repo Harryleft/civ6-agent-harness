@@ -95,10 +95,11 @@ _LUA_YIELD_LABELS = 'local yN = {"F","P","G","S","C","A"}'
 
 _LUA_FMT_Y = """\
 local function fmtY(tbl)
-    if not tbl then return "" end
+    if type(tbl) ~= "table" then return nil end
     local s = ""
-    for _, e in ipairs(tbl) do
-        if e.Amount and e.Amount ~= 0 then
+    for _, e in pairs(tbl) do
+        if type(e) ~= "table" or type(e.Amount) ~= "number" or type(e.YieldIndex) ~= "number" then return nil end
+        if e.Amount ~= 0 then
             local idx = e.YieldIndex + 1
             if idx >= 1 and idx <= 6 then
                 local amt = e.Amount
