@@ -324,3 +324,24 @@ PYTHONPATH="$snapshot/src" .venv/bin/python "$snapshot/tests/test_domain_batch.p
 专门设置的反例覆盖了两条路径可能一起漏掉的情况。EP862 的两份银行维修报价共同放入 EP917 时，原来的检查器认为没有冲突。EP934、938 证明三城均已改用完好的镀金宝库。测试现在要求能检出旧报价与现有建筑的矛盾，同时保留换回同一时点清单与报价时的相容结果。
 
 在运行时修复 6cf3140e 及终局样本 1abf5d45 后重复高阶对照。同一批 11,891,538 组的冲突判定仍逐位一致，中位数 35.4561 秒对 0.2155 秒，164.55 倍。9,420 次受控变更仍全部检出，中位数 2.219 秒对 0.291 秒，7.61 倍。双分区表格保留首轮数据。这里的两轮检查都不含独立留出的终局样本，ES15 通过 test_final_trade_replacement_and_mission_beyond_terminal_turn 单独核验。
+
+## 加入终局和独立议会分支
+
+这次额外验证跨回合混合数据。仅更换 EP1615 的间谍和使者分区到 ES15，城市、间谍、余额可以彼此相容，但使者仍可派遣。ES10 和 ES22 在采集前后均确认原生战败。把这份独立胜负证据固定在目标时点，组合检查才能检出冲突。EV203 和 EV217 为另一分支提供相同约束。议会与计分存档分组，禁止跨存档分支互相替换数据。
+
+|同一任务的对照|原路径|新路径|提速|
+|---|---:|---:|---:|
+|马里 T250，外交、间谍、使者、议会、三城生产、三方交易、商路、总督、队列共 13 个分区|逐一实查总计 1010.10 毫秒|合并实查中位数 660.81 毫秒|1.53 倍|
+|298 个时点，至少三个分区同时过期的 12,312,028 种组合|逐组合合并事实，中位数 39.3449 秒|位集合判定，中位数 0.2207 秒|178.31 倍|
+
+EV68 至 EV104 为单查，EV107 至 EV137 共 11 次合并实查，原始行和解析结果逐项相同。实机耗时为各命令入账至回执的时间，不含人工选择、进程启动或原生换回合。后者仅比较已有数据的组合判定，交替执行三次，12,285,719 组冲突逐位一致。冲突是注入过期分区得到的预期结果。新增的 12 个日内瓦时点独立留出作状态转移验证，未计入这次速度对照。投票阶段单独以 EV331、343、351 和两阶段受控数据验证，未将其当成合并采样期间的投票。
+
+在仓库根目录复验，第一条及最后两条需要本机原始回执。
+
+```sh
+.venv/bin/python tests/test_domain_batch.py 65536 131073 196610 --partners 1 2 3 --routes --governors --queues --json-call --verify .scratch/civ6/AdvancedSeven-20261212-EV/debug.jsonl --first 68 --repeats 11
+.venv/bin/python tests/test_domain_pairs.py --higher --terminal
+.venv/bin/pytest -q tests/test_final_reports.py tests/test_final_diplomacy.py tests/test_domain_transitions.py
+.venv/bin/python tests/test_domain_transitions.py
+.venv/bin/python docs/acceptance/2026-12-12-advanced-seven/scan.py
+```
