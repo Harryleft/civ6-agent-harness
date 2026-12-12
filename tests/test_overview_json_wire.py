@@ -73,3 +73,11 @@ def test_gameover_builder_emits_strict_active_and_terminal_frames_under_lua51():
     active = asyncio.run(conn.execute_write(lq.build_gameover_check()))
     assert decode_rows(active, "GAME_OVER") == [["GAME_ACTIVE"]]
     assert lq.observe_gameover_response(active).require_complete() is None
+
+
+def test_score_and_scenario_victories_are_named_in_overview():
+    rows = [r for r in JSON_ROWS if r[0] != "VENABLED"]
+    rows.append(["VENABLED", ["VICTORY_SCORE", "VICTORY_SCENARIO"]])
+    overview = lq.parse_overview_response(frame("OVERVIEW_JSON", rows))
+    victory = next(line for line in narrate_overview(overview).splitlines() if line.startswith("Victory:"))
+    assert "Score" in victory and "VICTORY_SCENARIO" in victory

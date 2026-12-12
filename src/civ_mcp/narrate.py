@@ -14,7 +14,6 @@ _VICTORY_NAMES = {
     "VICTORY_TECHNOLOGY": "Science", "VICTORY_CONQUEST": "Domination", "VICTORY_CULTURE": "Culture",
     "VICTORY_RELIGIOUS": "Religious", "VICTORY_DIPLOMATIC": "Diplomatic", "VICTORY_SCORE": "Score",
 }
-_VICTORY_ORDER = tuple(k for k in _VICTORY_NAMES if k != "VICTORY_SCORE")
 _RANK_NAMES = {1: "Recruit", 2: "Agent", 3: "Special Agent", 4: "Senior Agent"}
 _RES_MARKERS = {"strategic": "*", "luxury": "+"}
 
@@ -84,9 +83,8 @@ def narrate_overview(ov: lq.GameOverview) -> str:
     def victory_line():
         if not ov.enabled_victories:
             return None
-        en = [_VICTORY_NAMES[v] for v in _VICTORY_ORDER if v in ov.enabled_victories]
-        dis = [_VICTORY_NAMES[v] for v in _VICTORY_ORDER if v not in ov.enabled_victories]
-        return f"Victory: {', '.join(en)} only" + (f" (disabled: {', '.join(dis)})" if dis else "")
+        enabled = sorted(_VICTORY_NAMES.get(key, key) for key in ov.enabled_victories if key)
+        return "Victory: " + (", ".join(enabled) if enabled else "none enabled")
 
     def ranking_line():
         if not ov.rankings:

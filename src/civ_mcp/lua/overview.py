@@ -157,18 +157,15 @@ pcall(function()
         emit("SPEED", gsRow.GameSpeedType, gsName, gsMult)
     end
 end)
-local vtypes = {"VICTORY_TECHNOLOGY", "VICTORY_CONQUEST", "VICTORY_CULTURE", "VICTORY_RELIGIOUS", "VICTORY_DIPLOMATIC"}
 local vEnabled = {}
-for _, vt in ipairs(vtypes) do
-    local row = GameInfo.Victories[vt]
-    if row then
-        local ok, en = pcall(function() return Game.IsVictoryEnabled(row.Index) end)
-        if ok and en then table.insert(vEnabled, vt) end
+local victoryRead = pcall(function()
+    for row in GameInfo.Victories() do
+        local enabled = Game.IsVictoryEnabled(row.Index)
+        assert(type(enabled) == "boolean")
+        if enabled then table.insert(vEnabled, row.VictoryType) end
     end
-end
-if #vEnabled < #vtypes then
-    emit("VENABLED", A(vEnabled))
-end
+end)
+if victoryRead then emit("VENABLED", A(vEnabled)) end
 print("OVERVIEW_JSON|"..encode({schema_version=1,rows=rows}))
 print("{SENTINEL}")
 """.replace("{SENTINEL}", SENTINEL)
