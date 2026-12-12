@@ -753,11 +753,28 @@ def narrate_dedications(status: lq.DedicationStatus) -> str:
     )
 
 
+def _placement_warnings(p):
+    def warning(value, kind, verb):
+        if value == "none":
+            return ""
+        if value == "unknown":
+            return f"⚠ {kind} unknown"
+        return f"⚠ {verb} {_label(value, kind.upper() + '_', case='lower')}"
+    return fields(warning(p.improvement, "improvement", "REMOVES"),
+                  warning(p.resource, "resource", "DISPLACES"), sep=", ")
+
+
 def narrate_district_advisor(placements: list[lq.DistrictPlacement], district_type: str) -> str:
+    def row(ip):
+        i, p = ip
+        yields = ", ".join(f"{k} unknown" if v is None else f"{v:g} {k}" for k, v in p.adjacency.items())
+        detail = fields(p.terrain_desc, _placement_warnings(p), sep=" — ")
+        return (f"  #{i} ({p.x},{p.y}) Native plot adjacency: {_victory_number(p.total_adjacency)} "
+                f"({yields or 'no adjacency'}) — {detail}")
+
     return list_report(
         placements, f"No valid placement tiles for {district_type}.", f"{district_type} placement options ({len(placements)} native available tiles; unranked):",
-        lambda ip: f"  #{ip[0]} ({ip[1].x},{ip[1].y}) Native plot adjacency: {_victory_number(ip[1].total_adjacency)} ({', '.join(f'{k} unknown' if v is None else f'{v:g} {k}' for k, v in ip[1].adjacency.items()) or 'no adjacency'}) — {ip[1].terrain_desc}",
-        indexed=True,
+        row, indexed=True,
     )
 
 
@@ -765,7 +782,7 @@ def narrate_wonder_advisor(placements: list[lq.WonderPlacement], wonder_name: st
     def row(ip):
         i, p = ip
         tags = fields(fragment("river", p.has_river), fragment("coastal", p.is_coastal), sep=", ")
-        warns = fields(fragment(f"⚠ REMOVES {_label(p.improvement, 'IMPROVEMENT_', case='lower')}", p.improvement != "none"), fragment(f"⚠ DISPLACES {_label(p.resource, 'RESOURCE_', case='lower')}", p.resource != "none"), sep=", ")
+        warns = _placement_warnings(p)
         return f"{'!!' if warns else '  '} #{i} ({p.x},{p.y}) {_label(p.terrain, 'TERRAIN_', case='lower')}{_w(p.feature != 'none', ' ' + _label(p.feature, 'FEATURE_', case='lower'))}{_w(tags, f' [{tags}]')}{_w(warns, f' — {warns}')}"
 
     return list_report(placements, f"No valid placement tiles for {wonder_name} in this city.", f"{wonder_name} placement options ({len(placements)} native available tiles; unranked):", row, indexed=True)

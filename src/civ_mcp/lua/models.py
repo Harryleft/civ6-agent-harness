@@ -282,7 +282,8 @@ DedicationStatus = _dto('DedicationStatus', (
     'active: list[str] = []; choices: list[DedicationChoice] = []; era_name: str | None = None'
 ))
 DistrictPlacement = _dto('DistrictPlacement', (
-    'x: int; y: int; adjacency: dict[str, float | None]; total_adjacency: float | None; terrain_desc: str'
+    'x: int; y: int; adjacency: dict[str, float | None]; total_adjacency: float | None; terrain_desc: str; '
+    "resource: str = 'unknown'; improvement: str = 'unknown'"
 ))
 WonderPlacement = _dto('WonderPlacement', (
     'x: int; y: int; terrain: str; feature: str; has_river: bool; is_coastal: bool; resource: str; improvement: str; '

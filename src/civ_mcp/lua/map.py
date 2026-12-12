@@ -372,10 +372,23 @@ if indices~=nil and type(indices)~="table" then {_bail(bad_plots)} end
 {empty_clause}"""
 
 
+_PLACEMENT_CONTENTS = _LUA_KNOWN_RESOURCE + """
+local function placementContents(me,plot)
+    local function name(index,rows,key)
+        if index==-1 then return "none" end
+        local row=index and rows and rows[index]
+        return row and row[key] or "unknown"
+    end
+    return name(knownResourceIndex(me,plot),GameInfo.Resources,"ResourceType"),
+           name(plot:GetImprovementType(),GameInfo.Improvements,"ImprovementType")
+end
+"""
+
+
 def build_district_advisor_query(city_id: int, district_type: str) -> str:
     if not re.fullmatch(r"DISTRICT_[A-Z0-9_]+", district_type):
         raise ValueError("district_type must be a DISTRICT_ identifier")
-    return LUA_CLEAN_BAR + end_lua(f"""{_lua_get_city(city_id)}
+    return LUA_CLEAN_BAR + _PLACEMENT_CONTENTS + end_lua(f"""{_lua_get_city(city_id)}
 local me=Game.GetLocalPlayer(); local dist=GameInfo.Districts["{district_type}"]
 if dist==nil then {_bail(f"ERR:DISTRICT_NOT_FOUND|{district_type}")} end
 if not pCity:GetBuildQueue():CanProduce(dist.Hash,true) then {_bail(f"ERR:CANNOT_PRODUCE|{district_type} cannot be produced in this city")} end
@@ -392,14 +405,15 @@ for _,pIdx in ipairs(indices) do
     local total=(s and p and g and f and c and food) and (s+p+g+f+c+food) or nil
     local tI,fI=GameInfo.Terrains[plot:GetTerrainType()],GameInfo.Features[plot:GetFeatureType()]
     local terrain=(tI and Locale.Lookup(tI.Name) or "unknown")..(plot:IsHills() and " Hills" or "")..(fI and (" "..Locale.Lookup(fI.Name)) or "")
-    print("DPLOT|"..plot:GetX()..","..plot:GetY().."|"..val(s).."|"..val(p).."|"..val(g).."|"..val(f).."|"..val(c).."|"..val(total).."|".._cleanBar(terrain).."|"..val(food))
+    local resource,improvement=placementContents(me,plot)
+    print("DPLOT|"..plot:GetX()..","..plot:GetY().."|"..val(s).."|"..val(p).."|"..val(g).."|"..val(f).."|"..val(c).."|"..val(total).."|".._cleanBar(terrain).."|"..val(food).."|"..resource.."|"..improvement)
 end""")
 
 
 def build_wonder_advisor_query(city_id: int, wonder_name: str) -> str:
     if not re.fullmatch(r"BUILDING_[A-Z0-9_]+", wonder_name):
         raise ValueError("wonder_name must be a BUILDING_ identifier")
-    return _LUA_KNOWN_RESOURCE + end_lua(f"""{_lua_get_city(city_id)}
+    return _PLACEMENT_CONTENTS + end_lua(f"""{_lua_get_city(city_id)}
 local brow=GameInfo.Buildings["{wonder_name}"]
 if brow==nil then {_bail(f"ERR:WONDER_NOT_FOUND|{wonder_name}")} end
 if not brow.IsWonder then {_bail(f"ERR:NOT_A_WONDER|{wonder_name} is not a wonder")} end
@@ -407,11 +421,9 @@ if not pCity:GetBuildQueue():CanProduce(brow.Hash,true) then {_bail(f"ERR:CANNOT
 {_placement_targets(f'CityManager.GetOperationTargets(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_BUILDING_TYPE]=brow.Hash}})', 'CityOperationResults.PLOTS')}
 for _,pIdx in ipairs(indices) do
     local plot=Map.GetPlotByIndex(pIdx); if not plot then {_bail("ERR:TARGETS_UNKNOWN|A native placement plot could not be read")} end
-    local tI,feat,imp=GameInfo.Terrains[plot:GetTerrainType()],plot:GetFeatureType(),plot:GetImprovementType()
-    local fI,iI=feat>=0 and GameInfo.Features[feat] or nil,imp>=0 and GameInfo.Improvements[imp] or nil
-    local res,resName=knownResourceIndex(me,plot),"none"
-    if res==nil then resName="unknown" elseif res>=0 then local rI=GameInfo.Resources[res]; if rI then resName=rI.ResourceType end end
-    print("WPLOT|"..plot:GetX()..","..plot:GetY().."|"..(tI and tI.TerrainType or "?").."|"..(fI and fI.FeatureType or "none").."|"..tostring(plot:IsRiver()).."|"..tostring(plot:IsCoastalLand()).."|"..resName.."|"..(iI and iI.ImprovementType or "none").."|0")
+    local tI,fI=GameInfo.Terrains[plot:GetTerrainType()],GameInfo.Features[plot:GetFeatureType()]
+    local resName,impName=placementContents(me,plot)
+    print("WPLOT|"..plot:GetX()..","..plot:GetY().."|"..(tI and tI.TerrainType or "?").."|"..(fI and fI.FeatureType or "none").."|"..tostring(plot:IsRiver()).."|"..tostring(plot:IsCoastalLand()).."|"..resName.."|"..impName.."|0")
 end""")
 
 
@@ -541,7 +553,7 @@ def parse_district_advisor_response(lines: list[str]) -> list[DistrictPlacement]
             vals = list(zip(("science", "production", "gold", "faith", "culture"), p[2:7]))
             if len(p) >= 10: vals.append(("food", p[9]))
             adj = {k: v for k, raw in vals if (v := _float(raw)) is None or v != 0}
-            results.append(DistrictPlacement(int(xs), int(ys), adj, _float(p[7]), p[8]))
+            results.append(DistrictPlacement(int(xs), int(ys), adj, _float(p[7]), p[8], *p[10:12]))
     return results
 
 

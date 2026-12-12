@@ -110,3 +110,21 @@ def test_invalid_district_identifier_never_reaches_native_query():
     with pytest.raises(ValueError, match='DISTRICT_'):
         conn.advice('DISTRICT_CAMPUS";native_request();--')
     assert conn.lua.eval('native_requests') == 0
+
+
+@pytest.mark.parametrize("visible", ["true", "false", "nil"])
+def test_district_reports_improvement_and_only_visible_resource_at_risk(visible):
+    from civ_api import narrate_district_advisor
+
+    conn = DistrictAdvisorConn()
+    conn.lua.execute("""
+GameInfo.Improvements[5]={ImprovementType="IMPROVEMENT_FISHING_BOATS"}
+plots[1776].GetImprovementType=function() return 5 end
+plots[1776].GetResourceType=function() return 0 end
+Players[0].GetResources=function() return {IsResourceVisible=function() return %s end} end
+""" % visible)
+    text = narrate_district_advisor(conn.advice(), "DISTRICT_HARBOR")
+    assert "REMOVES fishing boats" in text
+    assert ("DISPLACES fish" in text) == (visible == "true")
+    assert ("resource unknown" in text) == (visible == "nil")
+    assert conn.lua.eval("native_requests") == 0
