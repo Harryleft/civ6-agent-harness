@@ -116,3 +116,20 @@ def test_terrace_farm_modifier_is_reachable_from_native_improvement_column():
     result = search({'tables': tables}, [card], filters=['production'])
     assert result['total'] == 1
     assert result['results'][0]['match_evidence']['production'][0]['via'] == entity
+
+
+def test_native_petra_yield_vector_matches_each_positive_component():
+    from civ_api import search
+    card = {'id': 'TECH_MATHEMATICS', 'names': {}, 'summary': {}, 'rule': {'unlocks': [
+        {'id': 'BUILDING_PETRA', 'entity_type': 'Buildings', 'source_ref': {'table': 'Buildings', 'row': 0}}]}}
+    tables = {
+        'BuildingModifiers': [{'BuildingType': 'BUILDING_PETRA', 'ModifierId': 'PETRA_YIELD_MODIFIER'}],
+        'Modifiers': [{'ModifierId': 'PETRA_YIELD_MODIFIER', 'ModifierType': 'MODIFIER_CITY_PLOT_YIELDS_ADJUST_PLOT_YIELD'}],
+        'ModifierArguments': [{'ModifierId': 'PETRA_YIELD_MODIFIER', 'Name': 'Amount', 'Value': '2,2,1'},
+                              {'ModifierId': 'PETRA_YIELD_MODIFIER', 'Name': 'YieldType',
+                               'Value': 'YIELD_FOOD,YIELD_GOLD,YIELD_PRODUCTION'}],
+    }
+    assert search({'tables': tables}, [card], filters=['food', 'gold', 'production'], match='all')['total'] == 1
+    tables['ModifierArguments'][0]['Value'] = '2,-1,0'
+    assert search({'tables': tables}, [card], filters=['food'])['total'] == 1
+    assert search({'tables': tables}, [card], filters=['gold', 'production'])['total'] == 0

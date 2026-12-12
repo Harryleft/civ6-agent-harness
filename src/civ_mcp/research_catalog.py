@@ -1,6 +1,7 @@
 from __future__ import annotations
 from collections import defaultdict
 from pathlib import Path
+import math
 import re
 
 from civ_mcp._runtime_helpers import is_int
@@ -17,6 +18,14 @@ _YIELD_TABLES = (("Building_YieldChanges", "BuildingType"), ("Building_YieldChan
                  ("District_CitizenYieldChanges", "DistrictType"))
 _MOD_TABLES = (("BuildingModifiers", "BuildingType"), ("PolicyModifiers", "PolicyType"),
                ("ImprovementModifiers", "ImprovementType"), ("TraitModifiers", "TraitType"))
+
+
+def _positive(value):
+    try:
+        number = float(value)
+    except (ValueError, TypeError):
+        return False
+    return math.isfinite(number) and number > 0
 
 
 def search(snapshot, cards, query="", filters=None, match="any", limit=20, offset=0):
@@ -49,14 +58,18 @@ def search(snapshot, cards, query="", filters=None, match="any", limit=20, offse
             if mod in seen: continue
             seen.add(mod)
             args = arguments[mod]
-            try: positive = float(args.get("Amount", 1)) > 0
-            except (ValueError, TypeError): positive = False
+            amount = args.get("Amount", args.get("YieldChange", 1))
             effect = str(modifiers.get(mod, {}).get("ModifierType", ""))
-            if positive and "COST" not in effect:
-                if args.get("YieldType") in YIELDS: out.append((YIELDS[args["YieldType"]], table, idx))
-                if "HOUSING" in effect: out.append(("housing", table, idx))
-                if "ADJUST" in effect:
-                    out.extend((tag, table, idx) for tag in YIELDS.values() if re.search(rf"(?:^|_){tag.upper()}(?:_|$)", effect))
+            if "COST" not in effect:
+                yields = str(args.get("YieldType", "")).split(",")
+                amounts = str(amount).split(",")
+                if len(yields) == len(amounts):
+                    out.extend((YIELDS[y.strip()], table, idx) for y, value in zip(yields, amounts)
+                               if y.strip() in YIELDS and _positive(value))
+                if _positive(amount):
+                    if "HOUSING" in effect: out.append(("housing", table, idx))
+                    if "ADJUST" in effect:
+                        out.extend((tag, table, idx) for tag in YIELDS.values() if re.search(rf"(?:^|_){tag.upper()}(?:_|$)", effect))
             if (nested := args.get("ModifierId")) and nested not in seen:
                 modifier_links[mod] = [(nested, table, idx)]
                 out.extend(effects(mod, seen))
