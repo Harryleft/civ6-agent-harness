@@ -158,17 +158,19 @@ def parse_strategic_map_response(lines: list[str]) -> StrategicMapData:
 
 def build_found_city(unit_index: int) -> str:
     return end_lua(f"""{_lua_get_unit(unit_index)}
-if not UnitManager.CanStartOperation(unit,UnitOperationTypes.FOUND_CITY,nil,true) then {_bail("ERR:CANNOT_FOUND|Unit cannot found cities (not a settler or no moves)")} end
-local x,y=unit:GetX(),unit:GetY(); local plot=Map.GetPlot(x,y)
-if plot:IsWater() then {_bail("ERR:CANNOT_FOUND|Cannot found city on water")} end
-if plot:IsMountain() then {_bail("ERR:CANNOT_FOUND|Cannot found city on mountain")} end
-for i=0,62 do if Players[i] and Players[i]:IsAlive() then local cs=Players[i]:GetCities(); if cs then for _,c in cs:Members() do
-    local dist=Map.GetPlotDistance(x,y,c:GetX(),c:GetY())
-    if dist<=3 then {_bail_lua('"ERR:CANNOT_FOUND|Too close to "..Locale.Lookup(c:GetName()).." (settler at "..x..","..y..", distance "..dist..", need > 3)"')} end
-end end end end
-local params={{}}; params[UnitOperationTypes.PARAM_X]=x; params[UnitOperationTypes.PARAM_Y]=y
-pcall(function() LuaEvents.DiplomacyActionView_ShowIngameUI() end)
-UnitManager.RequestOperation(unit,UnitOperationTypes.FOUND_CITY,params)
+local ok,allowed,results=pcall(function()
+ return UnitManager.CanStartOperation(unit,UnitOperationTypes.FOUND_CITY,nil,false,OperationResultsTypes.ALL)
+end)
+if not ok or allowed~=true then
+ local reason="Native founding eligibility unavailable or refused"
+ pcall(function()
+  local failures=results[UnitOperationResults.FAILURE_REASONS]
+  if type(failures)=="table" and failures[1] then reason=Locale.Lookup(failures[1]) end
+ end)
+ {_bail_lua('"ERR:CANNOT_FOUND|"..reason')}
+end
+local x,y=unit:GetX(),unit:GetY()
+UnitManager.RequestOperation(unit,UnitOperationTypes.FOUND_CITY)
 print("OK:FOUNDED|"..x..","..y)""")
 
 

@@ -141,3 +141,28 @@ end
         assert state.pending_action_summary is not None
         assert 'OUTCOME_UNKNOWN' in asyncio.run(server.unit_action(ctx, **args))
     assert conn.lua.globals().submissions == 1
+
+
+@pytest.mark.parametrize("eligible,nearby", [(False, False), (True, True)])
+def test_founding_uses_current_native_rules(eligible, nearby):
+    from civ_api import lua
+
+    conn = MovementConn()
+    conn.lua.globals().eligible = eligible
+    conn.lua.globals().nearby = nearby
+    conn.lua.execute("""
+OperationResultsTypes={ALL=1}
+UnitOperationTypes.FOUND_CITY=10
+UnitManager.CanStartOperation=function(actor,op,unused,loose)
+ return loose or eligible, {}
+end
+UnitManager.RequestOperation=function() submissions=submissions+1 end
+local city={GetX=function() return x+3 end,GetY=function() return y end,GetName=function() return 'Nearby' end}
+Players[0].IsAlive=function() return true end
+Players[0].GetCities=function() return {Members=function() return ipairs(nearby and {city} or {}) end} end
+Map.GetPlotDistance=function() return 3 end
+Locale={Lookup=function(value) return value end}
+""")
+    conn.lua.execute(lua.build_found_city(851974))
+    assert conn.lua.globals().submissions == int(eligible)
+    assert any(line.startswith("OK:FOUNDED|" if eligible else "ERR:CANNOT_FOUND|") for line in conn.rows)
