@@ -91,7 +91,7 @@ def test_mission_time_must_belong_to_a_known_active_assignment(status, op, end):
 
 
 def test_counterspy_early_completion_exposes_native_promotion_without_inferring_from_xp():
-    from civ_mcp import decision, narrate
+    from civ_api import decision, narrate
     row = ["SPY", 1703947, "哈马迪", 14, 9, 1, 15, 1, "亚历山大", 0,
            ["COUNTERSPY"], "none", "idle", [], [], {"COUNTERSPY": [[14, 9]]}, None, True]
     def read(flag):
