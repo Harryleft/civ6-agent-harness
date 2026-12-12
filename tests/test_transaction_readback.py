@@ -22,9 +22,10 @@ def test_cancelled_native_command_then_late_frame_requires_fresh_original_eviden
     async def scenario():
         lua = LuaRuntime()
         lua.execute("""
-            Game = {GetLocalPlayer=function() return 0 end,GetCurrentGameTurn=function() return 8 end}
+            Game = {GetWinningTeam=function() return -1 end,GetLocalPlayer=function() return 0 end,GetCurrentGameTurn=function() return 8 end}
             PlayerConfigurations = {[0]={GetCivilizationTypeName=function() return "CIVILIZATION_SUMERIA" end}}
             GameConfiguration = {GetValue=function() return 7 end}
+            Players = {[0]={IsAlive=function() return true end}}
             mutations = 0
             ready = false
         """)

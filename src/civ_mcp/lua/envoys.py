@@ -2,17 +2,6 @@ from civ_mcp.lua._helpers import native_integer
 from civ_mcp.lua._witness import SENTINEL, W_CORE, W_CORE_SCOPE, emit, j, one_row
 
 
-# The UI can keep both influence permissions true after a score victory.
-LUA_ENVOY_TERMINAL = """
-local function envoyTerminal(owner)
- local winner=Game.GetWinningTeam()
- local alive=Players[owner]:IsAlive()
- assert(type(alive)=="boolean" and (winner==nil or
-  (type(winner)=="number" and winner%1==0 and winner>=-1)),"GAME_OUTCOME_UNKNOWN")
- return not alive or (winner~=nil and winner>=0)
-end
-"""
-
 _RECIPIENT = '''
 local function recipientInfluence(target)
  local cityState=Players[target]
@@ -71,7 +60,6 @@ local ok,receipt=pcall(function()
  assert(__civmcpEnvoy==nil or type(__civmcpEnvoy)=="table","RECEIPT_STORAGE_UNAVAILABLE")
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  local owner=Game.GetLocalPlayer()
- assert(not envoyTerminal(owner),"GAME_OVER")
  local influence=Players[owner]:GetInfluence()
  assert(Players[owner]:GetDiplomacy():HasMet({target})==true,"TARGET_NOT_MET")
  recipientInfluence({target})
@@ -92,7 +80,7 @@ if not (__civmcpEnvoy and __civmcpEnvoy.token==token) then
  end
 end
 print("OK:ENVOY_REQUESTED|player:{target}")
-''', W_CORE + _RECIPIENT + LUA_ENVOY_TERMINAL)
+''', W_CORE + _RECIPIENT)
 
 
 def build_envoy_query(target: int, token: str) -> str:
@@ -178,7 +166,6 @@ def build_keep_envoys(expected: int, token: str) -> str:
     return emit(f'''
 local ok,r=pcall(function()
  local me=Game.GetLocalPlayer()
- assert(not envoyTerminal(me),"GAME_OVER")
  local i=Players[me]:GetInfluence()
  local blocker=EndTurnBlockingTypes.ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN
  assert(UI.IsGameCoreBusy()==false,"BUSY")
@@ -193,7 +180,7 @@ if not (__civmcpKeepEnvoys and __civmcpKeepEnvoys.token==r.token) then
  r.returned=Players[r.owner]:GetInfluence():SetGivingTokensConsidered(true)~=false
 end
 print("OK:KEEP_ENVOYS_REQUESTED|{token}")
-''', W_CORE + LUA_ENVOY_TERMINAL)
+''', W_CORE)
 
 
 def build_keep_envoys_query(token: str) -> str:

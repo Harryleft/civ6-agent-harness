@@ -31,9 +31,12 @@ class ProductionConn(ReadyConn):
 city_id=65537; production="UNIT_OLD"; production_deferred=false
 city={GetID=function() return city_id end,GetOwner=function() return 0 end}
 city.GetBuildQueue=function() return {CanProduce=function() return true end,
+ GetSize=function()return 1 end, GetCurrentProductionTypeHash=function()return production=="UNIT_WARRIOR" and 10 or 5 end,
+ GetAt=function(_,i)assert(i==0);return {Directive=1,UnitType=3} end,
  GetTurnsLeft=function() return 3 end,CurrentlyBuilding=function() return production end} end
 Players[0].GetCities=function() return {FindID=function() return city end} end
-GameInfo.Units={UNIT_WARRIOR={Hash=10}}
+CityProductionDirectives={TRAIN=1}
+GameInfo.Units={UNIT_WARRIOR={Hash=10,Index=3}}
 CityOperationTypes={BUILD=1,PARAM_UNIT_TYPE='unit',PARAM_INSERT_MODE='insert',VALUE_EXCLUSIVE=1}
 CityManager={GetCity=function() return city end,CanStartOperation=function() return true end,
  RequestOperation=function() table.insert(submissions,'production');if not production_deferred then production='UNIT_WARRIOR' end end}
@@ -126,3 +129,40 @@ def test_open_borders_alias_reenters_its_original_trade_owner(mcp_entry, quick_t
     assert run(call()).startswith('ACCEPTED|')
     assert conn.lua.globals().requests == 1
     assert list(conn.lua.globals().sent_actions.values()) == [9, 1]
+
+
+@pytest.mark.parametrize("change", [
+    "Game.GetWinningTeam=function()return 2 end",
+    "Players[0].IsAlive=function()return false end",
+    "Game.GetWinningTeam=function()return 0/0 end",
+    "Game.GetWinningTeam=function()error('unknown') end",
+])
+@pytest.mark.parametrize("operation", ["production", "spy"])
+def test_outcome_can_change_after_preparation_without_changing_turn_or_owner(change, operation):
+    from test_spy_assignments import AssignmentConn
+    conn = ProductionConn() if operation == "production" else AssignmentConn()
+    original = conn.execute_write
+
+    async def transition(code):
+        if "ACTION_SUBMIT_SCOPE|" in code:
+            conn.lua.execute(change)
+        return await original(code)
+
+    conn.execute_write = transition
+    state = GameState(conn)
+    result = run(state.set_city_production(65537, "UNIT", "UNIT_WARRIOR")
+                 if operation == "production" else state.spy_travel(196608, 10, 10))
+    assert conn.lua.eval("#submissions") == 0
+    assert result.outcome["status"] == "not_submitted"
+    assert state.pending_action_summary is None
+
+
+def test_terminal_does_not_discard_an_already_submitted_production_order():
+    conn = ProductionConn()
+    state = GameState(conn)
+    conn.lua.execute("production_deferred=true")
+    assert "OUTCOME_UNKNOWN" in run(state.set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
+    conn.lua.execute("production='UNIT_WARRIOR';Game.GetWinningTeam=function()return 2 end")
+    result = run(state.set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
+    assert "PRODUCING" in result and conn.lua.eval("#submissions") == 1
+    assert state.pending_action_summary is None

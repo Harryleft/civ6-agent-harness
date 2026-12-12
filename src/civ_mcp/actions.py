@@ -11,13 +11,15 @@ from uuid import uuid4
 from civ_mcp import lua as lq
 from civ_mcp.connection import GameConnection, LuaError
 from civ_mcp.crash_effects import NativeEffectWitness
-from civ_mcp.lua._helpers import native_civilization, native_game_identity, native_integer
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, native_civilization, native_game_identity, native_integer
 from civ_mcp.native_action_recovery import NativePurchaseWitness
 from civ_mcp.pending import ObserverTiming
 from civ_mcp.results import ResultText
 from civ_mcp.submission import complete_submission, continue_submission, enter_submission, observe_submission
 
 bind_live_action: ContextVar[Callable[[str, str], None] | None] = ContextVar("bind_live_action", default=None)
+_FINAL_REFUSAL = "ERR:GAME_OVER|ACTION_REFUSED: game ended before submission"
+_UNKNOWN_REFUSAL = "ERR:GAME_OUTCOME_UNKNOWN|ACTION_REFUSED: outcome unavailable before submission"
 _SCOPE_REFUSAL = "ERR:ACTION_SCOPE_NO_SUBMIT|Native action scope changed or unavailable"
 
 @dataclass(frozen=True)
@@ -74,6 +76,19 @@ class _ActionScope:
         return cls(civilization, seed_value, native_integer(turn, minimum=0), native_integer(owner, minimum=0, maximum=63))
     @property
     def identity(self) -> tuple[str, int]: return self.civilization.removeprefix("CIVILIZATION_").lower(), self.seed
+    def guard_submission(self, code: str) -> str:
+        # The same owner, turn and world can outlive the match. Check in
+        # the actual send packet, never on a readback of an existing order.
+        return self.guard(f"""do
+{LUA_GAME_TERMINAL}
+local known,finished=pcall(gameTerminal,{self.owner})
+if not known or finished then
+ print(known and "{_FINAL_REFUSAL}" or "{_UNKNOWN_REFUSAL}")
+ print("{lq.SENTINEL}");return
+end
+end
+{code}""")
+
     def guard(self, code: str) -> str:
         return (f'-- ACTION_SUBMIT_SCOPE|{self.civilization}|{self.seed}|{self.turn}|{self.owner}\n'
                 'do local ok,scope=pcall(function() local o=Game.GetLocalPlayer(); return {PlayerConfigurations[o]:GetCivilizationTypeName(),GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),Game.GetCurrentGameTurn(),o} end)\n'
@@ -97,7 +112,13 @@ def _not_submitted(message: str, code: str = "NOT_SUBMITTED", **data) -> ResultT
 
 def _submission_receipt(lines: list[str]) -> str | None:
     receipts = [line for line in lines if line.startswith(("OK:", "ERR:", "MAYBE:"))]
-    return None if len(receipts) != 1 or (receipts[0].startswith("ERR:ACTION_SCOPE_NO_SUBMIT") and lines != [_SCOPE_REFUSAL]) else receipts[0]
+    if len(receipts) != 1:
+        return None
+    receipt = receipts[0]
+    for guard in (_SCOPE_REFUSAL, _FINAL_REFUSAL, _UNKNOWN_REFUSAL):
+        if receipt.startswith(guard.partition("|")[0]) and lines != [guard]:
+            return None
+    return receipt
 
 def _native_refusal_code(receipt: str) -> str | None:
     if not receipt.startswith("ERR:"): return None
@@ -194,7 +215,7 @@ class ActionLifecycle:
         except (OSError, sqlite3.Error, ValueError) as exc:
             return _not_submitted(f"ERR:NOT_SUBMITTED|Native readback witness could not be recorded: {exc}", submitted=False)
         pending.journal_id, self.pending = enter_submission(), pending
-        try: lines = await self._exec(pending.submit_context, scope.guard(code))
+        try: lines = await self._exec(pending.submit_context, scope.guard_submission(code))
         except (OSError, TimeoutError, LuaError) as exc:
             return pending.confirmed or self._unknown_pending(pending, f"submission acknowledgement unavailable: {exc}")
         if (retired := self._retired_result(pending)) is not None: return retired
@@ -211,7 +232,7 @@ class ActionLifecycle:
             refusal_code, tag = _native_refusal_code(receipt), receipt.partition("|")[0]
             noop = tag in evidence.noops
             refused = ((noop or tag in evidence.legacy_terminal or refusal_code not in {None, "OUTCOME_UNKNOWN", "TOOL_REPORTED_ERROR"})
-                       if evidence.refused is None else len(lines) == 1 and (receipt == _SCOPE_REFUSAL or receipt.startswith(evidence.refused)))
+                       if evidence.refused is None else len(lines) == 1 and (receipt in (_SCOPE_REFUSAL, _FINAL_REFUSAL, _UNKNOWN_REFUSAL) or receipt.startswith(evidence.refused)))
             if refused:
                 self._retire(pending, complete=evidence.completes_journal_request)
                 return _not_submitted(_action_result([receipt]), refusal_code, action=pending.kind, entity=list(pending.entity), noop=noop)

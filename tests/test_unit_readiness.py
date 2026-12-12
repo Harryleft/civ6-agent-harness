@@ -15,7 +15,7 @@ class ReadyConn:
         self.lua.execute('''
 turn, seed, busy, deferred, fail_request = 41, 719665280, false, false, false
 submissions, units = {}, {}
-Game = {GetLocalPlayer=function() return 0 end,GetCurrentGameTurn=function() return turn end}
+Game = {GetWinningTeam=function()return -1 end,GetLocalPlayer=function() return 0 end,GetCurrentGameTurn=function() return turn end}
 GameConfiguration={GetValue=function() return seed end}
 PlayerConfigurations={[0]={GetCivilizationTypeName=function() return "CIVILIZATION_SUMERIA" end}}
 ActivityTypes={ACTIVITY_AWAKE=0,ACTIVITY_SLEEP=1,ACTIVITY_HOLD=2,ACTIVITY_OPERATION=3}
@@ -43,7 +43,7 @@ UnitManager={
     if not deferred then u.ready=false; u.activity=(op==10 and 2 or 1) end
  end,
 }
-Players={[0]={GetUnits=function() return {Members=function() return pairs(units) end} end}}
+Players={[0]={IsAlive=function()return true end,GetUnits=function() return {Members=function() return pairs(units) end} end}}
 UI={IsGameCoreBusy=function() return busy end}
 addUnit(196608,true,0,0)
 ''')

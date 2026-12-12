@@ -16,7 +16,7 @@ class DiplomacyConn:
         self.rows = []
         self.lua.globals().print = lambda row: self.rows.append(str(row))
         self.lua.execute('''
-Game = {GetLocalPlayer=function() return 0 end}
+Game = {GetWinningTeam=function()return -1 end,GetLocalPlayer=function() return 0 end}
 Locale = {Lookup=function(value) return value end}
 local diplo = {IsAtWarWith=function() return false end, HasMet=function() return true end}
 local function player()

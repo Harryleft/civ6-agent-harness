@@ -17,7 +17,7 @@ PlayerConfigurations=setmetatable({}, {__index=function() return {GetCivilizatio
 GameConfiguration={GetValue=function() return seed end}
 auto_end, range_block, tactical, first_ready, range_notice, core_busy = false, false, true, nil, nil, false
 units, cities, queued_targets, paths = {}, {}, {}, {}
-local p = {IsTurnActive=function() return active end, IsTurnActiveComplete=function() return complete end,
+local p = {IsAlive=function() return true end,IsTurnActive=function() return active end, IsTurnActiveComplete=function() return complete end,
            CanUnreadyTurn=function() return unready end,
  GetUnits=function() return {GetFirstReadyUnit=function() return first_ready end,Members=function() return ipairs(units) end} end,
  GetCities=function() return {Members=function() return ipairs(cities) end} end}
@@ -32,7 +32,7 @@ UnitManager={GetQueuedDestination=function(u) return queued_targets[u:GetID()] e
  GetMoveToPathEx=function(u) return paths[u:GetID()] end, GetActivityType=function() return 1225574625 end}
 ActivityTypes={ACTIVITY_OPERATION=1225574625}
 UserConfiguration={IsAutoEndTurn=function() return auto_end end,IsCityRangeAttackTurnBlocking=function() return range_block end}
-Game = {GetLocalPlayer=function() return local_player end, GetCurrentGameTurn=function() return turn end,IsAllowTacticalCommands=function() return tactical end}
+Game = {GetWinningTeam=function() return -1 end,GetLocalPlayer=function() return local_player end, GetCurrentGameTurn=function() return turn end,IsAllowTacticalCommands=function() return tactical end}
 Players = {[0]=p}
 UI = {IsProcessingMessages=function() return processing end, HasSentTurnComplete=function() return sent end,
       CanEndTurn=function() return allowed end, GetInterfaceMode=function() return mode end,IsGameCoreBusy=function() return core_busy end,

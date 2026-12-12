@@ -26,7 +26,7 @@ local function rows(items)
         return function() i=i+1; return items[i] end
     end})
 end
-Game={GetLocalPlayer=function() return 0 end,
+Game={GetWinningTeam=function() return -1 end,GetLocalPlayer=function() return 0 end,
       GetEras=function() return {GetCurrentEra=function() return 0 end} end}
 Locale={Lookup=function(text) return text end}
 GameInfo={Civics=rows({
@@ -49,7 +49,7 @@ culture={
     GetTurnsLeft=function() return 3 end,
     GetTurnsToProgressCivic=function(_,idx) return idx==0 and 4 or 8 end,
 }
-Players={[0]={GetCulture=function() return culture end,
+Players={[0]={IsAlive=function() return true end,GetCulture=function() return culture end,
               GetTechs=function() return {
                   GetResearchingTech=function() return -1 end,
                   HasTech=function() return false end} end}}

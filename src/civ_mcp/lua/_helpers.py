@@ -4,6 +4,17 @@ import re
 
 SENTINEL = "---END---"
 
+# The UI can keep native permissions true after a score victory.
+LUA_GAME_TERMINAL = """
+local function gameTerminal(owner)
+ local winner=Game.GetWinningTeam()
+ local alive=Players[owner]:IsAlive()
+ assert(type(alive)=="boolean" and (winner==nil or
+  (type(winner)=="number" and winner%1==0 and winner>=-1)),"GAME_OUTCOME_UNKNOWN")
+ return not alive or (winner~=nil and winner>=0)
+end
+"""
+
 _LUA_ACTION_SCOPE = '''
 local function scopeInteger(value)
  return type(value)=="number" and value==value and math.abs(value)<math.huge and value==math.floor(value)

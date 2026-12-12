@@ -36,7 +36,7 @@ class PolicyConn:
         native.record_submission = lambda clears, adds: self.submissions.append((list(clears.values()), dict(adds)))
         self.lua.execute('''
 turn,seed,busy=41,719665280,false
-Game = {GetLocalPlayer=function() return 0 end,GetCurrentGameTurn=function() return turn end}
+Game = {GetWinningTeam=function() return -1 end,GetLocalPlayer=function() return 0 end,GetCurrentGameTurn=function() return turn end}
 GameConfiguration={GetValue=function() return seed end}
 PlayerConfigurations={[0]={GetCivilizationTypeName=function() return 'CIVILIZATION_SUMERIA' end}}
 Locale = {Lookup=function(value) return value end}
@@ -118,7 +118,7 @@ culture = {
         if throwPolicy then error("native policy request failed after entry") end
     end,
 }
-Players = {[0]={
+Players = {[0]={IsAlive=function() return true end,
     GetCulture=function() return culture end,
     GetTreasury=function() return {GetGoldBalance=function() return goldBalance end} end,
     GetReligion=function() return {GetFaithBalance=function() return faithBalance end} end,

@@ -3,10 +3,9 @@ from __future__ import annotations
 import json
 import re
 
-from civ_mcp.lua._helpers import SENTINEL, native_integer
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, SENTINEL, native_integer
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
 from civ_mcp.lua._query_lib import LUA_BOOL_FIELD, LUA_CS_TYPES, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_GOVERNOR_COUNTDOWN, LUA_READ_SAFE, end_lua
-from civ_mcp.lua.envoys import LUA_ENVOY_TERMINAL
 from civ_mcp.lua.models import (
     AppointedGovernor, CityStateInfo, DedicationChoice, DedicationStatus,
     EnvoyStatus, GovernmentStatus, GovernorInfo, GovernorPromotion,
@@ -143,7 +142,7 @@ emit("GOV_COVERAGE",omittedPromotions,omittedAppointments); print("GOVERNOR_JSON
 def build_city_states_query(player_id: int | None = None, eligibility: dict[int, bool | None] | None = None) -> str:
     owner = "Game.GetLocalPlayer()" if player_id is None else str(player_id)
     if player_id is None:
-        prefix = LUA_BOOL_FIELD + LUA_ENVOY_TERMINAL + "local finished=envoyTerminal(Game.GetLocalPlayer())\n"
+        prefix = LUA_BOOL_FIELD + LUA_GAME_TERMINAL + "local finished=gameTerminal(Game.GetLocalPlayer())\n"
         can_send = """local general=bool(function() return pInfluence:CanGiveInfluence() end)
             local target=bool(function() return pInfluence:CanGiveTokensToPlayer(i) end)
             local allowed=nil

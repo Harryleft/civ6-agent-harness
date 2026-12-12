@@ -44,7 +44,7 @@ function listenerCount()
     for _ in pairs(listeners) do count = count + 1 end
     return count
 end
-Game = {GetLocalPlayer=function() return 0 end, GetCurrentGameTurn=function() return turn end}
+Game = {GetWinningTeam=function() return -1 end,GetLocalPlayer=function() return 0 end, GetCurrentGameTurn=function() return turn end}
 GameConfiguration = {GetValue=function() return seed end}
 PlayerConfigurations = {[0]={GetCivilizationTypeName=function() return "CIVILIZATION_SUMERIA" end}}
 unit = {
@@ -52,7 +52,7 @@ unit = {
     GetX=function() return x end, GetY=function() return y end,
     GetType=function() return 1 end, GetMovesRemaining=function() return 1 end,
 }
-Players = {[0]={GetUnits=function() return {FindID=function() return unit end} end}}
+Players = {[0]={IsAlive=function() return true end,GetUnits=function() return {FindID=function() return unit end} end}}
 GameInfo = {Units={[1]={FormationClass="FORMATION_CLASS_LAND_COMBAT"}}}
 UnitOperationTypes = {MOVE_TO=1, PARAM_X=2, PARAM_Y=3, PARAM_MODIFIERS=4}
 UnitOperationMoveModifiers={ATTACK=16,MOVE_IGNORE_UNEXPLORED_DESTINATION=16384}

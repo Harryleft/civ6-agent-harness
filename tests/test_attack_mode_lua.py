@@ -23,7 +23,7 @@ class AttackConn:
 x,y,moves,attacks,enemyHP = 20,16,2,1,6
 onlyMove,genericAllowed = false,false
 allowed = {move=true,range=false,air=false}
-Game = {GetLocalPlayer=function() return 0 end,GetCurrentGameTurn=function() return 113 end}
+Game = {GetWinningTeam=function() return -1 end,GetLocalPlayer=function() return 0 end,GetCurrentGameTurn=function() return 113 end}
 GameConfiguration = {GetValue=function() return 719665280 end}
 PlayerConfigurations = {[0]={GetCivilizationTypeName=function() return 'CIVILIZATION_SUMERIA' end}}
 Locale = {Lookup=function(value) return value end}
