@@ -121,3 +121,12 @@ def test_reload_explains_which_entry_can_open_a_registered_original():
     assert result.outcome["code"] == "ORIGINAL_REQUIRES_MENU"
     assert "save load 'New opening'" in result
     assert game.conn.load_calls == []
+
+
+def test_wrong_run_reload_reports_the_scope_and_keeps_the_original_save():
+    _, game = SaveToolFixture().prepare_real_menu_load()
+    assert checkpoints.begin_baseline_run() is None
+    result = asyncio.run(game.reload_game_save("MySave"))
+    assert result.outcome["status"] == "not_submitted"
+    assert "current run" in result and "--source-run" in result and "--sha256" in result
+    assert game.conn.load_calls == []

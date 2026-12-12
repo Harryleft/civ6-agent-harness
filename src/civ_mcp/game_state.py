@@ -48,7 +48,7 @@ log = logging.getLogger(__name__)
 LOAD_TIMEOUT, ACTION_CONFIRM_TIMEOUT, ACTION_CONFIRM_INTERVAL, VICTORY_REPORT_TIMEOUT = 180.0, 5.0, 0.15, 5.0
 UNREGISTERED_CHECKPOINT_HINT = (
     "Native game autosaves (AutoSave_*) are never CLI-registered and cannot be loaded or recovered. "
-    "Only checkpoints created by save create after native completion in this run are usable; recovery guidance lists those names."
+    "Ordinary reload and recovery require a verified checkpoint from the current run. For an authorized historical test, use save load from the main menu with the original --source-run and --sha256."
 )
 _AUDITED_GAME_METHODS = frozenset({
     "activate_great_person", "alert_unit", "appoint_governor", "assign_governor", "attack_unit", "automate_explore",
@@ -70,7 +70,7 @@ _AUDITED_GAME_METHODS = frozenset({
 def _unregistered_checkpoint_message(save_name: str, refusal: str) -> str:
     names = checkpoints.registered_names()
     listed = ", ".join(names[-8:]) if names else "none recorded for this run"
-    return (f"Error: UNREGISTERED_CHECKPOINT|{save_name} has no CLI-registered checkpoint record, so its identity "
+    return (f"Error: UNREGISTERED_CHECKPOINT|{save_name} has no verified checkpoint in the current run, so its identity "
             f"cannot be verified; {refusal}. {UNREGISTERED_CHECKPOINT_HINT} Registered checkpoints for this run: {listed}.")
 
 
@@ -1635,7 +1635,7 @@ class GameState:
                 return _checkpoint_refusal(
                     f"Error: This name belongs to a registered original. To start from it, return to the main menu "
                     f"and use save load {shlex.quote(save_name)}. No load was submitted.", "ORIGINAL_REQUIRES_MENU")
-            return _unregistered_checkpoint_message(save_name, "no load sent")
+            return _checkpoint_refusal(_unregistered_checkpoint_message(save_name, "no load sent"), "UNREGISTERED_CHECKPOINT")
         expected, saved_score = expected_source.identity, (source_record["score"] if historical else checkpoints.expected_score(save_name))
         submitted, replacing = False, recovering
         fail_or_unknown = lambda msg, code: f"ERR:OUTCOME_UNKNOWN|{msg}" if replacing else _checkpoint_refusal(f"Error: {msg}", code)
