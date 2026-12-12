@@ -1,0 +1,238 @@
+{
+  "source": "AdvancedSeven-20261212-CG",
+  "snapshot_sequence": 27,
+  "snapshot_us": 53779,
+  "frame": "POLICY_JSON|{\"rows\":[[\"POLICY_PAYMENT\",70,\"GOLD\",436.75],[\"GOV\",\"GOVERNMENT_DEMOCRACY\",\"民主主义\",8],[\"SLOT\",0,\"SLOT_MILITARY\",\"POLICY_LEVEE_EN_MASSE\",\"全民动员\"],[\"SLOT\",1,\"SLOT_ECONOMIC\",\"POLICY_TRIANGULAR_TRADE\",\"三角贸易\"],[\"SLOT\",2,\"SLOT_ECONOMIC\",\"POLICY_ECONOMIC_UNION\",\"经济同盟\"],[\"SLOT\",3,\"SLOT_ECONOMIC\",\"POLICY_FIVE_YEAR_PLAN\",\"五年计划\"],[\"SLOT\",4,\"SLOT_DIPLOMATIC\",\"POLICY_DIPLOMATIC_LEAGUE\",\"外交联盟\"],[\"SLOT\",5,\"SLOT_DIPLOMATIC\",\"POLICY_GUNBOAT_DIPLOMACY\",\"炮舰外交\"],[\"SLOT\",6,\"SLOT_WILDCARD\",\"POLICY_LIBERALISM\",\"自由主义\"],[\"SLOT\",7,\"SLOT_WILDCARD\",\"POLICY_NEW_DEAL\",\"新政\"],[\"POLICY_PLAN\",true,\"PAID_UNLOCK_REQUIRED\",false],[\"AVAIL\",\"POLICY_LITERARY_TRADITION\",\"文学传统\",\"每回合+2 [ICON_GreatWriter] 大作家点数。\",\"SLOT_GREAT_PERSON\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_VETERANCY\",\"经验\",\"建造军营、港口和这些区域中的建筑时+30% [ICON_Production] 生产力。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_SCRIPTURE\",\"经文\",\"+100%圣地相邻加成。\",\"SLOT_ECONOMIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_NAVIGATION\",\"航海\",\"每回合+2 [ICON_GreatAdmiral] 海军统帅点数。\",\"SLOT_GREAT_PERSON\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_MERCHANT_CONFEDERATION\",\"商人联盟\",\"来自每位城邦 [ICON_Envoy] 使者的 [ICON_Gold] 金币+1。\",\"SLOT_DIPLOMATIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_AESTHETICS\",\"美学\",\"+100%剧院广场区相邻加成。\",\"SLOT_ECONOMIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_PRESS_GANGS\",\"强征入伍\",\"生产工业及更早时代的海军单位时+100% [ICON_Production] 生产力。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_COLONIAL_OFFICES\",\"殖民地办事处\",\"与您最初的 [ICON_Capital] 首都不在同一大陆的城市发展加速15%、每回合提供3点忠诚度。\",\"SLOT_DIPLOMATIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_INVENTION\",\"发明\",\"每回合的 [ICON_GreatEngineer] 大工程师点数+4。每有一座工作坊，每回合的 [ICON_GreatEngineer] 大工程师点数便+2。\",\"SLOT_GREAT_PERSON\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_FRESCOES\",\"壁画\",\"每回合的 [ICON_GreatArtist] 大艺术家点数+2。每有一座艺术博物馆，每回合的 [ICON_GreatArtist] 大艺术家点数便+2。\",\"SLOT_GREAT_PERSON\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_MACHIAVELLIANISM\",\"权术主义\",\"为间谍+50% [ICON_Production] 生产力。间谍行动时间减少25%。\",\"SLOT_DIPLOMATIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_WARS_OF_RELIGION\",\"宗教战争\",\"非宗教单位与信奉其他宗教的文明进行战争时，+4 [ICON_Strength] 战斗力。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_RELIGIOUS_ORDERS\",\"宗教教派\",\"所有宗教单位在神学战斗中+5 [ICON_Religion] 宗教战斗力。\",\"SLOT_ECONOMIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_SIMULTANEUM\",\"共享教堂\",\"圣地中的建筑将产出额外的 [ICON_Faith] 信仰值：如城市 [ICON_CITIZEN] 人口大于等于15点，+50%信仰值；如区域拥有至少+4相邻加成，+50%信仰值。\",\"SLOT_ECONOMIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_LOGISTICS\",\"后勤\",\"在友好领土开启回合+1移动力。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_RATIONALISM\",\"理性主义\",\"学院中的建筑将产出额外的 [ICON_Science] 科技值：如城市 [ICON_CITIZEN] 人口大于等于15点，+50%科技值；如区域拥有至少+4相邻加成，+50%科技值。\",\"SLOT_ECONOMIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_FREE_MARKET\",\"自由市场\",\"商业中心中的建筑将产出额外的 [ICON_Gold] 金币：如城市 [ICON_CITIZEN] 人口大于等于15点，+50%金币；如区域拥有至少+4的相邻加成，+50%金币。\",\"SLOT_ECONOMIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_NATIVE_CONQUEST\",\"本土征服\",\"击杀先前时代的单位可获得等同于被击杀单位 [ICON_Strength] 战斗力50%的 [ICON_Gold] 金币（标准速度下）。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_COLONIAL_TAXES\",\"殖民地税收\",\"与您最初的 [ICON_Capital] 首都不在同一大陆的城市+25% [ICON_Gold] 金币、+10% [ICON_PRODUCTION] 生产力。\",\"SLOT_DIPLOMATIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_RAJ\",\"统治\",\"作为宗主国，从每个下属城邦获得+2 [ICON_Science] 科技值、[ICON_Culture] 文化值、[ICON_Faith] 信仰值和 [ICON_Gold] 金币。通往城邦的 [ICON_TradeRoute] 贸易路线所提供的 [ICON_GOLD] 金币+2。\",\"SLOT_DIPLOMATIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_PUBLIC_WORKS\",\"公共工程\",\"为生产建造者+30% [ICON_Production] 生产力，新训练的建造者获得两点额外劳动力。\",\"SLOT_ECONOMIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_SKYSCRAPERS\",\"摩天大楼\",\"建造所有奇观时+15% [ICON_Production] 生产力。\",\"SLOT_ECONOMIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_GRANDE_ARMEE\",\"大军团\",\"生产工业及更早时代的近战、抗骑兵和远程单位时+50% [ICON_Production] 生产力。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_NATIONAL_IDENTITY\",\"国家认同\",\"受到伤害后，单位的 [ICON_Strength] 战斗力减益降低50%。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_GRAND_OPERA\",\"大歌剧\",\"剧院广场中的建筑将产出额外的 [ICON_Culture] 文化值：如城市 [ICON_CITIZEN] 人口大于等于15点，+50%文化值；如区域拥有至少+4相邻加成，+50%文化值。\",\"SLOT_ECONOMIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_SYMPHONIES\",\"交响曲\",\"每回合的 [ICON_GreatMusician] 大音乐家点数+4。每有一座广播中心，每回合的 [ICON_GreatMusician] 大音乐家点数便+4。\",\"SLOT_GREAT_PERSON\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_PUBLIC_TRANSPORT\",\"公共交通\",\"拥有迷人魅力的社区+3 [ICON_Food] 食物、+1 [ICON_Production] 生产力；拥有惊艳魅力的社区每种产出额外+1。所有社区+1 [ICON_Gold] 金币。\",\"SLOT_ECONOMIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_TOTAL_WAR\",\"全面战争\",\"掠夺、海岸扫荡和掠夺 [ICON_TradeRoute] 贸易路线的收益+50%。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_EXPROPRIATION\",\"征收\",\"生产开拓者 [ICON_Production] 时生产力+50%。土地购买费用降低20%。\",\"SLOT_ECONOMIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_MILITARY_ORGANIZATION\",\"军事组织\",\"每有一座兵工厂，每回合的 [ICON_GreatGeneral] 大将军点数便+2；每有一所军事学院，每回合的 [ICON_GreatGeneral] 大将军点数便+4。大将军的移动力+2。\",\"SLOT_GREAT_PERSON\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_MILITARY_RESEARCH\",\"军事研究\",\"军事学院、码头和文艺复兴城墙提供的 [ICON_Science] 科技值+2。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_RESOURCE_MANAGEMENT\",\"资源管理\",\"所有改良的 [ICON_RESOURCE_ALUMINUM] 铝与 [ICON_RESOURCE_OIL] 石油每回合额外产出1点资源。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_PROPAGANDA\",\"宣传机构\",\"累积厌战情绪比平时减少25%。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_LAISSEZ_FAIRE\",\"不干涉主义\",\"每有一座银行，每回合的 [ICON_GreatMerchant] 大商人点数便+2；每有一座证券交易所，每回合的 [ICON_GreatMerchant] 大商人点数便+4。每有一座造船厂，每回合的 [ICON_GreatAdmiral] 海军统帅点数便+2；每有一座码头，每回合的 [ICON_GreatAdmiral] 海军统帅点数便+4。\",\"SLOT_GREAT_PERSON\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_MARKET_ECONOMY\",\"市场经济\",\"目的地已开发的每个奢侈品资源和战略资源为您的国际 [ICON_TradeRoute] 贸易路线+1 [ICON_Gold] 金币，同时+2 [ICON_Culture] 文化值和+2 [ICON_Science] 科技值。\",\"SLOT_ECONOMIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_NOBEL_PRIZE\",\"科学基金会\",\"每有一所大学，每回合的 [ICON_GreatScientist] 大科学家点数便+2；每有一所研究实验室，每回合的 [ICON_GreatScientist] 大科学家点数便+4。每有一座工厂，每回合的 [ICON_GreatEngineer] 大工程师点数便+2；每有一座发电厂，每回合的 [ICON_GreatEngineer] 大工程师点数便+4。\",\"SLOT_GREAT_PERSON\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_NUCLEAR_ESPIONAGE\",\"核间谍\",\"窃取到科技提升而未被发现的间谍获得额外提升。\",\"SLOT_DIPLOMATIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_FINEST_HOUR\",\"光荣时刻\",\"在本国领土中、或与本国领土相邻的地区作战时，所有单位 [ICON_Strength] 战斗力+5。\",\"SLOT_WILDCARD\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_LIGHTNING_WARFARE\",\"闪电战\",\"生产所有重型和轻型骑兵单位时+50% [ICON_Production] 生产力。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_LIMITANEI\",\"边防军\",\"拥有驻军单位的城市每回合的忠诚度+2。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_PRAETORIUM\",\"司令部\",\"[ICON_Governor] 总督为其所在城市每回合忠诚度+2。\",\"SLOT_DIPLOMATIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_CIVIL_PRESTIGE\",\"民间威望\",\"拥有至少2项升级的 [ICON_GOVERNOR] 总督就职后将提供+1 [ICON_Amenities] 宜居度、+2 [ICON_Housing] 住房。\",\"SLOT_ECONOMIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_WISSELBANKEN\",\"贸易银行\",\"您通往盟友城市或旗下城邦的 [ICON_TradeRoute] 贸易路线为双边城市+2 [ICON_Food] 食物、+2 [ICON_Production] 生产力。所有盟友的同盟点数每回合额外增加0.25点。\",\"SLOT_DIPLOMATIC\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_EQUESTRIAN_ORDERS\",\"骑士阶级\",\"所有改良的 [ICON_RESOURCE_HORSES] 马与 [ICON_RESOURCE_IRON] 铁每回合额外产出1点资源。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_DRILL_MANUALS\",\"训练手册\",\"所有改良的 [ICON_RESOURCE_NITER] 硝石与 [ICON_RESOURCE_COAL] 煤每回合额外产出1点资源。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"AVAIL\",\"POLICY_FORCE_MODERNIZATION\",\"军队现代化\",\"所有单位升级所需的 [ICON_Gold] 金币与资源减少50%。\",\"SLOT_MILITARY\",false,true,\"GENERAL_CHECKS_PASSED\"],[\"POLICY_COVERAGE\",93,46,35,12,0]],\"schema_version\":1}",
+  "targets": {
+    "POLICY_LITERARY_TRADITION": {
+      "sequence": 30,
+      "us": 45251,
+      "sha256": "04e9e51f29be44560cb8c33fa9f40c5168bac61b4e43f29a507ea832ce79e089"
+    },
+    "POLICY_VETERANCY": {
+      "sequence": 33,
+      "us": 33359,
+      "sha256": "978b5cf1fc49fc83c6995dcc552a9dd15a607650282b40ebc49db0f1f86d9257"
+    },
+    "POLICY_SCRIPTURE": {
+      "sequence": 36,
+      "us": 35759,
+      "sha256": "6933cc0d859e5d88c607fd546c7cad1623686066d6f0eed773209e253019a275"
+    },
+    "POLICY_NAVIGATION": {
+      "sequence": 39,
+      "us": 33676,
+      "sha256": "05ab8361a7ea04c19925d65ffab3b0a815cc8dd3f8400781bbc05022f18431a3"
+    },
+    "POLICY_MERCHANT_CONFEDERATION": {
+      "sequence": 42,
+      "us": 37813,
+      "sha256": "43f86f3dc6102243ff53cc43d030930f7618bb2104b4a15ccda658885a8b8758"
+    },
+    "POLICY_AESTHETICS": {
+      "sequence": 45,
+      "us": 49146,
+      "sha256": "140cc96692cc92d723c6e9bedb77b4b03de12135b98caec9619b64d9722b12a2"
+    },
+    "POLICY_PRESS_GANGS": {
+      "sequence": 48,
+      "us": 37388,
+      "sha256": "29ed01f1fee682f3c6fb1f3dd8231ca61167dc15364df02ee5abed67ed9ffe4b"
+    },
+    "POLICY_COLONIAL_OFFICES": {
+      "sequence": 51,
+      "us": 33271,
+      "sha256": "41c7918b2478e8778586142495b4f7820f51a313bb8fbfe825b6993982f0a14b"
+    },
+    "POLICY_INVENTION": {
+      "sequence": 54,
+      "us": 35248,
+      "sha256": "2120b973a5c3566ecf7ac9c49206b676c485b987cb2d623cfc0ce308e4f1be48"
+    },
+    "POLICY_FRESCOES": {
+      "sequence": 57,
+      "us": 36828,
+      "sha256": "487588789d527bee134d16c0948ac3c931f8c370597944a4cd475bbfd2afe677"
+    },
+    "POLICY_MACHIAVELLIANISM": {
+      "sequence": 60,
+      "us": 30902,
+      "sha256": "cbbfe6c259868853112bb15d0cb5b7996db19c3fce3c1e28a38cff1970792f73"
+    },
+    "POLICY_WARS_OF_RELIGION": {
+      "sequence": 63,
+      "us": 36440,
+      "sha256": "cada5f09bcf6a48d1abd37bd79c7c313caff3e2e8a9961a04110818d122cd560"
+    },
+    "POLICY_RELIGIOUS_ORDERS": {
+      "sequence": 66,
+      "us": 33086,
+      "sha256": "bddad545ff1525b2d9627e54cbf86ad3beea1247cf97d2d53ac95faf173ffdb1"
+    },
+    "POLICY_SIMULTANEUM": {
+      "sequence": 69,
+      "us": 35978,
+      "sha256": "8b1b73b09b419e71c0f01ca4ef329342076c0b1f82c22f8fab9ae2c9d47e02ba"
+    },
+    "POLICY_LOGISTICS": {
+      "sequence": 72,
+      "us": 40055,
+      "sha256": "2aea623168e29ffbe0831dda2610f47888fa80b4a331aa043c1d551784d9ae7d"
+    },
+    "POLICY_RATIONALISM": {
+      "sequence": 75,
+      "us": 43769,
+      "sha256": "2eaf7cf7ebb28be7043587c1f87a4857f5344e7df892b190275e5bac3ebe5696"
+    },
+    "POLICY_FREE_MARKET": {
+      "sequence": 78,
+      "us": 33319,
+      "sha256": "2085daf34ec801679a8d8deae9f2b272aff9f0f2014b9611c870ef0995630fd0"
+    },
+    "POLICY_NATIVE_CONQUEST": {
+      "sequence": 81,
+      "us": 31422,
+      "sha256": "90a8eb779e36da0f172acbae6b02924355594af0ac01d9325afaaf42cb596f8e"
+    },
+    "POLICY_COLONIAL_TAXES": {
+      "sequence": 84,
+      "us": 34213,
+      "sha256": "5365170377c513f65dc2af1ba902b0a2ab0309aa980ef8f3ce50831a1ec68c9e"
+    },
+    "POLICY_RAJ": {
+      "sequence": 87,
+      "us": 29191,
+      "sha256": "d1c00d95ce246ea090dde4495db379eb1beefe995724f3f8540bde7d8c4f44fe"
+    },
+    "POLICY_PUBLIC_WORKS": {
+      "sequence": 90,
+      "us": 37174,
+      "sha256": "ccebe81ba49e13ceca269e5f7279de5d16b19b9d8d5aa979a96ade9815d396e8"
+    },
+    "POLICY_SKYSCRAPERS": {
+      "sequence": 93,
+      "us": 35141,
+      "sha256": "31bfcb8716bc1def95aa7fc492ff618aa4d4bf1f1f43d048d55bcde370e2b2c9"
+    },
+    "POLICY_GRANDE_ARMEE": {
+      "sequence": 96,
+      "us": 31415,
+      "sha256": "5b358bc4e1c7ad6a90895d5f1a86304538aa18151ed770277eeb72381fdcd01a"
+    },
+    "POLICY_NATIONAL_IDENTITY": {
+      "sequence": 99,
+      "us": 33392,
+      "sha256": "cbb12ecaf080a13f4b466fbf515c6e3d9820d8362c35f14e5ffd384b8c12c587"
+    },
+    "POLICY_GRAND_OPERA": {
+      "sequence": 102,
+      "us": 34437,
+      "sha256": "cf67ea8f0d39d28f661766795c7cd31556e3f041a4010bdad56200b78d235a5f"
+    },
+    "POLICY_SYMPHONIES": {
+      "sequence": 105,
+      "us": 37860,
+      "sha256": "0da3b2fe7b882838588e276d81b16ba8a1a7f0f0415795a0c2beb5b00827a14a"
+    },
+    "POLICY_PUBLIC_TRANSPORT": {
+      "sequence": 108,
+      "us": 33334,
+      "sha256": "3b3966dbb5dc60a7ec0f71e8b1a3423290738dadfccd98edfb9d9c0b2bf02422"
+    },
+    "POLICY_TOTAL_WAR": {
+      "sequence": 111,
+      "us": 32882,
+      "sha256": "10fbceda7c43b5a1a4bc926f2cb7b135d63ba14be3060bcbabc452e9c5d53421"
+    },
+    "POLICY_EXPROPRIATION": {
+      "sequence": 114,
+      "us": 35792,
+      "sha256": "1adc23d312d506bc263fb7aaa4a889a0b8a1b4e841db36b59c96a72d7ec5404a"
+    },
+    "POLICY_MILITARY_ORGANIZATION": {
+      "sequence": 117,
+      "us": 35337,
+      "sha256": "7bdb20028dbeddeb18ddef411bed61ce146bbb24e401e12ca1fd4cb610af71af"
+    },
+    "POLICY_MILITARY_RESEARCH": {
+      "sequence": 120,
+      "us": 27096,
+      "sha256": "454bfb00f7bcdcccee05e55adaf91f8f620efe6464cd7c6f6588e0aab0f0e3a5"
+    },
+    "POLICY_RESOURCE_MANAGEMENT": {
+      "sequence": 123,
+      "us": 37743,
+      "sha256": "a94d020b02c01e8f3f382fdb90e384bb0ea2c339600c6d284c2c99d5c8ff2d76"
+    },
+    "POLICY_PROPAGANDA": {
+      "sequence": 126,
+      "us": 35321,
+      "sha256": "9bceb85b24a3f0c7ddc44f959ebf9a19c00dfa66d70c3a097e85350e5f8a0902"
+    },
+    "POLICY_LAISSEZ_FAIRE": {
+      "sequence": 129,
+      "us": 35520,
+      "sha256": "e3936d08f2799c34abda089589a850132185290b2ee5aea0dd678c51cfaef737"
+    },
+    "POLICY_MARKET_ECONOMY": {
+      "sequence": 132,
+      "us": 35950,
+      "sha256": "c715fc544e3b47126b7c44f065af7e52153d6bba2c58197ec06707b4f0255326"
+    },
+    "POLICY_NOBEL_PRIZE": {
+      "sequence": 135,
+      "us": 29563,
+      "sha256": "13a2cdda838b71e21b00fc5d115bd3e9d738516d58273ad1810e8d42bd16cbdb"
+    },
+    "POLICY_NUCLEAR_ESPIONAGE": {
+      "sequence": 138,
+      "us": 35885,
+      "sha256": "7ffe2ebdd1e4ab3df08fa55e6dc92adb9770f19af8f041c6d846bf433844df20"
+    },
+    "POLICY_FINEST_HOUR": {
+      "sequence": 141,
+      "us": 34885,
+      "sha256": "2a1937ef0e24da3818bcc63aed03f443bbdf1f5363d8e27648a205e71807f5ca"
+    },
+    "POLICY_LIGHTNING_WARFARE": {
+      "sequence": 144,
+      "us": 36056,
+      "sha256": "61bdc58a3af47131b4c2d3d3afc7e987808020909a82d3d9710490678a2ee283"
+    },
+    "POLICY_LIMITANEI": {
+      "sequence": 147,
+      "us": 35801,
+      "sha256": "002d8f0d5fc9895d3b1b8ab4f2fef27c2f4de4a11b154d016be086a34941353d"
+    },
+    "POLICY_PRAETORIUM": {
+      "sequence": 150,
+      "us": 35244,
+      "sha256": "80e9bf71e6bd31ef5866132548e2767698df5ae2c7efdf1333ef9a53d90f6dbe"
+    },
+    "POLICY_CIVIL_PRESTIGE": {
+      "sequence": 153,
+      "us": 31853,
+      "sha256": "333f30918eae693049ac7282588d8e3d67221993dde1407b2032f7e372d12b4b"
+    },
+    "POLICY_WISSELBANKEN": {
+      "sequence": 156,
+      "us": 35110,
+      "sha256": "8fd0ab6352fe6159bb03a47a4b7ddb9dd3f897737202b29df467ce398a3da2dc"
+    },
+    "POLICY_EQUESTRIAN_ORDERS": {
+      "sequence": 159,
+      "us": 34248,
+      "sha256": "8271efd7cae5ac1009e4f4dffd5a68fbda0df437171d6c0c0fbd4f5faa45daa0"
+    },
+    "POLICY_DRILL_MANUALS": {
+      "sequence": 162,
+      "us": 35289,
+      "sha256": "1124123ace7b1f1685f5b805c7f982e164fff198fd71ebfc3af88fe1ca0f0709"
+    },
+    "POLICY_FORCE_MODERNIZATION": {
+      "sequence": 165,
+      "us": 32120,
+      "sha256": "07e60cd6202d56438c2e1d608d0f0cb8a23f0bb018fcfe2e30074d2f0442d386"
+    }
+  }
+}
