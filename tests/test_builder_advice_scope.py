@@ -44,3 +44,38 @@ plots[3].IsWater=function()return true end
     tasks = asyncio.run(GameState(conn).get_builder_tasks()).tasks
     assert [(t.x, t.improvement) for t in tasks] == [
         (1, 'IMPROVEMENT_MINE'), (2, 'IMPROVEMENT_FISHING_BOATS'), (3, 'REPAIR')]
+
+
+def test_industry_on_a_plantation_tracks_the_builders_current_native_permission():
+    conn = ResourceConn()
+    conn.lua.execute("""
+visible=true
+GameInfo.Resources[7].ResourceType='RESOURCE_INCENSE'
+GameInfo.Improvements=rows({
+ {Index=1,Hash=10,ImprovementType='IMPROVEMENT_PLANTATION',Domain='DOMAIN_LAND'},
+ {Index=2,Hash=20,ImprovementType='IMPROVEMENT_INDUSTRY',Domain='DOMAIN_LAND'}})
+GameInfo.Improvement_ValidResources=rows({
+ {ResourceType='RESOURCE_INCENSE',ImprovementType='IMPROVEMENT_INDUSTRY'}})
+GameInfo.Improvement_ValidBuildUnits=rows({
+ {UnitType='UNIT_BUILDER',ImprovementType='IMPROVEMENT_INDUSTRY'}})
+plots[1].GetImprovementType=function() return 1 end
+plots[1].IsImprovementPillaged=function() return false end
+GameInfo.Units[99]={UnitType='UNIT_BUILDER'}
+builder={GetType=function()return 99 end,GetBuildCharges=function()return 2 end,
+ GetX=function()return bx end,GetY=function()return 0 end,GetID=function()return 65537 end,
+ GetMovesRemaining=function()return 2 end,IsReadyToMove=function()return true end}
+Players[0].GetUnits=function()return {Members=function()return ipairs({builder})end}end
+UnitOperationTypes={BUILD_IMPROVEMENT=3,PARAM_X='x',PARAM_Y='y',PARAM_IMPROVEMENT_TYPE='imp'}
+UnitManager.CanStartOperation=function(u,op,_,p)
+ assert(u==builder and op==3 and p.x==1 and p.y==0 and p.imp==20)
+ return allowed
+end
+""")
+    for setup, expected in (("bx=1; allowed=true", True), ("allowed=false", False),
+                            ("bx=2; allowed=true", False)):
+        conn.lua.execute(setup)
+        report = asyncio.run(GameState(conn).get_builder_tasks())
+        eligible = [t for t in report.tasks if t.improvement == "IMPROVEMENT_INDUSTRY"]
+        assert bool(eligible) == expected
+        if eligible:
+            assert eligible[0].eligibility_note == "NATIVE_CURRENT_TILE_ELIGIBLE"
