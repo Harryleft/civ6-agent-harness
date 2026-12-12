@@ -275,3 +275,11 @@ end
     assert bool(targets) == permitted
     assert (operation, 'table') in conn.checks
     assert conn.operations == []
+
+
+def test_visible_plot_does_not_reveal_an_undetected_defender_after_combat():
+    from civ_mcp.lua.units import build_attack_followup_query
+    conn = AttackConn()
+    conn.lua.execute('PlayersVisibility[0].IsUnitVisible=function() return false end')
+    conn.lua.execute(build_attack_followup_query(19, 16))
+    assert not any("UNIT_SWEDEN_CAROLEAN" in row for row in conn.rows)

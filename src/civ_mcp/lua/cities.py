@@ -8,7 +8,7 @@ from urllib.parse import unquote
 from civ_mcp.lua._helpers import (_ITEM_PARAM_MAP, _ITEM_TABLE_MAP, _LUA_KNOWN_RESOURCE, SENTINEL,
                                   _bail, _bail_lua, _lua_get_city)
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
-from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_CLEAN_BAR, LUA_FINITE_NN, LUA_INT,
+from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_CLEAN_BAR, LUA_FINITE_NN, LUA_INT,
                                     LUA_READ_SAFE, end_lua)
 from civ_mcp.lua.models import CityInfo, ProductionOption, PurchaseQuote
 from civ_mcp.lua.purchase_facts import LUA_PURCHASE_FACTS
@@ -172,14 +172,9 @@ end'''
     return end_lua(f"""{_lua_get_city(city_id)}
 {LUA_CITY_CENTER}
 local dist=Map.GetPlotDistance(pCity:GetX(),pCity:GetY(),{target_x},{target_y})
-local enemy,pu=nil,Map.GetUnitsAt({target_x},{target_y})
-if pu then for other in pu:Units() do if other:GetOwner()~=me then
- local info=GameInfo.Units[other:GetType()]
- -- A city shot targets the combat unit when a civilian shares its tile.
- if info and (info.Combat or 0)>0 then enemy=other; break end
- enemy=other
-end end end
-if not enemy then {_bail("ERR:NO_ENEMY|No hostile unit at target tile")} end
+{LUA_COMBAT_TARGET}
+local enemy=visibleCombatTarget(me,{target_x},{target_y})
+if not enemy then {_bail("ERR:NO_ENEMY|No identifiable hostile unit at target tile")} end
 local eInfo=GameInfo.Units[enemy:GetType()]; local eName,eHP=(eInfo and eInfo.UnitType or "UNKNOWN"),enemy:GetMaxDamage()-enemy:GetDamage()
 local params={{[CityCommandTypes.PARAM_X]={target_x},[CityCommandTypes.PARAM_Y]={target_y}}}
 local cityCenter=_cityCenter(pCity); local wHP=cityCenter and cityCenter:GetMaxDamage(DefenseTypes.DISTRICT_OUTER)
@@ -219,7 +214,7 @@ pcall(function()
   local plot,vis=Map.GetPlot(q.targetX,q.targetY),PlayersVisibility[me]
   if plot and vis and vis:IsVisible(plot:GetIndex()) then
    local t=Players[q.targetOwner] and Players[q.targetOwner]:GetUnits():FindID(q.targetId)
-   changedHP=t and t:GetID()==q.targetId and t:GetX()==q.targetX and t:GetY()==q.targetY and t:GetMaxDamage()-t:GetDamage()~=q.preHP
+   changedHP=t and vis:IsUnitVisible(t)==true and t:GetID()==q.targetId and t:GetX()==q.targetX and t:GetY()==q.targetY and t:GetMaxDamage()-t:GetDamage()~=q.preHP
   end
  end
  if q.started or changedHP then

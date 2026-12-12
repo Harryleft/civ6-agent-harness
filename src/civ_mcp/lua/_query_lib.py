@@ -17,6 +17,28 @@ def end_lua(code: str) -> str:
 LUA_INT = 'local function integer(v) return type(v)=="number" and v==v and math.abs(v)<math.huge and v==math.floor(v) end\n'
 LUA_FINITE_NN = 'local function finiteNonnegative(v) return type(v)=="number" and v==v and v>=0 and v<math.huge end\n'
 LUA_READ_SAFE = 'local function observed(fn) local ok,v=pcall(fn); if ok then return v end end\n'
+LUA_COMBAT_VISIBILITY = """
+local function combatUnitVisible(me, unit)
+ local ok,visible=pcall(function() return PlayersVisibility[me]:IsUnitVisible(unit) end)
+ return ok and visible==true
+end
+"""
+LUA_COMBAT_TARGET = LUA_COMBAT_VISIBILITY + """
+local function visibleCombatTarget(me,x,y)
+ local stack=Map.GetUnitsAt(x,y)
+ if not stack then return nil end
+ local military,civilian
+ for unit in stack:Units() do
+  if not combatUnitVisible(me,unit) then return nil end
+  if unit:GetOwner()~=me then
+   local info=GameInfo.Units[unit:GetType()]
+   if info and (info.Combat or 0)>0 then military=military or unit
+   else civilian=civilian or unit end
+  end
+ end
+ return military or civilian
+end
+"""
 LUA_PLAYER_SCOPE = (
     'local function currentScope() local me=Game.GetLocalPlayer(); local seed=GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"); '
     'local civ=PlayerConfigurations[me]:GetCivilizationTypeName(); '

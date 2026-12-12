@@ -6,7 +6,7 @@ import re
 from civ_mcp.lua._helpers import (_LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE, _LUA_VISIBLE_UNIT,
                                   SENTINEL, _bail, _bail_lua, _lua_get_unit)
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
-from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_INT,
+from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_COMBAT_VISIBILITY, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_INT,
                                     LUA_READ_SAFE, end_lua)
 from civ_mcp.lua.models import (BuilderInfo, BuilderTask, BuilderTaskReport, CombatEstimate,
                                 PathingEstimate, ThreatInfo, UnitInfo)
@@ -408,14 +408,10 @@ if not mode then {_bail("ERR:ATTACK_CAPABILITY_UNKNOWN|Unit has no known attack 
 local isRanged,isAir,ux,uy=(mode=="RANGED" or mode=="BOMBARD"),(mode=="AIR"),unit:GetX(),unit:GetY()
 local dist=Map.GetPlotDistance(ux,uy,{target_x},{target_y})
 {city_branch}
-local enemy,enemyName,tgtUnits=nil,"unknown",Map.GetUnitsAt({target_x},{target_y})
-if tgtUnits then local fb,fbn=nil,"unknown"
- for other in tgtUnits:Units() do if other:GetOwner()~=me then
-  local ei=GameInfo.Units[other:GetType()]; local en,ec=(ei and ei.UnitType or "UNKNOWN"),(ei and ei.Combat or 0)
-  if ec>0 then enemy,enemyName=other,en; break elseif fb==nil then fb,fbn=other,en end
- end end; if enemy==nil and fb then enemy,enemyName=fb,fbn end
-end
-if enemy==nil then {_bail(f"ERR:NO_ENEMY|No hostile unit at ({target_x},{target_y})")} end
+{LUA_COMBAT_TARGET}
+local enemy=visibleCombatTarget(me,{target_x},{target_y})
+if enemy==nil then {_bail(f"ERR:NO_ENEMY|No identifiable hostile target at ({target_x},{target_y})")} end
+local ei=GameInfo.Units[enemy:GetType()]; local enemyName=ei and ei.UnitType or "UNKNOWN"
 local enemyOwner=enemy:GetOwner()
 if enemyOwner~=63 and not Players[me]:GetDiplomacy():IsAtWarWith(enemyOwner) then
  local oc=PlayerConfigurations[enemyOwner]; local on=oc and Locale.Lookup(oc:GetCivilizationDescription()) or ("player "..enemyOwner)
@@ -458,13 +454,13 @@ if attacker and {attacker_index}>=65536 and attacker:GetID()~={attacker_index} t
 if attacker then local busy="unknown"; pcall(function() busy=tostring(UI.IsGameCoreBusy()) end)
  print("ATTACKER|hp:"..(attacker:GetMaxDamage()-attacker:GetDamage()).."|moves:"..attacker:GetMovesRemaining().."|attacks:"..attacker:GetAttacksRemaining().."|busy:"..busy.."|x:"..attacker:GetX().."|y:"..attacker:GetY())
 else print("ATTACKER|gone") end"""
-    return end_lua(f"""{LUA_CITY_CENTER}{siege_probe}
+    return end_lua(f"""{LUA_CITY_CENTER}{LUA_COMBAT_VISIBILITY}{siege_probe}
 {attacker_probe}
 local coreBusy="unknown"; pcall(function() coreBusy=tostring(UI.IsGameCoreBusy()) end); print("CORE_BUSY|"..coreBusy)
 local found,visible=false,false
 pcall(function() local vis,p=PlayersVisibility[Game.GetLocalPlayer()],Map.GetPlot({target_x},{target_y}); visible=vis and p and vis:IsVisible(p:GetIndex()) end)
 if visible then for i=0,63 do if Players[i] and Players[i]:IsAlive() then
- for _,u in Players[i]:GetUnits():Members() do if u:GetX()=={target_x} and u:GetY()=={target_y} then
+ for _,u in Players[i]:GetUnits():Members() do if u:GetX()=={target_x} and u:GetY()=={target_y} and combatUnitVisible(Game.GetLocalPlayer(),u) then
   local e=GameInfo.Units[u:GetType()]; print("UNIT|"..(e and e.UnitType or "UNKNOWN").."|"..(u:GetMaxDamage()-u:GetDamage()).."/"..u:GetMaxDamage().."|owner:"..i.."|id:"..u:GetID()); found=true
  end end
  pcall(function() for _,c in Players[i]:GetCities():Members() do if c:GetX()=={target_x} and c:GetY()=={target_y} then
@@ -491,9 +487,6 @@ def build_combat_estimate_query(unit_index: int, target_x: int, target_y: int, *
     if strict:
         from civ_mcp.lua.combat_preview import binding_context
         binding = binding_context(unit_index, target_x, target_y, preview_scope, preview_token)
-    sel = "" if strict else """for o in tgtUnits:Units() do if o:GetOwner()~=me then
- local inf=GameInfo.Units[o:GetType()]; local mil=inf and (inf.Combat or 0)>0; if mil or enemy==nil then enemy=o end; if mil then break end
-end end"""
     r_chk = ('local el=UnitManager.CanStartOperation(unit,UnitOperationTypes.RANGE_ATTACK,nil,params); if type(el)~="boolean" then return "ESTIMATE_UNKNOWN|native ranged eligibility unavailable" end; if not el then return previewRefusal("RANGED_TARGET_UNAVAILABLE") end'
              if strict else 'if not UnitManager.CanStartOperation(unit,UnitOperationTypes.RANGE_ATTACK,nil,params) then return "ESTIMATE_UNKNOWN|ranged target unavailable" end')
     m_ref = ('if code then if code=="ATTACK_PATH_UNKNOWN" then return "ESTIMATE_UNKNOWN|"..code.."|"..reason end; return previewRefusal(code,reason) end'
@@ -504,6 +497,7 @@ local scoped,valid=pcall(sameScope,previewScope); if not scoped or not valid the
     return end_lua(f"""{_lua_get_unit(unit_index)}
 {_LUA_ATTACK_VISIBILITY}{_LUA_ATTACK_MODE}{_LUA_MELEE_ELIGIBILITY}{LUA_CITY_CENTER}
 {binding}
+{"" if strict else LUA_COMBAT_TARGET}
 local function preview()
  local vis=attackTargetVisibility(me,{target_x},{target_y})
  if vis==nil then return "ESTIMATE_UNKNOWN|current target visibility unavailable" end
@@ -526,8 +520,7 @@ local function preview()
   params[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK
   local code,reason=meleeAttackEligibility(unit,params{", true" if strict else ""}); {m_ref}
  end
- local enemy,tgtUnits=({"previewEnemy" if strict else "nil"}),({"nil" if strict else f"Map.GetUnitsAt({target_x},{target_y})"})
- if tgtUnits then {sel} end
+ local enemy={"previewEnemy" if strict else f"visibleCombatTarget(me,{target_x},{target_y})"}
  local city={"previewCity" if strict else f"CityManager.GetCityAt({target_x},{target_y})"}
  local defenderID,defenderType,defenderHP,owner
  if city then owner=city:GetOwner(); local d=_cityCenter(city); if d then defenderID=d:GetComponentID(); defenderType="DISTRICT_CITY_CENTER"; defenderHP=d:GetMaxDamage(DefenseTypes.DISTRICT_GARRISON)-d:GetDamage(DefenseTypes.DISTRICT_GARRISON) end

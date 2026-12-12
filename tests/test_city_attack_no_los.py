@@ -10,6 +10,7 @@ def _city_runtime():
     lua.globals().print = lambda value: rows.append(str(value))
     lua.execute('''
 Game = {GetLocalPlayer=function() return 0 end}
+PlayersVisibility={[0]={IsUnitVisible=function() return true end}}
 CityCommandTypes = {RANGE_ATTACK=1, PARAM_X=2, PARAM_Y=3}
 CityCommandResults={PLOTS=1,MODIFIERS=2,MODIFIER_IS_TARGET=9}
 DefenseTypes = {DISTRICT_OUTER=1}
@@ -46,3 +47,14 @@ CityManager.GetCommandTargets=function()return {plots={1233},mods={0},other={123
     lua.execute(build_city_attack(131073,34,20))
     assert rows[0].startswith('ERR:TARGET_NOT_AVAILABLE|')
     assert lua.globals().__civmcpCityAttack is None
+
+
+def test_undetected_defender_cannot_supply_city_attack_identity():
+    lua, rows = _city_runtime()
+    lua.execute("""
+PlayersVisibility={[0]={IsUnitVisible=function() return false end}}
+CityManager.GetCommandTargets=function() return {{1234},{9}} end
+""")
+    lua.execute(build_city_attack(131073, 34, 20))
+    assert rows[0].startswith("ERR:")
+    assert all("UNIT_CATAPULT" not in row for row in rows)
