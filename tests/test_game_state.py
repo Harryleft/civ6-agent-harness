@@ -340,6 +340,13 @@ class TestDiffSnapshots:
         assert "took 30 damage" in by_priority[2]
         assert "healed 30 HP" in by_priority[3]
 
+    def test_spy_returning_from_transit_only_establishes_presence(self):
+        spy = _unit(1507339, name="Ahmose", x=59, y=11)
+        spy.unit_type = "UNIT_SPY"
+        event, = self.diff(_snap(turn=210), _snap(turn=211, units={spy.unit_id: spy}))
+        assert "New unit" not in event.message
+        assert "Ahmose (UNIT_SPY, id:1507339) at (59,11)" in event.message
+
     def test_lost_city_is_critical(self):
         events = self.diff(_snap(cities={5: _city(5)}), _snap())
         assert events[0].priority == 1

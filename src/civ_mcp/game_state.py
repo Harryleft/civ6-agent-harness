@@ -1349,7 +1349,8 @@ class GameState:
             elif dmg < 0:
                 add(3, "unit", f"Your {ua.name} ({ua.unit_type}) healed {-dmg} HP. HP: {ua.health}/{ua.max_health}.")
         for uid, ua in after.units.items():
-            if uid not in before.units: add(3, "unit", f"New unit: {ua.name} ({ua.unit_type}) at ({ua.x},{ua.y}).")
+            if uid not in before.units:
+                add(3, "unit", f"Appeared in your unit list: {ua.name} ({ua.unit_type}, id:{uid}) at ({ua.x},{ua.y}).")
         now_map = {"NONE": "nothing", "nothing": "nothing", "CORRUPTED_QUEUE": "invalid queue (nonempty, zero item hash; unchanged)"}
         for cid, cb in before.cities.items():
             if (ca := after.cities.get(cid)) is None:
