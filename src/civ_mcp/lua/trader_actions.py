@@ -9,12 +9,12 @@ local function routesFor(owner)
  local result={}
  for _,city in Players[owner]:GetCities():Members() do
   local routes=city:GetTrade():GetOutgoingRoutes();assert(type(routes)=="table","ROUTES_UNAVAILABLE")
-  for _,rt in ipairs(routes) do
+  for _,rt in pairs(routes) do
    for _,k in ipairs({"TraderUnitID","OriginCityPlayer","OriginCityID","DestinationCityPlayer","DestinationCityID"}) do integer(rt[k]) end
    assert(rt.OriginCityPlayer==owner and rt.OriginCityID==city:GetID(),"ROUTE_SOURCE_UNAVAILABLE");table.insert(result,rt)
   end
  end
- return result,integer(Players[owner]:GetTrade():GetOutgoingRouteCapacity())
+ return result
 end
 local function traderIdentity(u)
  assert(u,"SELECTED_TRADER_UNAVAILABLE")
@@ -68,10 +68,11 @@ local ok,r=pcall(function()
  local owner=Game.GetLocalPlayer();local unit=traderFor(owner,{unit_id})
  local origin,destination=cityAt(unit:GetX(),unit:GetY()),cityAt({x},{y})
  assert(origin.owner==owner,"ORIGIN_NOT_OWNED");assert(origin.owner~=destination.owner or origin.id~=destination.id,"ALREADY_AT_DESTINATION")
- local routes,capacity=routesFor(owner);for _,rt in ipairs(routes) do assert(rt.TraderUnitID~={unit_id},"TRADER_ALREADY_HAS_ROUTE") end
+ local routes=routesFor(owner);for _,rt in ipairs(routes) do assert(rt.TraderUnitID~={unit_id},"TRADER_ALREADY_HAS_ROUTE") end
  local params,operation={{}},nil
  if kind=="trade_route" then
-  assert(unit:GetMovesRemaining()>0,"NO_MOVES");assert(#routes<capacity,"CAPACITY_FULL")
+  local trade=Players[owner]:GetTrade()
+  assert(unit:GetMovesRemaining()>0,"NO_MOVES");assert(integer(trade:GetNumOutgoingRoutes())<integer(trade:GetOutgoingRouteCapacity()),"CAPACITY_FULL")
   operation=UnitOperationTypes.MAKE_TRADE_ROUTE
   params[UnitOperationTypes.PARAM_X0],params[UnitOperationTypes.PARAM_Y0],params[UnitOperationTypes.PARAM_X1],params[UnitOperationTypes.PARAM_Y1]={x},{y},origin.x,origin.y
  else
@@ -86,7 +87,7 @@ local ok,r=pcall(function()
  assert(type(UI.GetInterfaceMode)=="function" and type(UI.SetInterfaceMode)=="function","INTERFACE_API_UNAVAILABLE")
  assert(scopeInteger(UI.GetInterfaceMode()),"INTERFACE_MODE_UNKNOWN")
  return wScope(owner,{{token=token,kind=kind,unit={unit_id},unitType=unit:GetType(),chooser=chooser,selection=selection,
-  origin=origin,destination=destination,active=#routes,capacity=capacity,params=params,operation=operation}})
+  origin=origin,destination=destination,params=params,operation=operation}})
 end)
 if not ok then print("ERR:TRADER_REFUSED|"..tostring(r));print("{SENTINEL}");return end
 if not (__civmcpTraderAction and __civmcpTraderAction.token==token) then
@@ -113,19 +114,20 @@ local ok,active,capacity,unit=pcall(function()
  reason="CORE_BUSY_OR_UNKNOWN";assert(UI.IsGameCoreBusy()==false);reason="TRADER_CHANGED";local unit
  if r.kind=="trade_route" then unit=originalRouteEntities(r)
  else unit=traderFor(r.owner,r.unit);assert(unit:GetType()==r.unitType);reason="CITY_CHANGED";assert(sameCity(r.origin) and sameCity(r.destination)) end
- reason="ROUTE_UNCONFIRMED";local routes,capacity=routesFor(r.owner);local matches=0
+ reason="ROUTE_UNCONFIRMED";local routes=routesFor(r.owner);local matches=0
  for _,rt in ipairs(routes) do
   if rt.TraderUnitID==r.unit then
    assert(r.kind=="trade_route" and rt.OriginCityPlayer==r.origin.owner and rt.OriginCityID==r.origin.id and rt.DestinationCityPlayer==r.destination.owner and rt.DestinationCityID==r.destination.id)
    matches=matches+1
   end
  end
- if r.kind=="trade_route" then assert(matches==1 and #routes==r.active+1 and #routes<=capacity)
- else reason="TRANSFER_UNCONFIRMED";assert(matches==0 and #routes==r.active and unit:GetX()==r.destination.x and unit:GetY()==r.destination.y) end
+ if r.kind=="trade_route" then assert(matches==1)
+ else reason="TRANSFER_UNCONFIRMED";assert(matches==0 and unit:GetX()==r.destination.x and unit:GetY()==r.destination.y) end
  reason=(r.kind=="trade_route" and "ROUTE_ESTABLISHED" or "TRANSFER_ESTABLISHED").."_INTERFACE_CLEANUP_UNCONFIRMED"
  local mode=UI.GetInterfaceMode();assert(scopeInteger(mode))
  if mode==r.chooser then assert(anotherTraderOwnsChooser(r)) end
- if r.kind=="trade_route" then originalRouteEntities(r) end;return #routes,capacity,unit
+ if r.kind=="trade_route" then originalRouteEntities(r) end
+ local trade=Players[r.owner]:GetTrade();return integer(trade:GetNumOutgoingRoutes()),integer(trade:GetOutgoingRouteCapacity()),unit
 end)
 local moves="?"
 if ok then

@@ -117,3 +117,39 @@ def test_invalid_intent_never_submits_native_operation(args):
     conn=TraderConn(); state=GameState(conn)
     assert 'INVALID_TRADER_INTENT' in asyncio.run(state.make_trade_route(*args))
     assert conn.lua.eval('#submissions')==0
+
+
+def test_native_capacity_full_even_if_the_city_roster_lags():
+    conn=TraderConn();state=GameState(conn)
+    conn.lua.execute("""
+Players[0].GetTrade=function() return {
+ GetNumOutgoingRoutes=function() return 2 end,GetOutgoingRouteCapacity=function() return 2 end} end
+""")
+    assert 'CAPACITY_FULL' in asyncio.run(state.make_trade_route(196608,30,30))
+    assert conn.lua.eval('#submissions')==0
+
+
+@pytest.mark.parametrize('method,x,y,expected',[
+    ('make_trade_route',30,30,'TRADE_ROUTE_STARTED'),
+    ('teleport_to_city',20,20,'TELEPORTED'),
+])
+def test_unrelated_traders_finishing_a_route_do_not_block_confirmation(method,x,y,expected):
+    conn=TraderConn();state=GameState(conn)
+    conn.lua.execute("""
+domestic.routes[1]={TraderUnitID=196609,OriginCityPlayer=0,OriginCityID=domestic.id,
+ DestinationCityPlayer=0,DestinationCityID=origin.id}
+local apply=applyTrader
+function applyTrader(op,p) apply(op,p);domestic.routes={} end
+""")
+    assert asyncio.run(getattr(state,method)(196608,x,y)).startswith(expected+'|')
+    assert conn.lua.eval('#submissions')==1
+
+
+def test_sparse_city_roster_preserves_existing_route_for_the_requested_trader():
+    conn=TraderConn();state=GameState(conn)
+    conn.lua.execute("""
+origin.routes[2]={TraderUnitID=196608,OriginCityPlayer=0,OriginCityID=origin.id,
+ DestinationCityPlayer=0,DestinationCityID=domestic.id}
+""")
+    assert 'TRADER_ALREADY_HAS_ROUTE' in asyncio.run(state.make_trade_route(196608,30,30))
+    assert conn.lua.eval('#submissions')==0
