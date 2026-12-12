@@ -396,16 +396,31 @@ local me=Game.GetLocalPlayer(); local dist=GameInfo.Districts["{district_type}"]
 if dist==nil then {_bail(f"ERR:DISTRICT_NOT_FOUND|{district_type}")} end
 if pCity:GetOwner()~=me then {_bail("ERR:CITY_NOT_OWNED")} end
 if pCity:GetBuildQueue():CanProduce(dist.Hash,true)~=true then {_bail(f"ERR:CANNOT_PRODUCE|{district_type} cannot be produced in this city")} end
--- A paused district already occupies its site. Placement targets list new sites only.
+-- Placement targets omit occupied sites. For repeatable district types a
+-- damaged instance does not rule out additional builds on new tiles.
+local function existingSite(d)
+  local complete=d:IsComplete()
+  if type(complete)~="boolean" then return nil end
+  if not complete then return "DRESUME" end
+  if dist.OnePerCity==true then
+   local damaged=d:IsPillaged()
+   if type(damaged)~="boolean" then return nil end
+   if damaged then return "DREPAIR" end
+  end
+  return false
+end
 for _,d in pCity:GetDistricts():Members() do
- if d:GetType()==dist.Index and d:GetOwner()==me and d:IsComplete()==false then
+ local tag=false
+ if d:GetType()==dist.Index and d:GetOwner()==me then tag=existingSite(d) end
+ if tag==nil then {_bail("ERR:TARGETS_UNKNOWN|Cannot verify district condition")} end
+ if tag then
   local x,y,op=d:GetX(),d:GetY(),CityOperationTypes
   local params={{[op.PARAM_DISTRICT_TYPE]=dist.Hash,[op.PARAM_INSERT_MODE]=op.VALUE_EXCLUSIVE,
    [op.PARAM_X]=x,[op.PARAM_Y]=y}}
   local ok,allowed=pcall(CityManager.CanStartOperation,pCity,op.BUILD,params,true)
-  if not ok or type(allowed)~="boolean" then {_bail("ERR:TARGETS_UNKNOWN|Cannot verify district resumption")} end
-  if not allowed then {_bail_lua('"ERR:CANNOT_START|Cannot resume the existing district at ("..x..","..y..") now"')} end
-  print("DRESUME|"..x..","..y);print("DRESUME_TOTAL|1");print("{SENTINEL}");return
+  if not ok or type(allowed)~="boolean" then {_bail("ERR:TARGETS_UNKNOWN|Cannot verify existing district order")} end
+  if not allowed then {_bail_lua('"ERR:CANNOT_START|Cannot start work on the existing district at ("..x..","..y..") now"')} end
+  print(tag.."|"..x..","..y);print(tag.."_TOTAL|1");print("{SENTINEL}");return
  end
 end
 {_placement_targets(f'CityManager.GetOperationTargets(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_DISTRICT_TYPE]=dist.Hash}})', 'CityOperationResults.PLOTS')}
@@ -590,12 +605,14 @@ def _placement_rows(lines: list[str], tag: str, width: int):
 
 def parse_district_advisor_response(lines: list[str]) -> list[DistrictPlacement]:
     results = []
-    if any(l.startswith("DRESUME|") for l in lines):
-        rows = list(_placement_rows(lines, "DRESUME", 2))
+    for tag in ("DRESUME", "DREPAIR"):
+        if not any(line.startswith(tag + "|") for line in lines):
+            continue
+        rows = list(_placement_rows(lines, tag, 2))
         if len(rows) != 1:
-            raise ValueError("Ambiguous district resumption placement")
+            raise ValueError("Ambiguous existing district placement")
         (x, y), _ = rows[0]
-        return [DistrictPlacement(x, y, {}, None, "", resume=True)]
+        return [DistrictPlacement(x, y, {}, None, "", resume=tag == "DRESUME", repair=tag == "DREPAIR")]
     for (x, y), p in _placement_rows(lines, "DPLOT", 12):
         vals = zip(("science", "production", "gold", "faith", "culture", "food"), [*p[2:7], p[9]])
         adj = {k: v for k, raw in vals if (v := _float(raw)) is None or v != 0}

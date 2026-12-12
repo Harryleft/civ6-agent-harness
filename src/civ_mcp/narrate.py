@@ -843,6 +843,9 @@ def _placement_warnings(p):
 
 
 def narrate_district_advisor(placements: list[lq.DistrictPlacement], district_type: str) -> str:
+    if len(placements) == 1 and placements[0].repair:
+        p = placements[0]
+        return f"Repair {district_type} at ({p.x},{p.y}) with --x {p.x} --y {p.y}."
     if len(placements) == 1 and placements[0].resume:
         p = placements[0]
         return f"Resume {district_type} at its existing unfinished site ({p.x},{p.y}) with --x {p.x} --y {p.y}."

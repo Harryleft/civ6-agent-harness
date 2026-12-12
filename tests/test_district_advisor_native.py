@@ -184,3 +184,33 @@ end
     else:
         assert expected in result
     assert conn.lua.eval("native_requests") == 0
+
+
+@pytest.mark.parametrize("allowed,damage,expected", [
+    ("true", "true", "Repair"), ("false", "true", "CANNOT_START"),
+    ("true", "0", "TARGETS_UNKNOWN"), ("true", "false", "NO_TILES"),
+])
+def test_singleton_district_repairs_use_the_native_site_and_permission(allowed, damage, expected):
+    from civ_api import narrate_district_advisor
+
+    conn = DistrictAdvisorConn()
+    conn.lua.execute(f"""
+targets={{}}
+GameInfo.Districts.DISTRICT_HARBOR.OnePerCity=true
+CityOperationTypes.PARAM_X=4;CityOperationTypes.PARAM_Y=5
+CityOperationTypes.PARAM_INSERT_MODE=6;CityOperationTypes.VALUE_EXCLUSIVE=7
+local d={{GetType=function()return 2 end,GetOwner=function()return 0 end,
+ GetX=function()return 12 end,GetY=function()return 8 end,
+ IsComplete=function()return true end,IsPillaged=function()return {damage} end}}
+city.GetDistricts=function()return {{Members=function()return ipairs({{d}})end}}end
+CityManager.CanStartOperation=function(c,op,p,check)
+ assert(c==city and op==1 and p[2]==10 and p[4]==12 and p[5]==8 and p[6]==7 and check)
+ return {allowed}
+end
+""")
+    result = conn.advice()
+    if expected == "Repair":
+        assert not isinstance(result, str)
+        result = narrate_district_advisor(result, "DISTRICT_HARBOR")
+        assert "(12,8)" in result and "Resume" not in result
+    assert expected in result and conn.lua.eval("native_requests") == 0
