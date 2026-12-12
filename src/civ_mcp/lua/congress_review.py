@@ -262,16 +262,17 @@ def parse_ballot_review(lines: list[str], tokens: set[str]) -> list[CongressVote
     conflicting: set[tuple[str, ...]] = set()
     for line in lines:
         fields = line.split("|")
-        if len(fields) != 9 or fields[0] != "WC_BALLOT" or fields[1] not in tokens:
+        if len(fields) < 5 or fields[0] != "WC_BALLOT" or fields[1] not in tokens:
             continue
-        _, token, stage, kind, key, option, count, seen_option, seen_count = fields
+        _, token, stage, kind, key = fields[:5]
         if stage not in {"STAGE1", "STAGE2"} or kind not in {"resolution", "proposal"} or not key:
             continue
         slot = token, stage, kind, key
-        if slot in ballots:
+        if len(fields) != 9 or slot in ballots:
             conflicting.add(slot)
             continue
         try:
+            option, count, seen_option, seen_count = fields[5:]
             expected = (native_integer(option, minimum=1, maximum=2), native_integer(count, minimum=1, maximum=2147483647))
             observed = None if (seen_option, seen_count) == ("?", "?") else (
                 native_integer(seen_option, minimum=0 if kind == "proposal" else 1, maximum=2),

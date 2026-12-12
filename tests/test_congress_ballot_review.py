@@ -248,3 +248,90 @@ def test_aid_review_needs_one_matching_request_in_the_original_agenda(change, ex
     conn.lua.execute("review.Discussions=results")
     ballot, = after_review(state, conn).vote_review
     assert ballot.key == vote["proposal_key"] and ballot.status == expected
+
+
+def voting_lines():
+    import json
+    from test_domain_transitions import VOTING
+
+    point = json.loads(VOTING.read_text())[-1]
+    assert point["source"] == "EZ280"
+    lines = point["frames"]["congress"]
+    token, = {l.split("|")[1] for l in lines if l.startswith("WC_BALLOT|")}
+    return lines, token
+
+
+def test_four_live_votes_and_targets_are_distinct_from_the_passing_rules():
+    from civ_api import lua
+
+    lines, token = voting_lines()
+    report = lua.parse_world_congress_response(lines, vote_tokens={token})
+    assert [v.observed for v in report.vote_review] == [(2, 1), (2, 2), (1, 6), (1, 2)]
+    assert all(v.status == "RECORDED" for v in report.vote_review)
+    assert [f.status for f in report.review_facts if f.kind == "target"] == ["MATCH"] * 3
+    assert [f.data["option"] for f in report.review_facts if f.kind == "rule"] == [1, 1, 2]
+    debit, = [f for f in report.review_facts if f.kind == "debit"]
+    assert debit.status == "UNKNOWN" and debit.data["planned"] == 68
+
+
+@pytest.mark.parametrize("extra", ["cut", "extended", "duplicate"])
+def test_corrupt_duplicate_cannot_leave_a_recorded_vote_or_personal_target(extra):
+    from civ_api import lua
+
+    lines, token = voting_lines()
+    ballot = next(l for l in lines if l.startswith("WC_BALLOT|"))
+    key = ballot.split("|")[4]
+    damaged = {"cut": ballot.rsplit("|", 1)[0], "extended": ballot + "|?", "duplicate": ballot}[extra]
+    for rows in ([damaged, *lines], [*lines, damaged]):
+        report = lua.parse_world_congress_response(rows, vote_tokens={token})
+        assert len(report.vote_review) == 3 and all(v.key != key for v in report.vote_review)
+        assert not any(f.kind == "target" and f.key == key for f in report.review_facts)
+
+
+@pytest.mark.parametrize("extra", ["second_token", "two_stages", "still_voting"])
+def test_review_never_merges_two_requests_or_in_progress_results(extra):
+    from civ_api import lua
+
+    lines, token = voting_lines()
+    if extra == "still_voting":
+        lines = [l.replace("WC_PHASE|false|NONE|238|FINISHED", "WC_PHASE|false|RESOLUTION|238|REGISTERED") for l in lines]
+    else:
+        ballot = next(l for l in lines if l.startswith("WC_BALLOT|"))
+        lines.append(ballot.replace(token, "other") if extra == "second_token" else ballot.replace("STAGE1", "STAGE2"))
+    result = lua.parse_world_congress_response(lines, vote_tokens={token, "other"})
+    assert not result.vote_review and not result.review_facts
+
+
+@pytest.mark.parametrize("extra", ["effect", "wrong_metric", "wrong_rule", "missing_rule", "wrong_option"])
+def test_review_effects_must_belong_to_the_active_resolution_and_option(extra):
+    from civ_api import lua
+
+    lines, token = voting_lines()
+    fields = f"{token}|STAGE1|194445045"
+    if extra == "effect":
+        lines.append(f"WC_EFFECT|{fields}|171")
+    else:
+        if extra != "wrong_metric":
+            lines = [l.replace("WC_RES_GLOBAL_ENERGY_TREATY", "WC_RES_TRADE_TREATY") for l in lines]
+        if extra == "wrong_rule":
+            fields = f"{token}|STAGE1|111"
+        elif extra == "missing_rule":
+            lines = [l for l in lines if not l.startswith(f"WC_RULE|{fields}|")]
+        elif extra == "wrong_option":
+            lines = [l.replace(f"WC_RULE|{fields}|1|", f"WC_RULE|{fields}|2|") for l in lines]
+        lines.append(f"WC_NUMERIC|{fields}|outgoing_trade_capacity|player|4|5|1")
+    result = lua.parse_world_congress_response(lines, vote_tokens={token})
+    assert not any(f.kind in {"numeric", "effect"} for f in result.review_facts)
+
+
+@pytest.mark.parametrize("damage", ["cut", "extended"])
+def test_numeric_duplicate_with_broken_width_cannot_certify_diplomatic_points(damage):
+    from civ_api import lua
+    from test_domain_batch import SAMPLE, CITIES, readers, unpack
+
+    _, frames = unpack(SAMPLE.with_name("CT94.txt").read_text(), readers(CITIES))
+    lines = frames["congress"]
+    row, = [l for l in lines if l.startswith("WC_NUMERIC|")]
+    lines.append(row.rsplit("|", 1)[0] if damage == "cut" else row + "|1")
+    report = lua.parse_world_congress_response(lines, vote_tokens={row.split("|")[1]})
+    assert not any(f.kind == "numeric" for f in report.review_facts)

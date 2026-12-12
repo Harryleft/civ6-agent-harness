@@ -127,9 +127,9 @@ def parse_numeric_review(lines: list[str], tokens: set[str], *, resolutions=None
     facts, seen = {}, set()
     for line in lines:
         fields = line.split("|")
-        if len(fields) != 9 or fields[0] != "WC_NUMERIC" or fields[1] not in tokens:
+        if len(fields) < 6 or fields[0] != "WC_NUMERIC" or fields[1] not in tokens:
             continue
-        _, token, stage, key, metric, obj, a, b, exp = fields
+        _, token, stage, key, metric, obj = fields[:6]
         if (stage not in {"STAGE1", "STAGE2"} or not re.fullmatch(r"-?[0-9]+", key) or metric not in _METRICS
                 or not re.fullmatch(r"(player|cities|city:[0-9]+|class:GREAT_PERSON_CLASS_[A-Z0-9_]+)", obj)
                 or (metric == "city_loyalty_per_turn") != obj.startswith("cit")
@@ -140,6 +140,9 @@ def parse_numeric_review(lines: list[str], tokens: set[str], *, resolutions=None
             facts.pop(slot, None)
             continue
         seen.add(slot)
+        if len(fields) != 9:
+            continue
+        a, b, exp = fields[6:]
         try:
             if any(v != "?" and not re.fullmatch(r"-?\d{1,10}(?:\.\d{1,20})?(?:e[+-]\d{1,3})?", v) for v in (a, b, exp)):
                 continue

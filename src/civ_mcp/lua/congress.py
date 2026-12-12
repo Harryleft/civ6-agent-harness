@@ -437,10 +437,58 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
                 state != "UNKNOWN" and (error or state != ("CHOICES" if eligible_pairs else "EMPTY"))):
             raise ValueError("Inconsistent World Congress proposal summary")
         status.proposal_status, status.proposal_error = state, error
-    if vote_tokens:
-        status.vote_review = parse_ballot_review(lines, vote_tokens)
-        status.review_facts = parse_review_facts(lines, vote_tokens) + parse_numeric_review(lines, vote_tokens, resolutions=resolutions)
+    if vote_tokens and not status.is_in_session and status.native_stage == "NONE":
+        _attach_review(status, lines, vote_tokens)
     return status
+
+
+# Mirror the effects emitted by printCongressMetrics. Only a verified
+# winning rule can explain a numeric change, even if the delta is exact.
+_RULE_METRICS = {
+    "WC_RES_DIPLOVICTORY": ("diplomatic_victory_points", (1, 2)),
+    "WC_RES_TRADE_TREATY": ("outgoing_trade_capacity", (1,)),
+    "WC_RES_WORLD_IDEOLOGY": ("wildcard_slots", (1, 2)),
+    "WC_RES_PATRONAGE": ("great_person_points_per_turn", (2,)),
+    "WC_RES_MIGRATION_TREATY": ("city_loyalty_per_turn", (1, 2)),
+}
+
+
+def _attach_review(status, lines, tokens):
+    # Lua keeps one request per stage. The public facts omit the request
+    # token, so reject ambiguous joins before projecting it away.
+    by_stage, by_token = {}, {}
+    for line in lines:
+        tag, *fields = line.split("|", 3)
+        if tag not in {"WC_BALLOT", "WC_RULE", "WC_TARGET", "WC_EFFECT", "WC_NUMERIC", "WC_DEBIT"} or len(fields) < 2:
+            continue
+        token, stage = fields[:2]
+        if token in tokens and stage in ("STAGE1", "STAGE2"):
+            by_stage.setdefault(stage, set()).add(token)
+            by_token.setdefault(token, set()).add(stage)
+    bound = {token for token, stages in by_token.items()
+             if len(stages) == 1 and all(len(by_stage[s]) == 1 for s in stages)}
+    status.vote_review = parse_ballot_review(lines, bound)
+    personal = {(v.stage, v.key) for v in status.vote_review if v.kind == "resolution"}
+    types = {str(r.resolution_hash): r.resolution_type for r in status.resolutions}
+    facts = parse_review_facts(lines, bound)
+    rules = {(f.stage, f.key): f.data for f in facts if f.kind == "rule" and f.status == "ACTIVE"}
+    for fact in facts + parse_numeric_review(lines, bound, resolutions={int(k) for k in types}):
+        slot = fact.stage, fact.key
+        if fact.kind == "target" and slot not in personal:
+            continue
+        if fact.kind in ("effect", "numeric"):
+            rule = rules.get(slot)
+            if not rule:
+                continue
+            name = types.get(fact.key)
+            if fact.kind == "effect":
+                if name != "WC_RES_BORDER_CONTROL" or rule["option"] != 2 or not rule["target"].startswith("P:"):
+                    continue
+            else:
+                metric, options = _RULE_METRICS.get(name, (None, ()))
+                if fact.data["metric"] != metric or rule["option"] not in options:
+                    continue
+        status.review_facts.append(fact)
 
 
 def encode_vote_preferences(votes: list[dict]) -> str:
