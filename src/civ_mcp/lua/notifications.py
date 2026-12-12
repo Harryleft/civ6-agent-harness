@@ -183,6 +183,19 @@ local readable=pcall(function()
     assert(integer(attempt.op) and integer(attempt.none) and integer(attempt.blocker) and attempt.none~=attempt.blocker)
 end)
 attempt.capable=readable
+-- A counterspy mission can also be interrupted when the local turn ends.
+-- Bind this exception to a known mission and full ID before submission.
+local counterspies={}
+pcall(function()
+    local op=GameInfo.UnitOperations.UNITOPERATION_SPY_COUNTERSPY
+    if not op or not integer(op.Hash) or not integer(op.Index) then return end
+    for _,u in Players[me]:GetUnits():Members() do
+        local info=GameInfo.Units[u:GetType()]
+        if info and info.UnitType=="UNIT_SPY" and u:GetOwner()==me and u:GetSpyOperation()==op.Index then
+            counterspies[u:GetID()]=op.Hash
+        end
+    end
+end)
 for _,name in ipairs({"LocalPlayerTurnEnd","UnitOperationDeactivated","UnitOperationsCleared",
     "LocalPlayerTurnBegin","EndTurnBlockingChanged","GameCoreEventPlaybackComplete",
     "LocalPlayerTurnUnready","LocalPlayerChanged"}) do
@@ -204,7 +217,7 @@ for _,name in ipairs({"LocalPlayerTurnEnd","UnitOperationDeactivated","UnitOpera
         elseif name=="LocalPlayerTurnEnd" then
             if stage=="ENTERED" then attempt.stage="ENDED" else attempt.invalid=true end
         elseif name=="UnitOperationDeactivated" and stage=="ENDED" then
-            if a==attempt.owner and integer(b) and b>=0 and c==attempt.op then
+            if a==attempt.owner and integer(b) and b>=0 and (c==attempt.op or (integer(c) and counterspies[b]==c)) then
                 attempt.unit=b;attempt.stage="DEACTIVATED"
             end
         elseif name=="UnitOperationsCleared" and stage=="DEACTIVATED" then

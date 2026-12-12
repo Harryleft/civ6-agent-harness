@@ -226,3 +226,34 @@ def test_native_event_diagnostic_keeps_unknown_request_return(clock):
     assert report.outcome["data"]["native_event_history"]["request_returned_nonfalse"] is None
     assert asyncio.run(state.end_turn()).outcome["status"] == "pending"
     assert state.turn_pending and conn.native.lua.eval("requests") == 1
+
+
+@pytest.mark.parametrize("mission, spy, expected", [
+    (15, True, True), (14, True, False), (15, False, False),
+])
+def test_counterspy_reopening_requires_the_original_spy_and_operation(clock, mission, spy, expected):
+    conn = ReopenedConn()
+    conn.delay_events = True
+    conn.native.lua.execute("""
+local op={Index=15,Hash=-2005926703,OperationType='UNITOPERATION_SPY_COUNTERSPY'}
+GameInfo.UnitOperations.UNITOPERATION_SPY_COUNTERSPY=op
+GameInfo.UnitOperations[15]=op
+GameInfo.Units={[1]={UnitType='UNIT_SPY'},[2]={UnitType='UNIT_SCOUT'}}
+unit.GetType=function()return %d end
+unit.GetSpyOperation=function()return %d end
+""" % (1 if spy else 2, mission))
+    state = GameState(conn)
+    asyncio.run(state.end_turn())
+    conn.native.lua.execute("""
+Events.LocalPlayerTurnEnd.Fire()
+unit.GetSpyOperation=function()return -1 end
+Events.UnitOperationDeactivated.Fire(0,262146,-2005926703,1)
+Events.UnitOperationsCleared.Fire(0,262146,0,0)
+Events.LocalPlayerTurnBegin.Fire()
+unit.ready=true;first_ready=unit;blocker=23669119
+Events.EndTurnBlockingChanged.Fire(0,23669119)
+Events.GameCoreEventPlaybackComplete.Fire()
+""")
+    assert ("REOPENED_LOCAL" in asyncio.run(state.end_turn())) is expected
+    assert state.turn_pending is not expected
+    assert conn.native.lua.eval("requests") == 1
