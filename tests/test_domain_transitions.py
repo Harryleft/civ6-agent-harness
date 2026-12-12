@@ -102,6 +102,8 @@ BALLOT_POINTS = [("EV", n) for n in (311, 374, 388)]
 BRANCH_MALI = SAMPLE.with_name("branch-mali.json")
 BRANCH_POINTS = [("EV", n) for n in (107, 188, 211)]
 BRANCH_ITEMS = (*SPAIN_ITEMS, "UNIT_SETTLER", "PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB")
+REVERSE = SAMPLE.with_name("reverse-mali.json")
+REVERSE_POINTS = [("FA", 68), ("FA", 124)]
 VOTING = SAMPLE.with_name("voting-mali.json")
 VOTING_POINTS = [("EZ", n) for n in (187, 196, 210, 280)]
 TWO_ROUTES = SAMPLE.with_name("two-routes-mali.json")
@@ -969,6 +971,25 @@ def test_voting_with_split_city_orders_and_envoy_spent():
     assert next(c for c in after["envoys"].city_states if c.player_id == 9).effective_envoys == 11
 
 
+def test_same_budget_does_not_prove_same_favor_debit_or_ballot():
+    from civ_api import lua
+
+    before, after = mali_states(REVERSE, REVERSE_POINTS, [1, 2, 3]).values()
+    assert before["envoys"] == after["envoys"]
+    assert after["queues"][65536] == ("PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB", 4)
+    assert after["queues"][131073] == ("PROJECT_SEND_AID", 7)
+    assert before["congress"].favor == 73
+    for path, balance, counts in [(REVERSE, 10, [2, 1, 4, 5]), (VOTING, 74, [1, 2, 6, 2])]:
+        lines = json.loads(path.read_text())[-1]["frames"]["congress"]
+        token, = {l.split("|")[1] for l in lines if l.startswith("WC_BALLOT|")}
+        report = lua.parse_world_congress_response(lines, vote_tokens={token})
+        assert report.favor == balance
+        assert [v.observed[1] for v in report.vote_review if v.status == "RECORDED"] == counts
+        assert [f.status for f in report.review_facts if f.kind == "target"] == ["MATCH"] * 3
+        debit, = [f for f in report.review_facts if f.kind == "debit"]
+        assert debit.status == "UNKNOWN" and debit.data["planned"] == 68
+
+
 def replay_spy_notice(index):
     from civ_api import GameState, lua
     states = mali_states(GENEVA, GENEVA_POINTS, [1, 2, 3])
@@ -999,6 +1020,7 @@ if __name__ == "__main__":
                          (INDONESIA, project(index, INDONESIA_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (SESSION, project(index, SESSION_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (BENTZ, project(index, BENTZ_POINTS, LATE_MALI_ITEMS, CITIES, [2], routes=True, governors=True, queues=True)),
+                         (REVERSE, project(index, REVERSE_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (VOTING, project(index, VOTING_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (TWO_ROUTES, project(index, TWO_ROUTE_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (GENEVA, project(index, GENEVA_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
@@ -1054,6 +1076,7 @@ if __name__ == "__main__":
     test_geneva_two_spies_one_plot_and_owner_scoped_governor()
     test_two_trade_bonuses_and_one_manual_envoy_while_aid_is_suspended()
     test_voting_with_split_city_orders_and_envoy_spent()
+    test_same_budget_does_not_prove_same_favor_debit_or_ballot()
     replay_spy_notice(index)
     test_new_ballot_branch_and_arriving_spy()
     test_changed_envoy_and_production_survive_score_boundary()
