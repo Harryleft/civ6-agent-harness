@@ -253,7 +253,9 @@ def _verified_record(name: str, *, source_run_id: str | None = None) -> dict | N
                 or data["civilization"] == "unknown" or not is_int(data.get("seed")) or not is_int(data.get("turn"), 1)): return None
         run = current_run()
         run_id = source_run_id if source_run_id is not None else (run.run_id if run is not None else None)
-        if run is not None and run_id == run.run_id and (data["civilization"], data["seed"]) != run.identity: return None
+        if run is not None and run_id == run.run_id:
+            if not run.owns((data["civilization"], data["seed"])) or data.get("baseline_sha256", run.baseline_sha256) != run.baseline_sha256:
+                return None
         if run_id and data.get("run_id") == run_id and data["name"] == name and data["sha256"] == digest: return data
     except (OSError, ValueError, KeyError, TypeError): pass
     return None
@@ -284,8 +286,19 @@ def registered_names() -> list[str]:
     if (run := current_run()) is None: return []
     try: paths = sorted(CHECKPOINT_DIR.glob("*.json"))
     except OSError: return []
-    found = [(d["turn"], d["name"]) for p in paths if (d := _read_json(p)) is not None and d.get("run_id") == run.run_id
-             and (d.get("civilization"), d.get("seed")) == run.identity and isinstance(d.get("name"), str) and is_int(d.get("turn")) and d.get("sha256")]
+    found = []
+    for path in paths:
+        if not re.fullmatch(r"[0-9a-f]{64}\.json", path.name):
+            continue
+        data = _read_json(path)
+        if data is None or data.get("run_id") != run.run_id:
+            continue
+        name = data.get("name")
+        if (isinstance(name, str) and name and path == _record_path(name)
+                and run.owns((data.get("civilization"), data.get("seed")))
+                and data.get("baseline_sha256", run.baseline_sha256) == run.baseline_sha256
+                and is_int(data.get("turn"), 1) and is_hex64(data.get("sha256"))):
+            found.append((data["turn"], name))
     return [name for _turn, name in sorted(found)]
 
 @dataclass(frozen=True)

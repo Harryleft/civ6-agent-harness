@@ -101,3 +101,17 @@ def test_checkpoint_never_acknowledges_metadata_its_reader_rejects(tmp_path, mon
         result = checkpoints.record_checkpoint("checkpoint", ("aztec", seed), turn)
         assert isinstance(result, str) and "OUTCOME_UNKNOWN" in result
         assert checkpoints.verified_checkpoint("checkpoint") is None
+
+
+def test_registry_listing_ignores_unrelated_json_with_checkpoint_like_fields(tmp_path, monkeypatch):
+    import json
+
+    monkeypatch.setattr(checkpoints, "CHECKPOINT_DIR", tmp_path / "records")
+    monkeypatch.setattr(game_launcher, "SINGLE_SAVE_DIR", str(tmp_path))
+    assert checkpoints.begin_baseline_run() is None
+    (tmp_path / "official.Civ6Save").write_bytes(b"save")
+    checkpoints.mark_complete("official")
+    assert checkpoints.record_checkpoint("official", ("sumeria", 719665280), 31) is None
+    record = json.loads(checkpoints._record_path("official").read_text())
+    (checkpoints.CHECKPOINT_DIR / "copied-metadata.json").write_text(json.dumps(record | {"name": "misleading"}))
+    assert checkpoints.registered_names() == ["official"]
