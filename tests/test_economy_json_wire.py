@@ -69,3 +69,25 @@ def test_route_lua_json_preserves_ghosts_idle_traders_labels_and_yields():
     text = narrate.narrate_trade_routes(status)
     assert "1 ghost route record" in text
     assert 'Origin|"City" -> Dest|"City"' in text
+
+
+def test_duplicate_route_does_not_hide_following_unique_routes():
+    conn = RouteConn()
+    conn.lua.execute("""
+local origin=Players[0]:GetCities():FindID(10)
+local routes=origin:GetTrade():GetOutgoingRoutes()
+table.insert(routes,2,routes[1])
+""")
+    status = asyncio.run(GameState(conn).get_trade_routes())
+    assert status.active_count == 1 and status.ghost_count == 1
+
+
+def test_route_enumeration_failure_does_not_return_a_false_idle_roster():
+    import pytest
+    conn = RouteConn()
+    conn.lua.execute("""
+local origin=Players[0]:GetCities():FindID(10)
+origin.GetTrade=function()return{GetOutgoingRoutes=function()error('unavailable')end}end
+""")
+    with pytest.raises(ValueError, match='route roster'):
+        asyncio.run(GameState(conn).get_trade_routes())
