@@ -134,3 +134,11 @@ Players={[0]={GetCities=function() return {FindID=function(_,id)
 """)
     result, = asyncio.run(GameState(conn).get_notifications())
     assert (result.x, result.y) == expected
+
+
+def test_artifact_decision_points_to_the_native_choice_reader():
+    from test_game_state import FakeConn
+
+    rows = notification_rows("NOTIFICATION_CHOOSE_ARTIFACT_PLAYER", "选择文物")
+    notifications = asyncio.run(GameState(FakeConn([("write", rows)])).get_notifications())
+    assert "unit artifact-choices" in narrate_notifications(notifications)

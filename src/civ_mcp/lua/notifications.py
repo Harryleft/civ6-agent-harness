@@ -434,6 +434,7 @@ def observe_end_turn_blocking(lines: list[str]) -> Observation[list[tuple[str, s
 
 
 NOTIFICATION_TOOL_MAP: dict[str, str] = {
+    "NOTIFICATION_CHOOSE_ARTIFACT_PLAYER": "unit artifact-choices",
     "NOTIFICATION_CHOOSE_TECH": "technology status",
     "NOTIFICATION_CHOOSE_CIVIC": "civic status",
     "NOTIFICATION_CHOOSE_CITY_PRODUCTION": "city list",
@@ -463,6 +464,7 @@ _DECISION_NOTIFICATIONS = (NOTIFICATION_TOOL_MAP.keys() - {"NOTIFICATION_WORLD_C
 
 
 BLOCKING_TOOL_MAP: dict[str, str] = {
+    "ENDTURN_BLOCKING_ARTIFACT": "unit artifact-choices",
     "ENDTURN_BLOCKING_GOVERNOR_APPOINTMENT": "governor list",
     "ENDTURN_BLOCKING_UNIT_PROMOTION": "unit list",
     "ENDTURN_BLOCKING_FILL_CIVIC_SLOT": "policy show",
