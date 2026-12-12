@@ -117,3 +117,20 @@ entry.GetEndTurnBlocking=function() return blocking end
 """)
     result, = asyncio.run(GameState(conn).get_notifications())
     assert result.is_action_required is required
+
+
+@pytest.mark.parametrize(('owner', 'expected'), [(0, (33, 2)), (1, (-1, -1))])
+def test_production_notice_resolves_a_local_city_target_when_location_is_absent(owner, expected):
+    conn = NotificationConn()
+    conn.lua.globals().targetOwner = owner
+    conn.lua.execute("""
+PlayerComponentTypes={CITY=2}
+entry.IsLocationValid=function() return false end
+entry.IsTargetValid=function() return true end
+entry.GetTarget=function() return targetOwner,131073,2 end
+entry.GetTypeName=function() return "NOTIFICATION_CHOOSE_CITY_PRODUCTION" end
+Players={[0]={GetCities=function() return {FindID=function(_,id)
+ assert(id==131073);return {GetX=function()return 33 end,GetY=function()return 2 end} end} end}}
+""")
+    result, = asyncio.run(GameState(conn).get_notifications())
+    assert (result.x, result.y) == expected

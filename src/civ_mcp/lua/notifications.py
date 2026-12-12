@@ -311,6 +311,18 @@ if complete then
                 local turn = entry:GetAddedTurn() or -1
                 local x, y = -1, -1
                 pcall(function() x, y = entry:GetLocation() end)
+                pcall(function()
+                    if entry:IsLocationValid()==false then
+                        x,y=-1,-1
+                        if entry:IsTargetValid()==true then
+                            local owner,id,kind=entry:GetTarget()
+                            if owner==me and kind==PlayerComponentTypes.CITY then
+                                local city=Players[me]:GetCities():FindID(id)
+                                if city then x,y=city:GetX(),city:GetY() end
+                            end
+                        end
+                    end
+                end)
                 if x == nil then x = -1 end
                 if y == nil then y = -1 end
                 local blocking

@@ -1026,14 +1026,15 @@ def narrate_victory_progress(vp: lq.VictoryProgress, *, compact: bool = False) -
 
 def narrate_notification_message(notification: lq.GameNotification) -> str:
     msg, summary = notification.message.strip(), notification.summary.strip()
-    return msg if not summary or summary in msg else (summary if not msg or msg in summary else f"{msg} — {summary}")
+    text = msg if not summary or summary in msg else (summary if not msg or msg in summary else f"{msg} — {summary}")
+    return text + _w(notification.x >= 0 and notification.y >= 0, f" at ({notification.x},{notification.y})")
 
 
 def narrate_notifications(notifs: list[lq.GameNotification]) -> str:
     if not notifs:
         return "No active notifications."
     action, info = [n for n in notifs if n.is_action_required], [n for n in notifs if not n.is_action_required]
-    row = lambda n, m, hl: f"  {m} {narrate_notification_message(n)}{_w(n.x >= 0, f' at ({n.x},{n.y})')}{_w(n.resolution_hint, f'  -> {hl}{n.resolution_hint}')}"
+    row = lambda n, m, hl: f"  {m} {narrate_notification_message(n)}{_w(n.resolution_hint, f'  -> {hl}{n.resolution_hint}')}"
     return render_lines(
         section(f"== Action Required ({len(action)}) ==", action, lambda n: row(n, "*", "Use: "), when=bool(action)),
         fragment("", bool(action) and bool(info)),
