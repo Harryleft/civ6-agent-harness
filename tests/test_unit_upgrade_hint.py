@@ -97,3 +97,18 @@ unit.GetGreatPerson=function() return {
     conn.lua.execute('remaining=1')
     assert asyncio.run(state.get_units())[0].build_charges==1
     assert conn.lua.eval('requests')==0
+
+
+def test_action_charges_are_independent_of_build_charges():
+    conn = UpgradeHintConn("""
+GameInfo.Units[21].UnitType='UNIT_CULTIST'
+remaining=3
+unit.GetActionCharges=function() return remaining end
+""")
+    state = GameState(conn)
+    for count in (3, 2, 0):
+        conn.lua.globals().remaining = count
+        unit, = asyncio.run(state.get_units())
+        assert unit.action_charges == count and unit.build_charges == 0
+        report = asyncio.run(server.get_units(make_ctx(game=state)))
+        assert (f'action charges:{count}' in report) == (count > 0)

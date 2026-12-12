@@ -155,6 +155,7 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
         rel = (u.religion or "").replace("RELIGION_", "")
         details = (
             f"{_w(u.build_charges > 0, f' charges:{u.build_charges}')}"
+            f"{_w(u.action_charges, f' action charges:{u.action_charges}')}"
             f"{_w(u.religion, f' [{rel}]')}"
             f"{_w(u.health < u.max_health, f' [HP: {u.health}/{u.max_health}]')}{_w(u.moves_remaining < 0.01, ' (no moves)')}"
             f"{_w(not compact, f' [ready:{ready}]')}{route}{_w(u.needs_promotion, ' **NEEDS PROMOTION**')}{upgrade}"

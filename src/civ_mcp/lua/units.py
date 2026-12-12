@@ -86,8 +86,8 @@ _LUA_UNIT_READINESS = (
 )
 
 
-_LUA_UNIT_STRENGTH = LUA_INT + LUA_READ_SAFE + """
-local function unitStrength(unit,method)
+_LUA_UNIT_STAT = LUA_INT + LUA_READ_SAFE + """
+local function unitStat(unit,method)
  local value=observed(function() return unit[method](unit) end)
  if integer(value) and value>=0 then return value end
  return nil
@@ -96,7 +96,7 @@ end
 
 
 def build_units_query() -> str:
-    return end_lua(LUA_JSON + _LUA_UNIT_STRENGTH + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + _LUA_UNIT_READINESS + r"""
+    return end_lua(LUA_JSON + _LUA_UNIT_STAT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + _LUA_UNIT_READINESS + r"""
 local rows,emit=rowSink(); local id=Game.GetLocalPlayer()
 local improvementActors={}
 if GameInfo.Improvement_ValidBuildUnits then
@@ -109,7 +109,7 @@ for _,u in Players[id]:GetUnits():Members() do
  if x~=-9999 then
   local uid,entry=u:GetID(),GameInfo.Units[u:GetType()]
   local ut,charges=(entry and entry.UnitType or "UNKNOWN"),(u:GetBuildCharges() or 0)
-  local cs,rs=unitStrength(u,"GetCombat"),unitStrength(u,"GetRangedCombat")
+  local cs,rs=unitStat(u,"GetCombat"),unitStat(u,"GetRangedCombat")
   local buildCharges=charges
   local nm = Locale.Lookup(u:GetName())
   local gp=u:GetGreatPerson()
@@ -179,7 +179,7 @@ for _,u in Players[id]:GetUnits():Members() do
    end
   end
   emit("UNIT",uid,uid%65536,nm,ut,x,y,u:GetMovesRemaining(),u:GetMaxMoves(),u:GetMaxDamage()-u:GetDamage(),u:GetMaxDamage(),
-   cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u))
+   cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u),unitStat(u,"GetActionCharges"))
  end
 end
 print("UNITS_JSON|"..encode({schema_version=1,rows=rows}))""")
@@ -577,7 +577,7 @@ def parse_combat_estimate(lines: list[str], att_cs: int, def_cs: int, *, allow_f
 
 
 def build_threat_scan_query() -> str:
-    return end_lua(LUA_JSON + _LUA_UNIT_STRENGTH + r"""
+    return end_lua(LUA_JSON + _LUA_UNIT_STAT + r"""
 local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local pDiplo,pVis,myPos=Players[me]:GetDiplomacy(),PlayersVisibility[me],{}
 for _,c in Players[me]:GetCities():Members() do myPos[#myPos+1]={c:GetX(),c:GetY()} end
 for _,u in Players[me]:GetUnits():Members() do local ux,uy=u:GetX(),u:GetY(); if ux~=-9999 then myPos[#myPos+1]={ux,uy} end end
@@ -591,7 +591,7 @@ for pid=0,63 do if pid~=me and Players[pid] and Players[pid]:IsAlive() then
     assert(type(visible)=="boolean","Unit visibility unavailable")
     if visible then
      local e=GameInfo.Units[bu:GetType()]
-     local bcs,brs=unitStrength(bu,"GetCombat"),unitStrength(bu,"GetRangedCombat")
+     local bcs,brs=unitStat(bu,"GetCombat"),unitStat(bu,"GetRangedCombat")
      if (bcs or (e and e.Combat) or 0)>0 or (brs or (e and e.RangedCombat) or 0)>0 then
       local minD=999; for _,pos in ipairs(myPos) do local d=Map.GetPlotDistance(pos[1],pos[2],bx,by); if d<minD then minD=d end end
       emit("THREAT",e and e.UnitType or "UNKNOWN",bx,by,bu:GetMaxDamage()-bu:GetDamage(),bu:GetMaxDamage(),bcs,brs,minD,pid,ownerName,not isMajor and not isBarb,bu:GetID())
@@ -720,7 +720,11 @@ _UNIT_SCHEMA = ("int", "int", "str", "str", "int", "int", "float", "float", "int
 _THREAT_SCHEMA = ("str", "int", "int", "int", "int", "int?", "int?", "int", "int", "str", "bool", "int")
 
 
-def _json_unit(row: list) -> UnitInfo: return UnitInfo(*_wire_row(row, "UNIT", _UNIT_SCHEMA))
+def _json_unit(row: list) -> UnitInfo:
+    # Earlier roster frames ended with readiness and carry no action-charge observation.
+    schema = _UNIT_SCHEMA if len(row) == len(_UNIT_SCHEMA) + 1 else (*_UNIT_SCHEMA, "int?")
+    return UnitInfo(*_wire_row(row, "UNIT", schema))
+
 def _json_threat(row: list) -> ThreatInfo: return ThreatInfo(*_wire_row(row, "THREAT", _THREAT_SCHEMA))
 def parse_units_response(lines: list[str]) -> list[UnitInfo]: return [_json_unit(r) for r in decode_rows(lines, "UNITS_JSON") if r[0] == "UNIT"]
 def parse_threat_scan_response(lines: list[str]) -> list[ThreatInfo]: return [_json_threat(r) for r in decode_rows(lines, "THREATS_JSON") if r[0] == "THREAT"]

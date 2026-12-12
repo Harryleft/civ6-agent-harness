@@ -53,7 +53,7 @@ UnitInfo = _dto('UnitInfo', (
     'unit_id: int; unit_index: int; name: str; unit_type: str; x: int; y: int; moves_remaining: float; max_moves: float; health: int; '
     'max_health: int; combat_strength: int | None = 0; ranged_strength: int | None = 0; build_charges: int = 0; targets: list[str] = []; '
     "needs_promotion: bool | None = None; can_upgrade: bool = False; upgrade_target: str = ''; upgrade_cost: int = 0; "
-    "valid_improvements: list[str] = []; religion: str = ''; ready_to_move: bool | None = None"
+    "valid_improvements: list[str] = []; religion: str = ''; ready_to_move: bool | None = None; action_charges: int | None = None"
 ))
 SpyInfo = _dto('SpyInfo', (
     'unit_id: int | None; unit_index: int | None; name: str; x: int; y: int; rank: int; xp: int | None; moves: int | None; '
