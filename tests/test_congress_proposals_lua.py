@@ -181,3 +181,19 @@ def test_bad_native_target_list_never_votes_for_an_arbitrary_slot(target_type, t
     result = run(GameState(conn).queue_wc_votes([RES_VOTE | {"target": choice}]))
     assert conn.operations == [] and conn.actions == []
     assert "WC_VOTE_PREFERENCES" in result
+
+
+@pytest.mark.parametrize("in_session", [True, False])
+def test_local_congress_target_uses_own_name_when_self_contact_is_false(in_session):
+    conn = ProposalConn()
+    conn.lua.globals().in_session = in_session
+    conn.lua.execute("""
+resolutions={{Type=13, TargetType="PlayerType", PossibleTargets={0,1}, ChosenThing=0}}
+Players[0].GetDiplomacy=function() return {HasMet=function() return false end} end
+PlayerConfigurations[0].GetCivilizationShortDescription=function() return "Colombia" end
+PlayerConfigurations[1]={GetCivilizationShortDescription=function() error("unmet") end}
+""")
+    resolution, = run(GameState(conn).get_world_congress()).resolutions
+    assert resolution.possible_targets == ["0:Colombia", "1:Unmet Player"]
+    if not in_session:
+        assert resolution.chosen_thing == "Colombia"

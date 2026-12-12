@@ -189,6 +189,12 @@ local maxVotes,costRows=costs and costs.MaxVotes or 0,{{}}; for i=0,maxVotes-1 d
 emit("WC_COST_STATUS",costs and "KNOWN" or "UNKNOWN"); emit("WC_STATUS",inSession,meeting and meeting.TurnsLeft or -1,favor,maxVotes,A(costRows))
 local ress=wc:GetResolutions(me)
 if ress and (not inSession or congressStage(Game.GetCurrentTurnSegment(),inSession)=="STAGE1") then
+    local function resolutionPlayerName(pid)
+        if pid and PlayerConfigurations[pid] and (pid==me or pDiplo:HasMet(pid)) then
+            return Locale.Lookup(PlayerConfigurations[pid]:GetCivilizationShortDescription())
+        end
+        return "Unmet Player"
+    end
     local function cleanT(s) return (s:gsub("|","/"):gsub("~","-")) end
     for _,res in ipairs(ress) do
         local rType,gRes=res.Type,nil; for row in GameInfo.Resolutions() do if row.Hash==rType then gRes=row end end
@@ -199,7 +205,7 @@ if ress and (not inSession or congressStage(Game.GetCurrentTurnSegment(),inSessi
             isPassed,winner=true,res.Winner or -1
             local lOK,lbl=pcall(function() return res.ChosenLabel end); if lOK and (lbl=="A" or lbl=="B") then chosenLabel=lbl end
             if res.ChosenThing then
-                if res.TargetType=="PlayerType" then local pid=tonumber(res.ChosenThing); chosen=(pid and PlayerConfigurations[pid] and pDiplo:HasMet(pid)) and Locale.Lookup(PlayerConfigurations[pid]:GetCivilizationShortDescription()) or "Unmet Player"
+                if res.TargetType=="PlayerType" then local pid=tonumber(res.ChosenThing); chosen=resolutionPlayerName(pid)
                 else chosen=Locale.Lookup(res.ChosenThing) end
             end
         end
@@ -208,7 +214,7 @@ if ress and (not inSession or congressStage(Game.GetCurrentTurnSegment(),inSessi
             local isPlayer=(res.TargetType=="PlayerType")
             for ti,tgt in ipairs(res.PossibleTargets) do
                 local tName,tId="",tostring(ti-1)
-                if isPlayer then local pid=tonumber(tgt); tId=tostring(pid or (ti-1)); tName=(pid and PlayerConfigurations[pid] and pDiplo:HasMet(pid)) and Locale.Lookup(PlayerConfigurations[pid]:GetCivilizationShortDescription()) or "Unmet Player"
+                if isPlayer then local pid=tonumber(tgt); tId=tostring(pid or (ti-1)); tName=resolutionPlayerName(pid)
                 else local ok,r=pcall(Locale.Lookup,tostring(tgt)); tName=(ok and r) and r or tostring(tgt) end
                 targets[#targets+1]=tId..":"..tName
             end
