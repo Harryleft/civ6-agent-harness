@@ -922,13 +922,16 @@ class GameState:
         kind = item_type.upper()
         target = (target_x, target_y) if kind in {"BUILDING", "DISTRICT"} and target_x is not None and target_y is not None else None
         def setup(_scope, token):
-            tok = token if kind == "BUILDING" and target is not None else None
-            query = cities.build_verify_building_at(city_id, item_name, target, tok) if tok else lq.build_verify_production(city_id, item_name, target)
-            return _plan("production", ("city", city_id), query, lambda r, receipt: cities.confirm_production(r, receipt, item_name, target, building_token=tok),
-                         context="write" if target is not None else "read", success=f"PRODUCING|{item_name}",
-                         details={"item": item_name, "target": target}, tool="set_city_production", accepted=("PRODUCING|",)), lq.build_produce_item(city_id, item_type, item_name, target_x, target_y, building_token=tok)
+            query = lq.build_verify_production(city_id, kind, item_name, target, token)
+            def confirm(rows, receipt):
+                return cities.confirm_production(rows, receipt, item_name, token,
+                                                 placed_building=kind == "BUILDING" and target is not None)
+            return _plan("production", ("city", city_id), query, confirm, success=f"PRODUCING|{item_name}",
+                         details=details, tool="set_city_production", accepted=(f"PRODUCING|{item_name}|",)), lq.build_produce_item(
+                             city_id, kind, item_name, target_x, target_y, token=token)
 
-        return await self._submit_witness("production", ("city", city_id), setup=setup, intent_details={"item": item_name, "target": target})
+        details = {"item": item_name, "target": target, "item_type": kind}
+        return await self._submit_witness("production", ("city", city_id), setup=setup, intent_details=details)
 
     @_guard_pending_mutation
     async def purchase_item(self, city_id: int, item_type: str, item_name: str, yield_type: str = "YIELD_GOLD") -> str:

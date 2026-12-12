@@ -1,5 +1,6 @@
 """Delayed engine observations at the GameState / FireTuner boundary."""
 import asyncio
+import re
 
 import pytest
 
@@ -22,6 +23,10 @@ class Engine:
     async def execute_write(self, code):
         if 'print("ACTION_SCOPE|' in code:
             return scope_rows(self.scope)
+        if 'print("PRODUCTION|"' in code:
+            return await self.execute_read(code)
+        if 'local placement={token=' in code:
+            self.production_token = re.search(r'local placement=\{token="([0-9a-f]+)"', code)[1]
         if 'print("POS|' in code:
             return await self.execute_read(code)
         self.submissions.append(code)
@@ -32,6 +37,8 @@ class Engine:
 
     async def execute_read(self, code):
         value = self.reads.pop(0)
+        if value == ["PRODUCTION|$token"]:
+            value = [f"PRODUCTION|{self.production_token}"]
         if isinstance(value, Exception):
             raise value
         return with_action_identity(code, value, self.scope, fill_missing=self.fill_identity)

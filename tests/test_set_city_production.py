@@ -56,17 +56,11 @@ def _gs(write_lines, read_lines) -> GameState:
     return GameState(_StubConnection(write_lines, read_lines))
 
 
-class TestSetCityProductionVerification:
-    def test_ok_path_verified(self):
-        """CanStartOperation=true, verify confirms → return original OK."""
-        gs = _gs(
-            write_lines=[["OK:PRODUCING|BUILDING_MONUMENT|6 turns"]],
-            read_lines=[["CONFIRMED|6 turns"]],
-        )
-        result = asyncio.run(
-            gs.set_city_production(65536, "BUILDING", "BUILDING_MONUMENT")
-        )
-        assert result == "PRODUCING|BUILDING_MONUMENT|6 turns"
+def test_ok_path_verified():
+    conn = production_engine()
+    result = asyncio.run(GameState(conn).set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
+    assert result == "PRODUCING|UNIT_WARRIOR|3 turns"
+    assert conn.lua.eval("#submissions") == 1
 
 
 @pytest.mark.parametrize("item_type,item_name,x,y", [
@@ -96,7 +90,105 @@ CityManager.CanStartOperation=function() return false,{why={"native refusal"}} e
 CityManager.RequestOperation=function() error("unexpected submission") end
 """)
     for kind, item in (("BUILDING", "BUILDING_MONUMENT"), ("UNIT", "UNIT_WARRIOR")):
-        lines = asyncio.run(conn.execute_write(lq.build_produce_item(65537, kind, item)))
+        lines = asyncio.run(conn.execute_write(lq.build_produce_item(65537, kind, item, token='test')))
         result = "\n".join(lines)
         assert "native refusal" in result and "requires DISTRICT_" not in result
         assert ("already built" in result) == (kind == "BUILDING")
+
+
+def production_engine():
+    from test_mutation_entry_audit import ProductionConn
+    conn = ProductionConn()
+    conn.lua.execute("""
+local q=city:GetBuildQueue()
+city.GetBuildQueue=function() return q end
+GameInfo.Units.UNIT_WARRIOR.Index=4
+GameInfo.Units.UNIT_WARRIOR.UnitType="UNIT_WARRIOR"
+GameInfo.Units[10]=GameInfo.Units.UNIT_WARRIOR
+CityProductionDirectives={TRAIN=0,CONSTRUCT=1,ZONE=2,PROJECT=3}
+q.GetCurrentProductionTypeHash=function() return production=="UNIT_WARRIOR" and 10 or 22 end
+q.GetSize=function() return 1 end
+q.GetAt=function(_,i) assert(i==0); return {UnitType=4,Directive=0} end
+""")
+    return conn
+
+
+@pytest.mark.parametrize('delivery', ['before_entry', 'refused', 'lost_after_entry'])
+def test_old_queue_is_not_proof_that_operation_reached_the_game(delivery, fast_action_confirmation):
+    conn = production_engine()
+    conn.lua.execute("production='UNIT_WARRIOR'")
+    original = conn.execute_write
+    if delivery == 'refused':
+        conn.lua.execute("CityManager.RequestOperation=function() table.insert(submissions,'refused');return false end")
+
+    async def lose(code):
+        if "CityManager.RequestOperation(pCity," in code and delivery != 'refused':
+            if delivery == 'lost_after_entry':
+                await original(code)
+            raise ConnectionError('lost')
+        return await original(code)
+
+    conn.execute_write = lose
+    game = GameState(conn)
+    def command():
+        return asyncio.run(game.set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
+    assert "OUTCOME_UNKNOWN" in command()
+    result = command()
+    if delivery == 'lost_after_entry':
+        assert result.startswith('PRODUCING|UNIT_WARRIOR')
+    else:
+        assert 'OUTCOME_UNKNOWN' in result and game.pending_action_summary
+    assert conn.lua.eval('#submissions') == (delivery != 'before_entry')
+
+
+@pytest.mark.parametrize('damage', ['wrong_ack', 'wrong_head', 'duplicate', 'wrong_owner'])
+def test_production_cannot_use_ambiguous_or_foreign_confirmation(damage, fast_action_confirmation):
+    conn = production_engine()
+    original = conn.execute_write
+
+    async def corrupt(code):
+        if 'ACTION_IDENTITY|' in code:
+            if damage == 'wrong_head':
+                conn.lua.execute('city:GetBuildQueue().GetAt=function() return {UnitType=8,Directive=0} end')
+            if damage == 'wrong_owner':
+                conn.lua.execute('city.GetOwner=function() return 2 end')
+        rows = await original(code)
+        if damage == 'wrong_ack':
+            return [r.replace('OK:PRODUCING|UNIT_WARRIOR', 'OK:PRODUCING|UNIT_SCOUT') for r in rows]
+        if damage == 'duplicate' and 'ACTION_IDENTITY|' in code:
+            rows += [r for r in rows if r.startswith(('CONFIRMED|','PRODUCTION|'))]
+        return rows
+
+    conn.execute_write = corrupt
+    game = GameState(conn)
+    result = asyncio.run(game.set_city_production(65537, 'UNIT', 'UNIT_WARRIOR'))
+    if damage == 'wrong_ack':
+        assert result.startswith('PRODUCING|UNIT_WARRIOR')
+    else:
+        assert 'OUTCOME_UNKNOWN' in result
+    assert conn.lua.eval('#submissions') == 1
+
+
+def test_existing_neighborhood_cannot_substitute_for_queued_plot(fast_action_confirmation):
+    conn = production_engine()
+    conn.lua.execute("""
+local d={DistrictType='DISTRICT_NEIGHBORHOOD',Index=2,Hash=22}
+GameInfo.Districts={[2]=d,[22]=d,DISTRICT_NEIGHBORHOOD=d}
+CityOperationTypes.PARAM_DISTRICT_TYPE='district'
+CityOperationTypes.PARAM_X='x';CityOperationTypes.PARAM_Y='y'
+local q=city:GetBuildQueue()
+queueX=18
+q.GetAt=function() return {DistrictType=2,Directive=2,Location={x=queueX,y=16}} end
+city.GetDistricts=function() return {Members=function() return ipairs({
+ {GetType=function()return 2 end,GetX=function()return 19 end,GetY=function()return 16 end},
+ {GetType=function()return 2 end,GetX=function()return 18 end,GetY=function()return 16 end}
+}) end} end
+production_deferred=true
+""")
+    state = GameState(conn)
+    def command():
+        return asyncio.run(state.set_city_production(65537, 'DISTRICT', 'DISTRICT_NEIGHBORHOOD', 19, 16))
+    assert 'OUTCOME_UNKNOWN' in command()
+    conn.lua.execute('queueX=19')
+    assert command().startswith('PRODUCING|DISTRICT_NEIGHBORHOOD')
+    assert conn.lua.eval('#submissions') == 1

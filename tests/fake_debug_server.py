@@ -103,7 +103,7 @@ if args.snapshot == "decision":
 
 if args.snapshot == "production-receipt":
     engine.writes = [["OK:PRODUCING|UNIT_SCOUT"], ["CITY_COUNT|0"]]
-    engine.reads = [ConnectionError("production readback unavailable"), ["CONFIRMED|queue verified"]]
+    engine.reads = [ConnectionError("production readback unavailable"), ["PRODUCTION|$token"]]
 
 
 if args.snapshot == "purchase-confirm":
@@ -128,7 +128,7 @@ if args.snapshot in {"attack-receipt", "attack-receipt-delayed", "attack-immedia
     if args.snapshot == "attack-immediate":
         engine.writes.pop(2)
     engine.writes.append(["OK:PRODUCING|UNIT_SCOUT"])
-    engine.reads = [["CONFIRMED|queue verified"]]
+    engine.reads = [["PRODUCTION|$token"]]
     game.get_units = GameState.get_units.__get__(game)
     original_write = engine.execute_write
 

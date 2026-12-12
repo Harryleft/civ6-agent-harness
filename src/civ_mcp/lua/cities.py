@@ -305,28 +305,30 @@ print("PRODUCTION_COUNT|"..pCity:GetID().."|"..optionCount)""")
 
 
 def build_produce_item(city_id: int, item_type: str, item_name: str, target_x: int | None = None,
-                       target_y: int | None = None, *, building_token: str | None = None) -> str:
+                       target_y: int | None = None, *, token: str) -> str:
     itype = item_type.upper()
     table_name, param_key = _ITEM_TABLE_MAP[itype], _ITEM_PARAM_MAP[itype]
     if itype == "DISTRICT" and (target_x is None or target_y is None):
         return end_lua(f'print("ERR:MISSING_COORDS|{item_name} is a district and requires target_x/target_y for placement. Use get_district_advisor(city_id, \'{item_name}\') to find the best tile.")')
     xy_params = f"tParams[CityOperationTypes.PARAM_X]={target_x}; tParams[CityOperationTypes.PARAM_Y]={target_y}" if target_x is not None and target_y is not None else ""
-    submit = "CityManager.RequestOperation(pCity, CityOperationTypes.BUILD, tParams)"
-    if building_token is not None:
-        submit = f'''local placement={{token={json.dumps(building_token)},returned=false}}
-if item.IsWonder==true or item.IsWonder==1 then
+    site = ""
+    if itype == "BUILDING" and target_x is not None and target_y is not None:
+        site = f"""if item.IsWonder==true or item.IsWonder==1 then
  pcall(function()
   local plot=Map.GetPlot({target_x},{target_y})
   placement.emptySite=plot:GetOwner()==me and plot:GetDistrictType()==-1
  end)
-end
-__civmcpBuildingPlacement=placement
-placement.returned={submit}~=false
-if not placement.returned then {_bail("ERR:OUTCOME_UNKNOWN|Native production returned false after entry")} end'''
+end"""
+    submit = f"""local placement={{token={json.dumps(token)},returned=false}}
+{site}
+__civmcpProduction=placement
+placement.returned=CityManager.RequestOperation(pCity, CityOperationTypes.BUILD, tParams)~=false
+if not placement.returned then {_bail("ERR:OUTCOME_UNKNOWN|Native production returned false after entry")} end"""
     wonder_chk = ("" if itype != "BUILDING" or (target_x is not None and target_y is not None) else
                   f'if item.IsWonder then {_bail(f"ERR:MISSING_COORDS|{item_name} is a wonder and requires target_x/target_y for placement. Use get_wonder_advisor(city_id, \'{item_name}\') to find valid tiles.")} end')
     target_tag = f"target:{target_x},{target_y}|" if target_x is not None and target_y is not None else ""
     return end_lua(f"""{_lua_get_city(city_id)}
+if pCity:GetOwner()~=me then {_bail("ERR:CITY_NOT_OWNED")} end
 local item=GameInfo.{table_name}["{item_name}"]; if item==nil then {_bail(f"ERR:ITEM_NOT_FOUND|{item_name}")} end
 local bq=pCity:GetBuildQueue()
 local tParams={{[CityOperationTypes.{param_key}]=item.Hash,[CityOperationTypes.PARAM_INSERT_MODE]=CityOperationTypes.VALUE_EXCLUSIVE}}; {xy_params}
@@ -376,8 +378,9 @@ end
 def build_verify_building_at(city_id: int, item_name: str, position: tuple[int, int], token: str) -> str:
     x, y = position
     return end_lua(f"""{_lua_get_city(city_id)}
-local function pending(reason) print("BUILDING_PLACEMENT_UNCONFIRMED|"..reason) end
-local request=__civmcpBuildingPlacement; if not request or request.token~={json.dumps(token)} or request.returned~=true then return pending("request") end
+local function pending(reason) print("BUILDING_PLACEMENT_UNCONFIRMED|"..reason); print("{SENTINEL}") end
+if pCity:GetOwner()~=me then return pending("owner") end
+local request=__civmcpProduction; if not request or request.token~={json.dumps(token)} or request.returned~=true then return pending("request") end
 local item=GameInfo.Buildings[{json.dumps(item_name)}]
 if not item or type(item.Hash)~="number" or item.Hash==0 or pCity:GetBuildQueue():GetCurrentProductionTypeHash()~=item.Hash then return pending("queue") end
 if item.IsWonder==true or item.IsWonder==1 then
@@ -404,17 +407,34 @@ elseif item.IsWonder~=false and item.IsWonder~=0 then return pending("is_wonder"
 print("BUILDING_PRODUCTION|"..request.token)""")
 
 
-def build_verify_production(city_id: int, item_name: str, district_position: tuple[int, int] | None = None) -> str:
-    if district_position is not None:
-        cur = 'local h=bq:GetCurrentProductionTypeHash(); local row=h and h~=0 and GameInfo.Districts[h]; local cur=row and row.DistrictType'
-        ver = 'print("PRODUCTION|"..tostring(cur))\nfor _,d in pCity:GetDistricts():Members() do local r=GameInfo.Districts[d:GetType()]; if r then print("DISTRICT|"..r.DistrictType.."|"..d:GetX().."|"..d:GetY()) end end'
-    else:
-        cur, ver = 'local cur=bq:CurrentlyBuilding()', f'if cur=="{item_name}" then print("CONFIRMED|production queue verified") else print("NOT_SET|current="..tostring(cur).."|expected={item_name}") end'
-    return end_lua(f"""local me=Game.GetLocalPlayer(); local pCity=Players[me]:GetCities():FindID({city_id}%65536)
-if pCity==nil or pCity:GetID()~={city_id} then print("NOT_FOUND"); print("{SENTINEL}"); return end
-local bq=pCity:GetBuildQueue(); {cur}
--- GameCore GetTurnsLeft is not implemented on macOS. Confirmation uses queue/placement facts; the submission response supplies the estimate.
-{ver}""")
+def build_verify_production(city_id: int, kind: str, item_name: str, target: tuple[int, int] | None, token: str) -> str:
+    if kind == "BUILDING" and target is not None:
+        return build_verify_building_at(city_id, item_name, target, token)
+    directive, field = {"UNIT": ("TRAIN", "UnitType"), "BUILDING": ("CONSTRUCT", "BuildingType"),
+                        "DISTRICT": ("ZONE", "DistrictType"), "PROJECT": ("PROJECT", "ProjectType")}[kind]
+    position = ""
+    if kind == "DISTRICT" and target is not None:
+        # Several districts of the same type can exist. Only the head's plot identifies the order.
+        x, y = target
+        position = f"""
+ if not head.Location or head.Location.x~={x} or head.Location.y~={y} then return false end
+ for _,d in pCity:GetDistricts():Members() do
+  if d:GetType()==item.Index and d:GetX()=={x} and d:GetY()=={y} then return true end
+ end
+ return false"""
+    return end_lua(f"""{_lua_get_city(city_id)}
+local request=__civmcpProduction
+local function matches()
+ if not request or request.token~={json.dumps(token)} or request.returned~=true or pCity:GetOwner()~=me then return false end
+ local item=GameInfo.{_ITEM_TABLE_MAP[kind]}[{json.dumps(item_name)}]
+ local bq=pCity:GetBuildQueue()
+ if not item or type(item.Hash)~="number" or item.Hash==0 or type(item.Index)~="number"
+    or bq:GetSize()<1 or bq:GetCurrentProductionTypeHash()~=item.Hash then return false end
+ local head=bq:GetAt(0)
+ if not head or head.Directive==nil or head.Directive~=CityProductionDirectives.{directive} or head.{field}~=item.Index then return false end
+ {position or "return true"}
+end
+if matches() then print("PRODUCTION|"..request.token) else print("PRODUCTION_UNCONFIRMED") end""")
 
 
 def _city_focus_state(city_id: int, focus: str) -> str:
@@ -669,17 +689,11 @@ def confirm_city_focus(rows: list[str], city: str, name: str, token: str, goal: 
     return None
 
 
-def confirm_production(rows: list[str], receipt: str, item: str, target: tuple[int, int] | None,
-                       *, building_token: str | None = None) -> str | None:
-    if building_token is not None:
-        return receipt if [r for r in rows if r.startswith("BUILDING_PRODUCTION|")] == [f"BUILDING_PRODUCTION|{building_token}"] else None
-    if target is None:
-        return receipt if any(line.startswith("CONFIRMED|") for line in rows) else None
-    if f"PRODUCTION|{item}" not in rows: return None
-    for line in rows:
-        fields = line.split("|")
-        if len(fields) == 4 and fields[:2] == ["DISTRICT", item]:
-            try:
-                if tuple(float(v) for v in fields[2:]) == target: return receipt
-            except ValueError: pass
-    return None
+def confirm_production(rows: list[str], receipt: str, item: str, token: str, *, placed_building: bool) -> str | None:
+    tag = "BUILDING_PRODUCTION" if placed_building else "PRODUCTION"
+    evidence = [r for r in rows if not r.startswith("ACTION_IDENTITY|") and r != SENTINEL]
+    if evidence != [f"{tag}|{token}"]:
+        return None
+    # The native readback proves the order. Never carry over another order's label or ETA.
+    expected = f"PRODUCING|{item}"
+    return receipt if re.fullmatch(re.escape(expected) + r"\|[0-9]+ turns", receipt) else expected
