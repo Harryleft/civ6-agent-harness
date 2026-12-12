@@ -108,3 +108,17 @@ PYTHONPATH="$snap/src" .venv/bin/python "$snap/tests/test_domain_batch.py" 65536
 ```
 
 新局按当时城市编号运行 test_domain_batch.py，去掉 --verify 参数只生成调试命令。--section 可指定 diplomacy、spies、envoys、congress 或 production_城市编号进行分查。test_production_batch.py 省略 --batches 时从先前的结构化查询生成本局候选的只读命令。两个脚本均不主动连接游戏。处理未决请求后，才在当前已授权的调试会话采集。
+
+### T231–250 后期交叉验证
+
+用 13 个时点核对三城间谍训练报价、驻地、外交关系、城邦宗主和议会倒计时，再用 8 个时点跟踪任务目标、逃离、无编号在途、重新编号、晋升和再次派遣。新增 [扩编样本](domain-missions.json) 和 [逃离样本](domain-escape.json)。加上之前 14 个时点，共 35 个时点。原始七组读数先按当时的完整城市编号校验，入库时只投影指定的生产条目。投影数据不能用来推断整座城市的选择总数。
+
+同一回合内至少在任务前后、交易前后、选择逃离路线前后分别取样。T247 时代分在选择路线前后从 33 变为 34，若只取回合开始的快照会漏掉当回合的奖励。T249 两次观察之间同一人从首都晋升并转入在途。身份核验结合原生编号、驻地所属玩家、经验、等级和在途记录。实际操作始终用最新的完整编号。
+
+只用仓库样本运行以下命令。直接执行 tests/test_domain_transitions.py 另需本机原始日志，可逐项核对证据摘要和投影内容。
+
+```sh
+.venv/bin/pytest -q tests/test_domain_transitions.py tests/test_domain_batch.py tests/test_domain_invariants.py
+```
+
+最终运行时版本的一轮等行数反例检查覆盖外交 69、间谍 10、使者 12、议会 8、三城生产 1466，共 1565 个，耗时 291.06 毫秒。它测量已有样本的本地反例筛查，未计入实机采集时间。这些输入不单独增加问题数。

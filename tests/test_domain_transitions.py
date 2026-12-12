@@ -19,6 +19,10 @@ MISSION_POINTS = [("DC", 96), ("DC", 244), *(("DE", i) for i in (37, 83, 134, 17
                   ("DF", 73), ("DF", 178), ("DF", 220)]
 
 
+ESCAPE = SAMPLE.with_name("domain-escape.json")
+ESCAPE_POINTS = [("DH", n) for n in (13, 47, 281, 316, 351, 479, 563, 617)]
+
+
 def project(index, sources=POINTS, item="UNIT_CULTIST"):
     points = []
     selected = readers(CITIES)
@@ -159,11 +163,40 @@ def test_spy_training_and_concurrent_assignments():
         (33, "COUNTERSPY"), (36, "COUNTERSPY")]
 
 
+def test_operation_escape_return_and_redeployment():
+    points = json.loads(ESCAPE.read_text())
+    assert [p["source"] for p in points] == [f"{s}{i}" for s, i in ESCAPE_POINTS]
+    assert [p["turn"] for p in points] == [243, 243, 246, 247, 247, 249, 249, 250]
+    selected = readers(CITIES)
+    agents = []
+    for i, point in enumerate(points):
+        assert point["world"] == ["CIVILIZATION_GRAN_COLOMBIA", -435812224, 0]
+        state = {k: selected[k][1](v) for k, v in point["frames"].items()}
+        assert state["congress"].favor == [19, 19, 2, 5, 5, 11, 11, 14][i]
+        assert state["envoys"].tokens_available == (15 if i < 2 else 18)
+        agent, = [s for s in state["spies"] if s.name == "弗朗西斯科"]
+        agents.append(agent)
+        repairs = [(o.repair_x, o.repair_y) for o in state["production_196610"] if o.is_repair]
+        assert repairs == ([(30, 9)] if i in (2, 7) else [])
+    idle, started, running, escaping, returning, home, moving, arrived = agents
+    assert idle.mission_targets["STEAL_TECH_BOOST"] == [[43, 25]]
+    assert idle.unit_id == started.unit_id == running.unit_id == escaping.unit_id == 2097162
+    assert started.current_mission == running.current_mission == "STEAL_TECH_BOOST"
+    assert (started.x, started.y) == (43, 25)
+    assert escaping.is_escaping and set(escaping.escape_routes) == {"DISTRICT_HARBOR", "DISTRICT_CITY_CENTER"}
+    assert returning.unit_id is moving.unit_id is None
+    assert (returning.return_turn, moving.return_turn) == (249, 250)
+    assert (home.unit_id, home.rank, home.xp, home.city_owner) == (2490378, 1, 15, 0)
+    assert (arrived.unit_id, arrived.rank, arrived.xp, arrived.city_owner) == (2555914, 2, 15, 1)
+    assert arrived.mission_targets["STEAL_TECH_BOOST"] == [[43, 25]]
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
     for path, points in ((SERIES, project(index)), (OVERLAP, project(index, LATE_POINTS, "UNIT_SPY")),
-                         (MISSIONS, project(index, MISSION_POINTS, "UNIT_SPY"))):
+                         (MISSIONS, project(index, MISSION_POINTS, "UNIT_SPY")),
+                         (ESCAPE, project(index, ESCAPE_POINTS, "DISTRICT_THEATER"))):
         if path.exists():
             assert json.loads(path.read_text()) == points
         else:
@@ -171,4 +204,5 @@ if __name__ == "__main__":
     test_trajectory()
     test_alliance_envoys_and_spy_overlap()
     test_spy_training_and_concurrent_assignments()
-    print("Verified 27 live observations against raw receipts")
+    test_operation_escape_return_and_redeployment()
+    print("Verified 35 live observations against raw receipts")

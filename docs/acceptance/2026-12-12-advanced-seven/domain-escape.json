@@ -1,0 +1,388 @@
+[
+  {
+    "source": "DH13",
+    "digest": "a1105e86dbbc4d3a62d833d00de5bea130712e43eb3db976de5a626b9137170d",
+    "world": [
+      "CIVILIZATION_GRAN_COLOMBIA",
+      -435812224,
+      0
+    ],
+    "turn": 243,
+    "frames": {
+      "diplomacy": [
+        "DIPLOMACY_JSON|{\"row_count\":63,\"rows\":[[\"IDENTITY\",1,\"CIVILIZATION_RUSSIA\",\"LEADER_PETER_GREAT\"],[\"CIV\",1,\"俄罗斯\",\"彼得\",true,false,\"DENOUNCED\",4,1,false,false,false,false],[\"MILITARY\",1,282,696],[\"ECITY\",1,\"圣彼得堡\",44,28,15,100,25,400,0],[\"ECITY\",1,\"雅罗斯拉夫尔\",45,24,11,100,21,400,0],[\"ECITY\",1,\"喀山\",41,25,8,100,17,400,0],[\"ECITY\",1,\"阿斯特拉罕\",41,21,10,100,29,400,0],[\"ECITY\",1,\"斯摩棱斯克\",41,17,14,100,26,400,0],[\"ECITY\",1,\"阿尔汉格尔斯克\",36,25,6,100,25,400,0],[\"CIVCITIES\",1,6],[\"MOD\",1,4,\"与一位朋友结盟\",0],[\"MOD\",1,3,\"已与一位朋友宣布友好\",0],[\"MOD\",1,-5,\"敌对秘密结社的成员\",0],[\"MOD\",1,-40,\"不同的政体\",0],[\"MOD\",1,2,\"友好会见\",0],[\"MOD\",1,-7,\"彼得很失望您的科技和文化不发达\",0],[\"MOD\",1,-6,\"未知原因\",0],[\"ACTIONS\",1,[\"DECLARE_WAR\"]],[\"AGENDA\",1,\"HISTORICAL\",\"西化派\",\"对 [ICON_Science] 科技值和 [ICON_Culture] 文化值领先于他的文明很友好。讨厌 [ICON_Science] 科技值和 [ICON_Culture] 文化值低的文明。\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",2,\"CIVILIZATION_SCOTLAND\",\"LEADER_ROBERT_THE_BRUCE\"],[\"CIV\",2,\"苏格兰\",\"罗伯特一世\",true,false,\"ALLIED\",0,4,false,true,false,true],[\"MILITARY\",2,624,696],[\"ECITY\",2,\"斯特灵\",11,3,6,100,30,400,0],[\"ECITY\",2,\"邓弗里斯\",15,2,10,100,30,400,0],[\"ECITY\",2,\"卡伦\",14,6,14,100,30,400,0],[\"ECITY\",2,\"邓迪\",18,5,10,100,16,400,0],[\"ECITY\",2,\"哈丁敦\",21,8,8,100,16,400,0],[\"CIVCITIES\",2,5],[\"MOD\",2,5,\"我们在那里建立了常驻使馆\",0],[\"MOD\",2,2,\"我们两国之间的贸易路线\",0],[\"MOD\",2,17,\"联盟\",0],[\"MOD\",2,8,\"宣布友好\",0],[\"MOD\",2,-5,\"敌对秘密结社的成员\",0],[\"MOD\",2,-20,\"不同的政体\",0],[\"MOD\",2,2,\"友好会见\",0],[\"MOD\",2,3,\"开放边界\",0],[\"MOD\",2,5,\"您与邻国和平共处，罗伯特一世十分欣喜\",0],[\"MOD\",2,-2,\"喜欢放弃环球航行或修建宇航中心的文明\",0],[\"ALLIANCE\",2,\"ECONOMIC\",2],[\"AGENDA\",2,\"HISTORICAL\",\"苏格兰之花\",\"不会主动攻击邻国，除非邻国背信弃义。喜欢与邻国和平共处的文明，讨厌对邻国磨刀霍霍的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"奉承者\",\"会被进入黄金时代的文明所吸引。不喜欢处于黑暗时代的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"地平说学会\",\"想要阻止人类进行环球航行或进入太空。\"],[\"PACT\",2,\"DEFENSIVE\"],[\"IDENTITY\",3,\"CIVILIZATION_INCA\",\"LEADER_PACHACUTI\"],[\"CIV\",3,\"印加\",\"帕查库特克\",true,false,\"DENOUNCED\",16,1,false,false,false,false],[\"MILITARY\",3,162,696],[\"ECITY\",3,\"库斯科\",17,30,13,100,29,400,0],[\"ECITY\",3,\"马丘\",19,27,15,100,23,400,0],[\"ECITY\",3,\"安达韦拉斯\",14,22,9,100,29,400,0],[\"ECITY\",3,\"瓦努科\",11,14,11,100,26,400,0],[\"ECITY\",3,\"丘奎图\",6,25,5,100,17,400,0],[\"CIVCITIES\",3,5],[\"MOD\",3,-1,\"对您的第一印象\",0],[\"MOD\",3,-4,\"与一位敌人结盟\",0],[\"MOD\",3,-3,\"已与一位敌人宣布友好\",0],[\"MOD\",3,-5,\"敌对秘密结社的成员\",0],[\"MOD\",3,-40,\"不同的政体\",0],[\"ACTIONS\",3,[\"DECLARE_WAR\"]],[\"AGENDA\",3,\"HISTORICAL\",\"萨帕·印卡\",\"希望在山脉附近定居建城。喜欢不在山脉附近建城的文明；讨厌同样在山脉附近建城的文明。\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"]],\"schema_version\":2}"
+      ],
+      "spies": [
+        "SPY_JSON|{\"row_count\":9,\"rows\":[[\"SPY_OWNER\",0],[\"SPY\",1900553,\"韦森特\",44,28,1,0,2,\"圣彼得堡\",1,[\"DISRUPT_ROCKETRY\",\"FOMENT_UNREST\",\"LISTENING_POST\",\"NEUTRALIZE_GOVERNOR\",\"SIPHON_FUNDS\",\"STEAL_TECH_BOOST\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"DISRUPT_ROCKETRY\":[[46,30]],\"FOMENT_UNREST\":[[44,28]],\"LISTENING_POST\":[[44,28]],\"NEUTRALIZE_GOVERNOR\":[[44,28]],\"SIPHON_FUNDS\":[[43,30]],\"STEAL_TECH_BOOST\":[[42,28]]}],[\"SPY\",2097162,\"弗朗西斯科\",45,24,1,0,2,\"雅罗斯拉夫尔\",1,[\"DISRUPT_ROCKETRY\",\"FOMENT_UNREST\",\"LISTENING_POST\",\"STEAL_TECH_BOOST\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"DISRUPT_ROCKETRY\":[[47,23]],\"FOMENT_UNREST\":[[45,24]],\"LISTENING_POST\":[[45,24]],\"STEAL_TECH_BOOST\":[[43,25]]}],[\"SPY\",1703949,\"弗朗西斯卡\",33,2,1,0,2,\"马拉开波\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2162703,\"贝尔纳迪娜\",31,8,1,0,2,\"基多\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[31,8],[30,9],[32,10],[32,9]]}],[\"SPY\",2228240,\"玛格丽塔\",34,6,1,0,2,\"波哥大\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2293777,\"安东尼娅\",36,2,1,0,2,\"马拉开波\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"CAPTIVE\",1,0,\"安德烈\",20,1],[\"CAPTIVE_COUNT\",1]],\"schema_version\":2}"
+      ],
+      "envoys": [
+        "TOKENS|15",
+        "CS|4|喀布尔|Militaristic|13|0|大哥伦比亚|1|65536",
+        "CS|5|埃里温|Religious|3|1|俄罗斯|1|65536",
+        "CS|6|瓦莱塔|Militaristic|9|0|大哥伦比亚|1|65536",
+        "CS|7|米特拉|Scientific|3|2|苏格兰|1|65536",
+        "CS|8|斯里巴加湾|Trade|2|1|俄罗斯|1|65536",
+        "CS|9|拉文塔|Religious|0|2|苏格兰|1|65536",
+        "CS_COUNT|6"
+      ],
+      "congress": [
+        "WC_STATUS|{\"row_count\":5,\"rows\":[[\"WC_COST_STATUS\",\"KNOWN\"],[\"WC_STATUS\",false,19,19,3,[0,4,12]],[\"WC_RES\",-1699105862,\"WC_RES_MIGRATION_TREATY\",\"移民条约\",\"PLAYER\",\"该文明的城市 [ICON_Citizen] 人口增长+20%，但每回合将-5忠诚度。\",\"该文明的城市每回合+5忠诚度，但 [ICON_Citizen] 人口增长将-20%。\",true,0,\"苏格兰\",[],\"A\"],[\"WC_RES\",1231809326,\"WC_RES_HERITAGE_ORG\",\"文化遗产组织\",\"GREATWORKOBJECT\",\"该类型巨作的 [ICON_Tourism] 旅游业绩翻倍。\",\"该类型巨作将不提供 [ICON_Tourism] 旅游业绩。\",true,0,\"雕塑\",[],\"A\"],[\"WC_RES\",334823573,\"WC_RES_DIPLOVICTORY\",\"外交胜利\",\"PLAYER\",\"所选文明获得2点外交胜利点数。\",\"所选文明失去2点外交胜利点数。\",true,1,\"苏格兰\",[],\"B\"]],\"schema_version\":2}",
+        "WC_ALLOCATION|resolution:-1699105862 option=1 votes=1 cost=0; resolution:1231809326 option=1 votes=2 cost=4; resolution:334823573 option=1 votes=3 cost=12; favor=16/18",
+        "WC_PHASE|false|NONE|243|FINISHED|-109025925",
+        "WC_DEBIT|3f8d90654e704b7e8df14c3e600fa076|STAGE1|16|18|?",
+        "WC_BALLOT|3f8d90654e704b7e8df14c3e600fa076|STAGE1|resolution|-1699105862|1|1|1|1",
+        "WC_TARGET|3f8d90654e704b7e8df14c3e600fa076|STAGE1|-1699105862|P:0|P:0",
+        "WC_RULE|3f8d90654e704b7e8df14c3e600fa076|STAGE1|-1699105862|1|P:2|20",
+        "WC_BALLOT|3f8d90654e704b7e8df14c3e600fa076|STAGE1|resolution|1231809326|1|2|1|2",
+        "WC_TARGET|3f8d90654e704b7e8df14c3e600fa076|STAGE1|1231809326|K:LOC_GREAT_WORK_OBJECT_ARTIFACT_NAME|K:LOC_GREAT_WORK_OBJECT_ARTIFACT_NAME",
+        "WC_RULE|3f8d90654e704b7e8df14c3e600fa076|STAGE1|1231809326|1|K:LOC_GREAT_WORK_OBJECT_SCULPTURE_NAME|20",
+        "WC_BALLOT|3f8d90654e704b7e8df14c3e600fa076|STAGE1|resolution|334823573|1|3|1|3",
+        "WC_TARGET|3f8d90654e704b7e8df14c3e600fa076|STAGE1|334823573|P:0|P:0",
+        "WC_RULE|3f8d90654e704b7e8df14c3e600fa076|STAGE1|334823573|2|P:2|20"
+      ],
+      "production_65536": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_131073": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_196610": []
+    }
+  },
+  {
+    "source": "DH47",
+    "digest": "4b822fb8cafc92415002bf77b3bc6d44f8c8978ece7c6a7a6fd2e8d2faa1f06c",
+    "world": [
+      "CIVILIZATION_GRAN_COLOMBIA",
+      -435812224,
+      0
+    ],
+    "turn": 243,
+    "frames": {
+      "diplomacy": [
+        "DIPLOMACY_JSON|{\"row_count\":63,\"rows\":[[\"IDENTITY\",1,\"CIVILIZATION_RUSSIA\",\"LEADER_PETER_GREAT\"],[\"CIV\",1,\"俄罗斯\",\"彼得\",true,false,\"DENOUNCED\",4,1,false,false,false,false],[\"MILITARY\",1,282,696],[\"ECITY\",1,\"圣彼得堡\",44,28,15,100,25,400,0],[\"ECITY\",1,\"雅罗斯拉夫尔\",45,24,11,100,21,400,0],[\"ECITY\",1,\"喀山\",41,25,8,100,17,400,0],[\"ECITY\",1,\"阿斯特拉罕\",41,21,10,100,29,400,0],[\"ECITY\",1,\"斯摩棱斯克\",41,17,14,100,26,400,0],[\"ECITY\",1,\"阿尔汉格尔斯克\",36,25,6,100,25,400,0],[\"CIVCITIES\",1,6],[\"MOD\",1,4,\"与一位朋友结盟\",0],[\"MOD\",1,3,\"已与一位朋友宣布友好\",0],[\"MOD\",1,-5,\"敌对秘密结社的成员\",0],[\"MOD\",1,-40,\"不同的政体\",0],[\"MOD\",1,2,\"友好会见\",0],[\"MOD\",1,-7,\"彼得很失望您的科技和文化不发达\",0],[\"MOD\",1,-6,\"未知原因\",0],[\"ACTIONS\",1,[\"DECLARE_WAR\"]],[\"AGENDA\",1,\"HISTORICAL\",\"西化派\",\"对 [ICON_Science] 科技值和 [ICON_Culture] 文化值领先于他的文明很友好。讨厌 [ICON_Science] 科技值和 [ICON_Culture] 文化值低的文明。\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",2,\"CIVILIZATION_SCOTLAND\",\"LEADER_ROBERT_THE_BRUCE\"],[\"CIV\",2,\"苏格兰\",\"罗伯特一世\",true,false,\"ALLIED\",0,4,false,true,false,true],[\"MILITARY\",2,624,696],[\"ECITY\",2,\"斯特灵\",11,3,6,100,30,400,0],[\"ECITY\",2,\"邓弗里斯\",15,2,10,100,30,400,0],[\"ECITY\",2,\"卡伦\",14,6,14,100,30,400,0],[\"ECITY\",2,\"邓迪\",18,5,10,100,16,400,0],[\"ECITY\",2,\"哈丁敦\",21,8,8,100,16,400,0],[\"CIVCITIES\",2,5],[\"MOD\",2,5,\"我们在那里建立了常驻使馆\",0],[\"MOD\",2,2,\"我们两国之间的贸易路线\",0],[\"MOD\",2,17,\"联盟\",0],[\"MOD\",2,8,\"宣布友好\",0],[\"MOD\",2,-5,\"敌对秘密结社的成员\",0],[\"MOD\",2,-20,\"不同的政体\",0],[\"MOD\",2,2,\"友好会见\",0],[\"MOD\",2,3,\"开放边界\",0],[\"MOD\",2,5,\"您与邻国和平共处，罗伯特一世十分欣喜\",0],[\"MOD\",2,-2,\"喜欢放弃环球航行或修建宇航中心的文明\",0],[\"ALLIANCE\",2,\"ECONOMIC\",2],[\"AGENDA\",2,\"HISTORICAL\",\"苏格兰之花\",\"不会主动攻击邻国，除非邻国背信弃义。喜欢与邻国和平共处的文明，讨厌对邻国磨刀霍霍的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"奉承者\",\"会被进入黄金时代的文明所吸引。不喜欢处于黑暗时代的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"地平说学会\",\"想要阻止人类进行环球航行或进入太空。\"],[\"PACT\",2,\"DEFENSIVE\"],[\"IDENTITY\",3,\"CIVILIZATION_INCA\",\"LEADER_PACHACUTI\"],[\"CIV\",3,\"印加\",\"帕查库特克\",true,false,\"DENOUNCED\",16,1,false,false,false,false],[\"MILITARY\",3,162,696],[\"ECITY\",3,\"库斯科\",17,30,13,100,29,400,0],[\"ECITY\",3,\"马丘\",19,27,15,100,23,400,0],[\"ECITY\",3,\"安达韦拉斯\",14,22,9,100,29,400,0],[\"ECITY\",3,\"瓦努科\",11,14,11,100,26,400,0],[\"ECITY\",3,\"丘奎图\",6,25,5,100,17,400,0],[\"CIVCITIES\",3,5],[\"MOD\",3,-1,\"对您的第一印象\",0],[\"MOD\",3,-4,\"与一位敌人结盟\",0],[\"MOD\",3,-3,\"已与一位敌人宣布友好\",0],[\"MOD\",3,-5,\"敌对秘密结社的成员\",0],[\"MOD\",3,-40,\"不同的政体\",0],[\"ACTIONS\",3,[\"DECLARE_WAR\"]],[\"AGENDA\",3,\"HISTORICAL\",\"萨帕·印卡\",\"希望在山脉附近定居建城。喜欢不在山脉附近建城的文明；讨厌同样在山脉附近建城的文明。\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"]],\"schema_version\":2}"
+      ],
+      "spies": [
+        "SPY_JSON|{\"row_count\":9,\"rows\":[[\"SPY_OWNER\",0],[\"SPY\",1900553,\"韦森特\",43,30,1,0,0,\"圣彼得堡\",1,[],\"SIPHON_FUNDS\",\"on_mission\",[],[],{}],[\"SPY\",2097162,\"弗朗西斯科\",43,25,1,0,0,\"雅罗斯拉夫尔\",1,[],\"STEAL_TECH_BOOST\",\"on_mission\",[],[],{}],[\"SPY\",1703949,\"弗朗西斯卡\",33,2,1,0,2,\"马拉开波\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2162703,\"贝尔纳迪娜\",32,9,1,0,0,\"基多\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2228240,\"玛格丽塔\",34,6,1,0,2,\"波哥大\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2293777,\"安东尼娅\",36,2,1,0,2,\"马拉开波\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"CAPTIVE\",1,0,\"安德烈\",20,1],[\"CAPTIVE_COUNT\",1]],\"schema_version\":2}"
+      ],
+      "envoys": [
+        "TOKENS|15",
+        "CS|4|喀布尔|Militaristic|13|0|大哥伦比亚|1|65536",
+        "CS|5|埃里温|Religious|3|1|俄罗斯|1|65536",
+        "CS|6|瓦莱塔|Militaristic|9|0|大哥伦比亚|1|65536",
+        "CS|7|米特拉|Scientific|3|2|苏格兰|1|65536",
+        "CS|8|斯里巴加湾|Trade|2|1|俄罗斯|1|65536",
+        "CS|9|拉文塔|Religious|0|2|苏格兰|1|65536",
+        "CS_COUNT|6"
+      ],
+      "congress": [
+        "WC_STATUS|{\"row_count\":5,\"rows\":[[\"WC_COST_STATUS\",\"KNOWN\"],[\"WC_STATUS\",false,19,19,3,[0,4,12]],[\"WC_RES\",-1699105862,\"WC_RES_MIGRATION_TREATY\",\"移民条约\",\"PLAYER\",\"该文明的城市 [ICON_Citizen] 人口增长+20%，但每回合将-5忠诚度。\",\"该文明的城市每回合+5忠诚度，但 [ICON_Citizen] 人口增长将-20%。\",true,0,\"苏格兰\",[],\"A\"],[\"WC_RES\",1231809326,\"WC_RES_HERITAGE_ORG\",\"文化遗产组织\",\"GREATWORKOBJECT\",\"该类型巨作的 [ICON_Tourism] 旅游业绩翻倍。\",\"该类型巨作将不提供 [ICON_Tourism] 旅游业绩。\",true,0,\"雕塑\",[],\"A\"],[\"WC_RES\",334823573,\"WC_RES_DIPLOVICTORY\",\"外交胜利\",\"PLAYER\",\"所选文明获得2点外交胜利点数。\",\"所选文明失去2点外交胜利点数。\",true,1,\"苏格兰\",[],\"B\"]],\"schema_version\":2}",
+        "WC_ALLOCATION|resolution:-1699105862 option=1 votes=1 cost=0; resolution:1231809326 option=1 votes=2 cost=4; resolution:334823573 option=1 votes=3 cost=12; favor=16/18",
+        "WC_PHASE|false|NONE|243|FINISHED|-109025925",
+        "WC_DEBIT|3f8d90654e704b7e8df14c3e600fa076|STAGE1|16|18|?",
+        "WC_BALLOT|3f8d90654e704b7e8df14c3e600fa076|STAGE1|resolution|-1699105862|1|1|1|1",
+        "WC_TARGET|3f8d90654e704b7e8df14c3e600fa076|STAGE1|-1699105862|P:0|P:0",
+        "WC_RULE|3f8d90654e704b7e8df14c3e600fa076|STAGE1|-1699105862|1|P:2|20",
+        "WC_BALLOT|3f8d90654e704b7e8df14c3e600fa076|STAGE1|resolution|1231809326|1|2|1|2",
+        "WC_TARGET|3f8d90654e704b7e8df14c3e600fa076|STAGE1|1231809326|K:LOC_GREAT_WORK_OBJECT_ARTIFACT_NAME|K:LOC_GREAT_WORK_OBJECT_ARTIFACT_NAME",
+        "WC_RULE|3f8d90654e704b7e8df14c3e600fa076|STAGE1|1231809326|1|K:LOC_GREAT_WORK_OBJECT_SCULPTURE_NAME|20",
+        "WC_BALLOT|3f8d90654e704b7e8df14c3e600fa076|STAGE1|resolution|334823573|1|3|1|3",
+        "WC_TARGET|3f8d90654e704b7e8df14c3e600fa076|STAGE1|334823573|P:0|P:0",
+        "WC_RULE|3f8d90654e704b7e8df14c3e600fa076|STAGE1|334823573|2|P:2|20"
+      ],
+      "production_65536": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_131073": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_196610": []
+    }
+  },
+  {
+    "source": "DH281",
+    "digest": "58d4f5104f620b906da68811803bb6c354b5f3f850f2c7278a259ebe2e550645",
+    "world": [
+      "CIVILIZATION_GRAN_COLOMBIA",
+      -435812224,
+      0
+    ],
+    "turn": 246,
+    "frames": {
+      "diplomacy": [
+        "DIPLOMACY_JSON|{\"row_count\":65,\"rows\":[[\"IDENTITY\",1,\"CIVILIZATION_RUSSIA\",\"LEADER_PETER_GREAT\"],[\"CIV\",1,\"俄罗斯\",\"彼得\",true,false,\"DENOUNCED\",0,1,false,false,false,false],[\"MILITARY\",1,282,721],[\"ECITY\",1,\"圣彼得堡\",44,28,14,100,29,400,0],[\"ECITY\",1,\"雅罗斯拉夫尔\",45,24,11,100,29,400,0],[\"ECITY\",1,\"喀山\",41,25,9,100,21,400,0],[\"ECITY\",1,\"阿斯特拉罕\",41,21,10,100,29,400,0],[\"ECITY\",1,\"斯摩棱斯克\",41,17,14,100,26,400,0],[\"ECITY\",1,\"阿尔汉格尔斯克\",36,25,6,100,21,400,0],[\"CIVCITIES\",1,6],[\"MOD\",1,4,\"与一位朋友结盟\",0],[\"MOD\",1,3,\"已与一位朋友宣布友好\",0],[\"MOD\",1,-5,\"敌对秘密结社的成员\",0],[\"MOD\",1,-40,\"不同的政体\",0],[\"MOD\",1,2,\"友好会见\",0],[\"MOD\",1,-7,\"彼得很失望您的科技和文化不发达\",0],[\"MOD\",1,-6,\"未知原因\",0],[\"ACTIONS\",1,[\"DECLARE_WAR\"]],[\"AGENDA\",1,\"HISTORICAL\",\"西化派\",\"对 [ICON_Science] 科技值和 [ICON_Culture] 文化值领先于他的文明很友好。讨厌 [ICON_Science] 科技值和 [ICON_Culture] 文化值低的文明。\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",2,\"CIVILIZATION_SCOTLAND\",\"LEADER_ROBERT_THE_BRUCE\"],[\"CIV\",2,\"苏格兰\",\"罗伯特一世\",true,false,\"ALLIED\",0,4,false,true,false,true],[\"MILITARY\",2,625,721],[\"ECITY\",2,\"斯特灵\",11,3,7,100,30,400,0],[\"ECITY\",2,\"邓弗里斯\",15,2,10,100,30,400,0],[\"ECITY\",2,\"卡伦\",14,6,15,100,30,400,0],[\"ECITY\",2,\"邓迪\",18,5,10,100,12,400,0],[\"ECITY\",2,\"哈丁敦\",21,8,8,100,16,400,0],[\"CIVCITIES\",2,5],[\"MOD\",2,5,\"我们在那里建立了常驻使馆\",0],[\"MOD\",2,2,\"我们两国之间的贸易路线\",0],[\"MOD\",2,17,\"联盟\",0],[\"MOD\",2,8,\"宣布友好\",0],[\"MOD\",2,-5,\"敌对秘密结社的成员\",0],[\"MOD\",2,-20,\"不同的政体\",0],[\"MOD\",2,2,\"友好会见\",0],[\"MOD\",2,7,\"喜欢对其进行的单边贸易\",0],[\"MOD\",2,3,\"开放边界\",0],[\"MOD\",2,5,\"您与邻国和平共处，罗伯特一世十分欣喜\",0],[\"MOD\",2,-2,\"喜欢放弃环球航行或修建宇航中心的文明\",0],[\"ALLIANCE\",2,\"ECONOMIC\",2],[\"AGENDA\",2,\"HISTORICAL\",\"苏格兰之花\",\"不会主动攻击邻国，除非邻国背信弃义。喜欢与邻国和平共处的文明，讨厌对邻国磨刀霍霍的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"奉承者\",\"会被进入黄金时代的文明所吸引。不喜欢处于黑暗时代的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"地平说学会\",\"想要阻止人类进行环球航行或进入太空。\"],[\"PACT\",2,\"DEFENSIVE\"],[\"IDENTITY\",3,\"CIVILIZATION_INCA\",\"LEADER_PACHACUTI\"],[\"CIV\",3,\"印加\",\"帕查库特克\",true,false,\"DENOUNCED\",10,1,false,false,false,false],[\"MILITARY\",3,176,721],[\"ECITY\",3,\"库斯科\",17,30,14,100,29,400,0],[\"ECITY\",3,\"马丘\",19,27,13,100,23,400,0],[\"ECITY\",3,\"安达韦拉斯\",14,22,9,100,25,400,0],[\"ECITY\",3,\"瓦努科\",11,14,12,100,29,400,0],[\"ECITY\",3,\"丘奎图\",6,25,5,100,21,400,0],[\"CIVCITIES\",3,5],[\"MOD\",3,-1,\"对您的第一印象\",0],[\"MOD\",3,2,\"我们两国之间的贸易路线\",0],[\"MOD\",3,-4,\"与一位敌人结盟\",0],[\"MOD\",3,-3,\"已与一位敌人宣布友好\",0],[\"MOD\",3,-5,\"敌对秘密结社的成员\",0],[\"MOD\",3,-40,\"不同的政体\",0],[\"ACTIONS\",3,[\"DECLARE_WAR\"]],[\"AGENDA\",3,\"HISTORICAL\",\"萨帕·印卡\",\"希望在山脉附近定居建城。喜欢不在山脉附近建城的文明；讨厌同样在山脉附近建城的文明。\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"]],\"schema_version\":2}"
+      ],
+      "spies": [
+        "SPY_JSON|{\"row_count\":9,\"rows\":[[\"SPY_OWNER\",0],[\"SPY\",1900553,\"韦森特\",43,30,1,0,2,\"圣彼得堡\",1,[],\"SIPHON_FUNDS\",\"on_mission\",[],[],{}],[\"SPY\",2097162,\"弗朗西斯科\",43,25,1,0,2,\"雅罗斯拉夫尔\",1,[],\"STEAL_TECH_BOOST\",\"on_mission\",[],[],{}],[\"SPY\",1703949,\"弗朗西斯卡\",33,2,1,0,2,\"马拉开波\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[33,2],[33,3],[35,2]]}],[\"SPY\",2162703,\"贝尔纳迪娜\",32,9,1,0,2,\"基多\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2228240,\"玛格丽塔\",34,6,1,0,2,\"波哥大\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2293777,\"安东尼娅\",36,2,1,0,2,\"马拉开波\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"CAPTIVE\",1,0,\"安德烈\",20,1],[\"CAPTIVE_COUNT\",1]],\"schema_version\":2}"
+      ],
+      "envoys": [
+        "TOKENS|18",
+        "CS|4|喀布尔|Militaristic|13|0|大哥伦比亚|1|65536",
+        "CS|5|埃里温|Religious|3|1|俄罗斯|1|65536",
+        "CS|6|瓦莱塔|Militaristic|9|0|大哥伦比亚|1|65536",
+        "CS|7|米特拉|Scientific|3|2|苏格兰|1|65536",
+        "CS|8|斯里巴加湾|Trade|2|1|俄罗斯|1|65536",
+        "CS|9|拉文塔|Religious|0|2|苏格兰|1|65536",
+        "CS_COUNT|6"
+      ],
+      "congress": [
+        "WC_STATUS|{\"row_count\":5,\"rows\":[[\"WC_COST_STATUS\",\"KNOWN\"],[\"WC_STATUS\",false,16,2,1,[0]],[\"WC_RES\",-1699105862,\"WC_RES_MIGRATION_TREATY\",\"移民条约\",\"PLAYER\",\"该文明的城市 [ICON_Citizen] 人口增长+20%，但每回合将-5忠诚度。\",\"该文明的城市每回合+5忠诚度，但 [ICON_Citizen] 人口增长将-20%。\",true,0,\"苏格兰\",[],\"A\"],[\"WC_RES\",1231809326,\"WC_RES_HERITAGE_ORG\",\"文化遗产组织\",\"GREATWORKOBJECT\",\"该类型巨作的 [ICON_Tourism] 旅游业绩翻倍。\",\"该类型巨作将不提供 [ICON_Tourism] 旅游业绩。\",true,0,\"雕塑\",[],\"A\"],[\"WC_RES\",334823573,\"WC_RES_DIPLOVICTORY\",\"外交胜利\",\"PLAYER\",\"所选文明获得2点外交胜利点数。\",\"所选文明失去2点外交胜利点数。\",true,1,\"苏格兰\",[],\"B\"]],\"schema_version\":2}",
+        "WC_PHASE|false|NONE|246|NONE|-109025925"
+      ],
+      "production_65536": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_131073": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_196610": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true",
+        "DISTRICT|DISTRICT_THEATER|1|1|-1|REPAIR|30,9",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0"
+      ]
+    }
+  },
+  {
+    "source": "DH316",
+    "digest": "6385fadd412c64b6d0b2d45af12760e356f11297b4f052ebd1eff965dcbd5ac4",
+    "world": [
+      "CIVILIZATION_GRAN_COLOMBIA",
+      -435812224,
+      0
+    ],
+    "turn": 247,
+    "frames": {
+      "diplomacy": [
+        "DIPLOMACY_JSON|{\"row_count\":65,\"rows\":[[\"IDENTITY\",1,\"CIVILIZATION_RUSSIA\",\"LEADER_PETER_GREAT\"],[\"CIV\",1,\"俄罗斯\",\"彼得\",true,false,\"DENOUNCED\",0,1,false,false,false,false],[\"MILITARY\",1,374,730],[\"ECITY\",1,\"圣彼得堡\",44,28,14,100,29,400,0],[\"ECITY\",1,\"雅罗斯拉夫尔\",45,24,11,100,29,400,0],[\"ECITY\",1,\"喀山\",41,25,9,100,17,400,0],[\"ECITY\",1,\"阿斯特拉罕\",41,21,10,100,29,400,0],[\"ECITY\",1,\"斯摩棱斯克\",41,17,14,100,26,400,0],[\"ECITY\",1,\"阿尔汉格尔斯克\",36,25,6,100,17,400,0],[\"CIVCITIES\",1,6],[\"MOD\",1,3,\"与一位朋友结盟\",0],[\"MOD\",1,3,\"已与一位朋友宣布友好\",0],[\"MOD\",1,-5,\"敌对秘密结社的成员\",0],[\"MOD\",1,-40,\"不同的政体\",0],[\"MOD\",1,2,\"友好会见\",0],[\"MOD\",1,-7,\"彼得很失望您的科技和文化不发达\",0],[\"MOD\",1,-6,\"未知原因\",0],[\"ACTIONS\",1,[\"DECLARE_WAR\"]],[\"AGENDA\",1,\"HISTORICAL\",\"西化派\",\"对 [ICON_Science] 科技值和 [ICON_Culture] 文化值领先于他的文明很友好。讨厌 [ICON_Science] 科技值和 [ICON_Culture] 文化值低的文明。\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",2,\"CIVILIZATION_SCOTLAND\",\"LEADER_ROBERT_THE_BRUCE\"],[\"CIV\",2,\"苏格兰\",\"罗伯特一世\",true,false,\"ALLIED\",0,4,false,true,false,true],[\"MILITARY\",2,641,730],[\"ECITY\",2,\"斯特灵\",11,3,8,100,30,400,0],[\"ECITY\",2,\"邓弗里斯\",15,2,10,100,30,400,0],[\"ECITY\",2,\"卡伦\",14,6,15,100,30,400,0],[\"ECITY\",2,\"邓迪\",18,5,10,100,16,400,0],[\"ECITY\",2,\"哈丁敦\",21,8,9,100,16,400,0],[\"CIVCITIES\",2,5],[\"MOD\",2,5,\"我们在那里建立了常驻使馆\",0],[\"MOD\",2,2,\"我们两国之间的贸易路线\",0],[\"MOD\",2,16,\"联盟\",0],[\"MOD\",2,7,\"宣布友好\",0],[\"MOD\",2,-5,\"敌对秘密结社的成员\",0],[\"MOD\",2,-20,\"不同的政体\",0],[\"MOD\",2,2,\"友好会见\",0],[\"MOD\",2,7,\"喜欢对其进行的单边贸易\",0],[\"MOD\",2,3,\"开放边界\",0],[\"MOD\",2,5,\"您与邻国和平共处，罗伯特一世十分欣喜\",0],[\"MOD\",2,-2,\"喜欢放弃环球航行或修建宇航中心的文明\",0],[\"ALLIANCE\",2,\"ECONOMIC\",2],[\"AGENDA\",2,\"HISTORICAL\",\"苏格兰之花\",\"不会主动攻击邻国，除非邻国背信弃义。喜欢与邻国和平共处的文明，讨厌对邻国磨刀霍霍的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"奉承者\",\"会被进入黄金时代的文明所吸引。不喜欢处于黑暗时代的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"地平说学会\",\"想要阻止人类进行环球航行或进入太空。\"],[\"PACT\",2,\"DEFENSIVE\"],[\"IDENTITY\",3,\"CIVILIZATION_INCA\",\"LEADER_PACHACUTI\"],[\"CIV\",3,\"印加\",\"帕查库特克\",true,false,\"DENOUNCED\",8,1,false,false,false,false],[\"MILITARY\",3,182,730],[\"ECITY\",3,\"库斯科\",17,30,15,100,29,400,0],[\"ECITY\",3,\"马丘\",19,27,13,100,23,400,0],[\"ECITY\",3,\"安达韦拉斯\",14,22,9,100,29,400,0],[\"ECITY\",3,\"瓦努科\",11,14,12,100,29,400,0],[\"ECITY\",3,\"丘奎图\",6,25,6,100,17,400,0],[\"CIVCITIES\",3,5],[\"MOD\",3,-1,\"对您的第一印象\",0],[\"MOD\",3,2,\"我们两国之间的贸易路线\",0],[\"MOD\",3,-3,\"与一位敌人结盟\",0],[\"MOD\",3,-3,\"已与一位敌人宣布友好\",0],[\"MOD\",3,-5,\"敌对秘密结社的成员\",0],[\"MOD\",3,-40,\"不同的政体\",0],[\"ACTIONS\",3,[\"DECLARE_WAR\"]],[\"AGENDA\",3,\"HISTORICAL\",\"萨帕·印卡\",\"希望在山脉附近定居建城。喜欢不在山脉附近建城的文明；讨厌同样在山脉附近建城的文明。\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"]],\"schema_version\":2}"
+      ],
+      "spies": [
+        "SPY_JSON|{\"row_count\":9,\"rows\":[[\"SPY_OWNER\",0],[\"SPY\",1900553,\"韦森特\",44,28,1,0,2,\"圣彼得堡\",1,[\"DISRUPT_ROCKETRY\",\"FOMENT_UNREST\",\"GAIN_SOURCES\",\"LISTENING_POST\",\"NEUTRALIZE_GOVERNOR\",\"SIPHON_FUNDS\",\"STEAL_TECH_BOOST\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"DISRUPT_ROCKETRY\":[[46,30]],\"FOMENT_UNREST\":[[44,28]],\"GAIN_SOURCES\":[[44,28]],\"LISTENING_POST\":[[44,28]],\"NEUTRALIZE_GOVERNOR\":[[44,28]],\"SIPHON_FUNDS\":[[43,30]],\"STEAL_TECH_BOOST\":[[42,28]]}],[\"SPY\",2097162,\"弗朗西斯科\",43,25,1,0,2,\"雅罗斯拉夫尔\",1,[],\"none\",\"escaping\",[\"DISTRICT_HARBOR\",\"DISTRICT_CITY_CENTER\"],[],{}],[\"SPY\",1703949,\"弗朗西斯卡\",33,2,1,0,2,\"马拉开波\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[33,2],[33,3],[35,2]]}],[\"SPY\",2162703,\"贝尔纳迪娜\",32,9,1,0,2,\"基多\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2228240,\"玛格丽塔\",34,6,1,0,2,\"波哥大\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[34,6],[34,7],[33,7],[35,4],[33,5]]}],[\"SPY\",2293777,\"安东尼娅\",36,2,1,0,2,\"马拉开波\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"CAPTIVE\",1,0,\"安德烈\",20,1],[\"CAPTIVE_COUNT\",1]],\"schema_version\":2}"
+      ],
+      "envoys": [
+        "TOKENS|18",
+        "CS|4|喀布尔|Militaristic|13|0|大哥伦比亚|1|65536",
+        "CS|5|埃里温|Religious|3|1|俄罗斯|1|65536",
+        "CS|6|瓦莱塔|Militaristic|9|0|大哥伦比亚|1|65536",
+        "CS|7|米特拉|Scientific|3|2|苏格兰|1|65536",
+        "CS|8|斯里巴加湾|Trade|2|1|俄罗斯|1|65536",
+        "CS|9|拉文塔|Religious|0|2|苏格兰|1|65536",
+        "CS_COUNT|6"
+      ],
+      "congress": [
+        "WC_STATUS|{\"row_count\":5,\"rows\":[[\"WC_COST_STATUS\",\"KNOWN\"],[\"WC_STATUS\",false,15,5,2,[0,4]],[\"WC_RES\",-1699105862,\"WC_RES_MIGRATION_TREATY\",\"移民条约\",\"PLAYER\",\"该文明的城市 [ICON_Citizen] 人口增长+20%，但每回合将-5忠诚度。\",\"该文明的城市每回合+5忠诚度，但 [ICON_Citizen] 人口增长将-20%。\",true,0,\"苏格兰\",[],\"A\"],[\"WC_RES\",1231809326,\"WC_RES_HERITAGE_ORG\",\"文化遗产组织\",\"GREATWORKOBJECT\",\"该类型巨作的 [ICON_Tourism] 旅游业绩翻倍。\",\"该类型巨作将不提供 [ICON_Tourism] 旅游业绩。\",true,0,\"雕塑\",[],\"A\"],[\"WC_RES\",334823573,\"WC_RES_DIPLOVICTORY\",\"外交胜利\",\"PLAYER\",\"所选文明获得2点外交胜利点数。\",\"所选文明失去2点外交胜利点数。\",true,1,\"苏格兰\",[],\"B\"]],\"schema_version\":2}",
+        "WC_PHASE|false|NONE|247|NONE|-109025925"
+      ],
+      "production_65536": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_131073": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_196610": []
+    }
+  },
+  {
+    "source": "DH351",
+    "digest": "6bbdd9445b78655c2061883de1d224d7e0a9683384416bbf0873102e4e35e866",
+    "world": [
+      "CIVILIZATION_GRAN_COLOMBIA",
+      -435812224,
+      0
+    ],
+    "turn": 247,
+    "frames": {
+      "diplomacy": [
+        "DIPLOMACY_JSON|{\"row_count\":65,\"rows\":[[\"IDENTITY\",1,\"CIVILIZATION_RUSSIA\",\"LEADER_PETER_GREAT\"],[\"CIV\",1,\"俄罗斯\",\"彼得\",true,false,\"DENOUNCED\",0,1,false,false,false,false],[\"MILITARY\",1,374,730],[\"ECITY\",1,\"圣彼得堡\",44,28,14,100,29,400,0],[\"ECITY\",1,\"雅罗斯拉夫尔\",45,24,11,100,29,400,0],[\"ECITY\",1,\"喀山\",41,25,9,100,17,400,0],[\"ECITY\",1,\"阿斯特拉罕\",41,21,10,100,29,400,0],[\"ECITY\",1,\"斯摩棱斯克\",41,17,14,100,26,400,0],[\"ECITY\",1,\"阿尔汉格尔斯克\",36,25,6,100,17,400,0],[\"CIVCITIES\",1,6],[\"MOD\",1,3,\"与一位朋友结盟\",0],[\"MOD\",1,3,\"已与一位朋友宣布友好\",0],[\"MOD\",1,-5,\"敌对秘密结社的成员\",0],[\"MOD\",1,-40,\"不同的政体\",0],[\"MOD\",1,2,\"友好会见\",0],[\"MOD\",1,-7,\"彼得很失望您的科技和文化不发达\",0],[\"MOD\",1,-6,\"未知原因\",0],[\"ACTIONS\",1,[\"DECLARE_WAR\"]],[\"AGENDA\",1,\"HISTORICAL\",\"西化派\",\"对 [ICON_Science] 科技值和 [ICON_Culture] 文化值领先于他的文明很友好。讨厌 [ICON_Science] 科技值和 [ICON_Culture] 文化值低的文明。\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",2,\"CIVILIZATION_SCOTLAND\",\"LEADER_ROBERT_THE_BRUCE\"],[\"CIV\",2,\"苏格兰\",\"罗伯特一世\",true,false,\"ALLIED\",0,4,false,true,false,true],[\"MILITARY\",2,641,730],[\"ECITY\",2,\"斯特灵\",11,3,8,100,30,400,0],[\"ECITY\",2,\"邓弗里斯\",15,2,10,100,30,400,0],[\"ECITY\",2,\"卡伦\",14,6,15,100,30,400,0],[\"ECITY\",2,\"邓迪\",18,5,10,100,16,400,0],[\"ECITY\",2,\"哈丁敦\",21,8,9,100,16,400,0],[\"CIVCITIES\",2,5],[\"MOD\",2,5,\"我们在那里建立了常驻使馆\",0],[\"MOD\",2,2,\"我们两国之间的贸易路线\",0],[\"MOD\",2,16,\"联盟\",0],[\"MOD\",2,7,\"宣布友好\",0],[\"MOD\",2,-5,\"敌对秘密结社的成员\",0],[\"MOD\",2,-20,\"不同的政体\",0],[\"MOD\",2,2,\"友好会见\",0],[\"MOD\",2,7,\"喜欢对其进行的单边贸易\",0],[\"MOD\",2,3,\"开放边界\",0],[\"MOD\",2,5,\"您与邻国和平共处，罗伯特一世十分欣喜\",0],[\"MOD\",2,-2,\"喜欢放弃环球航行或修建宇航中心的文明\",0],[\"ALLIANCE\",2,\"ECONOMIC\",2],[\"AGENDA\",2,\"HISTORICAL\",\"苏格兰之花\",\"不会主动攻击邻国，除非邻国背信弃义。喜欢与邻国和平共处的文明，讨厌对邻国磨刀霍霍的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"奉承者\",\"会被进入黄金时代的文明所吸引。不喜欢处于黑暗时代的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"地平说学会\",\"想要阻止人类进行环球航行或进入太空。\"],[\"PACT\",2,\"DEFENSIVE\"],[\"IDENTITY\",3,\"CIVILIZATION_INCA\",\"LEADER_PACHACUTI\"],[\"CIV\",3,\"印加\",\"帕查库特克\",true,false,\"DENOUNCED\",8,1,false,false,false,false],[\"MILITARY\",3,182,730],[\"ECITY\",3,\"库斯科\",17,30,15,100,29,400,0],[\"ECITY\",3,\"马丘\",19,27,13,100,23,400,0],[\"ECITY\",3,\"安达韦拉斯\",14,22,9,100,29,400,0],[\"ECITY\",3,\"瓦努科\",11,14,12,100,29,400,0],[\"ECITY\",3,\"丘奎图\",6,25,6,100,17,400,0],[\"CIVCITIES\",3,5],[\"MOD\",3,-1,\"对您的第一印象\",0],[\"MOD\",3,2,\"我们两国之间的贸易路线\",0],[\"MOD\",3,-3,\"与一位敌人结盟\",0],[\"MOD\",3,-3,\"已与一位敌人宣布友好\",0],[\"MOD\",3,-5,\"敌对秘密结社的成员\",0],[\"MOD\",3,-40,\"不同的政体\",0],[\"ACTIONS\",3,[\"DECLARE_WAR\"]],[\"AGENDA\",3,\"HISTORICAL\",\"萨帕·印卡\",\"希望在山脉附近定居建城。喜欢不在山脉附近建城的文明；讨厌同样在山脉附近建城的文明。\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"]],\"schema_version\":2}"
+      ],
+      "spies": [
+        "SPY_JSON|{\"row_count\":9,\"rows\":[[\"SPY_OWNER\",0],[\"SPY\",1900553,\"韦森特\",44,28,1,0,2,\"圣彼得堡\",1,[\"DISRUPT_ROCKETRY\",\"FOMENT_UNREST\",\"GAIN_SOURCES\",\"LISTENING_POST\",\"NEUTRALIZE_GOVERNOR\",\"SIPHON_FUNDS\",\"STEAL_TECH_BOOST\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"DISRUPT_ROCKETRY\":[[46,30]],\"FOMENT_UNREST\":[[44,28]],\"GAIN_SOURCES\":[[44,28]],\"LISTENING_POST\":[[44,28]],\"NEUTRALIZE_GOVERNOR\":[[44,28]],\"SIPHON_FUNDS\":[[43,30]],\"STEAL_TECH_BOOST\":[[42,28]]}],[\"SPY\",1703949,\"弗朗西斯卡\",33,2,1,0,2,\"马拉开波\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[33,2],[33,3],[35,2]]}],[\"SPY\",2162703,\"贝尔纳迪娜\",32,9,1,0,2,\"基多\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2228240,\"玛格丽塔\",34,6,1,0,2,\"波哥大\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[34,6],[34,7],[33,7],[35,4],[33,5]]}],[\"SPY\",2293777,\"安东尼娅\",36,2,1,0,2,\"马拉开波\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"OFFMAP_SPY\",\"弗朗西斯科\",34,6,1,249,\"波哥大\",0],[\"CAPTIVE\",1,0,\"安德烈\",20,1],[\"CAPTIVE_COUNT\",1]],\"schema_version\":2}"
+      ],
+      "envoys": [
+        "TOKENS|18",
+        "CS|4|喀布尔|Militaristic|13|0|大哥伦比亚|1|65536",
+        "CS|5|埃里温|Religious|3|1|俄罗斯|1|65536",
+        "CS|6|瓦莱塔|Militaristic|9|0|大哥伦比亚|1|65536",
+        "CS|7|米特拉|Scientific|3|2|苏格兰|1|65536",
+        "CS|8|斯里巴加湾|Trade|2|1|俄罗斯|1|65536",
+        "CS|9|拉文塔|Religious|0|2|苏格兰|1|65536",
+        "CS_COUNT|6"
+      ],
+      "congress": [
+        "WC_STATUS|{\"row_count\":5,\"rows\":[[\"WC_COST_STATUS\",\"KNOWN\"],[\"WC_STATUS\",false,15,5,2,[0,4]],[\"WC_RES\",-1699105862,\"WC_RES_MIGRATION_TREATY\",\"移民条约\",\"PLAYER\",\"该文明的城市 [ICON_Citizen] 人口增长+20%，但每回合将-5忠诚度。\",\"该文明的城市每回合+5忠诚度，但 [ICON_Citizen] 人口增长将-20%。\",true,0,\"苏格兰\",[],\"A\"],[\"WC_RES\",1231809326,\"WC_RES_HERITAGE_ORG\",\"文化遗产组织\",\"GREATWORKOBJECT\",\"该类型巨作的 [ICON_Tourism] 旅游业绩翻倍。\",\"该类型巨作将不提供 [ICON_Tourism] 旅游业绩。\",true,0,\"雕塑\",[],\"A\"],[\"WC_RES\",334823573,\"WC_RES_DIPLOVICTORY\",\"外交胜利\",\"PLAYER\",\"所选文明获得2点外交胜利点数。\",\"所选文明失去2点外交胜利点数。\",true,1,\"苏格兰\",[],\"B\"]],\"schema_version\":2}",
+        "WC_PHASE|false|NONE|247|NONE|-109025925"
+      ],
+      "production_65536": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_131073": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_196610": []
+    }
+  },
+  {
+    "source": "DH479",
+    "digest": "2a1307091dbf02340c0a23999d70741eb2ed939d8d1ae9347ef524225d9529e6",
+    "world": [
+      "CIVILIZATION_GRAN_COLOMBIA",
+      -435812224,
+      0
+    ],
+    "turn": 249,
+    "frames": {
+      "diplomacy": [
+        "DIPLOMACY_JSON|{\"row_count\":61,\"rows\":[[\"IDENTITY\",1,\"CIVILIZATION_RUSSIA\",\"LEADER_PETER_GREAT\"],[\"CIV\",1,\"俄罗斯\",\"彼得\",true,false,\"DENOUNCED\",0,1,false,false,false,false],[\"MILITARY\",1,414,744],[\"ECITY\",1,\"圣彼得堡\",44,28,15,100,29,400,0],[\"ECITY\",1,\"雅罗斯拉夫尔\",45,24,13,100,29,400,0],[\"ECITY\",1,\"喀山\",41,25,9,100,17,400,0],[\"ECITY\",1,\"阿斯特拉罕\",41,21,10,100,29,400,0],[\"ECITY\",1,\"斯摩棱斯克\",41,17,15,100,26,400,0],[\"ECITY\",1,\"阿尔汉格尔斯克\",36,25,6,100,17,400,0],[\"CIVCITIES\",1,6],[\"MOD\",1,-5,\"敌对秘密结社的成员\",0],[\"MOD\",1,-40,\"不同的政体\",0],[\"MOD\",1,2,\"友好会见\",0],[\"MOD\",1,-7,\"彼得很失望您的科技和文化不发达\",0],[\"MOD\",1,-6,\"未知原因\",0],[\"ACTIONS\",1,[\"DECLARE_WAR\"]],[\"AGENDA\",1,\"HISTORICAL\",\"西化派\",\"对 [ICON_Science] 科技值和 [ICON_Culture] 文化值领先于他的文明很友好。讨厌 [ICON_Science] 科技值和 [ICON_Culture] 文化值低的文明。\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",2,\"CIVILIZATION_SCOTLAND\",\"LEADER_ROBERT_THE_BRUCE\"],[\"CIV\",2,\"苏格兰\",\"罗伯特一世\",true,false,\"FRIENDLY\",0,3,false,true,false,true],[\"MILITARY\",2,625,744],[\"ECITY\",2,\"斯特灵\",11,3,8,100,30,400,0],[\"ECITY\",2,\"邓弗里斯\",15,2,10,100,30,400,0],[\"ECITY\",2,\"卡伦\",14,6,16,100,30,400,0],[\"ECITY\",2,\"邓迪\",18,5,10,100,19,400,0],[\"ECITY\",2,\"哈丁敦\",21,8,9,100,16,400,0],[\"CIVCITIES\",2,5],[\"MOD\",2,5,\"我们在那里建立了常驻使馆\",0],[\"MOD\",2,2,\"我们两国之间的贸易路线\",0],[\"MOD\",2,16,\"联盟\",0],[\"MOD\",2,7,\"宣布友好\",0],[\"MOD\",2,9,\"防御协定\",0],[\"MOD\",2,-5,\"敌对秘密结社的成员\",0],[\"MOD\",2,-20,\"不同的政体\",0],[\"MOD\",2,2,\"友好会见\",0],[\"MOD\",2,6,\"喜欢对其进行的单边贸易\",0],[\"MOD\",2,5,\"您与邻国和平共处，罗伯特一世十分欣喜\",0],[\"MOD\",2,-2,\"喜欢放弃环球航行或修建宇航中心的文明\",0],[\"ACTIONS\",2,[\"DECLARE_FRIENDSHIP\",\"DENOUNCE\",\"Open Borders (via propose_trade)\",\"DECLARE_WAR\"]],[\"AGENDA\",2,\"HISTORICAL\",\"苏格兰之花\",\"不会主动攻击邻国，除非邻国背信弃义。喜欢与邻国和平共处的文明，讨厌对邻国磨刀霍霍的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"奉承者\",\"会被进入黄金时代的文明所吸引。不喜欢处于黑暗时代的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"地平说学会\",\"想要阻止人类进行环球航行或进入太空。\"],[\"IDENTITY\",3,\"CIVILIZATION_INCA\",\"LEADER_PACHACUTI\"],[\"CIV\",3,\"印加\",\"帕查库特克\",true,false,\"DENOUNCED\",4,1,false,false,false,false],[\"MILITARY\",3,198,744],[\"ECITY\",3,\"库斯科\",17,30,15,100,29,400,0],[\"ECITY\",3,\"马丘\",19,27,14,100,23,400,0],[\"ECITY\",3,\"安达韦拉斯\",14,22,9,100,29,400,0],[\"ECITY\",3,\"瓦努科\",11,14,12,100,21,400,0],[\"ECITY\",3,\"丘奎图\",6,25,5,100,25,400,0],[\"CIVCITIES\",3,5],[\"MOD\",3,2,\"我们两国之间的贸易路线\",0],[\"MOD\",3,-5,\"敌对秘密结社的成员\",0],[\"MOD\",3,-40,\"不同的政体\",0],[\"MOD\",3,8,\"您在山脉周围几乎没有城市，帕查库特克十分欣喜\",0],[\"MOD\",3,6,\"未知原因\",0],[\"ACTIONS\",3,[\"DECLARE_WAR\"]],[\"AGENDA\",3,\"HISTORICAL\",\"萨帕·印卡\",\"希望在山脉附近定居建城。喜欢不在山脉附近建城的文明；讨厌同样在山脉附近建城的文明。\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"]],\"schema_version\":2}"
+      ],
+      "spies": [
+        "SPY_JSON|{\"row_count\":9,\"rows\":[[\"SPY_OWNER\",0],[\"SPY\",1900553,\"韦森特\",44,28,1,0,2,\"圣彼得堡\",1,[\"DISRUPT_ROCKETRY\",\"FOMENT_UNREST\",\"GAIN_SOURCES\",\"LISTENING_POST\",\"NEUTRALIZE_GOVERNOR\",\"SIPHON_FUNDS\",\"STEAL_TECH_BOOST\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"DISRUPT_ROCKETRY\":[[46,30]],\"FOMENT_UNREST\":[[44,28]],\"GAIN_SOURCES\":[[44,28]],\"LISTENING_POST\":[[44,28]],\"NEUTRALIZE_GOVERNOR\":[[44,28]],\"SIPHON_FUNDS\":[[43,30]],\"STEAL_TECH_BOOST\":[[42,28]]}],[\"SPY\",2490378,\"弗朗西斯科\",34,6,1,15,2,\"波哥大\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[34,6],[34,7],[33,7],[35,4],[33,5]]}],[\"SPY\",1703949,\"弗朗西斯卡\",33,2,1,0,2,\"马拉开波\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[33,2],[33,3],[35,2],[36,2]]}],[\"SPY\",2162703,\"贝尔纳迪娜\",32,9,1,0,2,\"基多\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2228240,\"玛格丽塔\",34,6,1,0,2,\"波哥大\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[34,6],[34,7],[33,7],[35,4],[33,5]]}],[\"SPY\",2293777,\"安东尼娅\",33,2,1,0,2,\"马拉开波\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[33,2],[33,3],[35,2],[36,2]]}],[\"CAPTIVE\",1,0,\"安德烈\",20,1],[\"CAPTIVE_COUNT\",1]],\"schema_version\":2}"
+      ],
+      "envoys": [
+        "TOKENS|18",
+        "CS|4|喀布尔|Militaristic|13|0|大哥伦比亚|1|65536",
+        "CS|5|埃里温|Religious|3|1|俄罗斯|1|65536",
+        "CS|6|瓦莱塔|Militaristic|9|0|大哥伦比亚|1|65536",
+        "CS|7|米特拉|Scientific|3|2|苏格兰|1|65536",
+        "CS|8|斯里巴加湾|Trade|2|1|俄罗斯|1|65536",
+        "CS|9|拉文塔|Religious|0|2|苏格兰|1|65536",
+        "CS_COUNT|6"
+      ],
+      "congress": [
+        "WC_STATUS|{\"row_count\":5,\"rows\":[[\"WC_COST_STATUS\",\"KNOWN\"],[\"WC_STATUS\",false,13,11,2,[0,4]],[\"WC_RES\",-1699105862,\"WC_RES_MIGRATION_TREATY\",\"移民条约\",\"PLAYER\",\"该文明的城市 [ICON_Citizen] 人口增长+20%，但每回合将-5忠诚度。\",\"该文明的城市每回合+5忠诚度，但 [ICON_Citizen] 人口增长将-20%。\",true,0,\"苏格兰\",[],\"A\"],[\"WC_RES\",1231809326,\"WC_RES_HERITAGE_ORG\",\"文化遗产组织\",\"GREATWORKOBJECT\",\"该类型巨作的 [ICON_Tourism] 旅游业绩翻倍。\",\"该类型巨作将不提供 [ICON_Tourism] 旅游业绩。\",true,0,\"雕塑\",[],\"A\"],[\"WC_RES\",334823573,\"WC_RES_DIPLOVICTORY\",\"外交胜利\",\"PLAYER\",\"所选文明获得2点外交胜利点数。\",\"所选文明失去2点外交胜利点数。\",true,1,\"苏格兰\",[],\"B\"]],\"schema_version\":2}",
+        "WC_PHASE|false|NONE|249|NONE|-109025925"
+      ],
+      "production_65536": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_131073": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_196610": [
+        "DISTRICT|DISTRICT_THEATER|1|nil|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|false"
+      ]
+    }
+  },
+  {
+    "source": "DH563",
+    "digest": "9675a7b8db131b3905c7c34bc6c28e2398a39cf2a8cb0b6b3edca473c6e6e967",
+    "world": [
+      "CIVILIZATION_GRAN_COLOMBIA",
+      -435812224,
+      0
+    ],
+    "turn": 249,
+    "frames": {
+      "diplomacy": [
+        "DIPLOMACY_JSON|{\"row_count\":61,\"rows\":[[\"IDENTITY\",1,\"CIVILIZATION_RUSSIA\",\"LEADER_PETER_GREAT\"],[\"CIV\",1,\"俄罗斯\",\"彼得\",true,false,\"DENOUNCED\",0,1,false,false,false,false],[\"MILITARY\",1,414,744],[\"ECITY\",1,\"圣彼得堡\",44,28,15,100,29,400,0],[\"ECITY\",1,\"雅罗斯拉夫尔\",45,24,13,100,29,400,0],[\"ECITY\",1,\"喀山\",41,25,9,100,17,400,0],[\"ECITY\",1,\"阿斯特拉罕\",41,21,10,100,29,400,0],[\"ECITY\",1,\"斯摩棱斯克\",41,17,15,100,26,400,0],[\"ECITY\",1,\"阿尔汉格尔斯克\",36,25,6,100,17,400,0],[\"CIVCITIES\",1,6],[\"MOD\",1,-5,\"敌对秘密结社的成员\",0],[\"MOD\",1,-40,\"不同的政体\",0],[\"MOD\",1,2,\"友好会见\",0],[\"MOD\",1,-7,\"彼得很失望您的科技和文化不发达\",0],[\"MOD\",1,-6,\"未知原因\",0],[\"ACTIONS\",1,[\"DECLARE_WAR\"]],[\"AGENDA\",1,\"HISTORICAL\",\"西化派\",\"对 [ICON_Science] 科技值和 [ICON_Culture] 文化值领先于他的文明很友好。讨厌 [ICON_Science] 科技值和 [ICON_Culture] 文化值低的文明。\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",2,\"CIVILIZATION_SCOTLAND\",\"LEADER_ROBERT_THE_BRUCE\"],[\"CIV\",2,\"苏格兰\",\"罗伯特一世\",true,false,\"FRIENDLY\",0,3,false,true,false,true],[\"MILITARY\",2,625,744],[\"ECITY\",2,\"斯特灵\",11,3,8,100,30,400,0],[\"ECITY\",2,\"邓弗里斯\",15,2,10,100,30,400,0],[\"ECITY\",2,\"卡伦\",14,6,16,100,30,400,0],[\"ECITY\",2,\"邓迪\",18,5,10,100,19,400,0],[\"ECITY\",2,\"哈丁敦\",21,8,9,100,16,400,0],[\"CIVCITIES\",2,5],[\"MOD\",2,5,\"我们在那里建立了常驻使馆\",0],[\"MOD\",2,2,\"我们两国之间的贸易路线\",0],[\"MOD\",2,16,\"联盟\",0],[\"MOD\",2,7,\"宣布友好\",0],[\"MOD\",2,9,\"防御协定\",0],[\"MOD\",2,-5,\"敌对秘密结社的成员\",0],[\"MOD\",2,-20,\"不同的政体\",0],[\"MOD\",2,2,\"友好会见\",0],[\"MOD\",2,6,\"喜欢对其进行的单边贸易\",0],[\"MOD\",2,5,\"您与邻国和平共处，罗伯特一世十分欣喜\",0],[\"MOD\",2,-2,\"喜欢放弃环球航行或修建宇航中心的文明\",0],[\"ACTIONS\",2,[\"DECLARE_FRIENDSHIP\",\"DENOUNCE\",\"Open Borders (via propose_trade)\",\"DECLARE_WAR\"]],[\"AGENDA\",2,\"HISTORICAL\",\"苏格兰之花\",\"不会主动攻击邻国，除非邻国背信弃义。喜欢与邻国和平共处的文明，讨厌对邻国磨刀霍霍的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"奉承者\",\"会被进入黄金时代的文明所吸引。不喜欢处于黑暗时代的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"地平说学会\",\"想要阻止人类进行环球航行或进入太空。\"],[\"IDENTITY\",3,\"CIVILIZATION_INCA\",\"LEADER_PACHACUTI\"],[\"CIV\",3,\"印加\",\"帕查库特克\",true,false,\"DENOUNCED\",4,1,false,false,false,false],[\"MILITARY\",3,198,744],[\"ECITY\",3,\"库斯科\",17,30,15,100,29,400,0],[\"ECITY\",3,\"马丘\",19,27,14,100,23,400,0],[\"ECITY\",3,\"安达韦拉斯\",14,22,9,100,29,400,0],[\"ECITY\",3,\"瓦努科\",11,14,12,100,21,400,0],[\"ECITY\",3,\"丘奎图\",6,25,5,100,25,400,0],[\"CIVCITIES\",3,5],[\"MOD\",3,2,\"我们两国之间的贸易路线\",0],[\"MOD\",3,-5,\"敌对秘密结社的成员\",0],[\"MOD\",3,-40,\"不同的政体\",0],[\"MOD\",3,8,\"您在山脉周围几乎没有城市，帕查库特克十分欣喜\",0],[\"MOD\",3,6,\"未知原因\",0],[\"ACTIONS\",3,[\"DECLARE_WAR\"]],[\"AGENDA\",3,\"HISTORICAL\",\"萨帕·印卡\",\"希望在山脉附近定居建城。喜欢不在山脉附近建城的文明；讨厌同样在山脉附近建城的文明。\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"]],\"schema_version\":2}"
+      ],
+      "spies": [
+        "SPY_JSON|{\"row_count\":9,\"rows\":[[\"SPY_OWNER\",0],[\"SPY\",1900553,\"韦森特\",44,28,1,0,2,\"圣彼得堡\",1,[\"DISRUPT_ROCKETRY\",\"FOMENT_UNREST\",\"GAIN_SOURCES\",\"LISTENING_POST\",\"NEUTRALIZE_GOVERNOR\",\"SIPHON_FUNDS\",\"STEAL_TECH_BOOST\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"DISRUPT_ROCKETRY\":[[46,30]],\"FOMENT_UNREST\":[[44,28]],\"GAIN_SOURCES\":[[44,28]],\"LISTENING_POST\":[[44,28]],\"NEUTRALIZE_GOVERNOR\":[[44,28]],\"SIPHON_FUNDS\":[[43,30]],\"STEAL_TECH_BOOST\":[[42,28]]}],[\"SPY\",1703949,\"弗朗西斯卡\",33,2,1,0,2,\"马拉开波\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[33,2],[33,3],[35,2],[36,2]]}],[\"SPY\",2162703,\"贝尔纳迪娜\",32,9,1,0,2,\"基多\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2228240,\"玛格丽塔\",34,6,1,0,2,\"波哥大\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[34,6],[34,7],[33,7],[35,4],[33,5]]}],[\"SPY\",2293777,\"安东尼娅\",33,2,1,0,2,\"马拉开波\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[33,2],[33,3],[35,2],[36,2]]}],[\"OFFMAP_SPY\",\"弗朗西斯科\",45,24,2,250,\"雅罗斯拉夫尔\",1],[\"CAPTIVE\",1,0,\"安德烈\",20,1],[\"CAPTIVE_COUNT\",1]],\"schema_version\":2}"
+      ],
+      "envoys": [
+        "TOKENS|18",
+        "CS|4|喀布尔|Militaristic|13|0|大哥伦比亚|1|65536",
+        "CS|5|埃里温|Religious|3|1|俄罗斯|1|65536",
+        "CS|6|瓦莱塔|Militaristic|9|0|大哥伦比亚|1|65536",
+        "CS|7|米特拉|Scientific|3|2|苏格兰|1|65536",
+        "CS|8|斯里巴加湾|Trade|2|1|俄罗斯|1|65536",
+        "CS|9|拉文塔|Religious|0|2|苏格兰|1|65536",
+        "CS_COUNT|6"
+      ],
+      "congress": [
+        "WC_STATUS|{\"row_count\":5,\"rows\":[[\"WC_COST_STATUS\",\"KNOWN\"],[\"WC_STATUS\",false,13,11,2,[0,4]],[\"WC_RES\",-1699105862,\"WC_RES_MIGRATION_TREATY\",\"移民条约\",\"PLAYER\",\"该文明的城市 [ICON_Citizen] 人口增长+20%，但每回合将-5忠诚度。\",\"该文明的城市每回合+5忠诚度，但 [ICON_Citizen] 人口增长将-20%。\",true,0,\"苏格兰\",[],\"A\"],[\"WC_RES\",1231809326,\"WC_RES_HERITAGE_ORG\",\"文化遗产组织\",\"GREATWORKOBJECT\",\"该类型巨作的 [ICON_Tourism] 旅游业绩翻倍。\",\"该类型巨作将不提供 [ICON_Tourism] 旅游业绩。\",true,0,\"雕塑\",[],\"A\"],[\"WC_RES\",334823573,\"WC_RES_DIPLOVICTORY\",\"外交胜利\",\"PLAYER\",\"所选文明获得2点外交胜利点数。\",\"所选文明失去2点外交胜利点数。\",true,1,\"苏格兰\",[],\"B\"]],\"schema_version\":2}",
+        "WC_PHASE|false|NONE|249|NONE|-109025925"
+      ],
+      "production_65536": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_131073": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_196610": [
+        "DISTRICT|DISTRICT_THEATER|1|nil|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|false"
+      ]
+    }
+  },
+  {
+    "source": "DH617",
+    "digest": "58193346b20088e7dd9d179ef4fa2657121a371b65554bf3c96be0923e055b7e",
+    "world": [
+      "CIVILIZATION_GRAN_COLOMBIA",
+      -435812224,
+      0
+    ],
+    "turn": 250,
+    "frames": {
+      "diplomacy": [
+        "DIPLOMACY_JSON|{\"row_count\":61,\"rows\":[[\"IDENTITY\",1,\"CIVILIZATION_RUSSIA\",\"LEADER_PETER_GREAT\"],[\"CIV\",1,\"俄罗斯\",\"彼得\",true,false,\"DENOUNCED\",0,1,false,false,false,false],[\"MILITARY\",1,415,751],[\"ECITY\",1,\"圣彼得堡\",44,28,15,100,29,400,0],[\"ECITY\",1,\"雅罗斯拉夫尔\",45,24,13,100,29,400,0],[\"ECITY\",1,\"喀山\",41,25,9,100,21,400,0],[\"ECITY\",1,\"阿斯特拉罕\",41,21,10,100,21,400,0],[\"ECITY\",1,\"斯摩棱斯克\",41,17,15,100,26,400,0],[\"ECITY\",1,\"阿尔汉格尔斯克\",36,25,5,100,29,400,0],[\"CIVCITIES\",1,6],[\"MOD\",1,-5,\"敌对秘密结社的成员\",0],[\"MOD\",1,-40,\"不同的政体\",0],[\"MOD\",1,2,\"友好会见\",0],[\"MOD\",1,-7,\"彼得很失望您的科技和文化不发达\",0],[\"MOD\",1,-6,\"未知原因\",0],[\"ACTIONS\",1,[\"DECLARE_WAR\"]],[\"AGENDA\",1,\"HISTORICAL\",\"西化派\",\"对 [ICON_Science] 科技值和 [ICON_Culture] 文化值领先于他的文明很友好。讨厌 [ICON_Science] 科技值和 [ICON_Culture] 文化值低的文明。\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",1,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"IDENTITY\",2,\"CIVILIZATION_SCOTLAND\",\"LEADER_ROBERT_THE_BRUCE\"],[\"CIV\",2,\"苏格兰\",\"罗伯特一世\",true,false,\"FRIENDLY\",0,3,false,true,false,true],[\"MILITARY\",2,636,751],[\"ECITY\",2,\"斯特灵\",11,3,8,100,30,400,0],[\"ECITY\",2,\"邓弗里斯\",15,2,11,100,30,400,0],[\"ECITY\",2,\"卡伦\",14,6,16,100,30,400,0],[\"ECITY\",2,\"邓迪\",18,5,10,100,15,400,0],[\"ECITY\",2,\"哈丁敦\",21,8,9,100,16,400,0],[\"CIVCITIES\",2,5],[\"MOD\",2,5,\"我们在那里建立了常驻使馆\",0],[\"MOD\",2,2,\"我们两国之间的贸易路线\",0],[\"MOD\",2,16,\"联盟\",0],[\"MOD\",2,7,\"宣布友好\",0],[\"MOD\",2,9,\"防御协定\",0],[\"MOD\",2,-5,\"敌对秘密结社的成员\",0],[\"MOD\",2,-20,\"不同的政体\",0],[\"MOD\",2,2,\"友好会见\",0],[\"MOD\",2,5,\"喜欢对其进行的单边贸易\",0],[\"MOD\",2,5,\"您与邻国和平共处，罗伯特一世十分欣喜\",0],[\"MOD\",2,-2,\"喜欢放弃环球航行或修建宇航中心的文明\",0],[\"ACTIONS\",2,[\"DECLARE_FRIENDSHIP\",\"DENOUNCE\",\"Open Borders (via propose_trade)\",\"DECLARE_WAR\"]],[\"AGENDA\",2,\"HISTORICAL\",\"苏格兰之花\",\"不会主动攻击邻国，除非邻国背信弃义。喜欢与邻国和平共处的文明，讨厌对邻国磨刀霍霍的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"奉承者\",\"会被进入黄金时代的文明所吸引。不喜欢处于黑暗时代的文明。\"],[\"AGENDA\",2,\"HIDDEN\",\"地平说学会\",\"想要阻止人类进行环球航行或进入太空。\"],[\"IDENTITY\",3,\"CIVILIZATION_INCA\",\"LEADER_PACHACUTI\"],[\"CIV\",3,\"印加\",\"帕查库特克\",true,false,\"DENOUNCED\",2,1,false,false,false,false],[\"MILITARY\",3,205,751],[\"ECITY\",3,\"库斯科\",17,30,16,100,29,400,0],[\"ECITY\",3,\"马丘\",19,27,14,100,23,400,0],[\"ECITY\",3,\"安达韦拉斯\",14,22,10,100,25,400,0],[\"ECITY\",3,\"瓦努科\",11,14,12,100,29,400,0],[\"ECITY\",3,\"丘奎图\",6,25,5,100,21,400,0],[\"CIVCITIES\",3,5],[\"MOD\",3,2,\"我们两国之间的贸易路线\",0],[\"MOD\",3,-5,\"敌对秘密结社的成员\",0],[\"MOD\",3,-40,\"不同的政体\",0],[\"MOD\",3,8,\"您在山脉周围几乎没有城市，帕查库特克十分欣喜\",0],[\"MOD\",3,6,\"未知原因\",0],[\"ACTIONS\",3,[\"DECLARE_WAR\"]],[\"AGENDA\",3,\"HISTORICAL\",\"萨帕·印卡\",\"希望在山脉附近定居建城。喜欢不在山脉附近建城的文明；讨厌同样在山脉附近建城的文明。\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"],[\"AGENDA\",3,\"HIDDEN\",\"???\",\"Requires Secret diplomatic visibility (spy or alliance)\"]],\"schema_version\":2}"
+      ],
+      "spies": [
+        "SPY_JSON|{\"row_count\":9,\"rows\":[[\"SPY_OWNER\",0],[\"SPY\",1900553,\"韦森特\",44,28,1,0,2,\"圣彼得堡\",1,[\"DISRUPT_ROCKETRY\",\"FOMENT_UNREST\",\"GAIN_SOURCES\",\"LISTENING_POST\",\"NEUTRALIZE_GOVERNOR\",\"SIPHON_FUNDS\",\"STEAL_TECH_BOOST\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"DISRUPT_ROCKETRY\":[[46,30]],\"FOMENT_UNREST\":[[44,28]],\"GAIN_SOURCES\":[[44,28]],\"LISTENING_POST\":[[44,28]],\"NEUTRALIZE_GOVERNOR\":[[44,28]],\"SIPHON_FUNDS\":[[43,30]],\"STEAL_TECH_BOOST\":[[42,28]]}],[\"SPY\",2555914,\"弗朗西斯科\",45,24,2,15,2,\"雅罗斯拉夫尔\",1,[\"DISRUPT_ROCKETRY\",\"FOMENT_UNREST\",\"GAIN_SOURCES\",\"LISTENING_POST\",\"NEUTRALIZE_GOVERNOR\",\"RECRUIT_PARTISANS\",\"STEAL_TECH_BOOST\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"DISRUPT_ROCKETRY\":[[47,23]],\"FOMENT_UNREST\":[[45,24]],\"GAIN_SOURCES\":[[45,24]],\"LISTENING_POST\":[[45,24]],\"NEUTRALIZE_GOVERNOR\":[[45,24]],\"RECRUIT_PARTISANS\":[[47,22]],\"STEAL_TECH_BOOST\":[[43,25]]}],[\"SPY\",1703949,\"弗朗西斯卡\",33,2,1,0,2,\"马拉开波\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[33,2],[33,3],[35,2],[36,2]]}],[\"SPY\",2162703,\"贝尔纳迪娜\",32,9,1,0,2,\"基多\",0,[],\"COUNTERSPY\",\"on_mission\",[],[],{}],[\"SPY\",2228240,\"玛格丽塔\",34,6,1,0,2,\"波哥大\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[34,6],[34,7],[33,7],[35,4],[33,5]]}],[\"SPY\",2293777,\"安东尼娅\",33,2,1,0,2,\"马拉开波\",0,[\"COUNTERSPY\",\"TRAVEL\"],\"none\",\"idle\",[],[],{\"COUNTERSPY\":[[33,2],[33,3],[35,2],[36,2]]}],[\"CAPTIVE\",1,0,\"安德烈\",20,1],[\"CAPTIVE_COUNT\",1]],\"schema_version\":2}"
+      ],
+      "envoys": [
+        "TOKENS|18",
+        "CS|4|喀布尔|Militaristic|13|0|大哥伦比亚|1|65536",
+        "CS|5|埃里温|Religious|3|1|俄罗斯|1|65536",
+        "CS|6|瓦莱塔|Militaristic|9|0|大哥伦比亚|1|65536",
+        "CS|7|米特拉|Scientific|3|2|苏格兰|1|65536",
+        "CS|8|斯里巴加湾|Trade|2|1|俄罗斯|1|65536",
+        "CS|9|拉文塔|Religious|0|2|苏格兰|1|65536",
+        "CS_COUNT|6"
+      ],
+      "congress": [
+        "WC_STATUS|{\"row_count\":5,\"rows\":[[\"WC_COST_STATUS\",\"KNOWN\"],[\"WC_STATUS\",false,12,14,3,[0,4,12]],[\"WC_RES\",-1699105862,\"WC_RES_MIGRATION_TREATY\",\"移民条约\",\"PLAYER\",\"该文明的城市 [ICON_Citizen] 人口增长+20%，但每回合将-5忠诚度。\",\"该文明的城市每回合+5忠诚度，但 [ICON_Citizen] 人口增长将-20%。\",true,0,\"苏格兰\",[],\"A\"],[\"WC_RES\",1231809326,\"WC_RES_HERITAGE_ORG\",\"文化遗产组织\",\"GREATWORKOBJECT\",\"该类型巨作的 [ICON_Tourism] 旅游业绩翻倍。\",\"该类型巨作将不提供 [ICON_Tourism] 旅游业绩。\",true,0,\"雕塑\",[],\"A\"],[\"WC_RES\",334823573,\"WC_RES_DIPLOVICTORY\",\"外交胜利\",\"PLAYER\",\"所选文明获得2点外交胜利点数。\",\"所选文明失去2点外交胜利点数。\",true,1,\"苏格兰\",[],\"B\"]],\"schema_version\":2}",
+        "WC_PHASE|false|NONE|250|NONE|-109025925"
+      ],
+      "production_65536": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_131073": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true"
+      ],
+      "production_196610": [
+        "DISTRICT|DISTRICT_THEATER|1|1|-1",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0",
+        "PRODUCIBLE|DISTRICT|DISTRICT_THEATER|true",
+        "DISTRICT|DISTRICT_THEATER|1|1|-1|REPAIR|30,9",
+        "PRODUCTION_FACTS|DISTRICT|DISTRICT_THEATER|54|0"
+      ]
+    }
+  }
+]
