@@ -152,6 +152,7 @@ def test_stage_receipt_is_finished_when_native_continuation_advances_turn():
 
 def install_turn_engine(conn):
     conn.lua.execute('''
+Players[0].IsAlive=function() return true end
 Players[0].IsTurnActive=function() return true end
 Players[0].IsTurnActiveComplete=function() return true end
 Players[0].CanUnreadyTurn=function() return false end
