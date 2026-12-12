@@ -71,7 +71,7 @@ CityInfo = _dto('CityInfo', (
     'pillaged_improvements: list[str] = []; buildings: list[str] = []; owner_id: int | None = None; '
     'game_identity: tuple[str, int] | None = None; completed_districts: list[str] | None = None; '
     'resource_visibility_known: bool | None = None; archaeology_sites: list[str] = []; religion_majority_id: int | None = None; '
-    'religion_majority_name: str | None = None; religion_majority_source: str | None = None'
+    'religion_majority_name: str | None = None; religion_majority_source: str | None = None; turns_to_starvation: int | None = None'
 ))
 PurchaseQuote = _dto('PurchaseQuote', (
     'currency: str; cost: float | None; balance: float | None; can_purchase: bool | None; visible: bool | None; reasons: list[str] = []'

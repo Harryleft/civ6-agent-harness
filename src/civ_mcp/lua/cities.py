@@ -34,7 +34,6 @@ for _,tbl in ipairs({{GameInfo.Units,"UnitType"},{GameInfo.Buildings,"BuildingTy
  for row in tbl[1]() do hashName[row.Hash]=row[tbl[2]] end
 end
 local cityCoords,cityCount={},0
-local function rounded(v) return tonumber(string.format("%.1f",v)) end
 for _,c in Players[me]:GetCities():Members() do
  cityCount=cityCount+1; local nm=_cleanBar(Locale.Lookup(c:GetName())); local bq=c:GetBuildQueue()
  local producing,turnsLeft="nothing",0
@@ -103,10 +102,10 @@ for _,c in Players[me]:GetCities():Members() do
   local guInfo=GameInfo.Units[gu:GetType()]
   if guInfo and (guInfo.FormationClass=="FORMATION_CLASS_LAND_COMBAT" or guInfo.FormationClass=="FORMATION_CLASS_NAVAL_COMBAT") then garrisonUnit=guInfo.UnitType end
  end end end
- emit("CITY",c:GetID(),nm,cx2,cy2,c:GetPopulation(),rounded(c:GetYield(0)),rounded(c:GetYield(1)),rounded(c:GetYield(2)),
-  rounded(c:GetYield(3)),rounded(c:GetYield(4)),rounded(c:GetYield(5)),rounded(g:GetHousing()),amTotal,g:GetTurnsUntilGrowth(),
+ emit("CITY",c:GetID(),nm,cx2,cy2,c:GetPopulation(),c:GetYield(0),c:GetYield(1),c:GetYield(2),
+  c:GetYield(3),c:GetYield(4),c:GetYield(5),g:GetHousing(),amTotal,g:GetTurnsUntilGrowth(),
   producing,turnsLeft,defStr,garHP,garMax,wallHP,wallMax,A(cityTargets),A(pillDistricts),A(distLocs),
-  rounded(loy),rounded(loyMax),rounded(loyPT),loyFlip,rounded(g:GetFoodSurplus()),rounded(g:GetFood()),g:GetGrowthThreshold(),A(pillBuildings),garrisonUnit)
+  loy,loyMax,loyPT,loyFlip,g:GetFoodSurplus(),g:GetFood(),g:GetGrowthThreshold(),A(pillBuildings),garrisonUnit,observed(function() return g:GetTurnsUntilStarvation() end))
  emit("CITYATTACKS",c:GetID(),cityTargetsKnown); emit("CITYRESOURCES",c:GetID(),resourceVisibilityKnown)
  if #archaeology>0 then emit("CITYSITES",c:GetID(),A(archaeology)) end
  if #unimproved>0 or #pillImprov>0 then emit("CITYTILES",c:GetID(),A(unimproved),A(pillImprov)) end
@@ -507,7 +506,7 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
                     c = city_by_id[cid]
                     c.owner_id, c.game_identity, c.completed_districts = owner, (parts[3].removeprefix("CIVILIZATION_").lower(), seed), _string_list(parts[5])
             except (IndexError, ValueError, TypeError, AttributeError): pass
-        elif tag != "CITY" or len(parts) != 34:
+        elif tag != "CITY" or len(parts) not in (34, 35):
             problems.append("City response contains a truncated or unrecognized row")
         else:
             try:
@@ -521,7 +520,8 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
                     pillaged_districts=_string_list(parts[23]), districts=_string_list(parts[24]), loyalty=_json_number(parts[25]),
                     loyalty_max=_json_number(parts[26]), loyalty_per_turn=_json_number(parts[27]), turns_to_loyalty_flip=_json_int(parts[28]),
                     food_surplus=_json_number(parts[29]), food_stored=_json_number(parts[30]), growth_threshold=_json_int(parts[31]),
-                    pillaged_buildings=_string_list(parts[32]), garrison_unit=parts[33])
+                    pillaged_buildings=_string_list(parts[32]), garrison_unit=parts[33],
+                    turns_to_starvation=_json_int(parts[34]) if len(parts)==35 and parts[34] is not None else None)
                 if any(type(v) is not str for v in (city.name, city.currently_building, city.garrison_unit)): raise ValueError("City JSON text field is invalid")
             except (ValueError, TypeError, OverflowError):
                 problems.append("City response contains invalid city fields"); continue

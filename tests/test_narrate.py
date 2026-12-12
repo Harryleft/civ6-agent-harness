@@ -24,3 +24,19 @@ def test_map_unknown_fog_and_ownership_are_preserved():
     assert "(owned by Canada) [fog]" in text
     assert "{F:" not in text and "no yield block=unknown" in text
     assert narrate_map([])=="No tiles."
+
+
+def test_city_list_preserves_yields_and_uses_native_starvation_forecast():
+    from civ_api import narrate_cities
+    from city_fixtures import city_row, frame
+
+    row = city_row()
+    row[5], row[9], row[14], row[29] = 1, 2.5, -1, -2
+    for forecast in (-1, 4):
+        cities, _ = lq.parse_cities_response(frame([row + [forecast]]))
+        for compact in (False, True):
+            report = narrate_cities(cities, compact=compact)
+            assert '2.5' in report and '10.5' in report
+            assert 'STAGNANT' not in report and 'food deficit' in report
+            assert ('population loss in 4t' in report) == (forecast == 4)
+            assert 'will lose population!' not in report

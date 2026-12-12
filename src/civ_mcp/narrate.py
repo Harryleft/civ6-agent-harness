@@ -22,11 +22,6 @@ def _compact_row(*values: object) -> str:
     return json.dumps(values, ensure_ascii=False, separators=(",", ":"))
 
 
-def _compact_rounded(value: float) -> int | str:
-    text = f"{value:.0f}"
-    return text if text in {"nan", "inf", "-inf", "-0"} else int(text)
-
-
 def _victory_number(value: float | int | None) -> str:
     return "unknown" if value is None else f"{value:g}"
 
@@ -218,17 +213,28 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
         gar = c.garrison_unit.replace("UNIT_", "") if c.garrison_unit else "none"
         defense += f" Gar:{gar}" if defense else f" | Gar:{gar}"
         loy = f" | !! Loyalty: {c.loyalty:.0f}/{c.loyalty_max:.0f} ({c.loyalty_per_turn:+.1f}/turn{_w(c.turns_to_loyalty_flip > 0, f', flips in {c.turns_to_loyalty_flip} turns')})" if c.loyalty_per_turn < 0 or c.loyalty < 75 else ""
-        growth = f"STAGNANT ({c.food_surplus:+.1f} food/t)" if c.turns_to_grow <= 0 or c.food_surplus <= 0 else f"{c.food_stored:.0f}/{c.growth_threshold} food ({c.turns_to_grow}t, {c.food_surplus:+.1f}/t)"
+        rate = f"{c.food_surplus:+g} food/t"
+        if c.food_surplus < 0:
+            if c.turns_to_starvation is None:
+                forecast = "population-loss forecast unknown"
+            elif c.turns_to_starvation < 0:
+                forecast = "no population loss currently predicted"
+            else:
+                forecast = f"population loss in {c.turns_to_starvation}t"
+            growth = f"food deficit ({rate}; {number(c.food_stored)} stored; {forecast})"
+        elif c.turns_to_grow > 0:
+            growth = f"{number(c.food_stored)}/{c.growth_threshold} food ({c.turns_to_grow}t, {rate})"
+        else:
+            growth = f"no growth currently predicted ({rate})"
         rel = "none (id:-1)" if c.religion_majority_id == -1 else (f"{c.religion_majority_name or 'name unknown'} (id:{c.religion_majority_id})" if c.religion_majority_id is not None else "unknown")
         row = _compact_row(
-            c.city_id, c.name, c.population, [c.x, c.y], [_compact_rounded(v) for v in (c.food, c.production, c.gold, c.science, c.culture)],
-            _compact_rounded(c.housing), c.amenities, growth, prod.removeprefix("Building: "), (defense + loy).removeprefix(" | "), rel,
+            c.city_id, c.name, c.population, [c.x, c.y], [c.food, c.production, c.gold, c.science, c.culture, c.faith],
+            c.housing, c.amenities, growth, prod.removeprefix("Building: "), (defense + loy).removeprefix(" | "), rel,
         ) if compact else (
-            f"  {c.name} (pop {c.population}) at ({c.x},{c.y}) — Food {c.food:.0f} Prod {c.production:.0f} Gold {c.gold:.0f} Sci {c.science:.0f} Cul {c.culture:.0f} | "
-            f"Housing {c.housing:.0f} Amenities {c.amenities} | Growth: {growth} | {prod}{defense}{loy} | Religion:{rel} [id:{c.city_id}]"
+            f"  {c.name} (pop {c.population}) at ({c.x},{c.y}) — Food {number(c.food)} Prod {number(c.production)} Gold {number(c.gold)} Sci {number(c.science)} Cul {number(c.culture)} Faith {number(c.faith)} | "
+            f"Housing {number(c.housing)} Amenities {c.amenities} | Growth: {growth} | {prod}{defense}{loy} | Religion:{rel} [id:{c.city_id}]"
         )
         warn = match(
-            (c.food_surplus < 0, f"    !! STARVING: {c.food_surplus:+.1f} food/t — city will lose population!"),
             (c.food_surplus == 0 and c.turns_to_grow <= 0, "    !! STAGNANT: 0 food surplus; cause not established by this query"),
             (c.turns_to_grow > 15, f"    !! SLOW GROWTH: {c.turns_to_grow} turns to next pop; inspect food, housing and native growth modifiers"),
         )
@@ -254,7 +260,7 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
     return render_lines(
         f"{len(cities)} cities:",
         fragment("Religion majority: InGame native getter; GameCore freshness unverified.", any(c.religion_majority_source == "InGame" for c in cities)),
-        fragment("JSON rows: [id,name,pop,[x,y],[Food,Prod,Gold,Sci,Cul],Housing,Amenities,Growth,Building,Defense/Loyalty,Religion].", compact),
+        fragment("JSON rows: [id,name,pop,[x,y],[Food,Prod,Gold,Sci,Cul,Faith],Housing,Amenities,Growth,Building,Defense/Loyalty,Religion].", compact),
         section(None, cities, city_row), fragment("", bool(distances)),
         section("City Distances:", distances or [], lambda d: f"  {d}", when=bool(distances)),
     )
