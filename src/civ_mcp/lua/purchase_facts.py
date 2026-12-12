@@ -12,7 +12,10 @@ local function purchaseFacts(city,kind,item,currency,withVis)
  else q.params[CityCommandTypes.PARAM_BUILDING_TYPE]=item.Hash end
  if currency=="YIELD_GOLD" or item.PurchaseYield==currency then q.currency_enabled=item.PurchaseYield==currency
  else
-  local ok,en=pcall(function() local g=city:GetGold();return kind=="UNIT" and g:IsUnitFaithPurchaseEnabled(item.Hash) or g:IsBuildingFaithPurchaseEnabled(item.Hash) end)
+  local ok,en=pcall(function() local g=city:GetGold()
+   if kind=="UNIT" then return g:IsUnitFaithPurchaseEnabled(item.Hash) end
+   return g:IsBuildingFaithPurchaseEnabled(item.Hash)
+  end)
   if ok and type(en)=="boolean" then q.currency_enabled=en end
  end
  if q.currency_enabled==false then q.visible,q.can_purchase=false,false;addR("CURRENCY_NOT_SUPPORTED")
@@ -30,11 +33,17 @@ local function purchaseFacts(city,kind,item,currency,withVis)
   end
   if q.visible==false and q.can_purchase~=true then addR("NOT_OFFERED")
   else
-   local ok2,c=pcall(function() local g=city:GetGold();return kind=="UNIT" and g:GetPurchaseCost(yr.Index,item.Hash,q.formation) or g:GetPurchaseCost(yr.Index,item.Hash) end)
+   local ok2,c=pcall(function() local g=city:GetGold()
+   if kind=="UNIT" then return g:GetPurchaseCost(yr.Index,item.Hash,q.formation) end
+   return g:GetPurchaseCost(yr.Index,item.Hash)
+  end)
    if ok2 and purchaseNumber(c) and c>=0 then q.cost=c else addR("PRICE_UNAVAILABLE") end
   end
  end
- local okB,bal=pcall(function() local p=Players[city:GetOwner()];return currency=="YIELD_FAITH" and p:GetReligion():GetFaithBalance() or p:GetTreasury():GetGoldBalance() end)
+ local okB,bal=pcall(function() local p=Players[city:GetOwner()]
+   if currency=="YIELD_FAITH" then return p:GetReligion():GetFaithBalance() end
+   return p:GetTreasury():GetGoldBalance()
+  end)
  if okB and purchaseNumber(bal) then q.balance=bal else addR("BALANCE_UNAVAILABLE") end
  if q.cost~=nil and q.balance~=nil and q.balance<q.cost then q.can_purchase=false;addR("INSUFFICIENT_BALANCE") end
  if kind=="BUILDING" then

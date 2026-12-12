@@ -166,3 +166,20 @@ def test_failed_default_candidate_scan_is_not_an_empty_available_list():
     conn.lua.execute('nativeUnknown=false')
     item=options(conn,item_type='UNIT',item_name='UNIT_WARRIOR')[0]
     assert item.can_produce is None and item.purchases[0].can_purchase is True
+
+
+def test_unit_faith_eligibility_never_consults_building_rules():
+    conn = QuoteConn()
+    conn.lua.execute("""
+local native = city.GetGold
+city.GetGold = function(...)
+    local gold = native(...)
+    gold.IsUnitFaithPurchaseEnabled = function() return false end
+    gold.IsBuildingFaithPurchaseEnabled = function() error('unit hash is not a building') end
+    return gold
+end
+""")
+    item = asyncio.run(GameState(conn).list_city_production(65537, "UNIT", "UNIT_WARRIOR"))[0]
+    quote = next(q for q in item.purchases if q.currency == "YIELD_FAITH")
+    assert quote.can_purchase is False
+    assert "CURRENCY_NOT_SUPPORTED" in quote.reasons
