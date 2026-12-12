@@ -195,3 +195,22 @@ GameInfo.Religions[2]={Pantheon=false,ReligionType='RELIGION_FROM_ELIMINATED_FOU
 """)
     facts = asyncio.run(GameState(conn).get_victory_progress())
     assert (facts.religions_founded, facts.religions_max) == (1, 6)
+
+
+def test_duplicate_civilization_names_do_not_merge_original_capital_observations():
+    conn = VictoryConn()
+    conn.lua.execute("""
+PlayerConfigurations[0].GetCivilizationShortDescription=function()return 'Egypt' end
+PlayerConfigurations[1].GetCivilizationShortDescription=function()return 'Egypt' end
+for id=0,1 do
+ local cities=Players[id]:GetCities()
+ local capital=cities:GetCapitalCity()
+ local holds=id==0
+ capital.IsOriginalCapital=function()return holds end
+ Players[id].GetCities=function()return cities end
+end
+""")
+    facts = asyncio.run(GameState(conn).get_victory_progress())
+    players = {p.player_id: p for p in facts.players}
+    assert players[0].name != players[1].name
+    assert facts.capitals_held[players[0].name] is True and facts.capitals_held[players[1].name] is False

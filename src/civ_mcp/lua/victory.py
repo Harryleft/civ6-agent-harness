@@ -129,12 +129,12 @@ for i=0,62 do local p=Players[i]; if p and p:IsMajor() and p:IsAlive() then
         if i==me then {_LUA_PROJECTS} end
         if i~=me then
             local dom=observed(function() return pCul:IsDominantOver(i) end); if type(dom)~="boolean" then dom=nil end
-            emit("CULTURE",name,numObs(function() return pCul:GetTouristsFrom(i) end),numObs(function() return p:GetCulture():GetStaycationers() end),dom)
+            emit("CULTURE",i,numObs(function() return pCul:GetTouristsFrom(i) end),numObs(function() return p:GetCulture():GetStaycationers() end),dom)
         end
-        local cap=p:GetCities():GetCapitalCity(); emit("CAPITAL",name,cap and cap:IsOriginalCapital() or false)
+        local cap=p:GetCities():GetCapitalCity(); emit("CAPITAL",i,cap and cap:IsOriginalCapital() or false)
         local majRel=religionID(observed(function() return p:GetReligion():GetReligionInMajorityOfCities() end)); local relName="unknown"
-        if majRel==-1 then relName="none" elseif majRel~=nil then local r=GameInfo.Religions[majRel]; if r then relName=r.ReligionType end end; emit("RELMAJ",name,relName)
-        if createdRel~=nil and createdRel>=0 then local rE=GameInfo.Religions[createdRel]; emit("RELFOUNDED",name,rE and Locale.Lookup(rE.Name) or "Unknown") end
+        if majRel==-1 then relName="none" elseif majRel~=nil then local r=GameInfo.Religions[majRel]; if r then relName=r.ReligionType end end; emit("RELMAJ",i,relName)
+        if createdRel~=nil and createdRel>=0 then local rE=GameInfo.Religions[createdRel]; emit("RELFOUNDED",i,rE and Locale.Lookup(rE.Name) or "Unknown") end
     end
     local totalPop,totalFood,totalProd,ownedPlots=0,0,0,0
     for _,c in p:GetCities():Members() do
@@ -189,6 +189,15 @@ _SINGLETONS = {"VICTORY_CONTEXT", "VICTORY_ENABLED_KNOWN", "VICTORY_CONTACTS_KNO
 
 def _records(lines, strict=True):
     records = decode_rows(lines, "VICTORY_JSON")
+    names = {row[1]: row[2] for row in records
+             if row[0] in {"PLAYER", "VFACT"} and len(row) >= 3 and type(row[1]) is int and isinstance(row[2], str)}
+    duplicate_names = len(set(names.values())) != len(names)
+    labels = {pid: f"[{pid}] {name}" if duplicate_names else name for pid, name in names.items()}
+    for row in records:
+        if row[0] in {"PLAYER", "VFACT"} and len(row) >= 3 and type(row[1]) is int and row[1] in labels:
+            row[2] = labels[row[1]]
+        elif row[0] in {"CULTURE", "CAPITAL", "RELMAJ", "RELFOUNDED"} and len(row) >= 2 and type(row[1]) is int and row[1] in labels:
+            row[1] = labels[row[1]]
     if strict:
         if any(row[0] in _SCHEMA and len(row) != len(_SCHEMA[row[0]]) + 1 for row in records): raise ValueError("Native victory JSON contains truncated rows")
         if any(not _valid_victory_row(row) for row in records): raise ValueError("Native victory JSON contains a malformed row")
