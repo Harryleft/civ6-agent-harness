@@ -1,5 +1,6 @@
 from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, one_row
 from civ_mcp.lua._query_lib import LUA_DENSE_LEN
+from civ_mcp.lua._helpers import native_integer
 from civ_mcp.lua.espionage import SPY_OPERATIONS as OPERATIONS
 from civ_mcp.lua.spy_roster import SPY_ROSTER
 
@@ -87,6 +88,7 @@ local ok,r=pcall(function()
  return {{token={j(token)},requested={unit_id},id=spy:GetID(),owner=owner,mission={j(mission)},
   x={x},y={y},plot=integer(plot:GetIndex()),city=cityId,cityOwner=cityOwner,cityX=cityX,cityY=cityY,
   operation=op.Hash,index=op.Index,params=params,noop=noop,unitType=spy:GetType(),
+  fromX=spy:GetX(),fromY=spy:GetY(),
   spyIdentity=identity,mapRoster=mapRoster,offRoster=offRoster,offCount=offCount,handlers={{}},
   civ=scope.civ,seed=scope.seed,turn=scope.turn}}
 end)
@@ -108,6 +110,8 @@ local ready,current=pcall(function()
  assert(sameScope(r),"SCOPE_CHANGED_BEFORE_ENTRY")
  local current=spyFor(r.owner,r.id)
  assert(current:GetType()==r.unitType,"SPY_ID_CHANGED")
+ assert(current:GetSpyOperation()==-1 and current:GetX()==r.fromX and current:GetY()==r.fromY,"SPY_STATION_CHANGED")
+ assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  if r.spyIdentity then assert(sameSpyIdentity(spyIdentity(current),r.spyIdentity),"SPY_ID_CHANGED") end
  local plot=Map.GetPlot(r.x,r.y)
  local target=plot and Cities.GetPlotPurchaseCity(plot)
@@ -118,8 +122,7 @@ local ready,current=pcall(function()
 end)
 if not ready then wRetire(r);print("ERR:SPY_ASSIGNMENT_REFUSED|IDENTITY_CHANGED_BEFORE_ENTRY");print("{SENTINEL}");return end
 r.entered=true
-UnitManager.RequestOperation(current,r.operation,r.params)
-r.returned=true
+r.returned=UnitManager.RequestOperation(current,r.operation,r.params)~=false
 print("OK:SPY_ASSIGNMENT_REQUESTED|"..r.id)
 ''', _CONTEXT)
 
@@ -215,16 +218,33 @@ else print("SPY_ASSIGNMENT_OBSERVED|{token}|UNKNOWN") end
 ''', _CONTEXT)
 
 
-def parse_spy_assignment(lines: list[str], unit_id: int, mission: str, token: str) -> str | None:
-    row = one_row(lines, 'SPY_ASSIGNMENT_CONFIRMED|', (9, 10))
-    if row is not None:
-        if len(row) == 10 and not (mission == 'COUNTERSPY' and row[8] == 'SPY_ASSIGNMENT_STARTED'
-                                  and row[9] == 'proof:native_counterspy_assignment'):
+def parse_spy_assignment(lines: list[str], unit_id: int, mission: str, token: str,
+                         x: int, y: int, owner: int, turn: int) -> str | None:
+    row = one_row(lines, "SPY_ASSIGNMENT_CONFIRMED|", (9, 10), forbidden=("ERR:", "SPY_ASSIGNMENT_OBSERVED|"))
+    if row is None or row[1:4] != [token, str(unit_id), mission] or row[6] != f"{x},{y}":
+        return None
+    try:
+        full_id = native_integer(row[4], minimum=0)
+        city_owner, city_id = row[5].split(",")
+        player = native_integer(city_owner, minimum=0, maximum=62)
+        native_integer(city_id, minimum=0)
+        end = native_integer(row[7], minimum=0)
+    except ValueError:
+        return None
+    if (full_id if unit_id >= 65536 else full_id % 65536) != unit_id:
+        return None
+    if mission != "TRAVEL" and (mission == "COUNTERSPY") != (player == owner):
+        return None
+    noop = row[8] == "SPY_ALREADY_AT_DESTINATION"
+    if noop:
+        if mission != "TRAVEL" or end != 0:
             return None
-        if row[1:4] == [token, str(unit_id), mission] and row[4].isdigit() and row[7].isdigit() and row[8] in {"SPY_ASSIGNMENT_STARTED", "SPY_ALREADY_AT_DESTINATION"}:
-            suffix = f'|end_turn:{row[7]}' if row[8] == 'SPY_ASSIGNMENT_STARTED' else ''
-            if len(row) == 10:
-                suffix += '|confirmation:native_assignment|start_event:unobserved'
-            message = f'{row[8]}|spy:{row[4]}|{mission}|target:{row[6]}|city:{row[5]}' + suffix
-            return confirmed_effect(message, noop=row[8] == 'SPY_ALREADY_AT_DESTINATION')
-    return None
+    elif row[8] != "SPY_ASSIGNMENT_STARTED" or end <= turn:
+        return None
+    suffix = "" if noop else f"|end_turn:{end}"
+    if len(row) == 10:
+        if mission != "COUNTERSPY" or row[9] != "proof:native_counterspy_assignment":
+            return None
+        suffix += "|confirmation:native_assignment|start_event:unobserved"
+    message = f"{row[8]}|spy:{full_id}|{mission}|target:{row[6]}|city:{row[5]}" + suffix
+    return confirmed_effect(message, noop=noop)

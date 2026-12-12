@@ -469,3 +469,55 @@ Game.GetPlayers=function() return {Players[0],rival} end
     assert 'Held by us: Andrei' in report and 'Our spy held by player 1: Agent' in report
     assert 'Unrelated' not in report and 'spy_action' not in report and 'id:' not in report
     assert conn.lua.eval('#submissions') == 0
+
+
+@pytest.mark.parametrize("field,bad", [
+    (4, "262144"), (4, "0"), (5, "0,65537"), (5, "63,65537"), (5, "1,NaN"),
+    (6, "11,10"), (7, "41"), (7, "0"), (8, "SPY_ALREADY_AT_DESTINATION"),
+    (None, "ERR:SPY_ASSIGNMENT_REFUSED|NO"), (None, "SPY_ASSIGNMENT_OBSERVED|stale|UNKNOWN"),
+])
+def test_spy_receipt_cannot_rewrite_the_original_order(field, bad):
+    class Corrupt(AssignmentConn):
+        async def execute_write(self, code):
+            rows = await super().execute_write(code)
+            for i, line in enumerate(rows):
+                if not line.startswith("SPY_ASSIGNMENT_CONFIRMED|"):
+                    continue
+                if field is None:
+                    rows.append(bad)
+                else:
+                    fields = line.split("|")
+                    fields[field] = bad
+                    rows[i] = "|".join(fields)
+            return rows
+
+    conn = Corrupt()
+    conn.lua.execute("u.x=10;u.y=10")
+    state = GameState(conn)
+    for _ in range(2):
+        assert "OUTCOME_UNKNOWN" in asyncio.run(state.spy_mission(196608, "GAIN_SOURCES", 10, 10))
+    assert state.pending_action_summary and conn.lua.eval("#submissions")==1
+
+
+def test_native_spy_refusal_with_coincident_start_remains_unresolved():
+    conn = AssignmentConn()
+    conn.lua.execute("""
+u.x=10;u.y=10
+local apply=UnitManager.RequestOperation
+UnitManager.RequestOperation=function(...) apply(...);return false end
+""")
+    state = GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.spy_mission(196608, "GAIN_SOURCES", 10, 10))
+    assert state.pending_action_summary and conn.lua.eval("#submissions")==1
+
+
+@pytest.mark.parametrize("change", ["u.op=13", "u.x=19;u.y=17", "busy=true"])
+def test_spy_state_lost_while_arming_observers_aborts_before_entry(change):
+    conn = AssignmentConn()
+    conn.lua.execute("""
+u.x=10;u.y=10
+local add=Events.UnitOperationStarted.Add
+Events.UnitOperationStarted.Add=function(f) add(f);""" + change + " end")
+    state = GameState(conn)
+    assert "SPY_ASSIGNMENT_REFUSED" in asyncio.run(state.spy_mission(196608, "GAIN_SOURCES", 10, 10))
+    assert state.pending_action_summary is None and conn.lua.eval("#submissions")==0
