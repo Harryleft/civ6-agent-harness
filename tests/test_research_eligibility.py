@@ -137,3 +137,32 @@ def test_mcp_selection_uncertain_transport_keeps_one_native_submission(category,
     result = asyncio.run(server.set_research(ctx,target,category))
     assert (label if boundary != 'throw' else 'OUTCOME_UNKNOWN') in result
     assert conn.writes == (1,0,0)
+
+
+@pytest.mark.parametrize('category,label',[('tech','RESEARCHING'),('civic','PROGRESSING')])
+def test_completed_repeatable_research_can_be_selected_again(category,label):
+    conn=SelectionConn();state=GameState(conn)
+    conn.lua.execute("""
+completed=true
+local tech=GameInfo.Technologies.TECH_POTTERY
+tech.Repeatable=true;tech.TechnologyType='TECH_FUTURE_TECH'
+GameInfo.Technologies.TECH_FUTURE_TECH=tech
+local civic=GameInfo.Civics.CIVIC_PARTIAL
+civic.Repeatable=true;civic.CivicType='CIVIC_FUTURE_CIVIC';GameInfo.Civics.CIVIC_FUTURE_CIVIC=civic
+""")
+    options=conn.query()
+    assert options.available_techs and options.available_civics
+    target='TECH_FUTURE_TECH' if category=='tech' else 'CIVIC_FUTURE_CIVIC'
+    result=asyncio.run(server.set_research(make_ctx(game=state),target,category))
+    assert result.startswith(label+'|') and conn.writes==(1,0,0)
+
+
+def test_era_window_for_locked_previews_keeps_native_eligible_far_ahead_civic():
+    conn=SelectionConn()
+    conn.lua.execute("""
+local era={Index=4,EraType='ERA_INDUSTRIAL'};local old=GameInfo.Eras
+GameInfo.Eras=setmetatable({[4]=era},{__call=function()
+ local entries={old[0],era};local i=0;return function() i=i+1;return entries[i] end end})
+GameInfo.Civics.CIVIC_PARTIAL.EraType='ERA_INDUSTRIAL'
+""")
+    assert any(c.civic_type=='CIVIC_PARTIAL' for c in conn.query().available_civics)

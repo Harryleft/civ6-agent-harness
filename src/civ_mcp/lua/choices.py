@@ -37,7 +37,7 @@ def _research(operation: str) -> tuple[str, str]:
  local row=GameInfo.{table}[r.target];assert(row,"TARGET_NOT_FOUND")
  r.index=integer(row.Index);r.hash=integer(row.Hash)
  local domain=Players[r.owner]:{getter}()
- assert(not readBool(function() return domain:{has}(r.index) end),"ALREADY_COMPLETED")
+ assert(row.Repeatable==true or not readBool(function() return domain:{has}(r.index) end),"ALREADY_COMPLETED")
  local current=readInt(function() return domain:{current}() end);assert(current>=-1,"ELIGIBILITY_UNKNOWN")
  r.noop=current==r.index
  if not r.noop then

@@ -94,7 +94,7 @@ local techPrereqs = {}
 pcall(collectPrereqs, techPrereqs, "TechnologyPrereqs", "Technology", "PrereqTech")
 local techEligibility = {}
 for tech in GameInfo.Technologies() do
-    if not te:HasTech(tech.Index) then
+    if tech.Repeatable==true or not te:HasTech(tech.Index) then
         local checked, allowed = pcall(function() return te:CanResearch(tech.Index) end)
         if not checked or type(allowed) ~= "boolean" then
             emit("ERR:ELIGIBILITY_UNKNOWN", tech.TechnologyType)
@@ -143,23 +143,20 @@ local eraLookup = {}
 for e in GameInfo.Eras() do eraLookup[e.EraType] = e.Index end
 local civicEligibility = {}
 for civic in GameInfo.Civics() do
-    if not cu:HasCivic(civic.Index) then
-        local civicEra = eraLookup[civic.EraType] or 99
-        if civicEra <= curEra + 2 then
-            local checked, canProgress = pcall(function() return cu:CanProgress(civic.Index) end)
-            if not checked or type(canProgress) ~= "boolean" then
-                emit("ERR:ELIGIBILITY_UNKNOWN", civic.CivicType)
-                finish()
-                return
-            end
-            civicEligibility[civic.Index] = canProgress
-            if canProgress == true then
-                local facts = readCivic(civic.Index)
-                local boosted = cu:HasBoostBeenTriggered(civic.Index)
-                local boostDesc = boostDescription(boostsByCivic[civic.CivicType])
-                emit("CIVIC", Locale.Lookup(civic.Name), civic.CivicType, facts.cost, facts.pct, facts.turns,
-                    boosted, boostDesc, table.concat(prereqs[civic.CivicType] or {}, ","), civic.EraType or "", facts.turnsSource)
-            end
+    if civic.Repeatable==true or not cu:HasCivic(civic.Index) then
+        local checked, canProgress = pcall(function() return cu:CanProgress(civic.Index) end)
+        if not checked or type(canProgress) ~= "boolean" then
+            emit("ERR:ELIGIBILITY_UNKNOWN", civic.CivicType)
+            finish()
+            return
+        end
+        civicEligibility[civic.Index] = canProgress
+        if canProgress == true then
+            local facts = readCivic(civic.Index)
+            local boosted = cu:HasBoostBeenTriggered(civic.Index)
+            local boostDesc = boostDescription(boostsByCivic[civic.CivicType])
+            emit("CIVIC", Locale.Lookup(civic.Name), civic.CivicType, facts.cost, facts.pct, facts.turns,
+                boosted, boostDesc, table.concat(prereqs[civic.CivicType] or {}, ","), civic.EraType or "", facts.turnsSource)
         end
     end
 end
