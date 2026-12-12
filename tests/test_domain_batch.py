@@ -188,6 +188,7 @@ def check_shared_facts(values):
     for options in partners:
         civ = civs[options.other_player_id]
         assert options.other_civ_name == civ.civ_name and options.current_alliance == civ.alliance_type
+        assert options.is_at_war == civ.is_at_war
         assert options.our_favor == values["congress"].favor
         assert (options.our_gold, options.our_gpt) == (partners[0].our_gold, partners[0].our_gpt)
     balances = {quote.balance for key, items in values.items() if key.startswith("production_")

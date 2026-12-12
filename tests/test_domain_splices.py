@@ -32,7 +32,7 @@ def shared_values(state):
     partners = [state[f"trade_{p}"] for p in PARTNERS]
     budget = partners[0].our_gold, partners[0].our_gpt
     common = dict(congress=state["congress"].favor,
-                  diplomacy=tuple((o.other_civ_name, o.current_alliance) for o in partners))
+                  diplomacy=tuple((o.other_civ_name, o.current_alliance, o.is_at_war) for o in partners))
     held, offered = set(), set()
     for s in state["spies"]:
         if hasattr(s, "holder"):
@@ -40,7 +40,7 @@ def shared_values(state):
     for o in partners:
         player = o.other_player_id
         key = f"trade_{player}"
-        common[key] = (budget, o.our_favor, o.other_civ_name, o.current_alliance)
+        common[key] = (budget, o.our_favor, o.other_civ_name, o.current_alliance, o.is_at_war)
         offered.update((0, player, who) for who in o.our_captive_offers or ())
         offered.update((player, 0, who) for who in o.their_captive_offers or ())
     priced = {k for k, items in state.items() if k.startswith("production_")

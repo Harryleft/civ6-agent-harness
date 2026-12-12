@@ -44,6 +44,18 @@ SESSION = SAMPLE.with_name("domain-indonesia-congress.json")
 SESSION_POINTS = [("DU", n) for n in (121, 236, 266, 288, 314, 377)]
 RETURN = SAMPLE.with_name("domain-indonesia-return.json")
 RETURN_POINTS = [("DV", n) for n in (140, 155, 195, 260, 348, 444, 501, 529)]
+FLOOD = SAMPLE.with_name("domain-indonesia-flood.json")
+FLOOD_POINTS = [("DW", n) for n in (36, 69, 105)]
+FLOOD_POINTS.extend(("DX", n) for n in (34, 80, 126, 158, 200, 250, 290, 366, 449, 512, 548, 564))
+FLOOD_POINTS.extend(("DY", n) for n in (163, 237, 277, 298))
+FLOOD_POINTS.extend(("DZ", n) for n in (18, 52, 77, 199))
+FLOOD_POINTS.extend(("EA", n) for n in (170, 248, 265, 307))
+FLOOD_POINTS.extend(("EB", n) for n in (63, 135, 167))
+FLOOD_POINTS.extend(("EC", n) for n in (16, 57, 244, 313, 339, 354, 418, 442))
+FLOOD_ITEMS = ("DISTRICT_COMMERCIAL_HUB", "BUILDING_MARKET", "BUILDING_BANK",
+               "PROJECT_SEND_AID", "PROJECT_ENHANCE_DISTRICT_COMMERCIAL_HUB",
+               "DISTRICT_HARBOR", "BUILDING_LIGHTHOUSE", "BUILDING_SHIPYARD", "DISTRICT_ENTERTAINMENT_COMPLEX",
+               "BUILDING_ARENA", "BUILDING_ZOO", "UNIT_MEDIC", "UNIT_TRADER")
 SESSION_ITEMS = ("UNIT_SPY", "UNIT_SETTLER", "UNIT_BUILDER", "UNIT_MEDIC")
 
 
@@ -432,12 +444,76 @@ def test_first_contact_during_spy_return_and_third_spy_completion():
         (36, 7, "COUNTERSPY"), (38, 7, "COUNTERSPY"), (37, 10, "COUNTERSPY")}
 
 
+def test_flood_repairs_policy_income_and_request_aid():
+    points = json.loads(FLOOD.read_text())
+    assert [p["source"] for p in points] == [f"{s}{n}" for s, n in FLOOD_POINTS]
+    selected = readers(CITIES, [2], routes=True, governors=True)
+    states = {}
+    for point in points:
+        assert point["world"] == ["CIVILIZATION_INDONESIA", 2064122368, 0]
+        state = {key: selected[key][1](rows) for key, rows in point["frames"].items()}
+        check_shared_facts(state)
+        states[point["source"]] = state
+
+    def envoys(key, player):
+        status = states[key]["envoys"]
+        return status.tokens_available, next(c.effective_envoys for c in status.city_states if c.player_id == player)
+
+    def options(key, item, city=65536):
+        return [o for o in states[key][f"production_{city}"] if o.item_name == item]
+
+    assert [envoys(k, 7) for k in ("DW36", "DW69")] == [(4, 6), (3, 7)]
+    assert [states[k]["routes"].active_count for k in ("DW36", "DW69", "DY277", "DY298")] == [2, 3, 1, 3]
+    assert [options(k, "UNIT_MEDIC", 131073)[0].production_progress
+            for k in ("DW36", "DW105", "DX200", "DX290")] == [62, 62, 62, 82]
+    assert [sum(u.status == "idle" for u in states[k]["spies"]) for k in ("DX200", "DX250")] == [2, 0]
+    assert [envoys(k, 9) for k in ("DX548", "DX564")] == [(3, 21), (2, 22)]
+    before, sent = (states[k]["trade_2"] for k in ("DX548", "DX564"))
+    assert sent.our_gold == before.our_gold and sent.our_gpt - before.our_gpt == 1
+    assert sent.our_favor == before.our_favor == 101
+    assert states["DY163"]["congress"].turns_until_next == 19
+    assert [o.is_repair for o in options("DY298", "DISTRICT_HARBOR")] == [False, True]
+    harbor, = options("DZ18", "DISTRICT_HARBOR")
+    assert harbor.is_repair and (harbor.repair_x, harbor.repair_y) == (38, 6)
+    assert not options("DZ77", "DISTRICT_HARBOR")
+    assert options("DZ77", "BUILDING_LIGHTHOUSE")[0].production_progress == 35
+    assert options("DZ199", "BUILDING_SHIPYARD")[0].production_progress == 86
+    for key, met in (("DZ77", False), ("DZ199", True)):
+        assert next(c.has_met for c in states[key]["diplomacy"] if c.player_id == 3) is met
+        assert {u.return_turn for u in states[key]["spies"] if u.status == "in_transit"} == {243}
+        for city in CITIES:
+            assert bool(options(key, "PROJECT_SEND_AID", city)) is met
+    arriving, = (u for u in states["EA248"]["spies"] if u.city_owner == 9)
+    assert arriving.unit_id == 2031626 and arriving.status == "idle"
+    assert [envoys(k, 9) for k in ("EA265", "EA307")] == [(5, 22), (4, 23)]
+    before, sent = (states[k]["trade_2"] for k in ("EA265", "EA307"))
+    assert sent.our_gold == before.our_gold and sent.our_gpt - before.our_gpt == 1
+    assert [envoys(k, 8) for k in ("EC16", "EC57")] == [(3, 0), (2, 1)]
+    assert [states[k]["trade_2"].is_at_war for k in ("EB167", "EC16")] == [False, True]
+    assert [options(k, "PROJECT_SEND_AID", 131073)[0].production_progress
+            for k in ("EB63", "EB135", "EB167", "EC16", "EC244", "EC313", "EC418")] == [15, 30, 45, 60, 75, 91, 0]
+    escaping, = (u for u in states["EC313"]["spies"] if u.is_escaping)
+    assert escaping.unit_id == arriving.unit_id and escaping.xp == 45
+    assert all(u.unit_id != escaping.unit_id for u in states["EC339"]["spies"])
+    assert states["EC339"]["trade_2"].our_gold - states["EC354"]["trade_2"].our_gold == 200
+    for key, total, active, capacity in (("EC339", 2, 2, 3), ("EC354", 3, 2, 3),
+                                         ("EC418", 1, 0, 2), ("EC442", 1, 1, 2)):
+        routes = states[key]["routes"]
+        assert (len(routes.traders), routes.active_count, routes.capacity) == (total, active, capacity)
+        for city in CITIES:
+            trader, = options(key, "UNIT_TRADER", city)
+            assert trader.can_produce is (key != "EC354")
+    blocked, = options("EC313", "DISTRICT_HARBOR")
+    assert blocked.is_repair and not blocked.can_produce and (blocked.repair_x, blocked.repair_y) == (38, 6)
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
     for path, points in ((SERIES, project(index)), (OVERLAP, project(index, LATE_POINTS, "UNIT_SPY")),
                          (INDONESIA, project(index, INDONESIA_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (SESSION, project(index, SESSION_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
+                         (FLOOD, project(index, FLOOD_POINTS, FLOOD_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (RETURN, project(index, RETURN_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (MISSIONS, project(index, MISSION_POINTS, "UNIT_SPY")),
                          (INTEL, project(index, INTEL_POINTS, "BUILDING_GOV_SPIES", EGYPT_CITIES, PARTNERS, routes=True)),
@@ -460,4 +536,5 @@ if __name__ == "__main__":
     test_hong_kong_governor_spies_and_congress()
     test_congress_transition_with_two_active_spies()
     test_first_contact_during_spy_return_and_third_spy_completion()
-    print("Verified 93 live observations against raw receipts")
+    test_flood_repairs_policy_income_and_request_aid()
+    print("Verified 131 live observations against raw receipts")

@@ -1,46 +1,61 @@
 """Rank unobserved feature pairs separately from impossible shared facts."""
 from collections import Counter
 from itertools import permutations
+import argparse
 import json
 from statistics import median
 from time import perf_counter
 
 from test_domain_batch import CITIES, check_shared_facts, readers
-from test_domain_transitions import INDONESIA, SESSION
+from test_domain_transitions import FLOOD, INDONESIA, SESSION
 
 
-def observations():
-    samples = [p for path in (INDONESIA, SESSION) for p in json.loads(path.read_text())]
+def observations(*, late=False):
+    # Different projections keep different production items. Do not mistake an
+    # omitted item from another sample for a change in production eligibility.
+    paths = (FLOOD,) if late else (INDONESIA, SESSION)
+    samples = [p for path in paths for p in json.loads(path.read_text())]
     assert all(p["world"] == ["CIVILIZATION_INDONESIA", 2064122368, 0] for p in samples)
     return {p["source"]: p["frames"] for p in samples}
 
 
 def features(state):
     # These are hypotheses to replay, never rules about other games or leaders.
-    hk, = (c for c in state["envoys"].city_states if c.player_id == 7)
-    kongo, = (c for c in state["diplomacy"] if c.player_id == 2)
     pairs = dict(
-        diplomacy=(kongo.diplomatic_state, kongo.alliance_type),
-        trade_2=(state["trade_2"].our_favor, state["trade_2"].current_alliance),
-        envoys=(hk.effective_envoys, hk.suzerain_id),
+        diplomacy=tuple(sorted((c.player_id, c.has_met, c.diplomatic_state, c.alliance_type)
+                               for c in state["diplomacy"])),
+        trade_2=(state["trade_2"].our_favor, state["trade_2"].current_alliance, state["trade_2"].is_at_war),
+        envoys=tuple(sorted((c.player_id, c.effective_envoys, c.suzerain_id) for c in state["envoys"].city_states)),
         spies=tuple(sorted((u.city_owner, u.status, u.current_mission) for u in state["spies"])),
-        routes=sum(u.on_route and u.route_dest == hk.name for u in state["routes"].traders),
+        routes=tuple(sorted((u.route_origin, u.route_dest) for u in state["routes"].traders if u.on_route)),
         congress=tuple((v.name, v.chosen_thing, v.chosen_label) for v in state["congress"].resolutions),
         governors=tuple((g.assigned_city_owner, g.assigned_city_id, g.is_established)
                         for g in state["governors"].appointed if g.governor_type.endswith("_AMBASSADOR")),
     )
     for city in CITIES:
         key = f"production_{city}"
-        pairs[key] = tuple((o.item_name, o.cost, o.can_produce) for o in state[key])
+        pairs[key] = tuple((o.item_name, o.cost, o.can_produce, o.is_repair, o.repair_x, o.repair_y, o.production_progress) for o in state[key])
     return pairs
+
+
+def check_traders(state):
+    # Idle traders still consume the production cap. An open slot alone
+    # cannot prove that training or buying is possible.
+    routes = state["routes"]
+    if len(routes.traders) >= routes.capacity:
+        for city in CITIES:
+            for item in state[f"production_{city}"]:
+                if item.item_name == "UNIT_TRADER":
+                    assert item.can_produce is not True
+                    assert not any(q.can_purchase for q in item.purchases)
 
 
 def dependencies(state):
     # One trading partner in this sample. Compare only the facts shared across each edge.
     trade = state["trade_2"]
     civ, = (c for c in state["diplomacy"] if c.player_id == 2 and c.has_met)
-    links = {"diplomacy": (civ.civ_name, civ.alliance_type), "congress": state["congress"].favor}
-    expected = {"diplomacy": (trade.other_civ_name, trade.current_alliance), "congress": trade.our_favor}
+    links = {"diplomacy": (civ.civ_name, civ.alliance_type, civ.is_at_war), "congress": state["congress"].favor}
+    expected = {"diplomacy": (trade.other_civ_name, trade.current_alliance, trade.is_at_war), "congress": trade.our_favor}
     for city in CITIES:
         key = f"production_{city}"
         balances = {q.balance for o in state[key] for q in o.purchases
@@ -48,7 +63,10 @@ def dependencies(state):
         if balances:
             links[key], = balances
             expected[key] = trade.our_gold
-    return links, expected, trade.our_gold
+    permits = {f"production_{city}" for city in CITIES for item in state[f"production_{city}"]
+               if item.item_name == "UNIT_TRADER" and (item.can_produce or any(q.can_purchase for q in item.purchases))}
+    routes = state["routes"]
+    return links, expected, trade.our_gold, len(routes.traders) >= routes.capacity, permits
 
 
 def audit(points, *, reuse):
@@ -70,6 +88,7 @@ def audit(points, *, reuse):
     states = {source: parse(rows) for source, rows in points.items()}
     for state in states.values():
         check_shared_facts(state)
+        check_traders(state)
         assert next(c.name for c in state["envoys"].city_states if c.player_id == 7) == "香港"
     values = {source: features(s) for source, s in states.items()}
     # Each edge is directed so the report identifies the transplanted section.
@@ -82,12 +101,14 @@ def audit(points, *, reuse):
             if points[a][k] == points[b][k]:
                 continue
             if reuse:
-                links, expected, gold = edges[a]
-                donor, terms, donor_gold = edges[b]
+                links, expected, gold, full, permits = edges[a]
+                donor, terms, donor_gold, donor_full, donor_permits = edges[b]
                 if k == "trade_2":
                     conflict = any(value != terms.get(key, donor_gold) for key, value in links.items())
                 else:
-                    conflict = k in donor and donor[k] != expected.get(k, gold)
+                    conflict = ((k in donor and donor[k] != expected.get(k, gold))
+                                or (full and k in donor_permits)
+                                or (k == "routes" and donor_full and bool(permits)))
                 base, graft = values[a], values[b][k]
             else:
                 mixed = parse({**points[a], k: points[b][k]})
@@ -95,6 +116,7 @@ def audit(points, *, reuse):
                 graft = base[k]
                 try:
                     check_shared_facts(mixed)
+                    check_traders(mixed)
                 except AssertionError:
                     conflict = True
                 else:
@@ -119,8 +141,23 @@ def test_priorities_distinguish_unobserved_interactions_from_conflicts():
     assert audit(subset, reuse=False) == audit(subset, reuse=True)
 
 
+def test_war_and_idle_trader_reject_stale_quotes_in_both_directions():
+    points = observations(late=True)
+    subset = {k: points[k] for k in ("EB167", "EC16", "EC313", "EC339", "EC354", "EC418", "EC442")}
+    results = audit(subset, reuse=True)
+    assert results == audit(subset, reuse=False)
+    assert results["EC16", "EB167", "diplomacy"] == ("conflict",)
+    assert results["EC339", "EC354", "routes"] == ("conflict",)
+    # A production prohibition can have other causes. The converse is inconclusive.
+    assert results["EC354", "EC339", "routes"] != ("conflict",)
+    for city in CITIES:
+        assert results["EC354", "EC339", f"production_{city}"] == ("conflict",)
+
+
 if __name__ == "__main__":
-    points = observations()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--late", action="store_true", help="Use the flood, repairs and emergency vote instead")
+    points = observations(late=parser.parse_args().late)
     elapsed = {True: [], False: []}
     oracle = None
     for first in (False, True, False):
