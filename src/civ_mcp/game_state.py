@@ -59,7 +59,7 @@ _AUDITED_GAME_METHODS = frozenset({
     "improve_tile", "kill_game", "launch_game", "launch_inquisition", "load_game_save", "load_save", "make_trade_route",
     "move_unit", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_unit",
     "promote_governor", "promote_unit", "propose_peace", "propose_trade", "purchase_item", "purchase_tile",
-    "queue_wc_votes", "rebase_unit", "recruit_great_person", "reject_great_person", "religious_attack",
+    "queue_wc_votes", "rebase_unit", "recruit_great_person", "reject_great_person", "religious_attack", "review_governor_idle",
     "reload_game_save", "remove_feature", "remove_heresy", "remove_improvement", "repair_improvement",
     "resolve_city_capture", "respond_to_deal", "return_to_main_menu", "sacrifice_builder_charges",
     "send_diplomatic_action", "send_envoy", "keep_envoys", "set_city_focus", "set_city_production", "set_civic", "set_policies",
@@ -1026,6 +1026,15 @@ class GameState:
             build_submit=lambda t: lq.build_policy_plan(dict(intent), t), confirm=lq.parse_policy_confirmation,
             continuation=lambda t: ActionContinuation(ready=lambda rows: lq.policy_plan_ready(rows, t), code=lq.build_policy_continuation(t), steps=1, label="policy"),
             guidance="Repeat set_policies with the original assignments to confirm or continue its unstarted stage. ",
+        )
+
+    @_guard_pending_mutation
+    async def review_governor_idle(self) -> str:
+        return await self._submit_witness(
+            "review_governor_idle", None, tag="GOVERNOR_IDLE", scoped=True, token_detail=True,
+            build_submit=lq.build_governor_idle_review, build_query=lambda _, t: lq.build_governor_idle_query(t),
+            confirm=lambda rows, scope, t: lq.confirm_governor_idle(rows, scope.owner, t),
+            guidance="Repeat review_governor_idle to confirm the original reminder only. ",
         )
 
     async def _governor_action(self, operation: str, governor_type: str, *, promotion_type: str | None = None,

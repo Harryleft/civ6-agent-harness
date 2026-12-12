@@ -73,8 +73,7 @@ if not (__civmcpGovernor and __civmcpGovernor.token==token) then
  __civmcpGovernor=r
  if not r.noop then
   r.entered=true
-  UI.RequestPlayerOperation(r.owner,r.op,r.params)
-  r.returned=true
+  r.returned=UI.RequestPlayerOperation(r.owner,r.op,r.params)~=false
  end
 end
 print("OK:GOVERNOR_REQUESTED|"..r.operation.."|"..r.governor)
@@ -155,3 +154,49 @@ def parse_governor_confirmation(lines: list[str], operation: str, governor_type:
         'assign_governor': 'ASSIGNED',
     }[operation]
     return confirmed_effect(f'{label}|{governor_type}|{row[5]}', noop=row[4] == 'true')
+
+
+def build_governor_idle_review(token: str) -> str:
+    return emit(f'''
+local ok,r=pcall(function()
+ local owner=Game.GetLocalPlayer()
+ local pg=Players[owner]:GetGovernors()
+ local idle=EndTurnBlockingTypes.ENDTURN_BLOCKING_GOVERNOR_IDLE
+ assert(UI.IsGameCoreBusy()==false and scopeInteger(idle)
+  and NotificationManager.GetFirstEndTurnBlocking(owner)==idle,"NO_CURRENT_IDLE_REMINDER")
+ assert(pg:HasTitleBeenConsidered()==false and type(pg.SetTitleConsidered)=="function","REVIEW_UNAVAILABLE")
+ local earned,spent=integer(pg:GetGovernorPoints(),0),integer(pg:GetGovernorPointsSpent(),0)
+ assert(spent<=earned,"TITLE_BALANCE_UNKNOWN")
+ return wScope(owner,{{token={j(token)},earned=earned,spent=spent}})
+end)
+if not ok then print("ERR:GOVERNOR_IDLE_REFUSED|"..tostring(r));print("{SENTINEL}");return end
+if not (__civmcpIdleReview and __civmcpIdleReview.token==r.token) then
+ __civmcpIdleReview=r
+ r.returned=Players[r.owner]:GetGovernors():SetTitleConsidered(true)~=false
+end
+print("OK:GOVERNOR_IDLE_REQUESTED|{token}")
+''', _CONTEXT)
+
+
+def build_governor_idle_query(token: str) -> str:
+    return emit(f'''
+local r=__civmcpIdleReview
+local ok=pcall(function()
+ assert(r and r.token=={j(token)} and r.returned==true and sameScope(r))
+ assert(UI.IsGameCoreBusy()==false)
+ local pg=Players[r.owner]:GetGovernors()
+ local nextBlocker=NotificationManager.GetFirstEndTurnBlocking(r.owner)
+ local idle=EndTurnBlockingTypes.ENDTURN_BLOCKING_GOVERNOR_IDLE
+ assert(scopeInteger(nextBlocker) and scopeInteger(idle) and nextBlocker~=idle)
+ assert(pg:HasTitleBeenConsidered()==true and pg:GetGovernorPoints()==r.earned and pg:GetGovernorPointsSpent()==r.spent)
+end)
+if ok then print("GOVERNOR_IDLE_REVIEWED|{token}|"..r.owner)
+else print("GOVERNOR_IDLE_UNVERIFIED|{token}") end
+''', _CONTEXT)
+
+
+def confirm_governor_idle(rows: list[str], owner: int, token: str) -> str | None:
+    row = one_row(rows, "GOVERNOR_IDLE_REVIEWED|", 3, forbidden=("ERR:", "GOVERNOR_IDLE_UNVERIFIED|"))
+    if row and row[1:] == [token, str(owner)]:
+        return "GOVERNOR_IDLE_REVIEWED|titles_spent:0"
+    return None

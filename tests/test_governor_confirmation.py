@@ -162,3 +162,66 @@ def test_governor_receipt_must_match_the_original_operation(method, args, old, n
     assert "OUTCOME_UNKNOWN" not in asyncio.run(request(*args))
     assert state.pending_action_kind is None
     assert conn.lua.eval("#submissions") == 1
+
+
+def idle_governor():
+    conn = GovernorConn()
+    conn.lua.execute("""
+points,spent,considered,blocker,reviews=15,15,false,81,0
+local g=addGovernor(101)
+g.GetNeutralizedTurns=function()return 2 end
+EndTurnBlockingTypes={ENDTURN_BLOCKING_GOVERNOR_IDLE=81}
+NotificationManager={GetFirstEndTurnBlocking=function(m)assert(m==0);return blocker end}
+local pg=Players[0]:GetGovernors()
+pg.HasTitleBeenConsidered=function()return considered end
+pg.SetTitleConsidered=function(_,v)
+ assert(v==true);reviews=reviews+1
+ if not deferred then considered=true;blocker=0 end
+ if refused then return false end
+end
+""")
+    return conn, GameState(conn)
+
+
+def test_neutralized_governor_review_clears_only_the_idle_reminder():
+    conn, game = idle_governor()
+    assert asyncio.run(game.review_governor_idle()).startswith("GOVERNOR_IDLE_REVIEWED|")
+    assert conn.lua.eval("considered and blocker==0 and points==15 and spent==15 and #submissions==0")
+    assert conn.lua.eval("governors[101].assigned==nil and governors[101]:GetNeutralizedTurns()==2")
+    assert "GOVERNOR_IDLE_REFUSED" in asyncio.run(game.review_governor_idle())
+    assert conn.lua.eval("reviews")==1
+
+
+@pytest.mark.parametrize("setup", ["considered=true", "considered=nil", "blocker=80", "blocker=nil",
+                                  "spent=16", "spent=nil", "busy=true", "busy=nil"])
+def test_idle_review_preflight_fails_without_touching_other_choices(setup):
+    conn, game = idle_governor()
+    conn.lua.execute(setup)
+    assert "GOVERNOR_IDLE_REFUSED" in asyncio.run(game.review_governor_idle())
+    assert game.pending_action_summary is None and conn.lua.eval("reviews+#submissions")==0
+
+
+@pytest.mark.parametrize("change", ["blocker=81", "considered=false", "spent=14", "points=16", "seed=73", "turn=42"])
+def test_idle_review_confirmation_keeps_original_turn_and_title_totals(change):
+    conn, game = idle_governor()
+    conn.lua.execute("deferred=true")
+    assert "OUTCOME_UNKNOWN" in asyncio.run(game.review_governor_idle())
+    conn.lua.execute("considered=true;blocker=0;" + change)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(game.review_governor_idle())
+    assert game.pending_action_summary and conn.lua.eval("reviews")==1
+
+
+@pytest.mark.parametrize("method,args,setup", [
+    ("appoint_governor", (GOV,), ""),
+    ("assign_governor", (GOV,65537), "addGovernor(101)"),
+    ("promote_governor", (GOV,PROMO), "addGovernor(101)"),
+])
+def test_native_governor_false_does_not_confirm_even_if_effects_match(method,args,setup):
+    conn=GovernorConn()
+    conn.lua.execute(setup + """
+local submit=UI.RequestPlayerOperation
+UI.RequestPlayerOperation=function(...) submit(...);return false end
+""")
+    game=GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(getattr(game,method)(*args))
+    assert game.pending_action_summary and conn.lua.eval("#submissions")==1

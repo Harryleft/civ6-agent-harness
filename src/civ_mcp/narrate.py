@@ -710,6 +710,7 @@ def narrate_governors(gov: lq.GovernorStatus) -> str:
             section(None, sorted(g.promotions or [], key=lambda p: (p.level, p.column)), lambda p: f"    L{p.level}: {p.name} ({p.promotion_type}) — {p.description}"),
         ], when=bool(gov.available_to_appoint)),
         "\nUse appoint_governor/assign_governor/promote_governor(governor_type, promotion_type).",
+        "If an idle reminder still blocks the turn after review, governor review acknowledges it without assigning or spending titles.",
     )
 
 
@@ -1092,6 +1093,8 @@ def narrate_notification_message(notification: lq.GameNotification) -> str:
     if msg and summary == f"LOC_{notification.type_name}_SUMMARY":
         summary = ""
     text = msg if not summary or summary in msg else (summary if not msg or msg in summary else f"{msg} — {summary}")
+    if notification.type_name == "NOTIFICATION_GOVERNOR_IDLE":
+        text += " [native reminder only, check current assignment and neutralization]"
     return text + _w(notification.x >= 0 and notification.y >= 0, f" at ({notification.x},{notification.y})")
 
 
