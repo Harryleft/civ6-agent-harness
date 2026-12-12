@@ -76,6 +76,15 @@ MAYA_POINTS += [("EH", n) for n in (39, 78, 172, 227, 265, 284, 326, 435, 466, 5
 MAYA_POINTS += [("EI", n) for n in (184, 206, 237, 265, 300, 353)]
 
 
+BENTZ = SAMPLE.with_name("domain-mali-bentz.json")
+BENTZ_POINTS = [("EK", 13), ("EK", 50)]
+BENTZ_POINTS += [("EM", n) for n in (22, 124, 169, 219, 242, 280, 317, 332, 345, 379, 408, 426, 464, 554)]
+PLEDGE = SAMPLE.with_name("domain-mali-pledge.json")
+PLEDGE_POINTS = [("EM", n) for n in (560, 575, 644, 662, 725, 744, 755, 803)]
+PLEDGE_POINTS += [("EN", n) for n in (59, 74, 109, 198, 224)]
+LATE_MALI_ITEMS = (*REPAIR_ITEMS, "BUILDING_SEWER", "BUILDING_SHRINE", "BUILDING_TEMPLE", "DISTRICT_HOLY_SITE")
+
+
 def project(index, sources=POINTS, item="UNIT_CULTIST", cities=CITIES, partners=(), *, routes=False, governors=False, queues=False):
     points = []
     selected = readers(cities, partners, routes=routes, governors=governors, queues=queues)
@@ -674,12 +683,62 @@ def test_reload_and_amanis_arrival_when_listening_post_ends():
         1572864: "COUNTERSPY", 1638409: "none"}
 
 
+def test_merchant_route_capacity_and_owls_envoys_survive_distinct_transitions():
+    states = mali_states(BENTZ, BENTZ_POINTS, [2])
+    before, after = states["EM124"], states["EM169"]
+    assert {k for k in before if before[k] != after[k]} == {"routes"}
+    assert [(s["routes"].capacity, s["routes"].active_count) for s in (before, after)] == [(3, 1), (4, 1)]
+    assert before["routes"].traders == after["routes"].traders
+    # Buying the queued building affects only this city's order.
+    bought, trained = states["EM242"], states["EM464"]
+    assert states["EM219"]["queues"][131073] == ("BUILDING_SEWER", 8)
+    assert bought["queues"][131073] == ("nothing", 0)
+    assert bought["queues"][65536] == states["EM219"]["queues"][65536] == ("BUILDING_SEWER", 4)
+    assert states["EM219"]["trade_2"].our_gold - bought["trade_2"].our_gold == 320
+    assert states["EM426"]["queues"][65536] == ("BUILDING_SEWER", 1)
+    assert trained["queues"][65536] == ("nothing", 0)
+
+    observations = []
+    for key in ("EM317", "EM332", "EM345", "EM426", "EM464"):
+        state = states[key]
+        tokens = state["envoys"].tokens_available
+        strengths = {c.player_id: c.effective_envoys for c in state["envoys"].city_states}
+        observations.append((state["routes"].active_count, tokens, strengths[4], strengths[9]))
+    assert observations == [(0, 11, 7, 9), (1, 11, 7, 10), (2, 11, 8, 10), (2, 11, 8, 10), (1, 13, 8, 10)]
+    assert {t.unit_id for t in trained["routes"].traders} == {1769476}
+
+
+def test_embassy_refusal_spy_escape_pledge_and_congress_policy():
+    states = mali_states(PLEDGE, PLEDGE_POINTS, [1, 2])
+    assert states["EM560"] == states["EM575"]
+    assert states["EM644"]["queues"][65536] == ("QUEUE_CURRENT_ITEM_UNKNOWN", -1)
+    transit, escape, removed = (states[k]["spies"] for k in ("EM662", "EM725", "EM744"))
+    assert {s.return_turn or s.mission_end_turn for s in transit} == {215}
+    spy, = (s for s in escape if s.unit_id == 1638409)
+    assert spy.is_escaping and spy.escape_routes == ["DISTRICT_CITY_CENTER"]
+    assert [s.unit_id for s in removed] == [1835008]
+    assert [next(c for c in states[k]["diplomacy"] if c.player_id == 1).diplomatic_state
+            for k in ("EM644", "EM725")] == ["UNFRIENDLY", "DENOUNCED"]
+    for key, favor in (("EM755", 118), ("EM803", 148), ("EN109", 156), ("EN198", 10)):
+        state = states[key]
+        assert state["congress"].favor == state["trade_1"].our_favor == state["trade_2"].our_favor == favor
+    for key, turns in (("EN198", 12), ("EN224", 8)):
+        state = states[key]
+        quote, = (q for q in state["production_65536"] if q.item_name == "UNIT_SPY")
+        assert (quote.turns, quote.production_progress, quote.cost) == (turns, 22, 187)
+        assert state["queues"][65536] == ("UNIT_SPY", turns)
+        assert state["spies"][0].mission_end_turn == 223
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
+    total = 0
     for path, points in ((SERIES, project(index)), (OVERLAP, project(index, LATE_POINTS, "UNIT_SPY")),
                          (INDONESIA, project(index, INDONESIA_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (SESSION, project(index, SESSION_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
+                         (BENTZ, project(index, BENTZ_POINTS, LATE_MALI_ITEMS, CITIES, [2], routes=True, governors=True, queues=True)),
+                         (PLEDGE, project(index, PLEDGE_POINTS, LATE_MALI_ITEMS, CITIES, [1, 2], routes=True, governors=True, queues=True)),
                          (REPAIRS, project(index, REPAIR_POINTS, REPAIR_ITEMS, routes=True, governors=True, queues=True)),
                          (MAYA, project(index, MAYA_POINTS, REPAIR_ITEMS, CITIES, [2], routes=True, governors=True, queues=True)),
                          (MALI, project(index, MALI_POINTS, MALI_ITEMS, routes=True, governors=True, queues=True)),
@@ -691,6 +750,7 @@ if __name__ == "__main__":
                          (TRANSFER, project(index, TRANSFER_POINTS, "UNIT_SPY", EGYPT_CITIES, PARTNERS, routes=True)),
                          (EGYPT, project(index, EGYPT_POINTS, "UNIT_SPY", EGYPT_CITIES, PARTNERS)),
                          (ESCAPE, project(index, ESCAPE_POINTS, "DISTRICT_THEATER"))):
+        total += len(points)
         if path.exists():
             assert json.loads(path.read_text()) == points
         else:
@@ -716,4 +776,6 @@ if __name__ == "__main__":
     test_mali_repair_progress_survives_blockers_and_envoy_spending()
     test_maya_access_and_relationship_change_independently_during_congress_and_travel()
     test_reload_and_amanis_arrival_when_listening_post_ends()
-    print(f"Verified {131 + len(MALI_POINTS) + len(REPAIR_POINTS) + len(MAYA_POINTS)} live observations against raw receipts")
+    test_merchant_route_capacity_and_owls_envoys_survive_distinct_transitions()
+    test_embassy_refusal_spy_escape_pledge_and_congress_policy()
+    print(f"Verified {total} live observations against raw receipts")
