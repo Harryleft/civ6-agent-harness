@@ -160,6 +160,33 @@ def _finish_request(app, tool: str, result: str, tracker: SubmissionTracker, bef
     return result
 
 
+# The game can advance the displayed turn before population, production and
+# unit arrivals settle. Keep these reads available while the original turn is pending.
+_TURN_REPORTS = {
+    "get_game_overview", "get_cities", "get_units", "get_spies", "get_diplomacy",
+    "get_city_states", "get_city_production", "get_world_congress", "get_trade_routes",
+    "get_tech_civics", "get_dedications",
+}
+
+
+def _provisional_report(tool, params, result):
+    if isinstance(result, ResultText):
+        if result.outcome["kind"] != "query" or result.outcome["status"] != "observed":
+            return result
+        data = result.outcome["data"].copy()
+    elif result.startswith(("Error:", "ERR:")):
+        return result
+    else:
+        data = {}
+    note = "Provisional observation during turn resolution. Check turn status and reread after the original turn is confirmed."
+    data.update(submitted=False, provisional=True, next_command="turn status")
+    if tool == "get_city_production" and params.get("view") == "structured":
+        message = json.dumps({**json.loads(result), "provisional": True, "warning": note}, ensure_ascii=False)
+    else:
+        message = note + "\n" + result
+    return ResultText(message, kind="query", status="unknown", data=data)
+
+
 async def _logged(ctx: Context, tool_name: str, params: dict[str, Any], fn: Callable[..., Awaitable[str]],
                   *, pass_journal_id: bool = False, validation_error: str | None = None, confirmations: list[str] | None = None) -> str:
     app = ctx.request_context.lifespan_context
@@ -217,6 +244,8 @@ async def _logged(ctx: Context, tool_name: str, params: dict[str, Any], fn: Call
                     if tracker.state == "not_entered": tracker.enter()
                     journal.unknown(journal_id)
             raise
+        if tool_name in _TURN_REPORTS and app.game.turn_pending is True:
+            result = _provisional_report(tool_name, params, result)
         if confirmations:
             conf = confirmations[0]
             receipt = conf.outcome if isinstance(conf, ResultText) else {"kind": "action", "status": "confirmed"}

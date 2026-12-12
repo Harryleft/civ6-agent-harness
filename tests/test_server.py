@@ -904,3 +904,34 @@ class TestMenuReload:
         run(go())
         assert len(gs.conn.load_calls) == (0 if stage == "exit" else 1)
         assert sum("MCP_MENU_EXIT:" in code for _, code in gs.conn.state_calls) == 1
+
+
+@pytest.mark.parametrize("tool,method", [
+    ("get_spies", "get_spies"), ("get_diplomacy", "get_diplomacy"),
+    ("get_city_production", "list_city_production"),
+])
+def test_unsettled_turn_reads_are_diagnostic_and_do_not_finish_turn(tool, method):
+    ctx = make_ctx()
+    game = app_of(ctx).game
+    game._pending_end_turn = True
+    game.script[method] = []
+    args = (65536,) if tool == "get_city_production" else ()
+    response = run(getattr(server, tool)(ctx, *args))
+    assert "Provisional" in response and "turn status" in response
+    assert response.outcome["status"] == "unknown"
+    assert response.outcome["data"]["submitted"] is False
+    assert game.turn_pending and not game.called("end_turn")
+    game._pending_end_turn = False
+    settled = run(getattr(server, tool)(ctx, *args))
+    assert "Provisional" not in settled and str(settled) in str(response)
+
+
+def test_provisional_city_options_stay_machine_readable():
+    import json
+    ctx = make_ctx()
+    game = app_of(ctx).game
+    game._pending_end_turn = True
+    game.script["list_city_production"] = []
+    response = run(server.get_city_production(ctx, 65536, view="structured"))
+    assert json.loads(response)["options"] == []
+    assert json.loads(response)["provisional"] and response.outcome["data"]["next_command"] == "turn status"
