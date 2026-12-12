@@ -1,7 +1,7 @@
 """Current baseline-run ownership at the checkpoint and public loader seams."""
 import importlib
 
-from civ_api import checkpoints, game_launcher
+from civ_api import checkpoints, game_launcher, main
 
 
 def test_run_ownership_survives_in_memory_completion_loss(monkeypatch, tmp_path):
@@ -20,7 +20,6 @@ def test_explicit_original_pins_bytes_without_claiming_game_then_allows_checkpoi
     import hashlib
     import json
     import pytest
-    from civ_mcp.cli import main
 
     monkeypatch.setattr(checkpoints, "CHECKPOINT_DIR", tmp_path / "records")
     monkeypatch.setattr(game_launcher, "SINGLE_SAVE_DIR", str(tmp_path))
