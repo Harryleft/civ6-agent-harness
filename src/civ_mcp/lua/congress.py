@@ -60,15 +60,33 @@ def build_congress_phase_query(*, sentinel: bool = True) -> str:
     return _native_stage_lua() + _congress_phase_rows_lua(sentinel=sentinel)
 
 
-def build_congress_receipt(kind: str, token: str) -> str:
+def _plan_matches_lua(expected: str) -> str:
+    return LUA_DENSE_LEN + f"""
+local function matchingPlan(votes)
+ local expected={expected}
+ if _denseLen(votes)~=#expected then return false end
+ for i,v in ipairs(expected) do
+  local seen=votes[i]
+  if type(seen)~="table" or seen.kind~=v.kind or seen.key~=v.key or seen.hash~=v.hash
+   or seen.o~=v.o or seen.t~=v.t or seen.v~=v.v then return false end
+ end
+ return true
+end
+"""
+
+
+def build_congress_receipt(kind: str, token: str, votes: list[dict] | None = None) -> str:
+    check = _plan_matches_lua(encode_vote_preferences(votes)) if votes is not None else ""
+    guard = "if not matchingPlan(q.votes) then return end" if votes is not None else ""
     record = "__civmcp_wc_open" if kind == "open" else "__civmcp_wc_request"
-    return _native_stage_lua() + end_lua(f'''local me=Game.GetLocalPlayer(); local civ,seed,turn,wc=PlayerConfigurations[me]:GetCivilizationTypeName(),GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),Game.GetCurrentGameTurn(),Game.GetWorldCongress()
+    return check + _native_stage_lua() + end_lua(f'''local me=Game.GetLocalPlayer(); local civ,seed,turn,wc=PlayerConfigurations[me]:GetCivilizationTypeName(),GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),Game.GetCurrentGameTurn(),Game.GetWorldCongress()
 local q={record}
 local session=wc and wc:IsInSession()
 if wc==nil and not q then session=false end
 local stage=congressStage(Game.GetCurrentTurnSegment(),session)
 print("WC_SCOPE|"..me.."|"..civ.."|"..seed.."|"..turn.."|"..stage)
 if q and q.token=="{token}" then
+ {guard}
  local same,state=q.owner==me and q.civ==civ and q.seed==seed,q.state
  if not same or turn<q.turn then state="STALE"
  elseif type(session)~="boolean" then state="UNKNOWN"
@@ -346,18 +364,20 @@ if prior then
 end
 if current and current:IsInSession() and stage~="STAGE1" and stage~="STAGE2" then {_bail("ERR:WC_PHASE_UNKNOWN|No verified local voting stage; no votes submitted.")} end
 if GameConfiguration.IsPaused()~=false then {_bail("ERR:WC_PAUSED|An unpaused game is required; no votes submitted.")} end
+{_plan_matches_lua(prefs_lua)}
 local q={{token="{token}",owner=me,civ=civ,seed=seed,turn=turn,stage=stage,state="REGISTERED",votes={prefs_lua}}}
 local function cleanup()
     if q.handler then pcall(function() Events.WorldCongressStage1.Remove(q.handler) end); pcall(function() Events.WorldCongressStage2.Remove(q.handler) end) end
     if __civmcp_wc_handler==q.handler then __civmcp_wc_handler=nil end
 end
-local function stop(msg) q.state="FAILED"; cleanup(); print("ERR:WC_VOTE_PREFERENCES|"..msg) end
+local function stop(msg) q.state="FAILED"; q.summary=nil; cleanup(); print("ERR:WC_VOTE_PREFERENCES|"..msg) end
 {_proposal_eligibility_lua()}{CONGRESS_METRICS_LUA}{BALLOT_REVIEW_LUA}{LUA_DENSE_LEN}
 local function handler(eventPlayer)
     if __civmcp_wc_request~=q or q.state ~= "REGISTERED" or (eventPlayer~=nil and eventPlayer~=me) then return end
     local wc=Game.GetWorldCongress(); if not wc or not wc:IsInSession() then return end
     if Game.GetLocalPlayer()~=q.owner or PlayerConfigurations[Game.GetLocalPlayer()]:GetCivilizationTypeName()~=q.civ or GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")~=q.seed or Game.GetCurrentGameTurn()~=q.turn then stop("Request identity/turn changed"); return end
     if GameConfiguration.IsPaused()~=false then stop("Game pause changed or unavailable before voting"); return end
+    if not matchingPlan(q.votes) then stop("Original vote preferences changed"); return end
     local nowStage=congressStage(Game.GetCurrentTurnSegment(),wc:IsInSession())
     if nowStage~="STAGE1" and nowStage~="STAGE2" then stop("Voting stage unavailable"); return end
     if q.stage~="NONE" and q.stage ~= nowStage then stop("Request stage changed"); return end; q.stage=nowStage
@@ -453,7 +473,7 @@ local function handler(eventPlayer)
 end
 q.handler=function(ep)
     if q.running then return end; q.running=true; local ok,err=pcall(handler,ep); q.running=false
-    if not ok then if q.state=="REGISTERED" then q.state="FAILED"; cleanup() end; print("ERR:OUTCOME_UNKNOWN|WC_REQUEST|"..q.state.."|"..tostring(err)) end
+    if not ok then if q.state=="REGISTERED" then q.state="FAILED"; q.summary=nil; cleanup() end; print("ERR:OUTCOME_UNKNOWN|WC_REQUEST|"..q.state.."|"..tostring(err)) end
 end
 __civmcp_wc_request,__civmcp_wc_handler=q,q.handler
 local armed=pcall(function() Events.WorldCongressStage1.Add(q.handler); Events.WorldCongressStage2.Add(q.handler) end)

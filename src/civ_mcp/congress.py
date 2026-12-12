@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from collections import deque
 from dataclasses import dataclass
@@ -30,6 +31,7 @@ class CongressRequest:
     invalidated: bool = False
     world_invalidated: bool = False
     journal_id: int | None = None
+    allocation: str | None = None
 
     def observe_scope(self, row: str) -> None:
         # A malformed neighbour must not hide evidence of a world change.
@@ -42,6 +44,26 @@ class CongressRequest:
         conflicts = scope_conflicts(expected, civ, seed, player, turn=turn, baseline=self.turn)
         self.invalidated |= bool(conflicts)
         self.world_invalidated |= bool(conflicts & {"seed", "turn"})
+
+
+def _matches_allocation(intent: str, allocation: str) -> bool:
+    # A plan may be capped by remaining favor. Native resolution votes are
+    # positive for either option, but a downvoted proposal has a negative count.
+    spent = 0
+    for vote in json.loads(intent):
+        proposal = "proposal_key" in vote
+        key = "proposal:" + vote["proposal_key"] if proposal else f"resolution:{vote['hash']}"
+        prefix = f"{key} option={vote['option']} votes="
+        if not allocation.startswith(prefix):
+            return False
+        sign = "-" if proposal and vote["option"] == 2 else ""
+        match = re.match(sign + r"([1-9][0-9]*) cost=([0-9]+); ", allocation[len(prefix):])
+        if not match or int(match[1]) > vote["votes"]:
+            return False
+        spent += int(match[2])
+        allocation = allocation[len(prefix) + match.end():]
+    budget = re.fullmatch(r"favor=([0-9]+)/([0-9]+)", allocation)
+    return bool(budget and spent == int(budget[1]) <= int(budget[2]))
 
 
 class CongressProgress:
@@ -86,11 +108,18 @@ class CongressProgress:
             return self.unknown()
         q.state = 'UNKNOWN'
         try:
-            rows = await conn.execute_write(build_congress_receipt(q.kind, q.token))
+            try:
+                votes = json.loads(q.intent) if q.kind == "votes" else None
+                query = build_congress_receipt(q.kind, q.token, votes)
+            except ValueError:
+                # Even an unreadable local plan must latch a foreign world observation.
+                votes = None
+                query = build_congress_receipt(q.kind, q.token)
+            rows = await conn.execute_write(query)
             scopes = [row for row in rows if row.startswith('WC_SCOPE|')]
             for row in scopes:
                 q.observe_scope(row)
-            if q.invalidated:
+            if q.invalidated or (q.kind == "votes" and votes is None):
                 return self.unknown()
             _, now, current_stage = self.scope(scopes)
             receipts = [row.split('|') for row in rows if row.startswith('WC_RECEIPT|')]
@@ -109,6 +138,14 @@ class CongressProgress:
                 return self.unknown()
             if state == 'REGISTERED' and (q.kind != 'votes' or now != q.turn
                                           or (stage != 'NONE' and stage != current_stage)):
+                return self.unknown()
+            if state in {"VOTES_REQUESTED", "SUBMIT_REQUESTED", "CONTINUE_REQUESTED", "FINISHED"}:
+                if q.kind != "votes" or not _matches_allocation(q.intent, allocation):
+                    return self.unknown()
+                if q.allocation is not None and allocation != q.allocation:
+                    return self.unknown()
+                q.allocation = allocation
+            elif state in {"OPENED", "FAILED", "REGISTERED"} and (allocation or q.allocation is not None):
                 return self.unknown()
             q.state = state
             if state == 'STALE':

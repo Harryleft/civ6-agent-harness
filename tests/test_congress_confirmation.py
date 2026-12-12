@@ -315,3 +315,46 @@ def test_unknown_native_pause_cannot_authorize_votes():
     result = asyncio.run(state.queue_wc_votes(PLAN))
     assert conn.operations == [] and conn.actions == []
     assert "WC_PAUSED" in result and not state.congress_pending
+
+
+@pytest.mark.parametrize('corrupt', [
+    lambda r: r.split('|resolution:')[0]+'|',
+    lambda r: r.replace('resolution:13 ', 'resolution:14 '),
+    lambda r: r.replace('option=1', 'option=2'),
+    lambda r: r.replace('votes=1', 'votes=2'),
+    lambda r: r.replace('cost=0', 'cost=999'),
+    lambda r: r.replace('favor=0/', 'favor=999/'),
+    lambda r: r.replace('|FINISHED|', '|FAILED|'),
+])
+def test_transition_cannot_retire_an_unrelated_or_impossible_allocation(corrupt):
+    conn, state, _ = setup()
+    result = asyncio.run(state.queue_wc_votes(PLAN))
+    assert "CONTINUE_REQUESTED" in result
+    conn.lua.execute('turn=68; in_session=false; segment="TURNSEG_NORMAL"')
+    original = conn.execute_write
+
+    async def damaged(code):
+        rows = await original(code)
+        return [corrupt(r) if r.startswith('WC_RECEIPT|') else r for r in rows]
+
+    conn.execute_write = damaged
+    result = asyncio.run(state.queue_wc_votes(PLAN))
+    assert 'OUTCOME_UNKNOWN' in result and state.congress_pending
+    conn.execute_write = original
+    assert 'WC_STAGE_FINISHED' in asyncio.run(state.queue_wc_votes(PLAN))
+    assert len(conn.operations) == 2 and conn.actions == ['continue']
+
+
+@pytest.mark.parametrize("damage,restore", [
+    ("__civmcp_wc_request.votes[1].t=42", "__civmcp_wc_request.votes[1].t=0"),
+    ("__civmcp_wc_request.votes[1].v=2", "__civmcp_wc_request.votes[1].v=1"),
+])
+def test_stage_change_requires_the_original_target_and_requested_votes(damage, restore):
+    conn, state, _ = setup()
+    assert 'CONTINUE_REQUESTED' in asyncio.run(state.queue_wc_votes(PLAN))
+    conn.lua.execute('turn=68; in_session=false; segment="TURNSEG_NORMAL";'+damage)
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.queue_wc_votes(PLAN))
+    assert state.congress_pending
+    conn.lua.execute(restore)
+    assert 'WC_STAGE_FINISHED' in asyncio.run(state.queue_wc_votes(PLAN))
+    assert len(conn.actions) == 1
