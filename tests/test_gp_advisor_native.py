@@ -18,7 +18,6 @@ unit={GetID=function()return 65541 end,GetType=function()return 20 end,
  GetX=function()return 6 end,GetY=function()return 9 end,GetName=function()return 'Scientist'end,
  GetGreatPerson=function()return person end}
 UnitManager={GetUnit=function(owner,index)assert(owner==0 and index==5);return unit end}
-city.GetDistricts=function()return {HasDistrict=function()return true end,GetDistrict=function()return district end}end
 Map.GetPlot=function()return {GetIndex=function()return 8 end}end
 Map.GetPlotDistance=function()return 2 end
 ''')
@@ -40,6 +39,7 @@ def cultural_connection():
     conn=connection()
     conn.lua.execute('''
 GameInfo.GreatPersonClasses[3].GreatPersonClassType='GREAT_PERSON_CLASS_WRITER'
+GameInfo.Districts[0].DistrictType="DISTRICT_THEATER"
 GameInfo.Districts.DISTRICT_THEATER=GameInfo.Districts[0]
 city.GetYield=function()return 4.5 end
 ''')
@@ -86,10 +86,9 @@ def test_individual_activation_district_overrides_scientist_class_default():
 local p=unit:GetGreatPerson()
 p.GetIndividual=function()return 147 end
 GameInfo.GreatPersonIndividuals={[147]={ActionRequiresCompletedDistrictType="DISTRICT_SPACEPORT"}}
-GameInfo.Districts.DISTRICT_SPACEPORT={Index=33}
-city.GetDistricts=function()return {
- HasDistrict=function(_,kind)return kind==33 end,
- GetDistrict=function(_,kind)assert(kind==33);return district end}end
+GameInfo.Districts.DISTRICT_SPACEPORT={Index=33,DistrictType="DISTRICT_SPACEPORT"}
+GameInfo.Districts[33]=GameInfo.Districts.DISTRICT_SPACEPORT
+district.GetType=function()return 33 end
 PlayersVisibility={[0]={IsRevealed=function()return true end}}
 Map.GetPlotByIndex=function(index)return {GetIndex=function()return index end,
  GetX=function()return district:GetX() end,GetY=function()return district:GetY() end}end
@@ -99,3 +98,45 @@ Map.GetPlotByIndex=function(index)return {GetIndex=function()return index end,
     assert result.cities[0].can_activate is True
     assert result.activation_plots == [(result.cities[0].district_x, result.cities[0].district_y)]
     assert "Spaceport" in narrate_gp_advisor(result)
+
+
+def test_native_replacement_district_is_bound_to_its_city_even_when_not_highlighted():
+    conn = connection()
+    conn.lua.execute("""
+GameInfo.GreatPersonClasses[3].GreatPersonClassType='GREAT_PERSON_CLASS_MERCHANT'
+GameInfo.Districts.DISTRICT_COMMERCIAL_HUB={Index=6,DistrictType='DISTRICT_COMMERCIAL_HUB'}
+GameInfo.Districts[29]={Index=29,DistrictType='DISTRICT_SUGUBA'}
+GameInfo.DistrictReplaces.DISTRICT_SUGUBA={ReplacesDistrictType='DISTRICT_COMMERCIAL_HUB'}
+district.GetType=function()return 29 end
+city.GetDistricts=function()return {
+ Members=function()return ipairs({district})end,
+ HasDistrict=function(_,idx)return idx==29 end,
+ GetDistrict=function(_,idx)if idx==29 then return district end end}end
+""")
+    for plots, expected in (("{8}", True), ("{}", False)):
+        conn.lua.execute("unit:GetGreatPerson().GetActivationHighlightPlots=function()return " + plots + " end")
+        result = read(conn)
+        assert result.cities_known and len(result.cities) == 1
+        observed, = result.cities
+        assert (observed.city_id, observed.district_x, observed.district_y) == (65536, 8, 9)
+        assert observed.can_activate is expected
+
+
+def test_incomplete_or_unreadable_district_cannot_confirm_an_activation_city():
+    for status in ("false", "nil", "0"):
+        conn = connection()
+        conn.lua.execute("complete=" + status)
+        result = read(conn)
+        assert not result.cities
+        assert result.cities_known is (status == "false")
+
+
+def test_highlight_sequence_with_a_hole_cannot_deny_activation():
+    conn = connection()
+    conn.lua.execute("""
+PlayersVisibility={[0]={IsRevealed=function()return true end}}
+unit:GetGreatPerson().GetActivationHighlightPlots=function()return {[2]=8}end
+""")
+    result = read(conn)
+    assert result.activation_plots is None
+    assert result.cities[0].can_activate is None

@@ -270,7 +270,13 @@ local validPlotSet = {{}}
 local highlightKnown = pcall(function()
     local plots = gp:GetActivationHighlightPlots()
     assert(type(plots)=="table")
-    for _,index in ipairs(plots) do assert(type(index)=="number");validPlotSet[index]=true end
+    local count=0
+    for key,index in pairs(plots) do
+        assert(type(key)=="number" and key>=1 and key%1==0)
+        assert(type(index)=="number" and index>=0 and index%1==0 and not validPlotSet[index])
+        count=count+1;validPlotSet[index]=true
+    end
+    for i=1,count do assert(plots[i]~=nil) end
 end)
 local coords=A()
 local coordsKnown=highlightKnown and pcall(function()
@@ -295,48 +301,54 @@ local targetDistInfo = GameInfo.Districts[targetDist]
 if not targetDistInfo then {_bail("ERR:DISTRICT_NOT_FOUND")} end
 for i, city in Players[me]:GetCities():Members() do
     local cityOK = pcall(function()
-        local districts = city:GetDistricts()
-        if districts:HasDistrict(targetDistInfo.Index, true) then
-            local dObj = districts:GetDistrict(targetDistInfo.Index)
-            if dObj then
-                local dx, dy = dObj:GetX(), dObj:GetY()
-                local pPlot = Map.GetPlot(dx, dy)
-                local plotIdx = pPlot:GetIndex()
-                local canAct = nil
-                if highlightKnown then canAct = validPlotSet[plotIdx] == true end
-                local dist = Map.GetPlotDistance(unit:GetX(), unit:GetY(), dx, dy)
-                local cityYield = nil
-                if yieldIdx >= 0 then
-                    pcall(function() local v=city:GetYield(yieldIdx);if type(v)=="number" and v==v and math.abs(v)<math.huge then cityYield=v end end)
-                end
-                local slotsFree = -1
-                local slotsTotal = -1
-                if isCultural then
-                    pcall(function()
-                        local bldgs = city:GetBuildings()
-                        local free = 0
-                        local total = 0
-                        for bld in GameInfo.Buildings() do
-                            local has=bldgs:HasBuilding(bld.Index)
-                            assert(type(has)=="boolean", "BUILDING_PRESENCE_UNKNOWN")
-                            if has then
-                                local count=bldgs:GetNumGreatWorkSlots(bld.Index)
-                                assert(type(count)=="number" and count>=0 and count<math.huge and count==math.floor(count), "GREAT_WORK_SLOT_COUNT_UNKNOWN")
-                                for slot=0,count-1 do
-                                    local typ=bldgs:GetGreatWorkSlotType(bld.Index,slot)
-                                    local work=bldgs:GetGreatWorkInSlot(bld.Index,slot)
-                                    assert(type(typ)=="number" and typ>=0 and typ<math.huge and typ==math.floor(typ), "GREAT_WORK_SLOT_TYPE_UNKNOWN")
-                                    assert(type(work)=="number" and work>=-1 and work<math.huge and work==math.floor(work), "GREAT_WORK_SLOT_UNKNOWN")
-                                    total=total+1
-                                    if work==-1 then free=free+1 end
+        -- HasDistrict(base) is false for a replacement such as Mali's Suguba.
+        -- Resolve the actual site and keep the native highlight independent.
+        for _,dObj in city:GetDistricts():Members() do
+            local kind=GameInfo.Districts[dObj:GetType()].DistrictType
+            local replacement=GameInfo.DistrictReplaces[kind]
+            if kind==targetDist or (replacement and replacement.ReplacesDistrictType==targetDist) then
+                local complete=dObj:IsComplete()
+                assert(type(complete)=="boolean")
+                if complete then
+                    local dx, dy = dObj:GetX(), dObj:GetY()
+                    local pPlot = Map.GetPlot(dx, dy)
+                    local plotIdx = pPlot:GetIndex()
+                    local canAct = nil
+                    if highlightKnown then canAct = validPlotSet[plotIdx] == true end
+                    local dist = Map.GetPlotDistance(unit:GetX(), unit:GetY(), dx, dy)
+                    local cityYield = nil
+                    if yieldIdx >= 0 then
+                        pcall(function() local v=city:GetYield(yieldIdx);if type(v)=="number" and v==v and math.abs(v)<math.huge then cityYield=v end end)
+                    end
+                    local slotsFree = -1
+                    local slotsTotal = -1
+                    if isCultural then
+                        pcall(function()
+                            local bldgs = city:GetBuildings()
+                            local free = 0
+                            local total = 0
+                            for bld in GameInfo.Buildings() do
+                                local has=bldgs:HasBuilding(bld.Index)
+                                assert(type(has)=="boolean", "BUILDING_PRESENCE_UNKNOWN")
+                                if has then
+                                    local count=bldgs:GetNumGreatWorkSlots(bld.Index)
+                                    assert(type(count)=="number" and count>=0 and count<math.huge and count==math.floor(count), "GREAT_WORK_SLOT_COUNT_UNKNOWN")
+                                    for slot=0,count-1 do
+                                        local typ=bldgs:GetGreatWorkSlotType(bld.Index,slot)
+                                        local work=bldgs:GetGreatWorkInSlot(bld.Index,slot)
+                                        assert(type(typ)=="number" and typ>=0 and typ<math.huge and typ==math.floor(typ), "GREAT_WORK_SLOT_TYPE_UNKNOWN")
+                                        assert(type(work)=="number" and work>=-1 and work<math.huge and work==math.floor(work), "GREAT_WORK_SLOT_UNKNOWN")
+                                        total=total+1
+                                        if work==-1 then free=free+1 end
+                                    end
                                 end
                             end
-                        end
-                        slotsFree = free
-                        slotsTotal = total
-                    end)
+                            slotsFree = free
+                            slotsTotal = total
+                        end)
+                    end
+                    emit("GP_CITY",Locale.Lookup(city:GetName()),city:GetID(),dx,dy,canAct,dist,cityYield,slotsFree,slotsTotal)
                 end
-                emit("GP_CITY",Locale.Lookup(city:GetName()),city:GetID(),dx,dy,canAct,dist,cityYield,slotsFree,slotsTotal)
             end
         end
     end)
@@ -355,18 +367,28 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
     cities: list[GPAdvisorCity] = []
     cities_known = None
     activation_plots = None
+    seen, city_ids, sites = set(), set(), set()
     for row in decode_rows(lines, "GP_ADVISOR_JSON"):
         tag = row[0]
+        if tag != "GP_CITY":
+            if tag in seen or tag not in {"GP_INFO", "GP_ACTIVATION_PLOTS", "GP_SCAN"}:
+                raise ValueError("Unexpected or repeated GP advisor evidence")
+            seen.add(tag)
         if tag == "GP_INFO":
             if len(row) != 7 or not valid_cells(row[1:], "sssiii"):
                 raise ValueError('Malformed GP advisor identity')
+            if not all(row[1:4]) or min(row[4:6]) < 0 or row[6] < -1:
+                raise ValueError("Invalid GP advisor identity")
             gp_name, gp_class, target_district = row[1:4]
             gp_x, gp_y, charges = int(row[4]), int(row[5]), int(row[6])
         elif tag == "GP_ACTIVATION_PLOTS":
             if len(row)!=2 or row[1] is not None and (type(row[1]) is not list or any(
                 type(xy) is not list or not valid_cells(xy, "ii") for xy in row[1])):
                 raise ValueError("Malformed native great person highlights")
-            activation_plots = [tuple(xy) for xy in row[1]] if row[1] is not None else None
+            if row[1] is not None:
+                activation_plots = [tuple(xy) for xy in row[1]]
+                if len(set(activation_plots)) != len(activation_plots) or any(min(xy) < 0 for xy in activation_plots):
+                    raise ValueError("Invalid or repeated activation plot")
         elif tag == "GP_SCAN":
             if len(row) != 2 or type(row[1]) is not bool:
                 raise ValueError('Malformed GP advisor scan marker')
@@ -374,17 +396,20 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
         elif tag == "GP_CITY":
             if len(row) != 10 or not valid_cells(row[1:], "siiiBiNii"):
                 raise ValueError('malformed advisor city')
-            if row[5] is not None and type(row[5]) is not bool:
-                raise ValueError('unknown activation eligibility')
-            if row[7] is not None and type(row[7]) not in (int, float):
-                raise ValueError('invalid city yield')
+            site = tuple(row[3:5])
+            if min(row[2], *site, row[6]) < 0 or row[2] in city_ids or site in sites:
+                raise ValueError("Invalid or repeated GP advisor city or site")
+            city_ids.add(row[2])
+            sites.add(site)
+            if row[8:10] != [-1, -1] and not 0 <= row[8] <= row[9]:
+                raise ValueError("Inconsistent GP advisor slot counts")
             cities.append(GPAdvisorCity(
                 city_name=row[1], city_id=int(row[2]), district_x=int(row[3]), district_y=int(row[4]),
                 can_activate=row[5], distance=int(row[6]), city_yield=row[7],
                 slots_free=int(row[8]), slots_total=int(row[9]),
             ))
-    if not gp_name:
-        return None
+    if seen != {"GP_INFO", "GP_ACTIVATION_PLOTS", "GP_SCAN"}:
+        raise ValueError("Incomplete GP advisor report")
     return GPAdvisorResult(
         gp_name=gp_name, gp_class=gp_class, target_district=target_district,
         gp_x=gp_x, gp_y=gp_y, charges=charges, cities=cities, cities_known=cities_known, activation_plots=activation_plots,
