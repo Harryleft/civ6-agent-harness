@@ -42,6 +42,8 @@ INDONESIA_POINTS.extend([("DT", 13), ("DT", 23)])
 
 SESSION = SAMPLE.with_name("domain-indonesia-congress.json")
 SESSION_POINTS = [("DU", n) for n in (121, 236, 266, 288, 314, 377)]
+RETURN = SAMPLE.with_name("domain-indonesia-return.json")
+RETURN_POINTS = [("DV", n) for n in (140, 155, 195, 260, 348, 444, 501, 529)]
 SESSION_ITEMS = ("UNIT_SPY", "UNIT_SETTLER", "UNIT_BUILDER", "UNIT_MEDIC")
 
 
@@ -404,12 +406,39 @@ def test_congress_transition_with_two_active_spies():
                 "UNIT_SETTLER": 40, "UNIT_BUILDER": 31, "UNIT_MEDIC": medic}
 
 
+def test_first_contact_during_spy_return_and_third_spy_completion():
+    selected = readers(CITIES, [2], routes=True, governors=True)
+    points = json.loads(RETURN.read_text())
+    assert [p["source"] for p in points] == [f"{s}{n}" for s, n in RETURN_POINTS]
+    assert [p["turn"] for p in points] == [219, 219, 220, 222, 223, 224, 225, 225]
+    states = [{key: selected[key][1](rows) for key, rows in p["frames"].items()} for p in points]
+    for s in states:
+        check_shared_facts(s)
+    assert [next(c.has_met for c in s["diplomacy"] if c.player_id == 1)
+            for s in states] == [False] * 5 + [True] * 3
+    assert states[1]["trade_2"].our_gpt - states[0]["trade_2"].our_gpt == 10
+    assert states[1]["trade_2"].our_gold == states[0]["trade_2"].our_gold
+    assert [[o.production_progress for o in s["production_65536"] if o.item_name == "UNIT_SPY"]
+            for s in states[2:]] == [[0], [112], [156], [201], [], []]
+    rosters = [{u.unit_id: u for u in s["spies"]} for s in states]
+    assert rosters[2][1638410].current_mission == "FABRICATE_SCANDAL"
+    assert rosters[3][1638410].status == "idle"
+    assert rosters[4][None].return_turn == 224
+    assert rosters[4][None].name == rosters[3][1638410].name == rosters[5][1835018].name
+    assert rosters[5][1835018].rank == 2
+    targets = rosters[6][1900546].mission_targets["COUNTERSPY"]
+    assert [38, 7] not in targets and [36, 7] in targets
+    assert {(u.x, u.y, u.current_mission) for u in rosters[7].values()} == {
+        (36, 7, "COUNTERSPY"), (38, 7, "COUNTERSPY"), (37, 10, "COUNTERSPY")}
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
     for path, points in ((SERIES, project(index)), (OVERLAP, project(index, LATE_POINTS, "UNIT_SPY")),
                          (INDONESIA, project(index, INDONESIA_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (SESSION, project(index, SESSION_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
+                         (RETURN, project(index, RETURN_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
                          (MISSIONS, project(index, MISSION_POINTS, "UNIT_SPY")),
                          (INTEL, project(index, INTEL_POINTS, "BUILDING_GOV_SPIES", EGYPT_CITIES, PARTNERS, routes=True)),
                          (AMANI, project(index, AMANI_POINTS, "UNIT_SPY", EGYPT_CITIES, PARTNERS, routes=True)),
@@ -430,4 +459,5 @@ if __name__ == "__main__":
     test_transfer_congress_production_and_spy_return()
     test_hong_kong_governor_spies_and_congress()
     test_congress_transition_with_two_active_spies()
-    print("Verified 85 live observations against raw receipts")
+    test_first_contact_during_spy_return_and_third_spy_completion()
+    print("Verified 93 live observations against raw receipts")

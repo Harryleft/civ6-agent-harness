@@ -135,3 +135,20 @@ if __name__ == "__main__":
                                for v in report.values()))
     slow, fast = median(elapsed[False]), median(elapsed[True])
     print(f"Local replay only, full {slow:.4f}s, reuse {fast:.4f}s, {slow / fast:.2f}x")
+
+
+def test_new_production_and_spy_combination_observed_in_later_live_game():
+    from test_domain_transitions import RETURN
+
+    selected = readers(CITIES, [2], routes=True, governors=True)
+
+    def pair(rows):
+        state = {k: selected[k][1](v) for k, v in rows.items()}
+        f = features(state)
+        return f["spies"], f["production_65536"]
+
+    earlier = observations()
+    known = {pair(rows) for rows in earlier.values()}
+    later = {p["source"]: pair(p["frames"]) for p in json.loads(RETURN.read_text())}
+    assert later["DV195"] not in known
+    assert any(spies == later["DV195"][0] for spies, _ in known)
