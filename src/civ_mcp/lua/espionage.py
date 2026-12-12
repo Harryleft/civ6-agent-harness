@@ -110,7 +110,7 @@ end
 """
 
 
-def build_get_spies_query(*, include_captives: bool = False) -> str:
+def build_get_spies_query() -> str:
     op_entries = ", ".join(
         f"{name}={json.dumps(key)}" for name, key in SPY_OPERATIONS.items()
     )
@@ -235,7 +235,7 @@ else
   end
  end
 end
-{_CAPTIVES if include_captives else ""}print("SPY_JSON|"..encode({{schema_version=1,rows=rows}}))
+{_CAPTIVES}print("SPY_JSON|"..encode({{schema_version=2,row_count=#rows,rows=rows}}))
 print("{sentinel}")
 """
 

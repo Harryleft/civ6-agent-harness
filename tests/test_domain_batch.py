@@ -258,3 +258,28 @@ if __name__ == "__main__":
         print(exercise(data), f"{(perf_counter_ns()-start)/1e6:.2f} ms")
     else:
         print(command({args.section: selected[args.section]} if args.section else selected, packed=not args.unpacked))
+
+
+@pytest.mark.parametrize("field,value", [(4, 1), (5, None), (10, "false")])
+def test_diplomacy_cannot_turn_unknown_into_a_negative_fact(field, value):
+    def mutate(rows):
+        next(r for r in rows if r[0] == 'CIV')[field] = value
+
+    with pytest.raises(ValueError):
+        lua.parse_diplomacy_response(replace_json(sample()['diplomacy'], mutate))
+
+
+@pytest.mark.parametrize("row", [
+    ["ACTIONS", True, ["DECLARE_WAR"]], ["MOD", 1.5, -100, "Other player"],
+    ["PACT", 1, 1, "DEFENSIVE"], ["PACT", 1, 2, "OTHER"],
+    ["PACT", 1, 3, "DEFENSIVE"], ["PACT", 1, 62, "DEFENSIVE"],
+])
+def test_diplomacy_requires_identified_participants_and_pact_type(row):
+    with pytest.raises(ValueError):
+        lua.parse_diplomacy_response(replace_json(sample()['diplomacy'], lambda rs: rs.append(row)))
+
+
+@pytest.mark.parametrize("field,value", [(7, 1), (8, True), (10, "AB"), (11, "C")])
+def test_congress_never_invents_resolution_outcomes(field, value):
+    with pytest.raises(ValueError):
+        lua.parse_world_congress_response(replace_json(sample()['congress'], lambda rs: rs[2].__setitem__(field, value)))

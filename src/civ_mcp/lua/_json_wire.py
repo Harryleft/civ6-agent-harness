@@ -89,8 +89,17 @@ def decode_frame(lines: list[str], prefix: str):
 
 def decode_rows(lines: list[str], prefix: str) -> list[list]:
     value = decode_frame(lines, prefix)
-    if (type(value) is not dict or set(value) != {"schema_version", "rows"}
-            or type(value["schema_version"]) is not int or value["schema_version"] != 1
+    if type(value) is not dict or type(value.get("schema_version")) is not int:
+        raise ValueError(f"Malformed {prefix} row envelope")
+    fields = {"schema_version", "rows"}
+    if value["schema_version"] == 2:
+        fields.add("row_count")
+        if (type(value.get("row_count")) is not int or not isinstance(value.get("rows"), list)
+                or value["row_count"] != len(value["rows"])):
+            raise ValueError(f"Incomplete {prefix} row set")
+    elif value["schema_version"] != 1:
+        raise ValueError(f"Malformed {prefix} row envelope")
+    if (set(value) != fields
             or type(value["rows"]) is not list
             or any(type(row) is not list or not row or type(row[0]) is not str for row in value["rows"])):
         raise ValueError(f"Malformed {prefix} row envelope")

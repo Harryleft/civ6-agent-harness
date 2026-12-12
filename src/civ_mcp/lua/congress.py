@@ -254,7 +254,7 @@ if inSession then
         emit("WC_PROP",row.key,clean(row.category),p.TypeName,p.Type,p.Sender,clean(playerName(p.Sender)),p.Target,clean(tName),clean(Locale.Lookup(p.Name,tName)),clean(Locale.Lookup(p.Description,tName)),clean(p.EmergencyType),p.Disabled==true,row.eligible,row.up,row.down,clean(p.VotingRestriction),clean(Locale.Lookup(row.reason)),row.costs.MaxVotes,A(costs),clean(row.category_name),(clean(p.ProposalBlockerType)))
     end
 end
-print("WC_STATUS|"..encode({{schema_version=1,rows=rows}}))
+print("WC_STATUS|"..encode({{schema_version=2,row_count=#rows,rows=rows}}))
 {_congress_phase_rows_lua(sentinel=False)}{CONGRESS_METRICS_LUA}{BALLOT_REVIEW_LUA}
 if not inSession then pcall(printBallotReview,wc,me) end""")
 
@@ -299,6 +299,9 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
         elif t == "WC_RES":
             if len(p) != 12 or type(p[1]) is not int or p[1] in resolutions:
                 raise ValueError("Invalid or duplicate World Congress resolution")
+            if (type(p[7]) is not bool or type(p[8]) is not int or p[11] not in ("", "A", "B")
+                    or not isinstance(p[10], list) or any(not isinstance(t, str) for t in p[10])):
+                raise ValueError("Malformed World Congress outcome or targets")
             resolutions.add(p[1])
             status.resolutions.append(CongressResolution(p[2], int(p[1]), p[3], p[4], p[5], p[6], list(p[10]), p[7] is True, int(p[8]), p[9], p[11] if p[11] in ("A", "B") else ""))
         elif t == "WC_PROP":
@@ -306,6 +309,12 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
             _check_prices(p[18], p[19], True)
             if not isinstance(p[1], str) or not p[1] or p[1] in proposals:
                 raise ValueError("Invalid or duplicate World Congress proposal")
+            if (type(p[7]) is not int or (p[5] is not None and type(p[5]) is not int)
+                    or p[1] != f"{p[3]}_{p[7]}_{p[5] if p[5] is not None else 'NONE'}"):
+                raise ValueError("Inconsistent World Congress proposal key")
+            if (any(type(flag) is not bool for flag in p[12:16]) or p[13] != (p[14] or p[15])
+                    or (p[12] and p[13])):
+                raise ValueError("Inconsistent World Congress proposal eligibility")
             proposals.add(p[1])
             status.proposals.append(CongressProposal(
                 proposal_key=p[1], category=p[2], type_name=p[3], proposal_type=p[4], sender_id=p[5],

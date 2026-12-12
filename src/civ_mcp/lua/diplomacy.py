@@ -104,7 +104,7 @@ for i=0,62 do if i~=me and Players[i] and Players[i]:IsAlive() and Players[i]:Is
  for j=i+1,62 do if j~=me and Players[j] and Players[j]:IsAlive() and Players[j]:IsMajor() and pDiplo:HasMet(j)
   and observed(function() return Players[i]:GetDiplomacy():HasDefensivePact(j) end) then emit("PACT",i,j,"DEFENSIVE") end end
 end end
-print("DIPLOMACY_JSON|"..encode({schema_version=1,rows=rows}))""")
+print("DIPLOMACY_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows}))""")
 
 
 _LUA_DIPLOMACY_CONTEXT = """
@@ -348,7 +348,7 @@ emit("ALLIANCE",anyNativeAllianceEligible(pDiplo,me,target),curA)
 for _,s in ipairs({{"OURS",me},{"THEIRS",target}}) do
  for _,c in Players[s[2]]:GetCities():Members() do emit("CITY",s[1],c:GetID(),Locale.Lookup(c:GetName()):gsub("|","/"),c:GetPopulation(),c:IsCapital()) end
 end
-print("DEAL_OPTIONS_JSON|"..encode({schema_version=1,rows=rows}))""")
+print("DEAL_OPTIONS_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows}))""")
 
 
 def parse_deal_options_response(lines: list[str]) -> DealOptions:
@@ -489,6 +489,9 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
     records = decode_rows(lines, "DIPLOMACY_JSON")
     for parts in sorted(records, key=lambda row: row[0] != "CIV"):
         tag = parts[0]
+        if tag not in ("CIV", "IDENTITY") and (
+                len(parts) < 2 or type(parts[1]) is not int or parts[1] not in civs or not civs[parts[1]].has_met):
+            raise ValueError("Unidentified diplomatic participant")
         if tag == "IDENTITY":
             if len(parts) != 4 or type(parts[1]) is not int or parts[1] < 0:
                 continue
@@ -499,20 +502,28 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
         elif tag == "CIV":
             if len(parts) != 13 or type(parts[1]) is not int or not 0 <= parts[1] <= 62 or parts[1] in civs:
                 raise ValueError("Invalid or duplicate diplomatic player")
+            if any(type(parts[i]) is not bool for i in (4, 5, 9, 10, 11, 12)):
+                raise ValueError("Unknown diplomatic relationship flag")
             pid = parts[1]
             civs[pid] = CivInfo(
                 player_id=pid, civ_name=parts[2], leader_name=parts[3], has_met=parts[4] is True, is_at_war=parts[5] is True,
                 diplomatic_state=parts[6], grievances=int(parts[7]), access_level=int(parts[8]),
                 has_delegation=parts[9] is True, has_embassy=parts[10] is True,
                 they_have_delegation=parts[11] is True, they_have_embassy=parts[12] is True, modifiers=[], available_actions=[])
-        elif tag == "PACT" and len(parts) == 3 and parts[2] == "DEFENSIVE":
-            if parts[1] in civs:
-                civs[parts[1]].defensive_pact_with_us = True
-        elif tag == "PACT" and len(parts) == 4:
-            for a, b in ((int(parts[1]), int(parts[2])), (int(parts[2]), int(parts[1]))):
-                if a in civs: civs[a].defensive_pacts.append(b)
-        elif len(parts) >= 2 and int(parts[1]) in civs:
-            civ = civs[int(parts[1])]
+        elif tag == "PACT":
+            a = parts[1]
+            if len(parts) not in (3, 4) or parts[-1] != "DEFENSIVE":
+                raise ValueError("Unknown pact type")
+            if len(parts) == 3:
+                civs[a].defensive_pact_with_us = True
+            else:
+                b = parts[2]
+                if type(b) is not int or b == a or b not in civs or not civs[b].has_met or b in civs[a].defensive_pacts:
+                    raise ValueError("Invalid defensive pact counterpart")
+                civs[a].defensive_pacts.append(b)
+                civs[b].defensive_pacts.append(a)
+        else:
+            civ = civs[parts[1]]
             if tag == "MOD" and len(parts) >= 4:
                 civ.modifiers.append(DiplomacyModifier(score=int(parts[2]), text=parts[3])); civ.relationship_score += int(parts[2])
             elif tag == "ALLIANCE" and len(parts) >= 3:
