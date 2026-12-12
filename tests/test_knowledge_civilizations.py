@@ -219,3 +219,15 @@ def test_search_matches_scoped_dlc_persona_name_without_replacing_cached_name(tm
         result = query(root, 'search', name, '--topic', 'civilizations', '--limit', '1')
         assert result['total'] == 1 and result['results'][0]['id'] == 'LEADER_BASE'
         assert result['results'][0]['names']['zh_Hans_CN'] == '同名领袖'
+
+
+def test_installed_xml_accepts_uppercase_id_in_unit_ability_modifiers(tmp_path):
+    data = installed_unit_ability_fixture()
+    for row in data['tables']['InstalledRuleRows']:
+        if row['table'] in ('TraitModifiers', 'UnitAbilityModifiers'):
+            facts = row['facts']
+            facts['ModifierID'] = facts.pop('ModifierId')
+    root = build(tmp_path, data)
+    card = query(root, 'show', 'CIVILIZATION_INSTALLED', '--level', 'rule')
+    unit = next(item for item in card['rule']['unique_content'] if item['id'] == 'UNIT_INSTALLED')
+    assert unit['abilities'][0]['modifiers'][0]['id'] == 'MOD_INSTALLED_ABILITY'

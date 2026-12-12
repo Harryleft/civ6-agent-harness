@@ -169,11 +169,16 @@ def related_records(card, tables, attach, references):
     card['rule']['related_records'] = [{'source_ref': ref, 'facts': tables[ref['table']][ref['row']]} for ref in card['source_refs'][1:]]
 
 
+def modifier_id(row):
+    # Official DLC XML uses both spellings of the same SQLite column.
+    return row['ModifierId'] if 'ModifierId' in row else row['ModifierID']
+
+
 def unit_ability_grants(traits, select):
     """Return ability arguments reachable from these owners' trait modifiers."""
     grants = {}
     for trait in traits:
-        pending = deque((row['ModifierId'], []) for _, _, row in select('TraitModifiers', 'TraitType', trait))
+        pending = deque((modifier_id(row), []) for _, _, row in select('TraitModifiers', 'TraitType', trait))
         visited = set()
         while pending:
             modifier, chain = pending.popleft()
@@ -227,7 +232,7 @@ def unit_ability_records(unit_id, traits, select, attach, snapshot, unknown):
                     modifiers = []
                     for modifier_table, modifier_index, modifier in select('UnitAbilityModifiers', 'UnitAbilityType', ability_id):
                         modifier_ref = attach(modifier_table, modifier_index)
-                        modifiers.append({'id': modifier['ModifierId'], 'source_ref': modifier_ref})
+                        modifiers.append({'id': modifier_id(modifier), 'source_ref': modifier_ref})
                     abilities[marker] = {'id': ability_id, 'source_ref': ref, 'facts': definition,
                                          'names': names(snapshot, definition.get('Name'), ability_id),
                                          'description': names(snapshot, definition.get('Description'), ''),
