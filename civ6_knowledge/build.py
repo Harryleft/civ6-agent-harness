@@ -835,6 +835,25 @@ def generate(snapshot, root=None):
                 card['rule']['conditions'].append({'facts': row, 'source_ref': ref})
     add_mechanisms(topics, cards, tables, curated)
     installed_civilizations(topics, cards, snapshot)
+    # Later DLC can add a leader to a civilization in another package. Expose
+    # that link separately from the civilization's own captured leader roster.
+    for leader in topics.get('civilizations', ()):
+        if leader['summary']['entity_type'] != 'Leaders' or leader['summary']['source_scope'] != 'installed_definition_catalog':
+            continue
+        linked = {}
+        for item in leader['rule']['civilizations']:
+            if item['source_ref']['table'] == 'InstalledRuleRows':
+                linked.setdefault(item['id'], []).append(item['source_ref'])
+        for civ_id, refs in linked.items():
+            civ = cards.get(civ_id)
+            if civ is None or any(item['id'] == leader['id'] for item in civ['rule']['leaders']):
+                continue
+            for ref in refs:
+                attach(civ, ref['table'], ref['row'])
+            civ['rule'].setdefault('installed_leader_candidates', []).append({
+                'id': leader['id'], 'source_scope': 'installed_definition_catalog', 'applied': False,
+                'source_refs': refs})
+            relation(civ, 'installed_leader_candidate', leader['id'], refs[0])
     # Persona packs can rename an existing leader. Keep the cached identity
     # and expose these conditional localized names as search aliases only.
     for index, record in enumerate(tables.get('InstalledRuleRows', [])):

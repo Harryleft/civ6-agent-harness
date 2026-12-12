@@ -265,3 +265,17 @@ def test_trait_grant_to_ordinary_units_exposes_the_ability_effect(tmp_path):
     card = query(root, 'show', 'CIVILIZATION_TEST', '--level', 'evidence')
     assert any(r['facts'].get('ModifierId') == 'EFFECT_ORDINARY' and r['facts'].get('Value') == '1'
                for r in card['evidence'])
+
+
+def test_civilization_displays_leaders_from_other_dlc_as_unapplied_candidates(tmp_path):
+    data = installed_fixture()
+    context = data['tables']['InstalledRuleRows'][0]
+    data['tables']['InstalledRuleRows'].append(context | {'table': 'CivilizationLeaders',
+        'facts': {'CivilizationType': 'CIVILIZATION_TEST', 'LeaderType': 'LEADER_INSTALLED'}})
+    root = build(tmp_path, data)
+    card = query(root, 'show', 'CIVILIZATION_TEST', '--level', 'rule')
+    assert 'LEADER_INSTALLED' not in [r['id'] for r in card['rule']['leaders']]
+    candidates = card['rule']['installed_leader_candidates']
+    assert [r['id'] for r in candidates] == ['LEADER_INSTALLED']
+    assert candidates[0]['applied'] is False
+    assert all(ref in card['source_refs'] for ref in candidates[0]['source_refs'])

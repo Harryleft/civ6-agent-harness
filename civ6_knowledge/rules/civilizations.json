@@ -165,6 +165,24 @@
           },
           "target": "BUILDING_FILM_STUDIO",
           "type": "unique_content"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 15998,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_ABRAHAM_LINCOLN",
+          "type": "installed_leader_candidate"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20757,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_T_ROOSEVELT_ROUGHRIDER",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -186,6 +204,30 @@
           "RandomCityNameDepth": 10,
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_ABRAHAM_LINCOLN",
+            "source_refs": [
+              {
+                "row": 15998,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "applied": false,
+            "id": "LEADER_T_ROOSEVELT_ROUGHRIDER",
+            "source_refs": [
+              {
+                "row": 20757,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_T_ROOSEVELT",
@@ -1770,6 +1812,14 @@
         {
           "row": 565,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 15998,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20757,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -2088,6 +2138,15 @@
           },
           "target": "BUILDING_MADRASA",
           "type": "unique_content"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 15996,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_SALADIN_ALT",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -2109,6 +2168,19 @@
           "RandomCityNameDepth": 10,
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_SALADIN_ALT",
+            "source_refs": [
+              {
+                "row": 15996,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_SALADIN",
@@ -3081,6 +3153,10 @@
         {
           "row": 630,
           "table": "DynamicModifiers"
+        },
+        {
+          "row": 15996,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -18172,6 +18248,15 @@
           },
           "target": "TRAIT_CIVILIZATION_UNIT_BYZANTINE_DROMON",
           "type": "trait"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 15475,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_THEODORA",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -18241,6 +18326,19 @@
           "RandomCityNameDepth": "10",
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_THEODORA",
+            "source_refs": [
+              {
+                "row": 15475,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_BASIL",
@@ -19694,6 +19792,10 @@
         {
           "row": 518,
           "table": "DynamicModifiers"
+        },
+        {
+          "row": 15475,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -21776,6 +21878,51 @@
           },
           "target": "IMPROVEMENT_GREAT_WALL",
           "type": "unique_content"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 16637,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_CHINA",
+          "type": "installed_leader_candidate"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 17254,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_KUBLAI_KHAN_CHINA",
+          "type": "installed_leader_candidate"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20297,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_QIN_ALT",
+          "type": "installed_leader_candidate"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20296,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_WU_ZETIAN",
+          "type": "installed_leader_candidate"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20295,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_YONGLE",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -21797,6 +21944,63 @@
           "RandomCityNameDepth": 10,
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_CHINA",
+            "source_refs": [
+              {
+                "row": 16637,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "applied": false,
+            "id": "LEADER_KUBLAI_KHAN_CHINA",
+            "source_refs": [
+              {
+                "row": 17254,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "applied": false,
+            "id": "LEADER_QIN_ALT",
+            "source_refs": [
+              {
+                "row": 20297,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "applied": false,
+            "id": "LEADER_WU_ZETIAN",
+            "source_refs": [
+              {
+                "row": 20296,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "applied": false,
+            "id": "LEADER_YONGLE",
+            "source_refs": [
+              {
+                "row": 20295,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_QIN",
@@ -22775,6 +22979,26 @@
         {
           "row": 301,
           "table": "DynamicModifiers"
+        },
+        {
+          "row": 16637,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 17254,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20297,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20296,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20295,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -31389,6 +31613,24 @@
           },
           "target": "IMPROVEMENT_SPHINX",
           "type": "unique_content"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20628,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_CLEOPATRA_ALT",
+          "type": "installed_leader_candidate"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20629,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_RAMSES",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -31410,6 +31652,30 @@
           "RandomCityNameDepth": 10,
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_CLEOPATRA_ALT",
+            "source_refs": [
+              {
+                "row": 20628,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "applied": false,
+            "id": "LEADER_RAMSES",
+            "source_refs": [
+              {
+                "row": 20629,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_CLEOPATRA",
@@ -33028,6 +33294,14 @@
         {
           "row": 470,
           "table": "Requirements"
+        },
+        {
+          "row": 20628,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20629,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -33108,6 +33382,24 @@
           },
           "target": "DISTRICT_ROYAL_NAVY_DOCKYARD",
           "type": "unique_content"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20434,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_ELIZABETH",
+          "type": "installed_leader_candidate"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20435,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_VICTORIA_ALT",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -33129,6 +33421,30 @@
           "RandomCityNameDepth": 10,
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_ELIZABETH",
+            "source_refs": [
+              {
+                "row": 20434,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "applied": false,
+            "id": "LEADER_VICTORIA_ALT",
+            "source_refs": [
+              {
+                "row": 20435,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_ELEANOR_ENGLAND",
@@ -35613,6 +35929,14 @@
         {
           "row": 98,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 20434,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20435,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -37037,6 +37361,15 @@
           },
           "target": "IMPROVEMENT_CHATEAU",
           "type": "unique_content"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 2147,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_CATHERINE_DE_MEDICI_ALT",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -37058,6 +37391,19 @@
           "RandomCityNameDepth": 10,
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_CATHERINE_DE_MEDICI_ALT",
+            "source_refs": [
+              {
+                "row": 2147,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_CATHERINE_DE_MEDICI",
@@ -38503,6 +38849,10 @@
         {
           "row": 568,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 2147,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -42916,6 +43266,15 @@
           },
           "target": "DISTRICT_HANSA",
           "type": "unique_content"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 15428,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_LUDWIG",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -42937,6 +43296,19 @@
           "RandomCityNameDepth": 10,
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_LUDWIG",
+            "source_refs": [
+              {
+                "row": 15428,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_BARBAROSSA",
@@ -44313,6 +44685,10 @@
         {
           "row": 536,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 15428,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -51492,6 +51868,15 @@
           },
           "target": "IMPROVEMENT_STEPWELL",
           "type": "unique_content"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 7205,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_CHANDRAGUPTA",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -51513,6 +51898,19 @@
           "RandomCityNameDepth": 10,
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_CHANDRAGUPTA",
+            "source_refs": [
+              {
+                "row": 7205,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_GANDHI",
@@ -53324,6 +53722,10 @@
         {
           "row": 516,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 7205,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -53395,6 +53797,15 @@
           },
           "target": "TRAIT_CIVILIZATION_UNIT_INDONESIAN_JONG",
           "type": "trait"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 16638,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_INDONESIA",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -53444,6 +53855,19 @@
           "RandomCityNameDepth": "10",
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_INDONESIA",
+            "source_refs": [
+              {
+                "row": 16638,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_GITARJA",
@@ -55113,6 +55537,10 @@
         {
           "row": 596,
           "table": "Requirements"
+        },
+        {
+          "row": 16638,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -55434,6 +55862,15 @@
           },
           "target": "BUILDING_ELECTRONICS_FACTORY",
           "type": "unique_content"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 16120,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_TOKUGAWA",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -55455,6 +55892,19 @@
           "RandomCityNameDepth": 10,
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_TOKUGAWA",
+            "source_refs": [
+              {
+                "row": 16120,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_HOJO",
@@ -57195,6 +57645,10 @@
         {
           "row": 507,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 16120,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -58132,6 +58586,15 @@
           },
           "target": "TRAIT_CIVILIZATION_UNIT_KHMER_DOMREY",
           "type": "trait"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 16636,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_KHMER",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -58199,6 +58662,19 @@
           "RandomCityNameDepth": "10",
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_KHMER",
+            "source_refs": [
+              {
+                "row": 16636,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_JAYAVARMAN",
@@ -61083,6 +61559,10 @@
         {
           "row": 549,
           "table": "DynamicModifiers"
+        },
+        {
+          "row": 16636,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -61299,6 +61779,15 @@
           },
           "target": "DISTRICT_MBANZA",
           "type": "unique_content"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 15997,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_NZINGA_MBANDE",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -61320,6 +61809,19 @@
           "RandomCityNameDepth": 10,
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_NZINGA_MBANDE",
+            "source_refs": [
+              {
+                "row": 15997,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_MVEMBA",
@@ -63852,6 +64354,10 @@
         {
           "row": 146,
           "table": "RequirementArguments"
+        },
+        {
+          "row": 15997,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -63923,6 +64429,15 @@
           },
           "target": "TRAIT_CIVILIZATION_UNIT_KOREAN_HWACHA",
           "type": "trait"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 15509,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_SEJONG",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -64019,6 +64534,23 @@
           "RandomCityNameDepth": "10",
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_SEJONG",
+            "source_refs": [
+              {
+                "row": 15509,
+                "table": "InstalledRuleRows"
+              },
+              {
+                "row": 15736,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_SEONDEOK",
@@ -64604,6 +65136,14 @@
         {
           "row": 531,
           "table": "DynamicModifiers"
+        },
+        {
+          "row": 15509,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 15736,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -72083,6 +72623,15 @@
           },
           "target": "DISTRICT_SUGUBA",
           "type": "unique_content"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20707,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_SUNDIATA_KEITA",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -72104,6 +72653,19 @@
           "RandomCityNameDepth": 10,
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_SUNDIATA_KEITA",
+            "source_refs": [
+              {
+                "row": 20707,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_MANSA_MUSA",
@@ -74135,6 +74697,10 @@
         {
           "row": 572,
           "table": "DynamicModifiers"
+        },
+        {
+          "row": 20707,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -81477,6 +82043,15 @@
           },
           "target": "TRAIT_CIVILIZATION_UNIT_MONGOLIAN_KESHIG",
           "type": "trait"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 18153,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_KUBLAI_KHAN_MONGOLIA",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -81591,6 +82166,19 @@
           "RandomCityNameDepth": "10",
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_KUBLAI_KHAN_MONGOLIA",
+            "source_refs": [
+              {
+                "row": 18153,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_GENGHIS_KHAN",
@@ -82798,6 +83386,10 @@
         {
           "row": 505,
           "table": "DynamicModifiers"
+        },
+        {
+          "row": 18153,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -85072,6 +85664,15 @@
           },
           "target": "BUILDING_STAVE_CHURCH",
           "type": "unique_content"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20436,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_HARALD_ALT",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -85093,6 +85694,19 @@
           "RandomCityNameDepth": 10,
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_HARALD_ALT",
+            "source_refs": [
+              {
+                "row": 20436,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_HARDRADA",
@@ -87151,6 +87765,10 @@
         {
           "row": 513,
           "table": "DynamicModifiers"
+        },
+        {
+          "row": 20436,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -94704,6 +95322,15 @@
           },
           "target": "BUILDING_GRAND_BAZAAR",
           "type": "unique_content"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 16222,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_SULEIMAN_ALT",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -94725,6 +95352,19 @@
           "RandomCityNameDepth": 10,
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_SULEIMAN_ALT",
+            "source_refs": [
+              {
+                "row": 16222,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_SULEIMAN",
@@ -96690,6 +97330,10 @@
         {
           "row": 69,
           "table": "Requirements"
+        },
+        {
+          "row": 16222,
+          "table": "InstalledRuleRows"
         }
       ],
       "summary": {
@@ -98164,6 +98808,24 @@
           },
           "target": "TRAIT_CIVILIZATION_UNIT_IMMORTAL",
           "type": "trait"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 29,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_DARIUS_III",
+          "type": "installed_leader_candidate"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 16200,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_NADER_SHAH",
+          "type": "installed_leader_candidate"
         }
       ],
       "rule": {
@@ -98231,6 +98893,30 @@
           "RandomCityNameDepth": "10",
           "StartingCivilizationLevelType": "CIVILIZATION_LEVEL_FULL_CIV"
         },
+        "installed_leader_candidates": [
+          {
+            "applied": false,
+            "id": "LEADER_DARIUS_III",
+            "source_refs": [
+              {
+                "row": 29,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "applied": false,
+            "id": "LEADER_NADER_SHAH",
+            "source_refs": [
+              {
+                "row": 16200,
+                "table": "InstalledRuleRows"
+              }
+            ],
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
         "leaders": [
           {
             "id": "LEADER_CYRUS",
@@ -100567,6 +101253,14 @@
         },
         {
           "row": 18763,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 29,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 16200,
           "table": "InstalledRuleRows"
         }
       ],
