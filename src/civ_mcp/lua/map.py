@@ -124,10 +124,20 @@ print("MAP_JSON|"..encode({{schema_version=1,rows=rows}}))""")
 
 def build_strategic_map_query() -> str:
     return LUA_JSON + _LUA_KNOWN_RESOURCE + end_lua("""local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]
-local rows,emit=rowSink(); local w,h=Map.GetGridSize(); local dirVecs={{0,-1},{1,-1},{1,1},{0,1},{-1,1},{-1,-1}}
+local rows,emit=rowSink(); local w,h=Map.GetGridSize(); local directions={DirectionTypes.DIRECTION_NORTHEAST,DirectionTypes.DIRECTION_EAST,DirectionTypes.DIRECTION_SOUTHEAST,
+ DirectionTypes.DIRECTION_SOUTHWEST,DirectionTypes.DIRECTION_WEST,DirectionTypes.DIRECTION_NORTHWEST}
 for _,c in Players[me]:GetCities():Members() do
     local cx,cy,fogDists=c:GetX(),c:GetY(),{}
-    for _,dv in ipairs(dirVecs) do local fd=-1; for dist=3,15 do local plot=Map.GetPlot(cx+dv[1]*dist,cy+dv[2]*dist); if not plot or not vis:IsRevealed(plot:GetIndex()) then fd=dist;break end end; fogDists[#fogDists+1]=fd end
+    for _,direction in ipairs(directions) do
+        local px,py,fd=cx,cy,-1
+        for distance=1,15 do
+            local plot=Map.GetAdjacentPlot(px,py,direction)
+            if not plot then fd=-2; break end
+            if not vis:IsRevealed(plot:GetIndex()) then fd=distance; break end
+            px,py=plot:GetX(),plot:GetY()
+        end
+        fogDists[#fogDists+1]=fd
+    end
     emit("FOG",Locale.Lookup(c:GetName()),cx,cy,A(fogDists))
 end
 for y=0,h-1 do for x=0,w-1 do local plot=Map.GetPlot(x,y); if plot and vis:IsRevealed(plot:GetIndex()) and plot:GetOwner()==-1 then

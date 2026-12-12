@@ -355,19 +355,20 @@ def narrate_map(tiles: list[lq.TileInfo]) -> str:
 
 
 def narrate_strategic_map(data: lq.StrategicMapData) -> str:
-    dirs = ("N", "NE", "SE", "S", "SW", "NW")
+    dirs = ("NE", "E", "SE", "SW", "W", "NW")
 
     def fb_row(fb: lq.FogBoundary) -> str:
         labels = [dirs[i] if i < 6 else f"D{i}" for i in range(len(fb.fog_distances))]
-        parts = [f"{lbl}:{'clear' if d == -1 else d}" for lbl, d in zip(labels, fb.fog_distances)]
-        explore = [lbl for lbl, d in zip(labels, fb.fog_distances) if d != -1 and d <= 5]
+        boundary_labels = {-2: "edge", -1: "clear"}
+        parts = [f"{lbl}:{boundary_labels.get(d, d)}" for lbl, d in zip(labels, fb.fog_distances)]
+        explore = [lbl for lbl, d in zip(labels, fb.fog_distances) if 1 <= d <= 5]
         return f"  {fb.city_name} ({fb.city_x},{fb.city_y}): {' '.join(parts)}" + (f" <- EXPLORE {'/'.join(explore)}!" if explore else "")
 
     lux = [r for r in data.unclaimed_resources if "LUXURY" in r.resource_class]
     strat = [r for r in data.unclaimed_resources if "STRATEGIC" in r.resource_class]
     return render_lines(
         "=== STRATEGIC MAP ===", "",
-        section("FOG BOUNDARIES (distance to unexplored, -1 = fully explored):", data.fog_boundaries, fb_row),
+        section("FOG BOUNDARIES (hexes to unexplored; edge = map boundary; clear = first 15 hexes revealed):", data.fog_boundaries, fb_row),
         fragment("\nUNCLAIMED RESOURCES (revealed, unowned):", bool(lux or strat)),
         section(None, lux, lambda r: f"  {r.resource_type.replace('RESOURCE_', '')}+ at ({r.x},{r.y}) — luxury"),
         section(None, strat, lambda r: f"  {r.resource_type.replace('RESOURCE_', '')}* at ({r.x},{r.y}) — strategic"),

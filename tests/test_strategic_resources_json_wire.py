@@ -21,13 +21,19 @@ GameInfo={Resources={
  [2]={ResourceType="RESOURCE_BANANAS",ResourceClassType="RESOURCECLASS_BONUS"},
  [3]={ResourceType="RESOURCE_ANTIQUITY_SITE",ResourceClassType="RESOURCECLASS_ARTIFACT"},
 },Technologies={}}
-local function plot(resource)
- return{GetIndex=function()return 0 end,GetOwner=function()return -1 end,
+local function plot(resource,x)
+ return{GetX=function()return x end,GetY=function()return 0 end,GetIndex=function()return x end,GetOwner=function()return -1 end,
   GetResourceType=function()return resource end}
 end
-local plots={["0,0"]=plot(1),["1,0"]=plot(2),["2,0"]=plot(3)}
+local plots={["0,0"]=plot(1,0),["1,0"]=plot(2,1),["2,0"]=plot(3,2)}
 Map={GetGridSize=function()return 3,1 end,GetPlot=function(x,y)return plots[x..","..y]end}
-PlayersVisibility={[0]={IsRevealed=function()return true end}}
+DirectionTypes={DIRECTION_NORTHEAST=0,DIRECTION_EAST=1,DIRECTION_SOUTHEAST=2,
+ DIRECTION_SOUTHWEST=3,DIRECTION_WEST=4,DIRECTION_NORTHWEST=5}
+Map.GetAdjacentPlot=function(x,y,d)
+ if d==DirectionTypes.DIRECTION_EAST then return Map.GetPlot(x+1,y) end
+ if d==DirectionTypes.DIRECTION_WEST then return Map.GetPlot(x-1,y) end
+end
+PlayersVisibility={[0]={IsRevealed=function(_,idx)return idx~=1 end}}
 ''')
     lua.execute(lq.build_strategic_map_query())
     result = lq.parse_strategic_map_response(output)
@@ -35,7 +41,7 @@ PlayersVisibility={[0]={IsRevealed=function()return true end}}
     fog = result.fog_boundaries[0]
     assert fog.city_name == 'Kish|"North"\nCity'
     assert (fog.city_x, fog.city_y) == (0, 0)
-    assert fog.fog_distances == [3, 3, 3, 3, 3, 3]
+    assert fog.fog_distances == [-2, 1, -2, -2, -2, -2]
     assert result.unclaimed_resources == [
         lq.UnclaimedResource("RESOURCE_IRON", 0, 0, "RESOURCECLASS_STRATEGIC")
     ]
