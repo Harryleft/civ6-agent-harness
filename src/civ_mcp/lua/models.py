@@ -325,14 +325,14 @@ GPAdvisorResult = _dto('GPAdvisorResult', (
     'cities_known: bool | None = None; activation_plots: list[tuple[int, int]] | None = None'
 ))
 TradeDestination = _dto('TradeDestination', (
-    'city_name: str; owner_name: str; x: int; y: int; is_domestic: bool; is_city_state: bool = False; has_quest: bool = False; '
-    "has_trading_post: bool = False; origin_yields: str | None = ''; dest_yields: str | None = ''; pressure_out: float | None = None; religion_out: str = ''; "
+    'city_name: str; owner_name: str; x: int; y: int; is_domestic: bool; is_city_state: bool | None = False; has_quest: bool | None = False; '
+    "has_trading_post: bool | None = False; origin_yields: str | None = ''; dest_yields: str | None = ''; pressure_out: float | None = None; religion_out: str = ''; "
     "pressure_in: float | None = None; religion_in: str = ''"
 ))
 TraderInfo = _dto('TraderInfo', (
     "unit_id: int; x: int; y: int; has_moves: bool; on_route: bool = False; route_origin: str = ''; route_dest: str = ''; "
     "route_owner: str = ''; is_domestic: bool = False; origin_yields: str | None = ''; dest_yields: str | None = ''; pressure_out: float | None = None; "
-    "religion_out: str = ''; pressure_in: float | None = None; religion_in: str = ''; has_quest: bool = False; is_city_state: bool = False"
+    "religion_out: str = ''; pressure_in: float | None = None; religion_in: str = ''; has_quest: bool | None = False; is_city_state: bool | None = False; has_trading_post: bool | None = False"
 ))
 TradeRouteStatus = _dto('TradeRouteStatus', 'capacity: int; active_count: int; traders: list[TraderInfo] = []; ghost_count: int = 0; occupied_slots: int | None = None')
 CongressResolution = _dto('CongressResolution', (

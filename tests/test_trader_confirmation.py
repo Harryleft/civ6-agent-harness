@@ -64,7 +64,7 @@ end
 function applyTrader(op,p)
  if op==21 then
   local from,to=cityAt(p.ox,p.oy),cityAt(p.dx,p.dy)
-  table.insert(from.routes,{TraderUnitID=unit.id,OriginCityPlayer=from.owner,OriginCityID=from.id,
+  table.insert(from.routes,{TraderUnitPlayer=0,TraderUnitID=unit.id,OriginCityPlayer=from.owner,OriginCityID=from.id,
    DestinationCityPlayer=to.owner,DestinationCityID=to.id})
   unit.x=11;unit.y=10
  else unit.x=p.x;unit.y=p.y end
@@ -145,7 +145,7 @@ Players[0].GetTrade=function() return {
 def test_unrelated_traders_finishing_a_route_do_not_block_confirmation(method,x,y,expected):
     conn=TraderConn();state=GameState(conn)
     conn.lua.execute("""
-domestic.routes[1]={TraderUnitID=196609,OriginCityPlayer=0,OriginCityID=domestic.id,
+domestic.routes[1]={TraderUnitPlayer=0,TraderUnitID=196609,OriginCityPlayer=0,OriginCityID=domestic.id,
  DestinationCityPlayer=0,DestinationCityID=origin.id}
 local apply=applyTrader
 function applyTrader(op,p) apply(op,p);domestic.routes={} end
@@ -157,7 +157,7 @@ function applyTrader(op,p) apply(op,p);domestic.routes={} end
 def test_sparse_city_roster_preserves_existing_route_for_the_requested_trader():
     conn=TraderConn();state=GameState(conn)
     conn.lua.execute("""
-origin.routes[2]={TraderUnitID=196608,OriginCityPlayer=0,OriginCityID=origin.id,
+origin.routes[2]={TraderUnitPlayer=0,TraderUnitID=196608,OriginCityPlayer=0,OriginCityID=origin.id,
  DestinationCityPlayer=0,DestinationCityID=domestic.id}
 """)
     assert 'TRADER_ALREADY_HAS_ROUTE' in asyncio.run(state.make_trade_route(196608,30,30))

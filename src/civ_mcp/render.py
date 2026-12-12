@@ -144,7 +144,7 @@ def belief_row(belief: object) -> str:
     return f"  {belief.name} ({belief.belief_type}): {belief.description}"
 
 
-def trade_suffix(item: object, *, include_trading_post: bool = False) -> str:
+def trade_suffix(item: object) -> str:
     yields = []
     if item.origin_yields is None:
         yields.append("origin yields unknown")
@@ -155,9 +155,15 @@ def trade_suffix(item: object, *, include_trading_post: bool = False) -> str:
     elif item.dest_yields:
         yields.append(f"-> dest: {item.dest_yields}")
     flags = []
-    if item.has_quest:
+    if item.is_city_state is None:
+        flags.append("city-state status unknown")
+    if item.has_quest is None:
+        flags.append("quest unknown")
+    elif item.has_quest:
         flags.append("[QUEST]")
-    if include_trading_post and item.has_trading_post:
+    if item.has_trading_post is None:
+        flags.append("trading post unknown")
+    elif item.has_trading_post:
         flags.append("Trading Post")
     if item.pressure_out is None:
         flags.append("outgoing pressure unknown")

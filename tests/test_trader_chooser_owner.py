@@ -18,8 +18,8 @@ GameInfo.Units[2]={MakeTradeRoute=true}
 ActivityTypes.ACTIVITY_AWAKE=1797587246
 origin.id=196610;origin.x=37;origin.y=28
 domestic.id=65536;domestic.x=40;domestic.y=25
-origin.routes={{TraderUnitID=1111,OriginCityPlayer=0,OriginCityID=196610,DestinationCityPlayer=0,DestinationCityID=65536},
- {TraderUnitID=2222,OriginCityPlayer=0,OriginCityID=196610,DestinationCityPlayer=0,DestinationCityID=65536}}
+origin.routes={{TraderUnitPlayer=0,TraderUnitID=1111,OriginCityPlayer=0,OriginCityID=196610,DestinationCityPlayer=0,DestinationCityID=65536},
+ {TraderUnitPlayer=0,TraderUnitID=2222,OriginCityPlayer=0,OriginCityID=196610,DestinationCityPlayer=0,DestinationCityID=65536}}
 other=addUnit(2883596,true,ActivityTypes.ACTIVITY_AWAKE)
 other.owner=0;other.kind=2;other.x=40;other.y=25;other.moves=2
 for _,name in ipairs({'GetOwner','GetType','GetX','GetY'}) do other[name]=original[name] end

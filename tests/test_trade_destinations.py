@@ -97,7 +97,7 @@ def test_only_met_revealed_native_legal_reachable_cities_are_enriched():
 
 @pytest.mark.parametrize('native_state, reason', [
     ('moves=0', 'no moves'),
-    ('capacity=2;outgoing=1;routes={{TraderUnitID=65541,OriginCityPlayer=0,OriginCityID=10,DestinationCityPlayer=1,DestinationCityID=20}}', 'already has a trade route'),
+    ('capacity=2;outgoing=1;routes={{TraderUnitPlayer=0,TraderUnitID=65541,OriginCityPlayer=0,OriginCityID=10,DestinationCityPlayer=1,DestinationCityID=20}}', 'already has a trade route'),
     ('outgoing=1', 'capacity'),
     ('CityManager.GetCityAt=function() return nil end', 'own city'),
     ('GameInfo.Units[1].MakeTradeRoute=false', 'not a trader'),
@@ -280,7 +280,7 @@ def test_foreign_candidate_receipt_cannot_be_reused_for_a_different_trader():
 
 def test_active_route_is_more_specific_than_zero_moves_and_full_capacity():
     conn = TradeConn()
-    conn.lua.execute("""moves=0;outgoing=1;routes={{TraderUnitID=65541,OriginCityPlayer=0,
+    conn.lua.execute("""moves=0;outgoing=1;routes={{TraderUnitPlayer=0,TraderUnitID=65541,OriginCityPlayer=0,
       OriginCityID=10,DestinationCityPlayer=1,DestinationCityID=20}}""")
     with pytest.raises(ValueError, match="already has a trade route"):
         conn.query()

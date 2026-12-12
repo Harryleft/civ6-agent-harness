@@ -99,13 +99,10 @@ local function fmtY(tbl)
     local s = ""
     for _, e in pairs(tbl) do
         if type(e) ~= "table" or type(e.Amount) ~= "number" or type(e.YieldIndex) ~= "number" then return nil end
+        if e.YieldIndex%1~=0 or e.YieldIndex<0 or e.YieldIndex>=#yN or not (math.abs(e.Amount)<math.huge) then return nil end
         if e.Amount ~= 0 then
             local idx = e.YieldIndex + 1
-            if idx >= 1 and idx <= 6 then
-                local amt = e.Amount
-                if amt == math.floor(amt) then amt = math.floor(amt) end
-                s = s .. yN[idx] .. amt
-            end
+            s = s .. yN[idx] .. string.format("%.17g",e.Amount)
         end
     end
     return s

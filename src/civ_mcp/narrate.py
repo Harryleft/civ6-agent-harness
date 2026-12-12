@@ -942,7 +942,7 @@ def narrate_trade_routes(status: lq.TradeRouteStatus) -> str:
 def narrate_trade_destinations(dests: list[lq.TradeDestination]) -> str:
     if not dests:
         return "No legal trade route destinations for this ready trader (native checks completed)."
-    fmt = lambda d, own=False: f"  {d.city_name}{_w(own and d.owner_name, f' ({d.owner_name})')} at ({d.x},{d.y}){trade_suffix(d, include_trading_post=True)}"
+    fmt = lambda d, own=False: f"  {d.city_name}{_w(own and d.owner_name, f' ({d.owner_name})')} at ({d.x},{d.y}){trade_suffix(d)}"
     dom, foreign, quests = [d for d in dests if d.is_domestic], [d for d in dests if not d.is_domestic], [d.city_name for d in dests if d.has_quest]
     return render_lines(
         f"{len(dests)} trade route destinations:",

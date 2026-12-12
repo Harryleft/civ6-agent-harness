@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 
 from civ_mcp.lua._helpers import (
@@ -19,9 +20,13 @@ local tm = Game.GetTradeManager()
 local qm = Game.GetQuestsManager()
 local tradeQuest = GameInfo.Quests["QUEST_SEND_TRADE_ROUTE"]
 local tradeQuestIndex = tradeQuest and tradeQuest.Index or -1
+local function routeFlag(fn)
+    local ok,flag=pcall(fn)
+    if ok and type(flag)=="boolean" then return flag end
+end
 local function routeFacts(player, city)
     local domestic = player == me
-    local owner, cityState, quest, tradingPost = "Domestic", false, false, false
+    local owner, cityState, quest = "Domestic", false, false
     if not domestic then
         owner = "Player " .. player
         local ok, name = pcall(function()
@@ -29,11 +34,14 @@ local function routeFacts(player, city)
         end)
         if ok and type(name) == "string" and name ~= "" then owner = name end
     end
-    pcall(function() cityState = Players[player]:GetInfluence():CanReceiveInfluence() end)
-    if cityState and tradeQuestIndex >= 0 then
-        pcall(function() quest = qm:HasActiveQuestFromPlayer(me, player, tradeQuestIndex) end)
+    if not domestic then
+        cityState=routeFlag(function() return Players[player]:GetInfluence():CanReceiveInfluence() end)
+        if cityState==nil then quest=nil
+        elseif cityState and tradeQuestIndex>=0 then
+            quest=routeFlag(function() return qm:HasActiveQuestFromPlayer(me,player,tradeQuestIndex) end)
+        end
     end
-    if city then pcall(function() tradingPost = city:GetTrade():HasActiveTradingPost(me) end) end
+    local tradingPost=routeFlag(function() return city:GetTrade():HasActiveTradingPost(me) end)
     return domestic, owner, cityState, quest, tradingPost
 end
 local function routeReligion(city)
@@ -58,12 +66,17 @@ end
 
 
 def build_trade_routes_query() -> str:
-    return (LUA_JSON + _LUA_YIELD_LABELS + "\n" + _LUA_FMT_Y + r"""
+    return (LUA_JSON + LUA_TRADER_ROUTES + _LUA_YIELD_LABELS + "\n" + _LUA_FMT_Y + r"""
 local rows,emit=rowSink()
 local me = Game.GetLocalPlayer()
 local pTrade = Players[me]:GetTrade()
 local cap = pTrade:GetOutgoingRouteCapacity()
 """ + _TRADE_CONTEXT + r"""
+local function movesAvailable(unit)
+    local moves=unit:GetMovesRemaining()
+    if type(moves)=="number" and moves>=0 and moves<math.huge then return moves>0 end
+    return nil
+end
 local function traderPosition(unit)
     local x = unit:GetX()
     if x ~= -9999 then
@@ -84,6 +97,7 @@ local routedTraders,seenGhosts = {},{}
 local activeCount = 0
 local ghostCount = 0
 local function recordRoute(city,r)
+    checkRoute(me,city,r)
     local tid = r.TraderUnitID
     local trader = traderUIDs[tid]
     if not trader then
@@ -92,7 +106,6 @@ local function recordRoute(city,r)
         seenGhosts[key] = true
         ghostCount = ghostCount + 1
     else
-        assert(r.OriginCityPlayer==me and r.OriginCityID==city:GetID())
         local previous = routedTraders[tid]
         if previous then
             assert(previous.OriginCityID==r.OriginCityID and previous.DestinationCityPlayer==r.DestinationCityPlayer
@@ -103,7 +116,8 @@ local function recordRoute(city,r)
         activeCount = activeCount + 1
         local origName = Locale.Lookup(city:GetName())
         local destCity = Players[r.DestinationCityPlayer]:GetCities():FindID(r.DestinationCityID)
-        local destName = destCity and Locale.Lookup(destCity:GetName()) or "?"
+        assert(destCity and destCity:GetID()==r.DestinationCityID and destCity:GetOwner()==r.DestinationCityPlayer)
+        local destName = Locale.Lookup(destCity:GetName())
         local isDom, ownerName, isCS, hasQ, hasTP = routeFacts(r.DestinationCityPlayer, destCity)
         local majRel, relOut = routeReligion(city)
         local pOut = routePressure("Destination", r.OriginCityPlayer, r.OriginCityID, r.DestinationCityPlayer, r.DestinationCityID, majRel)
@@ -111,7 +125,7 @@ local function recordRoute(city,r)
         local pIn = routePressure("Origin", r.OriginCityPlayer, r.OriginCityID, r.DestinationCityPlayer, r.DestinationCityID, destRel)
         local oy = fmtY(r.OriginYields)
         local dy = fmtY(r.DestinationYields)
-        emit("ROUTE", tid, origName, destName, ownerName, isDom, isCS, hasQ, hasTP, pOut, relOut, pIn, relIn, oy, dy, trader:GetX(), trader:GetY(), trader:GetMovesRemaining()>0)
+        emit("ROUTE", tid, origName, destName, ownerName, isDom, isCS, hasQ, hasTP, pOut, relOut, pIn, relIn, oy, dy, trader:GetX(), trader:GetY(), movesAvailable(trader))
     end
 end
 local rosterKnown=true
@@ -127,7 +141,7 @@ for _, unit in Players[me]:GetUnits():Members() do
     local trader, x = traderPosition(unit)
     if trader then
         local uid = unit:GetID()
-        if not routedTraders[uid] then emit("IDLE_TRADER", uid, x .. "," .. unit:GetY(), unit:GetMovesRemaining()>0) end
+        if not routedTraders[uid] then emit("IDLE_TRADER", uid, x .. "," .. unit:GetY(), movesAvailable(unit)) end
     end
 end
 emit("TRADE_STATUS", cap, activeCount, ghostCount, rosterKnown, pTrade:GetNumOutgoingRoutes(), traderCount)
@@ -244,9 +258,17 @@ def _parse_compact_yields(s: str | None) -> str | None:
         "A": "Faith",
     }
     totals: dict[str, float] = {}
+    cursor = 0
     for match in re.finditer(r"([FPGSCA])([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)", s):
+        if match.start() != cursor:
+            raise ValueError("Malformed trade yield")
+        cursor = match.end()
         letter, num = match.groups()
         totals[letter] = totals.get(letter, 0) + float(num)
+        if not math.isfinite(totals[letter]):
+            raise ValueError("Invalid trade yield total")
+    if cursor != len(s):
+        raise ValueError("Malformed trade yield")
     parts = []
     for letter in "FPGSCA":
         if letter in totals:
@@ -278,8 +300,9 @@ def _xy(value: str) -> tuple[int, int]:
 def _trade_facts(parts: list, start: int) -> dict:
     return {
         "is_domestic": _flag(parts[start]),
-        "is_city_state": _flag(parts[start + 1]),
-        "has_quest": _flag(parts[start + 2]),
+        "is_city_state": parts[start + 1],
+        "has_quest": parts[start + 2],
+        "has_trading_post": parts[start + 3],
         "pressure_out": _pressure(parts[start + 4]),
         "religion_out": parts[start + 5],
         "pressure_in": _pressure(parts[start + 6]),
@@ -290,12 +313,12 @@ def _trade_facts(parts: list, start: int) -> dict:
 
 
 def _destination(parts: list) -> TradeDestination:
-    if not valid_cells(parts, "ssssbbbbNsNsSS"):
+    if not valid_cells(parts, "ssssbBBBNsNsSS"):
         raise ValueError("Malformed destination row")
     x, y = _xy(parts[3])
     base = {"city_name": parts[1], "owner_name": parts[2], "x": x, "y": y}
     return TradeDestination(
-        **base, has_trading_post=_flag(parts[7]), **_trade_facts(parts, 4)
+        **base, **_trade_facts(parts, 4)
     )
 
 
@@ -306,13 +329,13 @@ def parse_trade_routes_response(lines: list[str]) -> TradeRouteStatus:
     if len(receipts) != 1 or not valid_cells(receipts[0], "siiibii") or receipts[0][4] is not True:
         raise ValueError("Native trade route roster incomplete")
     _, capacity, active, ghost, _, occupied, total = receipts[0]
-    if min(capacity, active, ghost, occupied, total) < 0 or len(records) != total + 1:
+    if min(capacity, active, ghost, occupied, total) < 0 or occupied < active or len(records) != total + 1:
         raise ValueError("Native trade route roster count mismatch")
     for parts in records:
         tag = parts[0]
         if tag == "TRADE_STATUS":
             continue
-        if tag == "ROUTE" and valid_cells(parts, "sisssbbbbNsNsSSiib"):
+        if tag == "ROUTE" and valid_cells(parts, "sisssbBBBNsNsSSiib"):
             traders.append(TraderInfo(
                 unit_id=parts[1], x=parts[15], y=parts[16], has_moves=_flag(parts[17]), on_route=True,
                 route_origin=parts[2], route_dest=parts[3], route_owner=parts[4],

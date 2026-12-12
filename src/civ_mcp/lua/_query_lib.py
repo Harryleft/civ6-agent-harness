@@ -27,16 +27,18 @@ local function currentResearch(te,cu)
 end
 """
 LUA_TRADER_ROUTES = """
+local function checkRoute(owner,city,rt)
+ for _,k in ipairs({"TraderUnitID","OriginCityID","DestinationCityPlayer","DestinationCityID"}) do
+  local v=rt[k];assert(type(v)=="number" and v>=0 and v<math.huge and v==math.floor(v),"IDENTITY_OR_COUNT_UNAVAILABLE")
+ end
+ assert(rt.TraderUnitPlayer==owner and rt.OriginCityPlayer==owner and rt.OriginCityID==city:GetID(),"ROUTE_SOURCE_UNAVAILABLE")
+ assert(rt.DestinationCityPlayer~=owner or rt.DestinationCityID~=rt.OriginCityID,"ROUTE_TO_ORIGIN")
+end
 local function routesFor(owner)
  local result={}
  for _,city in Players[owner]:GetCities():Members() do
   local routes=city:GetTrade():GetOutgoingRoutes();assert(type(routes)=="table","ROUTES_UNAVAILABLE")
-  for _,rt in pairs(routes) do
-   for _,k in ipairs({"TraderUnitID","OriginCityPlayer","OriginCityID","DestinationCityPlayer","DestinationCityID"}) do
-    local v=rt[k];assert(type(v)=="number" and v>=0 and v<math.huge and v==math.floor(v),"IDENTITY_OR_COUNT_UNAVAILABLE")
-   end
-   assert(rt.OriginCityPlayer==owner and rt.OriginCityID==city:GetID(),"ROUTE_SOURCE_UNAVAILABLE");table.insert(result,rt)
-  end
+  for _,rt in pairs(routes) do checkRoute(owner,city,rt);table.insert(result,rt) end
  end
  return result
 end

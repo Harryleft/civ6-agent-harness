@@ -12,7 +12,7 @@ class RouteConn:
         self.lua.globals().print = lambda row: self.rows.append(str(row))
         self.lua.execute(r'''
 local function city(id,name,routes)
- return {GetID=function() return id end,GetName=function() return name end,
+ return {GetOwner=function() return id==10 and 0 or 1 end,GetID=function() return id end,GetName=function() return name end,
   GetTrade=function() return {GetOutgoingRoutes=function() return routes end,
    HasActiveTradingPost=function() return false end} end,
   GetReligion=function() return {GetMajorityReligion=function() return -1 end} end}
@@ -23,9 +23,9 @@ local function citySet(items)
 end
 local originYields={{YieldIndex=0,Amount=1},{YieldIndex=2,Amount=2.5}}
 local destinationYields={{YieldIndex=1,Amount=3}}
-local active={TraderUnitID=101,OriginCityPlayer=0,OriginCityID=10,
+local active={TraderUnitPlayer=0,TraderUnitID=101,OriginCityPlayer=0,OriginCityID=10,
  DestinationCityPlayer=1,DestinationCityID=20,OriginYields=originYields,DestinationYields=destinationYields}
-local ghost={TraderUnitID=999,DestinationCityPlayer=1,DestinationCityID=20}
+local ghost={TraderUnitPlayer=0,TraderUnitID=999,OriginCityPlayer=0,OriginCityID=10,DestinationCityPlayer=1,DestinationCityID=20}
 local origin=city(10,'Origin|"City"',{active,ghost})
 local destination=city(20,'Dest|"City"',{})
 local originCities=citySet({origin})
@@ -219,3 +219,69 @@ r.DestinationYields={}
     active = status.traders[0]
     assert active.origin_yields is None and active.dest_yields == ""
     assert "origin yields unknown" in narrate.narrate_trade_routes(status)
+
+
+@pytest.mark.parametrize("change", [
+    "r.TraderUnitPlayer=1", "r.DestinationCityID=9999", "r.DestinationCityID=20.5",
+    "r.DestinationCityID=10;r.DestinationCityPlayer=0",
+    "r.TraderUnitID=101.5", "r.TraderUnitID=-1",
+    "r.TraderUnitID='101'", "r.DestinationCityPlayer=1.5",
+    "local t=Players[0]:GetTrade();t.GetNumOutgoingRoutes=function()return 0 end;Players[0].GetTrade=function()return t end",
+    "for _,u in Players[0]:GetUnits():Members() do u.GetMovesRemaining=function()return -1 end end",
+])
+def test_inconsistent_live_route_cannot_become_a_ghost_or_release_capacity(change):
+    conn = RouteConn()
+    conn.lua.execute("local r=Players[0]:GetCities():FindID(10):GetTrade():GetOutgoingRoutes()[1];" + change)
+    with pytest.raises(ValueError, match="route roster"):
+        asyncio.run(GameState(conn).get_trade_routes())
+
+
+@pytest.mark.parametrize("entry", [
+    "{YieldIndex=6,Amount=4}", "{YieldIndex=0.25,Amount=2}",
+    "{YieldIndex=3,Amount=0/0}", "{YieldIndex=5,Amount=math.huge}",
+])
+def test_unreadable_component_never_leaves_a_partial_yield(entry):
+    conn = RouteConn()
+    conn.lua.execute("Players[0]:GetCities():FindID(10):GetTrade():GetOutgoingRoutes()[1].OriginYields[3]=" + entry)
+    trader = asyncio.run(GameState(conn).get_trade_routes()).traders[0]
+    assert trader.origin_yields is None and trader.dest_yields == "Prod:3"
+
+
+@pytest.mark.parametrize("value", ["G1.5?P2", "F1F2x", "invalid", "G1e999", "P1e308P1e308"])
+def test_corrupt_compact_yield_cannot_drop_or_invent_income(value):
+    import json
+    from civ_api import lua
+    conn = RouteConn()
+    asyncio.run(GameState(conn).get_trade_routes())
+    tag, wire = conn.rows[0].split("|", 1)
+    frame = json.loads(wire)
+    frame["rows"][0][13] = value
+    with pytest.raises(ValueError):
+        lua.parse_trade_routes_response([tag + "|" + json.dumps(frame)])
+
+
+def test_trade_post_and_unknown_quest_survive_on_route():
+    conn = RouteConn()
+    conn.lua.execute("""
+local c=Players[1]:GetCities():FindID(20)
+c.GetTrade=function() return {HasActiveTradingPost=function() return true end} end
+Players[1].GetInfluence=function()return {CanReceiveInfluence=function()return true end} end
+GameInfo.Quests.QUEST_SEND_TRADE_ROUTE={Index=7}
+Game.GetQuestsManager=function()return {HasActiveQuestFromPlayer=function()error("missing")end}end
+""")
+    status = asyncio.run(GameState(conn).get_trade_routes())
+    text = narrate.narrate_trade_routes(status)
+    assert status.traders[0].has_quest is None and "quest unknown" in text
+    assert status.traders[0].has_trading_post and "Trading Post" in text
+
+
+def test_unavailable_city_state_and_trading_post_are_not_negative_evidence():
+    conn = RouteConn()
+    conn.lua.execute("""
+Players[1].GetInfluence=function() error("unknown") end
+Players[1]:GetCities():FindID(20).GetTrade=function() error("unknown") end
+""")
+    status = asyncio.run(GameState(conn).get_trade_routes())
+    trader = status.traders[0]
+    assert trader.is_city_state is trader.has_quest is trader.has_trading_post is None
+    assert "trading post unknown" in narrate.narrate_trade_routes(status)
