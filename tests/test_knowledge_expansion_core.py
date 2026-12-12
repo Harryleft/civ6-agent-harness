@@ -92,3 +92,19 @@ def test_explicit_native_district_and_era_requirements_reach_entity_prerequisite
             target = card['rule']['facts'][field]
             assert any(item['id'] == target and item['source_ref']['table'] == table
                        for item in card['rule']['prerequisites'])
+
+
+def test_promotion_branches_distinguish_predecessors_from_future_choices(committed_knowledge_root):
+    tables = json.loads((committed_knowledge_root / 'sources/snapshot.json').read_bytes())['tables']
+    for topic, table, entity, prerequisite in [
+        ('combat', 'UnitPromotionPrereqs', 'UnitPromotion', 'PrereqUnitPromotion'),
+        ('economy', 'GovernorPromotionPrereqs', 'GovernorPromotionType', 'PrereqGovernorPromotion'),
+    ]:
+        document = json.loads((committed_knowledge_root / 'rules' / (topic + '.json')).read_bytes())
+        cards = {c['id']: c for c in document['cards']}
+        for index, row in enumerate(tables[table]):
+            ref = {'table': table, 'row': index}
+            card, predecessor = cards[row[entity]], cards[row[prerequisite]]
+            assert {'id': predecessor['id'], 'source_ref': ref} in card['rule']['prerequisites']
+            assert any(r['type'] == 'enables_promotion' and r['target'] == card['id'] and r['source_ref'] == ref
+                       for r in predecessor['relations'])

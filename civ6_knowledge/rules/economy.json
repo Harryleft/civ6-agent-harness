@@ -48233,7 +48233,17 @@
         "en_US": "Air Defense Initiative",
         "zh_Hans_CN": "防空计划"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 0,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EMBRASURE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -48263,18 +48273,16 @@
             "zh_Hans_CN": "防空计划"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_AIR_DEFENSE_INITIATIVE",
-              "GovernorType": "GOVERNOR_THE_DEFENDER"
-            },
+            "id": "GOVERNOR_PROMOTION_EMBRASURE",
             "source_ref": {
               "row": 0,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_AIR_DEFENSE_INITIATIVE",
@@ -48283,6 +48291,16 @@
             "source_ref": {
               "row": 0,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_AIR_DEFENSE_INITIATIVE",
+              "GovernorType": "GOVERNOR_THE_DEFENDER"
+            },
+            "source_ref": {
+              "row": 0,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -48348,11 +48366,11 @@
         },
         {
           "row": 0,
-          "table": "GovernorPromotionSets"
+          "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 0,
-          "table": "GovernorPromotionPrereqs"
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 0,
@@ -48385,7 +48403,26 @@
         "en_US": "Affluence",
         "zh_Hans_CN": "富裕"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 1,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_AMBASSADOR_MESSENGER",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 3,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_AMBASSADOR_FOREIGN_INVESTOR",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -48415,18 +48452,16 @@
             "zh_Hans_CN": "富裕"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_AMBASSADOR_AFFLUENCE",
-              "GovernorType": "GOVERNOR_THE_AMBASSADOR"
-            },
+            "id": "GOVERNOR_PROMOTION_AMBASSADOR_MESSENGER",
             "source_ref": {
               "row": 1,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_AMBASSADOR_AFFLUENCE",
@@ -48445,6 +48480,16 @@
             "source_ref": {
               "row": 3,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_AMBASSADOR_AFFLUENCE",
+              "GovernorType": "GOVERNOR_THE_AMBASSADOR"
+            },
+            "source_ref": {
+              "row": 1,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -48496,15 +48541,15 @@
         },
         {
           "row": 1,
-          "table": "GovernorPromotionSets"
-        },
-        {
-          "row": 1,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 3,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 1,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 1,
@@ -48533,7 +48578,26 @@
         "en_US": "Emissary",
         "zh_Hans_CN": "使者"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 2,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_AMBASSADOR_MESSENGER",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 28,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_LOCAL_INFORMANTS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -48563,18 +48627,16 @@
             "zh_Hans_CN": "使者"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_AMBASSADOR_EMISSARY",
-              "GovernorType": "GOVERNOR_THE_AMBASSADOR"
-            },
+            "id": "GOVERNOR_PROMOTION_AMBASSADOR_MESSENGER",
             "source_ref": {
               "row": 2,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_AMBASSADOR_EMISSARY",
@@ -48593,6 +48655,16 @@
             "source_ref": {
               "row": 28,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_AMBASSADOR_EMISSARY",
+              "GovernorType": "GOVERNOR_THE_AMBASSADOR"
+            },
+            "source_ref": {
+              "row": 2,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -48672,15 +48744,15 @@
         },
         {
           "row": 2,
-          "table": "GovernorPromotionSets"
-        },
-        {
-          "row": 2,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 28,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 2,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 2,
@@ -48717,7 +48789,26 @@
         "en_US": "Foreign Investor",
         "zh_Hans_CN": "外国投资者"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 3,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_AMBASSADOR_AFFLUENCE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 4,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_AMBASSADOR_PUPPETEER",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -48747,18 +48838,16 @@
             "zh_Hans_CN": "外国投资者"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_AMBASSADOR_FOREIGN_INVESTOR",
-              "GovernorType": "GOVERNOR_THE_AMBASSADOR"
-            },
+            "id": "GOVERNOR_PROMOTION_AMBASSADOR_AFFLUENCE",
             "source_ref": {
               "row": 3,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_AMBASSADOR_FOREIGN_INVESTOR",
@@ -48777,6 +48866,16 @@
             "source_ref": {
               "row": 4,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_AMBASSADOR_FOREIGN_INVESTOR",
+              "GovernorType": "GOVERNOR_THE_AMBASSADOR"
+            },
+            "source_ref": {
+              "row": 3,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -48828,15 +48927,15 @@
         },
         {
           "row": 3,
-          "table": "GovernorPromotionSets"
-        },
-        {
-          "row": 3,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 4,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 3,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 3,
@@ -48865,7 +48964,26 @@
         "en_US": "Messenger",
         "zh_Hans_CN": "信使"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 1,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_AMBASSADOR_AFFLUENCE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 2,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_AMBASSADOR_EMISSARY",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -48899,16 +49017,6 @@
         "related_records": [
           {
             "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_AMBASSADOR_MESSENGER",
-              "GovernorType": "GOVERNOR_THE_AMBASSADOR"
-            },
-            "source_ref": {
-              "row": 4,
-              "table": "GovernorPromotionSets"
-            }
-          },
-          {
-            "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_AMBASSADOR_AFFLUENCE",
               "PrereqGovernorPromotion": "GOVERNOR_PROMOTION_AMBASSADOR_MESSENGER"
             },
@@ -48925,6 +49033,16 @@
             "source_ref": {
               "row": 2,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_AMBASSADOR_MESSENGER",
+              "GovernorType": "GOVERNOR_THE_AMBASSADOR"
+            },
+            "source_ref": {
+              "row": 4,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -48989,16 +49107,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 4,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 1,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 2,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 4,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 4,
@@ -49031,7 +49149,26 @@
         "en_US": "Puppeteer",
         "zh_Hans_CN": "幕后主脑"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 4,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_AMBASSADOR_FOREIGN_INVESTOR",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 5,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_LOCAL_INFORMANTS",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -49061,18 +49198,23 @@
             "zh_Hans_CN": "幕后主脑"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_AMBASSADOR_PUPPETEER",
-              "GovernorType": "GOVERNOR_THE_AMBASSADOR"
-            },
+            "id": "GOVERNOR_PROMOTION_AMBASSADOR_FOREIGN_INVESTOR",
             "source_ref": {
-              "row": 5,
-              "table": "GovernorPromotionSets"
+              "row": 4,
+              "table": "GovernorPromotionPrereqs"
             }
           },
+          {
+            "id": "GOVERNOR_PROMOTION_LOCAL_INFORMANTS",
+            "source_ref": {
+              "row": 5,
+              "table": "GovernorPromotionPrereqs"
+            }
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_AMBASSADOR_PUPPETEER",
@@ -49091,6 +49233,16 @@
             "source_ref": {
               "row": 5,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_AMBASSADOR_PUPPETEER",
+              "GovernorType": "GOVERNOR_THE_AMBASSADOR"
+            },
+            "source_ref": {
+              "row": 5,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -49155,16 +49307,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 5,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 4,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 5,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 5,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 5,
@@ -49197,7 +49349,26 @@
         "en_US": "Aquaculture",
         "zh_Hans_CN": "水产养殖"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 6,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_BUILDER_GUILDMASTER",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 46,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_WATER_WORKS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -49227,18 +49398,16 @@
             "zh_Hans_CN": "水产养殖"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_AQUACULTURE",
-              "GovernorType": "GOVERNOR_THE_BUILDER"
-            },
+            "id": "GOVERNOR_PROMOTION_BUILDER_GUILDMASTER",
             "source_ref": {
               "row": 6,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_AQUACULTURE",
@@ -49257,6 +49426,16 @@
             "source_ref": {
               "row": 46,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_AQUACULTURE",
+              "GovernorType": "GOVERNOR_THE_BUILDER"
+            },
+            "source_ref": {
+              "row": 6,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -49322,15 +49501,15 @@
         },
         {
           "row": 6,
-          "table": "GovernorPromotionSets"
-        },
-        {
-          "row": 6,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 46,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 6,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 6,
@@ -49363,7 +49542,26 @@
         "en_US": "Guildmaster",
         "zh_Hans_CN": "公会首领"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 6,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_AQUACULTURE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 47,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_ZONING_COMMISSIONER",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -49397,16 +49595,6 @@
         "related_records": [
           {
             "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_BUILDER_GUILDMASTER",
-              "GovernorType": "GOVERNOR_THE_BUILDER"
-            },
-            "source_ref": {
-              "row": 7,
-              "table": "GovernorPromotionSets"
-            }
-          },
-          {
-            "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_AQUACULTURE",
               "PrereqGovernorPromotion": "GOVERNOR_PROMOTION_BUILDER_GUILDMASTER"
             },
@@ -49423,6 +49611,16 @@
             "source_ref": {
               "row": 47,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_BUILDER_GUILDMASTER",
+              "GovernorType": "GOVERNOR_THE_BUILDER"
+            },
+            "source_ref": {
+              "row": 7,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -49581,16 +49779,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 7,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 6,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 47,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 7,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 7,
@@ -49651,7 +49849,26 @@
         "en_US": "Capou Agha",
         "zh_Hans_CN": "卡普阿迦"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 7,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_SERASKER",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 24,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_GRAND_VISIER",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -49681,18 +49898,16 @@
             "zh_Hans_CN": "卡普阿迦"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_CAPOU_AGHA",
-              "GovernorType": "GOVERNOR_IBRAHIM"
-            },
+            "id": "GOVERNOR_PROMOTION_SERASKER",
             "source_ref": {
-              "row": 8,
-              "table": "GovernorPromotionSets"
+              "row": 7,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_CAPOU_AGHA",
@@ -49711,6 +49926,16 @@
             "source_ref": {
               "row": 24,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_CAPOU_AGHA",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 8,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -49789,16 +50014,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 8,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 7,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 24,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 8,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 8,
@@ -49835,7 +50060,26 @@
         "en_US": "Bishop",
         "zh_Hans_CN": "大主教"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 11,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_CARDINAL_GRAND_INQUISITOR",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 12,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_CARDINAL_LAYING_ON_OF_HANDS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -49869,16 +50113,6 @@
         "related_records": [
           {
             "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_CARDINAL_BISHOP",
-              "GovernorType": "GOVERNOR_THE_CARDINAL"
-            },
-            "source_ref": {
-              "row": 9,
-              "table": "GovernorPromotionSets"
-            }
-          },
-          {
-            "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_CARDINAL_GRAND_INQUISITOR",
               "PrereqGovernorPromotion": "GOVERNOR_PROMOTION_CARDINAL_BISHOP"
             },
@@ -49895,6 +50129,16 @@
             "source_ref": {
               "row": 12,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_CARDINAL_BISHOP",
+              "GovernorType": "GOVERNOR_THE_CARDINAL"
+            },
+            "source_ref": {
+              "row": 9,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -50026,16 +50270,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 9,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 11,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 12,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 9,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 9,
@@ -50088,7 +50332,44 @@
         "en_US": "Citadel of God",
         "zh_Hans_CN": "神之堡垒"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 8,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_CARDINAL_GRAND_INQUISITOR",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 9,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_CARDINAL_LAYING_ON_OF_HANDS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 10,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_CARDINAL_DIVINE_ARCHITECT",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 13,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_CARDINAL_PATRON_SAINT",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -50118,18 +50399,23 @@
             "zh_Hans_CN": "神之堡垒"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_CARDINAL_CITADEL_OF_GOD",
-              "GovernorType": "GOVERNOR_THE_CARDINAL"
-            },
+            "id": "GOVERNOR_PROMOTION_CARDINAL_GRAND_INQUISITOR",
             "source_ref": {
-              "row": 10,
-              "table": "GovernorPromotionSets"
+              "row": 8,
+              "table": "GovernorPromotionPrereqs"
             }
           },
+          {
+            "id": "GOVERNOR_PROMOTION_CARDINAL_LAYING_ON_OF_HANDS",
+            "source_ref": {
+              "row": 9,
+              "table": "GovernorPromotionPrereqs"
+            }
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_CARDINAL_CITADEL_OF_GOD",
@@ -50168,6 +50454,16 @@
             "source_ref": {
               "row": 13,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_CARDINAL_CITADEL_OF_GOD",
+              "GovernorType": "GOVERNOR_THE_CARDINAL"
+            },
+            "source_ref": {
+              "row": 10,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -50366,10 +50662,6 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 10,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 8,
           "table": "GovernorPromotionPrereqs"
         },
@@ -50384,6 +50676,10 @@
         {
           "row": 13,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 10,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 11,
@@ -50456,7 +50752,17 @@
         "en_US": "Divine Architect",
         "zh_Hans_CN": "神圣建筑师"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 10,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_CARDINAL_CITADEL_OF_GOD",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -50486,18 +50792,16 @@
             "zh_Hans_CN": "神圣建筑师"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_CARDINAL_DIVINE_ARCHITECT",
-              "GovernorType": "GOVERNOR_THE_CARDINAL"
-            },
+            "id": "GOVERNOR_PROMOTION_CARDINAL_CITADEL_OF_GOD",
             "source_ref": {
-              "row": 11,
-              "table": "GovernorPromotionSets"
+              "row": 10,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_CARDINAL_DIVINE_ARCHITECT",
@@ -50506,6 +50810,16 @@
             "source_ref": {
               "row": 10,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_CARDINAL_DIVINE_ARCHITECT",
+              "GovernorType": "GOVERNOR_THE_CARDINAL"
+            },
+            "source_ref": {
+              "row": 11,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -50570,12 +50884,12 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 11,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 10,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 11,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 14,
@@ -50608,7 +50922,26 @@
         "en_US": "Grand Inquisitor",
         "zh_Hans_CN": "大审判官"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 8,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_CARDINAL_CITADEL_OF_GOD",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 11,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_CARDINAL_BISHOP",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -50638,18 +50971,16 @@
             "zh_Hans_CN": "大审判官"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_CARDINAL_GRAND_INQUISITOR",
-              "GovernorType": "GOVERNOR_THE_CARDINAL"
-            },
+            "id": "GOVERNOR_PROMOTION_CARDINAL_BISHOP",
             "source_ref": {
-              "row": 12,
-              "table": "GovernorPromotionSets"
+              "row": 11,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_CARDINAL_CITADEL_OF_GOD",
@@ -50668,6 +50999,16 @@
             "source_ref": {
               "row": 11,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_CARDINAL_GRAND_INQUISITOR",
+              "GovernorType": "GOVERNOR_THE_CARDINAL"
+            },
+            "source_ref": {
+              "row": 12,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -50732,16 +51073,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 12,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 8,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 11,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 12,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 15,
@@ -50774,7 +51115,26 @@
         "en_US": "Laying On Of Hands",
         "zh_Hans_CN": "按手礼"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 9,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_CARDINAL_CITADEL_OF_GOD",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 12,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_CARDINAL_BISHOP",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -50804,18 +51164,16 @@
             "zh_Hans_CN": "按手礼"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_CARDINAL_LAYING_ON_OF_HANDS",
-              "GovernorType": "GOVERNOR_THE_CARDINAL"
-            },
+            "id": "GOVERNOR_PROMOTION_CARDINAL_BISHOP",
             "source_ref": {
-              "row": 13,
-              "table": "GovernorPromotionSets"
+              "row": 12,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_CARDINAL_CITADEL_OF_GOD",
@@ -50834,6 +51192,16 @@
             "source_ref": {
               "row": 12,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_CARDINAL_LAYING_ON_OF_HANDS",
+              "GovernorType": "GOVERNOR_THE_CARDINAL"
+            },
+            "source_ref": {
+              "row": 13,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -50951,16 +51319,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 13,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 9,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 12,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 13,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 16,
@@ -51009,7 +51377,17 @@
         "en_US": "Patron Saint",
         "zh_Hans_CN": "主保圣人"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 13,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_CARDINAL_CITADEL_OF_GOD",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -51039,18 +51417,16 @@
             "zh_Hans_CN": "主保圣人"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_CARDINAL_PATRON_SAINT",
-              "GovernorType": "GOVERNOR_THE_CARDINAL"
-            },
+            "id": "GOVERNOR_PROMOTION_CARDINAL_CITADEL_OF_GOD",
             "source_ref": {
-              "row": 14,
-              "table": "GovernorPromotionSets"
+              "row": 13,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_CARDINAL_PATRON_SAINT",
@@ -51059,6 +51435,16 @@
             "source_ref": {
               "row": 13,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_CARDINAL_PATRON_SAINT",
+              "GovernorType": "GOVERNOR_THE_CARDINAL"
+            },
+            "source_ref": {
+              "row": 14,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -51123,12 +51509,12 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 14,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 13,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 14,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 18,
@@ -51161,7 +51547,26 @@
         "en_US": "Defense Logistics",
         "zh_Hans_CN": "城防后勤"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 14,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_REDOUBT",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 21,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EMBRASURE",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -51191,18 +51596,16 @@
             "zh_Hans_CN": "城防后勤"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_DEFENSE_LOGISTICS",
-              "GovernorType": "GOVERNOR_THE_DEFENDER"
-            },
+            "id": "GOVERNOR_PROMOTION_REDOUBT",
             "source_ref": {
-              "row": 15,
-              "table": "GovernorPromotionSets"
+              "row": 14,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_DEFENSE_LOGISTICS",
@@ -51221,6 +51624,16 @@
             "source_ref": {
               "row": 21,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_DEFENSE_LOGISTICS",
+              "GovernorType": "GOVERNOR_THE_DEFENDER"
+            },
+            "source_ref": {
+              "row": 15,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -51338,16 +51751,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 15,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 14,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 21,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 15,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 19,
@@ -51396,7 +51809,17 @@
         "en_US": "Arms Race Proponent",
         "zh_Hans_CN": "军备竞赛倡导者"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 15,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EMBRASURE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -51426,18 +51849,16 @@
             "zh_Hans_CN": "军备竞赛倡导者"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_EDUCATOR_ARMS_RACE_PROPONENT",
-              "GovernorType": "GOVERNOR_THE_DEFENDER"
-            },
+            "id": "GOVERNOR_PROMOTION_EMBRASURE",
             "source_ref": {
-              "row": 16,
-              "table": "GovernorPromotionSets"
+              "row": 15,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_EDUCATOR_ARMS_RACE_PROPONENT",
@@ -51446,6 +51867,16 @@
             "source_ref": {
               "row": 15,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_EDUCATOR_ARMS_RACE_PROPONENT",
+              "GovernorType": "GOVERNOR_THE_DEFENDER"
+            },
+            "source_ref": {
+              "row": 16,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -51692,12 +52123,12 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 16,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 15,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 16,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 21,
@@ -51782,7 +52213,26 @@
         "en_US": "Connoisseur",
         "zh_Hans_CN": "鉴赏家"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 16,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EDUCATOR_LIBRARIAN",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 17,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EDUCATOR_GRANTS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -51812,18 +52262,16 @@
             "zh_Hans_CN": "鉴赏家"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_EDUCATOR_CONNOISSEUR",
-              "GovernorType": "GOVERNOR_THE_EDUCATOR"
-            },
+            "id": "GOVERNOR_PROMOTION_EDUCATOR_LIBRARIAN",
             "source_ref": {
-              "row": 17,
-              "table": "GovernorPromotionSets"
+              "row": 16,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_EDUCATOR_CONNOISSEUR",
@@ -51842,6 +52290,16 @@
             "source_ref": {
               "row": 17,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_EDUCATOR_CONNOISSEUR",
+              "GovernorType": "GOVERNOR_THE_EDUCATOR"
+            },
+            "source_ref": {
+              "row": 17,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -51920,16 +52378,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 17,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 16,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 17,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 17,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 25,
@@ -51966,7 +52424,44 @@
         "en_US": "Grants",
         "zh_Hans_CN": "拨款"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 17,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EDUCATOR_CONNOISSEUR",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 18,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EDUCATOR_RESEARCHER",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EDUCATOR_SPACE_INITIATIVE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 30,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_MERCHANT_CURATOR",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -51996,18 +52491,23 @@
             "zh_Hans_CN": "拨款"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_EDUCATOR_GRANTS",
-              "GovernorType": "GOVERNOR_THE_EDUCATOR"
-            },
+            "id": "GOVERNOR_PROMOTION_EDUCATOR_CONNOISSEUR",
             "source_ref": {
-              "row": 18,
-              "table": "GovernorPromotionSets"
+              "row": 17,
+              "table": "GovernorPromotionPrereqs"
             }
           },
+          {
+            "id": "GOVERNOR_PROMOTION_EDUCATOR_RESEARCHER",
+            "source_ref": {
+              "row": 18,
+              "table": "GovernorPromotionPrereqs"
+            }
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_EDUCATOR_GRANTS",
@@ -52046,6 +52546,16 @@
             "source_ref": {
               "row": 30,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_EDUCATOR_GRANTS",
+              "GovernorType": "GOVERNOR_THE_EDUCATOR"
+            },
+            "source_ref": {
+              "row": 18,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -52110,10 +52620,6 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 18,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 17,
           "table": "GovernorPromotionPrereqs"
         },
@@ -52128,6 +52634,10 @@
         {
           "row": 30,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 18,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 26,
@@ -52160,7 +52670,26 @@
         "en_US": "Librarian",
         "zh_Hans_CN": "图书馆员"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 16,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EDUCATOR_CONNOISSEUR",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 19,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EDUCATOR_RESEARCHER",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -52194,16 +52723,6 @@
         "related_records": [
           {
             "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_EDUCATOR_LIBRARIAN",
-              "GovernorType": "GOVERNOR_THE_EDUCATOR"
-            },
-            "source_ref": {
-              "row": 19,
-              "table": "GovernorPromotionSets"
-            }
-          },
-          {
-            "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_EDUCATOR_CONNOISSEUR",
               "PrereqGovernorPromotion": "GOVERNOR_PROMOTION_EDUCATOR_LIBRARIAN"
             },
@@ -52220,6 +52739,16 @@
             "source_ref": {
               "row": 19,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_EDUCATOR_LIBRARIAN",
+              "GovernorType": "GOVERNOR_THE_EDUCATOR"
+            },
+            "source_ref": {
+              "row": 19,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -52354,16 +52883,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 19,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 16,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 19,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 19,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 27,
@@ -52416,7 +52945,26 @@
         "en_US": "Researcher",
         "zh_Hans_CN": "研究员"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 18,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EDUCATOR_GRANTS",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 19,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EDUCATOR_LIBRARIAN",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -52446,18 +52994,16 @@
             "zh_Hans_CN": "研究员"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_EDUCATOR_RESEARCHER",
-              "GovernorType": "GOVERNOR_THE_EDUCATOR"
-            },
+            "id": "GOVERNOR_PROMOTION_EDUCATOR_LIBRARIAN",
             "source_ref": {
-              "row": 20,
-              "table": "GovernorPromotionSets"
+              "row": 19,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_EDUCATOR_GRANTS",
@@ -52476,6 +53022,16 @@
             "source_ref": {
               "row": 19,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_EDUCATOR_RESEARCHER",
+              "GovernorType": "GOVERNOR_THE_EDUCATOR"
+            },
+            "source_ref": {
+              "row": 20,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -52554,16 +53110,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 20,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 18,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 19,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 20,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 29,
@@ -52600,7 +53156,17 @@
         "en_US": "Space Initiative",
         "zh_Hans_CN": "太空计划"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EDUCATOR_GRANTS",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -52630,18 +53196,16 @@
             "zh_Hans_CN": "太空计划"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_EDUCATOR_SPACE_INITIATIVE",
-              "GovernorType": "GOVERNOR_THE_EDUCATOR"
-            },
+            "id": "GOVERNOR_PROMOTION_EDUCATOR_GRANTS",
             "source_ref": {
-              "row": 21,
-              "table": "GovernorPromotionSets"
+              "row": 20,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_EDUCATOR_SPACE_INITIATIVE",
@@ -52650,6 +53214,16 @@
             "source_ref": {
               "row": 20,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_EDUCATOR_SPACE_INITIATIVE",
+              "GovernorType": "GOVERNOR_THE_EDUCATOR"
+            },
+            "source_ref": {
+              "row": 21,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -52714,12 +53288,12 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 21,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 20,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 21,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 30,
@@ -52752,7 +53326,44 @@
         "en_US": "Embrasure",
         "zh_Hans_CN": "射击孔"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 0,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_AIR_DEFENSE_INITIATIVE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 15,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EDUCATOR_ARMS_RACE_PROPONENT",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 21,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_DEFENSE_LOGISTICS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 22,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_GARRISON_COMMANDER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -52782,18 +53393,23 @@
             "zh_Hans_CN": "射击孔"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_EMBRASURE",
-              "GovernorType": "GOVERNOR_THE_DEFENDER"
-            },
+            "id": "GOVERNOR_PROMOTION_DEFENSE_LOGISTICS",
             "source_ref": {
-              "row": 22,
-              "table": "GovernorPromotionSets"
+              "row": 21,
+              "table": "GovernorPromotionPrereqs"
             }
           },
+          {
+            "id": "GOVERNOR_PROMOTION_GARRISON_COMMANDER",
+            "source_ref": {
+              "row": 22,
+              "table": "GovernorPromotionPrereqs"
+            }
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_AIR_DEFENSE_INITIATIVE",
@@ -52832,6 +53448,16 @@
             "source_ref": {
               "row": 22,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_EMBRASURE",
+              "GovernorType": "GOVERNOR_THE_DEFENDER"
+            },
+            "source_ref": {
+              "row": 22,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -52949,10 +53575,6 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 22,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 0,
           "table": "GovernorPromotionPrereqs"
         },
@@ -52967,6 +53589,10 @@
         {
           "row": 22,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 22,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 31,
@@ -53015,7 +53641,26 @@
         "en_US": "Garrison Commander",
         "zh_Hans_CN": "驻军司令"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 22,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EMBRASURE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 23,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_REDOUBT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -53045,18 +53690,16 @@
             "zh_Hans_CN": "驻军司令"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_GARRISON_COMMANDER",
-              "GovernorType": "GOVERNOR_THE_DEFENDER"
-            },
+            "id": "GOVERNOR_PROMOTION_REDOUBT",
             "source_ref": {
               "row": 23,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_EMBRASURE",
@@ -53075,6 +53718,16 @@
             "source_ref": {
               "row": 23,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_GARRISON_COMMANDER",
+              "GovernorType": "GOVERNOR_THE_DEFENDER"
+            },
+            "source_ref": {
+              "row": 23,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -53206,16 +53859,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 23,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 22,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 23,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 23,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 33,
@@ -53268,7 +53921,26 @@
         "en_US": "Grand Vizier",
         "zh_Hans_CN": "大维齐尔"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 24,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_CAPOU_AGHA",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 25,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_KHASS_ODA_BASHI",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -53298,18 +53970,23 @@
             "zh_Hans_CN": "大维齐尔"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_GRAND_VISIER",
-              "GovernorType": "GOVERNOR_IBRAHIM"
-            },
+            "id": "GOVERNOR_PROMOTION_CAPOU_AGHA",
             "source_ref": {
               "row": 24,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
           },
+          {
+            "id": "GOVERNOR_PROMOTION_KHASS_ODA_BASHI",
+            "source_ref": {
+              "row": 25,
+              "table": "GovernorPromotionPrereqs"
+            }
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_GRAND_VISIER",
@@ -53328,6 +54005,16 @@
             "source_ref": {
               "row": 25,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_GRAND_VISIER",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 24,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -53393,15 +54080,15 @@
         },
         {
           "row": 24,
-          "table": "GovernorPromotionSets"
-        },
-        {
-          "row": 24,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 25,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 24,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 35,
@@ -53434,7 +54121,26 @@
         "en_US": "Head Falconer",
         "zh_Hans_CN": "首席驯鹰师"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 26,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_PASHA",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 27,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_KHASS_ODA_BASHI",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -53464,18 +54170,16 @@
             "zh_Hans_CN": "首席驯鹰师"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_HEAD_FALCONER",
-              "GovernorType": "GOVERNOR_IBRAHIM"
-            },
+            "id": "GOVERNOR_PROMOTION_PASHA",
             "source_ref": {
-              "row": 25,
-              "table": "GovernorPromotionSets"
+              "row": 26,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_HEAD_FALCONER",
@@ -53494,6 +54198,16 @@
             "source_ref": {
               "row": 27,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_HEAD_FALCONER",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 25,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -53558,16 +54272,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 25,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 26,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 27,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 25,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 36,
@@ -53600,7 +54314,26 @@
         "en_US": "Khass-Oda-Bashi",
         "zh_Hans_CN": "卡斯-奥达-巴什"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 25,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_GRAND_VISIER",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 27,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_HEAD_FALCONER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -53630,18 +54363,16 @@
             "zh_Hans_CN": "卡斯-奥达-巴什"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_KHASS_ODA_BASHI",
-              "GovernorType": "GOVERNOR_IBRAHIM"
-            },
+            "id": "GOVERNOR_PROMOTION_HEAD_FALCONER",
             "source_ref": {
-              "row": 26,
-              "table": "GovernorPromotionSets"
+              "row": 27,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_GRAND_VISIER",
@@ -53660,6 +54391,16 @@
             "source_ref": {
               "row": 27,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_KHASS_ODA_BASHI",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 26,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -53724,16 +54465,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 26,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 25,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 27,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 26,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 37,
@@ -53766,7 +54507,26 @@
         "en_US": "Local Informants",
         "zh_Hans_CN": "本地线人"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 5,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_AMBASSADOR_PUPPETEER",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 28,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_AMBASSADOR_EMISSARY",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -53796,18 +54556,16 @@
             "zh_Hans_CN": "本地线人"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_LOCAL_INFORMANTS",
-              "GovernorType": "GOVERNOR_THE_AMBASSADOR"
-            },
+            "id": "GOVERNOR_PROMOTION_AMBASSADOR_EMISSARY",
             "source_ref": {
-              "row": 27,
-              "table": "GovernorPromotionSets"
+              "row": 28,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_AMBASSADOR_PUPPETEER",
@@ -53826,6 +54584,16 @@
             "source_ref": {
               "row": 28,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_LOCAL_INFORMANTS",
+              "GovernorType": "GOVERNOR_THE_AMBASSADOR"
+            },
+            "source_ref": {
+              "row": 27,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -53890,16 +54658,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 27,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 5,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 28,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 27,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 38,
@@ -53932,7 +54700,17 @@
         "en_US": "Contractor",
         "zh_Hans_CN": "发包人"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 29,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_MERCHANT_TAX_COLLECTOR",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -53962,18 +54740,16 @@
             "zh_Hans_CN": "发包人"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_CONTRACTOR",
-              "GovernorType": "GOVERNOR_THE_MERCHANT"
-            },
+            "id": "GOVERNOR_PROMOTION_MERCHANT_TAX_COLLECTOR",
             "source_ref": {
-              "row": 28,
-              "table": "GovernorPromotionSets"
+              "row": 29,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_MERCHANT_CONTRACTOR",
@@ -53982,6 +54758,16 @@
             "source_ref": {
               "row": 29,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_CONTRACTOR",
+              "GovernorType": "GOVERNOR_THE_MERCHANT"
+            },
+            "source_ref": {
+              "row": 28,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -54046,12 +54832,12 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 28,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 29,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 28,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 39,
@@ -54084,7 +54870,17 @@
         "en_US": "Curator",
         "zh_Hans_CN": "策展人"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 30,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_EDUCATOR_GRANTS",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -54114,18 +54910,16 @@
             "zh_Hans_CN": "策展人"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_CURATOR",
-              "GovernorType": "GOVERNOR_THE_EDUCATOR"
-            },
+            "id": "GOVERNOR_PROMOTION_EDUCATOR_GRANTS",
             "source_ref": {
-              "row": 29,
-              "table": "GovernorPromotionSets"
+              "row": 30,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_MERCHANT_CURATOR",
@@ -54134,6 +54928,16 @@
             "source_ref": {
               "row": 30,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_CURATOR",
+              "GovernorType": "GOVERNOR_THE_EDUCATOR"
+            },
+            "source_ref": {
+              "row": 29,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -54492,12 +55296,12 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 29,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 30,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 29,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 40,
@@ -54614,7 +55418,26 @@
         "en_US": "Forestry Management",
         "zh_Hans_CN": "林业管理"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 31,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_MERCHANT_LAND_ACQUISITION",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 34,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_MERCHANT_TAX_COLLECTOR",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -54644,18 +55467,16 @@
             "zh_Hans_CN": "林业管理"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_FORESTRY_MANAGEMENT",
-              "GovernorType": "GOVERNOR_THE_MERCHANT"
-            },
+            "id": "GOVERNOR_PROMOTION_MERCHANT_LAND_ACQUISITION",
             "source_ref": {
-              "row": 30,
-              "table": "GovernorPromotionSets"
+              "row": 31,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_MERCHANT_FORESTRY_MANAGEMENT",
@@ -54674,6 +55495,16 @@
             "source_ref": {
               "row": 34,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_FORESTRY_MANAGEMENT",
+              "GovernorType": "GOVERNOR_THE_MERCHANT"
+            },
+            "source_ref": {
+              "row": 30,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -54869,16 +55700,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 30,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 31,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 34,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 30,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 46,
@@ -54951,7 +55782,26 @@
         "en_US": "Harbormaster",
         "zh_Hans_CN": "港务局长"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 32,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_MERCHANT_LAND_ACQUISITION",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 35,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_MERCHANT_TAX_COLLECTOR",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -54981,18 +55831,16 @@
             "zh_Hans_CN": "港务局长"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_HARBORMASTER",
-              "GovernorType": "GOVERNOR_THE_MERCHANT"
-            },
+            "id": "GOVERNOR_PROMOTION_MERCHANT_LAND_ACQUISITION",
             "source_ref": {
-              "row": 31,
-              "table": "GovernorPromotionSets"
+              "row": 32,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_MERCHANT_HARBORMASTER",
@@ -55011,6 +55859,16 @@
             "source_ref": {
               "row": 35,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_HARBORMASTER",
+              "GovernorType": "GOVERNOR_THE_MERCHANT"
+            },
+            "source_ref": {
+              "row": 31,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -55247,16 +56105,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 31,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 32,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 35,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 31,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 48,
@@ -55341,7 +56199,26 @@
         "en_US": "Land Acquisition",
         "zh_Hans_CN": "土地征用"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 31,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_MERCHANT_FORESTRY_MANAGEMENT",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 32,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_MERCHANT_HARBORMASTER",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -55375,16 +56252,6 @@
         "related_records": [
           {
             "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_LAND_ACQUISITION",
-              "GovernorType": "GOVERNOR_THE_MERCHANT"
-            },
-            "source_ref": {
-              "row": 32,
-              "table": "GovernorPromotionSets"
-            }
-          },
-          {
-            "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_MERCHANT_FORESTRY_MANAGEMENT",
               "PrereqGovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_LAND_ACQUISITION"
             },
@@ -55401,6 +56268,16 @@
             "source_ref": {
               "row": 32,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_LAND_ACQUISITION",
+              "GovernorType": "GOVERNOR_THE_MERCHANT"
+            },
+            "source_ref": {
+              "row": 32,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -55532,16 +56409,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 32,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 31,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 32,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 32,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 50,
@@ -55594,7 +56471,17 @@
         "en_US": "Renewable Subsidizer",
         "zh_Hans_CN": "再生资源补贴"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 33,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_MERCHANT_TAX_COLLECTOR",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -55624,18 +56511,16 @@
             "zh_Hans_CN": "再生资源补贴"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_RENEWABLE_ENERGY",
-              "GovernorType": "GOVERNOR_THE_MERCHANT"
-            },
+            "id": "GOVERNOR_PROMOTION_MERCHANT_TAX_COLLECTOR",
             "source_ref": {
               "row": 33,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_MERCHANT_RENEWABLE_ENERGY",
@@ -55644,6 +56529,16 @@
             "source_ref": {
               "row": 33,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_RENEWABLE_ENERGY",
+              "GovernorType": "GOVERNOR_THE_MERCHANT"
+            },
+            "source_ref": {
+              "row": 33,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -55978,11 +56873,11 @@
         },
         {
           "row": 33,
-          "table": "GovernorPromotionSets"
+          "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 33,
-          "table": "GovernorPromotionPrereqs"
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 52,
@@ -56095,7 +56990,44 @@
         "en_US": "Tax Collector",
         "zh_Hans_CN": "税务员"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 29,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_MERCHANT_CONTRACTOR",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 33,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_MERCHANT_RENEWABLE_ENERGY",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 34,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_MERCHANT_FORESTRY_MANAGEMENT",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 35,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_MERCHANT_HARBORMASTER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -56125,18 +57057,23 @@
             "zh_Hans_CN": "税务员"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_TAX_COLLECTOR",
-              "GovernorType": "GOVERNOR_THE_MERCHANT"
-            },
+            "id": "GOVERNOR_PROMOTION_MERCHANT_FORESTRY_MANAGEMENT",
             "source_ref": {
               "row": 34,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
           },
+          {
+            "id": "GOVERNOR_PROMOTION_MERCHANT_HARBORMASTER",
+            "source_ref": {
+              "row": 35,
+              "table": "GovernorPromotionPrereqs"
+            }
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_MERCHANT_CONTRACTOR",
@@ -56175,6 +57112,16 @@
             "source_ref": {
               "row": 35,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_MERCHANT_TAX_COLLECTOR",
+              "GovernorType": "GOVERNOR_THE_MERCHANT"
+            },
+            "source_ref": {
+              "row": 34,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -56239,10 +57186,6 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 34,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 29,
           "table": "GovernorPromotionPrereqs"
         },
@@ -56257,6 +57200,10 @@
         {
           "row": 35,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 34,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 54,
@@ -56289,7 +57236,26 @@
         "en_US": "Parks and Recreation",
         "zh_Hans_CN": "公园与休憩"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 36,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_REINFORCED_INFRASTRUCTURE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 37,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_WATER_WORKS",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -56319,18 +57285,23 @@
             "zh_Hans_CN": "公园与休憩"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_PARKS_RECREATION",
-              "GovernorType": "GOVERNOR_THE_BUILDER"
-            },
+            "id": "GOVERNOR_PROMOTION_REINFORCED_INFRASTRUCTURE",
             "source_ref": {
-              "row": 35,
-              "table": "GovernorPromotionSets"
+              "row": 36,
+              "table": "GovernorPromotionPrereqs"
             }
           },
+          {
+            "id": "GOVERNOR_PROMOTION_WATER_WORKS",
+            "source_ref": {
+              "row": 37,
+              "table": "GovernorPromotionPrereqs"
+            }
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_PARKS_RECREATION",
@@ -56349,6 +57320,16 @@
             "source_ref": {
               "row": 37,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_PARKS_RECREATION",
+              "GovernorType": "GOVERNOR_THE_BUILDER"
+            },
+            "source_ref": {
+              "row": 35,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -56413,16 +57394,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 35,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 36,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 37,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 35,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 55,
@@ -56455,7 +57436,26 @@
         "en_US": "Pasha",
         "zh_Hans_CN": "帕夏"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 26,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_HEAD_FALCONER",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 45,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_SERASKER",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -56489,16 +57489,6 @@
         "related_records": [
           {
             "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_PASHA",
-              "GovernorType": "GOVERNOR_IBRAHIM"
-            },
-            "source_ref": {
-              "row": 36,
-              "table": "GovernorPromotionSets"
-            }
-          },
-          {
-            "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_HEAD_FALCONER",
               "PrereqGovernorPromotion": "GOVERNOR_PROMOTION_PASHA"
             },
@@ -56515,6 +57505,16 @@
             "source_ref": {
               "row": 45,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_PASHA",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 36,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -56579,16 +57579,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 36,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 26,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 45,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 36,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 56,
@@ -56621,7 +57621,26 @@
         "en_US": "Redoubt",
         "zh_Hans_CN": "棱堡"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 14,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_DEFENSE_LOGISTICS",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 23,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_GARRISON_COMMANDER",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -56655,16 +57674,6 @@
         "related_records": [
           {
             "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_REDOUBT",
-              "GovernorType": "GOVERNOR_THE_DEFENDER"
-            },
-            "source_ref": {
-              "row": 37,
-              "table": "GovernorPromotionSets"
-            }
-          },
-          {
-            "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_DEFENSE_LOGISTICS",
               "PrereqGovernorPromotion": "GOVERNOR_PROMOTION_REDOUBT"
             },
@@ -56681,6 +57690,16 @@
             "source_ref": {
               "row": 23,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_REDOUBT",
+              "GovernorType": "GOVERNOR_THE_DEFENDER"
+            },
+            "source_ref": {
+              "row": 37,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -56745,16 +57764,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 37,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 14,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 23,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 37,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 57,
@@ -56787,7 +57806,26 @@
         "en_US": "Reinforced Materials",
         "zh_Hans_CN": "加固材料"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 36,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_PARKS_RECREATION",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 38,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_ZONING_COMMISSIONER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -56817,18 +57855,16 @@
             "zh_Hans_CN": "加固材料"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_REINFORCED_INFRASTRUCTURE",
-              "GovernorType": "GOVERNOR_THE_BUILDER"
-            },
+            "id": "GOVERNOR_PROMOTION_ZONING_COMMISSIONER",
             "source_ref": {
               "row": 38,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_PARKS_RECREATION",
@@ -56847,6 +57883,16 @@
             "source_ref": {
               "row": 38,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_REINFORCED_INFRASTRUCTURE",
+              "GovernorType": "GOVERNOR_THE_BUILDER"
+            },
+            "source_ref": {
+              "row": 38,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -56911,16 +57957,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 38,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 36,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 38,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 38,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 58,
@@ -56953,7 +57999,26 @@
         "en_US": "Black Marketeer",
         "zh_Hans_CN": "黑市商人"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 39,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_EXPEDITION",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 43,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_VERTICAL_INTEGRATION",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -56983,18 +58048,16 @@
             "zh_Hans_CN": "黑市商人"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_BLACK_MARKETEER",
-              "GovernorType": "GOVERNOR_THE_RESOURCE_MANAGER"
-            },
+            "id": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_EXPEDITION",
             "source_ref": {
               "row": 39,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_BLACK_MARKETEER",
@@ -57013,6 +58076,16 @@
             "source_ref": {
               "row": 43,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_BLACK_MARKETEER",
+              "GovernorType": "GOVERNOR_THE_RESOURCE_MANAGER"
+            },
+            "source_ref": {
+              "row": 39,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -57078,15 +58151,15 @@
         },
         {
           "row": 39,
-          "table": "GovernorPromotionSets"
-        },
-        {
-          "row": 39,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 43,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 39,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 59,
@@ -57119,7 +58192,26 @@
         "en_US": "Provision",
         "zh_Hans_CN": "给养保障"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 39,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_BLACK_MARKETEER",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 40,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_GROUNDBREAKER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -57149,18 +58241,16 @@
             "zh_Hans_CN": "给养保障"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_EXPEDITION",
-              "GovernorType": "GOVERNOR_THE_RESOURCE_MANAGER"
-            },
+            "id": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_GROUNDBREAKER",
             "source_ref": {
               "row": 40,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_BLACK_MARKETEER",
@@ -57179,6 +58269,16 @@
             "source_ref": {
               "row": 40,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_EXPEDITION",
+              "GovernorType": "GOVERNOR_THE_RESOURCE_MANAGER"
+            },
+            "source_ref": {
+              "row": 40,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -57243,16 +58343,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 40,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 39,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 40,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 40,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 60,
@@ -57285,7 +58385,26 @@
         "en_US": "Groundbreaker",
         "zh_Hans_CN": "破土者"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 40,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_EXPEDITION",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 42,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_SURPLUS_LOGISTICS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -57319,16 +58438,6 @@
         "related_records": [
           {
             "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_GROUNDBREAKER",
-              "GovernorType": "GOVERNOR_THE_RESOURCE_MANAGER"
-            },
-            "source_ref": {
-              "row": 41,
-              "table": "GovernorPromotionSets"
-            }
-          },
-          {
-            "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_EXPEDITION",
               "PrereqGovernorPromotion": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_GROUNDBREAKER"
             },
@@ -57345,6 +58454,16 @@
             "source_ref": {
               "row": 42,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_GROUNDBREAKER",
+              "GovernorType": "GOVERNOR_THE_RESOURCE_MANAGER"
+            },
+            "source_ref": {
+              "row": 41,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -57409,16 +58528,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 41,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 40,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 42,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 41,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 61,
@@ -57451,7 +58570,26 @@
         "en_US": "Industrialist",
         "zh_Hans_CN": "实业家"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 41,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_SURPLUS_LOGISTICS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 44,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_VERTICAL_INTEGRATION",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -57481,18 +58619,16 @@
             "zh_Hans_CN": "实业家"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_INDUSTRIALIST",
-              "GovernorType": "GOVERNOR_THE_RESOURCE_MANAGER"
-            },
+            "id": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_SURPLUS_LOGISTICS",
             "source_ref": {
-              "row": 42,
-              "table": "GovernorPromotionSets"
+              "row": 41,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_INDUSTRIALIST",
@@ -57511,6 +58647,16 @@
             "source_ref": {
               "row": 44,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_INDUSTRIALIST",
+              "GovernorType": "GOVERNOR_THE_RESOURCE_MANAGER"
+            },
+            "source_ref": {
+              "row": 42,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -57796,16 +58942,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 42,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 41,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 44,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 42,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 62,
@@ -57902,7 +59048,26 @@
         "en_US": "Surplus Logistics",
         "zh_Hans_CN": "盈余物流"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 41,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_INDUSTRIALIST",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 42,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_GROUNDBREAKER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -57932,18 +59097,16 @@
             "zh_Hans_CN": "盈余物流"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_SURPLUS_LOGISTICS",
-              "GovernorType": "GOVERNOR_THE_RESOURCE_MANAGER"
-            },
+            "id": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_GROUNDBREAKER",
             "source_ref": {
-              "row": 43,
-              "table": "GovernorPromotionSets"
+              "row": 42,
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_INDUSTRIALIST",
@@ -57962,6 +59125,16 @@
             "source_ref": {
               "row": 42,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_SURPLUS_LOGISTICS",
+              "GovernorType": "GOVERNOR_THE_RESOURCE_MANAGER"
+            },
+            "source_ref": {
+              "row": 43,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -58107,16 +59280,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 43,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 41,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 42,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 43,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 66,
@@ -58173,7 +59346,26 @@
         "en_US": "Vertical Integration",
         "zh_Hans_CN": "纵向结合"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 43,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_BLACK_MARKETEER",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 44,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_INDUSTRIALIST",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -58203,18 +59395,23 @@
             "zh_Hans_CN": "纵向结合"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_VERTICAL_INTEGRATION",
-              "GovernorType": "GOVERNOR_THE_RESOURCE_MANAGER"
-            },
+            "id": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_BLACK_MARKETEER",
             "source_ref": {
-              "row": 44,
-              "table": "GovernorPromotionSets"
+              "row": 43,
+              "table": "GovernorPromotionPrereqs"
             }
           },
+          {
+            "id": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_INDUSTRIALIST",
+            "source_ref": {
+              "row": 44,
+              "table": "GovernorPromotionPrereqs"
+            }
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_VERTICAL_INTEGRATION",
@@ -58233,6 +59430,16 @@
             "source_ref": {
               "row": 44,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_RESOURCE_MANAGER_VERTICAL_INTEGRATION",
+              "GovernorType": "GOVERNOR_THE_RESOURCE_MANAGER"
+            },
+            "source_ref": {
+              "row": 44,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -58297,16 +59504,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 44,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 43,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 44,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 44,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 68,
@@ -58339,7 +59546,26 @@
         "en_US": "Serasker",
         "zh_Hans_CN": "塞拉斯克尔"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 7,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_CAPOU_AGHA",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 45,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_PASHA",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -58369,18 +59595,16 @@
             "zh_Hans_CN": "塞拉斯克尔"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_SERASKER",
-              "GovernorType": "GOVERNOR_IBRAHIM"
-            },
+            "id": "GOVERNOR_PROMOTION_PASHA",
             "source_ref": {
               "row": 45,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_CAPOU_AGHA",
@@ -58399,6 +59623,16 @@
             "source_ref": {
               "row": 45,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_SERASKER",
+              "GovernorType": "GOVERNOR_IBRAHIM"
+            },
+            "source_ref": {
+              "row": 45,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -58528,16 +59762,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 45,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 7,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 45,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 45,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 69,
@@ -58590,7 +59824,26 @@
         "en_US": "Water Works",
         "zh_Hans_CN": "自来水工程"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 37,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_PARKS_RECREATION",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 46,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_AQUACULTURE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -58620,18 +59873,16 @@
             "zh_Hans_CN": "自来水工程"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_WATER_WORKS",
-              "GovernorType": "GOVERNOR_THE_BUILDER"
-            },
+            "id": "GOVERNOR_PROMOTION_AQUACULTURE",
             "source_ref": {
               "row": 46,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_PARKS_RECREATION",
@@ -58650,6 +59901,16 @@
             "source_ref": {
               "row": 46,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_WATER_WORKS",
+              "GovernorType": "GOVERNOR_THE_BUILDER"
+            },
+            "source_ref": {
+              "row": 46,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -59055,16 +60316,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 46,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 37,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 46,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 46,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 70,
@@ -59201,7 +60462,26 @@
         "en_US": "Zoning Commissioner",
         "zh_Hans_CN": "规划委员"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 38,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_REINFORCED_INFRASTRUCTURE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 47,
+            "table": "GovernorPromotionPrereqs"
+          },
+          "target": "GOVERNOR_PROMOTION_BUILDER_GUILDMASTER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -59231,18 +60511,16 @@
             "zh_Hans_CN": "规划委员"
           }
         },
-        "prerequisites": [],
-        "related_records": [
+        "prerequisites": [
           {
-            "facts": {
-              "GovernorPromotion": "GOVERNOR_PROMOTION_ZONING_COMMISSIONER",
-              "GovernorType": "GOVERNOR_THE_BUILDER"
-            },
+            "id": "GOVERNOR_PROMOTION_BUILDER_GUILDMASTER",
             "source_ref": {
               "row": 47,
-              "table": "GovernorPromotionSets"
+              "table": "GovernorPromotionPrereqs"
             }
-          },
+          }
+        ],
+        "related_records": [
           {
             "facts": {
               "GovernorPromotionType": "GOVERNOR_PROMOTION_REINFORCED_INFRASTRUCTURE",
@@ -59261,6 +60539,16 @@
             "source_ref": {
               "row": 47,
               "table": "GovernorPromotionPrereqs"
+            }
+          },
+          {
+            "facts": {
+              "GovernorPromotion": "GOVERNOR_PROMOTION_ZONING_COMMISSIONER",
+              "GovernorType": "GOVERNOR_THE_BUILDER"
+            },
+            "source_ref": {
+              "row": 47,
+              "table": "GovernorPromotionSets"
             }
           },
           {
@@ -59325,16 +60613,16 @@
           "table": "GovernorPromotions"
         },
         {
-          "row": 47,
-          "table": "GovernorPromotionSets"
-        },
-        {
           "row": 38,
           "table": "GovernorPromotionPrereqs"
         },
         {
           "row": 47,
           "table": "GovernorPromotionPrereqs"
+        },
+        {
+          "row": 47,
+          "table": "GovernorPromotionSets"
         },
         {
           "row": 74,

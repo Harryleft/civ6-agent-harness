@@ -708,9 +708,15 @@ def generate(snapshot, root=None):
     def relation(card, kind, target, ref):
         card['relations'].append({'type': kind, 'target': target, 'coverage': 'internal' if target in cards else 'external', 'source_ref': ref})
 
-    for table, entity, prerequisite, topic in [('TechnologyPrereqs', 'Technology', 'PrereqTech', 'technologies'),
-                                                ('CivicPrereqs', 'Civic', 'PrereqCivic', 'civics')]:
-        members = {card['id'] for card in topics[topic]}
+    for table, entity, prerequisite, target_table, reverse_relation in [
+        ('TechnologyPrereqs', 'Technology', 'PrereqTech', 'Technologies', 'enables_research'),
+        ('CivicPrereqs', 'Civic', 'PrereqCivic', 'Civics', 'enables_research'),
+        ('UnitPromotionPrereqs', 'UnitPromotion', 'PrereqUnitPromotion', 'UnitPromotions', 'enables_promotion'),
+        ('GovernorPromotionPrereqs', 'GovernorPromotionType', 'PrereqGovernorPromotion', 'GovernorPromotions', 'enables_promotion'),
+    ]:
+        if target_table not in primary:
+            continue
+        members = {card['id'] for card in topics[primary[target_table][0]] if card['summary']['entity_type'] == target_table}
         for index, row in enumerate(tables.get(table, [])):
             if row.get(entity) not in members or row.get(prerequisite) not in members:
                 raise ValueError('dangling prerequisite: ' + table)
@@ -720,7 +726,7 @@ def generate(snapshot, root=None):
             relation(card, 'prerequisite', row[prerequisite], ref)
             predecessor = cards[row[prerequisite]]
             reverse_ref = attach(predecessor, table, index)
-            relation(predecessor, 'enables_research', card['id'], reverse_ref)
+            relation(predecessor, reverse_relation, card['id'], reverse_ref)
 
     for table, id_key in UNLOCKS.items():
         for index, row in enumerate(tables.get(table, [])):

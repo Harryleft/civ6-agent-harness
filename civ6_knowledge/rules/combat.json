@@ -38627,7 +38627,35 @@
         "en_US": "Advanced Engines",
         "zh_Hans_CN": "先进发动机"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 0,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_DECK_CREWS",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 48,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_HANGAR_DECK",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 90,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SCOUT_PLANES",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -38660,7 +38688,22 @@
             "zh_Hans_CN": "先进发动机"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_HANGAR_DECK",
+            "source_ref": {
+              "row": 48,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_SCOUT_PLANES",
+            "source_ref": {
+              "row": 90,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -38796,7 +38839,35 @@
         "en_US": "Advanced Rangefinding",
         "zh_Hans_CN": "先进测距"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 1,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_FORWARD_OBSERVERS",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 92,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SHELLS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 94,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SHRAPNEL",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -38829,7 +38900,22 @@
             "zh_Hans_CN": "先进测距"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_SHELLS",
+            "source_ref": {
+              "row": 92,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_SHRAPNEL",
+            "source_ref": {
+              "row": 94,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -39212,7 +39298,26 @@
         "en_US": "Alpine",
         "zh_Hans_CN": "高山"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 2,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_GUERRILLA",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 3,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SENTRY",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -39385,7 +39490,26 @@
         "en_US": "Ambush",
         "zh_Hans_CN": "埋伏"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 4,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CAMOUFLAGE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 47,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_GUERRILLA",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -39418,7 +39542,15 @@
             "zh_Hans_CN": "埋伏"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_GUERRILLA",
+            "source_ref": {
+              "row": 47,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -39540,7 +39672,53 @@
         "en_US": "Amphibious",
         "zh_Hans_CN": "水陆两栖"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 5,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_COMMANDO",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 6,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_URBAN_WARFARE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 7,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ZWEIHANDER",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 23,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_COMMANDO",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 110,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_TORTOISE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -39573,7 +39751,22 @@
             "zh_Hans_CN": "水陆两栖"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_COMMANDO",
+            "source_ref": {
+              "row": 23,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_TORTOISE",
+            "source_ref": {
+              "row": 110,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -40023,7 +40216,26 @@
         "en_US": "Armor Piercing",
         "zh_Hans_CN": "穿透护甲"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 8,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_BREAKTHROUGH",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 59,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MARAUDING",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -40056,7 +40268,15 @@
             "zh_Hans_CN": "穿透护甲"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_MARAUDING",
+            "source_ref": {
+              "row": 59,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -40245,7 +40465,35 @@
         "en_US": "Arrow Storm",
         "zh_Hans_CN": "风暴之箭"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 9,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_EMPLACEMENT",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 10,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SUPPRESSION",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 112,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_VOLLEY",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -40278,7 +40526,15 @@
             "zh_Hans_CN": "风暴之箭"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_VOLLEY",
+            "source_ref": {
+              "row": 112,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -40516,7 +40772,35 @@
         "en_US": "Auxiliary Ships",
         "zh_Hans_CN": "辅助船"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 11,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CREEPING_ATTACK",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 80,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_REINFORCED_HULL",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 86,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_RUTTER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -40549,7 +40833,22 @@
             "zh_Hans_CN": "辅助船"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_REINFORCED_HULL",
+            "source_ref": {
+              "row": 80,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_RUTTER",
+            "source_ref": {
+              "row": 86,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -40775,7 +41074,17 @@
         "en_US": "Barding",
         "zh_Hans_CN": "战马铠甲"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 12,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ROUT",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -41018,7 +41327,17 @@
         "en_US": "Battlecry",
         "zh_Hans_CN": "战嚎"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 13,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_COMMANDO",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -41434,7 +41753,17 @@
         "en_US": "Boarding",
         "zh_Hans_CN": "登船"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 14,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_HOMING_TORPEDOES",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -41660,7 +41989,17 @@
         "en_US": "Bombardment",
         "zh_Hans_CN": "轰炸"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 15,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ROLLING_BARRAGE",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -41885,7 +42224,26 @@
         "en_US": "Box Formation",
         "zh_Hans_CN": "方阵形式"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 16,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CLOSE_AIR_SUPPORT",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 17,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_TORPEDO_BOMBER",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -42107,7 +42465,26 @@
         "en_US": "Breakthrough",
         "zh_Hans_CN": "突破"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 8,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ARMOR_PIERCING",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 78,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_REACTIVE_ARMOR",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -42140,7 +42517,22 @@
             "zh_Hans_CN": "突破"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_ARMOR_PIERCING",
+            "source_ref": {
+              "row": 8,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_REACTIVE_ARMOR",
+            "source_ref": {
+              "row": 78,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -42331,7 +42723,26 @@
         "en_US": "Camouflage",
         "zh_Hans_CN": "伪装"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 4,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_AMBUSH",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 98,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SPYGLASS",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -42364,7 +42775,22 @@
             "zh_Hans_CN": "伪装"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_AMBUSH",
+            "source_ref": {
+              "row": 4,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_SPYGLASS",
+            "source_ref": {
+              "row": 98,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -42486,7 +42912,17 @@
         "en_US": "Caparison",
         "zh_Hans_CN": "马衣"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 18,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_DEPREDATION",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -42906,7 +43342,17 @@
         "en_US": "Charge",
         "zh_Hans_CN": "冲锋"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 19,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MARAUDING",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -43096,7 +43542,35 @@
         "en_US": "Choke Points",
         "zh_Hans_CN": "咽喉要道"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_HOLD_THE_LINE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 88,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SCHILTRON",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 99,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SQUARE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -43129,7 +43603,22 @@
             "zh_Hans_CN": "咽喉要道"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_SCHILTRON",
+            "source_ref": {
+              "row": 88,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_SQUARE",
+            "source_ref": {
+              "row": 99,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -43575,7 +44064,35 @@
         "en_US": "Close Air Support",
         "zh_Hans_CN": "近距空中支援"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 16,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_BOX_FORMATION",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 21,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_LONG_RANGE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 38,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_EVASIVE_MANEUVERS",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -43608,7 +44125,22 @@
             "zh_Hans_CN": "近距空中支援"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_BOX_FORMATION",
+            "source_ref": {
+              "row": 16,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_EVASIVE_MANEUVERS",
+            "source_ref": {
+              "row": 38,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -43846,7 +44378,17 @@
         "en_US": "Cockpit Armor",
         "zh_Hans_CN": "座舱护甲"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 22,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_STRAFE",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -44054,7 +44596,26 @@
         "en_US": "Coincidence Rangefinding",
         "zh_Hans_CN": "测距一致"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 74,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_PROXIMITY_FUSES",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 102,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SUPPLY_FLEET",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -44087,7 +44648,22 @@
             "zh_Hans_CN": "测距一致"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_PROXIMITY_FUSES",
+            "source_ref": {
+              "row": 74,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_SUPPLY_FLEET",
+            "source_ref": {
+              "row": 102,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -44209,7 +44785,53 @@
         "en_US": "Commando",
         "zh_Hans_CN": "突击队"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 5,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_AMPHIBIOUS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 13,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_BATTLECRY",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 23,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_AMPHIBIOUS",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 24,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_URBAN_WARFARE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 25,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ZWEIHANDER",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -44242,7 +44864,22 @@
             "zh_Hans_CN": "突击队"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_AMPHIBIOUS",
+            "source_ref": {
+              "row": 5,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_BATTLECRY",
+            "source_ref": {
+              "row": 13,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -44475,7 +45112,35 @@
         "en_US": "Convoy",
         "zh_Hans_CN": "护航队"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 26,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CREEPING_ATTACK",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 81,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_REINFORCED_HULL",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 87,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_RUTTER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -44508,7 +45173,22 @@
             "zh_Hans_CN": "护航队"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_REINFORCED_HULL",
+            "source_ref": {
+              "row": 81,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_RUTTER",
+            "source_ref": {
+              "row": 87,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -44693,7 +45373,17 @@
         "en_US": "Coursers",
         "zh_Hans_CN": "追猎者"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 27,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_DOUBLE_ENVELOPMENT",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -45056,7 +45746,26 @@
         "en_US": "Creeping Attack",
         "zh_Hans_CN": "匍匐攻击"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 11,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_AUXILIARY_SHIPS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 26,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CONVOY",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -45089,7 +45798,22 @@
             "zh_Hans_CN": "匍匐攻击"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_AUXILIARY_SHIPS",
+            "source_ref": {
+              "row": 11,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_CONVOY",
+            "source_ref": {
+              "row": 26,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -45278,7 +46002,17 @@
         "en_US": "Crew Weapons",
         "zh_Hans_CN": "重武器"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 28,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SHELLS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -45595,7 +46329,35 @@
         "en_US": "Deck Crews",
         "zh_Hans_CN": "甲板专员"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 0,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ADVANCED_ENGINES",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 29,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SUPER_CARRIER",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 42,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_FOLDING_WINGS",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -45628,7 +46390,22 @@
             "zh_Hans_CN": "甲板专员"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_ADVANCED_ENGINES",
+            "source_ref": {
+              "row": 0,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_FOLDING_WINGS",
+            "source_ref": {
+              "row": 42,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -45746,7 +46523,35 @@
         "en_US": "Depredation",
         "zh_Hans_CN": "掠夺"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 18,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CAPARISON",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 30,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_PURSUIT",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 31,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SPIKING_THE_GUNS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -45779,7 +46584,15 @@
             "zh_Hans_CN": "掠夺"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_CAPARISON",
+            "source_ref": {
+              "row": 18,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -45915,7 +46728,17 @@
         "en_US": "Dogfighting",
         "zh_Hans_CN": "空中缠斗"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 32,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_INTERCEPTOR",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -46123,7 +46946,35 @@
         "en_US": "Double Envelopment",
         "zh_Hans_CN": "两翼包围"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 27,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_COURSERS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 33,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_PURSUIT",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 34,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SPIKING_THE_GUNS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -46156,7 +47007,15 @@
             "zh_Hans_CN": "两翼包围"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_COURSERS",
+            "source_ref": {
+              "row": 27,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -46292,7 +47151,26 @@
         "en_US": "Drop Tanks",
         "zh_Hans_CN": "副油箱"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 46,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_GROUND_CREWS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 107,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_TANK_BUSTER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -46325,7 +47203,22 @@
             "zh_Hans_CN": "副油箱"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_GROUND_CREWS",
+            "source_ref": {
+              "row": 46,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_TANK_BUSTER",
+            "source_ref": {
+              "row": 107,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -46447,7 +47340,17 @@
         "en_US": "Echelon",
         "zh_Hans_CN": "梯队"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 35,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SQUARE",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -46708,7 +47611,26 @@
         "en_US": "Elite Guard",
         "zh_Hans_CN": "精英卫队"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 111,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_URBAN_WARFARE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 113,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ZWEIHANDER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -46741,7 +47663,22 @@
             "zh_Hans_CN": "精英卫队"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_URBAN_WARFARE",
+            "source_ref": {
+              "row": 111,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_ZWEIHANDER",
+            "source_ref": {
+              "row": 113,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -46932,7 +47869,17 @@
         "en_US": "Embolon",
         "zh_Hans_CN": "楔形阵"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 36,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_REINFORCED_HULL",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -47140,7 +48087,35 @@
         "en_US": "Emplacement",
         "zh_Hans_CN": "炮台"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 9,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ARROW_STORM",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 37,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_EXPERT_MARKSMAN",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 53,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_INCENDIARIES",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -47173,7 +48148,22 @@
             "zh_Hans_CN": "炮台"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_ARROW_STORM",
+            "source_ref": {
+              "row": 9,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_INCENDIARIES",
+            "source_ref": {
+              "row": 53,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -47446,7 +48436,26 @@
         "en_US": "Escort Mobility",
         "zh_Hans_CN": "护卫队机动性"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 75,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_PURSUIT",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 97,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SPIKING_THE_GUNS",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -47479,7 +48488,22 @@
             "zh_Hans_CN": "护卫队机动性"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_PURSUIT",
+            "source_ref": {
+              "row": 75,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_SPIKING_THE_GUNS",
+            "source_ref": {
+              "row": 97,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -47601,7 +48625,26 @@
         "en_US": "Evasive Maneuvers",
         "zh_Hans_CN": "机动规避"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 38,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CLOSE_AIR_SUPPORT",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 39,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_TORPEDO_BOMBER",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -47823,7 +48866,35 @@
         "en_US": "Expert Crew",
         "zh_Hans_CN": "专家组"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 40,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_FORWARD_OBSERVERS",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 93,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SHELLS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 95,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SHRAPNEL",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -47856,7 +48927,22 @@
             "zh_Hans_CN": "专家组"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_SHELLS",
+            "source_ref": {
+              "row": 93,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_SHRAPNEL",
+            "source_ref": {
+              "row": 95,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -47992,7 +49078,26 @@
         "en_US": "Expert Marksman",
         "zh_Hans_CN": "神枪手"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 37,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_EMPLACEMENT",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 103,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SUPPRESSION",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -48025,7 +49130,22 @@
             "zh_Hans_CN": "神枪手"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_EMPLACEMENT",
+            "source_ref": {
+              "row": 37,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_SUPPRESSION",
+            "source_ref": {
+              "row": 103,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -48147,7 +49267,17 @@
         "en_US": "Flight Deck",
         "zh_Hans_CN": "飞行甲板"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 41,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_HANGAR_DECK",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -48288,7 +49418,35 @@
         "en_US": "Folding Wings",
         "zh_Hans_CN": "折翼"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 42,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_DECK_CREWS",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 43,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SUPER_CARRIER",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 49,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_HANGAR_DECK",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -48321,7 +49479,15 @@
             "zh_Hans_CN": "折翼"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_HANGAR_DECK",
+            "source_ref": {
+              "row": 49,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -48457,7 +49623,26 @@
         "en_US": "Forward Observers",
         "zh_Hans_CN": "前方观察员"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 1,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ADVANCED_RANGEFINDING",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 40,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_EXPERT_CREW",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -48490,7 +49675,22 @@
             "zh_Hans_CN": "前方观察员"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_ADVANCED_RANGEFINDING",
+            "source_ref": {
+              "row": 1,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_EXPERT_CREW",
+            "source_ref": {
+              "row": 40,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -48612,7 +49812,17 @@
         "en_US": "Garrison",
         "zh_Hans_CN": "驻军"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 44,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_INCENDIARIES",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -50081,7 +51291,17 @@
         "en_US": "Grape Shot",
         "zh_Hans_CN": "霰弹"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 45,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SHRAPNEL",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -50289,7 +51509,26 @@
         "en_US": "Ground Crews",
         "zh_Hans_CN": "地勤人员"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 46,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_DROP_TANKS",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 55,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_INTERCEPTOR",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -50322,7 +51561,15 @@
             "zh_Hans_CN": "地勤人员"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_INTERCEPTOR",
+            "source_ref": {
+              "row": 55,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -50426,7 +51673,35 @@
         "en_US": "Guerrilla",
         "zh_Hans_CN": "游击队"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 2,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ALPINE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 47,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_AMBUSH",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 76,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_RANGER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -50459,7 +51734,22 @@
             "zh_Hans_CN": "游击队"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_ALPINE",
+            "source_ref": {
+              "row": 2,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_RANGER",
+            "source_ref": {
+              "row": 76,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -50595,7 +51885,35 @@
         "en_US": "Hangar Deck",
         "zh_Hans_CN": "机库甲板"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 41,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_FLIGHT_DECK",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 48,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ADVANCED_ENGINES",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 49,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_FOLDING_WINGS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -50628,7 +51946,15 @@
             "zh_Hans_CN": "机库甲板"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_FLIGHT_DECK",
+            "source_ref": {
+              "row": 41,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -50891,7 +52217,17 @@
         "en_US": "Helmsman",
         "zh_Hans_CN": "舵手"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 50,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_RUTTER",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -51032,7 +52368,26 @@
         "en_US": "Hold the Line",
         "zh_Hans_CN": "压阵"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CHOKE_POINTS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 79,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_REDEPLOY",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -51065,7 +52420,22 @@
             "zh_Hans_CN": "压阵"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_CHOKE_POINTS",
+            "source_ref": {
+              "row": 20,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_REDEPLOY",
+            "source_ref": {
+              "row": 79,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -51535,7 +52905,44 @@
         "en_US": "Homing Torpedoes",
         "zh_Hans_CN": "自导鱼雷"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 14,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_BOARDING",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 51,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SILENT_RUNNING",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 52,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SWIFT_KEEL",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 104,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SWIFT_KEEL",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -51568,7 +52975,22 @@
             "zh_Hans_CN": "自导鱼雷"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_BOARDING",
+            "source_ref": {
+              "row": 14,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_SWIFT_KEEL",
+            "source_ref": {
+              "row": 104,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -51785,7 +53207,35 @@
         "en_US": "Incendiaries",
         "zh_Hans_CN": "燃烧弹"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 44,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_GARRISON",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 53,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_EMPLACEMENT",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 54,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SUPPRESSION",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -51818,7 +53268,15 @@
             "zh_Hans_CN": "燃烧弹"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_GARRISON",
+            "source_ref": {
+              "row": 44,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -52310,7 +53768,26 @@
         "en_US": "Interceptor",
         "zh_Hans_CN": "拦截机"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 32,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_DOGFIGHTING",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 55,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_GROUND_CREWS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -52343,7 +53820,15 @@
             "zh_Hans_CN": "拦截机"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_DOGFIGHTING",
+            "source_ref": {
+              "row": 32,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -52532,7 +54017,17 @@
         "en_US": "Line of Battle",
         "zh_Hans_CN": "战斗队形"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 56,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_PREPARATORY_FIRE",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -52775,7 +54270,26 @@
         "en_US": "Long Range",
         "zh_Hans_CN": "远程"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 21,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CLOSE_AIR_SUPPORT",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 57,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SUPERFORTRESS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -52808,7 +54322,15 @@
             "zh_Hans_CN": "远程"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_CLOSE_AIR_SUPPORT",
+            "source_ref": {
+              "row": 21,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -52930,7 +54452,17 @@
         "en_US": "Loot",
         "zh_Hans_CN": "掠夺"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 58,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SWIFT_KEEL",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -53089,7 +54621,44 @@
         "en_US": "Marauding",
         "zh_Hans_CN": "抢劫"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 19,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CHARGE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 59,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ARMOR_PIERCING",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 60,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ROUT",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 84,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ROUT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -53122,7 +54691,22 @@
             "zh_Hans_CN": "抢劫"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_CHARGE",
+            "source_ref": {
+              "row": 19,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_ROUT",
+            "source_ref": {
+              "row": 84,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -53483,7 +55067,26 @@
         "en_US": "Cobra Strike",
         "zh_Hans_CN": "蛇形拳"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 61,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_DANCING_CRANE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 68,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_SWEEPING_WIND",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -53516,7 +55119,22 @@
             "zh_Hans_CN": "蛇形拳"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_MONK_DANCING_CRANE",
+            "source_ref": {
+              "row": 61,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_MONK_SWEEPING_WIND",
+            "source_ref": {
+              "row": 68,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -53638,7 +55256,35 @@
         "en_US": "Dancing Crane",
         "zh_Hans_CN": "白鹤拳"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 61,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_COBRA_STRIKE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 62,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_DISCIPLES",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 64,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_EXPLODING_PALMS",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -53671,7 +55317,22 @@
             "zh_Hans_CN": "白鹤拳"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_MONK_DISCIPLES",
+            "source_ref": {
+              "row": 62,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_MONK_EXPLODING_PALMS",
+            "source_ref": {
+              "row": 64,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -53807,7 +55468,44 @@
         "en_US": "Disciples",
         "zh_Hans_CN": "弟子"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 62,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_DANCING_CRANE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 63,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_SWEEPING_WIND",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 66,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_SHADOW_STRIKE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 69,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_TWILIGHT_VEIL",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -53840,7 +55538,22 @@
             "zh_Hans_CN": "弟子"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_MONK_SHADOW_STRIKE",
+            "source_ref": {
+              "row": 66,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_MONK_TWILIGHT_VEIL",
+            "source_ref": {
+              "row": 69,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -53990,7 +55703,44 @@
         "en_US": "Exploding Palms",
         "zh_Hans_CN": "穿心掌"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 64,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_DANCING_CRANE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 65,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_SWEEPING_WIND",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 67,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_SHADOW_STRIKE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 70,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_TWILIGHT_VEIL",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -54023,7 +55773,22 @@
             "zh_Hans_CN": "穿心掌"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_MONK_SHADOW_STRIKE",
+            "source_ref": {
+              "row": 67,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_MONK_TWILIGHT_VEIL",
+            "source_ref": {
+              "row": 70,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -54173,7 +55938,26 @@
         "en_US": "Shadow Strike",
         "zh_Hans_CN": "无影拳"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 66,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_DISCIPLES",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 67,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_EXPLODING_PALMS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -54328,7 +56112,35 @@
         "en_US": "Sweeping Wind",
         "zh_Hans_CN": "风舞拳"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 63,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_DISCIPLES",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 65,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_EXPLODING_PALMS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 68,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_COBRA_STRIKE",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -54361,7 +56173,22 @@
             "zh_Hans_CN": "风舞拳"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_MONK_DISCIPLES",
+            "source_ref": {
+              "row": 63,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_MONK_EXPLODING_PALMS",
+            "source_ref": {
+              "row": 65,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -54566,7 +56393,26 @@
         "en_US": "Twilight Veil",
         "zh_Hans_CN": "迷魂幕"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 69,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_DISCIPLES",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 70,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MONK_EXPLODING_PALMS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -55055,7 +56901,26 @@
         "en_US": "Observation",
         "zh_Hans_CN": "观察"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 71,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_WOLFPACK",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 105,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SWIFT_KEEL",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -55088,7 +56953,15 @@
             "zh_Hans_CN": "观察"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_SWIFT_KEEL",
+            "source_ref": {
+              "row": 105,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -55609,7 +57482,35 @@
         "en_US": "Preparatory Fire",
         "zh_Hans_CN": "火力准备"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 56,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_LINE_OF_BATTLE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 72,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_PROXIMITY_FUSES",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 73,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SUPPLY_FLEET",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -55642,7 +57543,15 @@
             "zh_Hans_CN": "火力准备"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_LINE_OF_BATTLE",
+            "source_ref": {
+              "row": 56,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -56007,7 +57916,35 @@
         "en_US": "Proximity Fuses",
         "zh_Hans_CN": "近爆引管"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 72,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_PREPARATORY_FIRE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 74,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_COINCIDENCE_RANGEFINDING",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 82,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ROLLING_BARRAGE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -56040,7 +57977,22 @@
             "zh_Hans_CN": "近爆引管"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_PREPARATORY_FIRE",
+            "source_ref": {
+              "row": 72,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_ROLLING_BARRAGE",
+            "source_ref": {
+              "row": 82,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -56278,7 +58230,35 @@
         "en_US": "Pursuit",
         "zh_Hans_CN": "追击"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 30,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_DEPREDATION",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 33,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_DOUBLE_ENVELOPMENT",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 75,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ESCORT_MOBILITY",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -56311,7 +58291,22 @@
             "zh_Hans_CN": "追击"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_DEPREDATION",
+            "source_ref": {
+              "row": 30,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_DOUBLE_ENVELOPMENT",
+            "source_ref": {
+              "row": 33,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -56447,7 +58442,26 @@
         "en_US": "Ranger",
         "zh_Hans_CN": "游骑兵"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 76,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_GUERRILLA",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 77,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SENTRY",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -56620,7 +58634,26 @@
         "en_US": "Reactive Armor",
         "zh_Hans_CN": "反应装甲"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 78,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_BREAKTHROUGH",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 85,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ROUT",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -56653,7 +58686,15 @@
             "zh_Hans_CN": "反应装甲"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_ROUT",
+            "source_ref": {
+              "row": 85,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -56997,7 +59038,35 @@
         "en_US": "Redeploy",
         "zh_Hans_CN": "重新部署"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 79,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_HOLD_THE_LINE",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 89,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SCHILTRON",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 100,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SQUARE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -57030,7 +59099,22 @@
             "zh_Hans_CN": "重新部署"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_SCHILTRON",
+            "source_ref": {
+              "row": 89,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_SQUARE",
+            "source_ref": {
+              "row": 100,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -57383,7 +59467,35 @@
         "en_US": "Reinforced Hull",
         "zh_Hans_CN": "加固船壳"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 36,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_EMBOLON",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 80,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_AUXILIARY_SHIPS",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 81,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CONVOY",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -57416,7 +59528,15 @@
             "zh_Hans_CN": "加固船壳"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_EMBOLON",
+            "source_ref": {
+              "row": 36,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -57908,7 +60028,35 @@
         "en_US": "Rolling Barrage",
         "zh_Hans_CN": "徐进弹"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 15,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_BOMBARDMENT",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 82,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_PROXIMITY_FUSES",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 83,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SUPPLY_FLEET",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -57941,7 +60089,15 @@
             "zh_Hans_CN": "徐进弹"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_BOMBARDMENT",
+            "source_ref": {
+              "row": 15,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -58161,7 +60317,44 @@
         "en_US": "Rout",
         "zh_Hans_CN": "击溃"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 12,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_BARDING",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 60,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MARAUDING",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 84,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_MARAUDING",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 85,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_REACTIVE_ARMOR",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -58194,7 +60387,22 @@
             "zh_Hans_CN": "击溃"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_BARDING",
+            "source_ref": {
+              "row": 12,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_MARAUDING",
+            "source_ref": {
+              "row": 60,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -58446,7 +60654,35 @@
         "en_US": "Rutter",
         "zh_Hans_CN": "航线海图"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 50,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_HELMSMAN",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 86,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_AUXILIARY_SHIPS",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 87,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CONVOY",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -58479,7 +60715,15 @@
             "zh_Hans_CN": "航线海图"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_HELMSMAN",
+            "source_ref": {
+              "row": 50,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -58615,7 +60859,35 @@
         "en_US": "Schiltron",
         "zh_Hans_CN": "长矛阵"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 88,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CHOKE_POINTS",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 89,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_REDEPLOY",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 108,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_THRUST",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -58648,7 +60920,15 @@
             "zh_Hans_CN": "长矛阵"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_THRUST",
+            "source_ref": {
+              "row": 108,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -58886,7 +61166,17 @@
         "en_US": "Scout Planes",
         "zh_Hans_CN": "侦察飞机"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 90,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ADVANCED_ENGINES",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -59027,7 +61317,35 @@
         "en_US": "Sentry",
         "zh_Hans_CN": "哨兵"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 3,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ALPINE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 77,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_RANGER",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 91,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SPYGLASS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -59060,7 +61378,22 @@
             "zh_Hans_CN": "哨兵"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_ALPINE",
+            "source_ref": {
+              "row": 3,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_RANGER",
+            "source_ref": {
+              "row": 77,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -59196,7 +61529,35 @@
         "en_US": "Shells",
         "zh_Hans_CN": "炮弹"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 28,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CREW_WEAPONS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 92,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ADVANCED_RANGEFINDING",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 93,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_EXPERT_CREW",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -59229,7 +61590,15 @@
             "zh_Hans_CN": "炮弹"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_CREW_WEAPONS",
+            "source_ref": {
+              "row": 28,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -59414,7 +61783,35 @@
         "en_US": "Shrapnel",
         "zh_Hans_CN": "榴霰弹"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 45,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_GRAPE_SHOT",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 94,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ADVANCED_RANGEFINDING",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 95,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_EXPERT_CREW",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -59447,7 +61844,15 @@
             "zh_Hans_CN": "榴霰弹"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_GRAPE_SHOT",
+            "source_ref": {
+              "row": 45,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -59650,7 +62055,26 @@
         "en_US": "Silent Running",
         "zh_Hans_CN": "无声运行"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 51,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_HOMING_TORPEDOES",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 96,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_WOLFPACK",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -59683,7 +62107,15 @@
             "zh_Hans_CN": "无声运行"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_HOMING_TORPEDOES",
+            "source_ref": {
+              "row": 51,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -60181,7 +62613,35 @@
         "en_US": "Spiking the Guns",
         "zh_Hans_CN": "火药失效"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 31,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_DEPREDATION",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 34,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_DOUBLE_ENVELOPMENT",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 97,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ESCORT_MOBILITY",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -60214,7 +62674,22 @@
             "zh_Hans_CN": "火药失效"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_DEPREDATION",
+            "source_ref": {
+              "row": 31,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_DOUBLE_ENVELOPMENT",
+            "source_ref": {
+              "row": 34,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -60452,7 +62927,26 @@
         "en_US": "Spyglass",
         "zh_Hans_CN": "望远镜"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 91,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SENTRY",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 98,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CAMOUFLAGE",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -60485,7 +62979,15 @@
             "zh_Hans_CN": "望远镜"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_SENTRY",
+            "source_ref": {
+              "row": 91,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -64149,7 +66651,35 @@
         "en_US": "Square",
         "zh_Hans_CN": "方阵"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 35,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ECHELON",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 99,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_CHOKE_POINTS",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 100,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_REDEPLOY",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -64182,7 +66712,15 @@
             "zh_Hans_CN": "方阵"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_ECHELON",
+            "source_ref": {
+              "row": 35,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -64318,7 +66856,26 @@
         "en_US": "Strafe",
         "zh_Hans_CN": "扫射"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 22,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_COCKPIT_ARMOR",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 101,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_TANK_BUSTER",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -64351,7 +66908,15 @@
             "zh_Hans_CN": "扫射"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_COCKPIT_ARMOR",
+            "source_ref": {
+              "row": 22,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -64748,7 +67313,26 @@
         "en_US": "Superfortress",
         "zh_Hans_CN": "超级堡垒"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 57,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_LONG_RANGE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 106,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_TACTICAL_MAINTENANCE",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -64781,7 +67365,22 @@
             "zh_Hans_CN": "超级堡垒"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_LONG_RANGE",
+            "source_ref": {
+              "row": 57,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_TACTICAL_MAINTENANCE",
+            "source_ref": {
+              "row": 106,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -64903,7 +67502,26 @@
         "en_US": "Supercarrier",
         "zh_Hans_CN": "超级航空母舰"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 29,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_DECK_CREWS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 43,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_FOLDING_WINGS",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -64936,7 +67554,22 @@
             "zh_Hans_CN": "超级航空母舰"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_DECK_CREWS",
+            "source_ref": {
+              "row": 29,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_FOLDING_WINGS",
+            "source_ref": {
+              "row": 43,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -65148,7 +67781,35 @@
         "en_US": "Supply Fleet",
         "zh_Hans_CN": "船舰补给"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 73,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_PREPARATORY_FIRE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 83,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ROLLING_BARRAGE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 102,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_COINCIDENCE_RANGEFINDING",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -65181,7 +67842,22 @@
             "zh_Hans_CN": "船舰补给"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_PREPARATORY_FIRE",
+            "source_ref": {
+              "row": 73,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_ROLLING_BARRAGE",
+            "source_ref": {
+              "row": 83,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -65407,7 +68083,35 @@
         "en_US": "Suppression",
         "zh_Hans_CN": "压制"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 10,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ARROW_STORM",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 54,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_INCENDIARIES",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 103,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_EXPERT_MARKSMAN",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -65440,7 +68144,22 @@
             "zh_Hans_CN": "压制"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_ARROW_STORM",
+            "source_ref": {
+              "row": 10,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_INCENDIARIES",
+            "source_ref": {
+              "row": 54,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -66270,7 +68989,44 @@
         "en_US": "Swift Keel",
         "zh_Hans_CN": "龙骨改良"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 52,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_HOMING_TORPEDOES",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 58,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_LOOT",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 104,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_HOMING_TORPEDOES",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 105,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_OBSERVATION",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -66303,7 +69059,22 @@
             "zh_Hans_CN": "龙骨改良"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_HOMING_TORPEDOES",
+            "source_ref": {
+              "row": 52,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_LOOT",
+            "source_ref": {
+              "row": 58,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -66453,7 +69224,26 @@
         "en_US": "Tactical Maintenance",
         "zh_Hans_CN": "战术维护"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 106,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SUPERFORTRESS",
+          "type": "enables_promotion"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 109,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_TORPEDO_BOMBER",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -66486,7 +69276,15 @@
             "zh_Hans_CN": "战术维护"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_TORPEDO_BOMBER",
+            "source_ref": {
+              "row": 109,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -66590,7 +69388,26 @@
         "en_US": "Tank Buster",
         "zh_Hans_CN": "坦克克星"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 101,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_STRAFE",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 107,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_DROP_TANKS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -66623,7 +69440,15 @@
             "zh_Hans_CN": "坦克克星"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_STRAFE",
+            "source_ref": {
+              "row": 101,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -66967,7 +69792,17 @@
         "en_US": "Thrust",
         "zh_Hans_CN": "突袭"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 108,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SCHILTRON",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -67175,7 +70010,35 @@
         "en_US": "Torpedo Bomber",
         "zh_Hans_CN": "鱼雷轰炸机"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 17,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_BOX_FORMATION",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 39,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_EVASIVE_MANEUVERS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 109,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_TACTICAL_MAINTENANCE",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -67208,7 +70071,22 @@
             "zh_Hans_CN": "鱼雷轰炸机"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_BOX_FORMATION",
+            "source_ref": {
+              "row": 17,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_EVASIVE_MANEUVERS",
+            "source_ref": {
+              "row": 39,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -67446,7 +70324,17 @@
         "en_US": "Tortoise",
         "zh_Hans_CN": "龟形盾"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 110,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_AMPHIBIOUS",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -67816,7 +70704,35 @@
         "en_US": "Urban Warfare",
         "zh_Hans_CN": "城镇战"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 6,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_AMPHIBIOUS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 24,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_COMMANDO",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 111,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ELITE_GUARD",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -67849,7 +70765,22 @@
             "zh_Hans_CN": "城镇战"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_AMPHIBIOUS",
+            "source_ref": {
+              "row": 6,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_COMMANDO",
+            "source_ref": {
+              "row": 24,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -68087,7 +71018,17 @@
         "en_US": "Volley",
         "zh_Hans_CN": "齐射"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 112,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ARROW_STORM",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -68330,7 +71271,26 @@
         "en_US": "Wolfpack",
         "zh_Hans_CN": "狼群战术"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 71,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_OBSERVATION",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 96,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_SILENT_RUNNING",
+          "type": "prerequisite"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -68363,7 +71323,22 @@
             "zh_Hans_CN": "狼群战术"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_OBSERVATION",
+            "source_ref": {
+              "row": 71,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_SILENT_RUNNING",
+            "source_ref": {
+              "row": 96,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
@@ -68485,7 +71460,35 @@
         "en_US": "Zweihander",
         "zh_Hans_CN": "双手剑"
       },
-      "relations": [],
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 7,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_AMPHIBIOUS",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 25,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_COMMANDO",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 113,
+            "table": "UnitPromotionPrereqs"
+          },
+          "target": "PROMOTION_ELITE_GUARD",
+          "type": "enables_promotion"
+        }
+      ],
       "rule": {
         "adjacencies": [],
         "boosts": [],
@@ -68518,7 +71521,22 @@
             "zh_Hans_CN": "双手剑"
           }
         },
-        "prerequisites": [],
+        "prerequisites": [
+          {
+            "id": "PROMOTION_AMPHIBIOUS",
+            "source_ref": {
+              "row": 7,
+              "table": "UnitPromotionPrereqs"
+            }
+          },
+          {
+            "id": "PROMOTION_COMMANDO",
+            "source_ref": {
+              "row": 25,
+              "table": "UnitPromotionPrereqs"
+            }
+          }
+        ],
         "related_records": [
           {
             "facts": {
