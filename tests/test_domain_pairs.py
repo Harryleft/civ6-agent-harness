@@ -13,7 +13,7 @@ from time import perf_counter
 from test_domain_batch import SAMPLE, decision, lua, readers
 
 
-def facts(key, value, lines):
+def facts(key, value, lines, buildings=()):
     result = {}
     if key == "diplomacy":
         for civ in value:
@@ -46,6 +46,9 @@ def facts(key, value, lines):
                 result["city_name", city.owner_id, city.city_id] = city.name
             result["owned_name", city.city_id] = city.name
             result["owned_pop", city.city_id] = city.population
+            if city.building_damage_known:
+                for item in buildings:
+                    result["damaged", city.city_id, item] = item in city.pillaged_buildings
             if city.production_turns_left > 0:
                 result["turns", city.city_id, city.currently_building] = city.production_turns_left
     elif key == "governors":
@@ -58,6 +61,8 @@ def facts(key, value, lines):
     elif key.startswith("production_"):
         city_id = int(key.split("_")[1])
         for option in value:
+            if option.category == "BUILDING":
+                result["damaged", city_id, option.item_name] = option.is_repair
             if option.item_name == "UNIT_TRADER" and (option.can_produce or any(q.can_purchase for q in option.purchases)):
                 result["trader_capacity_full"] = False
             if option.can_produce and option.turns is not None and option.turns > 0:
@@ -122,6 +127,12 @@ def stale_subsets(changed, bits, edges):
 def audit(groups, *, reuse, higher=False):
     outcomes = {}
     decoded = {}
+    groups = list(groups)
+    # A complete damage roster covers even a building no longer offered by
+    # the chooser. Missing quotes alone say nothing about a repair.
+    buildings = {line.split("|", 2)[1] for group in groups for point in group
+                 for key, lines in point["frames"].items() if key.startswith("production_")
+                 for line in lines if line.startswith("BUILDING|")}
     for points in groups:
         keys = points[0]["frames"].keys()
         selected = readers([int(k[11:]) for k in keys if k.startswith("production_")],
@@ -134,14 +145,14 @@ def audit(groups, *, reuse, higher=False):
 
         def decode(point):
             if not reuse:
-                return {k: facts(k, parse(point[k]), point[k]) for k, (_, parse) in selected.items()}
+                return {k: facts(k, parse(point[k]), point[k], buildings) for k, (_, parse) in selected.items()}
             # Parsers are fixed by the section key for this audit. Cache only
             # identical wire rows, never by turn or by a partially decoded ID.
             result = {}
             for k, (_, parse) in selected.items():
                 identity = k, tuple(point[k])
                 if identity not in decoded:
-                    decoded[identity] = facts(k, parse(point[k]), point[k])
+                    decoded[identity] = facts(k, parse(point[k]), point[k], buildings)
                 result[k] = decoded[identity]
             return result
 
@@ -234,6 +245,17 @@ def test_pledge_replay_detects_split_income_and_stale_training_time():
         # Policy changes the active spy order and its quote from 12 to 8.
         assert observations["EN198", "EN224", "routes", "queues"]
         assert not observations["EN198", "EN224", "production_65536", "queues"]
+
+
+def test_repair_quote_cannot_survive_replacement_by_a_gilded_vault():
+    from test_domain_transitions import SPAIN
+    points = {p["source"]: p for p in json.loads(SPAIN.read_text())}
+    groups = [[points["EP862"], points["EP917"]]]
+    for reuse in (False, True):
+        result = audit(groups, reuse=reuse)
+        assert result["EP862", "EP917", "production_65536", "production_196610"]
+        assert result["EP862", "EP917", "production_65536", "governors"]
+        assert not result["EP862", "EP917", "production_65536", "queues"]
 
 
 def test_joint_staleness_matches_direct_merge():
