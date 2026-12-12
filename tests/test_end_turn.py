@@ -471,3 +471,26 @@ def test_new_request_requires_original_native_world_identity(clock, rows):
     gs.conn.world_rows = lambda: rows
     assert "world identity unavailable" in play(gs)
     assert not gs.turn_pending and not gs.conn.requests
+
+
+def test_wonder_and_project_popups_cover_first_contact_until_dismissed(clock):
+    gs = FakeGameState()
+
+    def first_contact(conn):
+        conn.information_popups = ["INFORMATION_POPUPS|VISIBLE|NaturalWonderPopup", "INFORMATION_POPUPS|DONE"]
+        conn.diplomacy_probe = ["DIPLOMACY|1"]
+        return conn.diplomacy_probe
+
+    gs.conn.diplomacy_probe = first_contact
+    result = play(gs)
+    assert "NaturalWonderPopup" in result
+    assert result.outcome["data"]["next_command"] == "popup dismiss"
+    assert asyncio.run(gs._turn_progress.get_status(gs)).outcome["data"]["next_command"] == "popup dismiss"
+    gs.conn.information_popups[0] = "INFORMATION_POPUPS|VISIBLE|ProjectBuiltPopup"
+    assert "ProjectBuiltPopup" in play(gs)
+    gs.conn.information_popups = ["INFORMATION_POPUPS|DONE"]
+    assert play(gs).outcome["data"]["next_command"] == "diplomacy pending"
+    assert gs.turn_pending
+    gs.conn.diplomacy_probe = ["DIPLOMACY_NONE"]
+    assert "Turn 50 -> 51" in play(gs)
+    assert len(gs.conn.requests) == 1

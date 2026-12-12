@@ -324,8 +324,8 @@ class TurnProgress:
                 interactions.append(f"{name}: {value or 'none'}")
             except (OSError, TimeoutError, LuaError, ValueError) as exc:
                 self.read_failures += 1; interactions.append(f"{name}: read error: {exc}")
-        cmd = ("diplomacy pending" if active.get("diplomacy") else "congress show" if active.get("congress")
-               else "popup dismiss" if active.get("information") else "turn end" if self.pending and self.scope_state(status) == "match"
+        cmd = ("popup dismiss" if active.get("information") else "diplomacy pending" if active.get("diplomacy")
+               else "congress show" if active.get("congress") else "turn end" if self.pending and self.scope_state(status) == "match"
                else lq.BLOCKING_TOOL_MAP.get(status.local_readiness.reason, "notifications show") if status.local_readiness and status.phase == "LOCAL_ACTION_REQUIRED"
                else "state decision" if status.phase == "LOCAL_READY" else "pending")
         return ResultText(self.describe(status) + "\n" + "\n".join(interactions), kind="query",
@@ -497,24 +497,25 @@ class TurnProgress:
                             fail()
                             if advance_ready:
                                 return self._outcome("World Congress status unavailable. Run congress show, then turn end to confirm.", status="unknown")
-                    diplo_checked = False
+                    # A first-contact session may exist behind a stack of information popups.
+                    dialogue = None
                     if advance_ready or timing.due("diplomacy", DIPLOMACY_PROBE_SECONDS):
-                        diplo_checked = True
                         try:
-                            if msg := (await _check_mid_turn_diplomacy(gs, "", turn_before))[0]: return self._outcome(msg, status="pending", blocked_by="diplomacy", next_command="diplomacy pending")
+                            dialogue = (await _check_mid_turn_diplomacy(gs, "", turn_before))[0]
                         except (OSError, TimeoutError, LuaError, ValueError):
                             fail()
                             if advance_ready:
                                 return self._outcome("Diplomacy status unavailable. Run diplomacy pending, then turn end to confirm.", status="unknown")
-                    if advance_ready or timing.due("information", INFORMATION_PROBE_SECONDS):
+                    if dialogue or advance_ready or timing.due("information", INFORMATION_PROBE_SECONDS):
                         try:
                             popups = await visible_information_popups(gs.conn)
                             if popups:
-                                if not diplo_checked and (msg := (await _check_mid_turn_diplomacy(gs, "", turn_before))[0]): return self._outcome(msg, status="pending", blocked_by="diplomacy", next_command="diplomacy pending")
                                 return self._outcome(f"Turn paused — information popup visible: {', '.join(popups)} (requested from turn {turn_before}, last observed turn {turn_after}). Run popup dismiss to close it, then turn end to confirm the existing request.", status="pending", blocked_by="popup", next_command="popup dismiss")
                             if popups is None: fail()
-                            elif advance_ready: advance_confirmed = True; break
+                            elif advance_ready and not dialogue: advance_confirmed = True; break
                         except (OSError, TimeoutError, LuaError, ValueError): fail()
+                    if dialogue:
+                        return self._outcome(dialogue, status="pending", blocked_by="diplomacy", next_command="diplomacy pending")
                     if (remaining := timing.remaining) > 0: await asyncio.sleep(min(POLL_INTERVAL_SECONDS, remaining))
         except TimeoutError: pass
         if self._scope_invalid: return self._scope_error()
