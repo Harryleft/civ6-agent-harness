@@ -648,10 +648,9 @@ def narrate_policies(gov: lq.GovernmentStatus) -> str:
         fragment(f"Candidate coverage: {gov.coverage}; excludes obsolete/no-add-slot cards by default. Inspect one with policy show --policy POLICY_ID.", bool(gov.coverage)),
         section(f"\n{len(gov.slots)} policy slots:", gov.slots, lambda s: f"  Slot {s.slot_index} ({s.slot_type.replace('SLOT_', '').title()}): {f'{s.current_policy_name} ({s.current_policy})' if s.current_policy else 'EMPTY'}", when=bool(gov.slots)),
         fragment("\nPolicy candidates (current change restrictions apply):", bool(gov.available_policies)),
-        section(None, ("SLOT_MILITARY", "SLOT_ECONOMIC", "SLOT_DIPLOMATIC", "SLOT_WILDCARD"), lambda st: section(
-            f"  {st.replace('SLOT_', '').title()}:", [p for p in (gov.available_policies or []) if p.slot_type == st],
+        section(None, dict.fromkeys(p.slot_type for p in gov.available_policies or []), lambda st: section(
+            f"  {st.replace('SLOT_', '').replace('_', ' ').title()}:", [p for p in (gov.available_policies or []) if p.slot_type == st],
             lambda p: f"    {p.name} ({p.policy_type}): {p.description} [can add now {yes_no_unknown(p.can_use_now)}; {p.reason}]",
-            when=any(p.slot_type == st for p in (gov.available_policies or [])),
         )),
         fragment("\nUse set_policies with slot assignments, e.g. '0=POLICY_AGOGE,1=POLICY_URBAN_PLANNING'", bool(gov.slots)),
         "Wildcard slots can accept any policy type.",
