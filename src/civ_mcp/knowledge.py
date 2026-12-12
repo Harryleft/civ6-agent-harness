@@ -13,7 +13,7 @@ QUERY_TIMEOUT = 10.0
 # A rebuilt manifest can legitimately describe a customized executable, even
 # inside the default checkout. Only this reviewed CLI may execute in-process.
 # Recheck the differential benchmark when admitting another CLI revision.
-_STOCK_QUERY_SHA256 = "e87e30f070f8015b7a0a8b1e85b2d35881c112436735318bf88486b0529c4f92"
+_STOCK_QUERY_SHA256 = "1d8113bfc0bf25bfb0c3407b13ca3613d93b954a1a1f67fdc48252533b9739e6"
 DEFAULT_ROOT = Path(__file__).resolve().parents[2] / "civ6_knowledge"
 APPLICABILITY = {"status": "static_snapshot", "current_session_verified": False, "action_applicability": "unverified", "active_mods_verified": False, "active_modes_verified": False}
 SEARCH_PROFILE_DETAILS = frozenset({"configuration_enabled_mods", "installed_catalog_gaps", "derived_tables", "language_preference", "missing_optional_tables"})

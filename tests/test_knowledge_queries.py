@@ -119,3 +119,15 @@ def test_mislinked_research_tree_rejects_cross_domain_prerequisite(tmp_path):
                             text=True, capture_output=True)
     assert result.returncode == 2 and 'prerequisite' in result.stdout
     assert not (tmp_path / 'invalid').exists()
+
+
+def test_validation_rejects_unbound_native_code_excerpt(tmp_path):
+    data = snapshot()
+    data['code_evidence'] = [{'id': 'technology-existing', 'text': 'unbound excerpt', 'line_start': 1,
+                              'line_end': 1, 'path': 'game/Missing.lua', 'sha256': 'f' * 64}]
+    source = tmp_path / 'input.json'
+    source.write_text(json.dumps(data))
+    result = subprocess.run([sys.executable, str(legacy_distribution(tmp_path) / 'build.py'),
+                             '--source', str(source), '--output', str(tmp_path / 'invalid')],
+                            text=True, capture_output=True)
+    assert result.returncode == 2 and 'listed source' in result.stdout

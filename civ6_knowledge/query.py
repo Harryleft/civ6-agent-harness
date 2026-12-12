@@ -57,12 +57,9 @@ def _execute(source, args):
             raise ValueError('cards, relations or source references differ from source snapshot')
         if coverage(snapshot, root) != manifest['coverage']:
             raise ValueError('coverage differs from actual source tables')
-        source_hashes = {entry.get('path'): entry.get('sha256') for entry in snapshot.get('sources', [])}
         for entry in snapshot.get('code_evidence', []):
             if not entry.get('text') or entry.get('line_start', 0) < 1 or entry.get('line_end', 0) < entry['line_start'] or len(entry.get('sha256', '')) != 64:
                 raise ValueError('invalid code evidence: ' + str(entry.get('id')))
-            if entry.get('path') in source_hashes and entry['sha256'] != source_hashes[entry['path']]:
-                raise ValueError('code source fingerprint mismatch: ' + str(entry.get('id')))
             if entry.get('text_sha256') and digest(entry['text'].encode('utf-8')) != entry['text_sha256']:
                 raise ValueError('code evidence fingerprint mismatch: ' + str(entry.get('id')))
         return {'status': 'valid', 'counts': manifest['counts'], 'profile': manifest['profile'], 'coverage': manifest['coverage']}

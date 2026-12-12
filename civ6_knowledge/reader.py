@@ -40,6 +40,11 @@ def check_snapshot(snapshot):
     for field in ('code_evidence', 'sources'):
         if not isinstance(snapshot.get(field, []), list) or any(not isinstance(row, dict) for row in snapshot.get(field, [])):
             raise ValueError('invalid snapshot list: ' + field)
+    hashes = {entry.get('path'): entry.get('sha256') for entry in snapshot.get('sources', [])}
+    for entry in snapshot.get('code_evidence', []):
+        path, source_hash = entry.get('path'), entry.get('sha256')
+        if not isinstance(path, str) or not path or not isinstance(source_hash, str) or hashes.get(path) != source_hash:
+            raise ValueError('code evidence is not bound to a listed source: ' + str(entry.get('id')))
     for key in VERSION_KEYS:
         if not snapshot['profile'].get(key):
             raise ValueError('missing version field: ' + key)
