@@ -24,7 +24,7 @@ winner,selector=17,-77
 teams={[0]=3,[1]=1,[2]=17}
 alive=true
 Game={GetLocalPlayer=function() return 0 end,
-      GetCurrentGameTurn=function() return 244 end,GetMaxTurns=function() return 0 end,
+      GetCurrentGameTurn=function() return 244 end,GetGameEndTurn=function() return 0 end,
       GetWinningTeam=function() return winner,selector end}
 GameInfo={Victories={[-77]={VictoryType="VICTORY_TECHNOLOGY"}}}
 Locale={Lookup=function(value) return value end}
@@ -166,12 +166,11 @@ def test_player_elimination_remains_terminal_without_a_formal_winning_team(fallb
     assert status.victory_type=='Elimination'
 
 
-def test_existing_turn_limit_detection_does_not_invent_a_score_victory():
-    conn=TerminalConn()
-    conn.lua.execute('winner=nil; Game.GetMaxTurns=function() return 244 end')
-    status=run(GameState(conn).check_game_over())
-    assert status is not None and status.is_defeat
-    assert status.victory_type=='TurnLimit'
+def test_end_turn_does_not_override_native_victory_type():
+    conn = TerminalConn()
+    conn.lua.execute('Game.GetGameEndTurn=function() return 244 end')
+    status = run(GameState(conn).check_game_over())
+    assert status.is_defeat and status.victory_type == "VICTORY_TECHNOLOGY"
 
 
 def test_unreadable_winner_or_liveness_does_not_report_active_game():
@@ -181,5 +180,28 @@ def test_unreadable_winner_or_liveness_does_not_report_active_game():
         run(GameState(conn).check_game_over())
     assert conn.calls == ['write', 'read']
     conn.lua.execute('Game.GetWinningTeam=function() return -1 end; Players[0].IsAlive=function() return nil end')
+    with pytest.raises(ValueError, match="outcome unknown"):
+        run(GameState(conn).check_game_over())
+
+
+@pytest.mark.parametrize("patch", [
+    "winner=-2",
+    "teams[0]=nil",
+    "teams[0]=false",
+    "teams[0]='17'",
+    "teams[0]=-1",
+])
+def test_invalid_team_identity_cannot_determine_victory_or_defeat(patch):
+    conn = TerminalConn()
+    conn.lua.execute(patch)
+    with pytest.raises(ValueError, match="outcome unknown"):
+        run(GameState(conn).check_game_over())
+
+
+def test_exclusive_native_end_is_not_the_last_playable_turn():
+    conn = TerminalConn()
+    conn.lua.execute('winner=nil; Game.GetMaxTurns=nil; Game.GetGameEndTurn=function() return 245 end')
+    assert run(GameState(conn).check_game_over()) is None
+    conn.lua.execute('Game.GetCurrentGameTurn=function() return 245 end')
     with pytest.raises(ValueError, match="outcome unknown"):
         run(GameState(conn).check_game_over())

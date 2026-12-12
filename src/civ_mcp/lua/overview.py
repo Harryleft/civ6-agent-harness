@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 
 from civ_mcp.observation import Observation
-from civ_mcp.lua._helpers import SENTINEL, _int
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, SENTINEL, _int
 from civ_mcp.lua._query_lib import LUA_CURRENT_RESEARCH, LUA_RELIGION_NAME, LUA_RELIGION_SLOTS
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
 from civ_mcp.lua.models import (
@@ -174,35 +174,35 @@ print("{SENTINEL}")
 
 
 def build_gameover_check() -> str:
-    return LUA_JSON + r'''
+    return LUA_JSON + LUA_GAME_TERMINAL + r'''
 local rows,emit=rowSink()
 local function done()
     print("GAME_OVER|"..encode({schema_version=1,rows=rows}))
     print("{SENTINEL}")
 end
-local winnerKnown, winTeam, victorySelector = pcall(Game.GetWinningTeam)
 local me = Game.GetLocalPlayer()
-local aliveKnown, meAlive = pcall(function() return Players[me]:IsAlive() end)
+local known, finished, winTeam, victorySelector, meAlive = pcall(gameTerminal, me)
 local function integer(value)
     return type(value) == "number" and value == value and math.abs(value) < math.huge and value == math.floor(value)
 end
-if not aliveKnown or type(meAlive) ~= "boolean" or not winnerKnown or (winTeam ~= nil and not integer(winTeam)) then
+if not known then
     emit("GAME_OUTCOME_UNKNOWN")
     done()
     return
 end
+if not finished then
+    emit("GAME_ACTIVE")
+    done()
+    return
+end
 if winTeam == nil or winTeam < 0 then
-    if not meAlive then
-        emit("GAME_OVER", "DEFEAT", "Unknown", "Elimination", "dead", "Unknown", -1)
-    else
-        local curTurn, maxTurns = Game.GetCurrentGameTurn(), 0
-        pcall(function() maxTurns = Game.GetMaxTurns() or 0 end)
-        if maxTurns > 0 and curTurn >= maxTurns then
-            emit("GAME_OVER", "DEFEAT", "Unknown", "TurnLimit", "alive", "Unknown", -1)
-        else
-            emit("GAME_ACTIVE")
-        end
-    end
+    emit("GAME_OVER", "DEFEAT", "Unknown", "Elimination", "dead", "Unknown", -1)
+    done()
+    return
+end
+local localTeam = Players[me]:GetTeam()
+if not integer(localTeam) or localTeam < 0 then
+    emit("GAME_OUTCOME_UNKNOWN")
     done()
     return
 end
@@ -227,7 +227,7 @@ for i = 0, 62 do
         break
     end
 end
-local isDefeat = Players[me]:GetTeam() ~= winTeam
+local isDefeat = localTeam ~= winTeam
 emit("GAME_OVER", isDefeat and "DEFEAT" or "VICTORY", winnerName, victoryType, meAlive and "alive" or "dead", winnerLeader, winnerId)
 done()
 '''.replace("{SENTINEL}", SENTINEL)

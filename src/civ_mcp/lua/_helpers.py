@@ -7,11 +7,18 @@ SENTINEL = "---END---"
 # The UI can keep native permissions true after a score victory.
 LUA_GAME_TERMINAL = """
 local function gameTerminal(owner)
- local winner=Game.GetWinningTeam()
+ local winner,selector=Game.GetWinningTeam()
  local alive=Players[owner]:IsAlive()
  assert(type(alive)=="boolean" and (winner==nil or
   (type(winner)=="number" and winner%1==0 and winner>=-1)),"GAME_OUTCOME_UNKNOWN")
- return not alive or (winner~=nil and winner>=0)
+ local finished=not alive or (winner~=nil and winner>=0)
+ -- End turn is exclusive. Without a result at that boundary neither
+ -- permission to play nor a local defeat has been established.
+ if not finished and Game.GetGameEndTurn then
+  local stop=Game.GetGameEndTurn()
+  if stop~=nil and stop>0 then assert(Game.GetCurrentGameTurn()<stop,"GAME_OUTCOME_UNKNOWN") end
+ end
+ return finished,winner,selector,alive
 end
 """
 
