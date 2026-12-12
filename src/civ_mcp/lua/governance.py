@@ -6,6 +6,7 @@ import re
 from civ_mcp.lua._helpers import SENTINEL, native_integer
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
 from civ_mcp.lua._query_lib import LUA_BOOL_FIELD, LUA_CS_TYPES, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_GOVERNOR_COUNTDOWN, LUA_READ_SAFE, end_lua
+from civ_mcp.lua.envoys import LUA_ENVOY_TERMINAL
 from civ_mcp.lua.models import (
     AppointedGovernor, CityStateInfo, DedicationChoice, DedicationStatus,
     EnvoyStatus, GovernmentStatus, GovernorInfo, GovernorPromotion,
@@ -142,7 +143,7 @@ emit("GOV_COVERAGE",omittedPromotions,omittedAppointments); print("GOVERNOR_JSON
 def build_city_states_query(player_id: int | None = None, eligibility: dict[int, bool | None] | None = None) -> str:
     owner = "Game.GetLocalPlayer()" if player_id is None else str(player_id)
     if player_id is None:
-        prefix = LUA_BOOL_FIELD
+        prefix = LUA_BOOL_FIELD + LUA_ENVOY_TERMINAL + "local finished=envoyTerminal(Game.GetLocalPlayer())\n"
         can_send = """local general=bool(function() return pInfluence:CanGiveInfluence() end)
             local target=bool(function() return pInfluence:CanGiveTokensToPlayer(i) end)
             local allowed=nil
@@ -150,11 +151,11 @@ def build_city_states_query(player_id: int | None = None, eligibility: dict[int,
             elseif general==true and target==true then allowed=true end"""
     else:
         values = ",".join(f"[{t}]={str(a).lower()}" for t, a in (eligibility or {}).items() if a is not None)
-        prefix = f"local nativeCanSend={{{values}}}\n"
+        prefix = f"local finished=false; local nativeCanSend={{{values}}}\n"
         can_send = "local allowed=nativeCanSend[i]"
     return prefix + LUA_CS_TYPES + end_lua(f"""local me={owner}; local pInfluence=Players[me]:GetInfluence(); local pDiplo=Players[me]:GetDiplomacy()
 local tokens,count=pInfluence:GetTokensToGive(),0
-print("TOKENS|"..tokens)
+print("TOKENS|"..tokens..(finished and "|FINAL" or ""))
 local function identityFlag(v)
     assert(type(v)=="boolean","CITY_STATE_IDENTITY_UNKNOWN")
     return v
@@ -183,7 +184,7 @@ for i=0,62 do
             end
             count=count+1
             {can_send}
-            local canSend,capitalID=(tokens==0 or allowed==false) and "0" or (allowed==true and "1" or "?"),""
+            local canSend,capitalID=(finished or tokens==0 or allowed==false) and "0" or (allowed==true and "1" or "?"),""
             pcall(function()
                 local cap,vis=Players[i]:GetCities():GetCapitalCity(),PlayersVisibility[me]
                 if cap and vis and vis:IsRevealed(cap:GetX(),cap:GetY())==true and cap:GetOwner()==i then
@@ -332,7 +333,8 @@ def parse_governors_response(lines: list[str]) -> GovernorStatus:
 
 def parse_city_states_response(lines: list[str]) -> EnvoyStatus:
     rows = [line.split("|") for line in lines if line != SENTINEL]
-    if (len(rows) < 2 or len(rows[0]) != 2 or rows[0][0] != "TOKENS"
+    finished = bool(rows and rows[0][2:] == ["FINAL"])
+    if (len(rows) < 2 or len(rows[0]) != 2 + finished or rows[0][0] != "TOKENS"
             or rows[-1] != ["CS_COUNT", str(len(rows) - 2)]):
         raise ValueError("Missing or inconsistent city-state count")
     tokens = native_integer(rows[0][1], minimum=0)
@@ -341,7 +343,7 @@ def parse_city_states_response(lines: list[str]) -> EnvoyStatus:
         if len(row) != 9 or row[0] != "CS" or row[7] not in ("0", "1", "?"):
             raise ValueError("Malformed city-state observation")
         player = native_integer(row[1], minimum=0, maximum=62)
-        if player in seen or (not tokens and row[7] == "1"):
+        if player in seen or (not tokens and row[7] == "1") or (finished and row[7] != "0"):
             raise ValueError("Duplicate city-state or impossible envoy eligibility")
         seen.add(player)
         cap = native_integer(row[8], minimum=0) if row[8] else None
@@ -358,7 +360,7 @@ def parse_city_states_response(lines: list[str]) -> EnvoyStatus:
             suzerain, row[6], {"0": False, "1": True, "?": None}[row[7]], cap))
     if any(city.suzerain_id in seen for city in city_states):
         raise ValueError("A city-state cannot be a suzerain")
-    return EnvoyStatus(tokens, city_states)
+    return EnvoyStatus(tokens, city_states, finished)
 
 
 def parse_dedications_response(lines: list[str]) -> DedicationStatus:

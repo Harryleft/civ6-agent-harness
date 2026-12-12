@@ -12,6 +12,7 @@ class EnvoyConn(ReadyConn):
         super().__init__()
         self.lose_reply = False
         self.lua.execute('''
+Game.GetWinningTeam=function()return -1 end
 tokens, allowed, met, bonus = 3, true, true, 1
 GameConfiguration.GetValue=function() return in_core and core_seed or seed end
 received = {[3]=2,[4]=0}
@@ -306,3 +307,32 @@ def test_recipient_must_still_be_a_city_state_when_sending(change):
     result = asyncio.run(state.send_envoy(3))
     assert conn.lua.eval("#submissions") == 0
     assert "ENVOY_REFUSED" in result and state.pending_action_summary is None
+
+
+@pytest.mark.parametrize("terminal", [
+    "Game.GetWinningTeam=function()return 2 end",
+    "Players[0].IsAlive=function()return false end",
+])
+def test_terminal_envoy_report_keeps_balance_without_offering_actions(terminal):
+    from civ_api import narrate_city_states
+    conn, state = review_state(terminal)
+    status = asyncio.run(state.get_city_states())
+    assert status.tokens_available == 3 and len(status.city_states) == 2
+    assert all(c.can_send_envoy is False for c in status.city_states)
+    text = narrate_city_states(status)
+    assert "GAME OVER" in text and "city-state keep" not in text and "send_envoy" not in text
+
+
+@pytest.mark.parametrize("terminal", [
+    "Game.GetWinningTeam=function()return 2 end",
+    "Players[0].IsAlive=function()return false end",
+    "Game.GetWinningTeam=function()return false end",
+])
+@pytest.mark.parametrize("action", ["send_envoy", "keep_envoys"])
+def test_envoy_write_rechecks_terminal_state_even_with_positive_native_permission(action, terminal):
+    conn, state = review_state()
+    asyncio.run(state.get_city_states())
+    conn.lua.execute(terminal)
+    result = asyncio.run(getattr(state, action)(3))
+    assert "REFUSED" in result and state.pending_action_summary is None
+    assert conn.lua.eval("reviews+#submissions") == 0

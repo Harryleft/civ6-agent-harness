@@ -273,7 +273,7 @@ CityStateInfo = _dto('CityStateInfo', (
     'player_id: int; name: str; city_state_type: str; effective_envoys: int; suzerain_id: int | None; suzerain_name: str; can_send_envoy: bool | None; '
     'capital_city_id: int | None = None'
 ))
-EnvoyStatus = _dto('EnvoyStatus', 'tokens_available: int; city_states: list[CityStateInfo] = []')
+EnvoyStatus = _dto('EnvoyStatus', 'tokens_available: int; city_states: list[CityStateInfo] = []; game_over: bool = False')
 BeliefInfo = _dto('BeliefInfo', 'belief_type: str; name: str; description: str')
 PantheonStatus = _dto('PantheonStatus', (
     'has_pantheon: bool; current_belief: str | None; current_belief_name: str | None; faith_balance: float; '

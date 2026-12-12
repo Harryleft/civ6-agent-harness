@@ -513,6 +513,11 @@ class GameState:
         if await self._actions.prepare_scope(self._game_identity) != scope:
             raise ValueError("City-state local world/player/turn changed during observation")
         status = lq.parse_city_states_response(lines)
+        if ui.game_over:
+            status.game_over = True
+            for city in status.city_states:
+                city.can_send_envoy = False
+            return status
         # UI-only permissions must agree with the engine's balance and this recipient's state.
         by_player = {c.player_id: c for c in ui.city_states}
         for city in status.city_states:
