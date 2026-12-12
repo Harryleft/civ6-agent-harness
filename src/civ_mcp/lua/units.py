@@ -89,11 +89,18 @@ _LUA_UNIT_READINESS = (
 def build_units_query() -> str:
     return end_lua(LUA_JSON + LUA_INT + LUA_READ_SAFE + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + _LUA_UNIT_READINESS + r"""
 local rows,emit=rowSink(); local id=Game.GetLocalPlayer()
+local improvementActors={}
+if GameInfo.Improvement_ValidBuildUnits then
+ for link in GameInfo.Improvement_ValidBuildUnits() do
+  if not (link.ValidRepairOnly==true or link.ValidRepairOnly==1) then improvementActors[link.UnitType]=true end
+ end
+end
 for _,u in Players[id]:GetUnits():Members() do
  local x,y=u:GetX(),u:GetY()
  if x~=-9999 then
   local uid,entry=u:GetID(),GameInfo.Units[u:GetType()]
   local ut,cs,rs,charges=(entry and entry.UnitType or "UNKNOWN"),(entry and entry.Combat or 0),(entry and entry.RangedCombat or 0),(u:GetBuildCharges() or 0)
+  local buildCharges=charges
   local nm = Locale.Lookup(u:GetName())
   local gp=u:GetGreatPerson()
   if gp then
@@ -148,15 +155,14 @@ for _,u in Players[id]:GetUnits():Members() do
     local op=GameInfo.UnitOperations["UNITOPERATION_BUILD_ROUTE"]
     if op and UnitManager.CanStartOperation(u,op.Hash,nil,{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y}) then validImps[#validImps+1]="BUILD_ROUTE" end
    end) end
-   if ut=="UNIT_BUILDER" or ut=="UNIT_MILITARY_ENGINEER" then
-    local plot=Map.GetPlot(x,y)
-    if plot and plot:GetOwner()==id then for imp in GameInfo.Improvements() do if imp.Buildable then
+   if (buildCharges>0 or improvementActors[ut]) and GameInfo.Improvements then
+    for imp in GameInfo.Improvements() do if imp.Buildable then
      pcall(function()
       if UnitManager.CanStartOperation(u,UnitOperationTypes.BUILD_IMPROVEMENT,nil,{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y,[UnitOperationTypes.PARAM_IMPROVEMENT_TYPE]=imp.Hash})==true then
        validImps[#validImps+1]=imp.ImprovementType
       end
      end)
-    end end end
+    end end
    end
   end
   emit("UNIT",uid,uid%65536,nm,ut,x,y,u:GetMovesRemaining(),u:GetMaxMoves(),u:GetMaxDamage()-u:GetDamage(),u:GetMaxDamage(),

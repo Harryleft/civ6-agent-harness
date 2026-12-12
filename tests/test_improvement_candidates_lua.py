@@ -64,3 +64,27 @@ def test_unconfirmed_native_improvement_eligibility_is_not_advertised(unit_type,
     conn.lua.execute('UnitManager.CanStartOperation=function() '+result+' end')
     assert asyncio.run(state_for(conn).get_units())[0].valid_improvements == []
     assert conn.operations == []
+
+
+@pytest.mark.parametrize(("unit_type", "owner", "charges", "improvement"), [
+    ("UNIT_GREAT_MERCHANT", 0, 0, "IMPROVEMENT_CORPORATION"),
+    ("UNIT_PORTUGUESE_NAU", 1, 2, "IMPROVEMENT_FEITORIA"),
+    ("UNIT_MILITARY_ENGINEER", -1, 2, "IMPROVEMENT_AIRSTRIP"),
+])
+def test_rule_linked_units_and_foreign_sites_follow_native_permission(unit_type, owner, charges, improvement):
+    conn = builder_conn(unit_type)
+    lua = conn.lua.globals()
+    lua.tile_owner, lua.charges, lua.imp = owner, charges, improvement
+    conn.lua.execute("""
+unit.GetBuildCharges=function() return charges end
+local function one(row) return function() local sent=false; return function()
+ if not sent then sent=true; return row end end end end
+GameInfo.Improvement_ValidBuildUnits=one({UnitType=builder_type,ImprovementType=imp})
+GameInfo.Improvements=one({ImprovementType=imp,Hash=105,Buildable=true})
+Map.GetPlot=function() return {GetOwner=function() return tile_owner end} end
+UnitManager.CanStartOperation=function(_,operation,_,p)
+ return operation=='improvement' and p.improvement_type==105
+end
+""")
+    assert asyncio.run(state_for(conn).get_units())[0].valid_improvements == [improvement]
+    assert conn.operations == []
