@@ -31,11 +31,11 @@ def test_free_port_with_leftover_processes_warns_about_staleness():
     assert any("leftovers" in hint for hint in hints)
 
 
-def test_refused_port_with_processes_suggests_stale_session():
+def test_refused_port_with_processes_preserves_a_session_during_world_loading():
     assessment, hints = tuner.assess("refused", [], [{"pid": 1, "command": "civ-mcp"}])
 
-    assert assessment == "stale_session_likely"
-    assert any("single client slot" in hint for hint in hints)
+    assert assessment == "not_accepting"
+    assert all("abandon" not in hint for hint in hints)
 
 
 def test_refused_port_with_no_processes_means_game_offline():
@@ -74,3 +74,11 @@ def test_process_filter_ignores_shell_heredocs(monkeypatch):
     rows = tuner.mcp_processes()
 
     assert [row["pid"] for row in rows] == [100, 102, 103]
+
+def test_status_does_not_open_another_socket_when_an_owner_is_connected(monkeypatch):
+    monkeypatch.setattr(tuner, "probe_port", lambda: (_ for _ in ()).throw(AssertionError("extra client")))
+    monkeypatch.setattr(tuner, "socket_owners", lambda: [{"state": "ESTABLISHED", "pid": 7}])
+    monkeypatch.setattr(tuner, "mcp_processes", lambda: [])
+    data = {}
+    tuner.status(FakeEvidence(), data)
+    assert data["assessment"] == "occupied"

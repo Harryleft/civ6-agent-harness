@@ -77,7 +77,6 @@ def assess(port_state: str, owners: list[dict[str, Any]] | None,
            processes: list[dict[str, Any]] | None) -> tuple[str, list[str]]:
     hints: list[str] = []
     established = [row for row in (owners or []) if row.get("state") == "ESTABLISHED"]
-    listening = [row for row in (owners or []) if row.get("state") == "LISTEN"]
     if established:
         hints.append("A client connection is established: keep using that session, or close it "
                      "(quit / quit --abandon) before starting another; a refused probe is expected here.")
@@ -91,17 +90,16 @@ def assess(port_state: str, owners: list[dict[str, Any]] | None,
         hints.append("The tuner accepts connections but none is established; a new session can connect.")
         return "available", hints
     if processes:
-        hints.append("The tuner port is not accepting but local CLI/MCP processes remain: "
-                     "a crashed or replaced session likely holds the single client slot. "
-                     "End those processes (or use quit --abandon in their session) before retrying.")
-        return "stale_session_likely", hints
+        hints.append("The tuner is not accepting connections. This can occur while a game loads. "
+                     "Keep the active CLI session and use a read-only status check after loading.")
+        return "not_accepting", hints
     hints.append("Civ 6 is not running with EnableTuner enabled, or the tuner port differs.")
     return "game_offline", hints
 
 
 def status(evidence: Evidence, data: dict[str, Any]) -> None:
-    port_state = probe_port()
     owners = socket_owners()
+    port_state = "established" if any(row["state"] == "ESTABLISHED" for row in owners or []) else probe_port()
     processes = mcp_processes()
     assessment, hints = assess(port_state, owners, processes)
     data.update({
