@@ -103,6 +103,9 @@ class Run:
     @property
     def identity(self) -> tuple[str, int]: return self.civilization, self.seed
 
+    def owns(self, identity: tuple[str, int]) -> bool:
+        return is_int(identity[1]) and self.identity == identity
+
 def _historical_baseline(identity: tuple[str, int]) -> str | None:
     origins = {_BASELINE_SOURCES.get(n, n) for n, (_, w) in _BASELINES.items() if w[:2] == identity}
     return _BASELINES[origins.pop()][0] if len(origins) == 1 else None
@@ -132,7 +135,7 @@ def _write_run(baseline_sha256: str, identity: tuple[str, int], source: dict | N
     _atomic_write(CHECKPOINT_DIR / "current-run.json", json.dumps(value)); _completed.clear()
 
 def current_run_for(identity: tuple[str, int]) -> str | None:
-    return run.run_id if (run := current_run()) is not None and run.identity == identity else None
+    return run.run_id if (run := current_run()) is not None and run.owns(identity) else None
 
 def _begin_run(sha256: str, identity: tuple[str, int], err: str, source: dict | None = None) -> str | None:
     try: _write_run(sha256, identity, source); return None
@@ -232,8 +235,8 @@ def record_checkpoint(name: str, identity: tuple[str, int], turn: int, score: di
     name, digest = _stem(name), _completed.pop(_stem(name), None)
     try:
         run = current_run()
-        run_id = run.run_id if run is not None and run.identity == identity else None
-        if not run_id or (expected_run_id is not None and run_id != expected_run_id) or not digest or digest != _digest(name) or turn <= 0:
+        run_id = run.run_id if run is not None and run.owns(identity) else None
+        if not run_id or (expected_run_id is not None and run_id != expected_run_id) or not digest or digest != _digest(name) or not is_int(turn, 1):
             return "ERR:OUTCOME_UNKNOWN|Checkpoint completion, identity or current-run ownership evidence was lost; recovery is unavailable."
         CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
         record = {"name": name, "sha256": digest, "civilization": identity[0], "seed": identity[1], "turn": turn, "run_id": run_id, "baseline_sha256": run.baseline_sha256}

@@ -88,3 +88,16 @@ def test_starting_run_preserves_existing_sibling_work_file(tmp_path, monkeypatch
     assert checkpoints.begin_baseline_run() is None
     assert sibling.read_bytes() == b"independent native checkpoint metadata"
     assert checkpoints.current_run() is not None
+
+
+def test_checkpoint_never_acknowledges_metadata_its_reader_rejects(tmp_path, monkeypatch):
+    monkeypatch.setattr(checkpoints, "CHECKPOINT_DIR", tmp_path / "records")
+    monkeypatch.setattr(game_launcher, "SINGLE_SAVE_DIR", str(tmp_path))
+    monkeypatch.setitem(checkpoints._BASELINES, "test-map", ("f" * 64, ("aztec", 1, 1)))
+    assert checkpoints.begin_baseline_run("test-map") is None
+    (tmp_path / "checkpoint.Civ6Save").write_bytes(b"completed save")
+    for seed, turn in [(True, 3), (1, True), (1, 1.5), (1, "3")]:
+        checkpoints.mark_complete("checkpoint")
+        result = checkpoints.record_checkpoint("checkpoint", ("aztec", seed), turn)
+        assert isinstance(result, str) and "OUTCOME_UNKNOWN" in result
+        assert checkpoints.verified_checkpoint("checkpoint") is None
