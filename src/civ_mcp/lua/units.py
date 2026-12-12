@@ -804,9 +804,13 @@ local function finish() print("PATHING_JSON|"..encode({{schema_version=1,rows=ro
 local function unavailable(reason,turns) emit("PATH",turns,0,0,A(),"native",A(),moves,movement,zoc,busy,canTarget,flags,reason); finish() end
 if not targetOK then unavailable("Native target plot unavailable") return end
 if not targetPlot then {_bail(f"ERR:INVALID_TARGET|Target ({target_x},{target_y}) is out of bounds")} end
-if moveRefusal then unavailable(moveRefusal) return end
 if busy~=false then unavailable("GameCore readiness unknown or busy") return end
 local interpreted=pcall(function()
+ local ux,uy=unit:GetX(),unit:GetY()
+ if integer(ux) and ux>=0 and integer(uy) and uy>=0 and ux==targetPlot:GetX() and uy==targetPlot:GetY() then
+  emit("AT_DESTINATION",moves,movement,zoc);finish();return
+ end
+ if moveRefusal then unavailable(moveRefusal) return end
  local path=UnitManager.GetMoveToPathEx(unit,targetPlot:GetIndex())
  if type(path)~="table" or type(path.plots)~="table" or type(path.turns)~="table" then unavailable("Native path unavailable") return end
  local count=_denseLen(path.plots)
@@ -842,6 +846,10 @@ def _checked_path(est: PathingEstimate) -> PathingEstimate:
 
 
 def _json_path(row: list) -> PathingEstimate:
+    if row[0] == "AT_DESTINATION":
+        moves, movement, zoc = _wire_row(row, "AT_DESTINATION", ("float?", "float?", "bool?"))
+        return PathingEstimate(0, 0, 0, source="native_position", moves_remaining=moves,
+                               movement_moves_remaining=movement, moved_into_zoc=zoc, game_core_busy=False)
     values = _wire_row(row, "PATH", ("int?", "int", "int", "str[]", "str", "int[]", "float?", "float?", "bool?", "bool?", "bool?", "int?", "str"))
     if values[4] != "native": raise ValueError("invalid path source")
     return _checked_path(PathingEstimate(*values))

@@ -147,3 +147,15 @@ def test_path_preview_preserves_definitive_native_refusal(setup, reason):
 
     result = asyncio.run(server.get_pathing_estimate(make_ctx(game=GameState(NativePathConn(setup))), 6, 18, 18))
     assert reason in result
+
+
+def test_preview_of_current_plot_needs_no_movement_even_with_no_moves_left():
+    native = NativePathConn("""
+unit.GetMovesRemaining=function() return 0 end
+UnitManager.GetMoveToPathEx=function() return {plots={},turns={}} end
+""")
+    same = asyncio.run(GameState(native).get_pathing_estimate(6, 19, 17))
+    other = asyncio.run(GameState(native).get_pathing_estimate(6, 18, 18))
+    assert same.turns == 0 and same.total_tiles == 0 and same.waypoints == []
+    assert 'already at the destination' in narrate_pathing_estimate(same)
+    assert other.turns == -1 and native.lua.globals().submissions == 0
