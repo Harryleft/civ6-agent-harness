@@ -52,3 +52,10 @@ def test_compact_city_preserves_nonfinite_display_without_new_format_errors():
     result = rows(nr.narrate_cities([city], compact=True))[0]
     assert result[4] == ["nan", "inf", "-inf", -0.01, 0, 0]
     assert result[5] == "nan"
+
+
+def test_capital_ownership_does_not_imply_a_prior_loss():
+    player = VictoryPlayerProgress(0, "Ottomans", 267, 0, None, None, 0, 0, 60, 48, 0)
+    report = VictoryProgress([player], capitals_held={"Ottomans": False})
+    assert "original capital not held" in nr.narrate_victory_progress(report)
+    assert ["Ottomans", "not held"] in rows(nr.narrate_victory_progress(report, compact=True))
