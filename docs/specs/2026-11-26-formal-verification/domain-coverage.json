@@ -18,7 +18,7 @@
     "turn_victory_and_recovery": ["get_decision_context", "get_game_overview", "get_game_snapshot", "get_notifications", "get_runtime_status", "get_turn_status", "get_victory_progress", "list_saves", "probe_runtime_action"],
     "knowledge": ["get_knowledge", "search_knowledge", "search_research"]
   },
-  "unit_actions": ["activate", "alert", "attack", "automate", "build_route", "cancel_move", "condemn_heretic", "delete", "excavate", "fortify", "found_city", "heal", "improve", "launch_inquisition", "move", "pillage", "rebase", "religious_attack", "remove_feature", "remove_heresy", "remove_improvement", "repair", "sacrifice_charges", "skip", "sleep", "spread_religion", "teleport", "trade_route"],
+  "unit_actions": ["activate", "alert", "attack", "automate", "build_route", "cancel_move", "condemn_heretic", "delete", "excavate", "fortify", "found_city", "heal", "improve", "launch_inquisition", "move", "pillage", "rebase", "religious_attack", "remove_feature", "remove_heresy", "remove_improvement", "repair", "sacrifice_charges", "skip", "sleep", "spread_religion", "teleport", "trade_route", "wake"],
   "city_actions": ["attack", "keep", "liberate_founder", "liberate_previous", "raze", "reject"],
   "hotseat_only": ["begin_hotseat_turn", "end_hotseat_turn", "hotseat_actions"],
   "auxiliary_scripts": ["civ6_cli_relay.py", "codex_hooks.py", "hotseat_agent.py", "hotseat_client.py", "hotseat_endurance.py", "hotseat_probe.py", "hotseat_tuner_patch.py", "install_saves.py", "parse_save.py", "runtime_lint.py", "split_game_log.py", "test_connection.py", "test_game_state.py", "test_queries.py", "verify_hotseat_tuner_patch.py"]
