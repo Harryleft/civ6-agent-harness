@@ -21,11 +21,11 @@ unit={GetID=function()return 131073 end,GetType=function()return 21 end,
  GetBuildCharges=function()return 0 end,GetGreatPerson=function()return nil end,
  GetSpreadCharges=function()return 0 end,GetReligionType=function()return -1 end,
  GetUpgradeCost=function()costReads=costReads+1;return 80 end}
-Game={GetLocalPlayer=function()return 0 end}
+Game={GetWinningTeam=function()return -1 end,GetLocalPlayer=function()return 0 end}
 GameInfo={Units={
  [21]={UnitType='UNIT_WARRIOR',Combat=20,UpgradeUnitCollection={{UpgradeUnit='UNIT_SWORDSMAN'}}},
  [94]={UnitType='UNIT_MAN_AT_ARMS'},[0]={UnitType='UNIT_NATIVE_ZERO'}}}
-Players={[0]={GetUnits=function()return{Members=function()local done=false;return function()if not done then done=true;return 1,unit end end end}end}}
+Players={[0]={IsAlive=function()return true end,GetUnits=function()return{Members=function()local done=false;return function()if not done then done=true;return 1,unit end end end}end}}
 Locale={Lookup=function(value)return value end}
 Map={GetPlotDistance=function()return 99 end}
 UnitCommandTypes={UPGRADE=7};UnitCommandResults={UNIT_TYPE=8}
@@ -112,3 +112,10 @@ unit.GetActionCharges=function() return remaining end
         assert unit.action_charges == count and unit.build_charges == 0
         report = asyncio.run(server.get_units(make_ctx(game=state)))
         assert (f'action charges:{count}' in report) == (count > 0)
+
+
+def test_terminal_unit_keeps_position_and_health_without_upgrade_or_ready_hint():
+    conn = UpgradeHintConn('Game.GetWinningTeam=function()return 0 end')
+    unit, = asyncio.run(GameState(conn).get_units())
+    assert (unit.unit_id, unit.x, unit.y, unit.health) == (131073, 20, 16, 100)
+    assert unit.game_over and unit.ready_to_move is False and not unit.can_upgrade
