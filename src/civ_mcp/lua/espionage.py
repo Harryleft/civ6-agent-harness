@@ -4,6 +4,7 @@ import json
 
 from civ_mcp.lua._helpers import SENTINEL, _int
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
+from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 from civ_mcp.lua.models import SpyInfo
 from civ_mcp.lua.spy_roster import SPY_ROSTER
 from civ_mcp.operations import SPY_ESCAPE_DISTRICTS
@@ -90,7 +91,7 @@ def build_get_spies_query() -> str:
         f"{name}={json.dumps(key)}" for name, key in SPY_OPERATIONS.items()
     )
     sentinel = SENTINEL
-    return LUA_JSON + _spy_escape_context() + SPY_ROSTER + f"""
+    return LUA_JSON + _spy_escape_context() + SPY_ROSTER + LUA_DENSE_LEN + f"""
 local rows,emit=rowSink()
 if escapeGate.status=="UNKNOWN" then print("SPY_ESCAPE_QUERY_UNKNOWN") end
 local escapeMatched=false
@@ -121,21 +122,14 @@ for i, u in Players[me]:GetUnits():Members() do
                 status = "in_transit"
             else
                 local pCity = CityManager.GetCityAt(x, y)
+                if not pCity then
+                    local plot=Map.GetPlot(x,y);pCity=plot and Cities.GetPlotPurchaseCity(plot)
+                end
                 if pCity then
                     cityName = Locale.Lookup(pCity:GetName())
                     cityOwner = pCity:GetOwner()
                 end
                 if not (escapeGate.status=="ACTIVE" and uid==escapeGate.id) then
-                    local params = {{[UnitOperationTypes.PARAM_X0]=x, [UnitOperationTypes.PARAM_Y0]=y}}
-                    for opName, key in pairs(SPY_OPS) do
-                        local ok, can = pcall(function()
-                            local op = GameInfo.UnitOperations[key]
-                            return op and UnitManager.CanStartOperation(u, op.Hash, nil, params)
-                        end)
-                        if ok and can then
-                            table.insert(availOps, opName)
-                        end
-                    end
                     local ok_op, opIdx = pcall(function() return u:GetSpyOperation() end)
                     if ok_op and opIdx and opIdx >= 0 then
                         local row = GameInfo.UnitOperations[opIdx]
@@ -143,6 +137,26 @@ for i, u in Players[me]:GetUnits():Members() do
                             currentOp = row.OperationType:gsub("UNITOPERATION_SPY_", ""):gsub("UNITOPERATION_", "")
                         end
                         status = "on_mission"
+                    elseif ok_op and opIdx==-1 then
+                        for opName, key in pairs(SPY_OPS) do
+                            local ok,can=pcall(function()
+                                local op=GameInfo.UnitOperations[key]
+                                if not op then return false end
+                                if opName=="TRAVEL" then return UnitManager.CanStartOperation(u,op.Hash,nil,false) end
+                                if not pCity or (opName=="COUNTERSPY")~=(cityOwner==me) then return false end
+                                local allowed,result=UnitManager.CanStartOperation(u,op.Hash,Map.GetPlot(pCity:GetX(),pCity:GetY()),false,true)
+                                if not allowed then return false end
+                                if opName=="COUNTERSPY" then
+                                    local count=_denseLen(result and result[UnitOperationResults.PLOTS])
+                                    return count~=nil and count>0
+                                end
+                                return allowed
+                            end)
+                            if ok and can==true then table.insert(availOps,opName) end
+                        end
+                        table.sort(availOps)
+                    else
+                        status="unknown"
                     end
                 end
             end
@@ -157,7 +171,7 @@ for i, u in Players[me]:GetUnits():Members() do
         end)
         if not ok_spy then
             if escapeGate.status=="ACTIVE" then print("SPY_ESCAPE_QUERY_UNKNOWN") end
-            emit("SPY", 0, "ERROR_SPY", 0, 0, 1, 0, 0, "none", -1, A(), "none", "idle")
+            print("SPY_ONMAP_QUERY_UNKNOWN")
         end
     end
 end
@@ -180,7 +194,7 @@ print("{sentinel}")
 """
 
 
-_SPY_UNKNOWN_MARKERS = {"SPY_ESCAPE_QUERY_UNKNOWN", "SPY_TRAVEL_QUERY_UNKNOWN"}
+_SPY_UNKNOWN_MARKERS = {"SPY_ESCAPE_QUERY_UNKNOWN", "SPY_TRAVEL_QUERY_UNKNOWN", "SPY_ONMAP_QUERY_UNKNOWN"}
 
 
 def _string_list(value):

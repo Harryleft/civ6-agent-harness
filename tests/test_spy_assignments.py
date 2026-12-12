@@ -319,3 +319,43 @@ end
     result=asyncio.run(state.spy_mission(196608,mission,11,10))
     assert result.startswith(f'SPY_ASSIGNMENT_STARTED|spy:196608|{mission}|target:11,10|')
     assert conn.lua.eval('#submissions')==1
+
+
+def _prepare_roster(conn):
+    conn.lua.execute("""
+u.x=11;u.y=10
+city.GetName=function() return 'Target City' end
+Locale={Lookup=function(v) return v end}
+EndTurnBlockingTypes={ENDTURN_BLOCKING_SPY_CHOOSE_ESCAPE_ROUTE=7}
+NotificationManager={GetList=function() return {} end}
+""")
+
+
+def test_spy_roster_uses_station_city_even_when_spy_stands_on_its_district():
+    conn=AssignmentConn();_prepare_roster(conn)
+    spy,=asyncio.run(GameState(conn).get_spies())
+    assert spy.city_name=='Target City' and spy.city_owner==1
+    assert 'SIPHON_FUNDS' in spy.available_ops
+    assert 'COUNTERSPY' not in spy.available_ops
+
+
+def test_spy_roster_does_not_offer_missions_to_an_already_assigned_spy():
+    conn=AssignmentConn();_prepare_roster(conn)
+    conn.lua.execute('u.op=13;UnitManager.CanStartOperation=function() return true end')
+    spy,=asyncio.run(GameState(conn).get_spies())
+    assert spy.status=='on_mission' and spy.available_ops==[]
+
+
+def test_spy_roster_reports_unknown_on_failed_entity_read_without_a_phantom_unit():
+    from civ_api import LuaError
+    conn=AssignmentConn();_prepare_roster(conn)
+    conn.lua.execute('u.GetMovesRemaining=function() error("unreadable moves") end')
+    with pytest.raises(LuaError,match='On-map spy roster'):
+        asyncio.run(GameState(conn).get_spies())
+
+
+def test_idle_spy_in_city_center_uses_native_mission_eligibility_arguments():
+    conn=AssignmentConn();_prepare_roster(conn);conn.lua.execute('u.x=10;u.y=10')
+    spy,=asyncio.run(GameState(conn).get_spies())
+    assert 'SIPHON_FUNDS' in spy.available_ops
+    assert 'GAIN_SOURCES' in spy.available_ops
