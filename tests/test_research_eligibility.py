@@ -205,3 +205,23 @@ GameInfo.DiplomaticActions=rows({{DiplomaticActionType="DIPLO",Name="Access",Tra
 """)
     tech, = conn.query().available_techs
     assert set(tech.unlocks.split(", ")) == expected | {"Access"}
+
+
+@pytest.mark.parametrize("field", ["target", "domain", "noop"])
+def test_selected_research_must_match_receipt_details_and_submission(field):
+    class Changed(SelectionConn):
+        damaged = True
+
+        async def execute_write(self, code):
+            rows = await super().execute_write(code)
+            before, after = {"target": ("|RESEARCHING|TECH_POTTERY", "|RESEARCHING|TECH_WRITING"),
+                             "domain": ("|RESEARCHING|", "|PROGRESSING|"),
+                             "noop": ("|RESEARCHING|", "|ALREADY_SELECTED|")}[field]
+            return [r.replace(before, after) if self.damaged and r.startswith('CHOICE_CONFIRMED|') else r for r in rows]
+
+    conn = Changed()
+    state = GameState(conn)
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.set_research("TECH_POTTERY"))
+    conn.damaged = False
+    assert asyncio.run(state.set_research("TECH_POTTERY")) == 'RESEARCHING|TECH_POTTERY'
+    assert conn.writes == (1, 0, 0)

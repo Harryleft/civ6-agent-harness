@@ -1,11 +1,13 @@
 import json
+import re
 
-from civ_mcp.lua._witness import confirmed_effect
+from civ_mcp.lua._witness import confirmed_effect, one_row
 from civ_mcp.lua._helpers import SENTINEL
+from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 from civ_mcp.lua.government_conditions import LUA_GOVERNMENT_CONDITIONS
 
 
-_CONTEXT = '''
+_CONTEXT = LUA_DENSE_LEN + '''
 local function integer(value)
  assert(type(value)=="number" and value==value and math.abs(value)<math.huge and value==math.floor(value),"ELIGIBILITY_UNKNOWN")
  return value
@@ -20,9 +22,13 @@ local function eraIndex(value)
  integer(value);assert(value>=0 and GameInfo.Eras[value]~=nil,"ERA_UNAVAILABLE");return value
 end
 local function includes(values,target)
- assert(type(values)=="table","CHOICES_UNAVAILABLE")
- for _,value in ipairs(values) do if integer(value)==target then return true end end
- return false
+ assert(_denseLen(values),"CHOICES_UNAVAILABLE")
+ local seen={}
+ for _,value in ipairs(values) do
+  assert(integer(value)>=0 and not seen[value],"INVALID_DEDICATION_LIST")
+  seen[value]=true
+ end
+ return seen[target]==true
 end
 '''
 
@@ -114,7 +120,8 @@ def _parts(operation: str) -> tuple[str, str]:
  r.era=eraIndex(eras:GetCurrentEra())
  r.noop=includes(eras:GetPlayerActiveCommemorations(r.owner),r.index)
  if not r.noop then
-  assert(integer(eras:GetPlayerNumAllowedCommemorations(r.owner))>0,"NO_DEDICATION_NEEDED")
+  r.allowed=integer(eras:GetPlayerNumAllowedCommemorations(r.owner))
+  assert(r.allowed>0,"NO_DEDICATION_NEEDED")
   assert(includes(eras:GetPlayerCommemorateChoices(r.owner),r.index),"DEDICATION_NOT_AVAILABLE")
   r.op=PlayerOperations.COMMEMORATE
   assert(r.op~=nil and type(UI.RequestPlayerOperation)=="function","OPERATION_UNAVAILABLE")
@@ -125,7 +132,12 @@ def _parts(operation: str) -> tuple[str, str]:
  local era=eraIndex(eras:GetCurrentEra())
  if era~=r.era then r.invalid=true end
  assert(not r.invalid,"ERA_CHANGED")
+ local row=GameInfo.CommemorationTypes[r.target]
+ assert(r.index==r.target and row and row.Index==r.target and row.CommemorationType==r.name,"DEDICATION_IDENTITY_CHANGED")
  assert(includes(eras:GetPlayerActiveCommemorations(r.owner),r.index),"DEDICATION_UNCONFIRMED")
+ if not r.noop then
+  assert(integer(eras:GetPlayerNumAllowedCommemorations(r.owner))==r.allowed-1,"DEDICATION_SLOT_UNCONFIRMED")
+ end
  return r.noop and "DEDICATION_UNCHANGED" or "DEDICATION_CHOSEN",r.name
 '''
     return _research(operation)
@@ -167,23 +179,47 @@ local r=__civmcpPlayerChoice
 local ok,label,detail=pcall(function()
  assert(type(r)=="table" and r.token=={json.dumps(token)} and r.operation=={json.dumps(operation)}
   and r.target=={json.dumps(target)},"RECEIPT_MISSING_OR_MISMATCHED")
- assert(r.noop or r.entered==true and r.returned==true,"REQUEST_NOT_RETURNED")
+ assert(r.owner==Game.GetLocalPlayer(),"CHOICE_OWNER_CHANGED")
+ assert((r.noop==true and not r.entered and not r.returned) or
+  (r.noop==false and r.entered==true and r.returned==true),"REQUEST_NOT_RETURNED")
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  {confirm}
 end)
-if ok then print("CHOICE_CONFIRMED|"..r.token.."|"..r.operation.."|"..tostring(r.target).."|"..label.."|"..detail)
+if ok then
+ print("CHOICE_REQUEST|"..r.token.."|"..tostring(r.noop).."|"..tostring(r.name or r.target))
+ print("CHOICE_CONFIRMED|"..r.token.."|"..r.operation.."|"..tostring(r.target).."|"..label.."|"..detail)
 else print("CHOICE_OBSERVED|{token}|"..tostring(label)) end
 print("{SENTINEL}")
 '''
 
 
 def parse_player_choice_confirmation(lines: list[str], operation: str, target: str | int, token: str) -> str | None:
-    rows = [row.split('|') for row in lines if row.startswith('CHOICE_CONFIRMED|')]
-    if len(rows) != 1 or len(rows[0]) != 6:
+    row = one_row(lines, "CHOICE_CONFIRMED|", 6, forbidden=("CHOICE_OBSERVED|", "ERR:", "Error:"))
+    request = one_row(lines, "CHOICE_REQUEST|", 4)
+    if not row or row[1:4] != [token, operation, str(target)] or not request or request[1] != token:
         return None
-    row = rows[0]
-    if row[1:4] != [token, operation, str(target)]:
+    label, detail = row[4:]
+    if request[2] not in ("true", "false"):
         return None
-    if row[4] not in {'ALREADY_SELECTED', 'RESEARCHING', 'PROGRESSING', 'GOVERNMENT_UNCHANGED', 'GOVERNMENT_CHANGED', 'GOVERNMENT_CHANGE_STARTED', 'DEDICATION_UNCHANGED', 'DEDICATION_CHOSEN'}:
+    noop = request[2] == "true"
+    if operation == "choose_dedication":
+        if (label != ("DEDICATION_UNCHANGED" if noop else "DEDICATION_CHOSEN")
+                or detail != request[3] or not re.fullmatch(r"COMMEMORATION_[A-Z0-9_]+", detail)):
+            return None
+    elif request[3] != target:
         return None
-    return confirmed_effect(f'{row[4]}|{row[5]}', noop=row[4] in {'ALREADY_SELECTED', 'DEDICATION_UNCHANGED'})
+    elif operation in ("set_research", "set_civic"):
+        expected = "RESEARCHING" if operation == "set_research" else "PROGRESSING"
+        if detail != target or label != ("ALREADY_SELECTED" if noop else expected):
+            return None
+    elif operation == "change_government":
+        if label == "GOVERNMENT_CHANGE_STARTED" and not noop:
+            if not re.fullmatch(rf"target:{re.escape(str(target))},anarchy_until:[1-9][0-9]*,remaining:[1-9][0-9]*", detail):
+                return None
+        elif detail != target or label != ("GOVERNMENT_UNCHANGED" if noop else "GOVERNMENT_CHANGED"):
+            return None
+        # Even retaining the current government sends a consideration acknowledgement.
+        noop = False
+    else:
+        return None
+    return confirmed_effect(f'{label}|{detail}', noop=noop)

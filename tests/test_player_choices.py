@@ -155,3 +155,52 @@ def test_choice_readback_error_preserves_original_intent_until_readable(operatio
     conn.lua.execute(restore)
     assert asyncio.run(call(target)).startswith(label + '|')
     assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize("damage", [
+    lambda row: row.replace("DEDICATION_CHOSEN", "RESEARCHING"),
+    lambda row: row.replace("DEDICATION_CHOSEN", "DEDICATION_UNCHANGED"),
+    lambda row: row.replace("COMMEMORATION_SCIENCE", "COMMEMORATION_CULTURE"),
+    lambda row: row + "\nCHOICE_OBSERVED|pending|DEDICATION_UNCONFIRMED",
+])
+def test_damaged_choice_receipt_needs_readback_without_second_submission(damage):
+    class Damaged(ChoiceConn):
+        corrupt = True
+
+        async def execute_write(self, code):
+            rows = await super().execute_write(code)
+            return [line for r in rows for line in (
+                damage(r).splitlines() if self.corrupt and r.startswith('CHOICE_CONFIRMED|') else [r])]
+
+    conn = Damaged()
+    state = GameState(conn)
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.choose_dedication(7))
+    conn.corrupt = False
+    assert asyncio.run(state.choose_dedication(7)) == 'DEDICATION_CHOSEN|COMMEMORATION_SCIENCE'
+    assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize("state_change", [
+    "active={7}", "active={7};allowed=1", "active={7,7};allowed=2",
+    "active={7};allowed=2;GameInfo.CommemorationTypes[7].CommemorationType='OTHER'",
+    "active={7};allowed=2;__civmcpPlayerChoice.noop='false'",
+    "active={7};allowed=2;__civmcpPlayerChoice.owner=1",
+])
+def test_dedication_confirmation_needs_exactly_one_slot_and_original_identity(state_change):
+    conn = ChoiceConn()
+    state = GameState(conn)
+    conn.lua.execute("deferred=true")
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.choose_dedication(7))
+    conn.lua.execute(state_change)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.choose_dedication(7))
+    assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("mutation", [
+    "choices={[1]=7,[3]=8}", "choices={7,7}", "active={[2]=7}", "choices={7,'invalid'}",
+])
+def test_malformed_native_choice_lists_never_submit(mutation):
+    conn = ChoiceConn()
+    conn.lua.execute(mutation)
+    assert 'CHOICE_REFUSED' in asyncio.run(GameState(conn).choose_dedication(7))
+    assert conn.lua.eval('#submissions') == 0
