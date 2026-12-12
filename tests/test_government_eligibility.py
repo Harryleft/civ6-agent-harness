@@ -63,3 +63,14 @@ def test_nonfinite_anarchy_interval_is_unknown_not_native_integer(number):
     assert "government.previous_anarchy_end_turn" in value["unknown_fields"]
     assert value["data"]["governments"][0]["previous_anarchy_end_turn"] is None
     assert value["data"]["governments"][0]["can_select_now"] is None
+
+
+def test_current_government_counts_effective_policy_slots():
+    value = report(connection("""
+government=2
+GameInfo.GovernmentSlots={[0]={GovernmentSlotType="SLOT_MILITARY"}}
+culture.GetNumPolicySlots=function()return 2 end
+culture.GetSlotType=function()return 0 end
+"""))
+    row = value["data"]["governments"][0]
+    assert row["slots"] == [{"type": "SLOT_MILITARY", "count": 2}]

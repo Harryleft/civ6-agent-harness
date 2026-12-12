@@ -100,12 +100,28 @@ for row in GameInfo.Governments()do
  if unlocked~=NULL then governments_known=true end
  if unlocked==NULL then changeUnknown=true end
  if unlocked==true then
+  local same
+  if current~=NULL then same=current==row.Index end
   local slots=A()
-  for slot in GameInfo.Government_SlotCounts()do
-   if slot.GovernmentType==row.GovernmentType then slots[#slots+1]={type=slot.GovernmentSlotType,count=slot.NumSlots}end
+  if same then
+   slots=read("government.current_slots",function()
+    local rows,counts=A(),{}
+    local n=culture:GetNumPolicySlots()
+    assert(type(n)=="number" and n>=0 and n==math.floor(n) and n<math.huge)
+    for i=0,n-1 do
+     local kind=GameInfo.GovernmentSlots[culture:GetSlotType(i)].GovernmentSlotType
+     if not counts[kind] then
+      counts[kind]={type=kind,count=0};rows[#rows+1]=counts[kind]
+     end
+     counts[kind].count=counts[kind].count+1
+    end
+    return rows
+   end)
+  else
+   for slot in GameInfo.Government_SlotCounts()do
+    if slot.GovernmentType==row.GovernmentType then slots[#slots+1]={type=slot.GovernmentSlotType,count=slot.NumSlots}end
+   end
   end
-  local same=current~=NULL and current==row.Index or nil
-  if current~=NULL and current~=row.Index then same=false end
   local duration=integer("government.anarchy_turns."..row.GovernmentType,function()return culture:GetAnarchyTurns(row.Index)end,0)
   if same~=true and type(duration)=="number" and duration>0 and not previousEndRead then
    previousEnd=integer("government.previous_anarchy_end_turn",function()return culture:GetAnarchyEndTurn()end,-math.huge)
@@ -115,7 +131,7 @@ for row in GameInfo.Governments()do
   if same~=true then
    if selectable==true then anyChange=true elseif selectable==NULL then changeUnknown=true end
   end
-  add({type=row.GovernmentType,name=name(row),index=row.Index,current=scalar(same),slots=slots,
+  add({type=row.GovernmentType,name=name(row),index=row.Index,current=scalar(same),slots=slots,slot_scope=same and "current_effective" or "rules_base",
    can_select_now=selectable,refusal_reasons=reasons,anarchy_turns=duration,
    previous_anarchy_end_turn=(same~=true and type(duration)=="number" and duration>0)and previousEnd or NULL})
  end
