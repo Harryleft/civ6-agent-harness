@@ -41,7 +41,7 @@ def test_query_exposes_bound_original_current_and_acceptance_phase():
     text = narrate.narrate_pending_deals(context)
     assert "ACCEPTABLE" in text
     assert "incoming_terms=" in text and "current_terms=" in text
-    assert "9" in text and "83" in text
+    assert "9" in text and "+ Great Work (id=83)" in text
 
 
 def test_manually_edited_draft_cannot_be_finally_accepted():

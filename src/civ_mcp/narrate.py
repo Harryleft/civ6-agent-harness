@@ -593,13 +593,19 @@ def narrate_pending_deals(context: lq.DiplomacyContext) -> str:
     item_row = lambda i, sym, amt: f"    {sym} {i.name}{_w(amt and (i.amount > 1 or i.item_type == 'GOLD'), f' x{i.amount}')}{_w(i.duration > 0, f' for {i.duration} turns')}"
 
     def deal_block(d: lq.PendingDeal):
-        m_names = {i.name for i in d.items_from_them} & {i.name for i in d.items_from_us}
-        mutual = [i for i in d.items_from_them if i.name in m_names]
-        theirs = [i for i in d.items_from_them if i.name not in m_names]
-        ours = [i for i in d.items_from_us if i.name not in m_names]
+        mutual, theirs, ours = [], [], list(d.items_from_us)
+        for item in d.items_from_them:
+            if item.item_type == "AGREEMENT":
+                match = next((other for other in ours if other.item_type == "AGREEMENT"
+                              and (other.name, other.amount, other.duration) == (item.name, item.amount, item.duration)), None)
+                if match is not None:
+                    mutual.append(item)
+                    ours.remove(match)
+                    continue
+            theirs.append(item)
         return [
             f"\n  From: {d.other_player_name} ({d.other_leader_name}) [player {d.other_player_id}]",
-            section("  Mutual:", mutual, lambda i: item_row(i, "=", False), when=bool(mutual)),
+            section("  Mutual:", mutual, lambda i: item_row(i, "=", True), when=bool(mutual)),
             section("  Native incoming items from them:" if shifted else "  They offer:", theirs, lambda i: item_row(i, "+", True), when=bool(theirs)),
             section("  Native incoming items from us:" if shifted else "  They want:", ours, lambda i: item_row(i, "-", True), when=bool(ours)),
             f"  -> Inspect native negotiation eligibility before respond_to_trade(other_player_id={d.other_player_id}, accept=True/False)",

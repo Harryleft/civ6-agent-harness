@@ -196,19 +196,21 @@ for _,s in ipairs(context.sessions) do
  if context.status=="INCOMING" then
   emit("DEAL",s.other,cn,ln)
   for it in context.deal:Items() do
-   local ft=it:GetFromPlayerID()==me and "US" or "THEM"; local iT,sT,amt,dur,vT=it:GetType(),it:GetSubType(),it:GetAmount() or 0,it:GetDuration() or 0,it:GetValueType() or -1
+   local owner=it:GetFromPlayerID(); local ft=owner==me and "US" or (owner==s.other and "THEM" or "UNKNOWN")
+   local iT,sT,amt,dur,vT=it:GetType(),it:GetSubType(),it:GetAmount(),it:GetDuration(),it:GetValueType() or -1
    local tn,nm="UNKNOWN","Unrecognized item"
    if iT==DealItemTypes.GOLD then tn,nm="GOLD",(dur>0 and "Gold per turn" or "Gold (lump sum)")
    elseif iT==DealItemTypes.RESOURCES then tn="RESOURCE"; local r=GameInfo.Resources[vT]; nm=r and Locale.Lookup(r.Name) or ("Resource#"..tostring(vT))
    elseif iT==DealItemTypes.AGREEMENTS then tn,nm="AGREEMENT",agreementName(it,sT,vT)
    elseif iT==DealItemTypes.FAVOR then tn,nm="FAVOR","Diplomatic Favor"
-   elseif iT==DealItemTypes.CITIES then tn,nm="CITY","City"
-   elseif iT==DealItemTypes.GREATWORK then tn,nm="GREAT_WORK","Great Work" end
+   elseif iT==DealItemTypes.CITIES then tn,nm="CITY","City (id="..vT..")"
+   elseif iT==DealItemTypes.GREATWORK then tn,nm="GREAT_WORK","Great Work (id="..vT..")"
+   elseif DealItemTypes.CAPTIVE and iT==DealItemTypes.CAPTIVE then tn,nm="CAPTIVE","Captive (value="..vT..", subtype="..sT..")" end
    emit("ITEM",s.other,ft,tn,nm:gsub("[|\r\n]"," "),amt,dur)
   end
  end
 end
-emit("CONTEXT_COMPLETE"); print("CONTEXT_COMPLETE"); print("DIPLOMACY_SESSION_JSON|"..encode({schema_version=1,rows=rows}))""")
+emit("CONTEXT_COMPLETE"); print("CONTEXT_COMPLETE"); print("DIPLOMACY_SESSION_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows}))""")
 
 
 def _build_send_diplo_action(other_player_id: int, action_name: str) -> str:
@@ -633,29 +635,46 @@ def parse_diplomacy_sessions(lines: list[str]) -> DiplomacyContext:
     result = DiplomacyContext(reason="INCOMPLETE_RESPONSE")
     try: records = decode_rows([line for line in lines if line != "CONTEXT_COMPLETE"], "DIPLOMACY_SESSION_JSON")
     except (ValueError, TypeError): return result
-    statuses = [p for p in records if p[0] == "CONTEXT"]
-    if ["CONTEXT_COMPLETE"] not in records or len(statuses) != 1 or len(statuses[0]) != 3 or statuses[0][1] not in {"NONE", "DIALOGUE", "INCOMING", "UNKNOWN"}:
+    if (len(records) < 2 or records[0][0] != "CONTEXT" or len(records[0]) != 3
+            or not all(isinstance(x, str) for x in records[0][1:])
+            or records[0][1] not in {"NONE", "DIALOGUE", "INCOMING", "UNKNOWN"}
+            or records[-1] != ["CONTEXT_COMPLETE"]):
         return result
-    result.status, result.reason = statuses[0][1:]
+    result.status, result.reason = records[0][1:]
     sessions, deals = {}, {}
+
+    def natural(value):
+        return type(value) is int and value >= 0
+
     try:
-        for parts in records:
+        for parts in records[1:-1]:
             if parts[0] == "SESSION" and len(parts) == 9:
-                pid = int(parts[2])
+                pid = parts[2]
+                if (not natural(pid) or not natural(parts[1]) or pid in sessions
+                        or not all(isinstance(x, str) for x in parts[3:8]) or type(parts[8]) is not bool):
+                    return DiplomacyContext(reason="MALFORMED_RESPONSE")
                 sessions[pid] = DiplomacySession(
-                    session_id=int(parts[1]), other_player_id=pid, other_civ_name=parts[3], other_leader_name=parts[4],
-                    choices=[], dialogue_text=parts[5], reason_text=parts[6], buttons=parts[7], is_at_war=parts[8] is True)
-            elif parts[0] == "DEAL" and len(parts) == 4: deals[int(parts[1])] = PendingDeal(int(parts[1]), parts[2], parts[3])
+                    session_id=parts[1], other_player_id=pid, other_civ_name=parts[3], other_leader_name=parts[4],
+                    choices=[], dialogue_text=parts[5], reason_text=parts[6], buttons=parts[7], is_at_war=parts[8])
+            elif parts[0] == "DEAL" and len(parts) == 4:
+                pid = parts[1]
+                if (not natural(pid) or pid not in sessions or pid in deals
+                        or parts[2:] != [sessions[pid].other_civ_name, sessions[pid].other_leader_name]):
+                    return DiplomacyContext(reason="MALFORMED_RESPONSE")
+                deals[pid] = PendingDeal(pid, parts[2], parts[3])
             elif parts[0] == "ITEM" and len(parts) == 7:
-                pid = int(parts[1])
-                if pid not in deals or pid not in sessions: return DiplomacyContext(reason="MALFORMED_ITEMS")
+                pid = parts[1]
+                if (not natural(pid) or pid not in deals or parts[2] not in ("US", "THEM")
+                        or not all(isinstance(x, str) and x.strip() for x in parts[3:5])
+                        or not natural(parts[5]) or not natural(parts[6])):
+                    return DiplomacyContext(reason="MALFORMED_ITEMS")
                 from_us = parts[2] == "US"
                 item = DealItem(-1 if from_us else pid, "Us" if from_us else deals[pid].other_player_name,
-                                parts[3], parts[4], int(parts[5]), int(parts[6]), from_us)
+                                parts[3], parts[4], parts[5], parts[6], from_us)
                 (deals[pid].items_from_us if from_us else deals[pid].items_from_them).append(item)
                 entry = f"{'You offer' if from_us else 'They offer'}: {item.name}" + (f" x{item.amount}" if item.amount > 0 else "") + (f" ({item.duration} turns)" if item.duration > 0 else "")
                 sessions[pid].deal_summary = f"{sessions[pid].deal_summary}; {entry}" if sessions[pid].deal_summary else entry
-            elif parts[0] in {"SESSION", "DEAL", "ITEM"}: return DiplomacyContext(reason="MALFORMED_RESPONSE")
+            else: return DiplomacyContext(reason="MALFORMED_RESPONSE")
     except (ValueError, TypeError, IndexError): return DiplomacyContext(reason="MALFORMED_RESPONSE")
     if ((result.status == "NONE" and (sessions or deals)) or (result.status in {"DIALOGUE", "INCOMING"} and len(sessions) != 1)
             or (result.status == "INCOMING" and (len(deals) != 1 or set(deals) != set(sessions)
