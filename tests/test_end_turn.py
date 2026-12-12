@@ -295,7 +295,7 @@ def test_advanced_ready_turn_popup_probe_timeout_does_not_fall_through_to_confir
     original = gs.conn.execute_write
 
     async def timeout_popup_query(lua):
-        if "INFORMATION_POPUPS" in lua:
+        if "INFORMATION_POPUPS" in lua and gs.conn.turn > 50:
             clock.now += et.END_TURN_TIMEOUT_SECONDS + 1
             raise TimeoutError("popup visibility timed out")
         return await original(lua)
@@ -304,6 +304,22 @@ def test_advanced_ready_turn_popup_probe_timeout_does_not_fall_through_to_confir
     assert "WAITING:" in play(gs)
     assert gs.turn_pending and len(gs.conn.requests) == 1
     assert gs.diff_baselines == []
+
+
+@pytest.mark.parametrize(("popup_rows", "next_command"), [
+    (["INFORMATION_POPUPS|VISIBLE|NaturalWonderPopup", "INFORMATION_POPUPS|DONE"], "popup dismiss"),
+    (["INFORMATION_POPUPS|UNKNOWN"], "turn status"),
+])
+def test_end_turn_checks_information_popup_before_submission(clock, popup_rows, next_command):
+    gs = FakeGameState()
+    gs.conn.information_popups = popup_rows
+    result = play(gs)
+    assert not gs.conn.requests
+    assert not gs.turn_pending
+    assert next_command in result
+    gs.conn.information_popups = ["INFORMATION_POPUPS|DONE"]
+    assert "Turn 50 -> 51" in play(gs)
+    assert len(gs.conn.requests) == 1
 
 
 @pytest.mark.parametrize("phase", ["WC_PHASE|true|UNKNOWN|67|NONE", "WC_PHASE|true|STAGE1|67|SUBMIT_REQUESTED", "WC_PHASE|true|STAGE1|67|FAILED"])

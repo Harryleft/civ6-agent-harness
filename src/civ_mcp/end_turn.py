@@ -219,7 +219,13 @@ async def _check_blockers(gs: TurnContext, turn: int) -> ResultText | None:
         return _turn_blocked("Cannot confirm end-turn blockers: the native notification rows are incomplete or conflicting.",
                              "TURN_BLOCKERS_UNVERIFIED", "turn status", problems=list(blockers.problems), blockers=entries)
     if not blockers.value:
-        if (local := await read_local_readiness(gs, turn)).reason == "NONE": return None
+        if (local := await read_local_readiness(gs, turn)).reason == "NONE":
+            popups = await visible_information_popups(gs.conn)
+            if popups is None:
+                return _turn_blocked("Cannot confirm whether an information popup is open.", "TURN_POPUPS_UNVERIFIED", "turn status")
+            if popups:
+                return _turn_blocked("Information popup visible: " + ", ".join(popups), "TURN_POPUP_BLOCKED", "popup dismiss")
+            return None
         return _turn_blocked(f"Cannot end turn: NOT_SUBMITTED ({local.reason}).\n" + "\n".join(local.details),
                              local.reason, lq.BLOCKING_TOOL_MAP.get(local.reason, "turn status"))
     lines = ["Cannot end turn — resolve these blockers:",
