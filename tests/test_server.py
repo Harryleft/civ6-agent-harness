@@ -736,7 +736,13 @@ class TestMcpProtocol:
                     assert initialization.serverInfo.name == "Civilization VI"
                     tools = (await session.list_tools()).tools
                     names = {tool.name for tool in tools}
-                    assert len(names) == 101 and "restart_run" in names
+                    from civ_api import OPERATIONS
+                    hotseat = {"begin_hotseat_turn", "end_hotseat_turn", "hotseat_actions"}
+                    assert names == set(OPERATIONS) - hotseat and len(names) == len(tools)
+                    assert {"restart_run", "send_envoy", "keep_envoys"} <= names
+                    keep = next(tool for tool in tools if tool.name == "keep_envoys")
+                    assert not keep.annotations.readOnlyHint
+                    assert keep.inputSchema["required"] == ["expected_tokens"]
                     ack_schema = next(tool.inputSchema for tool in tools if tool.name == "ack_runtime_result")
                     assert ack_schema["required"] == ["receipt_id"]
                     assert {"search_research", "get_public_report", "get_unit_formations", "set_unit_formation", "get_combat_preview"} <= names
