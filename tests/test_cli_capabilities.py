@@ -99,3 +99,20 @@ def test_research_filter_uses_native_improvement_bonus_prerequisite_table():
     assert result['total'] == 1
     assert result['results'][0]['match_evidence']['gold'] == [{'table': 'Improvement_BonusYieldChanges', 'row': 0}]
     assert search(source, [card], filters=['food'])['total'] == 0
+
+
+def test_terrace_farm_modifier_is_reachable_from_native_improvement_column():
+    from civ_api import search
+    entity = 'IMPROVEMENT_TERRACE_FARM'
+    modifier = 'TERRACE_FARM_PRODUCTION_FRESH_WATER_NO_AQUEDUCT'
+    tables = {
+        'Modifiers': [{'ModifierId': modifier, 'ModifierType': 'MODIFIER_SINGLE_PLOT_ADJUST_PLOT_YIELDS'}],
+        'ImprovementModifiers': [{'ImprovementType': entity, 'ModifierID': modifier}],
+        'ModifierArguments': [{'ModifierId': modifier, 'Name': 'Amount', 'Value': '1'},
+                              {'ModifierId': modifier, 'Name': 'YieldType', 'Value': 'YIELD_PRODUCTION'}],
+    }
+    card = {'id': 'TECH_TEST', 'names': {}, 'summary': {}, 'rule': {'unlocks': [
+        {'id': entity, 'entity_type': 'Improvements', 'source_ref': {'table': 'Improvements', 'row': 0}}]}}
+    result = search({'tables': tables}, [card], filters=['production'])
+    assert result['total'] == 1
+    assert result['results'][0]['match_evidence']['production'][0]['via'] == entity

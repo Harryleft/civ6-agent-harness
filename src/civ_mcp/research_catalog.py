@@ -41,7 +41,7 @@ def search(snapshot, cards, query="", filters=None, match="any", limit=20, offse
     modifiers = {r.get("ModifierId"): r for r in tables.get("Modifiers", [])}
     for table, key in _MOD_TABLES:
         for idx, row in enumerate(tables.get(table, [])):
-            modifier_links[row.get(key)].append((row.get("ModifierId"), table, idx))
+            modifier_links[row.get(key)].append((row.get("ModifierId", row.get("ModifierID")), table, idx))
 
     def effects(entity, seen=None):
         seen, out = set() if seen is None else seen, []
