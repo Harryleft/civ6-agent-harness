@@ -328,7 +328,7 @@ async def _spec_dispatch(ctx: Context, name: str, opts: dict[str, Any], values: 
     values.pop("ctx"); params = dict(values)
     if (log_map := opts.get("log_map")) is not None: params = {dst: values[src] for dst, src in log_map.items()}
     elif (log_keys := opts.get("log_keys")) is not None: params = {k: values[k] for k in log_keys}
-    elif opts.get("drop_none_xy") and params.get("target_x") is None: params.pop("target_x", None); params.pop("target_y", None)
+    elif opts.get("drop_none_xy") and params.get("target_x") is None and params.get("target_y") is None: params.pop("target_x", None); params.pop("target_y", None)
     call_vals = dict(values)
     for k in opts.get("drop_none", ()):
         if call_vals.get(k) is None: call_vals.pop(k); params.pop(k, None)
@@ -409,7 +409,7 @@ _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
     ("negotiate_incoming_trade", 'other_player_id: EntityId, expected_fingerprint: str, our_gold: int | None = None, their_gold: int | None = None, our_gpt: int | None = None, their_gpt: int | None = None, mode: str = "inspect"', {"kw_only": ("our_gold", "their_gold", "our_gpt", "their_gpt", "mode")}),
     ("respond_to_diplomacy", "other_player_id: EntityId, response: str", {"method": "diplomacy_respond"}),
     ("form_alliance", 'other_player_id: EntityId, alliance_type: str = "MILITARY"', {"upper": ("alliance_type",)}),
-    ("set_city_production", "city_id: EntityId, item_type: str, item_name: str, target_x: int | None = None, target_y: int | None = None", {"drop_none_xy": True}),
+    ("set_city_production", "city_id: EntityId, item_type: str, item_name: str, target_x: int | None = None, target_y: int | None = None", {"drop_none_xy": True, "validate": "Error: "}),
     ("get_trade_destinations", "unit_id: EntityId", {"mod65536": "unit_id", "narrator": nr.narrate_trade_destinations}),
     ("get_district_advisor", "city_id: EntityId, district_type: str", {"narrator": nr.narrate_district_advisor, "narrate_args": ("district_type",), "str_err": True}),
     ("get_wonder_advisor", "city_id: EntityId, wonder_name: str", {"narrator": nr.narrate_wonder_advisor, "narrate_args": ("wonder_name",), "str_err": True}),

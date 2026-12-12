@@ -275,7 +275,7 @@ end""")
 def build_produce_item(city_id: int, item_type: str, item_name: str, target_x: int | None = None,
                        target_y: int | None = None, *, building_token: str | None = None) -> str:
     itype = item_type.upper()
-    table_name, param_key = _ITEM_TABLE_MAP.get(itype, "Units"), _ITEM_PARAM_MAP.get(itype, "PARAM_UNIT_TYPE")
+    table_name, param_key = _ITEM_TABLE_MAP[itype], _ITEM_PARAM_MAP[itype]
     if itype == "DISTRICT" and (target_x is None or target_y is None):
         return end_lua(f'print("ERR:MISSING_COORDS|{item_name} is a district and requires target_x/target_y for placement. Use get_district_advisor(city_id, \'{item_name}\') to find the best tile.")')
     xy_params = f"tParams[CityOperationTypes.PARAM_X]={target_x}; tParams[CityOperationTypes.PARAM_Y]={target_y}" if target_x is not None and target_y is not None else ""

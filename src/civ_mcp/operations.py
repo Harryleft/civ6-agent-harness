@@ -145,6 +145,18 @@ def validate_arguments(tool: str, arguments: dict) -> list[dict]:
         return _issue("target_player", "minimum", "Use a nonnegative player ID, or -1 for the default report scope.")
     if tool == "choose_artifact" and (pid := arguments.get("player_id")) is not None and pid > 63:
         return _issue("player_id", "maximum", "Use a current native player ID from 0 to 63.")
+    if tool == "set_city_production":
+        kind, item = arguments.get("item_type"), arguments.get("item_name")
+        if not isinstance(kind, str) or kind.upper() not in ("UNIT", "BUILDING", "DISTRICT", "PROJECT"):
+            return _issue("item_type", "enum", "Use UNIT, BUILDING, DISTRICT or PROJECT.")
+        if not isinstance(item, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]*", item):
+            return _issue("item_name", "pattern", "Use the full native production item name.")
+        x, y = arguments.get("target_x"), arguments.get("target_y")
+        if (x is None) != (y is None):
+            return _issue("target_x" if x is None else "target_y", "dependentRequired", "Provide both placement coordinates.")
+        for field, coordinate in (("target_x", x), ("target_y", y)):
+            if coordinate is not None and (type(coordinate) is not int or coordinate < 0):
+                return _issue(field, "minimum", "Placement coordinates must be nonnegative integers.")
     if tool == "get_city_production":
         it, name = arguments.get("item_type"), arguments.get("item_name")
         if (it is None) != (name is None):

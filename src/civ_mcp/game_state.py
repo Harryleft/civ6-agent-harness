@@ -39,6 +39,7 @@ from civ_mcp.narrate import (
     narrate_score_comparison, narrate_settle_candidates, narrate_victory_warnings,
 )
 from civ_mcp.native_action_recovery import NativePurchaseWitness
+from civ_mcp.operations import validate_arguments
 from civ_mcp.results import ResultText
 from civ_mcp.snapshot import pending_facts
 from civ_mcp.submission import audited_observation, begin_preparation, complete_submission, current_journal_id, enter_submission
@@ -896,6 +897,9 @@ class GameState:
 
     @_guard_pending_mutation
     async def set_city_production(self, city_id: int, item_type: str, item_name: str, target_x: int | None = None, target_y: int | None = None) -> str:
+        if issues := validate_arguments("set_city_production", locals()):
+            return ResultText("Error: " + issues[0]["message"], kind="action", status="not_submitted",
+                              code="INVALID_TOOL_ARGUMENT", data={"submitted": False})
         kind = item_type.upper()
         target = (target_x, target_y) if kind in {"BUILDING", "DISTRICT"} and target_x is not None and target_y is not None else None
         def setup(_scope, token):

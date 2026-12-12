@@ -7,6 +7,8 @@ in a degenerate state. The OK-path verification catches this.
 
 import asyncio
 
+import pytest
+
 from civ_api import GameState
 from action_scope_support import scope_rows, with_action_identity
 
@@ -46,3 +48,15 @@ class TestSetCityProductionVerification:
             gs.set_city_production(65536, "BUILDING", "BUILDING_MONUMENT")
         )
         assert result == "PRODUCING|BUILDING_MONUMENT|6 turns"
+
+
+@pytest.mark.parametrize("item_type,item_name,x,y", [
+    ("TROOP", "UNIT_SCOUT", None, None),
+    ("BUILDING", "BUILDING_MONUMENT", None, 3),
+    ("BUILDING", "BUILDING_MONUMENT", 4, None),
+])
+def test_invalid_production_intent_stops_before_submission(item_type, item_name, x, y):
+    state = _gs([["OK:PRODUCING|"+item_name]], [["CONFIRMED|6 turns"]])
+    result = asyncio.run(state.set_city_production(65536, item_type, item_name, x, y))
+    assert result.outcome["status"] == "not_submitted"
+    assert state.conn.submissions == 0
