@@ -111,3 +111,15 @@ end
 """)
     report = asyncio.run(GameState(conn).get_builder_tasks())
     assert [(t.x, t.y, t.nearest_builder_id) for t in report.tasks if t.improvement == "IMPROVEMENT_KAMPUNG"] == [(2, 0, 65537)]
+
+
+def test_ley_line_without_improvement_rules_is_not_a_builder_job():
+    conn = ResourceConn()
+    conn.lua.execute("""
+visible=true
+GameInfo.Resources[7].ResourceType='RESOURCE_LEY_LINE'
+GameInfo.Resources[7].ResourceClassType='RESOURCECLASS_LEY_LINE'
+""")
+    report = asyncio.run(GameState(conn).get_builder_tasks())
+    assert not any((t.x, t.y) == (1, 0) for t in report.tasks)
+    assert any(t.improvement == 'REPAIR' for t in report.tasks)

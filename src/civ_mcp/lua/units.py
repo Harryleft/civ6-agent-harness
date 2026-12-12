@@ -995,7 +995,9 @@ for _,city in Players[me]:GetCities():Members() do
        local pri=({RESOURCECLASS_STRATEGIC="urgent",RESOURCECLASS_LUXURY="high",RESOURCECLASS_BONUS="high"})[rc] or "normal"
        local options=resourceImprovements[ri.ResourceType..":"..(plot:IsWater() and "DOMAIN_SEA" or "DOMAIN_LAND")] or {}
        local class=({RESOURCECLASS_STRATEGIC="strategic",RESOURCECLASS_LUXURY="luxury",RESOURCECLASS_BONUS="bonus"})[rc] or "unknown"
-       if #options==0 then emitTask(pri,px,py,"UNKNOWN",rn,class,cityName,"RESOURCE_IMPROVEMENT_UNKNOWN") end
+       if #options==0 and not currentImprovements(plot,ri,impIdx,cityName) and rc~="RESOURCECLASS_LEY_LINE" then
+        emitTask(pri,px,py,"UNKNOWN",rn,class,cityName,"RESOURCE_IMPROVEMENT_UNKNOWN")
+       end
        for _,info in ipairs(options) do
         local eligibility="NATIVE_ELIGIBILITY_UNCHECKED"
         if info.PrereqTech then
