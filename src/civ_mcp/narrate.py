@@ -122,19 +122,29 @@ def narrate_spies(spies: list[lq.SpyInfo]) -> str:
         if s.unit_id is None:
             return f"  [{rank}] {s.name} — in transit to {loc} | return_turn:{s.return_turn} | unit ID unavailable until arrival"
         routes = ", ".join(s.escape_routes) or "UNKNOWN"
+        mission = s.current_mission
+        if mission == "none" and s.status in ("unknown", "on_mission"):
+            mission = "unknown"
+        ops = ", ".join(s.available_ops) or ("unknown" if s.status == "unknown" or s.unknown_ops else "none")
         return (
             f"  id:{s.unit_id} [{rank}] {s.name} — at {loc} | moves:{s.moves} | xp:{s.xp}"
-            f"{_w(s.current_mission != 'none', f' | mission: {s.current_mission}')}"
-            f" | ops: {', '.join(s.available_ops) if s.available_ops else 'none'}"
-            f"{_w(s.is_escaping, f' ** [ESCAPING — needs escape route] ** routes: {routes}')}"
+            f"{_w(mission != 'none', f' | mission: {mission}')}"
+            f" | ops: {ops}"
+            + (" | eligibility unknown: " + ", ".join(s.unknown_ops) if s.unknown_ops else "")
+            + f"{_w(s.is_escaping, f' ** [ESCAPING — needs escape route] ** routes: {routes}')}"
         )
 
-    actions = [
-        "", "Actions:",
-        fragment("  Escape: spy_action(unit_id, action='escape:<listed district>', target_x=0, target_y=0) — choose one legal route; route selection does not confirm completed travel.", any(s.is_escaping for s in spies)),
-        "  Travel: spy_action(unit_id, action='travel', target_x, target_y) — send spy to an eligible city center",
-        "  Mission: spy_action(unit_id, action=MISSION_TYPE, target_x, target_y) — spy must already be in target city",
-    ] if any(s.unit_id is not None for s in spies) else None
+    ready = {op for s in spies if s.unit_id is not None and s.status == "idle" and not s.is_escaping
+             for op in s.available_ops}
+    actions = []
+    if any(s.is_escaping and s.escape_routes for s in spies):
+        actions.append("  Escape: spy_action(unit_id, action='escape:<listed district>', target_x=0, target_y=0) — choose one legal route; route selection does not confirm completed travel.")
+    if "TRAVEL" in ready:
+        actions.append("  Travel: spy_action(unit_id, action='travel', target_x, target_y) — send spy to an eligible city center")
+    if ready - {"TRAVEL"}:
+        actions.append("  Mission: spy_action(unit_id, action=MISSION_TYPE, target_x, target_y) — spy must already be in target city")
+    if actions:
+        actions.insert(0, "\nActions:")
     return render_lines(f"Spies ({len(spies)}):", section(None, spies, spy_row), actions)
 
 

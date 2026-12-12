@@ -401,3 +401,36 @@ Players[0].GetCities=function()return {Members=function()return ipairs({city})en
         conn.lua.execute("u.x=19;u.y=17")
     spy, = asyncio.run(GameState(conn).get_spies())
     assert ('TRAVEL' in spy.available_ops) is not at_destination
+
+
+@pytest.mark.parametrize("operation, expected", [
+    ("u.op=13", "mission: GAIN_SOURCES"),
+    ('u.GetSpyOperation=function() error("unreadable") end', "mission: unknown"),
+])
+def test_spy_actions_require_a_confirmed_idle_spy(operation, expected):
+    from civ_api import narrate_spies
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute(operation)
+    text = narrate_spies(asyncio.run(GameState(conn).get_spies()))
+    assert expected in text
+    assert "spy_action(" not in text
+    if "unknown" in expected:
+        assert "ops: unknown" in text
+
+
+def test_spy_eligibility_failure_preserves_confirmed_missions_and_unknown_actions():
+    from civ_api import narrate_spies
+    conn = AssignmentConn()
+    _prepare_roster(conn)
+    conn.lua.execute("""
+local check=UnitManager.CanStartOperation
+UnitManager.CanStartOperation=function(unit,op,...)
+ if op==-311249027 then error("eligibility read failed") end
+ return check(unit,op,...)
+end
+""")
+    text = narrate_spies(asyncio.run(GameState(conn).get_spies()))
+    assert "SIPHON_FUNDS" in text
+    assert "eligibility unknown: GAIN_SOURCES" in text
+    assert "Travel: spy_action" not in text

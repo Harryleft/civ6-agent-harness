@@ -134,7 +134,7 @@ for i, u in Players[me]:GetUnits():Members() do
             local moves = u:GetMovesRemaining()
             local cityName = "none"
             local cityOwner = -1
-            local availOps = {{}}
+            local availOps, unknownOps = {{}}, {{}}
             local currentOp = "none"
             local status = "idle"
             if x == -9999 then
@@ -164,16 +164,19 @@ for i, u in Players[me]:GetUnits():Members() do
                                 if opName=="TRAVEL" then return canTravel(u,op.Hash,pCity) end
                                 if not pCity or (opName=="COUNTERSPY")~=(cityOwner==me) then return false end
                                 local allowed,result=UnitManager.CanStartOperation(u,op.Hash,Map.GetPlot(pCity:GetX(),pCity:GetY()),false,true)
-                                if not allowed then return false end
+                                if allowed~=true then return allowed end
                                 if opName=="COUNTERSPY" then
                                     local count=_denseLen(result and result[UnitOperationResults.PLOTS])
-                                    return count~=nil and count>0
+                                    if count==nil then return nil end
+                                    return count>0
                                 end
                                 return allowed
                             end)
-                            if ok and can==true then table.insert(availOps,opName) end
+                            if not ok or type(can)~="boolean" then table.insert(unknownOps,opName)
+                            elseif can then table.insert(availOps,opName) end
                         end
                         table.sort(availOps)
+                        table.sort(unknownOps)
                     else
                         status="unknown"
                     end
@@ -186,7 +189,7 @@ for i, u in Players[me]:GetUnits():Members() do
                 routeList=escapeRoutes(u)
                 status="escaping";currentOp="none";availOps={{}}
             end
-            emit("SPY", uid, name, x, y, rank, xp, moves, cityName, cityOwner, A(availOps), currentOp, status, A(routeList))
+            emit("SPY", uid, name, x, y, rank, xp, moves, cityName, cityOwner, A(availOps), currentOp, status, A(routeList), A(unknownOps))
         end)
         if not ok_spy then
             if escapeGate.status=="ACTIVE" then print("SPY_ESCAPE_QUERY_UNKNOWN") end
@@ -243,19 +246,20 @@ def parse_spies_response(lines: list[str]) -> list[SpyInfo]:
         if parts[0] != "SPY":
             continue
         parts = parts[1:]
-        if len(parts) not in (12, 13):
+        if len(parts) not in (12, 13, 14):
             continue
         try:
             uid = int(parts[0])
             available_ops = _string_list(parts[9])
             current_mission = parts[10].strip()
             status_str = parts[11].strip()
-            escape_routes = _string_list(parts[12]) if len(parts) == 13 else []
+            escape_routes = _string_list(parts[12]) if len(parts) >= 13 else []
+            unknown_ops = _string_list(parts[13]) if len(parts) == 14 else []
             spies.append(SpyInfo(
                 unit_id=uid, unit_index=uid % 65536, name=parts[1], x=int(parts[2]), y=int(parts[3]),
                 rank=int(parts[4]), xp=int(parts[5]), moves=_int(parts[6]), city_name=parts[7],
                 city_owner=int(parts[8]), local_player_id=owner, available_ops=available_ops, current_mission=current_mission,
-                is_escaping=status_str == "escaping", status=status_str, escape_routes=escape_routes,
+                is_escaping=status_str == "escaping", status=status_str, escape_routes=escape_routes, unknown_ops=unknown_ops,
             ))
         except (ValueError, TypeError, IndexError, AttributeError):
             continue
