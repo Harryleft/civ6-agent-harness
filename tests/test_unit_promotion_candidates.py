@@ -226,3 +226,20 @@ def test_named_promotions_real_stdio_uses_one_native_read_and_no_submission(tmp_
     text = next(row["text"] for row in result["result"]["content"] if row["type"] == "text")
     assert "Current candidate indices: 14,15,16" in text
     assert "PROMOTION_TEST_22" not in text
+
+
+def test_owned_promotions_are_still_identifiable_after_choices_disappear():
+    result, _ = observe(PromotionReadConn(
+        "has[16]=true;uiAllowed=false;currentAllowed=false;uiChoices=nil;currentChoices=nil"))
+    assert result.promotions is None
+    assert result.promotion_count == 1
+    assert "PROMOTION_TEST_16" in narrate.narrate_unit_promotions(result)
+
+
+@pytest.mark.parametrize("change", [
+    "exp.GetPromotions=function()return {14}end",
+    "has[14]=true;exp.GetPromotions=function()return {}end",
+])
+def test_contradictory_native_ownership_cannot_authorize_a_promotion(change):
+    result, _ = observe(PromotionReadConn(change))
+    assert result.status == "unknown" and result.promotions is None

@@ -96,12 +96,15 @@ local ok,result=pcall(function()
  local xp=read("xp",function()return exp:GetExperiencePoints()end,function(v)return finite(v)and v>=0 end)
  local xpNeeded=read("xp_needed",function()return exp:GetExperienceForNextLevel()end,function(v)return finite(v)and v>=0 end)
  local owned=read("owned_promotions",function()return exp:GetPromotions()end,function(v)return type(v)=="table"end)
- local count=NULL
+ local acquired=NULL
  if owned~=NULL then
-  local seen={};count=0
+  local seen={};acquired=A()
   for _,value in pairs(owned)do
-   if not index(value)or seen[value]then count=missing("owned_promotions");break end
-   seen[value]=true;count=count+1
+   local row=index(value) and GameInfo.UnitPromotions[value]
+   if not row or row.Index~=value or not text(row.UnitPromotionType) or seen[value]then
+    acquired=missing("owned_promotions");break
+   end
+   seen[value]=true;acquired[#acquired+1]=row.UnitPromotionType
   end
  end
  local busy=read("core_busy",function()return UI.IsGameCoreBusy()end,boolean)
@@ -115,7 +118,7 @@ local ok,result=pcall(function()
    unit_index=requested%65536,unit_type=info.UnitType,x=x,y=y},
   can_offer_promotions=uiAllowed,can_promote_now=currentAllowed,
   ui_candidates=ui,current_candidates=current,promotions=options,
-  moves=moves,xp=xp,xp_needed=xpNeeded,promotion_count=count,core_busy=busy,unknown_fields=unknown}
+  moves=moves,xp=xp,xp_needed=xpNeeded,owned_promotions=acquired,core_busy=busy,unknown_fields=unknown}
 end)
 if not ok then result={schema_version=1,status="unknown",requested_unit_id=requested,error=tostring(result),unknown_fields=A({"native.report"})}end
 print("UNIT_PROMOTIONS|"..encode(result))
@@ -229,10 +232,17 @@ def parse(lines: list[str], unit_id: int | None = None) -> UnitPromotionStatus:
         for key in ("moves", "xp", "xp_needed"):
             if key not in value or (value[key] is not None and not _number(value[key])):
                 raise ValueError("Native promotion reference number malformed")
-        if value["promotion_count"] is not None and not _integer(value["promotion_count"], 0):
-            raise ValueError("Native owned promotion count malformed")
+        owned = value["owned_promotions"]
+        if owned is not None:
+            if (type(owned) is not list or any(type(p) is not str or not p for p in owned)
+                    or len(set(owned)) != len(owned)):
+                raise ValueError("Native owned promotion list malformed")
+            for option in options or []:
+                if option.has_promotion is not None and option.has_promotion != (option.promotion_type in owned):
+                    raise ValueError("Native promotion ownership changed during observation")
+            owned.sort()
         return UnitPromotionStatus(requested, identity["unit_index"], identity["unit_type"], options,
-            value["xp"], value["xp_needed"], value["promotion_count"],
+            value["xp"], value["xp_needed"], len(owned) if owned is not None else None, owned_promotions=owned,
             status=value["status"], identity=identity, can_offer_promotions=value["can_offer_promotions"],
             can_promote_now=value["can_promote_now"], ui_candidates=value["ui_candidates"],
             current_candidates=value["current_candidates"], moves=value["moves"], core_busy=value["core_busy"],

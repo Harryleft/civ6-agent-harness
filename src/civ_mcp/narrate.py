@@ -709,6 +709,7 @@ def narrate_unit_promotions(status: lq.UnitPromotionStatus) -> str:
         f"  UI candidate indices: {idx_str(status.ui_candidates)}.",
         f"  Current candidate indices: {idx_str(status.current_candidates)}.",
         f"  References: moves:{val(status.moves)}; XP:{val(status.xp)}/{val(status.xp_needed)}; owned promotions:{val(status.promotion_count)}.",
+        fragment(f"  Acquired: {', '.join(status.owned_promotions or [])}.", bool(status.owned_promotions)),
         section(None, status.promotions or [], lambda p: f"  {p.name or p.promotion_type} ({p.promotion_type}, index:{p.index}): UI candidate:{flag(p.ui_candidate)}, current candidate:{flag(p.current_candidate)}, owned:{flag(p.has_promotion)}, selectable now:{flag(p.can_select_now)}; {p.description or 'description unknown'}"),
         fragment(f"  Unknown fields: {', '.join(status.unknown_fields or [])}.", bool(status.unknown_fields)),
         "InGame native UI/current checks; Runtime pending gates still apply. MP/XP do not establish a refusal reason. Execution rechecks current native qualification.",

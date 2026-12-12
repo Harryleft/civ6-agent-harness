@@ -148,7 +148,7 @@ def test_unit_promotions_parse_enforces_catalog_bijection_and_three_valued_selec
         "moves": 2.0,
         "xp": 15.0,
         "xp_needed": 15.0,
-        "promotion_count": 0,
+        "owned_promotions": [p["promotion_type"] for p in promos if p["has_promotion"]],
         "unknown_fields": [],
     }
     lines = ["UNIT_PROMOTIONS|" + json.dumps(payload)]

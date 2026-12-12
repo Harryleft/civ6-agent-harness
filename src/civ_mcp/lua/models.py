@@ -262,7 +262,7 @@ UnitPromotionStatus = _dto('UnitPromotionStatus', (
     "xp_needed: float | None = None; promotion_count: int | None = None; status: str = 'unknown'; identity: dict | None = None; "
     'can_offer_promotions: bool | None = None; can_promote_now: bool | None = None; ui_candidates: list[int] | None = None; '
     'current_candidates: list[int] | None = None; moves: float | None = None; core_busy: bool | None = None; '
-    'unknown_fields: list[str] = []; error: str | None = None'
+    'unknown_fields: list[str] = []; error: str | None = None; owned_promotions: list[str] | None = None'
 ))
 CityStateInfo = _dto('CityStateInfo', (
     'player_id: int; name: str; city_state_type: str; envoys_sent: int; suzerain_id: int; suzerain_name: str; can_send_envoy: bool; '
