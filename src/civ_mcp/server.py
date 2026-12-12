@@ -576,7 +576,7 @@ async def get_notifications(ctx: Context) -> str:
 
 def _trade_items(gold: int, gpt: int, resources: str, favor: int, open_borders: bool) -> list[dict]:
     items = ([{"type": "GOLD", "amount": gold, "duration": 0}] if gold > 0 else []) + ([{"type": "GOLD", "amount": gpt, "duration": 30}] if gpt > 0 else [])
-    items.extend({"type": "RESOURCE", "name": r.strip(), "amount": 1, "duration": 30} for r in resources.split(",") if r.strip())
+    items.extend({"type": "RESOURCE", "name": r.strip(), "amount": 1} for r in resources.split(",") if r.strip())
     if favor > 0: items.append({"type": "FAVOR", "amount": favor})
     if open_borders: items.append({"type": "AGREEMENT", "subtype": "OPEN_BORDERS"})
     return items

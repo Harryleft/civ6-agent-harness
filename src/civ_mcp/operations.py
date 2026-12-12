@@ -130,6 +130,12 @@ def validate_arguments(tool: str, arguments: dict) -> list[dict]:
         if arguments.get("mode", "send") not in ("send", "test"):
             return _issue("mode", "enum", "Trade mode must be send or test.")
         for side in ("offer", "request"):
+            field = f"{side}_resources"
+            raw = arguments.get(field, "")
+            if raw != "":
+                names = [name.strip() for name in raw.split(",")] if isinstance(raw, str) else []
+                if not names or len(set(names)) != len(names) or not all(re.fullmatch(r"RESOURCE_[A-Z0-9_]+", n) for n in names):
+                    return _issue(field, "format", f"{field} must list distinct comma-separated RESOURCE_ identifiers.")
             for kind in ("gold", "gold_per_turn", "favor"):
                 field = f"{side}_{kind}"
                 amount = arguments.get(field, 0)

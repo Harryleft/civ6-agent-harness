@@ -565,3 +565,75 @@ def test_trade_preview_compares_original_with_returned_terms(quick_trade, change
     assert ("ACCEPTABLE" in report) == (not change)
     if not change:
         assert "20 diplomatic favor" in report and "10 gold" in report
+
+
+class ResourceConn(TradeConn):
+    def __init__(self):
+        super().__init__()
+        self.setup("""
+GameInfo=GameInfo or {}
+GameInfo.Resources={RESOURCE_NITER={Index=44},RESOURCE_JADE={Index=40}}
+supply={Type=DealItemTypes.RESOURCES,ForType=44,IsValid=true,MaxAmount=25,Duration=0}
+options={[0]={supply},[1]={{Type=DealItemTypes.RESOURCES,ForType=40,IsValid=true,MaxAmount=1,Duration=25}}}
+DealManager.GetPossibleDealItems=function(owner,other,kind,deal)
+ assert(other==1-owner and kind==DealItemTypes.RESOURCES and deal:GetItemCount()==#working_outgoing)
+ return options[owner]
+end
+""")
+
+
+def test_resource_native_duration_per_supplier(quick_trade):
+    from civ_api import server
+    conn = ResourceConn()
+    result = asyncio.run(GameState(conn).test_trade(
+        1, server._trade_items(0, 0, "RESOURCE_NITER", 0, False),
+        server._trade_items(0, 0, "RESOURCE_JADE", 0, False)))
+    assert "ACCEPTABLE" in result
+    assert conn.lua.eval("working_incoming[1].duration, working_incoming[2].duration") == (0, 25)
+
+
+@pytest.mark.parametrize("change", [
+    "options[0]={}", "supply.IsValid=false", "supply.IsValid=1", "supply.Type=DealItemTypes.GOLD",
+    "supply.Duration=-1", "supply.Duration=nil", "supply.MaxAmount=1", "supply.MaxAmount=2.5",
+    "options[0][2]=supply", "options[0][3]=supply", "supply.ForType=40",
+])
+def test_invalid_resource_terms_prevent_partial_trade(change, quick_trade):
+    conn = ResourceConn()
+    conn.setup(change)
+    state = GameState(conn)
+    result = asyncio.run(state.propose_trade(1, [{"type":"GOLD","amount":5},
+        {"type":"RESOURCE","name":"RESOURCE_NITER","amount":2}], []))
+    assert "NOT_SUBMITTED" in result and "cleanup confirmed" in result
+    assert conn.lua.eval("#sent_actions") == 0 and not state.diplomacy_pending
+
+
+@pytest.mark.parametrize("terms", [
+    [{"type":"RESOURCE","name":"RESOURCE_NITER","duration":30}],
+    [{"type":"RESOURCE","name":"RESOURCE_NITER"}]*2,
+])
+def test_stale_or_repeated_resource_rejected(terms, quick_trade):
+    conn = ResourceConn()
+    result = asyncio.run(GameState(conn).test_trade(1, terms, []))
+    assert "NOT_SUBMITTED" in result and conn.lua.eval("#sent_actions") == 0
+
+
+@pytest.mark.parametrize("field", ["amount", "duration", "owner", "value"])
+def test_validate_cannot_silently_replace_prepared_terms(quick_trade, field):
+    conn = ResourceConn()
+    conn.setup("""local base=dealFor
+dealFor=function(direction)
+ local d=base(direction)
+ d.Validate=function() if #working_outgoing>0 then working_outgoing[1].FIELD=99 end;return 0 end
+ return d
+end""".replace("FIELD", field))
+    state = GameState(conn)
+    result = asyncio.run(state.propose_trade(1, [{"type":"RESOURCE","name":"RESOURCE_NITER"}], []))
+    assert "NOT_SUBMITTED" in result and "cleanup confirmed" in result
+    assert conn.lua.eval("#sent_actions") == 0 and not state.diplomacy_pending
+
+
+@pytest.mark.parametrize("field", ["offer_resources", "request_resources"])
+@pytest.mark.parametrize("names", ["RESOURCE_JADE,", " ", "RESOURCE_JADE, RESOURCE_JADE", "JADE", 7])
+def test_resource_list_must_be_unambiguous(field, names):
+    from civ_api import validate_arguments
+    assert validate_arguments("propose_trade", {field: names, "offer_gold": 5})

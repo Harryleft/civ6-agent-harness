@@ -181,8 +181,29 @@ trade.action,trade.afterSeq,trade.response=ev.action,ev.afterSeq,ev.response; pr
 '''
 
 
-def _native_agreements() -> str:
-    return LUA_INT + 'local function nativeAgreementItems(reason,...) local ok,e=pcall(DealManager.GetPossibleDealItems,...); assert(ok and type(e)=="table",reason); local c=0; for k in pairs(e) do assert(integer(k) and k>0,reason); c=c+1 end; for i=1,c do assert(type(e[i])=="table",reason) end; return e end\n'
+def _native_items() -> str:
+    return LUA_INT + 'local function nativeDealItems(reason,...) local ok,e=pcall(DealManager.GetPossibleDealItems,...); assert(ok and type(e)=="table",reason); local c=0; for k in pairs(e) do assert(integer(k) and k>0,reason); c=c+1 end; for i=1,c do assert(type(e[i])=="table",reason) end; return e end\n'
+
+
+def _resource_items() -> str:
+    return '''local supplies={}
+local function addResource(owner,name,amount,duration)
+ local ref=GameInfo.Resources[name]; assert(ref and integer(ref.Index) and ref.Index>=0,"RESOURCE_UNKNOWN")
+ local idx,other,sel=ref.Index,owner==me and target or me,nil
+ local key=owner..":"..idx; assert(not supplies[key],"RESOURCE_DUPLICATE")
+ for _,e in ipairs(nativeDealItems("RESOURCE_OPTIONS_UNREADABLE",owner,other,DealItemTypes.RESOURCES,deal)) do
+  assert(e.Type==DealItemTypes.RESOURCES and integer(e.ForType),"RESOURCE_OPTIONS_UNREADABLE")
+  if e.ForType==idx then assert(not sel,"RESOURCE_AMBIGUOUS"); sel=e end
+ end
+ assert(sel and sel.IsValid==true and integer(amount) and amount>0 and integer(sel.MaxAmount) and amount<=sel.MaxAmount,"RESOURCE_NOT_ELIGIBLE")
+ local turns=sel.Duration
+ assert(integer(turns) and turns>=0 and (duration==nil or duration==turns),"RESOURCE_DURATION_UNAVAILABLE")
+ local item=deal:AddItemOfType(DealItemTypes.RESOURCES,owner)
+ item:SetValueType(idx); item:SetAmount(amount); item:SetDuration(turns)
+ assert(item:GetFromPlayerID()==owner and item:GetType()==DealItemTypes.RESOURCES and item:GetValueType()==idx and item:GetAmount()==amount and item:GetDuration()==turns,"RESOURCE_ITEM_UNCONFIRMED")
+ supplies[key]=true; return 1
+end
+'''
 
 
 def _open_borders() -> str:
@@ -195,7 +216,7 @@ end
 local function addOpenBorders(from)
  assert(openBordersTerms[from]==nil,"OPEN_BORDERS_DUPLICATE"); assert(type(DealManager.GetPossibleDealItems)=="function" and DealAgreementTypes and integer(DealAgreementTypes.OPEN_BORDERS),"OPEN_BORDERS_OPTIONS_UNAVAILABLE")
  local subtype,other,sel,cnt=DealAgreementTypes.OPEN_BORDERS,from==me and target or me,nil,0
- for _,e in ipairs(nativeAgreementItems("OPEN_BORDERS_OPTIONS_UNREADABLE",from,other,DealItemTypes.AGREEMENTS,deal)) do assert(integer(e.SubType),"OPEN_BORDERS_OPTIONS_UNREADABLE"); if e.SubType==subtype then sel,cnt=e,cnt+1 end end
+ for _,e in ipairs(nativeDealItems("OPEN_BORDERS_OPTIONS_UNREADABLE",from,other,DealItemTypes.AGREEMENTS,deal)) do assert(integer(e.SubType),"OPEN_BORDERS_OPTIONS_UNREADABLE"); if e.SubType==subtype then sel,cnt=e,cnt+1 end end
  assert(cnt==1,"OPEN_BORDERS_OPTIONS_MISSING_OR_AMBIGUOUS"); assert(type(sel.IsValid)=="boolean" and integer(sel.Duration) and sel.Duration>=0,"OPEN_BORDERS_OPTIONS_UNREADABLE"); assert(sel.IsValid==true,"OPEN_BORDERS_NOT_ELIGIBLE")
  local dur,val=sel.Duration,sel.ForType; assert(val==nil or integer(val),"OPEN_BORDERS_OPTIONS_UNREADABLE")
  local item=deal:AddItemOfType(DealItemTypes.AGREEMENTS,from); assert(item,"OPEN_BORDERS_ITEM_UNAVAILABLE"); item:SetSubType(subtype); item:SetDuration(dur)
@@ -207,7 +228,7 @@ end
 
 
 def _war_agreements() -> str:
-    return '''local function nativeWarItems(...) return nativeAgreementItems("WAR_OPTIONS_UNREADABLE",...) end
+    return '''local function nativeWarItems(...) return nativeDealItems("WAR_OPTIONS_UNREADABLE",...) end
 local function addWarAgreement(from,enemy,selectedType)
  assert(from==target and integer(enemy) and enemy>=0 and enemy<=63 and enemy~=me and enemy~=target,"WAR_TARGET_UNAVAILABLE"); assert(selectedType==nil or integer(selectedType),"WAR_TYPE_UNAVAILABLE")
  assert(type(DealManager.GetPossibleDealItems)=="function" and DealAgreementTypes and integer(DealAgreementTypes.JOINT_WAR) and integer(DealAgreementTypes.THIRD_PARTY_WAR),"WAR_OPTIONS_UNAVAILABLE")
@@ -243,24 +264,34 @@ def build_trade_send(scope: str, target: int, sid: int, token: str, offer: list[
             if kind == "WAR_AGREEMENT":
                 wt, enemy = ("nil" if item.get("war_type") is None else json.dumps(item["war_type"])), ("nil" if item.get("target") is None else json.dumps(item["target"]))
                 parts.append(f"expectedItems=expectedItems+addWarAgreement({owner},{enemy},{wt})")
+            elif kind == "RESOURCE":
+                name, amount = json.dumps(item["name"]), json.dumps(item.get("amount", 1))
+                duration = json.dumps(item["duration"]) if "duration" in item else "nil"
+                parts.append(f"expectedItems=expectedItems+addResource({owner},{name},{amount},{duration})")
             elif kind == "AGREEMENT" and item.get("subtype") == "OPEN_BORDERS":
                 parts.append(f"expectedItems=expectedItems+addOpenBorders({owner})")
             else:
                 parts.append("expectedItems=expectedItems+1\n" + _lua_deal_item(owner, item))
+    has_resources = any(i["type"].upper() == "RESOURCE" for i in offer + request)
     has_war = any(i["type"].upper() == "WAR_AGREEMENT" for i in offer + request)
     has_borders = any(i["type"].upper() == "AGREEMENT" and i.get("subtype") == "OPEN_BORDERS" for i in offer + request)
-    borders_check = (f'if prepared then prepared,prepareError=pcall(checkOpenBorders) end\n'
-        f'if not prepared then local gOK,still=pcall(ready); if gOK and still and receipt==__civmcp_trade_deal and receipt.token=={json.dumps(token)} and receipt.sid==sid and receipt.target==target and receipt.sent==false then receipt.original=fingerprint(deal) end end\n' if has_borders else "")
+    borders_check = "if prepared then prepared,prepareError=pcall(checkOpenBorders) end" if has_borders else ""
     return _deal_guard(scope, target, sid) + _fingerprint() + LUA_TOKEN_RECEIPT + f'''local deal=DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target)
 if not deal or deal:GetItemCount()~=0 then print("TRADE|NOT_SUBMITTED|NOT_EMPTY"); return end
 __civmcp_trade_deal={{token={json.dumps(token)},sid=sid,target=target,sent=false}}
-{_native_agreements() if has_war or has_borders else ""}{_war_agreements() if has_war else ""}{_open_borders() if has_borders else ""}local expectedItems=0
+{_native_items() if has_war or has_borders or has_resources else ""}{_resource_items() if has_resources else ""}{_war_agreements() if has_war else ""}{_open_borders() if has_borders else ""}local expectedItems=0
 local prepared,prepareError=pcall(function()
 {chr(10).join(parts)}
 end)
 local receipt=receiptToken(__civmcp_trade_deal,{json.dumps(token)}); receipt.original=fingerprint(deal)
 local valid,isValid=pcall(function() return deal:GetItemCount()>0 and deal:Validate()==DealValidationResult.VALID and deal:IsValid()==true end)
-{borders_check}if not prepared or deal:GetItemCount()~=expectedItems or not valid or isValid~=true then receipt.failed=true; receipt.reason=not prepared and tostring(prepareError) or "TERMS_UNAVAILABLE"; print("TRADE_PREPARE|NOT_SUBMITTED|TERMS_UNAVAILABLE"); return end
+{borders_check}
+local checked,current=pcall(fingerprint,deal)
+if not checked or current~=receipt.original then prepared,prepareError=false,"TERMS_CHANGED" end
+local gOK,still=pcall(ready)
+if not gOK or not still or receipt~=__civmcp_trade_deal or receipt.token~={json.dumps(token)} or receipt.sid~=sid or receipt.target~=target or receipt.sent~=false then print("TRADE|UNKNOWN|SESSION_CHANGED"); return end
+if not prepared and checked then receipt.original=current end
+if not prepared or deal:GetItemCount()~=expectedItems or not valid or isValid~=true then receipt.failed=true; receipt.reason=not prepared and tostring(prepareError) or "TERMS_UNAVAILABLE"; print("TRADE_PREPARE|NOT_SUBMITTED|TERMS_UNAVAILABLE"); return end
 if not receipt.original then receipt.failed=true; print("TRADE_PREPARE|NOT_SUBMITTED|TERMS_UNKNOWN"); return end
 receipt.sent=true; DealManager.SendWorkingDeal(DealProposalAction.{action},me,target); print("TRADE|SENT"); print("TRADE_ORIGINAL|"..__civmcp_trade_deal.original)
 '''

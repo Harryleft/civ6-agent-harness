@@ -454,9 +454,6 @@ def _lua_deal_item(from_var: str, item: dict) -> str:
     t, amt, dur = item["type"].upper(), item.get("amount", 0), item.get("duration", 0)
     if t == "GOLD":
         return f"do local gi = deal:AddItemOfType(DealItemTypes.GOLD, {from_var}) if gi then gi:SetAmount({amt}) gi:SetDuration({dur}) end end"
-    if t == "RESOURCE":
-        return (f'do local res = GameInfo.Resources["{item["name"]}"] if res then local ri = deal:AddItemOfType(DealItemTypes.RESOURCES, {from_var}) '
-                f"if ri then ri:SetValueType(res.Index) ri:SetAmount({item.get('amount', 1)}) ri:SetDuration({item.get('duration', 30)}) end end end")
     if t == "FAVOR":
         return f"do local fi = deal:AddItemOfType(DealItemTypes.FAVOR, {from_var}) if fi then fi:SetAmount({amt}) end end"
     if t == "AGREEMENT":
