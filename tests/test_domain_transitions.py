@@ -108,6 +108,8 @@ VOTING = SAMPLE.with_name("voting-mali.json")
 VOTING_POINTS = [("EZ", n) for n in (187, 196, 210, 280)]
 TWO_ROUTES = SAMPLE.with_name("two-routes-mali.json")
 TWO_ROUTE_POINTS = [("EY", n) for n in (35, 58, 69, 80)] + [("EZ", n) for n in (10, 30, 56, 67, 96, 110)]
+RELOAD_EGYPT = SAMPLE.with_name("repairs-egypt.json")
+RELOAD_POINTS = [("FH", n) for n in (30, 67, 78, 92)]
 EIFFEL = SAMPLE.with_name("eiffel-egypt.json")
 EIFFEL_POINTS = [("FC", n) for n in (13, 24, 38, 64, 90, 107, 116, 142)]
 EIFFEL_POINTS += [("FD", n) for n in (13, 29, 60, 74)]
@@ -1043,6 +1045,32 @@ def test_wonder_resume_preserves_envoys_counterspy_and_congress():
     assert queues == [("nothing", 0)] + [recruit] * 4 + [tower] * 2 + [recruit] * 2 + [tower] * 2 + [("DISTRICT_GOVERNMENT", 1)]
 
 
+def test_egypt_repair_then_resume_after_reload_and_turn_change():
+    selected = readers(EGYPT_CITIES, [1, 2, 3], routes=True, governors=True, queues=True)
+    points = json.loads(RELOAD_EGYPT.read_text())
+    assert [p["source"] for p in points] == [f"{s}{n}" for s, n in RELOAD_POINTS]
+    assert [p["turn"] for p in points] == [213, 214, 214, 214]
+    orders = []
+    for p in points:
+        assert p["world"] == ["CIVILIZATION_EGYPT", 54122368, 0]
+        state = {k: selected[k][1](v) for k, v in p["frames"].items()}
+        orders.append(state["queues"][131073])
+        completed = p["turn"] == 214
+        options = {o.item_name: o for o in state["production_131073"]}
+        assert options["BUILDING_GOV_TALL"].can_produce is completed
+        assert options["DISTRICT_COMMERCIAL_HUB"].can_produce is completed
+        assert options["BUILDING_EIFFEL_TOWER"].turns == (62 if completed else 63)
+        spy, = state["spies"]
+        assert (spy.unit_id, spy.current_mission, spy.mission_end_turn) == (1572875, "COUNTERSPY", 221)
+        cs, = state["envoys"].city_states
+        assert (cs.suzerain_id, cs.effective_envoys, state["envoys"].tokens_available) == (0, 9, 17)
+        congress = state["congress"]
+        assert (congress.favor, congress.turns_until_next) == ((92, 8) if completed else (88, 9))
+        assert all(state[f"trade_{i}"].our_favor == congress.favor for i in (1, 2, 3))
+    assert orders == [("DISTRICT_GOVERNMENT", 1), ("nothing", 0), ("DISTRICT_COMMERCIAL_HUB", 1),
+                      ("BUILDING_EIFFEL_TOWER", 62)]
+
+
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
              for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
@@ -1054,6 +1082,7 @@ if __name__ == "__main__":
                          (REVERSE, project(index, REVERSE_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (VOTING, project(index, VOTING_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (TWO_ROUTES, project(index, TWO_ROUTE_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
+                         (RELOAD_EGYPT, project(index, RELOAD_POINTS, (*EIFFEL_ITEMS, "BUILDING_GOV_TALL"), EGYPT_CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (EIFFEL, project(index, EIFFEL_POINTS, EIFFEL_ITEMS, EGYPT_CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (GENEVA, project(index, GENEVA_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
                          (BALLOT_MALI, project(index, BALLOT_POINTS, BRANCH_ITEMS, CITIES, [1, 2, 3], routes=True, governors=True, queues=True)),
@@ -1110,6 +1139,7 @@ if __name__ == "__main__":
     test_voting_with_split_city_orders_and_envoy_spent()
     test_same_budget_does_not_prove_same_favor_debit_or_ballot()
     test_wonder_resume_preserves_envoys_counterspy_and_congress()
+    test_egypt_repair_then_resume_after_reload_and_turn_change()
     replay_spy_notice(index)
     test_new_ballot_branch_and_arriving_spy()
     test_changed_envoy_and_production_survive_score_boundary()
