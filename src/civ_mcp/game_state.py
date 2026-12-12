@@ -1350,11 +1350,13 @@ class GameState:
         for cid, cb in before.cities.items():
             if (ca := after.cities.get(cid)) is None:
                 add(1, "city", f"City {cb.name} was lost!"); continue
+            same = (cb.game_identity is not None and cb.game_identity == ca.game_identity and cb.owner_id is not None
+                    and cb.owner_id == ca.owner_id and cb.x is not None and cb.y is not None and (cb.x, cb.y) == (ca.x, ca.y))
+            if same and ca.population < cb.population:
+                add(2, "city", f"{ca.name} population fell from {cb.population} to {ca.population}.")
             if ca.population > cb.population: add(3, "city", f"{ca.name} grew to population {ca.population}.")
             if (item := cb.currently_building) not in ("NONE", "nothing", "CORRUPTED_QUEUE", "UNKNOWN") and ca.currently_building != item:
                 now = now_map.get(ca.currently_building, ca.currently_building)
-                same = (cb.game_identity is not None and cb.game_identity == ca.game_identity and cb.owner_id is not None
-                        and cb.owner_id == ca.owner_id and cb.x is not None and cb.y is not None and (cb.x, cb.y) == (ca.x, ca.y))
                 completed = bool(same and (
                     (item.startswith("DISTRICT_") and cb.completed_districts is not None and ca.completed_districts is not None
                      and any(d.split("@", 1)[0] == item for d in set(ca.completed_districts) - set(cb.completed_districts)))

@@ -353,6 +353,15 @@ class TestDiffSnapshots:
         assert any("grew to population 4" in m for m in messages)
         assert any("New city founded: Colony!" in m for m in messages)
 
+    def test_population_decrease_is_reported_for_the_same_city_without_assuming_a_cause(self):
+        facts = dict(x=26, y=15, owner_id=0, game_identity=("germany", 91))
+        before = _snap(cities={5: _city(5, pop=7, **facts)})
+        after = _snap(cities={5: _city(5, pop=6, **facts)})
+        events = self.diff(before, after)
+        assert any("population fell from 7 to 6" in e.message for e in events)
+        other = _snap(cities={5: _city(5, pop=6, **(facts | {"owner_id": 2}))})
+        assert not any("population fell" in e.message for e in self.diff(before, other))
+
     def test_new_building_reports_finished_while_old_building_does_not(self):
         facts = dict(
             x=10, y=20, owner_id=0, game_identity=("rome", 42), completed_districts=[]
