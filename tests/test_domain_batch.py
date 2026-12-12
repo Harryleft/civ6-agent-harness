@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+from functools import partial
 import shlex
 from datetime import datetime
 from statistics import median
@@ -12,7 +13,7 @@ import pytest
 from civ_api import decision, end_turn, lua, narrate
 
 
-def readers(cities):
+def readers(cities, partners=()):
     selected = {
         "diplomacy": (lua.build_diplomacy_query(), lua.parse_diplomacy_response),
         "spies": (lua.build_get_spies_query(), lua.parse_spies_response),
@@ -23,10 +24,15 @@ def readers(cities):
         if type(city) is not int or city < 0 or f"production_{city}" in selected:
             raise ValueError("Invalid or repeated city ID")
         selected[f"production_{city}"] = (lua.build_city_production_query(city), lua.parse_city_production_response)
+    for player in partners:
+        if type(player) is not int or not 0 <= player <= 62 or f"trade_{player}" in selected:
+            raise ValueError("Invalid or repeated trade partner")
+        selected[f"trade_{player}"] = (lua.build_deal_options_query(player),
+                                       partial(lua.parse_deal_options_response, expected_player=player))
     return selected
 
 
-def command(selected, *, packed=True):
+def command(selected, *, packed=True, json_call=False):
     code = decision.build_query({key: (src, parser, None) for key, (src, parser) in selected.items()})
     if packed:
         # Avoid hundreds of separate FireTuner messages. Keep every row and
@@ -35,6 +41,9 @@ def command(selected, *, packed=True):
                 'buffer[#buffer+1]=row end; ' + code + r' flush(table.concat(buffer,"\n"))')
     code = code.replace('print("' + lua.SENTINEL + '")', 'do end')
     code = ' '.join(s.strip() for s in code.splitlines() if not s.lstrip().startswith('--'))
+    if json_call:
+        # Same developer-only run_lua tool. Avoid shlex tokenization of large generated probes.
+        return "call run_lua " + json.dumps(dict(code=code, context="ingame"), ensure_ascii=False)
     return "developer lua " + shlex.quote(code) + " --context ingame --execute"
 
 
@@ -56,7 +65,10 @@ def unpack(report, selected):
 
 def test_lua_batch_compiles_before_submission():
     from lupa import LuaRuntime
-    code = shlex.split(command(readers([65536, 131073, 196610])))[2]
+    selected = readers([65536, 131073, 196610, 262147], [1, 2, 3])
+    code = shlex.split(command(selected))[2]
+    assert json.loads(command(selected, json_call=True).removeprefix("call run_lua ")) == {
+        "code": code, "context": "ingame"}
     assert '\n' not in code and lua.SENTINEL not in code
     assert not any(s in code for s in ("RequestOperation(", "RequestCommand(", "RequestPlayerOperation("))
     LuaRuntime().compile(code)
@@ -164,15 +176,33 @@ def parse_sections(selected, frames):
     return values
 
 
-def verify(path, cities, first, repeats, packed):
+def check_shared_facts(values):
+    partners = [value for key, value in values.items() if key.startswith("trade_")]
+    if not partners:
+        return
+    civs = {c.player_id: c for c in values["diplomacy"] if c.has_met}
+    for options in partners:
+        civ = civs[options.other_player_id]
+        assert options.other_civ_name == civ.civ_name and options.current_alliance == civ.alliance_type
+        assert options.our_favor == values["congress"].favor
+        assert (options.our_gold, options.our_gpt) == (partners[0].our_gold, partners[0].our_gpt)
+    balances = {quote.balance for key, items in values.items() if key.startswith("production_")
+                for item in items for quote in item.purchases if quote.currency == "YIELD_GOLD"
+                and quote.balance is not None}
+    if balances:
+        assert balances == {partners[0].our_gold}
+
+
+def verify(path, cities, first, repeats, packed, partners=(), json_call=False):
     events = {e["sequence"]: e for e in map(json.loads, path.read_text().splitlines())}
-    selected = readers(cities)
+    selected = readers(cities, partners)
     scope, oracle, singles = None, {}, {}
+    stride = 3 if json_call else 4
 
     def read(i, selection):
         nonlocal scope
-        event, start = events[i], events[i-3]
-        assert start['input'] == command(selection, packed=packed)
+        event, start = events[i], events[i-stride+1]
+        assert start['input'] == command(selection, packed=packed, json_call=json_call)
         assert event['tool'] == 'run_lua' and event['request'] == i-1 and not event['is_error']
         text = event['result']['content'][0]['text']
         here, frames = unpack(text, selection)
@@ -183,12 +213,13 @@ def verify(path, cities, first, repeats, packed):
         return frames, elapsed.total_seconds() * 1000, text
 
     for index, (key, reader) in enumerate(selected.items()):
-        rows, singles[key], _ = read(first + index * 4, {key: reader})
+        rows, singles[key], _ = read(first + index * stride, {key: reader})
         oracle.update(rows)
     expected = parse_sections(selected, oracle)
+    check_shared_facts(expected)
     durations = []
     for n in range(repeats):
-        rows, ms, text = read(first + (len(selected) + n) * 4, selected)
+        rows, ms, text = read(first + (len(selected) + n) * stride, selected)
         assert rows == oracle and parse_sections(selected, rows) == expected
         durations.append(ms)
     print(scope, "single reads ms", {k: round(t, 2) for k,t in singles.items()})
@@ -202,7 +233,7 @@ def verify(path, cities, first, repeats, packed):
         assert here == scope and frames == oracle and parse_sections(selected, frames) == expected
         replay_times.append((perf_counter_ns() - start) / 1e6)
     print(f"Saved snapshot unpack, parse and compare median {median(replay_times):.3f} ms")
-    print(f"Frozen replay vs seven separate fresh queries {total / median(replay_times):.2f}x "
+    print(f"Frozen replay vs {len(selected)} separate fresh queries {total / median(replay_times):.2f}x "
           "(excludes acquisition, no new game state)")
     return oracle
 
@@ -234,7 +265,8 @@ def exercise(frames):
                 return lua.parse_city_production_response(lines, expected_city=int(key.split('_')[1]))
         else:
             variants = damaged_records
-            parse = readers([])[key][1]
+            partners = [int(key.split("_")[1])] if key.startswith("trade_") else []
+            parse = readers([], partners)[key][1]
         parse(rows)
         counts[key] = 0
         for variant in variants(rows):
@@ -323,15 +355,17 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("cities", type=int, nargs="*")
     cli.add_argument('--section')
+    cli.add_argument('--json-call', action='store_true')
+    cli.add_argument('--partners', type=int, nargs='+', default=[])
     cli.add_argument('--unpacked', action='store_true')
     cli.add_argument('--verify', type=Path)
     cli.add_argument('--first', type=int, default=99)
     cli.add_argument('--repeats', type=int, default=11)
     args = cli.parse_args()
-    selected = readers(args.cities)
+    selected = readers(args.cities, args.partners)
     if args.verify:
-        data = verify(args.verify, args.cities, args.first, args.repeats, not args.unpacked)
+        data = verify(args.verify, args.cities, args.first, args.repeats, not args.unpacked, args.partners, args.json_call)
         start = perf_counter_ns()
         print(exercise(data), f"{(perf_counter_ns()-start)/1e6:.2f} ms")
     else:
-        print(command({args.section: selected[args.section]} if args.section else selected, packed=not args.unpacked))
+        print(command({args.section: selected[args.section]} if args.section else selected, packed=not args.unpacked, json_call=args.json_call))
