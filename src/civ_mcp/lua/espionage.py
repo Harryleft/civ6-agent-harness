@@ -8,18 +8,13 @@ from civ_mcp.lua.models import SpyInfo
 from civ_mcp.lua.spy_roster import SPY_ROSTER
 from civ_mcp.operations import SPY_ESCAPE_DISTRICTS
 
-_SPY_OP_HASHES: dict[str, int] = {
-    "TRAVEL": -1295211657,
-    "COUNTERSPY": -2005926703,
-    "GAIN_SOURCES": -311249027,
-    "SIPHON_FUNDS": 574548564,
-    "STEAL_TECH_BOOST": -664243095,
-    "SABOTAGE_PRODUCTION": 163704001,
-    "DISRUPT_ROCKETRY": -1021949976,
-    "GREAT_WORK_HEIST": 485545794,
-    "RECRUIT_PARTISANS": -713713573,
-    "NEUTRALIZE_GOVERNOR": -1064658215,
-    "FABRICATE_SCANDAL": -1766334630,
+SPY_OPERATIONS = {
+    name: "UNITOPERATION_SPY_" + ("TRAVEL_NEW_CITY" if name == "TRAVEL" else name)
+    for name in (
+        "TRAVEL", "COUNTERSPY", "GAIN_SOURCES", "SIPHON_FUNDS", "STEAL_TECH_BOOST",
+        "SABOTAGE_PRODUCTION", "DISRUPT_ROCKETRY", "GREAT_WORK_HEIST", "RECRUIT_PARTISANS",
+        "NEUTRALIZE_GOVERNOR", "FABRICATE_SCANDAL", "LISTENING_POST", "FOMENT_UNREST", "BREACH_DAM", "ZOMBIFY",
+    )
 }
 
 _RANK_NAMES = {1: "Recruit", 2: "Agent", 3: "Special Agent", 4: "Senior Agent"}
@@ -92,7 +87,7 @@ end
 
 def build_get_spies_query() -> str:
     op_entries = ", ".join(
-        f"{name}={hash_val}" for name, hash_val in _SPY_OP_HASHES.items()
+        f"{name}={json.dumps(key)}" for name, key in SPY_OPERATIONS.items()
     )
     sentinel = SENTINEL
     return LUA_JSON + _spy_escape_context() + SPY_ROSTER + f"""
@@ -132,8 +127,11 @@ for i, u in Players[me]:GetUnits():Members() do
                 end
                 if not (escapeGate.status=="ACTIVE" and uid==escapeGate.id) then
                     local params = {{[UnitOperationTypes.PARAM_X0]=x, [UnitOperationTypes.PARAM_Y0]=y}}
-                    for opName, opHash in pairs(SPY_OPS) do
-                        local ok, can = pcall(function() return UnitManager.CanStartOperation(u, opHash, nil, params) end)
+                    for opName, key in pairs(SPY_OPS) do
+                        local ok, can = pcall(function()
+                            local op = GameInfo.UnitOperations[key]
+                            return op and UnitManager.CanStartOperation(u, op.Hash, nil, params)
+                        end)
                         if ok and can then
                             table.insert(availOps, opName)
                         end

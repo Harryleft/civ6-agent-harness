@@ -1,11 +1,10 @@
 from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, one_row
-from civ_mcp.lua.espionage import _SPY_OP_HASHES
+from civ_mcp.lua._query_lib import LUA_DENSE_LEN
+from civ_mcp.lua.espionage import SPY_OPERATIONS as OPERATIONS
 from civ_mcp.lua.spy_roster import SPY_ROSTER
 
 
-OPERATIONS = {name: 'UNITOPERATION_SPY_' + ('TRAVEL_NEW_CITY' if name == 'TRAVEL' else name)
-              for name in _SPY_OP_HASHES}
-_CONTEXT = W_CORE + SPY_ROSTER + '''
+_CONTEXT = W_CORE + SPY_ROSTER + LUA_DENSE_LEN + '''
 local function integer(v) return wInt(v,0) end
 local function spyFor(owner,id)
  local spy=wUnit(owner,id,"SPY_ID_CHANGED")
@@ -45,6 +44,8 @@ local ok,r=pcall(function()
   noop=spy:GetX()==cityX and spy:GetY()==cityY
   if noop then allowed=true else allowed=UnitManager.CanStartOperation(spy,op.Hash,plot,params) end
  else
+  local counterspy="{mission}"=="COUNTERSPY"
+  assert(counterspy==(cityOwner==owner),"MISSION_CITY_OWNER_MISMATCH")
   local currentPlot=Map.GetPlot(spy:GetX(),spy:GetY())
   local currentCity=currentPlot and Cities.GetPlotPurchaseCity(currentPlot)
   assert(currentCity and currentCity:GetID()==cityId and currentCity:GetOwner()==cityOwner,"SPY_NOT_IN_TARGET_CITY")
@@ -52,8 +53,10 @@ local ok,r=pcall(function()
   allowed,result=UnitManager.CanStartOperation(spy,op.Hash,Map.GetPlot(cityX,cityY),false,true)
   if allowed==true then
    local candidates=result and result[UnitOperationResults.PLOTS]
-   if candidates~=nil then assert(type(candidates)=="table","TARGETS_UNKNOWN") end
-   if candidates and #candidates>0 then
+   local count=0
+   if candidates~=nil then count=assert(_denseLen(candidates),"TARGETS_UNKNOWN") end
+   assert(not counterspy or count>0,"COUNTERSPY_TARGET_UNAVAILABLE")
+   if count>0 then
     local found,choices=false,{{}}
     for _,index in ipairs(candidates) do
      if index==plot:GetIndex() then found=true end

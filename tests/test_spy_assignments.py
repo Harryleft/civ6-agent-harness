@@ -285,3 +285,37 @@ NotificationManager={GetList=function() return {} end}
     assert spies[0].status=='on_mission'
     assert conn.lua.eval('unsafeReads')==0
     assert conn.lua.eval('#submissions')==0
+
+
+@pytest.mark.parametrize('result',['nil','{}','{plots={}}'])
+def test_counterspy_requires_district_offered_by_native_chooser(result):
+    conn=AssignmentConn();state=GameState(conn)
+    conn.lua.execute('city.owner=0;u.x=10;u.y=10;UnitManager.CanStartOperation=function() return true,' + result + ' end')
+    assert 'COUNTERSPY_TARGET_UNAVAILABLE' in asyncio.run(state.spy_mission(196608,'COUNTERSPY',10,10))
+    assert conn.lua.eval('#submissions')==0
+
+
+@pytest.mark.parametrize('mission,owner,x',[('COUNTERSPY',1,11),('SIPHON_FUNDS',0,11)])
+def test_counterspy_and_offensive_missions_follow_city_ownership(mission,owner,x):
+    conn=AssignmentConn();state=GameState(conn)
+    conn.lua.execute(f'city.owner={owner};u.x=10;u.y=10')
+    assert 'MISSION_CITY_OWNER_MISMATCH' in asyncio.run(state.spy_mission(196608,mission,x,10))
+    assert conn.lua.eval('#submissions')==0
+
+
+@pytest.mark.parametrize('mission',['LISTENING_POST','FOMENT_UNREST','BREACH_DAM','ZOMBIFY'])
+def test_native_ruleset_spy_mission_reaches_selected_plot(mission):
+    conn=AssignmentConn();state=GameState(conn)
+    conn.lua.execute(f"""
+local key='UNITOPERATION_SPY_{mission}'
+GameInfo.UnitOperations[key]={{Index=16,Hash=360,OperationType=key}}
+GameInfo.UnitOperations[16]=GameInfo.UnitOperations[key]
+u.x=10;u.y=10
+function applyAssignment(op,params)
+ assert(op==360);u.op=16;u.finish=49;u.x=params.x;u.y=params.y
+ Events.UnitOperationStarted.Fire(0,u.id,op)
+end
+""")
+    result=asyncio.run(state.spy_mission(196608,mission,11,10))
+    assert result.startswith(f'SPY_ASSIGNMENT_STARTED|spy:196608|{mission}|target:11,10|')
+    assert conn.lua.eval('#submissions')==1

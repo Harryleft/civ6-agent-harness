@@ -131,9 +131,8 @@ def narrate_spies(spies: list[lq.SpyInfo]) -> str:
     actions = [
         "", "Actions:",
         fragment("  Escape: spy_action(unit_id, action='escape:<listed district>', target_x=0, target_y=0) — choose one legal route; route selection does not confirm completed travel.", any(s.is_escaping for s in spies)),
-        "  Travel: spy_action(unit_id, action='travel', target_x, target_y) — send spy to own city or city-state",
+        "  Travel: spy_action(unit_id, action='travel', target_x, target_y) — send spy to an eligible city center",
         "  Mission: spy_action(unit_id, action=MISSION_TYPE, target_x, target_y) — spy must already be in target city",
-        "  Mission types: COUNTERSPY, GAIN_SOURCES, SIPHON_FUNDS, STEAL_TECH_BOOST, DISRUPT_ROCKETRY, SABOTAGE_PRODUCTION, GREAT_WORK_HEIST, RECRUIT_PARTISANS, NEUTRALIZE_GOVERNOR, FABRICATE_SCANDAL",
     ] if any(s.unit_id is not None for s in spies) else None
     return render_lines(f"Spies ({len(spies)}):", section(None, spies, spy_row), actions)
 
