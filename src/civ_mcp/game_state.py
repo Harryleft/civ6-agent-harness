@@ -423,10 +423,7 @@ end
         rows, final = await self._gameplay_rows(lq.build_units_query())
         units = observe_units_response(rows).require_complete()
         if final:
-            for unit in units:
-                unit.game_over = True
-                unit.ready_to_move = unit.can_upgrade = unit.needs_promotion = False
-                unit.targets, unit.valid_improvements = [], []
+            decision.close_units(units)
         return units
 
     async def get_cities(self, *, on_confirmation: Callable[[str], None] | None = None) -> tuple[list[lq.CityInfo], list[str]]:
@@ -468,8 +465,7 @@ end
         rows, final = await self._gameplay_rows(lq.build_diplomacy_query())
         civs = lq.parse_diplomacy_response(rows)
         if final:
-            for civ in civs:
-                civ.game_over, civ.available_actions = True, []
+            decision.close_diplomacy(civs)
         return civs
 
     async def get_tech_civics(self) -> lq.TechCivicStatus: return await self._query(lq.build_tech_civics_query(), lq.parse_tech_civics_response)
@@ -552,12 +548,7 @@ end
         rows, final = await self._gameplay_rows(lq.build_city_production_query(city_id, item_type, item_name))
         options = lq.parse_city_production_response(rows, expected_city=city_id)
         if final:
-            for option in options:
-                option.can_produce = False
-                option.production_reasons.insert(0, "GAME_OVER")
-                for quote in option.purchases:
-                    quote.can_purchase = False
-                    quote.reasons.insert(0, "GAME_OVER")
+            decision.close_production(options)
         if item_name is not None and [(o.category, o.item_name) for o in options] != [(item_type, item_name)]:
             raise ValueError("Mismatched production item")
         return options

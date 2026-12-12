@@ -12,6 +12,27 @@ from civ_mcp.lua.notifications import observe_notifications_response, observe_en
 from civ_mcp.lua.overview import observe_gameover_response
 from civ_mcp.lua.victory import observe_victory_progress_response
 
+def close_units(units):
+    for unit in units:
+        unit.game_over = True
+        unit.ready_to_move = unit.can_upgrade = unit.needs_promotion = False
+        unit.targets, unit.valid_improvements = [], []
+
+
+def close_diplomacy(civs):
+    for civ in civs:
+        civ.game_over, civ.available_actions = True, []
+
+
+def close_production(options):
+    for option in options:
+        option.can_produce = False
+        option.production_reasons.insert(0, "GAME_OVER")
+        for quote in option.purchases:
+            quote.can_purchase = False
+            quote.reasons.insert(0, "GAME_OVER")
+
+
 def readers(include=(), city_ids=()):
     result = {
         "overview": (lq.build_overview_query(), observed(lq.parse_overview_response), nr.narrate_overview),
@@ -153,6 +174,13 @@ async def read_context(game, include=(), city_ids=(), view="brief"):
             name = f"production_{city_id}"
             parsed.pop(name, None)
             result["sections"][name] = {"status": "unknown", "error": "Requested city not in current owned-city scope"}
+    # The bundled reader bypasses the single-report GameState methods.
+    # Project the same terminal restrictions before *any* view is encoded.
+    if parsed.get("outcome") is not None:
+        close_units(parsed.get("units", []))
+        close_diplomacy(parsed.get("diplomacy", []))
+        for city_id in set(city_ids):
+            close_production(parsed.get(f"production_{city_id}", []))
     for name, value in parsed.items():
         render = selected[name][2]
         if view == "compact" and name == "units":

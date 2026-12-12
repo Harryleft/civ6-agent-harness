@@ -181,3 +181,26 @@ def test_malformed_completed_section_stays_unknown_through_game_state(section, r
         assert 'data' not in value['sections'][section]
     assert value['sections']['overview']['status'] == 'ready'
     assert len(conn.calls) == 1 and game._last_snapshot is None
+
+
+@pytest.mark.parametrize("view", ["brief", "compact", "structured"])
+def test_final_decision_cannot_restore_ready_units_or_diplomatic_choices(view):
+    from test_domain_batch import SAMPLE
+
+    unit = _unit_row()
+    unit[21] = True
+    final, = json.loads(SAMPLE.with_name("terminal-mali.json").read_text())
+    rows = response({
+        "units": _json_frame("UNITS_JSON", [unit]),
+        "outcome": _json_frame("GAME_OVER", [["GAME_OVER", "DEFEAT", "Maya", "VICTORY_SCORE", "alive", "Lady Six Sky", 2]]),
+        "diplomacy": final["frames"]["diplomacy"],
+    })
+    report, _, conn = read(rows, include=["diplomacy"], view=view)
+    assert len(conn.calls) == 1 and report["status"] == "ready"
+    units, civs = (report["sections"][k]["data"] for k in ("units", "diplomacy"))
+    if view == "structured":
+        assert units[0]["ready_to_move"] is False and units[0]["game_over"]
+        assert not any(c["available_actions"] for c in civs)
+    else:
+        assert "GAME OVER" in units and "ready:true" not in units
+        assert "GAME OVER" in civs and "Can:" not in civs
