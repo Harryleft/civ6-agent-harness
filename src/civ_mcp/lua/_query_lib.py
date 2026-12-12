@@ -17,6 +17,21 @@ def end_lua(code: str) -> str:
 LUA_INT = 'local function integer(v) return type(v)=="number" and v==v and math.abs(v)<math.huge and v==math.floor(v) end\n'
 LUA_FINITE_NN = 'local function finiteNonnegative(v) return type(v)=="number" and v==v and v>=0 and v<math.huge end\n'
 LUA_READ_SAFE = 'local function observed(fn) local ok,v=pcall(fn); if ok then return v end end\n'
+LUA_PROMOTION_AVAILABLE = """
+local function promotionAvailable(u)
+   if not UnitCommandTypes or not UnitCommandTypes.PROMOTE then return nil end
+   local allowed,result=UnitManager.CanStartCommand(u,UnitCommandTypes.PROMOTE,false,true)
+   if type(allowed)~="boolean" then return nil end
+   if not allowed then return false end
+   local candidates=result and result[UnitCommandResults.PROMOTIONS]
+   if type(candidates)~="table" then return nil end
+   for _,index in pairs(candidates) do
+    local promotion=GameInfo.UnitPromotions[index]
+    if promotion and promotion.Index==index then return true end
+   end
+   return false
+end
+"""
 LUA_CURRENT_RESEARCH = """
 -- Instant completion (e.g. Moon Landing culture) can leave the old index selected.
 local function currentResearch(te,cu)

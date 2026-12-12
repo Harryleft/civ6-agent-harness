@@ -141,6 +141,7 @@ def narrate_spies(roster: list[lq.SpyInfo | lq.CapturedSpy]) -> str:
             f"{_w(mission != 'none', f' | mission: {mission}')}"
             f"{_w(s.status == 'on_mission', f' | mission_end_turn:{finish}')}"
             f" | ops: {ops}"
+            + (f" | promotion available: get_unit_promotions(unit_id={s.unit_id})" if s.needs_promotion and not s.game_over else "")
             + (" | eligibility unknown: " + ", ".join(s.unknown_ops) if s.unknown_ops else "")
             + f"{_w(s.is_escaping, f' ** [ESCAPING — needs escape route] ** routes: {routes}')}"
         )

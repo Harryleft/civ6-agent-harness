@@ -88,3 +88,21 @@ def test_mission_time_must_belong_to_a_known_active_assignment(status, op, end):
                                [], op, status, [], [], {}, end]]
     with pytest.raises(ValueError):
         lq.parse_spies_response(["SPY_JSON|" + json.dumps({"schema_version": 2, "row_count": 2, "rows": rows})])
+
+
+def test_counterspy_early_completion_exposes_native_promotion_without_inferring_from_xp():
+    from civ_mcp import decision, narrate
+    row = ["SPY", 1703947, "哈马迪", 14, 9, 1, 15, 1, "亚历山大", 0,
+           ["COUNTERSPY"], "none", "idle", [], [], {"COUNTERSPY": [[14, 9]]}, None, True]
+    def read(flag):
+        rows = [["SPY_OWNER", 0], row[:-1] + [flag], ["CAPTIVE_COUNT", 0]]
+        return decision.parse_spies(["SPY_JSON|" + json.dumps(dict(schema_version=2, rows=rows, row_count=3))])
+    agents = read(True)
+    hint = "get_unit_promotions(unit_id=1703947)"
+    assert hint in narrate.narrate_spies(agents)
+    decision.close_spies(agents)
+    assert not agents[0].needs_promotion and hint not in narrate.narrate_spies(agents)
+    for flag in (False, None):
+        assert hint not in narrate.narrate_spies(read(flag))
+    with pytest.raises(ValueError):
+        read(1)

@@ -138,3 +138,53 @@ def test_late_victory_invalidates_all_bundled_actions():
     assert report["status"] == "unknown"
     for name in ("envoys", "spies", "congress", "diplomacy", "production_65536"):
         assert report["sections"][name]["status"] == "unknown"
+
+
+@pytest.mark.parametrize("tag,column,value", [
+    ("RANK", 1, 0), ("RANK", 1, 2), ("RANK", 3, 36.7),
+    ("EXPLORE", 1, 1892), ("RELSLOTS", 1, -1),
+    ("ERA", 3, 41), ("MAXTURNS", 1, -5), ("SPEED", 3, 0),
+    ("VENABLED", 1, "VICTORY_SCORE"),
+    ("UNITBREAKDOWN", 1, ["间谍:2", "间谍:1"]),
+    ("UNITBREAKDOWN", 1, ["间谍:12"]), ("UNITBREAKDOWN", 2, True),
+])
+def test_invalid_strategic_facts_in_real_frame(tag, column, value):
+    conn = Egypt()
+    conn.edit("OVERVIEW_JSON", tag, column, value)
+    assert conn.old_sections()["sections"]["overview"]["status"] == "unknown"
+
+
+def test_foreign_city_must_not_publish_its_production_as_ours():
+    conn = Egypt()
+    conn.edit("CITY_JSON", "CITYFACTS", 2, 1)
+    assert "data" not in conn.old_sections()["sections"]["production_65536"]
+
+
+def test_same_slot_from_two_unit_generations_is_not_a_map_roster():
+    conn = Egypt()
+    conn.edit("UNITS_JSON", "UNIT", 1, 1179649 + 65536, 1)
+    conn.edit("UNITS_JSON", "UNIT", 2, 1, 1)
+    assert "data" not in conn.old_sections()["sections"]["units"]
+
+
+def test_failed_envoy_tail_invalidates_actions_from_earlier_frame():
+    conn = Egypt()
+    conn.tail[0] = conn.tail[0].replace("|215|", "|216|")
+    report = conn.read()
+    for name in ("envoys", "spies", "congress", "diplomacy", "production_65536"):
+        assert "data" not in report["sections"][name]
+
+
+def test_terminal_frame_preserves_history_without_offering_current_actions():
+    conn = Egypt()
+    idx = next(i for i, s in enumerate(conn.rows) if s.startswith("GAME_OVER|"))
+    conn.rows[idx] = "GAME_OVER|" + json.dumps(dict(schema_version=1, rows=[
+        ["GAME_OVER", "DEFEAT", "China", "VICTORY_SCORE", "alive", "Qin", 1]]))
+    conn.tail.append("GAMEPLAY_FINAL")
+    report = conn.read()
+    assert report["status"] == "ready"
+    sections = report["sections"]
+    assert sections["spies"]["data"][0]["game_over"]
+    assert not sections["envoys"]["data"]["city_states"][0]["can_send_envoy"]
+    assert sections["congress"]["data"]["vote_cost_status"] == "GAME_OVER"
+    assert not any(v["can_produce"] for v in sections["production_65536"]["data"])

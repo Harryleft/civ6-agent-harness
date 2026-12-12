@@ -4,7 +4,7 @@ import json
 
 from civ_mcp.lua._helpers import SENTINEL, _int
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
-from civ_mcp.lua._query_lib import LUA_NOTIFICATION_IDS
+from civ_mcp.lua._query_lib import LUA_NOTIFICATION_IDS, LUA_PROMOTION_AVAILABLE, LUA_READ_SAFE
 from civ_mcp.lua.models import CapturedSpy, SpyInfo
 from civ_mcp.lua.spy_roster import SPY_ROSTER, SPY_TARGETS
 from civ_mcp.operations import SPY_ESCAPE_DISTRICTS
@@ -129,7 +129,7 @@ def build_get_spies_query() -> str:
         f"{name}={json.dumps(key)}" for name, key in SPY_OPERATIONS.items()
     )
     sentinel = SENTINEL
-    return LUA_JSON + _spy_escape_context() + SPY_ROSTER + SPY_TARGETS + f"""
+    return LUA_JSON + LUA_READ_SAFE + LUA_PROMOTION_AVAILABLE + _spy_escape_context() + SPY_ROSTER + SPY_TARGETS + f"""
 local rows,emit=rowSink()
 emit("SPY_OWNER",me)
 if escapeGate.status=="UNKNOWN" then print("SPY_ESCAPE_QUERY_UNKNOWN") end
@@ -234,7 +234,8 @@ for i, u in Players[me]:GetUnits():Members() do
                 routeList=escapeRoutes(u)
                 status="escaping";currentOp="none";availOps={{}}
             end
-            emit("SPY", uid, name, x, y, rank, xp, moves, cityName, cityOwner, A(availOps), currentOp, status, A(routeList), A(unknownOps), targets, missionEnd)
+            local promotion=observed(function() return promotionAvailable(u) end)
+            emit("SPY", uid, name, x, y, rank, xp, moves, cityName, cityOwner, A(availOps), currentOp, status, A(routeList), A(unknownOps), targets, missionEnd, promotion)
         end)
         if not ok_spy then
             if escapeGate.status=="ACTIVE" then print("SPY_ESCAPE_QUERY_UNKNOWN") end
@@ -282,7 +283,7 @@ def _validate_spies(records, owner):
                     or not isinstance(row[6], str) or min(row[2:4]) < -9999 or row[4] < 1 or row[5] < 0 or not -1 <= row[7] <= 62):
                 raise ValueError("Malformed travelling spy")
             continue
-        if (row[0] != "SPY" or len(row) not in (13, 14, 15, 16, 17)
+        if (row[0] != "SPY" or len(row) not in (13, 14, 15, 16, 17, 18)
                 or any(type(row[i]) is not int for i in (1, 3, 4, 9))
                 or not isinstance(row[2], str) or not row[2].strip() or not isinstance(row[8], str)
                 or row[1] < 0 or row[1] % 65536 in slots
@@ -312,7 +313,9 @@ def _validate_spies(records, owner):
                 or not set(ops + unknown) <= SPY_OPERATIONS.keys()
                 or len(set(ops + unknown)) != len(ops) + len(unknown)):
             raise ValueError("Conflicting spy operations")
-        if len(row) == 17:
+        if len(row) == 18 and row[17] is not None and type(row[17]) is not bool:
+            raise ValueError("Invalid spy promotion eligibility")
+        if len(row) >= 17:
             if row[16] is not None and (row[12] != "on_mission" or type(row[16]) is not int or row[16] < 0):
                 raise ValueError("Invalid active mission end turn")
             if not isinstance(row[15], dict) or row[15].keys() != set(ops):
@@ -369,7 +372,7 @@ def parse_spies_response(lines: list[str]) -> list[SpyInfo | CapturedSpy]:
         if parts[0] != "SPY":
             continue
         parts = parts[1:]
-        if len(parts) not in (12, 13, 14, 15, 16):
+        if len(parts) not in (12, 13, 14, 15, 16, 17):
             continue
         try:
             uid = int(parts[0])
@@ -385,7 +388,8 @@ def parse_spies_response(lines: list[str]) -> list[SpyInfo | CapturedSpy]:
                 city_owner=int(parts[8]), local_player_id=owner, available_ops=available_ops, current_mission=current_mission,
                 is_escaping=status_str == "escaping", status=status_str, escape_routes=escape_routes, unknown_ops=unknown_ops,
                 mission_targets=parts[14] if len(parts) >= 15 and owner is not None else {},
-                mission_end_turn=parts[15] if len(parts) == 16 else None,
+                mission_end_turn=parts[15] if len(parts) >= 16 else None,
+                needs_promotion=parts[16] if len(parts) == 17 else None,
             ))
         except (ValueError, TypeError, IndexError, AttributeError):
             continue

@@ -59,6 +59,7 @@ def close_spies(roster):
     for spy in roster:
         spy.game_over = True
         if isinstance(spy, lq.SpyInfo):
+            spy.needs_promotion = False
             spy.available_ops, spy.unknown_ops, spy.escape_routes, spy.mission_targets = [], [], [], {}
 
 
@@ -257,15 +258,23 @@ async def read_context(game, include=(), city_ids=(), view="brief"):
     if overview:
         result["checks"]["income"] = isclose(overview.gold_income - overview.total_maintenance,
                                                overview.gold_per_turn, abs_tol=1e-8)
+    if not result["checks"]["unit_scope"]:
+        reject("units", "Unit census differs from overview")
+    if "units" not in parsed:
+        reject("spies", "Cannot check on-map spies without the unit roster")
+    owned = {c.city_id: c for c in cities[0]} if result["checks"]["city_scope"] else {}
     for city_id in city_ids:
-        if cities is None or city_id not in {c.city_id for c in cities[0]}:
+        if city_id not in owned:
             name = f"production_{city_id}"
             parsed.pop(name, None)
             result["sections"][name] = {"status": "unknown", "error": "Requested city not in current owned-city scope"}
             continue
         key = f"production_{city_id}"
         if key in parsed and overview:
-            city = next(c for c in cities[0] if c.city_id == city_id)
+            if not result["checks"]["population"] or not result["checks"]["income"]:
+                reject(key, "Cannot confirm production with inconsistent population or income")
+                continue
+            city = owned[city_id]
             if issue := _production_conflict(overview, city, parsed[key]):
                 reject(key, issue)
 
@@ -293,13 +302,20 @@ async def read_context(game, include=(), city_ids=(), view="brief"):
             status = await game.confirm_city_states(scope, parsed["envoys"])
             if status.game_over != (parsed["outcome"] is not None):
                 reject("outcome", "Outcome changed during envoy observation")
-            _check_contacts(status, parsed.get("diplomacy"), overview)
-            parsed["envoys"] = status
         except (ValueError, OSError, LuaError) as exc:
+            result["checks"]["envoy_scope"] = False
             reject("envoys", str(exc))
+        else:
+            result["checks"]["envoy_scope"] = True
+            try:
+                _check_contacts(status, parsed.get("diplomacy"), overview)
+                parsed["envoys"] = status
+            except ValueError as exc:
+                reject("envoys", str(exc))
 
     result["collection_seconds"] = round(time.monotonic() - started, 6)
-    if not result["checks"]["overview_scope"] or "outcome" not in parsed:
+    if (not result["checks"]["overview_scope"] or not result["checks"].get("envoy_scope", True)
+            or "outcome" not in parsed):
         for name in list(parsed):
             if name in {"units", "research", "diplomacy", "trade", "spies", "envoys", "congress"} or name.startswith("production_"):
                 reject(name, "Cannot establish action eligibility without a stable world and known outcome")

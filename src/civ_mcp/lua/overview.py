@@ -317,8 +317,13 @@ def parse_overview_response(lines: list[str]) -> GameOverview:
     category_markers, identity_count = [], 0
     categories_valid = True
     civilization_type = leader_type = None
+    ranked, founders, singletons = set(), set(), set()
     for p in records[1:]:
         tag = p[0]
+        if tag in {"EXPLORE", "RELSLOTS", "ERA", "MAXTURNS", "SPEED", "VENABLED", "UNITBREAKDOWN", "DIFFICULTY"}:
+            if tag in singletons:
+                raise ValueError(f"Duplicate overview observation {tag}")
+            singletons.add(tag)
         if tag == "IDENTITY":
             if len(p) > 1 and str(p[1]) == str(player_id):
                 identity_count += 1
@@ -327,7 +332,7 @@ def parse_overview_response(lines: list[str]) -> GameOverview:
                 leader_type = p[3] if isinstance(p[3], str) and re.fullmatch(r"LEADER_[A-Z0-9_]+", p[3]) else None
         elif tag == "SCORECATEGORY":
             try:
-                if (len(p) != 5 or not isinstance(p[1], str) or not p[1].isidentifier()
+                if (not valid_cells(p[1:], "ssii") or not p[1].isidentifier()
                         or not isinstance(p[2], str) or not p[2].strip()):
                     raise ValueError("Malformed category")
                 category = ScoreCategory(p[1], p[2], int(p[3]), int(p[4]))
@@ -339,51 +344,67 @@ def parse_overview_response(lines: list[str]) -> GameOverview:
                 categories_valid = False
         elif tag == "SCORECATEGORIES":
             category_markers.append(p)
-        elif tag == "RANK" and len(p) >= 4:
-            rankings.append(ScoreEntry(int(p[1]), p[2], int(p[3])))
-        elif tag == "EXPLORE" and len(p) >= 3:
-            values["explored_land"], values["total_land"] = int(p[1]), int(p[2])
-        elif tag == "REL" and len(p) >= 4:
-            founded_religions.append(ReligionInfo(int(p[1]), p[2], p[3]))
-            if int(p[1]) == player_id:
+        elif tag == "RANK":
+            if (not valid_cells(p[1:], "isi") or not 0 <= p[1] <= 62 or p[1] == player_id
+                    or p[1] in ranked or not p[2].strip()):
+                raise ValueError("Invalid or duplicate opponent ranking")
+            ranked.add(p[1])
+            rankings.append(ScoreEntry(*p[1:]))
+        elif tag == "EXPLORE":
+            if not valid_cells(p[1:], "ii") or not 0 <= p[1] <= p[2]:
+                raise ValueError("Invalid explored land")
+            values["explored_land"], values["total_land"] = p[1:]
+        elif tag == "REL":
+            if (not valid_cells(p[1:], "iss") or not 0 <= p[1] <= 62 or p[1] in founders
+                    or not p[2].strip() or not p[3].strip()):
+                raise ValueError("Invalid or duplicate religion founder")
+            founders.add(p[1])
+            founded_religions.append(ReligionInfo(*p[1:]))
+            if p[1] == player_id:
                 values["our_religion"] = p[3]
-        elif tag == "RELSLOTS" and len(p) >= 3:
-            values["religions_founded"], values["religions_max"] = p[1:3]
-        elif tag == "ERA" and len(p) >= 5:
-            values.update(era_name=p[1], era_score=int(p[2]), era_dark_threshold=int(p[3]),
-                          era_golden_threshold=int(p[4]))
-            if len(p) >= 6 and p[5] in {"Normal", "Golden", "Heroic", "Dark"}:
+        elif tag == "RELSLOTS":
+            if len(p) != 3 or any(v is not None and (type(v) is not int or v < 0) for v in p[1:]):
+                raise ValueError("Invalid religion census")
+            values["religions_founded"], values["religions_max"] = p[1:]
+        elif tag == "ERA":
+            if (len(p) not in (5, 6) or not valid_cells(p[1:5], "siii") or p[3] > p[4]):
+                raise ValueError("Invalid era thresholds")
+            values.update(era_name=p[1], era_score=p[2], era_dark_threshold=p[3], era_golden_threshold=p[4])
+            if len(p) == 6 and p[5] in ("Normal", "Golden", "Heroic", "Dark"):
                 values["current_age"] = p[5]
-        elif tag == "MAXTURNS" and len(p) >= 2:
-            values["max_turns"] = int(p[1])
-        elif tag == "DIFFICULTY" and len(p) == 2:
+        elif tag == "MAXTURNS":
+            if not valid_cells(p[1:], "i") or p[1] < 0:
+                raise ValueError("Invalid last turn")
+            values["max_turns"] = p[1]
+        elif tag == "DIFFICULTY":
+            if not valid_cells(p[1:], "s") or not p[1].strip():
+                raise ValueError("Invalid difficulty")
             values["difficulty"] = p[1]
-        elif tag == "SPEED" and len(p) >= 4:
-            values["game_speed"], values["game_speed_name"] = p[1], p[2]
-            try:
-                values["speed_cost_multiplier"] = int(p[3])
-            except (TypeError, ValueError):
-                pass
+        elif tag == "SPEED":
+            if not valid_cells(p[1:], "ssi") or p[3] <= 0:
+                raise ValueError("Invalid game speed")
+            values["game_speed"], values["game_speed_name"], values["speed_cost_multiplier"] = p[1:]
         elif tag == "VENABLED":
-            enabled = p[1]
-            values["enabled_victories"] = set(enabled) if enabled else {""}
-        elif tag == "UNITBREAKDOWN" and len(p) >= 3:
-            values["unit_breakdown"] = {}
-            pairs = p[1]
-            for pair in pairs:
-                if ":" in pair:
-                    name, count = pair.rsplit(":", 1)
-                    try:
-                        values["unit_breakdown"][name] = int(count)
-                    except ValueError:
-                        pass
-            try:
-                values["unit_maintenance"] = float(p[2])
-            except (TypeError, ValueError):
-                pass
+            if (len(p) != 2 or not isinstance(p[1], list)
+                    or any(not isinstance(v, str) or not v.strip() for v in p[1])):
+                raise ValueError("Invalid enabled victories")
+            values["enabled_victories"] = set(p[1]) if p[1] else {""}
+        elif tag == "UNITBREAKDOWN":
+            if len(p) != 3 or not isinstance(p[1], list) or not valid_cells(p[2:], "N"):
+                raise ValueError("Invalid unit breakdown")
+            counts = {}
+            for pair in p[1]:
+                name, _, count = pair.rpartition(":") if isinstance(pair, str) else ("", "", "")
+                if not name.strip() or name in counts or not count.isdecimal() or int(count) <= 0:
+                    raise ValueError("Invalid unit count")
+                counts[name] = int(count)
+            # Unknown unit definitions are absent from the localized breakdown.
+            if sum(counts.values()) > values["num_units"]:
+                raise ValueError("Unit breakdown exceeds roster")
+            values.update(unit_breakdown=counts, unit_maintenance=p[2])
     try:
         (marker,) = category_markers
-        categories_valid = (categories_valid and len(marker) == 4
+        categories_valid = (categories_valid and valid_cells(marker[1:], "iii")
                             and int(marker[1]) == len(score_categories) > 0
                             and int(marker[2]) == values["turn"] and int(marker[3]) == player_id)
     except (TypeError, ValueError):

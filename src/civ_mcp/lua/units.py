@@ -8,7 +8,7 @@ from civ_mcp.lua._helpers import (_LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE, _LUA_V
                                   SENTINEL, _bail, _bail_lua, _lua_get_unit)
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_COMBAT_VISIBILITY, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_INT,
-                                    LUA_READ_SAFE, end_lua)
+                                    LUA_PROMOTION_AVAILABLE, LUA_READ_SAFE, end_lua)
 from civ_mcp.lua.models import (BuilderInfo, BuilderTask, BuilderTaskReport, CombatEstimate,
                                 PathingEstimate, ThreatInfo, UnitInfo)
 from civ_mcp.lua.turn_readiness import LUA_TURN_READINESS
@@ -97,7 +97,7 @@ end
 
 
 def build_units_query() -> str:
-    return end_lua(LUA_JSON + _LUA_UNIT_STAT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + _LUA_UNIT_READINESS + r"""
+    return end_lua(LUA_JSON + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + _LUA_UNIT_READINESS + r"""
 local rows,emit=rowSink(); local id=Game.GetLocalPlayer()
 local improvementActors={}
 if GameInfo.Improvement_ValidBuildUnits then
@@ -145,19 +145,7 @@ for _,u in Players[id]:GetUnits():Members() do
     end
    end end
   end
-  local promotable=observed(function()
-   if not UnitCommandTypes or not UnitCommandTypes.PROMOTE then return nil end
-   local allowed,result=UnitManager.CanStartCommand(u,UnitCommandTypes.PROMOTE,false,true)
-   if type(allowed)~="boolean" then return nil end
-   if not allowed then return false end
-   local candidates=result and result[UnitCommandResults.PROMOTIONS]
-   if type(candidates)~="table" then return nil end
-   for _,index in pairs(candidates) do
-    local promotion=GameInfo.UnitPromotions[index]
-    if promotion and promotion.Index==index then return true end
-   end
-   return false
-  end)
+  local promotable=observed(function() return promotionAvailable(u) end)
   local canUp,upName,upCost=false,"",0
   pcall(function()
    local allowed,res=UnitManager.CanStartCommand(u,UnitCommandTypes.UPGRADE,nil,true)
@@ -788,7 +776,8 @@ def _json_unit(row: list) -> UnitInfo:
     return unit
 
 def _json_threat(row: list) -> ThreatInfo: return ThreatInfo(*_wire_row(row, "THREAT", _THREAT_SCHEMA))
-def parse_units_response(lines: list[str]) -> list[UnitInfo]: return [_json_unit(r) for r in decode_rows(lines, "UNITS_JSON") if r[0] == "UNIT"]
+def parse_units_response(lines: list[str]) -> list[UnitInfo]:
+    return observe_units_response(lines).require_complete()
 def parse_threat_scan_response(lines: list[str]) -> list[ThreatInfo]: return [_json_threat(r) for r in decode_rows(lines, "THREATS_JSON") if r[0] == "THREAT"]
 
 
@@ -803,7 +792,10 @@ def _observe_records(lines, prefix, reader, problem):
 
 
 def observe_units_response(lines: list[str]) -> Observation[list[UnitInfo]]:
-    return _observe_records(lines, "UNITS_JSON", _json_unit, "Unit rows could not all be parsed")
+    result = _observe_records(lines, "UNITS_JSON", _json_unit, "Unit rows could not all be parsed")
+    if len({u.unit_index for u in result.value}) != len(result.value):
+        return Observation([], (*result.problems, "Conflicting local unit slots"))
+    return result
 
 
 def observe_threat_scan_response(lines: list[str]) -> Observation[list[ThreatInfo]]:

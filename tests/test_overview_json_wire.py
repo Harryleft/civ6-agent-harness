@@ -108,3 +108,18 @@ def test_overview_requires_one_typed_primary_world_row(mutation):
         rows[0][1] = True
     with pytest.raises(ValueError):
         lq.parse_overview_response(frame("OVERVIEW_JSON", rows))
+
+
+@pytest.mark.parametrize("tag,column,value", [
+    ("SCORECATEGORY", 4, 21.5), ("SCORECATEGORIES", 2, 50.9),
+    ("SCORECATEGORY", 3, True), ("SCORECATEGORIES", 3, False),
+])
+def test_category_history_requires_integer_scores_and_scope(tag, column, value):
+    rows = [row.copy() for row in JSON_ROWS]
+    next(r for r in rows if r[0] == tag)[column] = value
+    assert lq.parse_overview_response(frame("OVERVIEW_JSON", rows)).score_categories is None
+
+
+def test_multiple_religions_cannot_be_attributed_to_the_same_founder():
+    with pytest.raises(ValueError):
+        lq.parse_overview_response(frame("OVERVIEW_JSON", JSON_ROWS + [["REL", 0, "Sumeria", "Freya"]]))
