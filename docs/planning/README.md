@@ -1,0 +1,90 @@
+# 文明 VI 决策引擎
+
+给引擎一份结构化局面，或一张列出情景、预算和可选动作的表。引擎返回候选策略、上下界、剩余差距与停止原因。**最优性只覆盖输入模型中的目标、选项和约束。** 引擎不会发出游戏动作。模型仍需在同一会话读取局面，逐步决定并核对结果。
+
+## 先试一个能算清楚的局面
+
+在本版本的目录执行。四条命令都离线运行，JSON 中的 `data` 是求解结果。
+
+```sh
+uv run --locked civ6 plan docs/planning/allocation.json
+uv run --locked civ6 plan docs/planning/allocation.json --nodes 3
+uv run --locked civ6 plan docs/planning/science.json --compare
+uv run --locked civ6 plan docs/planning/signals.json --compare
+```
+
+[两城配置](allocation.json) 共享 100 金和一个地块。单独看，A 城买地值 10 分，花 80 金。联合求解得到 A 城维修、B 城买地，花 90 金，收益 17 分，上下界均为 17。限制搜索时可观察差距。分数由输入指定。
+
+[科技冲刺](science.json) 使用 T218 的航程和速度，假设两种未来。两项主提速均有效时省去备用，一项失效时才追加。两种计划都能保住达标情景数，情报对该目标的边际价值为零，仍可能节省项目。这里没有将节省资源作为第二个最优化目标。
+
+[情报示例](signals.json) 中一名使者只能去一个城邦。能观察北方或南方信号时覆盖 2/2，观察不到时最多 1/2。这个例子用人为设定的收益演示条件分支。
+
+## 使用棋局记录
+
+```sh
+uv run --locked civ6 plan debug.jsonl --sequence 177
+uv run --locked civ6 plan debug-response-000176.json --preferences docs/planning/preferences.json
+```
+
+使用自己的日志路径和本次记录的序号。JSONL 精确选择 `get_decision_context` 的 `tool_result`，不自动选择最后一行。单个 JSON 可为原始响应、直接导出的结构化决策或下述情景模型。不能把文本简报、增量显示、存档二进制或已过期的建议当成新局面。
+
+只有在获得实机授权并已使用此版本启动的原调试会话内，才使用下列命令。将城市编号替换为本局真实编号。
+
+```text
+game decision --view plan --include research congress --city 65536 131073
+game decision --view plan --include research --city 65536 131073 --preferences '{"values":{"UNIT_BUILDER":5,"BUILDING_MARKET":4},"horizon":6,"replan":true,"purchases":true,"reserve":{"gold":40}}'
+```
+
+本地展示层只请求一次常规 `structured` 决策，`plan` 附在 `tool_result` 事件上，原始响应不变。原生读取本身可能涉及多次非原子的查询。未决、未知或终局不生成建议。读取失败先核对原请求，勿重发。投票阶段若被换回合请求拦下，保留原会话，不能用其他进程绕过。离线议会模型可独立研究假设。
+
+### 怎样设目标
+
+- 默认只考虑空队列和阻塞中的科技、市政。取未来 10 回合与剩余回合上限中的短者。能按期完成得“窗口长度 + 1 − 所需回合”，否则不计。它衡量完成速度，可能偏好很快却不重要的项目。
+- [偏好文件](preferences.json) 的 `values` 用真实项目、单位、科技和市政标识指定完成价值，未列项不计。可以改成每个情景一项的非负整数数组，同时提供 `worlds` 与 `metric`。显式开启 `replan` 才会主动比较已有生产与科研安排。开启 `purchases` 后计入当前可用金币、信仰购买和已知目标的单位升级。两项均要求给出价值。
+- `caps` 限制所选同名项目数量，`reserve` 保留余额。每座已指定城市选至多一项。购买与生产按互斥方案比较，未推算购买后的另一项生产收益。原生候选只是当前报价，共享名额、战略资源、后续涨价与地块冲突应显式建模或逐步复查。当前队列未知则跳过并警告。未读的主城或缺少工期出现在 `context.missing`。
+- `context.clocks` 展示可见玩家当前速度下的航程时间和外交差额。只按当前速度外推。已启用科技胜利且有在途进度和正速度时，`context.science` 单独计算最早达标回合数及最少站数。每座纳入的城市最多增加一项持续 +1 的速度，采用可见的最早工期，`station_cap` 可限制总数。资源、电力、对手变化和未见的提速方式都可能使实际结果不同。该结论与常规城市建议分开，不能同时无条件执行。
+- `ready_units` 和 `blockers` 提醒尚需处理的事务。移动、外交谈判、文化和宗教等领域不会自动模拟完整的下一回合。可把实际候选和情景收益列入通用模型。不得把 `hold` 当成已解决的游戏待办。
+
+## 怎样读数学界限
+
+`PASS` 表示命令运行成功。求解状态看 `data.status` 或事件中的 `plan.status`。
+
+| 状态 | 含义 |
+|---|---|
+| optimal | 已找到可行策略且上下界相等。可能有并列解。 |
+| budget | 达到搜索边数上限。下界为空说明尚未找到完整可行方案。 |
+| infeasible | 已证明在输入约束下无可行策略。 |
+| no_candidates | 局面有读数，指定范围内没有可评分的新选择。仍可查看胜利时钟。 |
+| blocked | 会话或数据未确认，不能据此行动。离线输入错误会返回 BLOCKED 和错误原因。 |
+
+`lower`、`upper`、`gap` 都使用同一分母 `denominator`。上下界分别来自已找到的完整可行策略，以及未搜索完的分支在放宽预算、前置关系和信息限制后的最大可能值。差距除以分母就是仍可能提升的最大值。它没有包含情景预测错误。评分是整数。金钱按各自 `units_per_resource` 换算，航程按 `units_per_distance` 换算。
+
+`first_decisions` 给出当前不依赖未来信号的候选，`policy` 保存各条观察历史下的条件计划，`scenarios` 记录各情景收益与消耗。执行其中一步后重新读局和求解。同一回合也可能发生新变化。输入摘要与模型摘要用于复核，不代表实时有效性。
+
+## 构建自己的决策模型
+
+### 通用分配 portfolio
+
+以 [allocation.json](allocation.json) 为模板。每个 `group` 选一个 `option`。若可以放弃，显式增加收益与消耗均为零的选项。各组名称唯一，组内选项名唯一。资源数量与收益使用非负整数，权重为正整数。
+
+- `budgets` 定义每个情景独立遵守的共享上限。用容量为 1 的资源表示唯一席位、共享地块、互斥项目。选项的 `cost` 给出消耗。选项的 `requires` 如 `{"research":"writing"}` 要求之前的指定组作出这项选择。
+- 情景 `worlds` 分别包含 `name`、可选 `weight` 和按时间出现的 `signals`。选项 `gain` 是标量或按情景顺序排列的数组。组的 `stage` 默认为 0，表示决策前能看到多少个信号。按阶段排序，同阶段按输入顺序。相同信号前缀必须选择相同动作。信号在输入中预先给出，不支持因动作而改变的观测分布。
+- `metric` 可选 `expected` 加权平均分、`worst` 最差情景分、`coverage` 达到 `target` 的权重占比。覆盖率只针对声明的情景。不能将其当作整局真实胜率。
+- `--nodes` 默认为 20000，限制尝试的策略边数，不是时间上限。计算成本也取决于情景数和输入大小。若第一步已有信号，且各情景预算独立，按首个可见信号分解。若第一步尚未观察到信号，则联合求解，防止偷看未来。
+- `--compare` 给隐藏所有信号的对照策略相同的独立搜索预算，返回免费信息的价值区间。若区间上界仍低于获取信息的代价，就不值得查询。下界超过代价时才有确定的模型内净收益。前提是代价折算到同一目标单位，不影响其他约束。
+
+### 议会 congress 与科技 race
+
+[议会样例](council.json) 中每个议题选一组方向、目标和票数。价格表从第一票累计到第 n 票，`reserve` 保留部分支持。每个方向与目标的假设门槛和达标得分分别由 `threshold`、`points` 指定。必须列齐要比较的候选和所有需要投票的议题。引擎不推测隐藏投票，不把预算当成实际扣款，也不提交投票。
+
+[科技样例](science.json) 的目标是指定期限内达标。进度和基础速度取本局值，`ready` 是从起点算起经过几次推进后生效。项目对窗口的贡献为 `max(0, horizon-ready) × boost`，参数可按情景变化。每组自动加入 `hold`。持续供电、资源可用与工期均是场景假设。跨越门槛后必须读取原生胜负。
+
+## 核验
+
+```sh
+uv run --locked pytest -q tests/test_planning.py
+lean -j1 docs/planning/Bounds.lean
+uv run --locked python docs/planning/replay.py /path/to/archived/.scratch/civ6
+```
+
+最后一条需要原始 FO 至 FR 日志。先用仓内 SHA-256 核验，再以独立枚举检查编译后的模型。该对照共享局面转换逻辑。[Lean 文件](Bounds.lean) 证明上下界推理与信息价值的关键不等式，未形式化验证 Python 全部实现或游戏引擎。相关假设见[早期终局研究](../research/turn-policy/README.md)。

@@ -1,5 +1,7 @@
 # Civ6 CLI
 
+用 `civ6 plan` 离线计算候选策略和最优性界限，或在已授权的同一调试会话中输入 `game decision --view plan` 获取只读建议。参见[决策引擎](planning/README.md)。
+
 首次使用请看[安装与连接](installation.md)。在仓库根目录运行以下命令可查看当前版本的命令和参数。
 
 ```sh
