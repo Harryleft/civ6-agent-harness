@@ -194,6 +194,7 @@ def _city_row():
         10, 20, 2, 4.0, 3.0, 2.0, 1.0, 1.0, 0.5, 6.0, 1, 5,
         "BUILDING_MONUMENT", 3,
     ]
+    row[24] = ["DISTRICT_CAMPUS@11,20"]  # Match this capital's completion evidence.
     row[32] = []  # The shared fixture assumes a damaged granary, absent from this capital.
     return row
 

@@ -217,3 +217,61 @@ def test_power_binds_to_full_city_id_with_temporary_supply():
     assert (power.free, power.temporary, power.required) == (1.5, 0.5, 2)
     for bad in (rows[0], ["CITYPOWER", 131072, 0, 0, 0, True, False]):
         assert not cities.observe_cities_response(frame(rows + [bad])).complete
+
+
+@pytest.mark.parametrize("column,value", [
+    (2, "  "), (5, 0), (15, ""), (15, "nothing"), (17, -1), (25, 101), (26, -1),
+    (24, ["DISTRICT_HARBOR@33,3", "DISTRICT_CAMPUS@33,3"]),
+])
+def test_impossible_urban_facts_never_publish_a_complete_city_board(column, value):
+    rows = live_city_rows()
+    next(r for r in rows if r[:2] == ["CITY", 131073])[column] = value
+    assert not cities.observe_cities_response(frame(rows), require_count=True).complete
+
+
+@pytest.mark.parametrize("issue", ["duplicate_center", "reused_slot", "moved_center", "phantom_site",
+                                  "overlapping_district", "mixed_world", "mixed_owner"])
+def test_owned_city_roster_must_describe_one_possible_map(issue):
+    rows = live_city_rows()
+    first, second, _ = [r for r in rows if r[0] == "CITY"]
+    facts = next(r for r in rows if r[:2] == ["CITYFACTS", second[1]])
+    if issue == "duplicate_center":
+        second[3:5] = first[3:5]
+        facts[5][0] = "DISTRICT_CITY_CENTER@34,6"
+    elif issue == "reused_slot":
+        for r in rows:
+            if r[1] == 131073:
+                r[1] = 131072
+    elif issue == "moved_center":
+        facts[5][0] = "DISTRICT_CITY_CENTER@32,2"
+    elif issue == "phantom_site":
+        facts[5].append("DISTRICT_CAMPUS@25,1")
+    elif issue == "overlapping_district":
+        second[24].append("DISTRICT_THEATER@34,7")
+    elif issue == "mixed_world":
+        facts[4] += 1
+    else:
+        facts[2] = 1
+    assert not cities.observe_cities_response(frame(rows), require_count=True).complete
+
+
+@pytest.mark.parametrize("bad", [
+    ["DIST", "波哥大", "马拉开波", -1], ["DIST", "波哥大", "马拉开波", True],
+    ["DIST", "波哥大", "马拉开波", 2.5], ["DIST", "波哥大", "不存在", 4],
+    ["DIST", "基多", "马拉开波", 4],
+])
+def test_city_distance_requires_a_real_pair_and_a_positive_integer(bad):
+    rows=live_city_rows()
+    rows[rows.index(["DIST", "波哥大", "马拉开波", 4])] = bad
+    assert not cities.observe_cities_response(frame(rows)).complete
+
+
+def test_renamed_cities_can_share_a_label_but_not_a_tile():
+    rows = live_city_rows()
+    for r in rows:
+        if r[0] == "CITY":
+            r[2] = "Shared"
+        elif r[0] == "DIST":
+            r[1:3] = ["Shared", "Shared"]
+    board, distances = cities.observe_cities_response(frame(rows)).require_complete()
+    assert len(board) == len(distances) == 3

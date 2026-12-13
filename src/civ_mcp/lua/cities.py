@@ -665,10 +665,50 @@ def parse_cities_response(lines: list[str]) -> tuple[list[CityInfo], list[str]]:
     return observe_cities_response(lines).value
 
 
+def _check_city_map(cities, records, problems):
+    if len({c.city_id % 65536 for c in cities}) != len(cities):
+        problems.append("Multiple generations of the same city slot")
+    if len({(c.owner_id, c.game_identity) for c in cities if c.game_identity is not None}) > 1:
+        problems.append("Owned cities disagree on player or world")
+    occupied = set()
+    for c in cities:
+        sites = [f"DISTRICT_CITY_CENTER@{c.x},{c.y}", *c.districts]
+        for site in sites:
+            location = re.fullmatch(r"DISTRICT_[A-Z0-9_]+@([0-9]+,[0-9]+)", site)
+            if not location or location[1] in occupied:
+                problems.append(f"Invalid or overlapping city site in {c.city_id}")
+                break
+            occupied.add(location[1])
+        if c.completed_districts and not set(c.completed_districts) <= set(sites):
+            problems.append(f"Completed site is missing from city {c.city_id}")
+            c.completed_districts = c.damaged_district_sites = None
+
+    # Names can repeat. Each unordered pair is possible once per pair of cities.
+    names = Counter(c.name for c in cities)
+    pairs, distances = Counter(), []
+    for r in records:
+        if r[0] != "DIST":
+            continue
+        try:
+            if len(r) != 4 or not isinstance(r[1], str) or not isinstance(r[2], str):
+                raise ValueError
+            a, b = sorted(r[1:3])
+            count = names[a] * names[b] if a != b else names[a] * (names[a] - 1) // 2
+            pairs[a, b] += 1
+            distance = _json_int(r[3])
+            if distance <= 0 or pairs[a, b] > count:
+                raise ValueError
+        except (ValueError, OverflowError):
+            problems.append("Invalid city distance or endpoint pair")
+            return []
+        distances.append(f"{r[1]} <-> {r[2]}: {distance} tiles")
+    return distances
+
+
 def observe_cities_response(lines: list[str], *, require_count: bool = False) -> Observation[tuple[list[CityInfo], list[str]]]:
     try: records = decode_rows(lines, "CITY_JSON")
     except (ValueError, TypeError, OverflowError): return Observation(([], []), ("City response contains an invalid JSON frame",))
-    cities, distances, problems, city_by_id, counts = [], [], [], {}, []
+    cities, problems, city_by_id, counts = [], [], {}, []
     details = {"CITYATTACKS", "CITYRESOURCES", "CITYSITES", "CITYTILES", "CITYBLDG", "CITYCONVERSION", "CITYFACTS", "CITYPOWER"}
     occurrences = Counter((r[0], _city_id(r)) for r in records if r[0] in details)
     # A missing world identity is optional. If all copies lack one, keep the basic census.
@@ -688,9 +728,7 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
                 if len(parts) != 2 or (cnt := _json_int(parts[1])) < 0: raise ValueError("Invalid city count")
                 counts.append(cnt)
             except (ValueError, TypeError, OverflowError): problems.append("City count is invalid")
-        elif tag == "CITYRELIGION": continue
-        elif tag == "DIST":
-            if len(parts) >= 4: distances.append(f"{parts[1]} <-> {parts[2]}: {parts[3]} tiles")
+        elif tag in ("CITYRELIGION", "DIST"): continue
         elif tag in ("CITYATTACKS", "CITYRESOURCES", "CITYSITES", "CITYTILES", "CITYBLDG"):
             city = city_by_id[cid]
             try:
@@ -763,10 +801,16 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
                 if any(type(v) is not str for v in (city.name, city.currently_building, city.garrison_unit)): raise ValueError("City JSON text field is invalid")
             except (ValueError, TypeError, OverflowError):
                 problems.append("City response contains invalid city fields"); continue
-            if min(city.city_id, city.x, city.y, city.population) < 0:
-                problems.append("City identity, position or population is negative")
+            if min(city.city_id, city.x, city.y) < 0 or city.population <= 0 or not city.name.strip():
+                problems.append("Invalid city identity, position or population")
                 continue
-            if not (0 <= city.garrison_hp <= city.garrison_max_hp and 0 <= city.wall_hp <= city.wall_max_hp):
+            if not city.currently_building.strip() or (city.currently_building == "nothing" and city.production_turns_left != 0):
+                problems.append("Invalid production queue head or empty queue duration")
+                continue
+            if not 0 <= city.loyalty <= city.loyalty_max:
+                problems.append("Invalid city loyalty")
+                continue
+            if not (city.defense_strength >= 0 and 0 <= city.garrison_hp <= city.garrison_max_hp and 0 <= city.wall_hp <= city.wall_max_hp):
                 problems.append("City defenses are outside observed bounds")
                 continue
             if city.city_id in city_by_id:
@@ -775,6 +819,7 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
     if (require_count or counts) and counts != [len(cities)]:
         problems.append("City count missing, duplicated or inconsistent with the observed cities")
     _attach_city_majorities(records, cities)
+    distances = _check_city_map(cities, records, problems)
     return Observation((cities, distances), tuple(problems))
 
 
