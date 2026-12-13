@@ -104,3 +104,17 @@ def test_failed_registration_does_not_leave_an_armed_future_ballot():
     result = run(state.queue_wc_votes(PLAN))
     conn.lua.execute('in_session=true;segment="TURNSEG_WORLDCONGRESS_1";Events.WorldCongressStage1.Fire()')
     assert not conn.operations and "WC_VOTE_PREFERENCES" in result and not state.congress_pending
+
+
+def test_native_event_add_echoes_registered_handler():
+    conn = ProposalConn()
+    conn.lua.execute("""
+    for _,event in pairs(Events) do
+        local add=event.Add
+        event.Add=function(h) add(h);return h end
+    end
+    """)
+    state = GameState(conn)
+    assert "WC_STAGE_CONTINUE_REQUESTED" in run(state.queue_wc_votes(MIXED))
+    assert [op for _, op, _ in conn.operations] == ["vote", "discussion", "submit"]
+    assert conn.actions == ["continue"]

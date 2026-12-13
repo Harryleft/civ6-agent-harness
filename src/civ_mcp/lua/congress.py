@@ -712,8 +712,11 @@ q.handler=function(ep)
 end
 __civmcp_wc_request,__civmcp_wc_handler=q,q.handler
 local armed=pcall(function()
-    assert(validReply(Events.WorldCongressStage1.Add(q.handler)))
-    assert(validReply(Events.WorldCongressStage2.Add(q.handler)))
+    -- The native Add returns the callback itself (FV79), unlike RequestAction.
+    for _,name in ipairs({{"WorldCongressStage1","WorldCongressStage2"}}) do
+        local added=Events[name].Add(q.handler)
+        assert(validReply(added) or added==q.handler)
+    end
 end)
 q.armed=armed
 if not armed then stop("Native congress handler unavailable")
