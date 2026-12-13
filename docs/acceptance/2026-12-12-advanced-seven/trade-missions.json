@@ -1,0 +1,762 @@
+{
+  "FK28": {
+    "source": "FK28",
+    "digest": "b7c84e73cf5a9c708dac5b75bdf9f0b18b61ce0a96db15523983bf96401ca678",
+    "turn": 228,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -34,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -37,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -18,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1769472,
+        "FABRICATE_SCANDAL",
+        232,
+        1,
+        0,
+        false,
+        null
+      ],
+      "费米": [
+        1900553,
+        "LISTENING_POST",
+        231,
+        1,
+        0,
+        false,
+        null
+      ],
+      "哈马迪": [
+        1703947,
+        "COUNTERSPY",
+        235,
+        2,
+        15,
+        false,
+        null
+      ]
+    },
+    "envoys": [
+      11,
+      18,
+      1
+    ],
+    "production": {
+      "65536": [
+        "nothing",
+        0
+      ],
+      "131073": [
+        "nothing",
+        0
+      ],
+      "196610": [
+        "BUILDING_SEWER",
+        2
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        5
+      ]
+    },
+    "congress": [
+      72,
+      14
+    ],
+    "access": 2,
+    "routes": {
+      "1966093": [
+        "",
+        "",
+        ""
+      ]
+    },
+    "aid": false,
+    "notices": [
+      "NOTIFICATION_CHOOSE_CITY_PRODUCTION",
+      "NOTIFICATION_CHOOSE_CITY_PRODUCTION",
+      "NOTIFICATION_COMMAND_UNITS",
+      "NOTIFICATION_CITY_RANGE_ATTACK"
+    ]
+  },
+  "FK76": {
+    "source": "FK76",
+    "digest": "2299b0f1936b172d7c133e5499c365fd5566e3c681415873f192b17aec278236",
+    "turn": 229,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -34,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -37,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -18,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1769472,
+        "FABRICATE_SCANDAL",
+        232,
+        1,
+        0,
+        false,
+        null
+      ],
+      "费米": [
+        1900553,
+        "LISTENING_POST",
+        231,
+        1,
+        0,
+        false,
+        null
+      ],
+      "哈马迪": [
+        1703947,
+        "COUNTERSPY",
+        235,
+        2,
+        15,
+        false,
+        null
+      ]
+    },
+    "envoys": [
+      11,
+      18,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_TRADER",
+        2
+      ],
+      "131073": [
+        "QUEUE_CURRENT_ITEM_UNKNOWN",
+        -1
+      ],
+      "196610": [
+        "BUILDING_SEWER",
+        1
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        4
+      ]
+    },
+    "congress": [
+      75,
+      13
+    ],
+    "access": 2,
+    "routes": {
+      "1966093": [
+        "亚历山大",
+        "埃赫塔吞",
+        "Food:2 Prod:4 Gold:4 Faith:1"
+      ]
+    },
+    "aid": false,
+    "notices": [
+      "NOTIFICATION_CHOOSE_CITY_PRODUCTION",
+      "NOTIFICATION_COMMAND_UNITS",
+      "NOTIFICATION_CITY_RANGE_ATTACK"
+    ]
+  },
+  "FK101": {
+    "source": "FK101",
+    "digest": "306614d6ee24261fc95064072e897587aacd6b0c7c2d475f85e109e5a9b7a39d",
+    "turn": 230,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -34,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -37,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -18,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1769472,
+        "FABRICATE_SCANDAL",
+        232,
+        1,
+        0,
+        false,
+        null
+      ],
+      "费米": [
+        1900553,
+        "LISTENING_POST",
+        231,
+        1,
+        0,
+        false,
+        null
+      ],
+      "哈马迪": [
+        1703947,
+        "COUNTERSPY",
+        235,
+        2,
+        15,
+        false,
+        null
+      ]
+    },
+    "envoys": [
+      11,
+      18,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_TRADER",
+        1
+      ],
+      "131073": [
+        "BUILDING_BANK",
+        2
+      ],
+      "196610": [
+        "nothing",
+        0
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        3
+      ]
+    },
+    "congress": [
+      78,
+      12
+    ],
+    "access": 2,
+    "routes": {
+      "1966093": [
+        "亚历山大",
+        "埃赫塔吞",
+        "Food:2 Prod:4 Gold:4 Faith:1"
+      ]
+    },
+    "aid": false,
+    "notices": [
+      "NOTIFICATION_RIVER_FLOODS_SEV0",
+      "NOTIFICATION_CITY_LOW_AMENITIES",
+      "NOTIFICATION_CHOOSE_CITY_PRODUCTION",
+      "NOTIFICATION_COMMAND_UNITS",
+      "NOTIFICATION_CITY_RANGE_ATTACK"
+    ]
+  },
+  "FK126": {
+    "source": "FK126",
+    "digest": "c1faf4b08058efbc2b5598aacc684c0c90e01de5b72ed3b3b834a633e3664829",
+    "turn": 231,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -34,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -38,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -18,
+        false
+      ]
+    },
+    "spies": {
+      "阿梅斯": [
+        1769472,
+        "FABRICATE_SCANDAL",
+        232,
+        1,
+        0,
+        false,
+        null
+      ],
+      "费米": [
+        1900553,
+        "none",
+        null,
+        1,
+        0,
+        false,
+        null
+      ],
+      "哈马迪": [
+        1703947,
+        "COUNTERSPY",
+        235,
+        2,
+        15,
+        false,
+        null
+      ]
+    },
+    "envoys": [
+      11,
+      18,
+      1
+    ],
+    "production": {
+      "65536": [
+        "nothing",
+        0
+      ],
+      "131073": [
+        "BUILDING_BANK",
+        1
+      ],
+      "196610": [
+        "nothing",
+        0
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        2
+      ]
+    },
+    "congress": [
+      81,
+      11
+    ],
+    "access": 1,
+    "routes": {
+      "1966093": [
+        "亚历山大",
+        "埃赫塔吞",
+        "Food:2 Prod:4 Gold:4 Faith:1"
+      ],
+      "2031618": [
+        "",
+        "",
+        ""
+      ]
+    },
+    "aid": false,
+    "notices": [
+      "NOTIFICATION_CHOOSE_CITY_PRODUCTION",
+      "NOTIFICATION_CHOOSE_CITY_PRODUCTION",
+      "NOTIFICATION_HOUSING_PREVENTING_GROWTH",
+      "NOTIFICATION_CITY_LOW_AMENITIES",
+      "NOTIFICATION_SPY_LISTENING_POST",
+      "NOTIFICATION_COMMAND_UNITS",
+      "NOTIFICATION_CITY_RANGE_ATTACK"
+    ]
+  },
+  "FK174": {
+    "source": "FK174",
+    "digest": "097859816c832825e35cef4d31cce2e08ef42299c994ad61029401df1a6e2608",
+    "turn": 232,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -34,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -38,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -18,
+        false
+      ]
+    },
+    "spies": {
+      "费米": [
+        1900553,
+        "GAIN_SOURCES",
+        235,
+        1,
+        0,
+        false,
+        null
+      ],
+      "哈马迪": [
+        1703947,
+        "COUNTERSPY",
+        235,
+        2,
+        15,
+        false,
+        null
+      ]
+    },
+    "envoys": [
+      11,
+      18,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        8
+      ],
+      "131073": [
+        "QUEUE_CURRENT_ITEM_UNKNOWN",
+        -1
+      ],
+      "196610": [
+        "BUILDING_ZOO",
+        6
+      ],
+      "262147": [
+        "BUILDING_RESEARCH_LAB",
+        1
+      ]
+    },
+    "congress": [
+      84,
+      10
+    ],
+    "access": 1,
+    "routes": {
+      "1966093": [
+        "亚历山大",
+        "埃赫塔吞",
+        "Food:2 Prod:4 Gold:4 Faith:1"
+      ],
+      "2031618": [
+        "",
+        "",
+        ""
+      ]
+    },
+    "aid": false,
+    "notices": [
+      "NOTIFICATION_BARBARIANS_SIGHTED",
+      "NOTIFICATION_CHOOSE_CITY_PRODUCTION",
+      "NOTIFICATION_SPY_KILLED",
+      "NOTIFICATION_WORLD_CONGRESS_SPECIAL_SESSION_NON_BLOCKING",
+      "NOTIFICATION_COMMAND_UNITS",
+      "NOTIFICATION_CITY_RANGE_ATTACK"
+    ]
+  },
+  "FK272": {
+    "source": "FK272",
+    "digest": "212eccffdf8a42582fd12a21db5a1401e890b68972b0283c22dfb693df82db93",
+    "turn": 233,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -33,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -38,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -18,
+        false
+      ]
+    },
+    "spies": {
+      "费米": [
+        1900553,
+        "GAIN_SOURCES",
+        235,
+        1,
+        0,
+        false,
+        null
+      ],
+      "哈马迪": [
+        1703947,
+        "COUNTERSPY",
+        235,
+        2,
+        15,
+        false,
+        null
+      ]
+    },
+    "envoys": [
+      11,
+      18,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        6
+      ],
+      "131073": [
+        "BUILDING_GOV_SPIES",
+        8
+      ],
+      "196610": [
+        "BUILDING_ZOO",
+        5
+      ],
+      "262147": [
+        "nothing",
+        0
+      ]
+    },
+    "congress": [
+      75,
+      9
+    ],
+    "access": 1,
+    "routes": {
+      "1966093": [
+        "亚历山大",
+        "埃赫塔吞",
+        "Food:2 Prod:4 Gold:4 Faith:1"
+      ],
+      "2031618": [
+        "底比斯",
+        "亚历山大",
+        "Food:3 Prod:1 Gold:4 Faith:1"
+      ]
+    },
+    "aid": true,
+    "notices": [
+      "NOTIFICATION_BARBARIANS_SIGHTED",
+      "NOTIFICATION_REQUEST_FOR_AID_DECLARED",
+      "NOTIFICATION_PRIDE_MOMENT_RECORDED",
+      "NOTIFICATION_CIVIC_BOOST",
+      "NOTIFICATION_TECH_DISCOVERED",
+      "NOTIFICATION_CHOOSE_TECH",
+      "NOTIFICATION_CHOOSE_CITY_PRODUCTION",
+      "NOTIFICATION_CITY_UNPOWERED",
+      "NOTIFICATION_COMMAND_UNITS",
+      "NOTIFICATION_CITY_RANGE_ATTACK"
+    ],
+    "vote": {
+      "stage": "STAGE2",
+      "kind": "proposal",
+      "key": "WC_EMERGENCY_REQUEST_AID_2_2",
+      "expected": [
+        1,
+        3
+      ],
+      "observed": [
+        1,
+        3
+      ],
+      "status": "RECORDED"
+    },
+    "debit": [
+      "UNKNOWN"
+    ]
+  },
+  "FK361": {
+    "source": "FK361",
+    "digest": "4e5e935c612818ce226536d017041691877d177bf41c428990f3f114fe80e810",
+    "turn": 234,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -27,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -38,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -18,
+        false
+      ]
+    },
+    "spies": {
+      "费米": [
+        1900553,
+        "GAIN_SOURCES",
+        235,
+        1,
+        0,
+        false,
+        null
+      ],
+      "哈马迪": [
+        1703947,
+        "COUNTERSPY",
+        235,
+        2,
+        15,
+        false,
+        null
+      ]
+    },
+    "envoys": [
+      11,
+      18,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        5
+      ],
+      "131073": [
+        "BUILDING_GOV_SPIES",
+        7
+      ],
+      "196610": [
+        "BUILDING_ZOO",
+        4
+      ],
+      "262147": [
+        "PROJECT_SEND_AID",
+        17
+      ]
+    },
+    "congress": [
+      78,
+      8
+    ],
+    "access": 1,
+    "routes": {
+      "1966093": [
+        "亚历山大",
+        "埃赫塔吞",
+        "Food:2 Prod:4 Gold:4 Faith:1"
+      ],
+      "2031618": [
+        "底比斯",
+        "亚历山大",
+        "Food:3 Prod:1 Gold:4 Faith:1"
+      ]
+    },
+    "aid": true,
+    "notices": [
+      "NOTIFICATION_CITY_UNPOWERED",
+      "NOTIFICATION_COMMAND_UNITS",
+      "NOTIFICATION_CITY_RANGE_ATTACK"
+    ]
+  },
+  "FK386": {
+    "source": "FK386",
+    "digest": "1e61cf015f3045a18abccc38403758fe1bfc5dccfe30952a8ae81ea7bb5fd832",
+    "turn": 235,
+    "diplomacy": {
+      "1": [
+        "DENOUNCED",
+        -27,
+        false
+      ],
+      "2": [
+        "DENOUNCED",
+        -38,
+        false
+      ],
+      "3": [
+        "UNFRIENDLY",
+        -18,
+        false
+      ]
+    },
+    "spies": {
+      "费米": [
+        1900553,
+        "none",
+        null,
+        1,
+        0,
+        false,
+        null
+      ],
+      "哈马迪": [
+        1703947,
+        "none",
+        null,
+        2,
+        15,
+        false,
+        null
+      ]
+    },
+    "envoys": [
+      11,
+      18,
+      1
+    ],
+    "production": {
+      "65536": [
+        "UNIT_SPY",
+        4
+      ],
+      "131073": [
+        "BUILDING_GOV_SPIES",
+        6
+      ],
+      "196610": [
+        "BUILDING_ZOO",
+        3
+      ],
+      "262147": [
+        "PROJECT_SEND_AID",
+        16
+      ]
+    },
+    "congress": [
+      81,
+      7
+    ],
+    "access": 1,
+    "routes": {
+      "1966093": [
+        "亚历山大",
+        "埃赫塔吞",
+        "Food:2 Prod:4 Gold:4 Faith:1"
+      ],
+      "2031618": [
+        "底比斯",
+        "亚历山大",
+        "Food:3 Prod:1 Gold:4 Faith:1"
+      ]
+    },
+    "aid": true,
+    "notices": [
+      "NOTIFICATION_BARBARIANS_SIGHTED",
+      "NOTIFICATION_SPY_CITY_SOURCES_GAINED",
+      "NOTIFICATION_COMMAND_UNITS",
+      "NOTIFICATION_CITY_RANGE_ATTACK"
+    ]
+  }
+}
