@@ -388,3 +388,30 @@ EV68 至 EV104 为单查，EV107 至 EV137 共 11 次合并实查，原始行和
 .venv/bin/python tests/test_domain_batch.py 65536 131073 196610 262147 --partners 1 2 3 --governors --queues --routes --json-call --verify .scratch/civ6/AdvancedSeven-20261212-FG/debug.jsonl --first 32 --repeats 11
 .venv/bin/python tests/test_domain_transitions.py
 ```
+
+## 在实际决策入口同时核验五个领域
+
+同一局面在 civ6 debug 内执行下列只读命令。选择一至多座当前己方城市，编号从本回合的城市列表获取。
+
+```sh
+game decision --include diplomacy spies envoys congress trade research --city 65536 131073 196610 262147 --view structured
+```
+
+第一轮从 UI 一次读取当前世界、城市、单位、所选领域和结局。使者再经 GameCore 核验库存与城邦影响力，最后回到 UI 确认世界、回合、玩家和终局。遇到未决请求先核对原请求。真实游戏的三次读取没有原子性。FI12 至 FI27 单查的间谍、使者、议会、外交及两城生产与 FI30 联读输出逐字相同。FI189 在回合未决期间拒绝发布决策。
+
+把 [17 个时点](decision-timeline.json) 按领域分别去重，检查任意一组观察值是否曾在同一次联读中出现。比较方法一是枚举笛卡尔积并逐项查询，方法二直接计算每组已观察值在同一张表中的位置。两种方法都从同一组投影开始，均包括去重、编码和生成完整字节表，逐轮在计时外逐字节比对。交替七轮取中位数，日志为本机 FJ/timeline.log。
+
+|范围|组合位置数|出现过的组合|枚举|索引|构表提速|
+|---|---:|---:|---:|---:|---:|
+|外交、间谍、使者、议会和整组生产|29,568|17|2.095 毫秒|0.174 毫秒|12.02 倍|
+|前四项相同，四座城市队列独立组合|25,555,200|17|1962.261 毫秒|1.184 毫秒|1657.02 倍|
+
+这项基准只回答某组值在这些样本中有没有共同出现。空位可能是未测、不可达或由同一游戏机制相互约束。空位不计入缺陷数。构表时间不包含游戏采集、解析、行动、换回合或发现新根因。17 次实机联读自身耗时中位数 0.905 秒，范围 0.790 至 0.979 秒，每次含两或三城生产。尚无实机端到端提速 100 倍的证据。
+
+[另留五个时点](decision-listening.json) 不参与构表计时。T226 完成冷战，使者库存从 9 增为 12，上一段的库存与有效使者合计 26 不可推广到此时。铁塔从受阻变为允许复建，已投入均为 37。T227 费米抵达后启用监听站，对中国的外交可见度从 1 升到 2，两次读取间生产队列不变。复验同时检查间谍、单位、城邦与宗主国、议会与恩惠的共享事实。
+
+```sh
+.venv/bin/pytest -q tests/test_decision_domains.py tests/test_decision_timeline.py tests/test_espionage_json_wire.py tests/test_overview_json_wire.py
+# 用本机 FI、FJ 原始回执重建投影，核对六项单查、投票及两个样本文件，复跑七轮对照
+.venv/bin/python tests/test_decision_timeline.py
+```
