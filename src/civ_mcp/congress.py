@@ -174,7 +174,13 @@ class CongressProgress:
         if q.world_invalidated or q.kind != 'votes':
             return self.unknown()
         try:
-            rows = await conn.execute_write(build_hotseat_congress_handoff(q.token, q.world, q.turn))
+            query = build_hotseat_congress_handoff(q.token, q.world, q.turn, q.stage, json.loads(q.intent))
+            rows = await conn.execute_write(query)
+            allocations = [row.removeprefix("WC_HANDOFF_ALLOCATION|") for row in rows
+                           if row.startswith("WC_HANDOFF_ALLOCATION|")]
+            if (len(allocations) != 1 or not _matches_allocation(q.intent, allocations[0])
+                    or (q.allocation is not None and q.allocation != allocations[0])):
+                return self.unknown()
             receipts = [row for row in rows if row.startswith('HS_HANDOFF|')]
             if len(receipts) == 1:
                 fields = receipts[0].split('|')

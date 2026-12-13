@@ -117,24 +117,29 @@ end
 
 def build_congress_receipt(kind: str, token: str, votes: list[dict] | None = None) -> str:
     check = _plan_matches_lua(encode_vote_preferences(votes)) if votes is not None else ""
-    guard = "if not matchingPlan(q.votes) then return end" if votes is not None else ""
+    guard = " and matchingPlan(q.votes)" if votes is not None else ""
     record = "__civmcp_wc_open" if kind == "open" else "__civmcp_wc_request"
-    return check + _native_stage_lua() + end_lua(f'''local me=Game.GetLocalPlayer(); local civ,seed,turn,wc=PlayerConfigurations[me]:GetCivilizationTypeName(),GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),Game.GetCurrentGameTurn(),Game.GetWorldCongress()
+    return check + _native_stage_lua() + (LUA_GAME_TERMINAL if kind == "open" else "") + end_lua(f'''local me=Game.GetLocalPlayer(); local civ,seed,turn,wc=PlayerConfigurations[me]:GetCivilizationTypeName(),GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),Game.GetCurrentGameTurn(),Game.GetWorldCongress()
 local q={record}
 local session=wc and wc:IsInSession()
 if wc==nil and not q then session=false end
 local stage=congressStage(Game.GetCurrentTurnSegment(),session)
 print("WC_SCOPE|"..me.."|"..civ.."|"..seed.."|"..turn.."|"..stage)
-if q and q.token=="{token}" then
- {guard}
+if q and q.token=="{token}"{guard} then
  local same,state=q.owner==me and q.civ==civ and q.seed==seed,q.state
  if not same or turn<q.turn then state="STALE"
  elseif type(session)~="boolean" then state="UNKNOWN"
  elseif q.state=="FAILED" then state="FAILED" -- Native pre-validation sent no vote.
  elseif "{kind}"=="open" then
   local intro,popup=ContextPtr:LookUpControl("/InGame/WorldCongressIntro"),ContextPtr:LookUpControl("/InGame/WorldCongressPopup")
-  if turn~=q.turn or stage~=q.stage then state="STALE" elseif popup and intro and popup:IsVisible() and not intro:IsVisible() then state="OPENED" else state="REQUESTED" end
- elseif q.state=="CONTINUE_REQUESTED" and q.continued and turn<=q.turn+1 and ((q.stage=="STAGE1" and (stage=="STAGE2" or stage=="RESOLUTION")) or (q.stage=="STAGE2" and stage=="RESOLUTION") or (not session and stage=="NONE")) then state="FINISHED"
+  if turn~=q.turn or stage~=q.stage then state="STALE" elseif session and popup and intro
+     and popup:IsVisible()==true and intro:IsVisible()==false and not gameTerminal(me)
+     and GameConfiguration.IsPaused()==false then state="OPENED" else state="REQUESTED" end
+ elseif q.state=="FINISHED" then state="UNKNOWN" -- Derived only from the next native segment.
+ elseif q.state=="CONTINUE_REQUESTED" and q.continued==true and turn<=q.turn+1 and (
+    (session and q.stage=="STAGE1" and (stage=="STAGE2" or stage=="RESOLUTION"))
+    or (session and q.stage=="STAGE2" and stage=="RESOLUTION")
+    or (not session and stage=="NONE")) then state="FINISHED"
  elseif turn~=q.turn then state="STALE" end
  print("WC_RECEIPT|"..q.token.."|"..state.."|"..q.stage.."|"..q.turn.."|"..(q.summary or ""))
 end''')
@@ -156,16 +161,29 @@ end
 '''
 
 
-def build_hotseat_congress_handoff(token: str, world: tuple[str, str, str], turn: int) -> str:
+def build_hotseat_congress_handoff(token: str, world: tuple[str, str, str], turn: int,
+                                   stage: str, votes: list[dict]) -> str:
     owner, civ, seed = world
-    return _native_stage_lua() + end_lua(f'''local q,me,now=__civmcp_wc_request,Game.GetLocalPlayer(),Game.GetCurrentGameTurn()
+    return _native_stage_lua() + _plan_matches_lua(encode_vote_preferences(votes)) + end_lua(f'''local q,me,now=__civmcp_wc_request,Game.GetLocalPlayer(),Game.GetCurrentGameTurn()
 if q and q.token=={json.dumps(token)} then
  local seedOK,s=pcall(function() return GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED") end)
  local civOK,c=pcall(function() return PlayerConfigurations[{int(owner)}]:GetCivilizationTypeName() end)
  if (seedOK and type(s)=="number" and s~={int(seed)}) or (civOK and type(c)=="string" and c~={json.dumps(civ)}) then q.handoff_invalidated=true end
 end
-local finished=false; if q and now==q.turn+1 then local wc=Game.GetWorldCongress(); local ses=wc and wc:IsInSession(); finished=ses==false and congressStage(Game.GetCurrentTurnSegment(),ses)=="NONE" end
-if GameConfiguration.IsHotseat() and q and q.token=={json.dumps(token)} and not q.handoff_invalidated and q.owner=={int(owner)} and q.civ=={json.dumps(civ)} and q.seed=={int(seed)} and q.turn=={turn} and q.state=="CONTINUE_REQUESTED" and q.continued==true and GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")==q.seed and PlayerConfigurations[q.owner]:GetCivilizationTypeName()==q.civ and (now==q.turn or finished) and me~=q.owner and (q.stage=="STAGE1" or q.stage=="STAGE2") and Players[q.owner]:IsHuman() and Players[me]:IsHuman() and Players[me]:IsTurnActive() and GameConfiguration.IsPaused() then
+local wc=Game.GetWorldCongress()
+local session=wc and wc:IsInSession()
+local phase=congressStage(Game.GetCurrentTurnSegment(),session)
+local finished=now=={turn}+1 and session==false and phase=="NONE"
+if not q or q.token~={json.dumps(token)} or q.handoff_invalidated or q.owner~={int(owner)}
+   or q.civ~={json.dumps(civ)} or q.seed~={int(seed)} or q.turn~={turn}
+   or q.state~="CONTINUE_REQUESTED" or q.continued~=true or not matchingPlan(q.votes)
+   or (q.stage~="STAGE1" and q.stage~="STAGE2") or ({json.dumps(stage)}~="NONE" and q.stage~={json.dumps(stage)})
+   or GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")~=q.seed
+   or PlayerConfigurations[q.owner]:GetCivilizationTypeName()~=q.civ then print("{SENTINEL}");return end
+if (finished or (now==q.turn and session==true and phase==q.stage))
+   and GameConfiguration.IsHotseat()==true and me~=q.owner and Players[q.owner]:IsHuman()==true
+   and Players[me]:IsHuman()==true and Players[me]:IsTurnActive()==true and GameConfiguration.IsPaused()==true then
+ print("WC_HANDOFF_ALLOCATION|"..(q.summary or ""))
  print("HS_HANDOFF|from:"..q.owner.."|to:"..me.."|turn:"..now.."|both_human:true|via:WORLD_CONGRESS|token:"..q.token..(finished and "|stage_finished:true" or ""))
 end''')
 
@@ -226,12 +244,21 @@ if not intro or not popup then {_bail("ERR:WC_OPEN_REFUSED|Congress UI context m
 local prior=__civmcp_wc_open
 local sameOpen=prior and prior.owner==me and prior.civ==civ and prior.seed==seed and prior.turn==turn and prior.stage==stage and prior.state~="FAILED"
 if prior and not sameOpen and prior.state~="OPENED" and prior.state~="FAILED" then {_bail("ERR:OUTCOME_UNKNOWN|Previous congress start remains unknown; no start event resent.")} end
-if popup:IsVisible() and not intro:IsVisible() then
+{LUA_GAME_TERMINAL}
+local function canOpen()
+    local active=Game.GetWorldCongress()
+    local ok,over=pcall(gameTerminal,me)
+    return ok and not over and active and active:IsInSession()==true and GameConfiguration.IsPaused()==false
+        and Game.GetLocalPlayer()==me and PlayerConfigurations[me]:GetCivilizationTypeName()==civ
+        and GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")==seed and Game.GetCurrentGameTurn()==turn
+        and Game.GetCurrentTurnSegment()==segment and __civmcp_wc_request==submitted
+end
+if popup:IsVisible()==true and intro:IsVisible()==false and canOpen() then
     __civmcp_wc_open={{token="{token}",owner=me,civ=civ,seed=seed,turn=turn,stage=stage,state="OPENED"}}
     print("OK:WC_VOTING_ALREADY_OPEN|stage:"..stage.."|turn:"..turn); print("{SENTINEL}"); return
 end
 if sameOpen then {_bail("ERR:OUTCOME_UNKNOWN|Congress start already requested but voting UI is not confirmed; no start event resent.")} end
-if not intro:IsVisible() or popup:IsVisible() then {_bail("ERR:WC_OPEN_REFUSED|Congress Intro visibility is ambiguous; no start event sent.")} end
+if intro:IsVisible()~=true or popup:IsVisible()~=false then {_bail("ERR:WC_OPEN_REFUSED|Congress Intro visibility is ambiguous; no start event sent.")} end
 {LUA_INT}{_RESOLUTION_CHOICES}
 local hasChoices=false
 if stage=="STAGE1" then
@@ -245,11 +272,16 @@ local eligibleProposals,proposalError=hasEligibleProposals(wc:GetProposals(me))
 if eligibleProposals==nil then print("ERR:WC_CHOICES_UNKNOWN|"..proposalError.."; no start event sent."); print("{SENTINEL}"); return end
 if not (hasChoices or eligibleProposals) then {_bail("ERR:WC_NO_CHOICES|No native voting choices; use an explicit empty vote plan instead of starting the Intro.")} end
 local q={{token="{token}",owner=me,civ=civ,seed=seed,turn=turn,stage=stage,state="REQUESTED"}}; __civmcp_wc_open=q
-if Game.GetLocalPlayer()~=me or PlayerConfigurations[me]:GetCivilizationTypeName()~=civ or GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")~=seed or Game.GetCurrentGameTurn()~=turn or Game.GetCurrentTurnSegment()~=segment then
+if intro:IsVisible()~=true or popup:IsVisible()~=false or not canOpen() then
     q.state="FAILED"; {_bail("ERR:WC_OPEN_REFUSED|Congress scope changed; no start event sent.")}
 end
-UIManager:DequeuePopup(intro); LuaEvents.WorldCongressIntro_ShowWorldCongress()
-if popup:IsVisible() and not intro:IsVisible() and Game.GetLocalPlayer()==me and PlayerConfigurations[me]:GetCivilizationTypeName()==civ and GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")==seed and Game.GetCurrentGameTurn()==turn and Game.GetCurrentTurnSegment()==segment then
+-- Dequeue can synchronously switch the native session or open the popup itself.
+if UIManager:DequeuePopup(intro)==false or intro:IsVisible()~=false or popup:IsVisible()~=false
+   or not canOpen() or __civmcp_wc_open~=q then
+    {_bail("ERR:OUTCOME_UNKNOWN|Congress Intro changed during dismissal; no start event sent.")}
+end
+LuaEvents.WorldCongressIntro_ShowWorldCongress()
+if popup:IsVisible()==true and intro:IsVisible()==false and canOpen() and __civmcp_wc_open==q then
     q.state="OPENED"; print("OK:WC_VOTING_OPEN|stage:"..stage.."|turn:"..turn)
 else print("ERR:OUTCOME_UNKNOWN|Congress start requested; voting UI not confirmed. Inspect; do not resend.") end""")
 
