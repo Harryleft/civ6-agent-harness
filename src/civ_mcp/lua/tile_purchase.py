@@ -1,3 +1,5 @@
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
+from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row, purchase_balance_matches
 from civ_mcp.lua.tile_facts import LUA_TILE_PURCHASE_FACTS
 
@@ -15,25 +17,42 @@ local ok,r,targetCity=pcall(function()
  local record=wScope(owner,{{token=token,city={city_id},x={x},y={y}}})
  assert(__civmcpTilePurchase==nil or type(__civmcpTilePurchase)=="table","RECEIPT_STORAGE_UNAVAILABLE")
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
- local city=wCity(owner,{city_id})
- local plot=Map.GetPlot({x},{y})
- assert(plot and plot:GetX()=={x} and plot:GetY()=={y} and plot:GetOwner()==-1,"PLOT_UNAVAILABLE_OR_OWNED")
- local targets=CityManager.GetCommandTargets(city,CityCommandTypes.PURCHASE,{{[CityCommandTypes.PARAM_PLOT_PURCHASE]=1}})
- local indices=targets and targets[CityCommandResults.PLOTS]
- assert(type(indices)=="table","PURCHASABLE_PLOTS_UNAVAILABLE")
- local eligible=false
- for _,index in pairs(indices) do if index==plot:GetIndex() then eligible=true end end
- assert(eligible,"PLOT_NOT_PURCHASABLE")
- local params={{[CityCommandTypes.PARAM_PLOT_PURCHASE]=1,[CityCommandTypes.PARAM_X]={x},[CityCommandTypes.PARAM_Y]={y}}}
- assert(CityManager.CanStartCommand(city,CityCommandTypes.PURCHASE,params)==true,"CANNOT_PURCHASE")
+ local c=CityCommandTypes
+ local params={{[c.PARAM_PLOT_PURCHASE]=1,[c.PARAM_X]={x},[c.PARAM_Y]={y}}}
+ assert(c.PARAM_X~=c.PARAM_Y and c.PARAM_X~=c.PARAM_PLOT_PURCHASE and c.PARAM_Y~=c.PARAM_PLOT_PURCHASE,
+  "AMBIGUOUS_PURCHASE_PARAMETERS")
+ assert(type(CityManager.RequestCommand)=="function" and c.PURCHASE~=nil,"COMMAND_UNAVAILABLE")
+ local function target()
+  local city=wCity(owner,{city_id})
+  local targets=CityManager.GetCommandTargets(city,c.PURCHASE,{{[c.PARAM_PLOT_PURCHASE]=1}})
+  local indices=targets and targets[CityCommandResults.PLOTS]
+  assert(_denseLen(indices),"PURCHASABLE_PLOTS_UNAVAILABLE")
+  local seen={{}}
+  for _,id in ipairs(indices) do
+   assert(scopeIndex(id) and not seen[id],"AMBIGUOUS_PURCHASE_TARGETS")
+   seen[id]=true
+  end
+  local plot=Map.GetPlot({x},{y})
+  assert(plot and plot:GetX()=={x} and plot:GetY()=={y} and plot:GetOwner()==-1,"PLOT_UNAVAILABLE_OR_OWNED")
+  local index=plot:GetIndex()
+  assert(seen[index],"PLOT_NOT_PURCHASABLE")
+  local indexed=Map.GetPlotByIndex(index)
+  assert(indexed and indexed:GetIndex()==index and indexed:GetX()=={x} and indexed:GetY()=={y}
+   and indexed:GetOwner()==-1,"PLOT_IDENTITY_CHANGED")
+  return city,plot
+ end
+ local city,plot=target()
+ record.cityX,record.cityY,record.index=wInt(city:GetX(),0),wInt(city:GetY(),0),plot:GetIndex()
  local cost,balance,allowed=tilePurchaseQuote(city,owner,plot)
- assert(cost~=nil and balance~=nil and cost>=0 and balance>=cost,"INSUFFICIENT_GOLD_OR_COST_UNAVAILABLE")
- assert(allowed==true,"CANNOT_PURCHASE")
- assert(type(CityManager.RequestCommand)=="function" and CityCommandTypes.PURCHASE~=nil
-  and CityCommandTypes.PARAM_X~=nil and CityCommandTypes.PARAM_Y~=nil,"COMMAND_UNAVAILABLE")
- record.cityX,record.cityY,record.index=number(city:GetX()),number(city:GetY()),number(plot:GetIndex())
+ assert(cost~=nil and balance~=nil and balance>=cost,"INSUFFICIENT_GOLD_OR_COST_UNAVAILABLE")
+ assert(allowed==true and CityManager.CanStartCommand(city,c.PURCHASE,params)==true,"CANNOT_PURCHASE")
+ -- Eligibility checks can change the quote or replace the city in the same slot.
+ city,plot=target()
+ assert(city:GetX()==record.cityX and city:GetY()==record.cityY and plot:GetIndex()==record.index,"TARGET_CHANGED")
+ assert(city:GetGold():GetPlotPurchaseCost({x},{y})==cost and Players[owner]:GetTreasury():GetGoldBalance()==balance,
+  "PURCHASE_QUOTE_CHANGED")
  record.cost,record.balance,record.params=cost,balance,params
- assert(sameScope(record),"SCOPE_CHANGED")
+ assert(not gameTerminal(owner) and UI.IsGameCoreBusy()==false and sameScope(record),"PURCHASE_SCOPE_CHANGED")
  return record,city
 end)
 if not ok then
@@ -42,10 +61,11 @@ end
 if not (__civmcpTilePurchase and __civmcpTilePurchase.token==token) then
  __civmcpTilePurchase=r
  r.entered=true
- r.returned=CityManager.RequestCommand(targetCity,CityCommandTypes.PURCHASE,r.params)~=false
+ local result=CityManager.RequestCommand(targetCity,CityCommandTypes.PURCHASE,r.params)
+ r.returned=result==nil or result==true
 end
 print("OK:TILE_PURCHASE_REQUESTED|city:{city_id}|({x},{y})")
-''', _CONTEXT)
+''', _CONTEXT, LUA_DENSE_LEN, LUA_GAME_TERMINAL)
 
 
 def build_tile_purchase_query(city_id: int, x: int, y: int, token: str) -> str:
@@ -62,13 +82,14 @@ local ok,balance=pcall(function()
  assert(city:GetX()==r.cityX and city:GetY()==r.cityY)
  reason="PLOT_OWNERSHIP_UNCONFIRMED"
  local plot=Map.GetPlot(r.x,r.y)
- assert(plot and plot:GetIndex()==r.index and plot:GetOwner()==r.owner)
+ assert(plot and plot:GetIndex()==r.index and plot:GetOwner()==r.owner and plot:GetX()==r.x and plot:GetY()==r.y)
  local purchaseCity=Cities.GetPlotPurchaseCity(plot)
  assert(purchaseCity and purchaseCity:GetID()==r.city and purchaseCity:GetOwner()==r.owner
   and purchaseCity:GetX()==r.cityX and purchaseCity:GetY()==r.cityY)
  reason="GOLD_DELTA_UNCONFIRMED"
  local balance=number(Players[r.owner]:GetTreasury():GetGoldBalance())
  assert(balance==r.balance-r.cost)
+ reason="CORE_BUSY_OR_UNKNOWN";assert(UI.IsGameCoreBusy()==false)
  return balance
 end)
 if type(r)=="table" and r.token=={j(token)} and not sameScope(r) then
