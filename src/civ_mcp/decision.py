@@ -202,8 +202,30 @@ def _check_spies(parsed, rows, player):
     # A counterspy may stand on a district, away from the city center.
     centers = {(c.x, c.y): (civ.player_id, c.name) for civ in parsed.get("diplomacy", [])
                for c in civ.visible_cities or []}
-    if "cities" in parsed:
-        centers.update({(c.x, c.y): (c.owner_id, c.name) for c in parsed["cities"][0]})
+    sites = {}
+    for city in parsed["cities"][0] if "cities" in parsed else ():
+        point = (city.x, city.y)
+        centers[point] = (city.owner_id, city.name)
+        sites[point] = point
+        for district in city.districts:
+            location = district.split("@")[1]
+            sites[tuple(map(int, location.split(",")))] = point
+    for spy in parsed["spies"]:
+        if not isinstance(spy, lq.SpyInfo):
+            continue
+        point = (spy.x, spy.y)
+        station = sites.get(point, point)
+        observed_city = centers.get(station)
+        if observed_city and (observed_city[0] != spy.city_owner
+                              or _city_label(observed_city[1]) != _city_label(spy.city_name)):
+            raise ValueError("Spy station differs from observed city or district")
+        for target in map(tuple, spy.mission_targets.get("TRAVEL", ())):
+            if target == station or (target in sites and sites[target] != target):
+                raise ValueError("Spy travel requires another city center")
+        for target in map(tuple, spy.mission_targets.get("COUNTERSPY", ())):
+            if (target in sites and sites[target] != station) or (target in centers and target != station):
+                raise ValueError("Counterspy target belongs to another city")
+
     for uid, spy in spies.items():
         unit = units[uid]
         if (unit.x, unit.y, unit.moves_remaining) != (spy.x, spy.y, spy.moves):
@@ -211,9 +233,8 @@ def _check_spies(parsed, rows, player):
         if (spy.needs_promotion is not None and unit.needs_promotion is not None
                 and spy.needs_promotion != unit.needs_promotion):
             raise ValueError("Spy promotion differs from unit roster")
-        center = centers.get((spy.x, spy.y))
-        if center and (center[0] != spy.city_owner or _city_label(center[1]) != _city_label(spy.city_name)):
-            raise ValueError("Spy station differs from observed city center")
+        if spy.name != unit.name:
+            raise ValueError("Spy name differs from unit roster")
 
 
 def _city_label(name):
