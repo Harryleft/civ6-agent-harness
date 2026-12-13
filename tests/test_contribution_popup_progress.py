@@ -125,7 +125,7 @@ def test_popup_release_delivers_the_queued_command_without_resubmission(memory_c
     ('close_fails=true', 'outcome unknown'),
     ('Close=nil', 'outcome unknown'),
     ('popup_visible=false', 'No popups to dismiss'),
-    ('popup_visible=false;incoming_trade_visible=true', 'incoming trade deal pending'),
+    ('popup_visible=false;incoming_trade_visible=true', 'Check trade pending'),
 ])
 def test_failed_or_absent_popup_never_retires_or_replays_the_contribution(setup, expected, memory_client):
     async def scenario():

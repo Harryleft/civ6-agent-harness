@@ -132,3 +132,66 @@ def test_unconfirmed_unrelated_cleanup_keeps_gameplay_save_and_turn_gates():
         assert "Dismissed: DiplomacyActionView (native Close)" == await state.dismiss_popup()
         assert not state.diplomacy_pending
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("setup", [
+    "open_sid=0/0", "open_sid=-2", "open_sid=-0.5", "world_seed=7.25", "world_seed=math.huge",
+    "PlayerConfigurations[0].GetCivilizationTypeName=function() return '' end",
+    "Players[64]=Players[0];PlayerConfigurations[64]=PlayerConfigurations[0];me=64",
+    "Players[0.5]=Players[0];PlayerConfigurations[0.5]=PlayerConfigurations[0];me=0.5",
+])
+def test_invalid_diplomacy_scope_or_session_never_enters_close(setup):
+    conn = NativeDiplomacy()
+    conn.lua.execute(setup)
+    result = asyncio.run(DiplomacyViewCleanup().close(conn))
+    assert result.status == "not_submitted"
+    assert conn.lua.globals().closes == 0
+
+
+@pytest.mark.parametrize("effect", [
+    "world_seed=8", "return false", "__civmcp_diplo_close={token='other',scope='x'}",
+    "ContextPtr.GetID=function()return 'Other' end",
+])
+def test_changed_world_or_replaced_callback_cannot_be_confirmed(effect):
+    conn = NativeDiplomacy()
+    conn.lua.execute("local close=Close;function Close() close(); " + effect + " end")
+    cleanup = DiplomacyViewCleanup()
+    assert asyncio.run(cleanup.close(conn)).status == "unknown"
+    conn.lua.execute("world_seed=7;ContextPtr.GetID=function()return 'DiplomacyActionView' end")
+    assert asyncio.run(cleanup.close(conn)).status == "unknown"
+    assert cleanup.pending and conn.lua.globals().closes == 1
+
+
+def test_previous_close_receipt_does_not_retire_a_new_request():
+    conn = NativeDiplomacy()
+    cleanup = DiplomacyViewCleanup()
+    assert asyncio.run(cleanup.close(conn)).status == "confirmed"
+    stale = list(conn.rows)
+    async def delayed(*args):
+        return stale
+    conn.execute_in_named_state = delayed
+    assert asyncio.run(cleanup.close(conn)).status == "unknown"
+    assert cleanup.pending and conn.lua.globals().closes == 1
+
+
+@pytest.mark.parametrize("damage", ["hidden", "processing", "extra", "unexpected_refusal"])
+def test_invalid_native_close_receipt_preserves_original_request(damage):
+    conn = NativeDiplomacy()
+    cleanup = DiplomacyViewCleanup()
+    execute = conn.execute_in_named_state
+    async def corrupt(*args):
+        line, = await execute(*args)
+        if damage == "hidden":
+            line = line.replace("hidden=true", "hidden=false")
+        elif damage == "processing":
+            line = line.replace("ui_processing=false", "ui_processing=true")
+        elif damage == "extra":
+            line += "|stale"
+        else:
+            line = line.replace("CONFIRMED", "NOT_SUBMITTED")
+        return [line]
+    conn.execute_in_named_state = corrupt
+    assert asyncio.run(cleanup.close(conn)).status == "unknown"
+    conn.execute_in_named_state = execute
+    assert asyncio.run(cleanup.close(conn)).status == "confirmed"
+    assert not cleanup.pending and conn.lua.globals().closes == 1

@@ -14,6 +14,7 @@ from typing import Literal
 from civ_mcp import lua as lq
 from civ_mcp.connection import GameConnection, LuaError, LuaStateUnavailable
 from civ_mcp.lua._helpers import SENTINEL
+from civ_mcp.lua._query_lib import LUA_INT
 from civ_mcp.submission import complete_submission, continue_submission, enter_submission, observe_submission
 
 log = logging.getLogger(__name__)
@@ -68,6 +69,77 @@ def _path_fingerprint(path):
         return None
 
 
+_CLOSE_REFUSALS = {
+    "CONTEXT_UNKNOWN", "IDENTITY_UNKNOWN", "WORLD_UNKNOWN", "QUEUED_UNKNOWN",
+    "QUEUED_SESSION", "SESSION_UNKNOWN", "OPEN_SESSION", "DEAL_UNKNOWN",
+    "PENDING_DEAL", "SESSION_READ_UNKNOWN", "NATIVE_CLOSE_UNAVAILABLE",
+}
+
+# Closing the UI may release a waiting turn. Match the player and world, not
+# the turn number, and never invoke Close again to obtain a lost receipt.
+_DIPLOMACY_CLOSE = """
+local function report(status,detail)
+ print("DIPLO_CLEANUP|"..token.."|"..status.."|"..detail)
+end
+local function scope()
+ if ContextPtr:GetID()~="DiplomacyActionView" then return nil,"CONTEXT_UNKNOWN" end
+ local me=Game.GetLocalPlayer()
+ if not integer(me) or me<0 or me>63 or not Players[me] then return nil,"IDENTITY_UNKNOWN" end
+ local civ,seed=PlayerConfigurations[me]:GetCivilizationTypeName(),GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")
+ if type(civ)~="string" or not civ:match("^CIVILIZATION_[A-Z0-9_]+$") or not integer(seed) then return nil,"WORLD_UNKNOWN" end
+ return me.."|"..civ.."|"..seed,me
+end
+local function noPending(me)
+ local queued=DiplomacyManager.HasQueuedSession(me)
+ if type(queued)~="boolean" then return false,"QUEUED_UNKNOWN" end
+ if queued then return false,"QUEUED_SESSION" end
+ for o=0,63 do
+  if o~=me and Players[o] then
+   local sid=DiplomacyManager.FindOpenSessionID(me,o)
+   if sid~=nil and (not integer(sid) or sid< -1) then return false,"SESSION_UNKNOWN" end
+   if sid and sid>=0 then return false,"OPEN_SESSION" end
+   local deal=DealManager.HasPendingDeal(me,o)
+   if type(deal)~="boolean" then return false,"DEAL_UNKNOWN" end
+   if deal then return false,"PENDING_DEAL" end
+  end
+ end
+ return true
+end
+local function refuse(detail) report(confirming and "UNKNOWN" or "NOT_SUBMITTED",detail) end
+local known,world,me=pcall(scope)
+if not known or not world then refuse(known and me or "WORLD_UNKNOWN");return end
+local receipt=__civmcp_diplo_close
+if confirming then
+ if type(receipt)~="table" or receipt.token~=token or receipt.done~=true or receipt.invalid then
+  report("UNKNOWN","NATIVE_CALLBACK_NOT_CONFIRMED");return
+ end
+ if receipt.scope~=world then receipt.invalid=true;report("UNKNOWN","SCOPE_CHANGED");return end
+end
+local ok,safe,reason=pcall(noPending,me)
+if not ok or not safe then refuse(ok and reason or "SESSION_READ_UNKNOWN");return end
+if not confirming then
+ if type(Close)~="function" then refuse("NATIVE_CLOSE_UNAVAILABLE");return end
+ local stable,now=pcall(scope)
+ if not stable or now~=world then refuse("WORLD_UNKNOWN");return end
+ receipt={token=token,scope=world,done=false}
+ __civmcp_diplo_close=receipt
+ local called,result=pcall(Close)
+ if not called or result==false then report("UNKNOWN","NATIVE_CLOSE_FAILED");return end
+ receipt.done=true
+end
+local okA,safeA=pcall(noPending,me)
+local okH,hidden=pcall(function() return ContextPtr:IsHidden() end)
+local okP,proc=pcall(UI.IsProcessingMessages)
+local okS,now=pcall(scope)
+if (okS and now~=world) or __civmcp_diplo_close~=receipt or receipt.token~=token or receipt.scope~=world then
+ receipt.invalid=true
+end
+if okS and not receipt.invalid and receipt.done==true and okA and safeA and okH and hidden==true and okP and proc==false then
+ report("CONFIRMED","NATIVE_CLOSE_RETURNED;hidden=true;ui_processing=false")
+else report("UNKNOWN","POST_CLOSE_NOT_CONFIRMED") end
+"""
+
+
 class DiplomacyViewCleanup:
     def __init__(self) -> None:
         self.token: str | None = None
@@ -94,28 +166,8 @@ class DiplomacyViewCleanup:
         if confirming:
             observe_submission(self.journal_id)
         token = self.token or uuid.uuid4().hex
-        source = (
-            f'-- DIPLOMACY_NATIVE_CLOSE\nlocal token, confirming = {json.dumps(token)}, {str(confirming).lower()}\n'
-            'local function report(s, d) print("DIPLO_CLEANUP|" .. s .. "|" .. d) end\n'
-            'local okID, id = pcall(function() return ContextPtr:GetID() end)\n'
-            'if not okID or id ~= "DiplomacyActionView" then report("NOT_SUBMITTED", "CONTEXT_UNKNOWN"); return end\n'
-            'local function noPending() local me = Game.GetLocalPlayer()\n'
-            'if type(me) ~= "number" or me < 0 or not Players[me] then return false, "IDENTITY_UNKNOWN" end\n'
-            'local q = DiplomacyManager.HasQueuedSession(me); if type(q) ~= "boolean" then return false, "QUEUED_UNKNOWN" end; if q then return false, "QUEUED_SESSION" end\n'
-            'for o = 0, 63 do if o ~= me and Players[o] then\n'
-            'local sid = DiplomacyManager.FindOpenSessionID(me, o); if sid ~= nil and type(sid) ~= "number" then return false, "SESSION_UNKNOWN" end; if sid and sid >= 0 then return false, "OPEN_SESSION" end\n'
-            'local p = DealManager.HasPendingDeal(me, o); if type(p) ~= "boolean" then return false, "DEAL_UNKNOWN" end; if p then return false, "PENDING_DEAL" end end end\nreturn true, "NONE" end\n'
-            'local ok, safe, reason = pcall(noPending); if not ok or not safe then report(confirming and "UNKNOWN" or "NOT_SUBMITTED", ok and reason or "SESSION_READ_UNKNOWN"); return end\n'
-            'local okS, scope = pcall(function() local me = Game.GetLocalPlayer(); local c, s = PlayerConfigurations[me]:GetCivilizationTypeName(), GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"); '
-            'if type(c) ~= "string" or type(s) ~= "number" then return nil end; return tostring(me) .. "|" .. c .. "|" .. tostring(s) end)\n'
-            'if not okS or not scope then report(confirming and "UNKNOWN" or "NOT_SUBMITTED", "WORLD_UNKNOWN"); return end\n'
-            'if confirming then if not __civmcp_diplo_close or __civmcp_diplo_close.token ~= token or __civmcp_diplo_close.scope ~= scope or __civmcp_diplo_close.done ~= true then report("UNKNOWN", "NATIVE_CALLBACK_NOT_CONFIRMED"); return end\n'
-            'else if type(Close) ~= "function" then report("NOT_SUBMITTED", "NATIVE_CLOSE_UNAVAILABLE"); return end; __civmcp_diplo_close = {token=token, scope=scope, done=false}\n'
-            'local called, err = pcall(Close); if not called then report("UNKNOWN", "NATIVE_CLOSE_FAILED:" .. tostring(err)); return end; __civmcp_diplo_close.done = true end\n'
-            'local okA, safeA = pcall(noPending); local okH, hidden = pcall(function() return ContextPtr:IsHidden() end); local okP, proc = pcall(UI.IsProcessingMessages)\n'
-            'if okA and safeA and okH and hidden == true and okP and proc == false then report("CONFIRMED", "NATIVE_CLOSE_RETURNED;hidden=true;ui_processing=false") else report("UNKNOWN", "POST_CLOSE_NOT_CONFIRMED") end\n'
-            f'print("{SENTINEL}")'
-        )
+        source = (f'-- DIPLOMACY_NATIVE_CLOSE\nlocal token, confirming = {json.dumps(token)}, {str(confirming).lower()}\n'
+                  + LUA_INT + _DIPLOMACY_CLOSE + f'\nprint("{SENTINEL}")')
         if not confirming:
             if journal_id is None:
                 self.journal_id = enter_submission()
@@ -130,13 +182,13 @@ class DiplomacyViewCleanup:
             return NativeTransition("unknown", msg) if confirming else self._retire("not_submitted", msg)
         except (OSError, TimeoutError, LuaError) as exc:
             return NativeTransition("unknown", f"Diplomacy UI cleanup unknown: {exc}; no callback was replayed.")
-        rows = [line.split("|", 2) for line in lines if line.startswith("DIPLO_CLEANUP|")]
-        if len(rows) != 1 or len(rows[0]) != 3:
+        rows = [line.split("|") for line in lines if line.startswith("DIPLO_CLEANUP|")]
+        if len(rows) != 1 or len(rows[0]) != 4 or rows[0][1] != token:
             return NativeTransition("unknown", "Diplomacy UI cleanup unknown: no valid native receipt; no callback was replayed.")
-        _, status, detail = rows[0]
-        if status == "CONFIRMED":
+        _, _, status, detail = rows[0]
+        if status == "CONFIRMED" and detail == "NATIVE_CLOSE_RETURNED;hidden=true;ui_processing=false":
             return self._retire("confirmed", f"Diplomacy UI cleanup confirmed: {detail}")
-        if status == "NOT_SUBMITTED" and not confirming:
+        if status == "NOT_SUBMITTED" and not confirming and detail in _CLOSE_REFUSALS:
             return self._retire("not_submitted", f"Diplomacy UI cleanup not submitted: {detail}; inspect pending diplomacy/trades.")
         return NativeTransition("unknown", f"Diplomacy UI cleanup unknown: {detail}; use dismiss_popup only to confirm this callback, or explicit recovery.")
 
@@ -262,7 +314,7 @@ if UI.GetInterfaceMode() == InterfaceModeTypes.CINEMATIC then
     end
 end""",
     ]
-    pending_deal = pending_promotion = pending_diplomacy = diplomacy_view_present = False
+    deal_visible = pending_promotion = dialogue_visible = diplomacy_view_present = False
     try:
         token = attempt.arm("InGame")
         lua = (
@@ -279,8 +331,8 @@ end""",
             elif line == "POPUP_BATCH_WAITING":
                 return NativeTransition("unknown", "An information overlay still reports visible after its close request.")
             elif line.startswith("PENDING|"):
-                pending_deal |= "DiplomacyDealView" in line
-                pending_diplomacy |= "DiplomacyActionView" in line
+                deal_visible |= "DiplomacyDealView" in line
+                dialogue_visible |= "DiplomacyActionView" in line
                 pending_promotion |= "UnitPromotion" in line
     except ConnectionError:
         raise
@@ -288,10 +340,19 @@ end""",
         log.debug("Phase 1 dismiss failed: %s", e)
         return NativeTransition("unknown", f"Popup dismissal batch incomplete: {e}; outcome unknown.")
 
-    if diplomacy_view_present or pending_diplomacy or cleanup.pending:
+    def overlay_note():
+        # A stale panel and a genuinely pending response look identical here.
+        notes = []
+        if dialogue_visible:
+            notes.append("Diplomacy view observed. Check diplomacy pending for current choices.")
+        if deal_visible:
+            notes.append("Deal view observed. Check trade pending for a current offer.")
+        return " ".join(notes)
+
+    if diplomacy_view_present or dialogue_visible or cleanup.pending:
         cleanup_result = await cleanup.close(conn)
         if cleanup_result.status == "unknown":
-            return NativeTransition("unknown", cleanup_result.message + (". Also: diplomacy session active — use respond_to_diplomacy." if pending_diplomacy else ""))
+            return NativeTransition("unknown", f"{cleanup_result.message} {overlay_note()}".strip())
 
     unknown = None
     try:
@@ -323,7 +384,7 @@ end""",
     uncertain = unknown is not None
     if cleanup_result is not None and cleanup_result.status == "confirmed":
         dismissed.append("DiplomacyActionView (native Close)")
-        pending_diplomacy = False
+        dialogue_visible = False
     elif cleanup_result is not None:
         uncertain |= cleanup_result.status == "unknown"
         unknown = f"{unknown} {cleanup_result.message}" if unknown else cleanup_result.message
@@ -337,16 +398,13 @@ end""",
     dismissed.extend(await game_launcher.dismiss_crash_dialogs())
     attempt.token = lua_token
 
-    diplo_note = ". Also: diplomacy session active — use respond_to_diplomacy." if pending_diplomacy else ""
+    notes = [line for line in (unknown, overlay_note()) if line]
     if dismissed:
-        msg = f"Dismissed: {', '.join(dismissed)}" + (f". {unknown}" if unknown else "") + diplo_note
-        return NativeTransition("unknown" if uncertain else "confirmed", msg + (" (incoming trade deal pending — use get_pending_trades)" if pending_deal else ""))
-    if unknown:
-        return NativeTransition("unknown" if uncertain else "not_submitted", unknown + diplo_note + (". Incoming trade deal pending — use get_pending_trades." if pending_deal else ""))
-    if pending_diplomacy:
-        return NativeTransition("not_submitted", "Diplomacy session active — use respond_to_diplomacy to handle it.")
-    if pending_deal:
-        return NativeTransition("not_submitted", "No popups to dismiss (incoming trade deal pending — use get_pending_trades).")
+        headline = f"Dismissed: {', '.join(dismissed)}"
+        message = ". ".join([headline, " ".join(notes)]) if notes else headline
+        return NativeTransition("unknown" if uncertain else "confirmed", message)
+    if notes:
+        return NativeTransition("unknown" if uncertain else "not_submitted", " ".join(notes))
     return NativeTransition("confirmed", "No popups to dismiss.")
 
 

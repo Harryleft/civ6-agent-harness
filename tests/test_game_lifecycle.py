@@ -603,7 +603,12 @@ class TestDismissPopup:
 
         result = run(go())
         assert "Diplomacy UI cleanup" in result
-        assert "diplomacy session active" in result
+        assert "diplomacy pending" in result and "respond_to_diplomacy" not in result
+
+    def test_deal_overlay_is_not_proof_of_a_pending_trade(self):
+        conn = FakeConn(on_write=dismiss_router(phase1=["PENDING|DiplomacyDealView"]))
+        message = run(gl.dismiss_popup(conn))
+        assert "trade pending" in message and "incoming trade deal pending" not in message
 
     def test_phase1_connection_error_propagates(self, monkeypatch):
         """A dead socket during Phase 1 is a transport failure — it
