@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from __future__ import annotations
 from civ_mcp import (
+    planning,
     checkpoints,
     pending,
     cli,

@@ -1,0 +1,12 @@
+{
+  "kind": "portfolio", "metric": "coverage", "target": 1,
+  "worlds": [{"name":"north","signals":["north"]}, {"name":"south","signals":["south"]}],
+  "budgets": {"envoy":1},
+  "groups": [
+    {"name":"assign", "stage":1, "options":[
+      {"name":"save", "gain":0},
+      {"name":"city-state A", "gain":[1,0], "cost":{"envoy":1}},
+      {"name":"city-state B", "gain":[0,1], "cost":{"envoy":1}}
+    ]}
+  ]
+}

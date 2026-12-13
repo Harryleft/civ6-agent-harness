@@ -266,7 +266,7 @@ class DebugSession:
                    next_command="pending", **({"evidence_error": evidence_error} if evidence_error is not None else {}),
                    hint="Run pending in this session and inspect the original request. A confirming query may have confirmed an earlier action; a write may have run. Do not replay the original action blindly.")
 
-    async def call(self, tool: str, arguments: dict, *, dry_run: bool = False, changes: bool = False, since: str | None = None, help_command: str = "help"):
+    async def call(self, tool: str, arguments: dict, *, dry_run: bool = False, changes: bool = False, since: str | None = None, preferences: dict | None = None, help_command: str = "help"):
         self._validate_call(tool, arguments, help_command); cap = operation(tool)
         readonly = cap.readonly if tool in OPERATIONS else bool(self.tools[tool].annotations and self.tools[tool].annotations.readOnlyHint is True)
         abandonment = tool == "restart_run" and arguments.get("abandon_current_run") is True
@@ -303,9 +303,19 @@ class DebugSession:
         if changes and tool == "get_decision_context" and not self.transport_unknown and not self.identity_lost:
             from civ_mcp.devtools.decision_display import project_result
             displayed = project_result(self.decision_display, displayed, arguments=arguments, owner=self.identity, since=since)
+        extra = {}
+        if preferences is not None and tool == "get_decision_context":
+            from civ_mcp.planning import optimize, frame_from_result
+            try:
+                if (transport_blocked or error or evidence_error or disposition["status"] != "ready"
+                        or runtime.get("has_pending") or runtime.get("shared_pending")):
+                    raise ValueError("Decision or session unconfirmed")
+                extra["plan"] = optimize(frame_from_result(displayed), preferences=preferences)
+            except (CommandError, ValueError, TypeError, IndexError, KeyError, AttributeError, ArithmeticError) as exc:
+                extra["plan"] = {"status": "blocked", "reason": str(exc), "submitted": False}
         if self.compact: displayed = compact_result(displayed)
         event = self.event("tool_result", request=request["sequence"], tool=tool, is_error=error is not None, protocol_is_error=bool(result.isError), error=error,
-                           result=displayed, disposition=disposition, hint=disposition["hint"], **({"evidence_error": evidence_error} if evidence_error is not None else {}))
+                           result=displayed, disposition=disposition, hint=disposition["hint"], **extra, **({"evidence_error": evidence_error} if evidence_error is not None else {}))
         receipt_id = (result.structuredContent or {}).get("runtime_receipt")
         if abandonment and self.transport_unknown:
             if receipt_id is None and outcome and outcome["status"] == "not_submitted" and outcome["data"].get("submitted") is False:
@@ -412,7 +422,7 @@ class DebugSession:
             except HelpRequested as req: self.event("help", topic=head, **req.document)
             else:
                 if intent.execute: await self.call(intent.tool, intent.arguments, dry_run=True, help_command=_command_help(line))
-                await self.call(intent.tool, intent.arguments, dry_run=intent.dry_run, changes=intent.changes, since=intent.since, help_command=_command_help(line))
+                await self.call(intent.tool, intent.arguments, dry_run=intent.dry_run, changes=intent.changes, since=intent.since, preferences=intent.preferences, help_command=_command_help(line))
         elif head == "verify" and parts == ["verify", "state"]: await self.verify_state()
         elif head == "timing" and parts == ["timing", "export"]:
             try: report = self.timing.checkpoint(self.evidence.path, force=True)

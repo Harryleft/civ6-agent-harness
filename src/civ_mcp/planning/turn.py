@@ -1,0 +1,266 @@
+"""Translate a single verified decision frame into bounded, advisory options."""
+from __future__ import annotations
+
+import math
+from fractions import Fraction
+
+from civ_mcp.devtools.decision_display import ready_frame
+from .models import positive_amount
+from .search import fields, integer, label, named, require
+
+
+def checked(frame):
+    require(ready_frame(frame) and type(frame["schema_version"]) is int
+            and all(flag is True for flag in frame["checks"].values())
+            and "presentation" not in frame and not frame.get("error"),
+            "Need a fresh, complete structured decision with no pending request")
+    data = {k: row["data"] for k, row in frame["sections"].items()}
+    require(data["outcome"] is None, "Game already finished")
+    identity = frame["identity"]
+    player, turn = identity["player_id"], identity["turn"]
+    overview, victory = data["overview"], data["victory"]
+    require(isinstance(overview, dict) and isinstance(victory, dict)
+            and integer(overview["turn"]) == positive_amount(victory["turn"]) == turn
+            and integer(overview["player_id"]) == positive_amount(victory["local_player_id"]) == player
+            and overview["civilization_type"] == "CIVILIZATION_" + identity["civilization"].upper()
+            and victory["complete"] is True, "Frame identity mismatch")
+    cities = data["cities"]["cities"]
+    require(isinstance(cities, list) and len(cities) == integer(overview["num_cities"])
+            and len({integer(c["city_id"]) for c in cities}) == len(cities)
+            and all(integer(c["owner_id"]) == player and c["game_identity"] ==
+                    [identity["civilization"], identity["seed"]] for c in cities), "City scope mismatch")
+    require(isinstance(data["units"], list) and isinstance(data["blockers"], list)
+            and all(not item.get("game_over") for item in [*cities, *data["units"]]),
+            "Not an active structured frame")
+    require(not any(isinstance(section, dict) and section.get("game_over") for section in data.values()),
+            "Terminal section in active frame")
+    return data
+
+
+def clocks(victory):
+    """Current rates only; a rival estimate is never a hard bound on our deadline."""
+    rows = []
+    seen = set()
+    for player in victory["players"]:
+        pid = integer(player["player_id"])
+        require(pid not in seen, "Duplicate victory player")
+        seen.add(pid)
+        row = {"player": pid, "name": player["name"]}
+        enabled = victory["enabled_victories"] if victory["enabled_known"] else []
+        if "VICTORY_TECHNOLOGY" in enabled:
+            needed, current, speed = [positive_amount(player[k]) for k in
+                                      ("science_vp_needed", "science_vp", "science_rate")]
+            if needed > 0:
+                row["science_turns_at_current_rate"] = (0 if current >= needed else
+                                                        math.ceil((needed-current)/speed) if speed else None)
+        if "VICTORY_DIPLOMATIC" in enabled and victory.get("diplomatic_vp_needed"):
+            row["diplomatic_points_left"] = max(0, victory["diplomatic_vp_needed"]-player["diplomatic_vp"])
+        rows.append(row)
+    require(victory["local_player_id"] in seen, "Missing player in victory report")
+    return rows
+
+
+def science_window(data, deadline, cap):
+    """Exact for one persistent +1 station per included city at listed ETA.
+
+    For a fixed number of stations, exchanging a later completion for an
+    earlier one never decreases distance at any time. Thus an earliest prefix
+    also minimizes station count at the optimal arrival time.
+    """
+    victory = data["victory"]
+    if not victory["enabled_known"] or "VICTORY_TECHNOLOGY" not in victory["enabled_victories"]:
+        return None
+    player = next(p for p in victory["players"] if p["player_id"] == victory["local_player_id"])
+    current, needed, rate = [positive_amount(player[k]) for k in
+                             ("science_vp", "science_vp_needed", "science_rate")]
+    if not 0 < current < needed or not rate:
+        return None
+    projects = {"PROJECT_ORBITAL_LASER", "PROJECT_TERRESTRIAL_LASER"}
+    stations, missing = [], []
+    for city in data["cities"]["cities"]:
+        cid = city["city_id"]
+        key = f"production_{cid}"
+        candidates = []
+        if key not in data:
+            missing.append(cid)
+        for row in data.get(key, []):
+            if (row["item_name"] in projects and row["can_produce"] is True
+                    and type(row["turns"]) is int and row["turns"] > 0):
+                candidates.append((row["turns"], cid, row["item_name"]))
+        if city["currently_building"] in projects and integer(city["production_turns_left"]) > 0:
+            candidates.append((city["production_turns_left"], cid, city["currently_building"]))
+        if candidates:
+            stations.append(min(candidates))
+    stations.sort()
+    stations = stations[:cap]
+    coast = math.ceil((needed-current)/rate)
+
+    def reaches(t, count):
+        return current + rate*t + sum(max(0, t-eta) for eta, _, _ in stations[:count]) >= needed
+
+    def minimum(t):
+        return next((k for k in range(len(stations)+1) if reaches(t, k)), None)
+
+    lo, hi = 0, coast
+    while hi-lo > 1:
+        mid = (lo+hi)//2
+        if reaches(mid, len(stations)):
+            hi = mid
+        else:
+            lo = mid
+    prefix = minimum(hi)
+    return dict(scope="one persistent +1 per selected city at listed ETA, constant speed, independent projects",
+                lower=hi, upper=hi, gap=0, metric="earliest crossing in elapsed turns",
+                coast=coast, station_cap=cap, min_stations_for_earliest=prefix,
+                min_stations_for_horizon=minimum(deadline), missing_city_ids=missing,
+                for_earliest=[dict(eta=t, city_id=cid, project=item) for t, cid, item in stations[:prefix]],
+                caution="Check power, resources and native outcome. Missing cities and other speedups excluded.")
+
+
+def turn_model(frame, config):
+    data = checked(frame)
+    overview, victory = data["overview"], data["victory"]
+    fields(config, (), ("values", "caps", "horizon", "reserve", "purchases", "replan", "station_cap", "worlds", "metric", "target"))
+    values = config.get("values")
+    caps = config.get("caps", {})
+    reserve = config.get("reserve", {})
+    require(isinstance(caps, dict) and (values is None or isinstance(values, dict)), "Invalid preferences")
+    fields(reserve, (), ("gold", "faith"))
+    worlds = config.get("worlds", [dict(name="snapshot")])
+    for world in named(worlds):
+        fields(world, ("name",), ("weight",))
+        integer(world.get("weight", 1), 1)
+    metric = config.get("metric", "expected")
+    require(metric in ("expected", "worst", "coverage") and ("target" in config) == (metric == "coverage"),
+            "Coverage requires a target; other objectives do not accept one")
+    integer(config.get("target", 1), 1)
+    for k, v in (values or {}).items():
+        label(k)
+        if isinstance(v, list):
+            require(len(v) == len(worlds), "Value count must match worlds")
+            for entry in v:
+                integer(entry)
+        else:
+            integer(v)
+    horizon = integer(config.get("horizon", 10), 1)
+    final = overview.get("max_turns")
+    require(not (type(final) is int and 0 < final < overview["turn"]), "Turn limit passed")
+    if type(final) is int and final >= overview["turn"] and final > 0:
+        horizon = min(horizon, final-overview["turn"]+1)
+    buy, replan = config.get("purchases", False), config.get("replan", False)
+    require(type(buy) is bool and type(replan) is bool and (values or not (buy or replan)),
+            "Purchases and proactive changes require explicit values")
+    limits = {"limit:" + label(k): integer(v) for k, v in caps.items()}
+    for key in ("gold", "faith"):
+        limits[key] = positive_amount(overview[key]) - positive_amount(reserve.get(key, 0))
+        require(limits[key] >= 0, "Reserve exceeds balance")
+    cities = {c["city_id"]: c for c in data["cities"]["cities"]}
+    for k in data:
+        if k.startswith("production_"):
+            require(k in {f"production_{i}" for i in cities}, "Foreign production section")
+    groups, warnings, missing = [], [], []
+    candidates = {}
+    def group(name):
+        options = [dict(name="hold", gain=0)]
+        groups.append(dict(name=name, options=options))
+        return options
+
+    def add(options, item, action, turns, spend=None):
+        if values is not None and item not in values:
+            return
+        if type(turns) is not int or turns < 0:
+            missing.append(action)
+            return
+        if turns > horizon:
+            return
+        gain = values[item] if values is not None else horizon+1-turns
+        costs = dict(spend or {})
+        if item in caps:
+            costs["limit:"+item] = 1
+        if (any(gain) if isinstance(gain, list) else gain > 0):
+            options.append(dict(name=action, gain=gain, cost=costs))
+
+    for city_id, city in cities.items():
+        key = f"production_{city_id}"
+        current = label(city["currently_building"])
+        if current == "QUEUE_CURRENT_ITEM_UNKNOWN":
+            warnings.append(f"Unknown queue in city {city_id}; check city list")
+            continue
+        if current != "nothing" and not (replan or buy):
+            continue
+        if key not in data:
+            missing.append(key)
+            continue
+        options = group(f"city:{city_id}")
+        if current != "nothing" and replan:
+            add(options, current, "keep:"+current, city["production_turns_left"])
+        for item in data[key]:
+            name = label(item["item_name"])
+            require(not item.get("game_over"), "Terminal production row")
+            suffix = ""
+            if item["is_repair"]:
+                suffix = ":repair"
+                if item["repair_x"] is not None:
+                    suffix += f"@{item['repair_x']},{item['repair_y']}"
+            action = label(item["category"])+":"+name+suffix
+            if (current == "nothing" or replan) and name != current and item["can_produce"] is True:
+                add(options, name, "produce:"+action, item["turns"])
+            if buy:
+                for quote in item["purchases"]:
+                    if quote["can_purchase"] is not True:
+                        continue
+                    currency = {"YIELD_GOLD": "gold", "YIELD_FAITH": "faith"}[quote["currency"]]
+                    require(quote.get("visible") is True and not quote["reasons"]
+                            and positive_amount(quote["balance"]) == positive_amount(overview[currency]),
+                            "Inconsistent purchase quote")
+                    add(options, name, f"buy:{currency}:{action}", 0,
+                        {currency: positive_amount(quote["cost"])})
+    if buy:
+        for unit in data["units"]:
+            if unit["can_upgrade"] is True and unit["upgrade_target"] in values:
+                target = label(unit["upgrade_target"])
+                add(group(f"unit:{integer(unit['unit_id'])}"), target, "upgrade:"+target,
+                    0, {"gold": positive_amount(unit["upgrade_cost"])})
+    blockers = [row[0] for row in data["blockers"]]
+    for kind, key, field in (("RESEARCH", "tech", "current_research"), ("CIVIC", "civic", "current_civic")):
+        if f"ENDTURN_BLOCKING_{kind}" not in blockers and not replan:
+            continue
+        if "research" not in data:
+            missing.append("research:"+key)
+            continue
+        options = group(key)
+        status = data["research"]
+        current = status[field]
+        for item in status["available_"+key+"s"]:
+            item_id = label(item[key+"_type"])
+            add(options, item_id, ("keep:" if item["name"] == current else "choose:")+item_id, item["turns"])
+    # Production and native purchase prices may be fractional. Never round a
+    # shared balance up; scale each resource separately to exact integral units.
+    scale = {}
+    for resource, cap in limits.items():
+        costs = [o["cost"] for g in groups for o in g["options"] if resource in o.get("cost", {})]
+        scale[resource] = math.lcm(Fraction(cap).denominator, *(c[resource].denominator for c in costs))
+        limits[resource] = int(cap*scale[resource])
+        for c in costs:
+            c[resource] = int(c[resource]*scale[resource])
+    def order(option):
+        gains = option["gain"]
+        # Ordering affects the best available fallback, never the proof.
+        return (-(sum(gains) if isinstance(gains, list) else gains*len(worlds)), bool(option.get("cost")))
+
+    for g in groups:
+        g["options"].sort(key=order)
+        candidates[g["name"]] = len(g["options"])
+    context = dict(scope="selected city, upgrade and research options only; one decision per group",
+                   objective="specified points by horizon" if values is not None else "early completion proxy for idle choices",
+                   horizon=horizon, units_per_resource=scale, clocks=clocks(victory), blockers=blockers,
+                   warnings=warnings, missing=missing, candidates=candidates,
+                   ready_units=[u["unit_id"] for u in data["units"] if u["ready_to_move"] is True],
+                   constraints="current quotes and explicit limits only; recheck shared slots and legality after every change")
+    context["science"] = science_window(data, horizon, integer(config.get("station_cap", len(cities))))
+    if not any(len(g["options"]) > 1 for g in groups):
+        return None, context
+    model = dict(worlds=worlds, budgets=limits, groups=groups, metric=metric)
+    if "target" in config:
+        model["target"] = config["target"]
+    return model, context

@@ -1,0 +1,9 @@
+{
+  "kind":"race", "progress":23, "rate":2, "target":33.5, "horizon":4,
+  "worlds":[{"name":"normal","signals":["ok"]},{"name":"interruption","signals":["warning"]}],
+  "budgets":{"projects":3},
+  "projects":[
+    {"name":"two stations","options":[{"name":"schedule","ready":2,"boost":[2,1],"cost":{"projects":2}}]},
+    {"name":"reserve","stage":1,"options":[{"name":"schedule","ready":3,"boost":1,"cost":{"projects":1}}]}
+  ]
+}

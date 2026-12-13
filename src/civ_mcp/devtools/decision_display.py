@@ -16,7 +16,7 @@ _scan_back = lambda lines, start, pred: next(((i, lines[i]) for i in range(start
 def _require(ok, msg):
     if not ok: raise ValueError(msg)
 
-def _ready(v):
+def ready_frame(v):
     return (isinstance(v, dict) and v.get("schema_version") == 1 and v.get("status") == "ready" and valid_identity(v.get("identity"))
         and isinstance(v.get("pending"), dict) and set(v["pending"]) == PENDING and all(x is False for x in v["pending"].values())
         and isinstance(v.get("checks"), dict) and all(v["checks"].get(k) is True for k in DECISION_CHECKS) and isinstance(v.get("sections"), dict)
@@ -56,7 +56,7 @@ class DecisionDisplay:
 
     def project(self, value, *, arguments, owner, since=None):
         current = deepcopy(value)
-        if not _ready(value):
+        if not ready_frame(value):
             self.invalidate("unconfirmed_observation"); current["presentation"] = {"encoding": _ENC, "mode": "full", "token": None, "base": None, "reset_reason": self.reason}; return current
         reason = self._reset_reason(value, arguments, owner, since)
         self.serial += 1; digest = _digest(value); token = _digest([self.namespace, self.serial, digest])[:24]

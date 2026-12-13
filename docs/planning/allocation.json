@@ -1,0 +1,13 @@
+{
+  "kind":"portfolio", "metric":"expected", "worlds":[{"name":"observed"}],
+  "budgets":{"gold":100,"tile":1},
+  "groups":[
+    {"name":"city A","options":[
+      {"name":"purchase shared tile","gain":10,"cost":{"gold":80,"tile":1}},
+      {"name":"repair","gain":8,"cost":{"gold":30}},
+      {"name":"wait","gain":0}]},
+    {"name":"city B","options":[
+      {"name":"purchase shared tile","gain":9,"cost":{"gold":60,"tile":1}},
+      {"name":"save","gain":0}]}
+  ]
+}

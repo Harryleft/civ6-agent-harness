@@ -1,0 +1,6 @@
+{
+  "horizon": 6, "purchases": true, "replan": true,
+  "reserve":{"gold":40, "faith":0},
+  "caps":{"UNIT_BUILDER":1, "UNIT_SPY":1},
+  "values":{"UNIT_BUILDER":5, "UNIT_SPY":7, "BUILDING_MARKET":4, "BUILDING_FACTORY":8, "BUILDING_RESEARCH_LAB":9}
+}

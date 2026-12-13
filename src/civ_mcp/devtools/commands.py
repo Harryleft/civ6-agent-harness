@@ -48,7 +48,7 @@ SHORT_HELP = {
 
 
 @dataclass(frozen=True)
-class Intent: tool: str; arguments: dict; dry_run: bool = False; execute: bool = False; changes: bool = False; since: str | None = None
+class Intent: tool: str; arguments: dict; dry_run: bool = False; execute: bool = False; changes: bool = False; since: str | None = None; preferences: dict | None = None
 class HelpRequested(Exception):
     def __init__(self, document): self.document = document
 
@@ -160,7 +160,7 @@ _SPECS: dict[str, tuple] = {
     "resources": (("global", _R("world-resources", player=True), "Read own stocks and known civilizations' native tradable resources."),),
     "session": (("status", "get_runtime_status", "Read this owner's in-memory pending and process identity; no game access."),),
     "game": (("snapshot", "get_game_snapshot", "Read a consistent current-player snapshot; refuses any pending."), ("launch", "launch_game", "Explicitly launch Civ6; does not choose or load a save."), ("menu", "return_to_main_menu", "Return to the native main menu; keeps the process, never loads or saves."), ("stop", "kill_game", "Explicitly stop Civ6; pending lifecycle gates still apply."),
-             ("decision", "get_decision_context", "Read current decision facts in one request; refuses pending and never chooses actions.", (_A("--include", nargs="+", choices=("research", "diplomacy", "trade", "spies", "envoys", "congress"), default=S), _A("--city", dest="city_ids", nargs="+", type=int, default=S, help="Native owned city IDs whose production choices to include"), _A("--view", choices=("brief", "compact", "structured", "changes"), default=S, help="brief: existing reports; compact: shared headings; structured: parsed data; changes: freshly read compact facts with explicit lossless display baseline"), _A("--since", default=S, help="With --view changes only: exact token from the previous decoded display; omitted/mismatched tokens return full current facts"))),
+             ("decision", "get_decision_context", "Read current decision facts in one request; refuses pending and never chooses actions.", (_A("--include", nargs="+", choices=("research", "diplomacy", "trade", "spies", "envoys", "congress"), default=S), _A("--city", dest="city_ids", nargs="+", type=int, default=S, help="Native owned city IDs whose production choices to include"), _A("--view", choices=("brief", "compact", "structured", "changes", "plan"), default=S, help="brief: existing reports; compact: shared headings; structured: parsed data; changes: freshly read compact facts with explicit lossless display baseline; plan: structured read plus local advisory bounds"), _A("--preferences", default=S, help="Inline JSON priorities for --view plan only"), _A("--since", default=S, help="With --view changes only: exact token from the previous decoded display; omitted/mismatched tokens return full current facts"))),
              ("recover", "restart_and_load", "Explicit fault recovery: restart Civ6 and load a confirmed checkpoint.", (_A("save_name"),)), ("restart-run", "restart_run", "Start a new run on an original baseline and abandon the old run, including unresolved intents.", (_A("baseline", help="Exact original baseline authorized by the user for this task"),))),
     "diplomacy": (("list", "get_diplomacy", "Read encountered civilizations and native diplomatic actions."), ("pending", "get_pending_diplomacy", "Read current statements and verified response choices."),
                   *((n, t, "Explicit native diplomacy; inspect current options, then retain any unknown request.", (_EP, *extra)) for n, t, extra in (("respond", "respond_to_diplomacy", (_A("response", help="Exact current native choice from diplomacy pending"),)), ("close", "close_diplomacy_session", ()), ("action", "send_diplomatic_action", (_A("action", help="Native action from diplomacy list or trade options"),)), ("peace", "propose_peace", ()), ("alliance", "form_alliance", (_A("--type", dest="alliance_type", choices=("MILITARY", "RESEARCH", "CULTURAL", "ECONOMIC", "RELIGIOUS"), default="MILITARY"),))))),
@@ -249,11 +249,17 @@ def parse_command(line: str) -> Intent:
     values = vars(domain_parser(words[0]).parse_args(words[1:]))
     tool, dry_run, execute = values.pop("tool"), values.pop("dry_run", False), values.pop("execute", False)
     if tool == "restart_run": dry_run, values["abandon_current_run"] = not execute, True
-    changes, since = False, None
+    changes, since, preferences = False, None, None
     if tool == "get_decision_context":
         changes, since = values.get("view") == "changes", values.pop("since", None)
         if since is not None and not changes: raise CommandError("INVALID_DEBUG_ARGUMENT", "--since requires --view changes")
         if changes: values["view"] = "compact"
+        if values.get("view") == "plan":
+            from civ_mcp.devtools.debug import strict_json
+            preferences = strict_json(values.pop("preferences", "{}"))
+            values["view"] = "structured"
+        elif "preferences" in values:
+            raise CommandError("INVALID_DEBUG_ARGUMENT", "--preferences requires --view plan")
     if issues := validate_arguments(tool, values):
         raise CommandError("INVALID_DEBUG_ARGUMENT", issues[0]["message"], hint=f"Use {words[0]} COMMAND --help and correct the fields in details.issues.", details={"tool": tool, "issues": issues})
     if ("target_x" in values) != ("target_y" in values):
@@ -265,4 +271,4 @@ def parse_command(line: str) -> Intent:
             raise CommandError("INVALID_DEBUG_ARGUMENT", str(exc), hint="Assign each policy slot only once using SLOT=POLICY_ID.") from exc
         values["assignments"] = ",".join(f"{slot}={policy}" for slot, policy in assignments.items())
     if tool == "patronize_great_person": values["yield_type"] = "YIELD_" + values.pop("currency").upper()
-    return Intent(tool, values, dry_run, execute, changes, since)
+    return Intent(tool, values, dry_run, execute, changes, since, preferences)

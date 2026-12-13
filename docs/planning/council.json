@@ -1,0 +1,14 @@
+{
+  "kind":"congress", "metric":"coverage", "target":4, "favor":219,
+  "worlds":[{"name":"A"},{"name":"B"}],
+  "issues":[
+    {"name":"ordinary 1","prices":[0,4,12,24,40,60,84,112,144,180],
+     "alternatives":[{"name":"A target 5","threshold":[4,8],"points":1},
+                     {"name":"B target 6","threshold":[9,4],"points":1}]},
+    {"name":"ordinary 2","prices":[0,4,12,24,40,60,84,112,144,180],
+     "alternatives":[{"name":"A target 0","threshold":[8,3],"points":1}]},
+    {"name":"diplomatic","prices":[0,4,12,24,40,60,84,112,144,180],
+     "alternatives":[{"name":"A self","threshold":[10,9],"points":3}]},
+    {"name":"competition","prices":[0],"alternatives":[{"name":"up","threshold":1,"points":0}]}
+  ]
+}

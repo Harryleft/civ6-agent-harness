@@ -169,12 +169,30 @@ def parser() -> Parser:
     common(turns)
     turns.add_argument("--relay", required=True, help="Existing relay evidence directory containing requests/")
     turns.add_argument("--actors", nargs="+", help="Only count these actors; default excludes setup, repair, final and offline")
+    plan = commands.add_parser("plan", help="Solve an offline decision or scenario model",
+        description="Bound an advisory policy from structured JSON or an explicit debug log event. No game access.")
+    common(plan)
+    plan.add_argument("source", type=str, help="Decision JSON, model JSON or debug.jsonl")
+    plan.add_argument("--sequence", type=int, help="Exact tool_result sequence for debug.jsonl")
+    plan.add_argument("--preferences", help="Turn priorities and reserves as a JSON file")
+    plan.add_argument("--nodes", type=int, default=20000, help="Maximum policy edges per solve")
+    plan.add_argument("--compare", action="store_true", help="Also bound a policy without observations")
     return result
 
 
 def execute(args: argparse.Namespace, evidence: Evidence, extra: list[str], data: dict) -> str:
     if extra and args.command != "test":
         raise CommandError("INVALID_ARGUMENT", "Arguments after -- are only accepted by test")
+    if args.command == "plan":
+        from civ_mcp.planning import optimize, read_source
+        from civ_mcp.devtools.debug import strict_json
+        try:
+            source = read_source(Path(args.source), args.sequence)
+            config = strict_json(Path(args.preferences).read_text(encoding="utf-8")) if args.preferences else None
+            data.update(optimize(source, preferences=config, nodes=args.nodes, compare=args.compare))
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError, ArithmeticError, OSError) as exc:
+            raise CommandError("PLAN_INPUT_INVALID", str(exc)) from exc
+        return "PASS"
     if args.command == "verify" and args.feature == "state":
         from civ_mcp.devtools.live import verify_live
         return verify_live(evidence, data, timeout=args.timeout, expected_turn=args.expect_turn,
