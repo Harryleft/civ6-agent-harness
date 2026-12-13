@@ -33,7 +33,7 @@ native_requests=0
 function native_request() native_requests=native_requests+1; error("query attempted a native write") end
 CityManager={RequestCommand=native_request}
 UnitManager={RequestOperation=native_request,RequestCommand=native_request}
-Game={GetLocalPlayer=function() return 0 end}
+Game={GetLocalPlayer=function() return 0 end, GetWinningTeam=function() return -1 end}
 Locale={Lookup=function(text) return text end}
 GameInfo={
     Units=rows({}),Buildings=rows({}),Projects=rows({}),
@@ -58,7 +58,7 @@ city={GetID=function() return 65536 end,GetName=function() return "Kish" end,
     GetDistricts=function() return members({}) end,
     GetBuildings=function() return {HasBuilding=function() return false end} end,
     GetCulturalIdentity=function() return nil end}
-Players={[0]={GetResources=function() return resource_read end,
+Players={[0]={IsAlive=function()return true end,GetResources=function() return resource_read end,
     GetCities=function() return members({city}) end,GetUnits=function() return members({}) end,
     GetTechs=function() return {HasTech=function() return true end} end}}
 local function plot(x,resource,improvement)

@@ -15,6 +15,18 @@ from civ_mcp.lua.notifications import observe_notifications_response, observe_en
 from civ_mcp.lua.overview import observe_gameover_response
 from civ_mcp.lua.victory import observe_victory_progress_response
 
+
+def close_cities(cities):
+    for city in cities:
+        city.game_over, city.attack_targets = True, []
+
+
+def close_notifications(notices):
+    for notice in notices:
+        notice.game_over = True
+        notice.is_action_required, notice.resolution_hint = False, None
+
+
 def close_units(units):
     for unit in units:
         unit.game_over = True
@@ -370,14 +382,25 @@ async def read_context(game, include=(), city_ids=(), view="brief"):
                 reject("envoys", str(exc))
 
     result["collection_seconds"] = round(time.monotonic() - started, 6)
-    if (not result["checks"]["overview_scope"] or not result["checks"].get("envoy_scope", True)
-            or "outcome" not in parsed):
+    playable_scope = (result["checks"]["overview_scope"] and result["checks"].get("envoy_scope", True)
+                      and "outcome" in parsed)
+    if not playable_scope:
         for name in list(parsed):
-            if name in {"units", "research", "diplomacy", "trade", "spies", "envoys", "congress"} or name.startswith("production_"):
+            if name in {"units", "cities", "notifications", "blockers", "research", "diplomacy", "trade", "spies", "envoys", "congress"} or name.startswith("production_"):
                 reject(name, "Cannot establish action eligibility without a stable world and known outcome")
+    # Partial blocker evidence is stored outside parsed and can also outlive play.
+    if not playable_scope or parsed.get("outcome") is not None:
+        blockers = result["sections"]["blockers"]
+        blockers.pop("data", None)
+        blockers.pop("next_command", None)
     # The bundled reader bypasses the single-report GameState methods.
     # Project the same terminal restrictions before *any* view is encoded.
     if parsed.get("outcome") is not None:
+        if "blockers" in parsed:
+            parsed["blockers"] = []
+        if "cities" in parsed:
+            close_cities(parsed["cities"][0])
+        close_notifications(parsed.get("notifications", []))
         close_units(parsed.get("units", []))
         close_spies(parsed.get("spies", []))
         if "congress" in parsed:

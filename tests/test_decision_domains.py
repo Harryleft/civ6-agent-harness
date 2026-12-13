@@ -184,6 +184,10 @@ def test_terminal_frame_preserves_history_without_offering_current_actions():
     report = conn.read()
     assert report["status"] == "ready"
     sections = report["sections"]
+    assert sections["blockers"]["data"] == []
+    notices = sections["notifications"]["data"]
+    assert notices and all(n["game_over"] and not n["is_action_required"] and not n["resolution_hint"] for n in notices)
+    assert all(c["game_over"] and not c["attack_targets"] for c in sections["cities"]["data"]["cities"])
     assert sections["spies"]["data"][0]["game_over"]
     assert not sections["envoys"]["data"]["city_states"][0]["can_send_envoy"]
     assert sections["congress"]["data"]["vote_cost_status"] == "GAME_OVER"

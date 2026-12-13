@@ -448,7 +448,11 @@ end
 
     async def observe_cities(self, *, on_confirmation: Callable[[str], None] | None = None, require_count: bool = True):
         await self._maybe_confirm_before_read(on_confirmation)
-        return observe_cities_response(await self.conn.execute_write(lq.build_cities_query()), require_count=require_count)
+        rows, final = await self._gameplay_rows(lq.build_cities_query())
+        observed = observe_cities_response(rows, require_count=require_count)
+        if final:
+            decision.close_cities(observed.value[0])
+        return observed
 
     async def get_spies(self) -> list[lq.SpyInfo | lq.CapturedSpy]:
         lines, final = await self._gameplay_rows(lq.build_get_spies_query())
@@ -534,7 +538,13 @@ end
     async def get_great_people_report(self, individual_id=None, class_type=None): return await self._query(great_people.build_great_people_query(individual_id, class_type), great_people.parse_great_people_report, err_mode="raise")
     async def get_gp_advisor(self, unit_index: int) -> lq.GPAdvisorResult | str | None: return await self._query(lq.build_gp_advisor_query(unit_index), lq.parse_gp_advisor_response, err_mode="return")
     async def get_notifications(self) -> list[lq.GameNotification]: return (await self.observe_notifications()).value
-    async def observe_notifications(self): return notifications.observe_notifications_response(await self._query(lq.build_notifications_query()))
+
+    async def observe_notifications(self):
+        rows, final = await self._gameplay_rows(lq.build_notifications_query())
+        observed = notifications.observe_notifications_response(rows)
+        if final:
+            decision.close_notifications(observed.value)
+        return observed
 
     async def _guarded_report(self, build_fn, parse_fn, *, state: str | None = None) -> dict:
         try: source = build_fn()

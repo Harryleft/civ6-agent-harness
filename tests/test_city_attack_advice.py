@@ -70,3 +70,18 @@ end} end
     report = narrate_cities([city])
     assert "RANGED TARGET TILE" in report
     assert "UNIT_BUILDER" in report and "UNIT_WARRIOR" in report
+
+
+def test_finished_city_keeps_history_but_has_no_ranged_target_or_repair_prompt():
+    from civ_api import narrate_cities
+
+    conn = attack_conn()
+    assert read(conn).attack_targets
+    conn.lua.execute("Game.GetWinningTeam=function()return 1 end")
+    city = read(conn)
+    assert not city.attack_targets
+    city.pillaged_improvements = ["FARM@1,0"]
+    for compact in (True, False):
+        report = narrate_cities([city], compact=compact)
+        assert "GAME OVER" in report and "FARM" in report
+        assert "TARGET TILE" not in report and "check builder" not in report

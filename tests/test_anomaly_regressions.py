@@ -35,7 +35,7 @@ class Replies:
         self.replies = iter(replies)
 
     async def execute_write(self, query):
-        assert query == lq.build_cities_query()
+        assert "GAMEPLAY_FINAL" in query and query.endswith(lq.build_cities_query())
         return next(self.replies)
 
     async def execute_in_named_state(self, name, query):
@@ -71,7 +71,7 @@ def test_partial_city_list_keeps_the_receipt_it_just_confirmed(tmp_path):
         is_connected = True
 
         async def execute_write(self, source):
-            if source == lq.build_cities_query():
+            if source.endswith(lq.build_cities_query()):
                 return city_frame([CITY, ["CITY_COUNT", 2]])
             return await super().execute_write(source)
 

@@ -210,3 +210,17 @@ def test_final_decision_cannot_restore_ready_units_or_diplomatic_choices(view):
         assert "GAME OVER" in trade and "moves available" not in trade and "free route" not in trade
         assert "GAME OVER" in units and "ready:true" not in units
         assert "GAME OVER" in civs and "Can:" not in civs
+
+
+@pytest.mark.parametrize("outcome", [[], _json_frame("GAME_OVER", [
+    ["GAME_OVER", "DEFEAT", "China", "VICTORY_SCORE", "alive", "Qin", 1]])])
+def test_partial_blocker_without_active_game_does_not_offer_recovery(outcome):
+    report, _, _ = read(response({
+        "outcome": outcome, "blockers": ["NONE", "BLOCKING|CHOOSE_TECH|Choose tech"],
+    }), view="structured")
+    section = report["sections"]["blockers"]
+    assert section["status"] == "unknown"
+    assert "next_command" not in section and "data" not in section
+    if not outcome:
+        for name in ("notifications", "cities"):
+            assert "data" not in report["sections"][name]

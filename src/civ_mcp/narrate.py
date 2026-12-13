@@ -294,22 +294,25 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
         p_tiles = [v.replace("@", " (") + ")" + (" [visible hostile occupant]" if v in c.occupied_repairs else "")
                    for v in (c.pillaged_improvements or [])]
         res = [v.replace("@", " (") + ")" for v in (c.unimproved_resources or [])]
+        repair_hint = "" if c.game_over else f" (check city production {c.city_id} for repair eligibility)"
+        tile_hint = "" if c.game_over else " (check builder eligibility before repair)"
         tgt_lbl = "RANGED TARGET TILE (visible hostile occupants)" if c.attack_targets_known is True else "UNVERIFIED TARGET TILE"
         return [
-            row, warn, power,
-            fragment("    City ranged targets: unknown (native observation unavailable)", c.attack_targets_known is False),
+            row, "" if c.game_over else warn, power,
+            fragment("    City ranged targets: unknown (native observation unavailable)", not c.game_over and c.attack_targets_known is False),
             section(None, c.attack_targets or [], lambda t: f"    >> {tgt_lbl}: {t}"),
             fragment(f"    Districts: {dists}", bool(c.districts)),
             fragment(f"    Buildings: {', '.join(c.buildings or [])}", bool(c.buildings)),
             fragment(f"    Repair in progress: {(repairing or '').split('_', 1)[-1]}", bool(repairing)),
-            fragment(f"    !! PILLAGED: {', '.join(pillaged)} (check city production {c.city_id} for repair eligibility)", bool(pillaged)),
-            fragment(f"    !! PILLAGED TILES: {', '.join(p_tiles)} (check builder eligibility before repair)", bool(c.pillaged_improvements)),
+            fragment(f"    !! PILLAGED: {', '.join(pillaged)}{repair_hint}", bool(pillaged)),
+            fragment(f"    !! PILLAGED TILES: {', '.join(p_tiles)}{tile_hint}", bool(c.pillaged_improvements)),
             fragment("    Resource advice incomplete: native resource visibility unknown.", c.resource_visibility_known is False),
             fragment(f"    Unimproved owned resources (eligibility unchecked): {', '.join(res)}", bool(c.unimproved_resources)),
             fragment(f"    Archaeology sites (not builder tasks): {', '.join(c.archaeology_sites or [])}", bool(c.archaeology_sites)),
         ]
 
     return render_lines(
+        fragment("GAME OVER — city history", cities[0].game_over),
         f"{len(cities)} cities:",
         fragment("Religion majority: InGame native getter; GameCore freshness unverified.", any(c.religion_majority_source == "InGame" for c in cities)),
         fragment("JSON rows: [id,name,pop,[x,y],[Food,Prod,Gold,Sci,Cul,Faith],Housing,Amenities,Growth,Building,Defense/Loyalty,Religion].", compact),
@@ -1187,6 +1190,7 @@ def narrate_notifications(notifs: list[lq.GameNotification]) -> str:
             info[n.turn].append(n)
     row = lambda n, m, hl: f"  {m} {narrate_notification_message(n)}{_w(n.resolution_hint, f'  -> {hl}{n.resolution_hint}')}"
     return render_lines(
+        fragment("GAME OVER — notification history", notifs[0].game_over),
         section(f"== Action Required ({len(action)}) ==", action, lambda n: row(n, "*", "Use: "), when=bool(action)),
         fragment("", bool(action) and bool(info)),
         *(section(f"== Notifications ({len(group)}) | added {f'T{turn}' if turn >= 0 else 'turn unknown'} ==",

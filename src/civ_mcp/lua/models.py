@@ -75,7 +75,7 @@ CityInfo = _dto('CityInfo', (
     'resource_visibility_known: bool | None = None; archaeology_sites: list[str] = []; religion_majority_id: int | None = None; '
     'religion_majority_name: str | None = None; religion_majority_source: str | None = None; turns_to_starvation: int | None = None; '
     'building_damage_known: bool = False; project_conversion: tuple[str, str] | None = None; growth_multiplier: float | None = None; '
-    'damaged_district_sites: list[str] | None = None; power: CityPower | None = None'
+    'damaged_district_sites: list[str] | None = None; power: CityPower | None = None; game_over: bool = False'
 ))
 PurchaseQuote = _dto('PurchaseQuote', (
     'currency: str; cost: float | None; balance: float | None; can_purchase: bool | None; visible: bool | None; reasons: list[str] = []'
@@ -146,7 +146,7 @@ TurnSnapshot = _dto('TurnSnapshot', (
 TurnEvent = _dto('TurnEvent', 'priority: int; category: str; message: str')
 GameNotification = _dto('GameNotification', (
     'type_name: str; message: str; turn: int; x: int; y: int; is_action_required: bool = False; resolution_hint: str | None = None; '
-    "summary: str = ''; promotion_unit_present: bool | None = None"
+    "summary: str = ''; promotion_unit_present: bool | None = None; game_over: bool = False"
 ))
 CombatEstimate = _dto('CombatEstimate', (
     'attacker_type: str; defender_type: str; attacker_cs: int | float; defender_cs: int | float; is_ranged: bool; modifiers: list[str]; '

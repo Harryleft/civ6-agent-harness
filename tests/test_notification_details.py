@@ -29,7 +29,8 @@ class NotificationConn:
         self.rows = []
         self.lua.globals().print = lambda row: self.rows.append(str(row))
         self.lua.execute('''
-Game={GetLocalPlayer=function() return 0 end}
+Game={GetLocalPlayer=function() return 0 end, GetWinningTeam=function() return -1 end}
+Players={[0]={IsAlive=function()return true end}}
 Locale={Lookup=function(key)
     if key=="LOC_TITLE" then return "失败！" end
     if key=="LOC_SUMMARY" then return "一名未相遇的城邦已被击败。" end
@@ -129,7 +130,7 @@ entry.IsLocationValid=function() return false end
 entry.IsTargetValid=function() return true end
 entry.GetTarget=function() return targetOwner,131073,2 end
 entry.GetTypeName=function() return "NOTIFICATION_CHOOSE_CITY_PRODUCTION" end
-Players={[0]={GetCities=function() return {FindID=function(_,id)
+Players={[0]={IsAlive=function()return true end,GetCities=function() return {FindID=function(_,id)
  assert(id==131073);return {GetX=function()return 33 end,GetY=function()return 2 end} end} end}}
 """)
     result, = asyncio.run(GameState(conn).get_notifications())
@@ -219,7 +220,7 @@ entry.GetSummary=function()return '穆纳伊萨可升级。' end
 entry.GetEndTurnBlocking=function()return 0 end
 entry.IsTargetValid=function()return true end
 entry.GetTarget=function()return 0,1638409,1 end
-Players={[0]={GetUnits=function()return {FindID=function(_,id)
+Players={[0]={IsAlive=function()return true end,GetUnits=function()return {FindID=function(_,id)
  assert(id==1638409);return LOOKUP end}end}}
 """.replace("LOOKUP", lookup))
     notice, = asyncio.run(GameState(conn).get_notifications())
@@ -230,3 +231,15 @@ Players={[0]={GetUnits=function()return {FindID=function(_,id)
         assert ("unit no longer present" in text) is (expected is False)
         assert ("unit presence unknown" in text) is (expected is None)
         assert ("unit list" in text) is (expected is not False)
+
+
+@pytest.mark.parametrize("finish", ["Game.GetWinningTeam=function()return 1 end", "Players[0].IsAlive=function()return false end"])
+def test_terminal_reminder_becomes_history_even_if_native_notice_persists(finish):
+    conn = NotificationConn()
+    conn.lua.execute('entry.GetTypeName=function()return "NOTIFICATION_COMMAND_UNITS" end')
+    game = GameState(conn)
+    assert "Action Required" in narrate_notifications(asyncio.run(game.get_notifications()))
+    conn.lua.execute(finish)
+    report = narrate_notifications(asyncio.run(game.get_notifications()))
+    assert "GAME OVER" in report and "T60" in report
+    assert "Action Required" not in report and "->" not in report
