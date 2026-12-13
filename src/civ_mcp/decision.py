@@ -179,12 +179,49 @@ def _check_spies(parsed, rows, player):
     if ([r for r in records if r[0] == "SPY_OWNER"] != [["SPY_OWNER", player]]
             or not any(r[0] == "CAPTIVE_COUNT" for r in records)):
         raise ValueError("Spy owner or captive census unavailable")
-    if "units" in parsed:
-        units = {u.unit_id: (u.x, u.y) for u in parsed["units"] if u.unit_type == "UNIT_SPY"}
-        spies = {s.unit_id: (s.x, s.y) for s in parsed["spies"]
-                 if isinstance(s, lq.SpyInfo) and s.status != "in_transit"}
-        if units != spies:
-            raise ValueError("Spy identifiers or positions differ from unit roster")
+    units = {u.unit_id: u for u in parsed["units"] if u.unit_type == "UNIT_SPY"}
+    spies = {s.unit_id: s for s in parsed["spies"]
+             if isinstance(s, lq.SpyInfo) and s.status != "in_transit"}
+    if units.keys() != spies.keys():
+        raise ValueError("Spy identifiers differ from unit roster")
+    # A counterspy may stand on a district, away from the city center.
+    centers = {(c.x, c.y): (civ.player_id, c.name) for civ in parsed.get("diplomacy", [])
+               for c in civ.visible_cities or []}
+    if "cities" in parsed:
+        centers.update({(c.x, c.y): (c.owner_id, c.name) for c in parsed["cities"][0]})
+    for uid, spy in spies.items():
+        unit = units[uid]
+        if (unit.x, unit.y, unit.moves_remaining) != (spy.x, spy.y, spy.moves):
+            raise ValueError("Spy position or moves differ from unit roster")
+        if (spy.needs_promotion is not None and unit.needs_promotion is not None
+                and spy.needs_promotion != unit.needs_promotion):
+            raise ValueError("Spy promotion differs from unit roster")
+        center = centers.get((spy.x, spy.y))
+        if center and (center[0] != spy.city_owner or _city_label(center[1]) != _city_label(spy.city_name)):
+            raise ValueError("Spy station differs from observed city center")
+
+
+def _city_label(name):
+    # Match the city reader's _cleanBar normalization, including custom names.
+    return name.replace("|", "/").replace("\r", " ").replace("\n", " ")
+
+
+def _check_trade(status, units, cities):
+    roster = {u.unit_id: u for u in units}
+    traders = {t.unit_id for t in status.traders}
+    # Modded trade-capable units may have their own UnitType.
+    if any(u.unit_type == "UNIT_TRADER" and u.unit_id not in traders for u in units):
+        raise ValueError("Trader missing from route roster")
+    names = {_city_label(c.name) for c in cities}
+    for t in status.traders:
+        unit = roster.get(t.unit_id)
+        if unit is None or (unit.x, unit.y) != (t.x, t.y):
+            raise ValueError("Trader identity or position differs from unit roster")
+        if (unit.moves_remaining > 0) != t.has_moves:
+            raise ValueError("Trader movement differs from unit roster")
+        if t.on_route and (_city_label(t.route_origin) not in names
+                           or (t.is_domestic and _city_label(t.route_dest) not in names)):
+            raise ValueError("Trade route endpoint missing from owned cities")
 
 
 async def read_context(game, include=(), city_ids=(), view="brief"):
@@ -278,6 +315,13 @@ async def read_context(game, include=(), city_ids=(), view="brief"):
             if issue := _production_conflict(overview, city, parsed[key]):
                 reject(key, issue)
 
+    if "trade" in parsed:
+        try:
+            if "units" not in parsed or not result["checks"]["city_scope"]:
+                raise ValueError("Trade requires verified unit and city rosters")
+            _check_trade(parsed["trade"], units, owned.values())
+        except ValueError as exc:
+            reject("trade", str(exc))
     if "spies" in parsed:
         try:
             _check_spies(parsed, framed["spies"]["rows"], player_id if stable else None)
@@ -335,8 +379,8 @@ async def read_context(game, include=(), city_ids=(), view="brief"):
             close_production(parsed.get(f"production_{city_id}", []))
     for name, value in parsed.items():
         render = selected[name][2]
-        if view == "compact" and name == "units":
-            value = nr.narrate_units(value, compact=True)
+        if view in {"brief", "compact"} and name == "units":
+            value = nr.narrate_units(value, trade_status=parsed.get("trade"), compact=view == "compact")
         elif view == "compact" and name == "cities":
             value = nr.narrate_cities(*value, compact=True)
         elif view == "compact" and name == "victory":
