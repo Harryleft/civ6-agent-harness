@@ -96,7 +96,8 @@ PlayerOperations = {
     PARAM_RESOLUTION_OPTION="option", PARAM_RESOLUTION_SELECTION="target",
 }
 ActionTypes = {ACTION_ENDTURN="continue"}
-UI = {RequestPlayerOperation=record_operation, RequestAction=record_action}
+UI = {RequestPlayerOperation=function(...) return record_operation(...) end,
+      RequestAction=function(...) return record_action(...) end}
 """)
 
     async def execute_write(self, code):
