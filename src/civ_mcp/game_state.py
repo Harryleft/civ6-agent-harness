@@ -1246,10 +1246,10 @@ end
             except (OSError, TimeoutError, LuaError, ValueError) as error:
                 return preparation_refusal([f"ERR:ENVOY_REFUSED|{error}"])
             return _plan(
-                "envoy", entity, lq.build_envoy_query(city_state_player_id, token),
+                "envoy", entity, lq.build_envoy_query(city_state_player_id, token, baseline),
                 lambda r, _: lq.parse_envoy_confirmation(r, token, scope.owner, city_state_player_id, baseline),
                 tag="ENVOY", tool="send_envoy", intent=(), details={"witness_token": token},
-                gamecore_query=lq.build_envoy_core_query(city_state_player_id, token),
+                gamecore_query=lq.build_envoy_core_query(city_state_player_id, token, baseline),
                 guidance="Repeat send_envoy for the same player ID to confirm only; use get_city_states to inspect. ",
             ), lq.build_send_envoy(city_state_player_id, token, *baseline)
 

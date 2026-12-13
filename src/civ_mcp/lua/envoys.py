@@ -1,4 +1,4 @@
-from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, native_integer
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, native_civilization, native_integer
 from civ_mcp.lua._witness import SENTINEL, W_CORE, W_CORE_SCOPE, emit, j, one_row
 
 
@@ -49,11 +49,19 @@ else print("ERR:ENVOY_REFUSED|"..tostring(r)) end
 
 def parse_envoy_preparation(lines: list[str], token: str, owner: int, target: int) -> tuple[int, int, str]:
     row = one_row(lines, 'ENVOY_BASELINE|', 7, forbidden=('ERR:',))
-    if (row is None or row[1:4] != [token, str(owner), str(target)]
-            or not all(value.isdigit() for value in row[4:6])
-            or int(row[4]) <= 0 or not row[6].startswith('CIVILIZATION_')):
+    if row is None or row[1:4] != [token, str(owner), str(target)]:
         raise ValueError('; '.join(lines) or 'GameCore envoy baseline unavailable')
-    return int(row[4]), int(row[5]), row[6]
+    native_civilization(row[6])
+    return native_integer(row[4], minimum=1), native_integer(row[5], minimum=0), row[6]
+
+
+_ENVOY_WRITE = W_CORE + LUA_GAME_TERMINAL + """
+local function canAct(r)
+ return not gameTerminal(r.owner) and GameConfiguration.IsPaused()==false
+  and Players[r.owner]:IsTurnActive()==true and UI.IsGameCoreBusy()==false and sameScope(r)
+end
+local function accepted(value) return value==nil or value==true end
+"""
 
 
 def build_send_envoy(target: int, token: str, tokens: int, received: int, target_civ: str) -> str:
@@ -64,39 +72,51 @@ local ok,receipt=pcall(function()
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  local owner=Game.GetLocalPlayer()
  local r=wScope(owner,{{token=token,target={target},tokens={tokens},received={received},targetCiv={j(target_civ)}}})
- local influence=Players[owner]:GetInfluence()
- assert(Players[owner]:GetDiplomacy():HasMet({target})==true,"TARGET_NOT_MET")
- recipientInfluence({target})
- assert(influence:CanGiveInfluence()==true and influence:CanGiveTokensToPlayer({target})==true,"CANNOT_SEND")
- -- A UI permission is meaningful only against the same baseline as
- -- GameCore. Do not spend against a prior balance or a replaced recipient.
- local available,effective,civ=readInfluence(owner,r.target)
- assert(civ==r.targetCiv,"TARGET_CHANGED")
- assert(available==r.tokens and effective==r.received,"INFLUENCE_CHANGED")
- assert(type(UI.RequestPlayerOperation)=="function" and PlayerOperations.GIVE_INFLUENCE_TOKEN~=nil
-  and PlayerOperations.PARAM_PLAYER_ONE~=nil,"OPERATION_UNAVAILABLE")
- assert(UI.IsGameCoreBusy()==false and sameScope(r) and not gameTerminal(owner),"ENVOY_SCOPE_CHANGED")
+ local function check()
+  local influence=Players[owner]:GetInfluence()
+  assert(Players[owner]:GetDiplomacy():HasMet(r.target)==true,"TARGET_NOT_MET")
+  assert(influence:CanGiveInfluence()==true and influence:CanGiveTokensToPlayer(r.target)==true,"CANNOT_SEND")
+  local available,effective,civ=readInfluence(owner,r.target)
+  assert(civ==r.targetCiv,"TARGET_CHANGED")
+  assert(available==r.tokens and effective==r.received,"INFLUENCE_CHANGED")
+ end
+ -- Eligibility and counters come from separate callbacks. A callback may
+ -- invalidate an earlier fact, even if the turn and seed are unchanged.
+ local op,key=PlayerOperations.GIVE_INFLUENCE_TOKEN,PlayerOperations.PARAM_PLAYER_ONE
+ check()
+ check()
+ assert(type(UI.RequestPlayerOperation)=="function" and scopeInteger(op) and scopeInteger(key)
+  and PlayerOperations.GIVE_INFLUENCE_TOKEN==op and PlayerOperations.PARAM_PLAYER_ONE==key,"OPERATION_UNAVAILABLE")
+ assert(canAct(r),"ENVOY_SCOPE_CHANGED")
+ r.op,r.key=op,key
  return r
 end)
 if not ok then print("ERR:ENVOY_REFUSED|"..tostring(receipt));print("{SENTINEL}");return end
 if not (__civmcpEnvoy and __civmcpEnvoy.token==token) then
  __civmcpEnvoy=receipt
- local params={{[PlayerOperations.PARAM_PLAYER_ONE]={target}}}
+ local params={{[receipt.key]={target}}}
  receipt.entered=true
- receipt.returned=UI.RequestPlayerOperation(receipt.owner,PlayerOperations.GIVE_INFLUENCE_TOKEN,params)~=false
+ receipt.returned=accepted(UI.RequestPlayerOperation(receipt.owner,receipt.op,params))
  if not receipt.returned then
-  print("ERR:OUTCOME_UNKNOWN|Native envoy request returned false");print("{SENTINEL}");return
+  print("ERR:OUTCOME_UNKNOWN|Native envoy request not acknowledged");print("{SENTINEL}");return
  end
 end
 print("OK:ENVOY_REQUESTED|player:{target}")
-''', W_CORE + _COUNTS + LUA_GAME_TERMINAL)
+''', _ENVOY_WRITE + _COUNTS)
 
 
-def build_envoy_query(target: int, token: str) -> str:
+def _baseline_check(before: tuple[int, int, str]) -> str:
+    tokens, received, civilization = before
+    return f'''assert(r.tokens=={tokens} and r.received=={received} and r.targetCiv=={j(civilization)}
+  and PlayerConfigurations[r.target]:GetCivilizationTypeName()==r.targetCiv,"ENVOY_BASELINE_CHANGED")'''
+
+
+def build_envoy_query(target: int, token: str, before: tuple[int, int, str]) -> str:
     return emit(f'''
 local r=__civmcpEnvoy
 local ok,reason=pcall(function()
  assert(type(r)=="table" and r.token=={j(token)} and r.target=={target},"RECEIPT_MISSING_OR_MISMATCHED")
+ {_baseline_check(before)}
  assert(sameScope(r),"SCOPE_CHANGED_OR_UNKNOWN")
  assert(r.entered==true and r.returned==true,"REQUEST_NOT_RETURNED")
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
@@ -106,12 +126,13 @@ if not ok then print("ENVOY_OBSERVED|{token}|"..tostring(reason)) end
 ''', W_CORE)
 
 
-def build_envoy_core_query(target: int, token: str) -> str:
+def build_envoy_core_query(target: int, token: str, before: tuple[int, int, str]) -> str:
     return emit(f'''
 local r=__civmcpEnvoyCore
 local observedTokens,observedReceived
 local ok,reason=pcall(function()
  assert(type(r)=="table" and r.token=={j(token)} and r.target=={target},"CORE_RECEIPT_MISSING_OR_MISMATCHED")
+ {_baseline_check(before)}
  assert(coreScope(r),"CORE_SCOPE_CHANGED_OR_UNKNOWN")
  local tokens,received,civ=readInfluence(r.owner,r.target)
  assert(civ==r.targetCiv and coreScope(r),"CORE_SCOPE_CHANGED_OR_UNKNOWN")
@@ -176,23 +197,34 @@ else print("ERR:KEEP_BALANCE_UNKNOWN") end
 
 def build_keep_envoys(expected: int, token: str) -> str:
     return emit(f'''
-local ok,r=pcall(function()
+local ok,r,influence=pcall(function()
  local me=Game.GetLocalPlayer()
- local i=Players[me]:GetInfluence()
- local blocker=EndTurnBlockingTypes.ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN
+ local r=wScope(me,{{token={j(token)},tokens={expected}}})
+ local review=EndTurnBlockingTypes.ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN
+ local function check()
+  local i=Players[me]:GetInfluence()
+  assert(scopeInteger(review) and review~=EndTurnBlockingTypes.NO_ENDTURN_BLOCKING
+   and EndTurnBlockingTypes.ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN==review
+   and NotificationManager.GetFirstEndTurnBlocking(me)==review,"NO_ENVOY_REVIEW")
+  assert(i:IsGivingTokensConsidered()==false and type(i.SetGivingTokensConsidered)=="function","REVIEW_UNAVAILABLE")
+  assert(i:GetTokensToGive()==r.tokens,"BALANCE_CHANGED")
+  return i
+ end
  assert(UI.IsGameCoreBusy()==false,"BUSY")
- assert(scopeInteger(blocker) and NotificationManager.GetFirstEndTurnBlocking(me)==blocker,"NO_ENVOY_REVIEW")
- assert(i:IsGivingTokensConsidered()==false and type(i.SetGivingTokensConsidered)=="function","REVIEW_UNAVAILABLE")
- assert(i:GetTokensToGive()=={expected},"BALANCE_CHANGED")
- return wScope(me,{{token={j(token)},tokens={expected}}})
+ check()
+ local i=check()
+ assert(canAct(r),"REVIEW_SCOPE_CHANGED")
+ r.review=review
+ return r,i
 end)
 if not ok then print("ERR:KEEP_ENVOYS_REFUSED|"..tostring(r));print("{SENTINEL}");return end
 if not (__civmcpKeepEnvoys and __civmcpKeepEnvoys.token==r.token) then
  __civmcpKeepEnvoys=r
- r.returned=Players[r.owner]:GetInfluence():SetGivingTokensConsidered(true)~=false
+ r.returned=accepted(influence:SetGivingTokensConsidered(true))
 end
-print("OK:KEEP_ENVOYS_REQUESTED|{token}")
-''', W_CORE)
+if __civmcpKeepEnvoys.returned==true then print("OK:KEEP_ENVOYS_REQUESTED|{token}")
+else print("ERR:OUTCOME_UNKNOWN|Native review not acknowledged") end
+''', _ENVOY_WRITE)
 
 
 def build_keep_envoys_query(token: str) -> str:
@@ -204,8 +236,10 @@ local ok=pcall(function()
  local i=Players[r.owner]:GetInfluence()
  local current=NotificationManager.GetFirstEndTurnBlocking(r.owner)
  local review=EndTurnBlockingTypes.ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN
- assert(scopeInteger(current) and scopeInteger(review) and current~=review)
+ assert(scopeInteger(current) and scopeInteger(review) and review==r.review and current~=review)
  assert(i:IsGivingTokensConsidered()==true and i:GetTokensToGive()==r.tokens)
+ assert(NotificationManager.GetFirstEndTurnBlocking(r.owner)==current)
+ assert(UI.IsGameCoreBusy()==false and sameScope(r))
 end)
 if ok then print("KEEP_REVIEWED|"..r.token.."|"..r.owner.."|"..r.tokens)
 else print("KEEP_UNVERIFIED|{token}") end
