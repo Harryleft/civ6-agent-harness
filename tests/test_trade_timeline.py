@@ -85,6 +85,44 @@ def test_two_traders_congress_and_concurrent_spy_endings():
         assert last["spies"][name][:3] == [prev["spies"][name][0], "none", None]
 
 
+def check_spy_capacity(root, fm):
+    """Recheck all cities after one queue edit. The spy limit is shared."""
+    fn = ledger(root, "FN")
+    frames = {}
+    for n in (7, 10, 16, 19, 25, 28, 42, 49, 55, 61, 67, 73, 81, 87, 93):
+        report = json.loads(result(fn[n]))
+        assert report["status"] == "ready" and all(report["checks"].values())
+        assert report["identity"] == dict(civilization="egypt", seed=54122368, player_id=0, turn=235)
+        frames[n] = {k: v["data"] for k, v in report["sections"].items()}
+    assert frames[7] == {k: v["data"] for k, v in json.loads(result(fm[108]))["sections"].items()}
+    for joint, single, sent, ruler, income in [(7, 10, 0, 1, 3), (19, 16, 1, -1, 3), (28, 25, 2, 0, 4)]:
+        state = frames[joint]
+        envoys = state["envoys"]
+        assert envoys == frames[single]["envoys"]
+        city, = envoys["city_states"]
+        assert (city["player_id"], city["suzerain_id"], city["effective_envoys"]) == (4, ruler, 18 + sent)
+        assert envoys["tokens_available"] == 11 - sent and city["can_send_envoy"] is True
+        assert state["overview"]["favor_per_turn"] == income
+        assert state["congress"]["favor"] == state["overview"]["diplomatic_favor"] == 81
+    for n, expected in [(28, 1), (42, 2), (49, 2)]:
+        assert next(c["access_level"] for c in frames[n]["diplomacy"] if c["player_id"] == 1) == expected
+    assert {s["unit_id"]: s["mission_end_turn"] for s in frames[49]["spies"]} == {1900553: 239, 1703947: 243}
+
+    def choices(n, city):
+        return {item["item_name"]: item["production_progress"] for item in frames[n][f"production_{city}"]
+                if item["can_produce"]}
+
+    assert choices(55, 65536)["UNIT_SPY"] == 127
+    assert choices(61, 196610)["BUILDING_ZOO"] == 79
+    assert choices(73, 262147)["PROJECT_SEND_AID"] == 15
+    assert [c["currently_building"] for c in frames[73]["cities"]["cities"]].count("UNIT_SPY") == 3
+    assert ["UNIT_SPY" in choices(n, 131073) for n in (67, 73, 81, 87)] == [True, False, False, True]
+    assert json.loads(fn[76])["disposition"]["status"] == "not_submitted"
+    assert "CANNOT_PRODUCE|UNIT_SPY" in result(fn[76])
+    for a, b in ((73, 81), (67, 87), (49, 93)):
+        assert frames[a] == frames[b]
+
+
 if __name__ == "__main__":
     root = Path(".scratch/civ6")
     assert capture(root) == json.loads(TRACE.read_text())
@@ -98,3 +136,5 @@ if __name__ == "__main__":
     assert result(fm[57]).startswith("DECLINED") and result(fm[68]).startswith("ACCEPTED")
     assert "cleanup confirmed" in result(fm[90]) and result(fm[98]).split() == ["0", "false", "true"]
     print("Verified FJ241/FJ258, eight FK decisions and the FM two-way/one-way branches.")
+    check_spy_capacity(root, fm)
+    print("Verified FN envoy changes, visibility and the four-city spy production limit.")
