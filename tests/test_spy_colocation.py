@@ -58,3 +58,28 @@ def test_partial_native_roster_is_not_a_complete_status(mutation):
             spy[10:16] = [[], "none", "escaping", [], [], {}]
     with pytest.raises(ValueError):
         read(data)
+
+
+def handan(n):
+    line = SAMPLE.with_name(f"GA{n}-spies.txt").read_text()
+    return json.loads(line.split("|", 1)[1])["rows"]
+
+
+def test_same_station_can_offer_two_agents_a_choice_before_either_commits():
+    for n in (114, 133, 152):
+        assert len(read(handan(n))) == 3
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("mutation", ["stale_offer", "duplicate_assignment"])
+def test_occupied_listening_post_is_exclusive_on_its_plot(mutation, reverse):
+    data = handan(133)
+    if mutation == "stale_offer":
+        data[2] = handan(114)[2]
+    else:
+        data[2] = handan(152)[2]
+        data[2][11] = "LISTENING_POST"
+    if reverse:
+        data[2:4] = reversed(data[2:4])
+    with pytest.raises(ValueError):
+        read(data)

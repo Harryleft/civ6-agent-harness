@@ -268,7 +268,8 @@ def _string_list(value):
 
 def _validate_spies(records, owner):
     slots = set()
-    guarded = set()
+    exclusive = ("COUNTERSPY", "LISTENING_POST")
+    occupied = set()
     offered = set()
     stations = {}
     escaping = False
@@ -318,11 +319,11 @@ def _validate_spies(records, owner):
         # Multiple spies may share a city, but two generations cannot
         # occupy the same local unit slot at one instant.
         slots.add(row[1] % 65536)
-        if row[11] == "COUNTERSPY":
-            site = (row[3], row[4])
-            if site in guarded:
-                raise ValueError("Two active counterspies on one plot")
-            guarded.add(site)
+        if row[11] in exclusive:
+            assignment = (row[11], row[3], row[4])
+            if assignment in occupied:
+                raise ValueError("Duplicate exclusive spy mission on one plot")
+            occupied.add(assignment)
         ops = _string_list(row[10])
         routes = _string_list(row[13]) if len(row) >= 14 else []
         unknown = _string_list(row[14]) if len(row) >= 15 else []
@@ -352,9 +353,12 @@ def _validate_spies(records, owner):
                     raise ValueError("Malformed spy mission targets")
             # Two idle agents may both see a free plot. An agent already
             # assigned there removes it from every other agent's choices.
-            offered.update(map(tuple, targets.get("COUNTERSPY", ())))
-    if guarded & offered:
-        raise ValueError("Occupied counterspy plot still offered")
+            # GA133/152: a listening post blocks another listening
+            # post at this site, but GAIN_SOURCES remains available.
+            for op in exclusive:
+                offered.update((op, x, y) for x, y in targets.get(op, ()))
+    if occupied & offered:
+        raise ValueError("Occupied spy assignment still offered")
 
 
 def parse_spies_response(lines: list[str]) -> list[SpyInfo | CapturedSpy]:
