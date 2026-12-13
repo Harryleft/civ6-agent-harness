@@ -59,7 +59,7 @@ def test_plot_choices_require_an_owner_and_exact_operation_bindings():
         (0, {}), (0, {"TRAVEL": [[12, 11]]}), (0, {"SIPHON_FUNDS": [[12, 11], [12, 11]]}),
         (0, {"SIPHON_FUNDS": [[True, 11]]}), (0, {"SIPHON_FUNDS": []}),
     ]:
-        rows = ([["SPY_OWNER", local]] if local is not None else []) + [[*agent, choices]]
+        rows = ([["SPY_OWNER", local]] if local is not None else []) + [[*agent, choices], ["CAPTIVE_COUNT", 0]]
         with pytest.raises(ValueError):
             lq.parse_spies_response(["SPY_JSON|" + json.dumps(dict(schema_version=2, row_count=len(rows), rows=rows))])
 
@@ -85,9 +85,9 @@ def test_escapes_require_an_identifiable_agent_and_no_transit_coordinates(column
 ])
 def test_mission_time_must_belong_to_a_known_active_assignment(status, op, end):
     rows = [["SPY_OWNER", 0], ["SPY", 65537, "Agent", 10, 11, 1, 0, 1, "Paris", 1,
-                               [], op, status, [], [], {}, end]]
+                               [], op, status, [], [], {}, end], ["CAPTIVE_COUNT", 0]]
     with pytest.raises(ValueError):
-        lq.parse_spies_response(["SPY_JSON|" + json.dumps({"schema_version": 2, "row_count": 2, "rows": rows})])
+        lq.parse_spies_response(["SPY_JSON|" + json.dumps({"schema_version": 2, "row_count": len(rows), "rows": rows})])
 
 
 def test_counterspy_early_completion_exposes_native_promotion_without_inferring_from_xp():

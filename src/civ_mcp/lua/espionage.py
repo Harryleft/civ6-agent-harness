@@ -4,7 +4,7 @@ import json
 
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, SENTINEL, _int
 from civ_mcp.lua._witness import W_CORE
-from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
+from civ_mcp.lua._json_wire import LUA_JSON, decode_versioned_rows
 from civ_mcp.lua._query_lib import LUA_NOTIFICATION_IDS, LUA_PROMOTION_AVAILABLE, LUA_READ_SAFE
 from civ_mcp.lua.models import CapturedSpy, SpyInfo
 from civ_mcp.lua.spy_roster import SPY_ROSTER, SPY_TARGETS
@@ -270,6 +270,15 @@ def _validate_spies(records, owner):
     slots = set()
     guarded = set()
     offered = set()
+    stations = {}
+    escaping = False
+
+    def station(x, y, name, host):
+        # The two roster sources both resolve the host from the current
+        # map. Multiple spies can share a city, but a tile has one host.
+        if x >= 0 and stations.setdefault((x, y), (name, host)) != (name, host):
+            raise ValueError("Conflicting spy station on the same plot")
+
     for row in records:
         if row[0] == "SPY_OWNER":
             continue
@@ -281,6 +290,7 @@ def _validate_spies(records, owner):
                     or (min(row[2:4]) < 0 and (row[2:4] != [-9999, -9999] or row[7] != -1))
                     or row[4] < 1 or row[5] < 0 or not -1 <= row[7] <= 62):
                 raise ValueError("Malformed travelling spy")
+            station(row[2], row[3], row[6], row[7])
             continue
         if (row[0] != "SPY" or len(row) not in (13, 14, 15, 16, 17, 18)
                 or any(type(row[i]) is not int for i in (1, 3, 4, 9))
@@ -291,9 +301,14 @@ def _validate_spies(records, owner):
         if ((row[5] is not None and (type(row[5]) is not int or row[5] < 1))
                 or (row[6] is not None and (type(row[6]) is not int or row[6] < 0))
                 or row[7] < 0 or not -1 <= row[9] <= 62 or not row[8].strip()
-                or (row[12] == "in_transit" and (row[3] != -9999 or row[9] != -1))
+                or (row[12] == "in_transit" and (row[3:5] != [-9999, -9999] or row[9] != -1))
                 or (row[12] != "in_transit" and min(row[3:5]) < 0)):
             raise ValueError("Invalid spy progress or host")
+        station(row[3], row[4], row[8], row[9])
+        if row[12] == "escaping":
+            if escaping:
+                raise ValueError("Multiple spies claim the active escape prompt")
+            escaping = True
         if row[12] == "on_mission" and row[11] not in SPY_OPERATIONS:
             raise ValueError("Unidentified spy mission")
         if ((row[12] != "on_mission" and row[11] != "none")
@@ -344,12 +359,14 @@ def _validate_spies(records, owner):
 
 def parse_spies_response(lines: list[str]) -> list[SpyInfo | CapturedSpy]:
     spies = []
-    records = decode_rows([line for line in lines if line not in _SPY_UNKNOWN_MARKERS], "SPY_JSON")
+    version, records = decode_versioned_rows([line for line in lines if line not in _SPY_UNKNOWN_MARKERS], "SPY_JSON")
     owners = [r[1] for r in records if len(r) == 2 and r[0] == "SPY_OWNER"]
     owner = owners[0] if len(owners) == 1 and type(owners[0]) is int and 0 <= owners[0] < 64 else None
     captives = [r for r in records if r[0] == "CAPTIVE"]
     counts = [r for r in records if r[0] == "CAPTIVE_COUNT"]
-    if counts or captives:
+    # Only v1 predates the captive census. A v2 roster must explicitly
+    # report zero even when every local agent is travelling.
+    if version == 2 or counts or captives:
         if owner is None or counts != [["CAPTIVE_COUNT", len(captives)]] or type(counts[0][1]) is not int:
             raise ValueError("Incomplete captive spy roster")
         seen = set()
