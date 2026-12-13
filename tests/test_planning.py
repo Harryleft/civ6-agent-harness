@@ -301,6 +301,8 @@ def test_unplaced_district_cannot_beat_real_production_with_a_placeholder_eta():
     plan = planning.optimize(frame, preferences=prefs)
     assert plan["first_decisions"] == []
     assert "DISTRICT_SPACEPORT" in plan["context"]["district_sites_to_verify"]["65536"]
+    assert dict(group="city:65536", action="DISTRICT_SPACEPORT",
+                reason="verify_placement") in plan["context"]["omissions"]
     row.update(is_repair=True, repair_x=10, repair_y=5)
     assert planning.optimize(frame, preferences=prefs)["first_decisions"][0]["choice"].endswith(":repair@10,5")
 
@@ -363,12 +365,13 @@ def test_focus_cli_and_native_resource_units(tmp_path, capsys):
 def test_observations_reject_branch_changes_and_compare_projected_finish(tmp_path, capsys):
     old = Egypt().read()
     city = old["sections"]["cities"]["data"]["cities"][0]
-    city.update(currently_building="BUILDING_LIBRARY", production_turns_left=4)
+    city.update(currently_building="BUILDING_LIBRARY", production_turns_left=4,
+                loyalty=5.0625, loyalty_per_turn=-6.140625)
     new = copy.deepcopy(old)
     new["identity"]["turn"] += 1
     for key in ("overview", "victory"):
         new["sections"][key]["data"]["turn"] += 1
-    new["sections"]["cities"]["data"]["cities"][0]["production"] = 1
+    new["sections"]["cities"]["data"]["cities"][0].update(production=1, loyalty=7.671875, loyalty_per_turn=2.609375)
 
     def decision(seq, frame):
         return dict(event="tool_result", tool="get_decision_context", run_id="run", sequence=seq,
@@ -386,6 +389,9 @@ def test_observations_reject_branch_changes_and_compare_projected_finish(tmp_pat
                  "--output", str(tmp_path/"out")]) == 0
     observations = json.loads(capsys.readouterr().out)["data"]["observations"]
     assert observations["cities"]["65536"]["projected_finish_shift_turns"] == 1
+    delta = observations["cities"]["65536"]
+    assert delta["loyalty_error_vs_frozen_rate"] == 7.671875
+    assert [r["turns_to_zero_at_current_rate"] for r in delta["loyalty_window"]] == [1, None]
     write(first, dict(middle, event="dry_run", tool="reload_game_save"), last)
     assert planning.read_pair(log, 1, 3)[1] == observations
     for between in ([], [middle, middle], [dict(middle, tool="reload_game_save")], [dict(middle, run_id="other")]):
@@ -435,3 +441,39 @@ def test_conditional_choice_loss_against_oracle(metric):
                     assert row["lower"] == row["upper"] == value
                     if value is not None:
                         assert row["loss"] == [best-value, best-value]
+
+
+def test_turn_rechecks_missionary_identity_and_ignores_misleading_flip_countdown():
+    frame = Egypt().read()
+    sections = frame["sections"]
+    city = sections["cities"]["data"]["cities"][0]
+    city.update(loyalty=7.671875, loyalty_per_turn=2.609375, turns_to_loyalty_flip=36)
+    unit = sections["units"]["data"][0]
+    unit.update(unit_type="UNIT_MISSIONARY", religion="RELIGION_PROTESTANTISM")
+    review = planning.optimize(frame, preferences={"intended_religion": "RELIGION_TAOISM"})["context"]
+    assert review["recheck"]["loyalty"][str(city["city_id"])]["turns_to_zero_at_current_rate"] is None
+    assert review["recheck"]["spread_units"][0]["alignment"] == "mismatch"
+    assert any("mismatch" in w for w in review["warnings"])
+    assert planning.optimize(frame)["context"]["recheck"]["spread_units"][0]["alignment"] == "unknown"
+    unit["religion"] = "RELIGION_TAOISM"
+    review = planning.optimize(frame, preferences={"intended_religion": "RELIGION_TAOISM"})["context"]
+    assert review["recheck"]["spread_units"][0]["alignment"] == "match"
+
+
+def test_rival_threshold_warns_only_for_known_enabled_religious_victory():
+    frame = Egypt().read()
+    v = frame["sections"]["victory"]["data"]
+    rival = dict(v["players"][0], player_id=42, name="rival", religion_civilizations=3.0,
+                 religion_civilizations_required=4.0, culture_visiting=9, culture_required=22)
+    v.update(players=[v["players"][0], rival], enabled_known=True,
+             enabled_victories=["VICTORY_RELIGIOUS", "VICTORY_CULTURE"])
+    context = planning.optimize(frame)["context"]
+    assert context["clocks"][1]["culture_gap"] == 13
+    assert context["clocks"][1]["religion_gap"] == 1
+    assert any("player 42" in w for w in context["warnings"])
+    for count in (None, -1, True, 3.5):
+        rival["religion_civilizations"] = count
+        assert "religion_gap" not in planning.optimize(frame)["context"]["clocks"][1]
+    rival["religion_civilizations"] = 3
+    v["enabled_known"] = False
+    assert "religion_gap" not in planning.optimize(frame)["context"]["clocks"][1]

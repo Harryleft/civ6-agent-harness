@@ -9,6 +9,7 @@ from civ_mcp.results import explicit_outcome
 from .models import congress, race
 from .search import compare_choices, compare_information, integer, require, solve
 from .turn import turn_model
+from .victory import verify_bounds as verify_victory_bounds
 
 
 def digest(value):

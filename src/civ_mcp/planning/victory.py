@@ -59,7 +59,7 @@ def _replies(states, group, action):
     return {signal: tuple(sorted(ids)) for signal, ids in sorted(buckets.items())}
 
 
-def solve_victory(spec, nodes):
+def _start(spec):
     _validate(spec)
     states = spec["states"]
     root = tuple(sorted(spec["start"]))
@@ -73,6 +73,12 @@ def solve_victory(spec, nodes):
         require(signal in replies, "Observation outside model: rebuild before replanning")
         root = replies[signal]
 
+    return root
+
+
+def solve_victory(spec, nodes):
+    root = _start(spec)
+    states = spec["states"]
     # Expand common choices, never a subset of the replies to a choice. Preserve
     # unexpanded actions as unknown so a small budget cannot prove impossibility.
     queue, ids, graph = [root], {root: 0}, {}
@@ -136,6 +142,26 @@ def solve_victory(spec, nodes):
             item["outcome"] = states[group[0]]["outcome"]
         policy.append(item)
 
+    # Dual of the winning policy. To exclude a faster guarantee, every
+    # common action needs just one legal reply that still rules it out.
+    refutation, active = [], {root}
+    for group in sorted(queue, key=lambda g: states[g[0]]["turn"]):
+        if group not in active:
+            continue
+        row = states[group[0]]
+        entry = dict(id=ids[group], turn=row["turn"], observation=row["observation"])
+        refutation.append(entry)
+        if row.get("outcome") == "loss":
+            entry["reason"] = "loss"
+        elif row["turn"] + int("actions" in row) >= low:
+            entry["reason"] = "time"
+        else:
+            entry["responses"] = {}
+            for action, children in graph[group].items():
+                bad = max(children, key=lambda c: bounds[c][0])
+                entry["responses"][action] = ids[bad]
+                active.add(bad)
+
     if low == inf:
         status, reason = "no_guarantee", "all_choices_refuted"
     elif low == high:
@@ -144,10 +170,89 @@ def solve_victory(spec, nodes):
         status, reason = "budget", "node_limit"
     else:
         status, reason = "unknown", "unresolved_outcome"
-    return dict(status=status, stop_reason=reason, metric="earliest_guaranteed_win_turn",
-                lower=low if low < inf else None, upper=high if high < inf else None,
-                gap=high-low if high < inf else None, policy=policy, first_decisions=first,
-                nodes=used, node_limit=nodes, context=dict(
-                    scope="declared event graph only, not native game optimality",
-                    turn=states[root[0]]["turn"], limit=spec["limit"], routes=spec["routes"],
-                    node_unit="one shared choice with all its replies"))
+    result = dict(
+        status=status, refutation=refutation, native_optimality="unknown",
+        stop_reason=reason, metric="earliest_guaranteed_win_turn",
+        lower=low if low < inf else None, upper=high if high < inf else None,
+        gap=high-low if high < inf else None, policy=policy, first_decisions=first,
+        nodes=used, node_limit=nodes, context=dict(
+            scope="declared event graph only, not native game optimality",
+            turn=states[root[0]]["turn"], limit=spec["limit"], routes=spec["routes"],
+            node_unit="one shared choice with all its replies"))
+
+    verify_bounds(spec, result)
+    return result
+
+
+def verify_bounds(spec, result):
+    """Replay both inequalities from visible histories, without running search.
+
+    A null lower denotes impossibility in this graph. A null upper provides
+    no guarantee. Neither direction establishes coverage of the native game.
+    """
+    states, root = spec["states"], _start(spec)
+    inf = spec["limit"] + 1
+    floor = inf if result["lower"] is None else integer(result["lower"], 1)
+    ceiling = inf if result["upper"] is None else integer(result["upper"], 1)
+    require(floor <= ceiling and (floor < inf or result["lower"] is None)
+            and (ceiling < inf or result["upper"] is None), "Invalid victory interval")
+    status = result["status"]
+    require(status == "no_guarantee" if floor == inf else
+            status == "optimal" if floor == ceiling else status in ("unknown", "budget"),
+            "Status does not match interval")
+    require(result["gap"] == (ceiling - floor if ceiling < inf else None), "Invalid gap")
+
+    def replay(rows, winning):
+        entries = {integer(r["id"]): r for r in rows}
+        require(len(entries) == len(rows), "Duplicate certificate ID")
+        pending, seen = [(root, 0)], {}
+        while pending:
+            group, index = pending.pop()
+            require(index in entries, "Missing certificate node")
+            if index in seen:
+                require(seen[index] == group, "Different histories mapped to one certificate node")
+                continue
+            seen[index] = group
+            node = entries[index]
+            row = states[group[0]]
+            require(_visible(node) == _visible(row), "Wrong visible history")
+            end = row.get("outcome")
+            require(all(states[k].get("outcome") == end for k in group), "Mixed terminal observations")
+            if winning:
+                require(row["turn"] <= integer(node["guaranteed_by"]) <= ceiling, "Late terminal or decision")
+                if end:
+                    require(end in ROUTES and node.get("outcome") == end, "Unproven terminal")
+                    continue
+                action = node["choice"]
+                require(action in _choices(states, group), "Invalid policy action")
+                replies = _replies(states, group, action)
+                ids = node["replies"]
+                require(len(ids) == len(replies), "Missing policy response")
+                for child, child_id in zip(replies.values(), ids, strict=True):
+                    require(integer(child_id) in entries and
+                            integer(entries[child_id]["guaranteed_by"]) <= node["guaranteed_by"],
+                            "Missing or late policy reply")
+                    pending.append((child, child_id))
+            elif node.get("reason") == "loss":
+                require(end == "loss", "Unproven loss")
+            elif node.get("reason") == "time":
+                require(row["turn"] + int(end is None) >= floor, "Time bound is too early")
+            else:
+                answers = node["responses"]
+                require(not end and set(answers) == set(_choices(states, group)), "Incomplete refutation")
+                for action, child_id in answers.items():
+                    require(integer(child_id) in entries, "Missing adverse reply")
+                    replies = _replies(states, group, action)
+                    signal = _visible(entries[child_id])
+                    require(signal in replies, "Invented adverse reply")
+                    pending.append((replies[signal], child_id))
+        require(seen.keys() == entries.keys(), "Unused certificate node")
+
+    replay(result["refutation"], False)
+    if ceiling < inf:
+        replay(result["policy"], True)
+        start = next(r for r in result["policy"] if r["id"] == 0)
+        expected = [dict(turn=start["turn"], choice=start["choice"])] if "choice" in start else []
+        require(result["first_decisions"] == expected, "Unverified first decision")
+    else:
+        require(not result["policy"] and not result["first_decisions"], "Unsupported policy")

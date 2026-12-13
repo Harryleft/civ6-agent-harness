@@ -1,6 +1,6 @@
 """Endpoint observations only. No inference that a particular action caused a change."""
 from .search import require
-from .turn import checked
+from .turn import checked, loyalty_window
 
 
 def changes(previous, current):
@@ -21,7 +21,14 @@ def changes(previous, current):
     for cid in sorted(a.keys() & b.keys()):
         x, y = a[cid], b[cid]
         delta = changed(x, y, ("currently_building", "production_turns_left", "production",
-                               "population", "science", "culture", "gold", "housing", "amenities"))
+                               "population", "science", "culture", "gold", "housing", "amenities",
+                               "loyalty", "loyalty_per_turn", "religion_majority_id"))
+        last, now = loyalty_window(x), loyalty_window(y)
+        if last != now:
+            delta["loyalty_window"] = [last, now]
+        if elapsed and last["trend"] == "falling" and now["trend"] != "unknown":
+            expected = max(0, x["loyalty"] + elapsed * x["loyalty_per_turn"])
+            delta["loyalty_error_vs_frozen_rate"] = y["loyalty"] - expected
         # Only compare ETA for the same reported item. A repeated project may
         # be a new instance, so this is a drift signal, not a completion proof.
         if (x["currently_building"] == y["currently_building"] not in ("nothing", "QUEUE_CURRENT_ITEM_UNKNOWN")
@@ -41,7 +48,8 @@ def changes(previous, current):
     for pid in sorted(p.keys() & q.keys()):
         delta = changed(p[pid], q[pid], ("score", "diplomatic_vp", "science_vp", "science_rate",
                                          "techs_researched", "civics_completed", "military_strength",
-                                         "religion_cities", "tourism", "staycationers"))
+                                         "religion_cities", "tourism", "staycationers",
+                                         "religion_civilizations", "culture_visiting", "culture_required"))
         if delta:
             victory[str(pid)] = delta
     return dict(turns=[old["turn"], new["turn"]], elapsed=elapsed,

@@ -37,6 +37,31 @@ def checked(frame):
     return data
 
 
+def loyalty_window(city):
+    """A frozen-rate scenario. Positive native countdowns can mean recovery."""
+    value, rate = city.get("loyalty"), city.get("loyalty_per_turn")
+    if not all(type(x) in (float, int) and math.isfinite(x) for x in (value, rate)) or value < 0:
+        return {"trend": "unknown", "turns_to_zero_at_current_rate": None}
+    return dict(trend="falling" if rate < 0 else "rising" if rate > 0 else "flat",
+                turns_to_zero_at_current_rate=math.ceil(Fraction(value) / -Fraction(rate)) if rate < 0 else None)
+
+
+def recheck(data, intended):
+    # A founder, a city's current majority and a unit's religion can all differ.
+    if intended is not None:
+        require(label(intended).startswith("RELIGION_") and intended != "RELIGION_",
+                "Use a native RELIGION_ identifier")
+    units = []
+    for unit in data["units"]:
+        if unit.get("unit_type") not in ("UNIT_MISSIONARY", "UNIT_APOSTLE"):
+            continue
+        actual = unit.get("religion")
+        status = "unknown" if not intended or not actual else "match" if intended == actual else "mismatch"
+        units.append(dict(unit_id=unit["unit_id"], actual=actual, intended=intended, alignment=status))
+    return dict(loyalty={str(c["city_id"]): loyalty_window(c) for c in data["cities"]["cities"]},
+                spread_units=units, scope="snapshot only; no flip, spread legality or conversion guarantee")
+
+
 def clocks(victory):
     """Current rates only; a rival estimate is never a hard bound on our deadline."""
     rows = []
@@ -55,6 +80,15 @@ def clocks(victory):
                                                         math.ceil((needed-current)/speed) if speed else None)
         if "VICTORY_DIPLOMATIC" in enabled and victory.get("diplomatic_vp_needed"):
             row["diplomatic_points_left"] = max(0, victory["diplomatic_vp_needed"]-player["diplomatic_vp"])
+        for route, prefix, current, threshold in (
+            ("VICTORY_CULTURE", "culture", "culture_visiting", "culture_required"),
+            ("VICTORY_RELIGIOUS", "religion", "religion_civilizations", "religion_civilizations_required"),
+        ):
+            have, need = player.get(current), player.get(threshold)
+            # GameCore may serialize whole counts as 3.0. Missing data is not zero.
+            if (route in enabled and all(type(x) in (int, float) and math.isfinite(x)
+                                         and x == int(x) for x in (have, need)) and need > 0 and have >= 0):
+                row[prefix + "_gap"] = max(0, int(need - have))
         rows.append(row)
     require(victory["local_player_id"] in seen, "Missing player in victory report")
     return rows
@@ -120,7 +154,7 @@ def science_window(data, deadline, cap):
 def turn_model(frame, config, *, focus=None):
     data = checked(frame)
     overview, victory = data["overview"], data["victory"]
-    fields(config, (), ("values", "caps", "horizon", "reserve", "purchases", "replan", "station_cap", "worlds", "metric", "target"))
+    fields(config, (), ("values", "caps", "horizon", "reserve", "purchases", "replan", "station_cap", "worlds", "metric", "target", "intended_religion"))
     values = config.get("values")
     caps = config.get("caps", {})
     reserve = config.get("reserve", {})
@@ -160,6 +194,11 @@ def turn_model(frame, config, *, focus=None):
             require(k in {f"production_{i}" for i in cities}, "Foreign production section")
     groups, warnings, missing = [], [], []
     candidates, sites, quotes = {}, {}, {}
+    omissions = []
+
+    def omit(action, reason):
+        omissions.append(dict(group=groups[-1]["name"], action=action, reason=reason))
+
     def group(name):
         options = [dict(name="hold", gain=0)]
         groups.append(dict(name=name, options=options))
@@ -167,12 +206,12 @@ def turn_model(frame, config, *, focus=None):
 
     def add(options, item, action, turns, spend=None):
         if values is not None and item not in values:
-            return
+            return omit(action, "unvalued")
         if type(turns) is not int or turns < 0:
             missing.append(action)
-            return
+            return omit(action, "missing_eta")
         if turns > horizon:
-            return
+            return omit(action, "outside_horizon")
         gain = values[item] if values is not None else horizon+1-turns
         costs = dict(spend or {})
         if item in caps:
@@ -184,6 +223,8 @@ def turn_model(frame, config, *, focus=None):
             if focus == groups[-1]["name"]:
                 quotes[action] = dict(quoted_turns=turns,
                                       spend_now={k: float(v) for k, v in (spend or {}).items()})
+        else:
+            omit(action, "zero_value")
 
     for city_id, city in cities.items():
         key = f"production_{city_id}"
@@ -208,6 +249,8 @@ def turn_model(frame, config, *, focus=None):
                 item["is_repair"] is True and type(item["repair_x"]) is int
                 and type(item["repair_y"]) is int and min(item["repair_x"], item["repair_y"]) >= 0
             ):
+                if item["can_produce"] is True and name != current:
+                    omit(name, "verify_placement")
                 if item["can_produce"] is True and (values is None or name in values):
                     sites.setdefault(str(city_id), []).append(name)
                 continue
@@ -273,6 +316,16 @@ def turn_model(frame, config, *, focus=None):
                    constraints="current quotes and explicit limits only; recheck shared slots and legality after every change")
     if focus is not None:
         context["quotes"] = quotes
+    context["omissions"] = omissions
+    context["native_optimality"] = "unknown"
+    for row in context["clocks"]:
+        if row["player"] != victory["local_player_id"] and row.get("religion_gap") in (0, 1):
+            warnings.append(f"Recheck religious victory for player {row['player']}: "
+                            f"civilizations remaining {row['religion_gap']}; no safe turn bound")
+    context["recheck"] = recheck(data, config.get("intended_religion"))
+    for unit in context["recheck"]["spread_units"]:
+        if unit["alignment"] != "match":
+            warnings.append(f"Check religion before spreading with unit {unit['unit_id']}: {unit['alignment']}")
     context["science"] = science_window(data, horizon, integer(config.get("station_cap", len(cities))))
     if not any(len(g["options"]) > 1 for g in groups):
         return None, context

@@ -204,3 +204,37 @@ def test_previous_branch_cannot_supply_a_future_observation():
     assert result["first_decisions"] == [dict(turn=140, choice="keep options")]
     assert result["lower"] == result["upper"] == 166
     replay(fresh, result)
+
+
+@pytest.mark.parametrize("damage", [
+    lambda d: d["refutation"][0]["responses"].pop("commit"),
+    lambda d: d["refutation"][0]["responses"].update(commit=d["refutation"][0]["responses"]["wait"]),
+    lambda d: d["policy"][0]["replies"].pop(),
+    lambda d: d["policy"][-1].update(turn=145),
+    lambda d: d["first_decisions"][0].update(choice="commit"),
+    lambda d: d.update(lower=167, upper=167),
+])
+def test_reject_corrupted_two_sided_proof(damage):
+    spec = example()
+    receipt = planning.optimize(spec)
+    planning.verify_victory_bounds(spec, receipt)
+    damage(receipt)
+    with pytest.raises(ValueError):
+        planning.verify_victory_bounds(spec, receipt)
+
+
+def test_observed_defeat_and_untried_defense_cannot_certify_a_win():
+    spec = dict(kind="victory", limit=330, routes=["diplomacy", "religion"], start=["risk"],
+                states={"risk": dict(turn=88, observation="three of four",
+                                     actions={"continue": ["loss"], "replan": ["open"]}),
+                        "loss": dict(turn=95, observation="defeat", outcome="loss"),
+                        "open": dict(turn=89, observation="unmeasured", outcome="unknown")})
+    d = planning.optimize(spec)
+    assert d["native_optimality"] == d["status"] == "unknown"
+    assert d["upper"] is None and d["first_decisions"] == []
+    del spec["states"]["risk"]["actions"]["replan"]
+    d = planning.optimize(spec)
+    assert d["status"] == "no_guarantee" and d["native_optimality"] == "unknown"
+    d["refutation"][0]["responses"].clear()
+    with pytest.raises(ValueError):
+        planning.verify_victory_bounds(spec, d)
