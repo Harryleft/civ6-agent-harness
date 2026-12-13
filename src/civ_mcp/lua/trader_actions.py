@@ -1,9 +1,10 @@
 import re
 
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
 from civ_mcp.lua._query_lib import LUA_TRADE_PATH, LUA_TRADER_ROUTES
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, fmt_num, j, one_row
 
-_CTX = W_CORE + LUA_TRADER_ROUTES + LUA_TRADE_PATH + '''
+_CTX = W_CORE + LUA_GAME_TERMINAL + LUA_TRADER_ROUTES + LUA_TRADE_PATH + '''
 local function integer(v) return wInt(v,0,"IDENTITY_OR_COUNT_UNAVAILABLE") end
 local function traderFor(owner,id) local u=wUnit(owner,id,"TRADER_ID_CHANGED",true);local row=GameInfo.Units[u:GetType()];assert(row and row.MakeTradeRoute==true,"NOT_A_TRADER");return u end
 local function cityAt(x,y) local c=CityManager.GetCityAt(x,y);assert(c and c:GetX()==x and c:GetY()==y,"CITY_UNAVAILABLE");return {id=integer(c:GetID()),owner=integer(c:GetOwner()),x=x,y=y} end
@@ -62,6 +63,7 @@ local ok,r=pcall(function()
  local origin,destination=cityAt(initial.x,initial.y),cityAt({x},{y})
  assert(origin.owner==owner,"ORIGIN_NOT_OWNED");assert(origin.owner~=destination.owner or origin.id~=destination.id,"ALREADY_AT_DESTINATION")
  local function checkRequest()
+  assert(not gameTerminal(owner),"GAME_OVER")
   local current=traderFor(owner,{unit_id})
   eqMap(initial,traderIdentity(current),"TRADER_CHANGED")
   assert(sameCity(origin) and sameCity(destination),"CITY_CHANGED")

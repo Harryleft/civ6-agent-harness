@@ -159,11 +159,14 @@ end
 local function collectDestinations()
 local me = Game.GetLocalPlayer()
 if gameTerminal(me) then return "UNAVAILABLE", "GAME_OVER" end
+local turn = Game.GetCurrentGameTurn()
+assert(integer(turn) and turn>=0)
 local unit = UnitManager.GetUnit(me, {unit_index % 65536})
 if unit == nil then return "UNAVAILABLE", "Trader no longer exists" end
 if {unit_index} >= 65536 and unit:GetID() ~= {unit_index} then return "UNAVAILABLE", "Trader identity changed" end
 assert(unit:GetOwner()==me and integer(unit:GetID()) and unit:GetID()>=0 and unit:GetID()%65536=={unit_index % 65536})
-local unitInfo = GameInfo.Units[unit:GetType()]
+local uid,unitType = unit:GetID(),unit:GetType()
+local unitInfo = GameInfo.Units[unitType]
 if not nativeBoolean(unitInfo.MakeTradeRoute) then return "UNAVAILABLE", "Unit is not a trader" end
 local moves = unit:GetMovesRemaining()
 if type(moves) ~= "number" or moves<0 or moves~=moves or math.abs(moves)==math.huge then error("Trader movement unknown") end
@@ -212,17 +215,20 @@ local function enrichDest(i, city, cx, cy)
 end
 local diplo = Players[me]:GetDiplomacy()
 local visibility = PlayersVisibility[me]
+local reviewed = {{}}
 for i = 0, 62 do
     local player = Players[i]
     if player and nativeBoolean(player:IsAlive()) and (i == me or nativeBoolean(diplo:HasMet(i))) then
         for _, city in player:GetCities():Members() do
             local cx, cy = city:GetX(), city:GetY()
             assert(integer(cx) and cx>=0 and integer(cy) and cy>=0)
-            assert(city:GetOwner()==i and integer(city:GetID()) and city:GetID()>=0)
-            if not (i == me and city:GetID() == origCID) and nativeBoolean(visibility:IsRevealed(cx, cy)) then
+            local cid=city:GetID()
+            assert(city:GetOwner()==i and integer(cid) and cid>=0)
+            if not (i == me and cid == origCID) and nativeBoolean(visibility:IsRevealed(cx, cy)) then
                 local tParams = tradeParams(cx,cy,ux,uy)
                 if nativeBoolean(UnitManager.CanStartOperation(unit, opHash, nil, tParams)) then
-                    if tradePath(tm,me,origCID,ux,uy,i,city:GetID(),cx,cy) then
+                    if tradePath(tm,me,origCID,ux,uy,i,cid,cx,cy) then
+                        reviewed[#reviewed+1]={{city=city,owner=i,id=cid,x=cx,y=cy}}
                         enrichDest(i, city, cx, cy)
                     end
                 end
@@ -230,6 +236,22 @@ for i = 0, 62 do
         end
     end
 end
+-- A preview is not a reservation. Re-read the shared facts even for an
+-- empty list, so a stale trader is not reported as having no destinations.
+for _,d in ipairs(reviewed) do
+    assert(d.city:GetOwner()==d.owner and d.city:GetID()==d.id and d.city:GetX()==d.x and d.city:GetY()==d.y)
+    assert(Players[d.owner]:IsAlive()==true and (d.owner==me or diplo:HasMet(d.owner)==true))
+    assert(visibility:IsRevealed(d.x,d.y)==true)
+end
+local current=UnitManager.GetUnit(me,{unit_index % 65536})
+assert(current:GetID()==uid and current:GetOwner()==me and current:GetType()==unitType)
+assert(current:GetX()==ux and current:GetY()==uy and current:GetMovesRemaining()==moves)
+local origin=CityManager.GetCityAt(ux,uy)
+assert(origin:GetOwner()==me and origin:GetID()==origCID and origin:GetX()==ux and origin:GetY()==uy)
+local trade=Players[me]:GetTrade()
+assert(trade:GetNumOutgoingRoutes()==used and trade:GetOutgoingRouteCapacity()==cap)
+for _,route in ipairs(routesFor(me)) do assert(route.TraderUnitID~=uid) end
+assert(Game.GetLocalPlayer()==me and Game.GetCurrentGameTurn()==turn and not gameTerminal(me))
 return #destRows > 0 and "AVAILABLE" or "EMPTY", ""
 end
 local ok, status, reason = pcall(collectDestinations)
@@ -297,6 +319,11 @@ def _xy(value: str) -> tuple[int, int]:
 
 def _trade_facts(parts: list, start: int) -> dict:
     domestic, city_state, quest = parts[start:start + 3]
+    labels = parts[2:5] if start == 5 else parts[1:3]
+    if not all(v.strip() for v in labels):
+        raise ValueError("Missing trade endpoint or owner")
+    if not domestic and labels[-1] == "Domestic":
+        raise ValueError("Conflicting international route owner")
     if (domestic and city_state) or (quest and city_state is not True):
         raise ValueError("Inconsistent trade quest or city-state identity")
     return {
@@ -349,7 +376,7 @@ def parse_trade_routes_response(lines: list[str]) -> TradeRouteStatus:
             ))
         else:
             raise ValueError("Malformed trade route roster row")
-    if (len({t.unit_id for t in traders}) != total or sum(t.on_route for t in traders) != active
+    if (len({t.unit_id % 65536 for t in traders}) != total or sum(t.on_route for t in traders) != active
             or any(min(t.unit_id, t.x, t.y) < 0 for t in traders)):
         raise ValueError("Inconsistent trade route roster")
     return TradeRouteStatus(
@@ -370,6 +397,8 @@ def parse_trade_destinations_response(lines: list[str], *, expected_unit: int) -
         raise ValueError("TRADE_DESTINATIONS_UNKNOWN|Mismatched trader receipt")
     if len(records) != count + 1 or (status != "AVAILABLE" and count != 0):
         raise ValueError("TRADE_DESTINATIONS_UNKNOWN|Inconsistent native candidate count")
+    if ((status in {"AVAILABLE", "EMPTY"} and reason) or (status == "UNAVAILABLE" and not reason.strip())):
+        raise ValueError("TRADE_DESTINATIONS_UNKNOWN|Inconsistent destination status and reason")
     if status == "UNAVAILABLE":
         raise ValueError("TRADE_DESTINATIONS_UNAVAILABLE|" + reason)
     if status not in {"AVAILABLE", "EMPTY"}:

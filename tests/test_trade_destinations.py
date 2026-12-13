@@ -61,7 +61,7 @@ UnitManager={GetUnit=function() return unit end,GetActivityType=function() retur
  RequestOperation=function() writes=writes+1; error('query wrote native state') end}
 tradeManager={GetTradeRoutePath=function(_,_,_,owner,id)
  for _,c in pairs(cities[owner]) do if c:GetID()==id then return paths[c:GetX()..','..c:GetY()] end end end}
-Game={GetWinningTeam=function() return -1 end,GetLocalPlayer=function() return 0 end,GetTradeManager=function() return tradeManager end,
+Game={GetCurrentGameTurn=function() return 20 end,GetWinningTeam=function() return -1 end,GetLocalPlayer=function() return 0 end,GetTradeManager=function() return tradeManager end,
  GetQuestsManager=function() return {} end}
 GameInfo={Units={[1]={MakeTradeRoute=true}},UnitOperations={UNITOPERATION_MAKE_TRADE_ROUTE={Hash=100}},Quests={}}
 CityManager={GetCityAt=function() return origin end}
@@ -354,3 +354,21 @@ def test_preview_cannot_alias_both_origin_coordinates():
     with pytest.raises(ValueError, match="TRADE_DESTINATIONS_UNKNOWN"):
         conn.query()
     assert conn.lua.eval("next(checks)") is None
+
+
+@pytest.mark.parametrize("change", [
+    "Game.GetWinningTeam=function()return 1 end", "Game.GetCurrentGameTurn=function() return 21 end",
+    "unit.GetID=function()return 131077 end",
+    "moves=0", "capacity=0", "outgoing=1",
+    "unit.GetX=function()return 11 end",
+    "origin.GetID=function()return 12 end",
+    "known.GetOwner=function()return 2 end",
+    "met[1]=false", "revealed['20,20']=false",
+])
+def test_preview_does_not_outlive_its_trader_or_city(change):
+    conn = TradeConn()
+    conn.lua.execute("local check=UnitManager.CanStartOperation;UnitManager.CanStartOperation=function(...) "
+                     "local allowed=check(...); " + change + ";return allowed end")
+    with pytest.raises(ValueError, match="TRADE_DESTINATIONS_(UNKNOWN|UNAVAILABLE)"):
+        conn.query()
+    assert conn.lua.eval("writes") == 0

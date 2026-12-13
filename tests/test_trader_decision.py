@@ -58,3 +58,46 @@ def test_spy_at_visible_foreign_center_agrees_with_unit_and_diplomacy(field, val
     game = TraderEgypt()
     game.edit("SPY_JSON", "SPY", field, value, index=1)
     assert game.report()["sections"]["spies"]["status"] == "unknown"
+
+
+def trade_rows(stage, index):
+    rows = [s for s in SAMPLES[stage]["rows"] if s.startswith("TRADE_")]
+    tag, frame = rows[index].split("|", 1)
+    return tag, json.loads(frame)
+
+
+@pytest.mark.parametrize("damage", ["empty_name", "blank_owner", "active_slot", "foreign_domestic", "missing_stops"])
+def test_active_route_integrity(damage):
+    tag, frame = trade_rows("after", 0)
+    route, status = frame["rows"]
+    if damage == "empty_name":
+        route[2] = ""
+    elif damage == "blank_owner":
+        route[4] = "  "
+    elif damage == "active_slot":
+        status[-1] += 1
+        frame["rows"].append(["IDLE_TRADER", route[1] + 65536, "14,9", True])
+    elif damage == "foreign_domestic":
+        route[5] = False
+    else:
+        route[3] = " "
+    with pytest.raises(ValueError):
+        lua.parse_trade_routes_response([tag + "|" + json.dumps(frame)])
+
+
+@pytest.mark.parametrize("damage", ["refusal", "blank_city", "blank_owner", "foreign_domestic", "missing_reason"])
+def test_destination_never_certifies_ambiguous_preview(damage):
+    tag, frame = trade_rows("after" if damage == "missing_reason" else "before", 1)
+    rows = frame["rows"]
+    if damage == "refusal":
+        rows[0][2] = "Trader has no moves"
+    elif damage == "blank_city":
+        rows[1][1] = " "
+    elif damage == "blank_owner":
+        rows[1][2] = ""
+    elif damage == "foreign_domestic":
+        rows[1][4] = False
+    else:
+        rows[0][2] = ""
+    with pytest.raises(ValueError, match="TRADE_DESTINATIONS_UNKNOWN"):
+        lua.parse_trade_destinations_response([tag + "|" + json.dumps(frame)], expected_unit=1966093)

@@ -195,6 +195,7 @@ def test_direct_request_rechecks_preview_constraints_even_if_native_start_return
 
 
 @pytest.mark.parametrize("during_check", [
+    "Game.GetWinningTeam=function()return 1 end",
     "foreign.owner=2", "foreign.id=131075", "origin.id=131073", "units[196608].x=20",
     "units[196608].moves=0", "busy=true", "turn=turn+1", "capacity=0",
     "Players[0].GetDiplomacy=function() return {HasMet=function()return false end} end",
