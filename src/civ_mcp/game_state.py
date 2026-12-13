@@ -1142,12 +1142,18 @@ end
         )
 
     @_guard_pending_mutation
-    async def review_governor_idle(self) -> str:
+    async def review_governor_idle(self, expected_titles: int | None = None) -> str:
+        if expected_titles is not None and (_bad_ints(expected_titles) or not expected_titles):
+            return preparation_refusal(["ERR:GOVERNOR_IDLE_REFUSED|Expected a positive balance from governor list."])
         return await self._submit_witness(
             "review_governor_idle", None, tag="GOVERNOR_IDLE", scoped=True, token_detail=True,
-            build_submit=lq.build_governor_idle_review, build_query=lambda _, t: lq.build_governor_idle_query(t),
-            confirm=lambda rows, scope, t: lq.confirm_governor_idle(rows, scope.owner, t),
-            guidance="Repeat review_governor_idle to confirm the original reminder only. ",
+            intent=(expected_titles,), details={"expected_titles": expected_titles},
+            mismatch=lambda prev: self._pending_unknown("confirm the original governor reminder and title balance")
+            if prev.kind == "review_governor_idle" else None,
+            build_submit=lambda t: lq.build_governor_idle_review(t, expected_titles),
+            build_query=lambda _, t: lq.build_governor_idle_query(t, expected_titles),
+            confirm=lambda rows, scope, t: lq.confirm_governor_idle(rows, scope.owner, t, expected_titles),
+            guidance="Repeat review_governor_idle with the original arguments to confirm only. ",
         )
 
     async def _governor_action(self, operation: str, governor_type: str, *, promotion_type: str | None = None,

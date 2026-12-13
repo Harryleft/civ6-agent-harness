@@ -45,6 +45,7 @@ CASES = [
     ('city-state keep 13 --dry-run','keep_envoys',{'expected_tokens':13},True),
     ('city-state envoy 5 --dry-run','send_envoy',{'player_id':5},True),
     ('governor review --dry-run','review_governor_idle',{},True),
+    ('governor review --keep-titles 6 --dry-run','review_governor_idle',{'expected_titles':6},True),
     ('governor list','get_governors',{},False),
     ('governor appoint GOVERNOR_THE_EDUCATOR --dry-run','appoint_governor',{'governor_type':'GOVERNOR_THE_EDUCATOR'},True),
     ('governor assign GOVERNOR_THE_EDUCATOR 65536 --dry-run','assign_governor',{'governor_type':'GOVERNOR_THE_EDUCATOR','city_id':65536},True),

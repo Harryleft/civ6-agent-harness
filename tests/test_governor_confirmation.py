@@ -225,3 +225,66 @@ UI.RequestPlayerOperation=function(...) submit(...);return false end
     game=GameState(conn)
     assert "OUTCOME_UNKNOWN" in asyncio.run(getattr(game,method)(*args))
     assert game.pending_action_summary and conn.lua.eval("#submissions")==1
+
+
+def opportunity():
+    conn, game = idle_governor()
+    conn.lua.execute("EndTurnBlockingTypes.ENDTURN_BLOCKING_GOVERNOR_OPPORTUNITY=82;blocker=82;points=21")
+    return conn, game
+
+
+def test_opportunity_requires_explicit_matching_title_balance():
+    conn, game = opportunity()
+    for args in [(), (7,), (True,), (0,)]:
+        assert "REFUSED" in asyncio.run(game.review_governor_idle(*args))
+    assert conn.lua.eval("reviews")==0
+    assert "GOVERNOR_TITLES_KEPT|remaining:6" in asyncio.run(game.review_governor_idle(6))
+    assert conn.lua.eval("considered and points==21 and spent==15 and reviews==1 and #submissions==0")
+
+
+def test_unconfirmed_opportunity_cannot_become_an_idle_review():
+    conn, game = opportunity()
+    conn.lua.execute("deferred=true")
+    assert "OUTCOME_UNKNOWN" in asyncio.run(game.review_governor_idle(6))
+    conn.lua.execute("considered=true;blocker=81")
+    assert "OUTCOME_UNKNOWN" in asyncio.run(game.review_governor_idle())
+    assert "OUTCOME_UNKNOWN" in asyncio.run(game.review_governor_idle(5))
+    assert "GOVERNOR_TITLES_KEPT" in asyncio.run(game.review_governor_idle(6))
+    assert conn.lua.eval("reviews")==1
+
+
+@pytest.mark.parametrize("change", [
+    "turn=42", "busy=true", "blocker=0", "Game.GetWinningTeam=function()return 1 end",
+    "considered=true", "points=16",
+])
+def test_idle_must_still_be_current_after_balance_observation(change):
+    conn,game=idle_governor()
+    conn.lua.execute("Players[0]:GetGovernors().GetGovernorPointsSpent=function() "+change+";return spent end")
+    assert "REFUSED" in asyncio.run(game.review_governor_idle())
+    assert conn.lua.eval("reviews")==0
+
+
+@pytest.mark.parametrize("change", ["turn=42", "busy=true", "Game.GetWinningTeam=function()return 3 end",
+                                    "spent=1", "GameInfo.Governors[101].Index=2"])
+def test_governor_preflight_cannot_spend_in_a_different_state(change):
+    conn=GovernorConn()
+    conn.lua.execute("Players[0]:GetGovernors().CanEverAppointGovernor=function() "+change+";return true end")
+    assert "REFUSED" in asyncio.run(GameState(conn).appoint_governor(GOV))
+    assert conn.lua.eval("#submissions")==0
+
+
+@pytest.mark.parametrize("change", ["cities[65537].owner=2", "cities[65537].x=11", "cities[65537].id=131073"])
+def test_assignment_rechecks_the_city_after_permission(change):
+    conn=GovernorConn()
+    conn.lua.execute("addGovernor(101);Players[0]:GetGovernors().CanAssignGovernor=function() "+change+";return true end")
+    assert "REFUSED" in asyncio.run(GameState(conn).assign_governor(GOV,65537))
+    assert conn.lua.eval("#submissions")==0
+
+
+@pytest.mark.parametrize("change", ["turn=42", "busy=true", "GameInfo.Governors[101].Hash=102", "points=0"])
+def test_governor_readback_cannot_certify_a_mixed_observation(change):
+    conn=GovernorConn()
+    conn.lua.execute("Players[0]:GetGovernors().GetGovernorPointsSpent=function() if #submissions>0 then "+change+" end;return spent end")
+    game=GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(game.appoint_governor(GOV))
+    assert game.pending_action_summary and conn.lua.eval("#submissions")==1

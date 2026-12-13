@@ -763,6 +763,8 @@ def narrate_governors(gov: lq.GovernorStatus) -> str:
         ], when=bool(gov.available_to_appoint)),
         None if gov.game_over else "\nUse appoint_governor/assign_governor/promote_governor(governor_type, promotion_type).",
         None if gov.game_over else "If an idle reminder still blocks the turn after review, governor review acknowledges it without assigning or spending titles.",
+        fragment(f"For a governor opportunity, governor review --keep-titles {gov.points_available} retains the available titles.",
+                 not gov.game_over and gov.points_available > 0),
     )
 
 

@@ -1,11 +1,23 @@
 import re
 
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
 from civ_mcp.lua._query_lib import LUA_GOVERNOR_COUNTDOWN
 from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, one_row
 
 
-_CONTEXT = W_CORE + '''
+_CONTEXT = W_CORE + LUA_GAME_TERMINAL + '''
 local integer=wInt
+local function live(r)
+ assert(not gameTerminal(r.owner) and UI.IsGameCoreBusy()==false and sameScope(r),"GOVERNOR_SCOPE_CHANGED")
+end
+local function checkTypes(r)
+ local gov=GameInfo.Governors[r.governor]
+ assert(gov.GovernorType==r.governor and gov.Index==r.index and gov.Hash==r.hash,"GOVERNOR_CHANGED")
+ if r.promotion then
+  local p=GameInfo.GovernorPromotions[r.promotion]
+  assert(p.GovernorPromotionType==r.promotion and p.Index==r.promotionIndex and p.Hash==r.promotionHash,"PROMOTION_CHANGED")
+ end
+end
 '''
 
 
@@ -17,13 +29,13 @@ local token={j(token)}
 local ok,r=pcall(function()
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  local owner=Game.GetLocalPlayer()
+ local r=wScope(owner,{{token=token,operation={j(operation)},governor={j(governor_type)}}})
  local pg=Players[owner]:GetGovernors()
  local gov=GameInfo.Governors[{j(governor_type)}]
  assert(gov and integer(gov.Index)>=0 and integer(gov.Hash),"GOVERNOR_NOT_FOUND")
  local has=pg:HasGovernor(gov.Hash)
  assert(type(has)=="boolean","GOVERNOR_STATUS_UNAVAILABLE")
- local r={{token=token,operation={j(operation)},governor={j(governor_type)},
-  hash=gov.Hash,owner=owner}}
+ r.hash,r.index=gov.Hash,gov.Index
  if r.operation~="assign_governor" then
   r.spent=integer(pg:GetGovernorPointsSpent());assert(r.spent>=0,"TITLE_BASELINE_UNAVAILABLE")
  end
@@ -39,7 +51,7 @@ local ok,r=pcall(function()
   local promo=GameInfo.GovernorPromotions[{j(promotion_type) if promotion_type is not None else 'nil'}]
   assert(promo and integer(promo.Index)>=0 and integer(promo.Hash),"PROMOTION_NOT_FOUND")
   r.promotion={j(promotion_type) if promotion_type is not None else 'nil'}
-  r.promotionHash=promo.Hash
+  r.promotionHash,r.promotionIndex=promo.Hash,promo.Index
   r.noop=pg:GetGovernor(gov.Hash):HasPromotion(promo.Hash)
   assert(type(r.noop)=="boolean","PROMOTION_STATUS_UNAVAILABLE")
   if not r.noop then assert(pg:CanEarnPromotion(gov.Hash,promo.Hash)==true,"CANNOT_PROMOTE") end
@@ -47,7 +59,6 @@ local ok,r=pcall(function()
   r.params={{[PlayerOperations.PARAM_GOVERNOR_TYPE]=gov.Index,[PlayerOperations.PARAM_GOVERNOR_PROMOTION_TYPE]=promo.Index}}
  elseif r.operation=="assign_governor" then
   assert(has,"GOVERNOR_NOT_APPOINTED")
-  wScope(owner,r)
   r.targetOwner=integer({j(target_owner) if target_owner is not None else 'owner'})
   assert(r.targetOwner>=0 and r.targetOwner<=63,"TARGET_OWNER_UNAVAILABLE")
   local city=wCity(r.targetOwner,{city_id if city_id is not None else 'nil'})
@@ -62,10 +73,19 @@ local ok,r=pcall(function()
    [PlayerOperations.PARAM_CITY_DEST]=r.city,[PlayerOperations.PARAM_PLAYER_ONE]=r.targetOwner}}
   assert(sameScope(r),"ASSIGNMENT_SCOPE_CHANGED")
  end
+ if r.operation=="assign_governor" then
+  local target=wCity(r.targetOwner,r.city)
+  assert(target:GetX()==r.cityX and target:GetY()==r.cityY,"CITY_POSITION_CHANGED")
+ else
+  local total=integer(pg:GetGovernorPoints(),0)
+  assert(total>=r.spent and (r.noop or total>r.spent),"NO_GOVERNOR_TITLES")
+  assert(pg:GetGovernorPointsSpent()==r.spent,"TITLE_BASELINE_CHANGED")
+ end
  if not r.noop then
-  if r.operation~="assign_governor" then assert(integer(pg:GetGovernorPoints())>r.spent,"NO_GOVERNOR_TITLES") end
   assert(type(UI.RequestPlayerOperation)=="function" and r.op~=nil,"OPERATION_UNAVAILABLE")
  end
+ checkTypes(r)
+ live(r)
  return r
 end)
 if not ok then print("ERR:GOVERNOR_REFUSED|"..tostring(r));print("{SENTINEL}");return end
@@ -73,7 +93,8 @@ if not (__civmcpGovernor and __civmcpGovernor.token==token) then
  __civmcpGovernor=r
  if not r.noop then
   r.entered=true
-  r.returned=UI.RequestPlayerOperation(r.owner,r.op,r.params)~=false
+  local result=UI.RequestPlayerOperation(r.owner,r.op,r.params)
+  r.returned=result==nil or result==true
  end
 end
 print("OK:GOVERNOR_REQUESTED|"..r.operation.."|"..r.governor)
@@ -88,14 +109,14 @@ local r=__civmcpGovernor
 local ok,detail=pcall(function()
  assert(type(r)=="table" and r.token=={j(token)} and r.operation=={j(operation)}
   and r.governor=={j(governor_type)},"RECEIPT_MISSING_OR_MISMATCHED")
- assert(r.noop or r.entered==true and r.returned==true,"REQUEST_NOT_RETURNED")
+ assert(type(r.noop)=="boolean" and (r.noop and not r.entered or not r.noop and r.entered==true and r.returned==true),"REQUEST_NOT_RETURNED")
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  local pg=Players[r.owner]:GetGovernors()
  assert(pg:HasGovernor(r.hash)==true and pg:GetGovernor(r.hash)~=nil,"GOVERNOR_UNCONFIRMED")
  local spent
  if r.operation~="assign_governor" then
   spent=integer(pg:GetGovernorPointsSpent())
-  assert(spent==r.spent+(r.noop and 0 or 1),"TITLE_DELTA_UNCONFIRMED")
+  assert(spent==r.spent+(r.noop and 0 or 1) and integer(pg:GetGovernorPoints(),0)>=spent,"TITLE_DELTA_UNCONFIRMED")
  end
  if r.operation=="promote_governor" then
   assert(r.promotion=={j(promotion_type) if promotion_type is not None else 'nil'},"PROMOTION_CHANGED")
@@ -123,7 +144,7 @@ local ok,detail=pcall(function()
  end
  return "spent:"..spent
 end)
-if ok then print("GOVERNOR_CONFIRMED|"..r.token.."|"..r.operation.."|"..r.governor.."|"..tostring(r.noop).."|"..detail)
+if ok and pcall(function() checkTypes(r);live(r) end) then print("GOVERNOR_CONFIRMED|"..r.token.."|"..r.operation.."|"..r.governor.."|"..tostring(r.noop).."|"..detail)
 else print("GOVERNOR_OBSERVED|{token}|"..tostring(detail)) end
 ''', _CONTEXT + LUA_GOVERNOR_COUNTDOWN)
 
@@ -156,29 +177,36 @@ def parse_governor_confirmation(lines: list[str], operation: str, governor_type:
     return confirmed_effect(f'{label}|{governor_type}|{row[5]}', noop=row[4] == 'true')
 
 
-def build_governor_idle_review(token: str) -> str:
+def build_governor_idle_review(token: str, expected_titles: int | None = None) -> str:
+    reminder = "IDLE" if expected_titles is None else "OPPORTUNITY"
     return emit(f'''
 local ok,r=pcall(function()
  local owner=Game.GetLocalPlayer()
+ local r=wScope(owner,{{token={j(token)},expected={expected_titles if expected_titles is not None else 'nil'}}})
  local pg=Players[owner]:GetGovernors()
- local idle=EndTurnBlockingTypes.ENDTURN_BLOCKING_GOVERNOR_IDLE
- assert(UI.IsGameCoreBusy()==false and scopeInteger(idle)
-  and NotificationManager.GetFirstEndTurnBlocking(owner)==idle,"NO_CURRENT_IDLE_REMINDER")
+ r.blocker=integer(EndTurnBlockingTypes.ENDTURN_BLOCKING_GOVERNOR_{reminder})
+ assert(NotificationManager.GetFirstEndTurnBlocking(owner)==r.blocker,"NO_CURRENT_{reminder}_REMINDER")
  assert(pg:HasTitleBeenConsidered()==false and type(pg.SetTitleConsidered)=="function","REVIEW_UNAVAILABLE")
- local earned,spent=integer(pg:GetGovernorPoints(),0),integer(pg:GetGovernorPointsSpent(),0)
- assert(spent<=earned,"TITLE_BALANCE_UNKNOWN")
- return wScope(owner,{{token={j(token)},earned=earned,spent=spent}})
+ r.earned,r.spent=integer(pg:GetGovernorPoints(),0),integer(pg:GetGovernorPointsSpent(),0)
+ assert(r.spent<=r.earned and (not r.expected or r.earned-r.spent==r.expected),"TITLE_BALANCE_CHANGED")
+ assert(pg:GetGovernorPointsSpent()==r.spent and pg:GetGovernorPoints()==r.earned
+  and pg:HasTitleBeenConsidered()==false and NotificationManager.GetFirstEndTurnBlocking(owner)==r.blocker,
+  "GOVERNOR_REMINDER_CHANGED")
+ live(r)
+ return r
 end)
 if not ok then print("ERR:GOVERNOR_IDLE_REFUSED|"..tostring(r));print("{SENTINEL}");return end
 if not (__civmcpIdleReview and __civmcpIdleReview.token==r.token) then
  __civmcpIdleReview=r
- r.returned=Players[r.owner]:GetGovernors():SetTitleConsidered(true)~=false
+ local result=Players[r.owner]:GetGovernors():SetTitleConsidered(true)
+ r.returned=result==nil or result==true
 end
 print("OK:GOVERNOR_IDLE_REQUESTED|{token}")
 ''', _CONTEXT)
 
 
-def build_governor_idle_query(token: str) -> str:
+def build_governor_idle_query(token: str, expected_titles: int | None = None) -> str:
+    reminder = "IDLE" if expected_titles is None else "OPPORTUNITY"
     return emit(f'''
 local r=__civmcpIdleReview
 local ok=pcall(function()
@@ -186,17 +214,21 @@ local ok=pcall(function()
  assert(UI.IsGameCoreBusy()==false)
  local pg=Players[r.owner]:GetGovernors()
  local nextBlocker=NotificationManager.GetFirstEndTurnBlocking(r.owner)
- local idle=EndTurnBlockingTypes.ENDTURN_BLOCKING_GOVERNOR_IDLE
- assert(scopeInteger(nextBlocker) and scopeInteger(idle) and nextBlocker~=idle)
+ assert(r.expected=={expected_titles if expected_titles is not None else 'nil'} and (not r.expected or r.earned-r.spent==r.expected))
+ assert(scopeInteger(nextBlocker) and scopeInteger(r.blocker) and nextBlocker~=r.blocker
+  and r.blocker==EndTurnBlockingTypes.ENDTURN_BLOCKING_GOVERNOR_{reminder})
  assert(pg:HasTitleBeenConsidered()==true and pg:GetGovernorPoints()==r.earned and pg:GetGovernorPointsSpent()==r.spent)
+ live(r)
 end)
-if ok then print("GOVERNOR_IDLE_REVIEWED|{token}|"..r.owner)
+if ok then print("GOVERNOR_IDLE_REVIEWED|{token}|"..r.owner.."|"..tostring(r.expected))
 else print("GOVERNOR_IDLE_UNVERIFIED|{token}") end
 ''', _CONTEXT)
 
 
-def confirm_governor_idle(rows: list[str], owner: int, token: str) -> str | None:
-    row = one_row(rows, "GOVERNOR_IDLE_REVIEWED|", 3, forbidden=("ERR:", "GOVERNOR_IDLE_UNVERIFIED|"))
-    if row and row[1:] == [token, str(owner)]:
+def confirm_governor_idle(rows: list[str], owner: int, token: str, expected_titles: int | None = None) -> str | None:
+    row = one_row(rows, "GOVERNOR_IDLE_REVIEWED|", 4, forbidden=("ERR:", "GOVERNOR_IDLE_UNVERIFIED|"))
+    if row and row[1:] == [token, str(owner), "nil" if expected_titles is None else str(expected_titles)]:
+        if expected_titles is not None:
+            return f"GOVERNOR_TITLES_KEPT|remaining:{expected_titles}|titles_spent:0"
         return "GOVERNOR_IDLE_REVIEWED|titles_spent:0"
     return None
