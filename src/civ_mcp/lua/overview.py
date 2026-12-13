@@ -74,33 +74,35 @@ local categoriesOK = pcall(function()
     end
 end)
 emit("SCORECATEGORIES", categoriesOK and categoryCount or nil, Game.GetCurrentGameTurn(), id)
+-- Use the same contact observation for scores and religion founders.
+local contacts = {}
 for i = 0, 62 do
-    if i ~= id and Players[i] and Players[i]:IsAlive() and Players[i]:IsMajor() and pDiplo:HasMet(i) then
-        local oCfg = PlayerConfigurations[i]
-        emit("RANK", i, Locale.Lookup(oCfg:GetCivilizationShortDescription()), Players[i]:GetScore())
+    local other = Players[i]
+    if other and other:IsAlive() == true and other:IsMajor() == true and (i == id or pDiplo:HasMet(i) == true) then
+        contacts[i] = Locale.Lookup(PlayerConfigurations[i]:GetCivilizationShortDescription())
+        if i ~= id then emit("RANK", i, contacts[i], other:GetScore()) end
     end
 end
 local pVis = PlayersVisibility[id]
 local totalPlots = Map.GetPlotCount()
-local revLand, totalLand = 0, 0
+local revLand, totalLand, complete = 0, 0, true
 for i = 0, totalPlots - 1 do
     local plot = Map.GetPlotByIndex(i)
-    if not plot:IsWater() then
+    local water = plot:IsWater()
+    if type(water) ~= "boolean" then complete = false; break end
+    if not water then
+        local revealed = pVis:IsRevealed(plot:GetX(), plot:GetY())
+        if type(revealed) ~= "boolean" then complete = false; break end
         totalLand = totalLand + 1
-        if pVis:IsRevealed(plot:GetX(), plot:GetY()) then revLand = revLand + 1 end
+        if revealed then revLand = revLand + 1 end
     end
 end
-emit("EXPLORE", revLand, totalLand)
+if complete then emit("EXPLORE", revLand, totalLand) end
 for i = 0, 62 do
-    if Players[i] and Players[i]:IsMajor() and Players[i]:IsAlive() then
+    if contacts[i] then
         local rType = Players[i]:GetReligion():GetReligionTypeCreated()
         if rType >= 0 then
-            if i == id or pDiplo:HasMet(i) then
-                local rName = foundedReligionName(rType)
-                local oCfg = PlayerConfigurations[i]
-                local civName = Locale.Lookup(oCfg:GetCivilizationShortDescription())
-                emit("REL", i, civName, rName)
-            end
+            emit("REL", i, contacts[i], foundedReligionName(rType))
         end
     end
 end

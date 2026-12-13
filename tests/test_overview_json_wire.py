@@ -123,3 +123,53 @@ def test_category_history_requires_integer_scores_and_scope(tag, column, value):
 def test_multiple_religions_cannot_be_attributed_to_the_same_founder():
     with pytest.raises(ValueError):
         lq.parse_overview_response(frame("OVERVIEW_JSON", JSON_ROWS + [["REL", 0, "Sumeria", "Freya"]]))
+
+
+def overview_rows(**flags):
+    from lupa.lua51 import LuaRuntime
+
+    lua = LuaRuntime()
+    output = []
+    lua.globals().capture = output.append
+    lua.globals().flags = lua.table_from(dict(met=True, alive=True, major=True, water=False, revealed=True) | flags)
+    lua.execute("""
+        print=capture
+        local function zero() return 0 end
+        local function none() return -1 end
+        local function yes() return true end
+        local function empty() return function() end end
+        local me={GetResearchingTech=none, GetProgressingCivic=none, GetReligionTypeCreated=none,
+            IsMajor=yes, IsAlive=yes, Members=empty, HasMet=function() return flags.met end,
+            GetLeaderName=function() return "Queen" end,
+            GetCivilizationShortDescription=function() return "Egypt" end}
+        local function self() return me end
+        for _,k in ipairs({"Techs","Culture","Treasury","Religion","Cities","Units","Diplomacy"}) do
+            me["Get"..k]=self
+        end
+        setmetatable(me,{__index=function() return zero end})
+        Players={[0]=me,[1]={
+            IsMajor=function() return flags.major end, IsAlive=function() return flags.alive end,
+            GetCivilizationShortDescription=function() return "Rival" end, GetScore=zero,
+            GetReligion=function() return {GetReligionTypeCreated=function() return 1 end} end}}
+        PlayerConfigurations=Players
+        PlayersVisibility={[0]={IsRevealed=function() return flags.revealed end}}
+        Map={GetPlotCount=function() return 1 end, GetPlotByIndex=function()
+            return {IsWater=function() return flags.water end, GetX=zero, GetY=zero} end}
+        Game={GetLocalPlayer=zero,GetCurrentGameTurn=zero,GetEras=self}
+        GameInfo={Eras={},Religions={[1]={Name="Rival religion"}}}
+        Locale={Lookup=function(x) return x end}
+    """)
+    lua.execute(lq.build_overview_query())
+    return decode_rows(output, "OVERVIEW_JSON")
+
+
+@pytest.mark.parametrize("flag", ["met", "alive", "major"])
+def test_rankings_and_religions_share_diplomacy_contact_boundary(flag):
+    assert {"RANK", "REL"} <= {r[0] for r in overview_rows()}
+    assert not {"RANK", "REL"} & {r[0] for r in overview_rows(**{flag: 0})}
+
+
+@pytest.mark.parametrize("flag", ["water", "revealed"])
+def test_uncertain_land_visibility_cannot_certify_a_map_total(flag):
+    assert ["EXPLORE", 1, 1] in overview_rows()
+    assert "EXPLORE" not in {r[0] for r in overview_rows(**{flag: 0})}
