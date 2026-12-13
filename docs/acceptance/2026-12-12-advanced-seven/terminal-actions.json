@@ -1,0 +1,797 @@
+{
+  "fields": [
+    "diplomacy",
+    "spies",
+    "envoys",
+    "congress",
+    "trade",
+    "research",
+    "units",
+    "notifications",
+    "cities",
+    "blockers",
+    "production_131073",
+    "production_196610",
+    "production_262147",
+    "production_65536"
+  ],
+  "rows": {
+    "FO7": {
+      "digest": "25ed10bea437036a965424bb81eb74754f6f0aba4d7fe5ac2d90f787e1eeec32",
+      "turn": 237,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FO19": {
+      "digest": "3c3f3f02cf1ffd3a2c054b24907521a9ced5f4278d77fd4a7184ff9e74b76356",
+      "turn": 237,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FO28": {
+      "digest": "62a9335d1b427cf8d0805a4340e049f660850e98d8b26e7a43fcc0824edf0fbd",
+      "turn": 237,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FO37": {
+      "digest": "98548fe60a0e7e472c834de753f666cb985308075d62c6dbc44e27f1a1418ed8",
+      "turn": 237,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FO43": {
+      "digest": "4175846043945c8d21d3c69e2b24dc99a00109fb2fe1f3c9304aff90ac19ab7a",
+      "turn": 237,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FO68": {
+      "digest": "dfbf3038d9f009696c42937fa5f16abed2eeefbd2a97183d7a4ac239ff36aaf3",
+      "turn": 238,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FO129": {
+      "digest": "45ad6c5e4ecdc44e0bc8376320098e008d5fb6429ed8cce7c8b2f01311619bd7",
+      "turn": 239,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FO142": {
+      "digest": "935e059252a120dc9df5cf51a379b9c7fd148cb165d9e390511bf9fd493e84a7",
+      "turn": 239,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FO164": {
+      "digest": "0bf1ee62961c346b6b5ce0c210da54fcc619cc2aee88d05df780d7749a1eb75d",
+      "turn": 240,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FO177": {
+      "digest": "30164e7faff6230c23e42d1fa201dfb2f9184002b897ae389d33cd79e50dc031",
+      "turn": 240,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FO219": {
+      "digest": "02b24af2c2069e7cf2018c47caea73da5fefdaf40238b8cd021ca7fb893b64cd",
+      "turn": 241,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FO244": {
+      "digest": "c86481e6a991a5c5036f62d9720db553d00adc6221a9739c74387a40d519fd35",
+      "turn": 241,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FP28": {
+      "digest": "d9cccbd6b6dac115c104a2ab96e54d119bdb4dab1ca288482b37d5c7741502c2",
+      "turn": 241,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FP72": {
+      "digest": "ab86aee2669dd7c459cfb9c1079bd181fb8dcc25b9d0a1d1d3003831280c2aa3",
+      "turn": 241,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FP108": {
+      "digest": "637791a5d0adcddfed2ca81b81b6c825743f8dbb7cd165e0614fdac3ad535278",
+      "turn": 242,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FP124": {
+      "digest": "5db935c3f66c001fd2df46203d86688a38342d0b83c2d6906848766f5ec00d04",
+      "turn": 242,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FP177": {
+      "digest": "61346f285dfb84d0101977e09d3c5559032bc875c5d3995ad838bf53e10e6a07",
+      "turn": 243,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FP206": {
+      "digest": "819dabe395b61924b012287db390a5c7ec8bee5d2c58b66f865ba63912914518",
+      "turn": 243,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FP262": {
+      "digest": "60fdaec918b712d7e7b966d7c638054fa74a7db2ca5049800f5882b449b7ff29",
+      "turn": 244,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FP283": {
+      "digest": "fa5a90d22d01950058f4f4205fec804d4bcea03533b95fb9378a713c16a0e508",
+      "turn": 244,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FP305": {
+      "digest": "776934edb30bce650d7d106a31ce582dbd5f616d6f98bf28aaca3f5b5bfd0093",
+      "turn": 245,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FP364": {
+      "digest": "079e65f5c8c868e4bc172e31332dfe127794fa5af35611dcf91e6c30b24f7c5a",
+      "turn": 246,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FP382": {
+      "digest": "26229e6a159a555fdfc925bb30eebb1596242363a6643fdf6d0c2142f6bb1599",
+      "turn": 246,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FP397": {
+      "digest": "6cf7d6041ee87a661e9a6d782185fb47ac43251366cc8de462e4e49a8d2a19e5",
+      "turn": 246,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ7": {
+      "digest": "c976674cb91d42ecc83fb0ded59a83040f0a1175d7a1a044712dfaf3b517716f",
+      "turn": 246,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ18": {
+      "digest": "5acd7be57a83a8c9189b3fc414bd4aed9b97f4af6c0de0bde8c988c5380d9f95",
+      "turn": 246,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ42": {
+      "digest": "38d78bc970bd74b47ac61c80380a8b75bf886d270dbd18947c1a6b8525707f63",
+      "turn": 246,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ56": {
+      "digest": "3453df3532a97a182833f093c4ab45efceeac90f3d33b57253863d10760f5e1f",
+      "turn": 246,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ74": {
+      "digest": "be32a2f02e2641755e9fee8790cbe039e59a6051cd283fe276bedf65d2960ca2",
+      "turn": 246,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ88": {
+      "digest": "2ee1b96b57f9649837e3fd175bf6c76088ed99c06f39c4adcc2bfb04a317437c",
+      "turn": 246,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ106": {
+      "digest": "e1789a3716727ae338344686455c10b27bf1fa1083526cd547e17c540f943378",
+      "turn": 246,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ137": {
+      "digest": "17a12cb7c2b4444f4d4a876ca28e04657615064c6e0187155c5c49836de2571c",
+      "turn": 247,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ176": {
+      "digest": "6f7b8bb3feac14588c354163df7ece324bc56c9f3d77cd511f03d7424b654ecd",
+      "turn": 247,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ201": {
+      "digest": "08c46fcd346307260f490e314044d89c09b87dd3bd581b7434e49d7711b7073e",
+      "turn": 248,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ253": {
+      "digest": "058d28489696aefa0b08572d9843358ee1339e093cf8abfa312f89eb3d2c0f43",
+      "turn": 248,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "research",
+        "units",
+        "notifications",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ276": {
+      "digest": "13d312cc6e625737adbfb61e5564319cb8c16441afb72620d0871cbffa3ffa30",
+      "turn": 249,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ320": {
+      "digest": "cb2de9ef71bdd87c0528383d68a5c0a022288bf021f53c27260c339c8ab03d85",
+      "turn": 250,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "spies",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ336": {
+      "digest": "227f6437f8a88f8104581da87ae5f21230306551ea4100d096d587d86f4f648d",
+      "turn": 250,
+      "final": false,
+      "offered": [
+        "diplomacy",
+        "envoys",
+        "congress",
+        "trade",
+        "research",
+        "units",
+        "notifications",
+        "cities",
+        "blockers",
+        "production_131073",
+        "production_196610",
+        "production_262147",
+        "production_65536"
+      ]
+    },
+    "FQ364": {
+      "digest": "67e66104477cdc4611489202781ec55f744d9e5d58a6a159f44ad622537e4271",
+      "turn": 251,
+      "final": true,
+      "offered": [
+        "notifications",
+        "cities",
+        "blockers"
+      ]
+    },
+    "FR7": {
+      "digest": "87691c685026340fab7efe442fb90ea6b3c3696fedb872ad39f306cbd47ccba2",
+      "turn": 251,
+      "final": true,
+      "offered": []
+    }
+  }
+}
