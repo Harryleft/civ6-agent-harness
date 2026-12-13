@@ -19,7 +19,11 @@ function native_request()
  native_requests=native_requests+1
  error("advisor attempted a native mutation")
 end
-Game={GetLocalPlayer=function() return 0 end}
+Game={GetLocalPlayer=function() return 0 end, GetWinningTeam=function() return -1 end}
+turn,seed=41,123
+Game.GetCurrentGameTurn=function()return turn end
+GameConfiguration={GetValue=function()return seed end}
+PlayerConfigurations={[0]={GetCivilizationTypeName=function()return "CIVILIZATION_EGYPT" end}}
 Locale={Lookup=function(text) return text end}
 CityOperationTypes={BUILD=1,PARAM_DISTRICT_TYPE=2}
 CityOperationResults={PLOTS=1933683541,BLOCKED_PLOTS=745888826}
@@ -36,7 +40,7 @@ CityManager={GetCity=function(owner,index) assert(owner==0 and index==0); return
   return targets
  end,RequestOperation=native_request,RequestCommand=native_request}
 UnitManager={RequestOperation=native_request,RequestCommand=native_request}
-Players={[0]={GetTechs=function() return {HasTech=function() return true end} end}}
+Players={[0]={IsAlive=function()return true end,GetTechs=function() return {HasTech=function() return true end} end}}
 GameInfo={Districts={DISTRICT_HARBOR={Hash=10,Index=2},DISTRICT_CAMPUS={Hash=11,Index=1}},
  Yields={YIELD_FOOD={Index=0},YIELD_PRODUCTION={Index=1},YIELD_GOLD={Index=2},YIELD_SCIENCE={Index=3},YIELD_CULTURE={Index=4},YIELD_FAITH={Index=5}},
  Features={},Improvements={},Technologies={},Resources={[0]={ResourceType="RESOURCE_FISH"}},

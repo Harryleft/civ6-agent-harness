@@ -461,7 +461,18 @@ end
             decision.close_spies(roster)
         return roster
 
-    async def get_builder_tasks(self) -> lq.BuilderTaskReport: return await self._query(lq.build_builder_tasks_query(), lq.parse_builder_tasks)
+    async def _action_advice(self, query, parser, city_id=None):
+        rows = await self._query(map_queries.build_advice_query(query, city_id),
+                                 err_mode="raise" if city_id is None else "return")
+        if isinstance(rows, str):
+            return rows
+        if rows[-1:] != ["ADVICE_VERIFIED"] or rows.count("ADVICE_VERIFIED") != 1:
+            raise ValueError("Incomplete placement or builder advice check")
+        return parser(rows[:-1])
+
+    async def get_builder_tasks(self) -> lq.BuilderTaskReport:
+        return await self._action_advice(lq.build_builder_tasks_query(), lq.parse_builder_tasks)
+
     async def get_threat_scan(self) -> list[lq.ThreatInfo]: return await self._query(lq.build_threat_scan_query(), lq.parse_threat_scan_response)
     async def get_decision_context(self, include=(), city_ids=(), view="brief") -> dict: return await decision.read_context(self, include, city_ids, view)
     async def get_city_yields(self, city_id=None, view="brief") -> dict: return await city_yields.read_context(self, city_id, view)
@@ -531,9 +542,12 @@ end
                                  lambda rows: lq.parse_trade_destinations_response(rows, expected_unit=unit_index))
     async def get_artifact_choices(self) -> str: return "\n".join(await self._query(archaeology.build_choices()))
     async def get_dedications(self) -> lq.DedicationStatus: return await self._query(lq.build_dedications_query(), lq.parse_dedications_response)
-    async def get_district_advisor(self, city_id: int, district_type: str) -> list[lq.DistrictPlacement] | str: return await self._query(lq.build_district_advisor_query(city_id, district_type), lq.parse_district_advisor_response, err_mode="return")
-    async def get_wonder_advisor(self, city_id: int, wonder_name: str) -> list[lq.WonderPlacement] | lq.PlacedWonder | str: return await self._query(lq.build_wonder_advisor_query(city_id, wonder_name), lq.parse_wonder_advisor_response, err_mode="return")
-    async def get_purchasable_tiles(self, city_id: int) -> list[lq.PurchasableTile] | str: return await self._query(lq.build_purchasable_tiles_query(city_id), lq.parse_purchasable_tiles_response, err_mode="return")
+    async def get_district_advisor(self, city_id: int, district_type: str) -> list[lq.DistrictPlacement] | str:
+        return await self._action_advice(lq.build_district_advisor_query(city_id, district_type), lq.parse_district_advisor_response, city_id)
+    async def get_wonder_advisor(self, city_id: int, wonder_name: str) -> list[lq.WonderPlacement] | lq.PlacedWonder | str:
+        return await self._action_advice(lq.build_wonder_advisor_query(city_id, wonder_name), lq.parse_wonder_advisor_response, city_id)
+    async def get_purchasable_tiles(self, city_id: int) -> list[lq.PurchasableTile] | str:
+        return await self._action_advice(lq.build_purchasable_tiles_query(city_id), lq.parse_purchasable_tiles_response, city_id)
     async def get_great_people(self) -> list[lq.GreatPersonInfo]: return await self._query(lq.build_great_people_query(), lq.parse_great_people_response, err_mode="raise")
     async def get_great_people_report(self, individual_id=None, class_type=None): return await self._query(great_people.build_great_people_query(individual_id, class_type), great_people.parse_great_people_report, err_mode="raise")
     async def get_gp_advisor(self, unit_index: int) -> lq.GPAdvisorResult | str | None: return await self._query(lq.build_gp_advisor_query(unit_index), lq.parse_gp_advisor_response, err_mode="return")

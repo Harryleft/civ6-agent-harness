@@ -34,6 +34,10 @@ function native_request() native_requests=native_requests+1; error("query attemp
 CityManager={RequestCommand=native_request}
 UnitManager={RequestOperation=native_request,RequestCommand=native_request}
 Game={GetLocalPlayer=function() return 0 end, GetWinningTeam=function() return -1 end}
+turn,seed=41,123
+Game.GetCurrentGameTurn=function()return turn end
+GameConfiguration={GetValue=function()return seed end}
+PlayerConfigurations={[0]={GetCivilizationTypeName=function()return "CIVILIZATION_EGYPT" end}}
 Locale={Lookup=function(text) return text end}
 GameInfo={
     Units=rows({}),Buildings=rows({}),Projects=rows({}),

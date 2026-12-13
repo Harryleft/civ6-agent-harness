@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import re
 
-from civ_mcp.lua._helpers import _LUA_KNOWN_RESOURCE, _LUA_VISIBLE_UNIT, SENTINEL, _bail, _bail_lua, _lua_get_city, _lua_get_unit
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, _LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE, _LUA_VISIBLE_UNIT, SENTINEL, _bail, _bail_lua, _lua_get_city, _lua_get_unit
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import _BOOL, LUA_CLEAN_BAR, LUA_DENSE_LEN, LUA_INT, end_lua
 from civ_mcp.lua.cities import _production_head
@@ -358,6 +358,37 @@ for _,city in ipairs(myCities) do for dy=-5,5 do for dx=-5,5 do
     end
 end end end end
 print("EMPIRE_JSON|"..encode({schema_version=1,rows=rows})); print("RESOURCE_SCAN|true|"..tostring(resourceObservationKnown))""")
+
+
+def build_advice_query(query: str, city_id: int | None) -> str:
+    """Native placement arrays and builder readiness can survive a score defeat."""
+    if city_id is not None and (type(city_id) is not int or city_id < 0):
+        raise ValueError("Invalid city id")
+    return _LUA_ACTION_SCOPE + LUA_GAME_TERMINAL + end_lua(f"""
+local owner=Game.GetLocalPlayer()
+local scope={{owner=owner,turn=Game.GetCurrentGameTurn(),civ=PlayerConfigurations[owner]:GetCivilizationTypeName(),
+ seed=GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")}}
+local requested={city_id if city_id is not None else 'nil'}
+local function current()
+ local known,finished=pcall(gameTerminal,owner)
+ if not known then print("ERR:OUTCOME_UNKNOWN|Cannot establish whether the game is active");return false end
+ if finished then print("ERR:GAME_OVER|No current actions after the game has ended");return false end
+ if requested then
+  local city=CityManager.GetCity(owner,requested%65536)
+  if not city then print("ERR:CITY_NOT_FOUND");return false end
+  if city:GetID()~=requested then print("ERR:CITY_ID_CHANGED");return false end
+  if city:GetOwner()~=owner then print("ERR:CITY_NOT_OWNED");return false end
+ end
+ if not sameScope(scope) then print("ERR:ADVICE_SCOPE_UNKNOWN");return false end
+ return true
+end
+local function collect()
+{query}
+end
+if current() then
+ collect()
+ if current() then print("ADVICE_VERIFIED") end
+end""")
 
 
 def _placement_targets(call_lua: str, plots_key: str, *, allow_empty: bool = False) -> str:
