@@ -315,3 +315,25 @@ Players[0]:GetDiplomacy().GetAllianceLevel=function()return {level} end
     civ, = asyncio.run(GameState(conn).get_diplomacy())
     assert civ.alliance_type == "MILITARY"
     assert " Lv" not in narrate.narrate_diplomacy([civ])
+
+
+@pytest.mark.parametrize("inbound,outbound,expected", [
+    ("false", "true", True), ("true", "false", False), ("true", "nil", None), ("true", "0", None),
+])
+def test_bilateral_border_rights_are_independent(inbound, outbound, expected):
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute(f"""
+local ours=Players[0]:GetDiplomacy()
+ours.HasOpenBordersFrom=function(_,p) assert(p==2);return {inbound} end
+local other=setmetatable({{}},{{__index=Players[2]:GetDiplomacy()}})
+other.HasOpenBordersFrom=function(_,p) assert(p==0);return {outbound} end
+Players[2].GetDiplomacy=function()return other end
+""")
+    state = GameState(conn)
+    opts = asyncio.run(state.get_deal_options(2))
+    assert opts.has_open_borders is (inbound == "true")
+    assert opts.grants_open_borders is expected
+    text = asyncio.run(server.get_trade_options(make_ctx(game=state), 2))
+    status = {True: "active", False: "not active", None: "unknown"}[expected]
+    assert f"Open borders granted to {opts.other_civ_name}: {status}" in text

@@ -640,7 +640,9 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
         (opts.alliance_eligible, "  Alliance: at least one native type is eligible; form_alliance checks the selected type"),
         default="  Alliance: no currently verified eligible native type",
     )
-    borders = {True: "active", False: "not active", None: "unknown"}[opts.has_open_borders]
+    rights = {True: "active", False: "not active", None: "unknown"}
+    borders = [f"  Open borders from {opts.other_civ_name}: {rights[opts.has_open_borders]}",
+               f"  Open borders granted to {opts.other_civ_name}: {rights[opts.grants_open_borders]}"]
     economy = [
         f"Trade options with {opts.other_civ_name} (player {opts.other_player_id}):",
         fragment("AT WAR — ordinary trade unavailable. Economy only.", opts.is_at_war), "\nEconomy:",
@@ -648,7 +650,7 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
         f"  Their gold: {number(opts.their_gold)} ({'+' if opts.their_gpt >= 0 else ''}{number(opts.their_gpt)}/turn) | Favor: {number(opts.their_favor)}",
     ]
     if opts.game_over:
-        return render_lines("GAME OVER", economy, fragment(alliance, bool(opts.current_alliance)), f"Open borders: {borders}")
+        return render_lines("GAME OVER", economy, fragment(alliance, bool(opts.current_alliance)), borders)
     if opts.is_at_war:
         return render_lines(economy)
     return render_lines(
@@ -660,7 +662,7 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
         "  Their captive eligibility unknown" if opts.their_captive_offers is None else "  They can return: " + (", ".join(opts.their_captive_offers) or "none"),
         city_sec("Our", opts.our_cities, opts.our_city_offers_known),
         city_sec("Their", opts.their_cities, opts.their_city_offers_known),
-        "\nAgreements:", f"  Open borders from {opts.other_civ_name}: {borders}", alliance,
+        "\nAgreements:", borders, alliance,
     )
 
 

@@ -224,7 +224,7 @@ DealOptions = _dto('DealOptions', (
     'their_cities: list[TradeableCity] = []; has_open_borders: bool | None = None; alliance_eligible: bool = False; '
     'current_alliance: str | None = None; our_resource_offers_known: bool = False; their_resource_offers_known: bool = False; '
     'our_captive_offers: list[str] | None = None; their_captive_offers: list[str] | None = None; '
-    'our_city_offers_known: bool = False; their_city_offers_known: bool = False; is_at_war: bool = False; game_over: bool = False'
+    'our_city_offers_known: bool = False; their_city_offers_known: bool = False; is_at_war: bool = False; game_over: bool = False; grants_open_borders: bool | None = None'
 ))
 TestTradeItem = _dto('TestTradeItem', 'side: str; item_type: str; amount: int; duration: int; value_id: str; subtype_id: str')
 TestTradeResult = _dto('TestTradeResult', (

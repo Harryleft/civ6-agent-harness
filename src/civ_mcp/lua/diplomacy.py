@@ -389,7 +389,10 @@ for _,source in ipairs({me,target}) do
  emit("CAPTIVES",side,captives or nil)
 end
 local borders=observed(function() return pDiplo:HasOpenBordersFrom(target) end)
-if type(borders)~="boolean" then borders=nil end; emit("OB",borders)
+local granted=observed(function() return Players[target]:GetDiplomacy():HasOpenBordersFrom(me) end)
+if type(borders)~="boolean" then borders=nil end
+if type(granted)~="boolean" then granted=nil end
+emit("OB",borders,granted)
 local curA=currentAlliance(pDiplo,target,nativeRelationship(target,me)) or ""
 emit("ALLIANCE",anyNativeAllianceEligible(pDiplo,me,target),curA)
 end
@@ -457,9 +460,12 @@ def parse_deal_options_response(lines: list[str], *, expected_player: int | None
         raise ValueError("Invalid trade economy")
     if war:
         return DealOptions(*civ, *econ, is_at_war=True)
-    if not valid_cells(singles["OB"], "B") or not valid_cells(singles["ALLIANCE"], "bs"):
+    borders = singles["OB"]
+    # Older recorded observations only contain the right granted by the other player.
+    if not (valid_cells(borders, "B") or valid_cells(borders, "BB")) or not valid_cells(singles["ALLIANCE"], "bs"):
         raise ValueError("Invalid agreement state")
-    opts = DealOptions(*civ, *econ, has_open_borders=singles["OB"][0],
+    opts = DealOptions(*civ, *econ, has_open_borders=borders[0],
+                       grants_open_borders=borders[1] if len(borders) == 2 else None,
                        alliance_eligible=singles["ALLIANCE"][0], current_alliance=singles["ALLIANCE"][1] or None,
                        our_resource_offers_known=directional["RES_KNOWN", "OURS"],
                        their_resource_offers_known=directional["RES_KNOWN", "THEIRS"],
