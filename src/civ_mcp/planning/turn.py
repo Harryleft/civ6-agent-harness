@@ -159,7 +159,7 @@ def turn_model(frame, config):
         if k.startswith("production_"):
             require(k in {f"production_{i}" for i in cities}, "Foreign production section")
     groups, warnings, missing = [], [], []
-    candidates = {}
+    candidates, sites = {}, {}
     def group(name):
         options = [dict(name="hold", gain=0)]
         groups.append(dict(name=name, options=options))
@@ -197,6 +197,15 @@ def turn_model(frame, config):
         for item in data[key]:
             name = label(item["item_name"])
             require(not item.get("game_over"), "Terminal production row")
+            # An unplaced district may have a one-turn placeholder quote.
+            # CanProduce alone does not establish a usable plot or duration.
+            if item["category"] == "DISTRICT" and not (
+                item["is_repair"] is True and type(item["repair_x"]) is int
+                and type(item["repair_y"]) is int and min(item["repair_x"], item["repair_y"]) >= 0
+            ):
+                if item["can_produce"] is True and (values is None or name in values):
+                    sites.setdefault(str(city_id), []).append(name)
+                continue
             suffix = ""
             if item["is_repair"]:
                 suffix = ":repair"
@@ -254,7 +263,7 @@ def turn_model(frame, config):
     context = dict(scope="selected city, upgrade and research options only; one decision per group",
                    objective="specified points by horizon" if values is not None else "early completion proxy for idle choices",
                    horizon=horizon, units_per_resource=scale, clocks=clocks(victory), blockers=blockers,
-                   warnings=warnings, missing=missing, candidates=candidates,
+                   warnings=warnings, missing=missing, candidates=candidates, district_sites_to_verify=sites,
                    ready_units=[u["unit_id"] for u in data["units"] if u["ready_to_move"] is True],
                    constraints="current quotes and explicit limits only; recheck shared slots and legality after every change")
     context["science"] = science_window(data, horizon, integer(config.get("station_cap", len(cities))))

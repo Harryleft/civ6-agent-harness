@@ -290,3 +290,16 @@ def test_unequal_history_weights_and_shared_cutoff(metric, expected):
         if result["lower"] is not None:
             assert result["lower"] <= expected
     assert result["lower"] == result["upper"] == expected
+
+
+def test_unplaced_district_cannot_beat_real_production_with_a_placeholder_eta():
+    frame = Egypt().read()
+    row = frame["sections"]["production_65536"]["data"][0]
+    row.update(category="DISTRICT", item_name="DISTRICT_SPACEPORT", can_produce=True,
+               turns=1, cost=1, base_cost=1800, is_repair=False, repair_x=None, repair_y=None)
+    prefs = {"replan": True, "values": {"DISTRICT_SPACEPORT": 30}}
+    plan = planning.optimize(frame, preferences=prefs)
+    assert plan["first_decisions"] == []
+    assert "DISTRICT_SPACEPORT" in plan["context"]["district_sites_to_verify"]["65536"]
+    row.update(is_repair=True, repair_x=10, repair_y=5)
+    assert planning.optimize(frame, preferences=prefs)["first_decisions"][0]["choice"].endswith(":repair@10,5")
