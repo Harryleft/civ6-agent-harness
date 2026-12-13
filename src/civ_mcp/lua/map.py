@@ -521,12 +521,18 @@ local clsMap={{RESOURCECLASS_STRATEGIC="strategic",RESOURCECLASS_LUXURY="luxury"
 local function wire(v) if v==nil then return "?" end; if type(v)=="number" then return string.format("%.17g",v) end; return (tostring(v):gsub("|","/")) end
 for _,index in ipairs(indices) do
     local plot=Map.GetPlotByIndex(index); if not plot then {_bail("ERR:TARGETS_UNKNOWN|Native purchase plot unavailable")} end
+    local x,y=plot:GetX(),plot:GetY()
+    local at=integer(x) and integer(y) and x>=0 and y>=0 and Map.GetPlot(x,y)
+    if not at or plot:GetIndex()~=index or at:GetIndex()~=index or plot:GetOwner()~=-1 or at:GetOwner()~=-1 then
+        {_bail("ERR:TARGETS_UNKNOWN|Purchase plot changed or already owned")}
+    end
     local cost,balance,allowed,reason=tilePurchaseQuote(pCity,me,plot)
     local info=GameInfo.Terrains[plot:GetTerrainType()]; local terrain=(info and Locale.Lookup(info.Name) or "unknown")..(plot:IsHills() and " Hills" or "")
     local resource,class,res="","",knownResourceIndex(me,plot)
     if res==nil then resource="unknown" elseif res>=0 then local r=GameInfo.Resources[res]; if r then resource,class=Locale.Lookup(r.Name),clsMap[r.ResourceClassType] or "unknown" else resource="unknown" end end
-    print("PTILE|"..plot:GetX()..","..plot:GetY().."|"..wire(cost).."|"..wire(terrain).."|"..wire(resource).."|"..wire(class).."|"..wire(balance).."|"..wire(allowed).."|"..reason)
-end""")
+    print("PTILE|"..x..","..y.."|"..wire(cost).."|"..wire(terrain).."|"..wire(resource).."|"..wire(class).."|"..wire(balance).."|"..wire(allowed).."|"..reason)
+end
+print("PTILE_TOTAL|"..#indices)""")
 
 
 def _json_rows(lines: list[str], prefix: str, ignore=()) -> list[list]:
@@ -674,16 +680,41 @@ def parse_wonder_advisor_response(lines: list[str]) -> list[WonderPlacement] | P
             for (x, y), p in _placement_rows(lines, "WPLOT", 9)]
 
 
+def _tile_amount(raw: str) -> float | None:
+    if raw == "?":
+        return None
+    value = _float(raw)
+    if value is None or value < 0:
+        raise ValueError("Invalid tile purchase amount")
+    return value
+
+
 def parse_purchasable_tiles_response(lines: list[str]) -> list[PurchasableTile]:
+    if lines == ["PTILE_TOTAL|0"]:
+        return []
     results = []
-    for line in lines:
-        if line.startswith("PTILE|") and len(p := line.split("|")) >= 6:
-            xs, ys = p[1].split(",")
-            results.append(PurchasableTile(
-                int(xs), int(ys), None if p[2] == "?" else float(p[2]), p[3], p[4] or None, p[5] or None,
-                None if len(p) < 7 or p[6] == "?" else float(p[6]),
-                _BOOL.get(p[7]) if len(p) >= 8 else None, p[8] if len(p) >= 9 else "OBSERVATION_UNAVAILABLE",
-            ))
+    balances = set()
+    for (x, y), p in _placement_rows(lines, "PTILE", 9):
+        cost, balance = _tile_amount(p[2]), _tile_amount(p[6])
+        if balance is not None:
+            balances.add(balance)
+        if len(balances) > 1:
+            raise ValueError("Tile quotes from different treasury balances")
+        if p[7] not in ("true", "false", "?"):
+            raise ValueError("Invalid tile purchase permission")
+        allowed = _BOOL.get(p[7])
+        known = cost is not None and balance is not None
+        if known and balance < cost:
+            expected = (False, "INSUFFICIENT_GOLD")
+        elif allowed is False:
+            expected = (False, "NATIVE_INELIGIBLE")
+        elif allowed is True and known:
+            expected = (True, "ELIGIBLE")
+        else:
+            expected = (None, "OBSERVATION_UNAVAILABLE")
+        if (allowed, p[8]) != expected:
+            raise ValueError("Inconsistent tile price and purchase permission")
+        results.append(PurchasableTile(x, y, cost, p[3], p[4] or None, p[5] or None, balance, allowed, p[8]))
     return results
 
 
