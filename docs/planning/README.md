@@ -88,3 +88,5 @@ uv run --locked python docs/planning/replay.py /path/to/archived/.scratch/civ6
 ```
 
 最后一条需要原始 FO 至 FR 日志。先用仓内 SHA-256 核验，再以独立枚举检查编译后的模型。该对照共享局面转换逻辑。[Lean 文件](Bounds.lean) 证明上下界推理与信息价值的关键不等式，未形式化验证 Python 全部实现或游戏引擎。相关假设见[早期终局研究](../research/turn-policy/README.md)。
+
+[大哥伦比亚第 229 回合实测](../acceptance/2026-12-13-planning-live/README.md)包含三组可离线穷举的实机模型，以及购买、排产和恢复后的核对结果。
