@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import json
 
-from civ_mcp.lua._helpers import SENTINEL, _int
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, SENTINEL, _int
+from civ_mcp.lua._witness import W_CORE
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import LUA_NOTIFICATION_IDS, LUA_PROMOTION_AVAILABLE, LUA_READ_SAFE
 from civ_mcp.lua.models import CapturedSpy, SpyInfo
@@ -25,10 +26,9 @@ def _spy_escape_context() -> str:
     routes = ",".join(json.dumps(name) for name in SPY_ESCAPE_DISTRICTS)
     return LUA_NOTIFICATION_IDS + r'''
 local me=Game.GetLocalPlayer()
-local escapeGate={status="UNKNOWN"}
-local gateOK,gate=pcall(function()
+local function readEscapeGate()
  local escapeType=EndTurnBlockingTypes and EndTurnBlockingTypes.ENDTURN_BLOCKING_SPY_CHOOSE_ESCAPE_ROUTE
- if type(escapeType)~="number" or escapeType==0 then error("escape blocker enum unknown") end
+ if type(escapeType)~="number" or escapeType%1~=0 or escapeType==0 then error("escape blocker enum unknown") end
  local list=NotificationManager.GetList(me)
  assert(validNotificationIDs(list),"notification roster unknown")
  local active=false
@@ -39,7 +39,7 @@ local gateOK,gate=pcall(function()
   if type(dismissed)~="boolean" then error("notification dismissal unknown") end
   if not dismissed then
    local blocking=entry:GetEndTurnBlocking()
-   if type(blocking)~="number" then error("notification blocker unknown") end
+   if type(blocking)~="number" or blocking%1~=0 then error("notification blocker unknown") end
    if blocking==escapeType then active=true end
   end
  end
@@ -47,41 +47,36 @@ local gateOK,gate=pcall(function()
  local id=Players[me]:GetDiplomacy():GetNextEscapingSpyID()
  if type(id)~="number" or id<0 or id%1~=0 then error("escaping identity unknown") end
  return {status="ACTIVE",id=id}
-end)
-if gateOK then escapeGate=gate end
-local function verifiedSpy(id)
- local spy=Players[me]:GetUnits():FindID(id)
+end
+local gateOK,gate=pcall(readEscapeGate)
+local escapeGate=gateOK and gate or {status="UNKNOWN"}
+local function checkedSpy(spy,id)
  if not spy or spy:GetID()~=id or spy:GetOwner()~=me then error("full spy identity unavailable") end
  local info=GameInfo.Units[spy:GetType()]
  if not info or info.UnitType~="UNIT_SPY" then error("not a spy") end
  return spy
 end
-local function escapeScope()
- local owner=Game.GetLocalPlayer()
- return {owner,PlayerConfigurations[owner]:GetCivilizationTypeName(),
-         GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),Game.GetCurrentGameTurn()}
-end
-local function sameEscapeScope(expected)
- local ok,current=pcall(escapeScope)
- return ok and expected and current[1]==expected[1] and current[2]==expected[2]
-        and current[3]==expected[3] and current[4]==expected[4]
+local function verifiedSpy(id)
+ return checkedSpy(Players[me]:GetUnits():FindID(id),id)
 end
 local function escapeRoutes(spy)
  local x,y=spy:GetX(),spy:GetY()
- if type(x)~="number" or type(y)~="number" or x<0 or y<0 then error("spy city unavailable") end
+ if type(x)~="number" or type(y)~="number" or x%1~=0 or y%1~=0 or x<0 or y<0 then error("spy city unavailable") end
  local city=Cities.GetPlotPurchaseCity(x,y)
  if not city then error("spy city unavailable") end
  local districts=city:GetDistricts()
  local names={__ESCAPE_DISTRICTS__}
- local routes={}
+ local routes,indices={},{}
  for _,name in ipairs(names) do
   local row=GameInfo.Districts[name]
-  if not row or type(row.Index)~="number" then error("escape district definition unavailable") end
+  if not row or type(row.Index)~="number" or row.Index%1~=0 or row.Index<0 or indices[row.Index]
+   or (row.DistrictType and row.DistrictType~=name) then error("escape district definition unavailable") end
+  indices[row.Index]=true
   local available=name=="DISTRICT_CITY_CENTER" or districts:HasDistrict(row.Index,true,true)
   if type(available)~="boolean" then error("escape route availability unknown") end
   if available then table.insert(routes,name) end
  end
- return routes
+ return routes,city,x,y
 end
 '''.replace("__ESCAPE_DISTRICTS__", routes)
 
@@ -400,21 +395,22 @@ def build_spy_escape_route(unit_id: int, district_type: str, *, witness_token: s
     district_type = district_type.strip().upper()
     if district_type not in SPY_ESCAPE_DISTRICTS:
         raise ValueError(f"Unknown spy escape route {district_type!r}; choose {', '.join(SPY_ESCAPE_DISTRICTS)}")
-    return _spy_escape_context() + f"""
+    return W_CORE + LUA_GAME_TERMINAL + "local scopeOK,scope=pcall(wScope)\n" + _spy_escape_context() + f"""
+if not scopeOK or scope.owner~=me or not sameScope(scope) then print("ERR:ESCAPE_SCOPE_UNAVAILABLE");print("{SENTINEL}");return end
 if escapeGate.status~="ACTIVE" then print("ERR:ESCAPE_GATE_UNAVAILABLE|No verified active escape notification");print("{SENTINEL}");return end
 if escapeGate.id~={unit_id} then print("ERR:SPY_NOT_ESCAPING|Requested full identity is not the pending spy");print("{SENTINEL}");return end
 local requested={json.dumps(district_type)}
-local ok,available=pcall(function()
- local spy=verifiedSpy({unit_id})
- for _,route in ipairs(escapeRoutes(spy)) do if route==requested then return true end end
- return false
-end)
-if not ok or available~=true then print("ERR:ESCAPE_ROUTE_UNAVAILABLE|Spy identity, city or route changed");print("{SENTINEL}");return end
+local function selection()
+ local routes,city,x,y=escapeRoutes(verifiedSpy({unit_id}))
+ for _,route in ipairs(routes) do if route==requested then
+  return {{owner=wInt(city:GetOwner(),0),city=wInt(city:GetID(),0),x=x,y=y,index=GameInfo.Districts[route].Index}}
+ end end
+end
+local ok,chosen=pcall(selection)
+if not ok or not chosen then print("ERR:ESCAPE_ROUTE_UNAVAILABLE|Spy identity, city or route changed");print("{SENTINEL}");return end
 if not PlayerOperations or PlayerOperations.SET_ESCAPE_ROUTE==nil or PlayerOperations.PARAM_DISTRICT_TYPE==nil or type(UI.RequestPlayerOperation)~="function" then print("ERR:ESCAPE_COMMAND_UNAVAILABLE");print("{SENTINEL}");return end
 if __civmcpSpyEscape~=nil and type(__civmcpSpyEscape)~="table" then print("ERR:ESCAPE_RECEIPT_UNAVAILABLE");print("{SENTINEL}");return end
 __civmcpSpyEscape=__civmcpSpyEscape or {{}}
-local scopeOK,scope=pcall(escapeScope)
-if not scopeOK then print("ERR:ESCAPE_SCOPE_UNAVAILABLE");print("{SENTINEL}");return end
 local prior=__civmcpSpyEscape[{unit_id}]
 if prior and prior.handler then pcall(function() Events.UnitRemovedFromMap.Remove(prior.handler) end) end
 local receipt={{token={json.dumps(witness_token)},id={unit_id},owner=me,route=requested,scope=scope,entered=false,complete=false}}
@@ -424,34 +420,45 @@ local function retire()
 end
 receipt.handler=function(owner,id)
  if type(__civmcpSpyEscape)~="table" or __civmcpSpyEscape[{unit_id}]~=receipt or not receipt.entered or owner~=me or id~={unit_id} then return end
- if sameEscapeScope(receipt.scope) then receipt.removed=true else receipt.scope_invalid=true end
+ if sameScope(receipt.scope) then receipt.removed=true else receipt.scope_invalid=true end
  retire()
 end
-local armed=pcall(function() Events.UnitRemovedFromMap.Add(receipt.handler) end)
+local armed=pcall(function() assert(Events.UnitRemovedFromMap.Add(receipt.handler)~=false) end)
 if not armed then retire();print("ERR:ESCAPE_OBSERVER_UNAVAILABLE");print("{SENTINEL}");return end
-local params={{[PlayerOperations.PARAM_DISTRICT_TYPE]=GameInfo.Districts[requested].Index}}
+-- The native operation carries only a district index. The active spy is implicit.
+local valid=pcall(function()
+ local now=selection()
+ assert(now.owner==chosen.owner and now.city==chosen.city and now.x==chosen.x and now.y==chosen.y and now.index==chosen.index)
+ local current=readEscapeGate()
+ assert(current.status=="ACTIVE" and current.id==receipt.id and not gameTerminal(me))
+ assert(UI.IsGameCoreBusy()==false and sameScope(scope))
+end)
+if not valid then retire();print("ERR:ESCAPE_CHOICE_CHANGED");print("{SENTINEL}");return end
+local params={{[PlayerOperations.PARAM_DISTRICT_TYPE]=chosen.index}}
 receipt.entered=true
-UI.RequestPlayerOperation(me,PlayerOperations.SET_ESCAPE_ROUTE,params)
-receipt.complete=true
-local popup=ContextPtr:LookUpControl("/InGame/EspionageEscape")
-if popup then popup:SetHide(true) end
+local returned=UI.RequestPlayerOperation(me,PlayerOperations.SET_ESCAPE_ROUTE,params)
+receipt.complete=returned==nil or returned==true
+if receipt.complete and sameScope(scope) then
+ local popup=ContextPtr:LookUpControl("/InGame/EspionageEscape")
+ if popup then popup:SetHide(true) end
+else retire() end
 print("OK:SPY_ESCAPE_REQUESTED|{unit_id}|"..requested)
 print("{SENTINEL}")
 """
 
 
 def build_verify_spy_escape(unit_id: int, district_type: str, witness_token: str) -> str:
-    return _spy_escape_context() + f"""
+    return W_CORE + _spy_escape_context() + f"""
 local receipt=type(__civmcpSpyEscape)=="table" and __civmcpSpyEscape[{unit_id}]
-local present=pcall(function() verifiedSpy({unit_id}) end)
 local lookupOK,current=pcall(function() return Players[me]:GetUnits():FindID({unit_id}) end)
+local present=lookupOK and pcall(checkedSpy,current,{unit_id})
 local removed=lookupOK and current==nil and receipt and receipt.removed==true
-if not (present or removed) or not receipt or receipt.token~={json.dumps(witness_token)} or receipt.id~={unit_id} or receipt.owner~=me or receipt.route~={json.dumps(district_type)} or receipt.entered~=true or receipt.complete~=true or receipt.scope_invalid or not sameEscapeScope(receipt.scope) then print("SPY_ESCAPE_UNCONFIRMED|IDENTITY_OR_RECEIPT");print("{SENTINEL}");return end
+if not (present or removed) or not receipt or receipt.token~={json.dumps(witness_token)} or receipt.id~={unit_id} or receipt.owner~=me or receipt.route~={json.dumps(district_type)} or receipt.entered~=true or receipt.complete~=true or receipt.scope_invalid or not sameScope(receipt.scope) then print("SPY_ESCAPE_UNCONFIRMED|IDENTITY_OR_RECEIPT");print("{SENTINEL}");return end
 local advanced=false
 if escapeGate.status=="ACTIVE" and escapeGate.id~={unit_id} then
  advanced=pcall(function() verifiedSpy(escapeGate.id) end)
 end
-if escapeGate.status=="NONE" or advanced then
+if (escapeGate.status=="NONE" or advanced) and UI.IsGameCoreBusy()==false and sameScope(receipt.scope) then
  pcall(function() Events.UnitRemovedFromMap.Remove(receipt.handler) end)
  print("SPY_ESCAPE_CONFIRMED|"..receipt.token.."|{unit_id}|"..receipt.route.."|gate:"..escapeGate.status.."|next:"..(escapeGate.id or "none").."|entity:"..(present and "present" or "removed_event"))
 else print("SPY_ESCAPE_UNCONFIRMED|GATE_"..escapeGate.status) end
@@ -460,6 +467,8 @@ print("{SENTINEL}")
 
 
 def confirm_spy_escape(rows: list[str], unit_id: int, route: str, token: str) -> str | None:
+    if any(s.startswith(("SPY_ESCAPE_UNCONFIRMED|", "ERR:")) for s in rows):
+        return None
     rows = [row.split("|") for row in rows if row.startswith("SPY_ESCAPE_CONFIRMED|")]
     if len(rows) == 1 and len(rows[0]) == 7:
         row = rows[0]

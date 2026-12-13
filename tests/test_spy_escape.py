@@ -153,3 +153,75 @@ def test_unavailable_native_removal_observer_is_zero_submission():
     conn = EscapeConn();state = GameState(conn);conn.lua.execute('Events=nil')
     assert run(state.spy_escape(2949124, 'DISTRICT_CITY_CENTER')).startswith('Error:')
     assert state.pending_action_summary is None and conn.lua.eval('#escape_requests') == 0
+
+
+@pytest.mark.parametrize("change", [
+    "blocked=false", "pending_spy=3670029", "spy.GetOwner=function() return 1 end",
+    "spy.GetX=function() return 18 end", "city.GetID=function() return 131073 end",
+    "city.GetOwner=function() return 2 end", "has_harbor=false",
+    "GameInfo.Districts.DISTRICT_HARBOR.Index=0", "turn=42", "busy=true",
+    "Game.GetWinningTeam=function() return 2 end", "return false",
+])
+def test_escape_is_revalidated_after_observer_registration(change, quick_escape):
+    conn = EscapeConn()
+    conn.lua.execute("local e=Events.UnitRemovedFromMap;local add=e.Add;e.Add=function(h) add(h);"+change+" end")
+    state = GameState(conn)
+    assert run(state.spy_escape(2949124, "DISTRICT_HARBOR")).startswith("Error:")
+    assert state.pending_action_summary is None
+    assert conn.lua.eval("#escape_requests+#removal_handlers") == 0
+
+
+@pytest.mark.parametrize("setup", [
+    "spy.GetX=function()return 19.5 end",
+    "GameInfo.Districts.DISTRICT_HARBOR.Index=0",
+    "GameInfo.Districts.DISTRICT_CITY_CENTER.Index=-1",
+    "EndTurnBlockingTypes.ENDTURN_BLOCKING_SPY_CHOOSE_ESCAPE_ROUTE=7.5",
+    "local list=NotificationManager.GetList;NotificationManager.GetList=function(...) seed=11;return list(...) end",
+])
+def test_escape_invalid_route_or_scope_cannot_select_a_different_exit(setup, quick_escape):
+    conn=EscapeConn()
+    conn.lua.execute(setup)
+    run(GameState(conn).spy_escape(2949124, "DISTRICT_HARBOR"))
+    assert conn.lua.eval("#escape_requests")==0
+
+
+@pytest.mark.parametrize("result", ["false", "0", "'rejected'"])
+def test_refused_escape_with_disappearing_gate_keeps_the_original_request(result, quick_escape):
+    conn = EscapeConn()
+    conn.lua.execute("""
+    local request=UI.RequestPlayerOperation
+    hidden=false
+    ContextPtr.LookUpControl=function() return {SetHide=function()hidden=true end} end
+    UI.RequestPlayerOperation=function(...) request(...);return """ + result + " end")
+    game=GameState(conn)
+    for _ in range(2):
+        assert "OUTCOME_UNKNOWN" in run(game.spy_escape(2949124,"DISTRICT_HARBOR"))
+    assert game.pending_action_summary and conn.lua.eval("#escape_requests==1 and not hidden")
+
+
+@pytest.mark.parametrize("change", [
+    "busy=true", "NotificationManager.GetList=function()return {91}end;NotificationManager.Find=function()return {IsDismissed=function()return false end, GetEndTurnBlocking=function()return 1.5 end}end",
+    "pending_spy=3670029;other=addUnit(3670029,true,0,0);other.GetType=function()seed=0;return 1 end;blocked=true",
+])
+def test_escape_readback_requires_a_stable_gate_and_world(change,quick_escape):
+    conn=EscapeConn()
+    conn.lua.execute("escape_deferred=true")
+    game=GameState(conn)
+    assert "OUTCOME_UNKNOWN" in run(game.spy_escape(2949124,"DISTRICT_HARBOR"))
+    conn.lua.execute("blocked=false;"+change)
+    assert "OUTCOME_UNKNOWN" in run(game.spy_escape(2949124,"DISTRICT_HARBOR"))
+    assert game.pending_action_summary and conn.lua.eval("#escape_requests")==1
+
+
+def test_conflicting_route_readback_never_certifies_an_exit(quick_escape):
+    class Conflicting(EscapeConn):
+        async def execute_write(self, code):
+            rows = await super().execute_write(code)
+            if any(r.startswith("SPY_ESCAPE_CONFIRMED|") for r in rows):
+                return rows + ["SPY_ESCAPE_UNCONFIRMED|GATE_UNKNOWN"]
+            return rows
+
+    conn = Conflicting()
+    game = GameState(conn)
+    assert "OUTCOME_UNKNOWN" in run(game.spy_escape(2949124, "DISTRICT_CITY_CENTER"))
+    assert game.pending_action_summary and conn.lua.eval("#escape_requests") == 1
