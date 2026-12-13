@@ -220,11 +220,7 @@ for i = 0, 62 do
             assert(integer(cx) and cx>=0 and integer(cy) and cy>=0)
             assert(city:GetOwner()==i and integer(city:GetID()) and city:GetID()>=0)
             if not (i == me and city:GetID() == origCID) and nativeBoolean(visibility:IsRevealed(cx, cy)) then
-                local tParams = {{}}
-                tParams[UnitOperationTypes.PARAM_X0] = cx
-                tParams[UnitOperationTypes.PARAM_Y0] = cy
-                tParams[UnitOperationTypes.PARAM_X1] = ux
-                tParams[UnitOperationTypes.PARAM_Y1] = uy
+                local tParams = tradeParams(cx,cy,ux,uy)
                 if nativeBoolean(UnitManager.CanStartOperation(unit, opHash, nil, tParams)) then
                     if tradePath(tm,me,origCID,ux,uy,i,city:GetID(),cx,cy) then
                         enrichDest(i, city, cx, cy)

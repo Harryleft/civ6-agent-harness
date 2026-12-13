@@ -124,6 +124,14 @@ LUA_DENSE_LEN = (
     'for i=1,n do if t[i]==nil then return nil end end; return n end\n'
 )
 LUA_TRADE_PATH = LUA_DENSE_LEN + """
+local function tradeParams(dx,dy,ox,oy)
+ local t=UnitOperationTypes
+ local p={[t.PARAM_X0]=dx,[t.PARAM_Y0]=dy,[t.PARAM_X1]=ox,[t.PARAM_Y1]=oy}
+ local n=0
+ for _ in pairs(p) do n=n+1 end
+ assert(n==4,"TRADE_PARAMETER_COLLISION")
+ return p
+end
 local function tradePath(tm,owner,origin,ox,oy,target,destination,dx,dy)
  local path=tm:GetTradeRoutePath(owner,origin,target,destination)
  if path==nil then return false end

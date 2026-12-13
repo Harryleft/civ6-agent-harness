@@ -346,3 +346,11 @@ end
 """ + change)
     dest = conn.query()[0]
     assert dest.origin_yields is None and dest.dest_yields == 'Gold:3'
+
+
+def test_preview_cannot_alias_both_origin_coordinates():
+    conn = TradeConn()
+    conn.lua.execute("UnitOperationTypes.PARAM_Y1=UnitOperationTypes.PARAM_X1")
+    with pytest.raises(ValueError, match="TRADE_DESTINATIONS_UNKNOWN"):
+        conn.query()
+    assert conn.lua.eval("next(checks)") is None

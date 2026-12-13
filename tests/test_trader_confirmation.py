@@ -26,6 +26,8 @@ unit.GetY=function(self) return self.y end
 unit.GetOwner=function(self) return self.owner end
 unit.GetType=function(self) return self.kind end
 GameInfo.Units={[5]={MakeTradeRoute=true}}
+Players[1]={IsAlive=function() return true end}
+GameInfo.UnitOperations.UNITOPERATION_MAKE_TRADE_ROUTE={Hash=21}
 GameInfo.UnitOperations.UNITOPERATION_TELEPORT_TO_CITY={Hash=20}
 UnitOperationTypes={MAKE_TRADE_ROUTE=21,PARAM_X0='dx',PARAM_Y0='dy',PARAM_X1='ox',PARAM_Y1='oy',PARAM_X='x',PARAM_Y='y'}
 function newCity(id,owner,x,y)
@@ -190,3 +192,32 @@ def test_direct_request_rechecks_preview_constraints_even_if_native_start_return
     conn.lua.execute(change)
     result = asyncio.run(GameState(conn).make_trade_route(196608,30,30))
     assert conn.lua.eval("#submissions") == 0 and "TRADE_ROUTE_STARTED" not in result
+
+
+@pytest.mark.parametrize("during_check", [
+    "foreign.owner=2", "foreign.id=131075", "origin.id=131073", "units[196608].x=20",
+    "units[196608].moves=0", "busy=true", "turn=turn+1", "capacity=0",
+    "Players[0].GetDiplomacy=function() return {HasMet=function()return false end} end",
+    "PlayersVisibility[0].IsRevealed=function()return false end",
+    "origin.routes[1]={TraderUnitPlayer=0,TraderUnitID=196608,OriginCityPlayer=0,OriginCityID=origin.id,DestinationCityPlayer=1,DestinationCityID=foreign.id}",
+    "params.dx=20;params.dy=20",
+])
+def test_preflight_change_does_not_submit_an_unreviewed_route(during_check):
+    conn = TraderConn()
+    conn.lua.execute("UnitManager.CanStartOperation=function(u,op,visibility,params) " + during_check + "; return true end")
+    result = asyncio.run(GameState(conn).make_trade_route(196608, 30, 30))
+    assert conn.lua.eval("#submissions") == 0, result
+
+
+@pytest.mark.parametrize("damage", [
+    "units[196608].moves=math.huge",
+    "UnitOperationTypes.MAKE_TRADE_ROUTE=false",
+    "UnitOperationTypes.MAKE_TRADE_ROUTE=20",
+    "UnitOperationTypes.PARAM_X1=UnitOperationTypes.PARAM_Y1",
+    "Players[1]={IsAlive=function()return false end}",
+])
+def test_submit_must_match_operation_and_preview_domain(damage):
+    conn = TraderConn()
+    conn.lua.execute(damage)
+    result = asyncio.run(GameState(conn).make_trade_route(196608, 30, 30))
+    assert conn.lua.eval("#submissions") == 0, result

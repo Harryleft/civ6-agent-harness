@@ -57,23 +57,33 @@ local token,kind={j(token)},{j(kind)}
 local ok,r=pcall(function()
  assert(__civmcpTraderAction==nil or type(__civmcpTraderAction)=="table","RECEIPT_STORAGE_UNAVAILABLE")
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
- local owner=Game.GetLocalPlayer();local unit=traderFor(owner,{unit_id})
- local origin,destination=cityAt(unit:GetX(),unit:GetY()),cityAt({x},{y})
+ local owner=Game.GetLocalPlayer();local scope=wScope(owner)
+ local unit=traderFor(owner,{unit_id});local initial=traderIdentity(unit)
+ local origin,destination=cityAt(initial.x,initial.y),cityAt({x},{y})
  assert(origin.owner==owner,"ORIGIN_NOT_OWNED");assert(origin.owner~=destination.owner or origin.id~=destination.id,"ALREADY_AT_DESTINATION")
- local routes=routesFor(owner);for _,rt in ipairs(routes) do assert(rt.TraderUnitID~={unit_id},"TRADER_ALREADY_HAS_ROUTE") end
- local params,operation={{}},nil
- if kind=="trade_route" then
-  local trade=Players[owner]:GetTrade()
-  assert(unit:GetMovesRemaining()>0,"NO_MOVES");assert(integer(trade:GetNumOutgoingRoutes())<integer(trade:GetOutgoingRouteCapacity()),"CAPACITY_FULL")
-  assert(destination.owner==owner or Players[owner]:GetDiplomacy():HasMet(destination.owner)==true,"TRADE_PARTNER_UNKNOWN")
-  assert(PlayersVisibility[owner]:IsRevealed(destination.x,destination.y)==true,"DESTINATION_UNREVEALED")
-  operation=UnitOperationTypes.MAKE_TRADE_ROUTE
-  params[UnitOperationTypes.PARAM_X0],params[UnitOperationTypes.PARAM_Y0],params[UnitOperationTypes.PARAM_X1],params[UnitOperationTypes.PARAM_Y1]={x},{y},origin.x,origin.y
- else
-  assert(destination.owner==owner,"DESTINATION_NOT_OWNED");operation=GameInfo.UnitOperations["UNITOPERATION_TELEPORT_TO_CITY"].Hash
-  params[UnitOperationTypes.PARAM_X],params[UnitOperationTypes.PARAM_Y]={x},{y}
+ local function checkRequest()
+  local current=traderFor(owner,{unit_id})
+  eqMap(initial,traderIdentity(current),"TRADER_CHANGED")
+  assert(sameCity(origin) and sameCity(destination),"CITY_CHANGED")
+  for _,rt in ipairs(routesFor(owner)) do assert(rt.TraderUnitID~={unit_id},"TRADER_ALREADY_HAS_ROUTE") end
+  if kind=="trade_route" then
+   local trade=Players[owner]:GetTrade()
+   assert(wNum(current:GetMovesRemaining())>0,"NO_MOVES")
+   assert(integer(trade:GetNumOutgoingRoutes())<integer(trade:GetOutgoingRouteCapacity()),"CAPACITY_FULL")
+   assert(scopePlayer(destination.owner) and Players[destination.owner]:IsAlive()==true,"TRADE_PARTNER_UNAVAILABLE")
+   assert(destination.owner==owner or Players[owner]:GetDiplomacy():HasMet(destination.owner)==true,"TRADE_PARTNER_UNKNOWN")
+   assert(PlayersVisibility[owner]:IsRevealed(destination.x,destination.y)==true,"DESTINATION_UNREVEALED")
+   local op=UnitOperationTypes.MAKE_TRADE_ROUTE
+   assert(scopeInteger(op) and op==GameInfo.UnitOperations["UNITOPERATION_MAKE_TRADE_ROUTE"].Hash,"OPERATION_UNAVAILABLE")
+   return op,tradeParams({x},{y},origin.x,origin.y)
+  end
+  assert(destination.owner==owner,"DESTINATION_NOT_OWNED")
+  local op=GameInfo.UnitOperations["UNITOPERATION_TELEPORT_TO_CITY"].Hash
+  assert(scopeInteger(op) and UnitOperationTypes.PARAM_X~=UnitOperationTypes.PARAM_Y,"OPERATION_UNAVAILABLE")
+  return op,{{[UnitOperationTypes.PARAM_X]={x},[UnitOperationTypes.PARAM_Y]={y}}}
  end
- assert(operation~=nil and type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
+ local operation,params=checkRequest()
+ assert(type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
  assert(UnitManager.CanStartOperation(unit,operation,nil,params)==true,"CANNOT_START_OPERATION")
  if kind=="trade_route" then
   assert(tradePath(Game.GetTradeManager(),owner,origin.id,origin.x,origin.y,destination.owner,destination.id,destination.x,destination.y),"TRADE_PATH_UNAVAILABLE")
@@ -83,8 +93,15 @@ local ok,r=pcall(function()
  assert(scopeInteger(chooser) and scopeInteger(selection) and chooser~=selection,"INTERFACE_MODE_UNAVAILABLE")
  assert(type(UI.GetInterfaceMode)=="function" and type(UI.SetInterfaceMode)=="function","INTERFACE_API_UNAVAILABLE")
  assert(scopeInteger(UI.GetInterfaceMode()),"INTERFACE_MODE_UNKNOWN")
- return wScope(owner,{{token=token,kind=kind,unit={unit_id},unitType=unit:GetType(),chooser=chooser,selection=selection,
-  origin=origin,destination=destination,params=params,operation=operation}})
+ -- Native eligibility and path lookups can outlive the reviewed state.
+ local current,verified=checkRequest()
+ assert(operation==current,"OPERATION_CHANGED")
+ eqMap(verified,params,"PARAMETERS_CHANGED");eqMap(params,verified,"PARAMETERS_CHANGED")
+ assert(UI.IsGameCoreBusy()==false and sameScope(scope),"SCOPE_CHANGED_OR_BUSY")
+ scope.token,scope.kind,scope.unit,scope.unitType=token,kind,{unit_id},initial.unitType
+ scope.chooser,scope.selection,scope.origin,scope.destination=chooser,selection,origin,destination
+ scope.params,scope.operation=verified,operation
+ return scope
 end)
 if not ok then print("ERR:TRADER_REFUSED|"..tostring(r));print("{SENTINEL}");return end
 if not (__civmcpTraderAction and __civmcpTraderAction.token==token) then
