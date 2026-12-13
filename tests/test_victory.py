@@ -190,3 +190,17 @@ def test_replanning_cannot_select_a_hidden_state():
     spec["history"][0]["observation"] = "war"
     with pytest.raises(ValueError, match="outside model"):
         planning.optimize(spec)
+
+
+def test_previous_branch_cannot_supply_a_future_observation():
+    # Same map, same opening. A flood seen on an abandoned branch must not
+    # leak into a fresh decision, even in the very same Python process.
+    branch = example()
+    branch["history"] = [dict(turn=144, observation="flood", choice="keep options")]
+    assert planning.optimize(branch)["upper"] == 155
+    fresh = example()
+    result = planning.optimize(fresh)
+    assert result["context"]["turn"] == 140
+    assert result["first_decisions"] == [dict(turn=140, choice="keep options")]
+    assert result["lower"] == result["upper"] == 166
+    replay(fresh, result)
