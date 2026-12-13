@@ -10,6 +10,7 @@ from time import perf_counter
 from test_domain_batch import SAMPLE
 
 TRACE = SAMPLE.with_name("decision-timeline.json")
+HOLDOUT = SAMPLE.with_name("decision-listening.json")
 POINTS = {"FI": [7, 46, 63, 89, 106, 129, 152, 208, 239, 256, 297, 355, 385, 434],
           "FJ": [7, 44, 58]}
 DOMAINS = ("diplomacy", "spies", "envoys", "production", "congress")
@@ -76,6 +77,42 @@ def capture(root):
     return points
 
 
+def capture_holdout(root):
+    records = (root / "AdvancedSeven-20261212-FJ" / "debug.jsonl").read_bytes().splitlines()
+    points = {}
+    for raw in records:
+        record = json.loads(raw)
+        n = record["sequence"]
+        if n not in (106, 123, 164, 183, 194):
+            continue
+        report = json.loads(record["result"]["content"][0]["text"])
+        point = project(f"FJ{n}", hashlib.sha256(raw).hexdigest(), report)
+        sections = report["sections"]
+        tower, = [p for p in sections["production_131073"]["data"] if p["item_name"] == "BUILDING_EIFFEL_TOWER"]
+        point["tower"] = [tower["can_produce"], tower["production_progress"]]
+        point["access"] = next(c["access_level"] for c in sections["diplomacy"]["data"] if c["player_id"] == 1)
+        points[point["source"]] = point
+    return points
+
+
+def test_independent_holdout_after_civic_and_early_counterspy_release():
+    initial = json.loads(TRACE.read_text())["FJ58"]
+    points = json.loads(HOLDOUT.read_text())
+    before, after, reopened, arrived, assigned = [points[k] for k in ("FJ106", "FJ123", "FJ164", "FJ183", "FJ194")]
+    assert initial["envoys"] == [9, 17, 1] and before["envoys"] == [12, 17, 1]
+    assert after["envoys"] == assigned["envoys"] == [11, 18, 1]
+    assert before["tower"] == [False, 37] and after["tower"] == [True, 37]
+    assert reopened["turn"] == after["turn"] == 226 and reopened["spies"]["哈马迪"][1] == "none"
+    assert reopened["production"]["131073"] == ["BUILDING_EIFFEL_TOWER", 53]
+    assert arrived["turn"] == assigned["turn"] == 227 and assigned["tower"] == [True, 56]
+    assert arrived["production"] == assigned["production"]
+    assert arrived["spies"]["费米"][:2] == [1900553, "none"]
+    assert assigned["spies"]["费米"][:3] == [1900553, "LISTENING_POST", 231]
+    assert (arrived["access"], assigned["access"]) == (1, 2)
+    assert assigned["spies"]["阿梅斯"] == initial["spies"]["阿梅斯"]
+    assert assigned["spies"]["哈马迪"][1:3] == ["COUNTERSPY", 235]
+
+
 def test_egypt_simultaneous_orders_ballot_and_spy_turnover():
     points = json.loads(TRACE.read_text())
     assert [p["turn"] for p in points.values()] == sorted(p["turn"] for p in points.values())
@@ -133,6 +170,10 @@ def test_exact_joint_coverage_matches_enumeration():
 
 if __name__ == "__main__":
     points = capture(Path(".scratch/civ6"))
+    holdout = capture_holdout(Path(".scratch/civ6"))
+    if not HOLDOUT.exists():
+        HOLDOUT.write_text(json.dumps(holdout, ensure_ascii=False, indent=2) + "\n")
+    assert holdout == json.loads(HOLDOUT.read_text())
     if not TRACE.exists():
         TRACE.write_text(json.dumps(points, ensure_ascii=False, indent=2) + "\n")
     assert points == json.loads(TRACE.read_text())
