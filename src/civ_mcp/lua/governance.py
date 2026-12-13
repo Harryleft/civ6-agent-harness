@@ -139,15 +139,21 @@ end
 emit("GOV_COVERAGE",omittedPromotions,omittedAppointments); print("GOVERNOR_JSON|"..encode({{schema_version=2,row_count=#rows,rows=rows}}))""")
 
 
-def build_city_states_query(player_id: int | None = None, eligibility: dict[int, bool | None] | None = None) -> str:
+def build_city_states_query(player_id: int | None = None, eligibility: dict[int, bool | None] | None = None,
+                            *, after: str = "") -> str:
     owner = "Game.GetLocalPlayer()" if player_id is None else str(player_id)
     if player_id is None:
         prefix = LUA_BOOL_FIELD + LUA_GAME_TERMINAL + "local finished=gameTerminal(Game.GetLocalPlayer())\n"
+        prefix += """local playable=bool(function() return GameConfiguration.IsPaused() end)==false
+            and bool(function() return Players[Game.GetLocalPlayer()]:IsTurnActive() end)==true
+            and bool(function() return UI.IsGameCoreBusy() end)==false
+"""
         can_send = """local general=bool(function() return pInfluence:CanGiveInfluence() end)
             local target=bool(function() return pInfluence:CanGiveTokensToPlayer(i) end)
             local allowed=nil
             if general==false or target==false then allowed=false
-            elseif general==true and target==true then allowed=true end"""
+            elseif general==true and target==true then allowed=true end
+            if allowed and not playable then allowed=nil end"""
     else:
         values = ",".join(f"[{t}]={str(a).lower()}" for t, a in (eligibility or {}).items() if a is not None)
         prefix = f"local finished=false; local nativeCanSend={{{values}}}\n"
@@ -198,7 +204,8 @@ for i=0,62 do
         end
     end
 end
-print("CS_COUNT|"..count)""")
+print("CS_COUNT|"..count)
+{after}""")
 
 
 def build_dedications_query() -> str:

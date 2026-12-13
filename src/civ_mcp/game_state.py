@@ -615,31 +615,40 @@ end
         lines = await self._query(lq.build_city_states_observation(scope.owner, scope.civilization, scope.seed, scope.turn, eligibility), context="read")
         if any(l.startswith("ERR:") for l in lines) or sum(l.startswith("TOKENS|") for l in lines) != 1:
             raise ValueError("City-state engine observation unavailable: " + "; ".join(lines))
-        # A winner can be declared while GameCore reads balances without
-        # changing the turn. Recheck on the existing final UI scope read.
-        tail, final = await self._gameplay_rows(_scope_probe("ACTION_SCOPE") + f'print("{lq.SENTINEL}")')
-        if [r for r in tail if r.startswith("ACTION_SCOPE|")] != [
-                f"ACTION_SCOPE|{scope.civilization}|{scope.seed}|{scope.turn}|{scope.owner}"]:
+        # Reuse the closing scope packet to check the UI-only permissions.
+        # GameCore echoes the opening flags. It cannot grant a permission.
+        guard = """
+local known,over=pcall(gameTerminal,me)
+if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY_FINAL") end
+""" + _scope_probe("ACTION_SCOPE")
+        tail, final = await self._gameplay_rows(lq.build_city_states_query(after=guard))
+        if not tail or tail[-1] != f"ACTION_SCOPE|{scope.civilization}|{scope.seed}|{scope.turn}|{scope.owner}":
             raise ValueError("City-state local world/player/turn changed during observation")
+        closing = lq.parse_city_states_response(tail[:-1])
         status = lq.parse_city_states_response(lines)
         if any(city.player_id == scope.owner for city in status.city_states):
             raise ValueError("Local player cannot be an envoy recipient")
-        if ui.game_over or final:
+        if ui.game_over or final or closing.game_over:
             status.game_over = True
             for city in status.city_states:
                 city.can_send_envoy = False
             return status
-        # UI-only permissions must agree with the engine's balance and this recipient's state.
-        by_player = {c.player_id: c for c in ui.city_states}
+        if not status.tokens_available:
+            return status
+        opening_by_id = {c.player_id: c for c in ui.city_states}
+        closing_by_id = {c.player_id: c for c in closing.city_states}
         for city in status.city_states:
-            cached = by_player.get(city.player_id)
-            # A capital may be hidden in one context. Two known but different
-            # capitals indicate that the permission predates the current city.
-            if status.tokens_available and (ui.tokens_available != status.tokens_available or cached is None
-                    or cached.name != city.name or cached.city_state_type != city.city_state_type
-                    or (cached.capital_city_id is not None and city.capital_city_id is not None
-                        and cached.capital_city_id != city.capital_city_id)
-                    or cached.effective_envoys != city.effective_envoys or cached.suzerain_id != city.suzerain_id):
+            first, last = opening_by_id.get(city.player_id), closing_by_id.get(city.player_id)
+            if first is None or last is None or not (ui.tokens_available == status.tokens_available == closing.tokens_available):
+                city.can_send_envoy = None
+                continue
+            # Compare every revealed capital: a hidden middle sample must
+            # not mask a switch between the opening and closing UI reads.
+            samples = (first, city, last)
+            capitals = {c.capital_city_id for c in samples if c.capital_city_id is not None}
+            facts = {(c.name, c.city_state_type, c.effective_envoys, c.suzerain_id, c.suzerain_name,
+                      c.can_send_envoy) for c in samples}
+            if len(capitals) > 1 or len(facts) != 1:
                 city.can_send_envoy = None
         return status
 
@@ -1246,10 +1255,10 @@ end
             except (OSError, TimeoutError, LuaError, ValueError) as error:
                 return preparation_refusal([f"ERR:ENVOY_REFUSED|{error}"])
             return _plan(
-                "envoy", entity, lq.build_envoy_query(city_state_player_id, token),
+                "envoy", entity, lq.build_envoy_query(city_state_player_id, token, baseline),
                 lambda r, _: lq.parse_envoy_confirmation(r, token, scope.owner, city_state_player_id, baseline),
                 tag="ENVOY", tool="send_envoy", intent=(), details={"witness_token": token},
-                gamecore_query=lq.build_envoy_core_query(city_state_player_id, token),
+                gamecore_query=lq.build_envoy_core_query(city_state_player_id, token, baseline),
                 guidance="Repeat send_envoy for the same player ID to confirm only; use get_city_states to inspect. ",
             ), lq.build_send_envoy(city_state_player_id, token, *baseline)
 

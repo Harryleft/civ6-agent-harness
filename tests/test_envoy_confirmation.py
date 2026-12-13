@@ -13,6 +13,8 @@ class EnvoyConn(ReadyConn):
         self.lose_reply = False
         self.lua.execute('''
 Game.GetWinningTeam=function()return -1 end
+GameConfiguration.IsPaused=function() return false end
+Players[0].IsTurnActive=function() return true end
 tokens, allowed, met, bonus = 3, true, true, 1
 GameConfiguration.GetValue=function() return in_core and core_seed or seed end
 received = {[3]=2,[4]=0}
@@ -37,12 +39,12 @@ for _,id in ipairs({3,4}) do
   GetCivilizationTypeName=function() return 'CIVILIZATION_CITYSTATE_'..target end}
 end
 Locale={Lookup=function(s) return s end}
-PlayerOperations={PARAM_PLAYER_ONE='target',PARAM_FLAGS='flags',GIVE_INFLUENCE_TOKEN=7}
+PlayerOperations={PARAM_PLAYER_ONE=75700508,PARAM_FLAGS='flags',GIVE_INFLUENCE_TOKEN=7}
 function applyEnvoy(id) tokens=tokens-1;received[id]=received[id]+bonus end
 UI.RequestPlayerOperation=function(owner,op,params)
  assert(owner==0 and op==7)
- table.insert(submissions,params.target)
- if not deferred then applyEnvoy(params.target) end
+ table.insert(submissions,params[75700508])
+ if not deferred then applyEnvoy(params[75700508]) end
  if fail_request then error('native failure after entry') end
 end
 ''')
@@ -188,8 +190,8 @@ def test_false_envoy_request_is_not_proved_by_a_coinciding_delta():
     conn = EnvoyConn()
     conn.lua.execute("""
     UI.RequestPlayerOperation=function(owner,op,params)
-        table.insert(submissions,params.target)
-        applyEnvoy(params.target)
+        table.insert(submissions,params[75700508])
+        applyEnvoy(params[75700508])
         return false
     end
     """)

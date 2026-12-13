@@ -88,6 +88,10 @@ def decode_frame(lines: list[str], prefix: str):
 
 
 def decode_rows(lines: list[str], prefix: str) -> list[list]:
+    return decode_versioned_rows(lines, prefix)[1]
+
+
+def decode_versioned_rows(lines: list[str], prefix: str) -> tuple[int, list[list]]:
     value = decode_frame(lines, prefix)
     if type(value) is not dict or type(value.get("schema_version")) is not int:
         raise ValueError(f"Malformed {prefix} row envelope")
@@ -103,7 +107,7 @@ def decode_rows(lines: list[str], prefix: str) -> list[list]:
             or type(value["rows"]) is not list
             or any(type(row) is not list or not row or type(row[0]) is not str for row in value["rows"])):
         raise ValueError(f"Malformed {prefix} row envelope")
-    return value["rows"]
+    return value["schema_version"], value["rows"]
 
 
 def valid_cells(values, schema: str) -> bool:
