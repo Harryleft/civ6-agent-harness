@@ -12,12 +12,13 @@ from test_server import make_ctx, _json_frame, _unit_row
 WORLD = "CIVILIZATION_ROME|4242|0|12"
 
 
-def response(overrides=None):
+def response(overrides=None, *, rankings=()):
     sections = {
         "overview": _json_frame("OVERVIEW_JSON", [
             ["OVERVIEW", 12, 0, "Rome", "Trajan", 100, 5, 10, 8, 0,
              "None", "None", 0, 1, 10, 0, 0, 0, 5, 0],
             ["IDENTITY", 0, "CIVILIZATION_ROME", "LEADER_TRAJAN"],
+            *rankings,
         ]),
         "units": _json_frame("UNITS_JSON", [_unit_row()]),
         "cities": _json_frame("CITY_JSON", [["CITY_COUNT", 0]]),
@@ -196,7 +197,7 @@ def test_final_decision_cannot_restore_ready_units_or_diplomatic_choices(view):
         "outcome": _json_frame("GAME_OVER", [["GAME_OVER", "DEFEAT", "Maya", "VICTORY_SCORE", "alive", "Lady Six Sky", 2]]),
         "trade": _json_frame("TRADE_ROUTES_JSON", [["IDLE_TRADER", 1769476, "20,24", True], ["TRADE_STATUS", 3, 0, 0, True, 0, 1]]),
         "diplomacy": final["frames"]["diplomacy"],
-    })
+    }, rankings=[["RANK", 1, "印度尼西亚", 100], ["RANK", 2, "玛雅", 300], ["RANK", 3, "西班牙", 200]])
     report, _, conn = read(rows, include=["diplomacy", "trade"], view=view)
     trade = report["sections"]["trade"]["data"]
     assert len(conn.calls) == 1 and report["status"] == "ready"

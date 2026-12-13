@@ -162,14 +162,17 @@ def _production_conflict(overview, city, options):
 
 
 def _check_contacts(status, diplomacy, overview):
-    if diplomacy is None:
-        return
-    majors = {c.player_id: c.civ_name for c in diplomacy if c.has_met}
-    majors[overview.player_id] = overview.civ_name
+    # Rankings enumerate living, met majors even when diplomacy wasn't requested.
+    known = {c.player_id: c.civ_name for c in overview.rankings or ()}
+    known[overview.player_id] = overview.civ_name
+    majors = known.keys() | {c.player_id for c in diplomacy or ()}
     for cs in status.city_states:
         if cs.player_id in majors:
             raise ValueError("City-state is also reported as a major player")
-        if cs.suzerain_id in majors and majors[cs.suzerain_id] != cs.suzerain_name:
+        if cs.suzerain_id is None or cs.suzerain_id == -1:
+            continue
+        if (cs.suzerain_id not in known
+                or known[cs.suzerain_id].replace("|", "/") != cs.suzerain_name):
             raise ValueError("Suzerain differs from the diplomatic roster")
 
 
@@ -315,6 +318,13 @@ async def read_context(game, include=(), city_ids=(), view="brief"):
             if issue := _production_conflict(overview, city, parsed[key]):
                 reject(key, issue)
 
+    if overview and "diplomacy" in parsed:
+        contacts = {c.player_id: c.civ_name for c in parsed["diplomacy"] if c.has_met}
+        if (contacts != {c.player_id: c.civ_name for c in overview.rankings or ()}
+                or any(c.player_id == overview.player_id for c in parsed["diplomacy"])):
+            overview.rankings = None
+            reject("diplomacy", "Diplomatic contacts differ from the current ranking")
+
     if "trade" in parsed:
         try:
             if "units" not in parsed or not result["checks"]["city_scope"]:
@@ -352,6 +362,8 @@ async def read_context(game, include=(), city_ids=(), view="brief"):
         else:
             result["checks"]["envoy_scope"] = True
             try:
+                if "diplomacy" in selected and "diplomacy" not in parsed:
+                    raise ValueError("Cannot establish the major players for envoy decisions")
                 _check_contacts(status, parsed.get("diplomacy"), overview)
                 parsed["envoys"] = status
             except ValueError as exc:

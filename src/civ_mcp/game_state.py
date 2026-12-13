@@ -598,6 +598,8 @@ end
                 f"ACTION_SCOPE|{scope.civilization}|{scope.seed}|{scope.turn}|{scope.owner}"]:
             raise ValueError("City-state local world/player/turn changed during observation")
         status = lq.parse_city_states_response(lines)
+        if any(city.player_id == scope.owner for city in status.city_states):
+            raise ValueError("Local player cannot be an envoy recipient")
         if ui.game_over or final:
             status.game_over = True
             for city in status.city_states:
@@ -607,7 +609,12 @@ end
         by_player = {c.player_id: c for c in ui.city_states}
         for city in status.city_states:
             cached = by_player.get(city.player_id)
+            # A capital may be hidden in one context. Two known but different
+            # capitals indicate that the permission predates the current city.
             if status.tokens_available and (ui.tokens_available != status.tokens_available or cached is None
+                    or cached.name != city.name or cached.city_state_type != city.city_state_type
+                    or (cached.capital_city_id is not None and city.capital_city_id is not None
+                        and cached.capital_city_id != city.capital_city_id)
                     or cached.effective_envoys != city.effective_envoys or cached.suzerain_id != city.suzerain_id):
                 city.can_send_envoy = None
         return status

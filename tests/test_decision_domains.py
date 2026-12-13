@@ -188,3 +188,49 @@ def test_terminal_frame_preserves_history_without_offering_current_actions():
     assert not sections["envoys"]["data"]["city_states"][0]["can_send_envoy"]
     assert sections["congress"]["data"]["vote_cost_status"] == "GAME_OVER"
     assert not any(v["can_produce"] for v in sections["production_65536"]["data"])
+
+
+@pytest.mark.parametrize("column,value", [(2, "日内瓦"), (3, "Scientific"), (8, "131072")])
+def test_same_envoy_totals_do_not_transfer_permission_between_recipients(column, value):
+    conn = Egypt()
+    fields = conn.core[1].split("|")
+    fields[column] = value
+    conn.core[1] = "|".join(fields)
+    city, = conn.read()["sections"]["envoys"]["data"]["city_states"]
+    assert city["effective_envoys"] == 9 and city["can_send_envoy"] is None
+
+
+@pytest.mark.parametrize("column,value", [(1, 6), (2, "巴西")])
+def test_ranking_and_diplomacy_must_agree_on_known_players(column, value):
+    conn = Egypt()
+    conn.edit("OVERVIEW_JSON", "RANK", column, value)
+    report = conn.read()
+    for section in ("diplomacy", "envoys"):
+        assert "data" not in report["sections"][section]
+
+
+@pytest.mark.parametrize("recipient,suzerain", [(0, 1), (3, 1), (4, 6)])
+def test_envoy_only_still_checks_major_slots_and_contact_with_suzerain(recipient, suzerain):
+    conn = Egypt()
+    conn.core[1] = f"CS|{recipient}|库马西|Cultural|9|{suzerain}|中国|1|65536"
+    for section in ("diplomacy", "trade", "spies", "congress"):
+        del conn.rows[conn.rows.index(f"DECISION_BEGIN|{section}"):conn.rows.index(f"DECISION_END|{section}")+1]
+    assert "data" not in conn.read(["envoys"])["sections"]["envoys"]
+
+
+def test_hidden_capital_or_unmet_ruler_does_not_prove_a_recipient_change():
+    conn = Egypt()
+    row = "CS|4|库马西|Cultural|9|?|Unmet Civilization|1|"
+    conn.core[1] = row
+    conn.rows[conn.rows.index("DECISION_BEGIN|envoys")+2] = row + "65536"
+    city, = conn.read()["sections"]["envoys"]["data"]["city_states"]
+    assert city["suzerain_id"] is None and city["can_send_envoy"] is True
+
+
+def test_contact_conflict_cannot_bypass_the_final_world_check():
+    conn = Egypt()
+    conn.edit("OVERVIEW_JSON", "RANK", 1, 6)
+    conn.tail.append("GAMEPLAY_FINAL")
+    sections = conn.read()["sections"]
+    for key in ("spies", "production_65536", "congress"):
+        assert "data" not in sections[key]
