@@ -49,6 +49,7 @@ class RuntimeRules(ast.NodeVisitor):
                 for alias in node.names:
                     local = alias.asname or alias.name.split(".")[0]
                     self.aliases[local] = alias.name if alias.asname else local
+                    self._planning_import(node, alias.name)
             elif isinstance(node, ast.ImportFrom):
                 base = node.module or ""
                 if node.level:
@@ -57,6 +58,7 @@ class RuntimeRules(ast.NodeVisitor):
                     base = ".".join([*parts, *([base] if base else [])])
                 for alias in node.names:
                     self.aliases[alias.asname or alias.name] = f"{base}.{alias.name}"
+                    self._planning_import(node, f"{base}.{alias.name}")
 
     def qualified(self, expression: ast.expr) -> str:
         if isinstance(expression, ast.Name):
@@ -92,6 +94,15 @@ class RuntimeRules(ast.NodeVisitor):
         self.main = previous
         for instruction in node.orelse:
             self.visit(instruction)
+
+    def _planning_import(self, node, module):
+        # An architectural check on direct dependencies, not a Python sandbox.
+        if not self.path.startswith("src/civ_mcp/planning/"):
+            return
+        banned = ("civ_mcp.connection", "civ_mcp.server", "civ_mcp.tuner_client",
+                  "civ_mcp.game_launcher", "civ_mcp.actions", "mcp", "socket", "subprocess")
+        if any(module == name or module.startswith(name + ".") for name in banned):
+            self.violation(node, "CIV606", "Keep planning offline. Pass observations as data through civ6 plan.")
 
     def visit_Call(self, node: ast.Call):
         name = self.qualified(node.func)

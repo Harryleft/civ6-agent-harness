@@ -58,3 +58,36 @@ end Planning
 #print axioms Planning.interval
 #print axioms Planning.freeInformation
 #print axioms Planning.earlierStation
+
+namespace Planning
+
+/- One action must work for every reply indistinguishable before the action.
+   The input sets must already cover all legal choices and replies. This does
+   not certify the graph generator or any native rule. -/
+def winsBy {Action Reply : Type} (finish : Action → Reply → Nat) (d : Nat) : Prop :=
+  ∃ a, ∀ r, finish a r ≤ d
+
+theorem guaranteeInterval {Action Reply : Type}
+    (lo finish hi : Action → Reply → Nat) (L U : Nat)
+    (sound : ∀ a r, lo a r ≤ finish a r ∧ finish a r ≤ hi a r)
+    (exclude : ∀ a, ∃ r, L ≤ lo a r)
+    (witness : ∃ a, ∀ r, hi a r ≤ U) :
+    winsBy finish U ∧ (∀ d, d < L → ¬ winsBy finish d) := by
+  constructor
+  · obtain ⟨a, h⟩ := witness
+    exact ⟨a, fun r => Nat.le_trans (sound a r).2 (h r)⟩
+  · intro d earlier win
+    obtain ⟨a, h⟩ := win
+    obtain ⟨r, bad⟩ := exclude a
+    exact Nat.not_le_of_gt earlier (Nat.le_trans bad (Nat.le_trans (sound a r).1 (h r)))
+
+-- Binary folds compose sound child intervals across actions and observations.
+theorem eventFold (a b l₁ l₂ u₁ u₂ : Nat)
+    (p : l₁ ≤ a ∧ a ≤ u₁) (q : l₂ ≤ b ∧ b ≤ u₂) :
+    (min l₁ l₂ ≤ min a b ∧ min a b ≤ min u₁ u₂) ∧
+    (max l₁ l₂ ≤ max a b ∧ max a b ≤ max u₁ u₂) := by omega
+
+end Planning
+
+#print axioms Planning.guaranteeInterval
+#print axioms Planning.eventFold

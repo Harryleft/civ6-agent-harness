@@ -1,0 +1,41 @@
+{
+  "kind": "victory",
+  "limit": 250,
+  "routes": ["science", "culture", "religion", "domination", "diplomacy", "score"],
+  "start": ["open"],
+  "states": {
+    "open": {
+      "turn": 140, "observation": "before congress",
+      "actions": {
+        "commit": ["passed", "blocked"],
+        "keep options": ["peace", "war", "flood", "raid"],
+        "wait": ["time"]
+      }
+    },
+    "peace": {
+      "turn": 144, "observation": "peace",
+      "actions": {"launch": ["science"], "vote": ["diplomatic"]}
+    },
+    "war": {
+      "turn": 144, "observation": "surprise war",
+      "actions": {"launch": ["blocked"], "counter": ["capital"], "vote": ["blocked"]}
+    },
+    "flood": {
+      "turn": 144, "observation": "flood",
+      "actions": {"repair": ["late"], "tourism": ["visitors"]}
+    },
+    "raid": {
+      "turn": 144, "observation": "barbarian raid",
+      "actions": {"convert": ["converted"], "launch": ["late"]}
+    },
+    "passed": {"turn": 145, "observation": "vote won", "outcome": "diplomacy"},
+    "blocked": {"turn": 160, "observation": "opponent wins", "outcome": "loss"},
+    "science": {"turn": 150, "observation": "arrival", "outcome": "science"},
+    "diplomatic": {"turn": 162, "observation": "vote won", "outcome": "diplomacy"},
+    "capital": {"turn": 166, "observation": "capitals", "outcome": "domination"},
+    "late": {"turn": 180, "observation": "arrival", "outcome": "science"},
+    "visitors": {"turn": 155, "observation": "visitors", "outcome": "culture"},
+    "converted": {"turn": 158, "observation": "converted", "outcome": "religion"},
+    "time": {"turn": 250, "observation": "time", "outcome": "score"}
+  }
+}

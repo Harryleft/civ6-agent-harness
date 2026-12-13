@@ -25,4 +25,6 @@ jobs:
       - run: python audit/context/verify_evaluation.py
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked
+      - name: Replay public planning models against exhaustive search
+        run: uv run --locked python scripts/verify_planning.py
       - run: uv run --locked pytest -q

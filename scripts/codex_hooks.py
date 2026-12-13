@@ -14,7 +14,7 @@ from runtime_lint import inspect_source
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SUFFIXES = {".py", ".md", ".toml", ".json", ".yml", ".yaml", ".lock"}
+SUFFIXES = {".py", ".md", ".toml", ".json", ".yml", ".yaml", ".lock", ".lean"}
 DIRECTORIES = {"src", "tests", "scripts", "docs", "civ6_knowledge"}
 
 
@@ -71,6 +71,11 @@ def suggestions(names: list[str]) -> list[str]:
     for name in names:
         if name.startswith("tests/test_") and name.endswith(".py") and (ROOT / name).is_file():
             commands.add("uv run --locked pytest -q " + name)
+        if name.startswith(("src/civ_mcp/planning/", "docs/planning/")) or name == "scripts/verify_planning.py":
+            commands.add("uv run --locked civ6 test planning")
+            commands.add("uv run --locked python scripts/verify_planning.py")
+        if name == "docs/planning/Bounds.lean":
+            commands.add("lean -j1 -DwarningAsError=true docs/planning/Bounds.lean")
         if name in {"pyproject.toml", "uv.lock"}:
             commands.add("uv run --locked civ6 doctor")
         if name.startswith("civ6_knowledge/") or name in {

@@ -26,6 +26,10 @@ def optimize(source, *, preferences=None, nodes=20000, compare=False, focus=None
     if "kind" in source:
         require(preferences is None, "Preferences require a structured decision")
         kind = source["kind"]
+        if kind == "victory":
+            from .victory import solve_victory
+            require(focus is None and not compare, "Victory graphs use observed history, not focus or compare")
+            return dict(result, kind=kind, **solve_victory(source, nodes))
         if kind == "portfolio":
             model = {k: v for k, v in source.items() if k != "kind"}
             context = dict(scope="declared options, resources and scenario gains only")

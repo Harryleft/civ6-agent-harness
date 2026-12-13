@@ -80,3 +80,15 @@ def test_pre_commit_reads_the_index_and_rejects_staged_shortcuts(tmp_path):
     source.write_text(bad)
     git("commit", "-m", "allow staged fixture")
     assert "controller = None" in git("show", "HEAD:scripts/controller.py").stdout.decode()
+
+
+@pytest.mark.parametrize("source", [
+    b"from .. import server as runtime",
+    b"import civ_mcp.actions as actions",
+    b"from civ_mcp import tuner_client",
+    b"def f():\n    from subprocess import run",
+    b"import socket",
+])
+def test_planning_must_not_open_transport_or_dispatch(source):
+    assert "CIV606" in inspect("src/civ_mcp/planning/plan.py", source)[0]
+    assert not inspect("src/civ_mcp/connection.py", source)

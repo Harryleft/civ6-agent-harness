@@ -64,3 +64,17 @@ def test_stop_rejects_import_time_game_startup(repo):
     (repo / "scripts" / "bad.py").write_text("from asyncio import run\nrun(main())\n")
     output = hook(repo, "Stop")
     assert output["decision"] == "block" and "bad.py:2:1: CIV604" in output["reason"]
+
+
+def test_stop_flags_planner_transport_and_points_to_offline_checks(repo):
+    hook(repo, "SessionStart")
+    path = repo / "src/civ_mcp/planning/victory.py"
+    path.parent.mkdir(parents=True)
+    path.write_text("from .. import server\nraise RuntimeError('never run')\n")
+    proof = repo / "docs/planning/Bounds.lean"
+    proof.parent.mkdir(parents=True)
+    proof.write_text("import Std\n")
+    output = hook(repo, "Stop")
+    assert "lean -j1 -DwarningAsError=true docs/planning/Bounds.lean" in report(repo)["suggested_commands"]
+    assert output["decision"] == "block" and "CIV606" in output["reason"]
+    assert "uv run --locked civ6 test planning" in report(repo)["suggested_commands"]
