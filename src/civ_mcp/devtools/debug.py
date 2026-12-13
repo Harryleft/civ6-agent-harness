@@ -310,7 +310,9 @@ class DebugSession:
                 if (transport_blocked or error or evidence_error or disposition["status"] != "ready"
                         or runtime.get("has_pending") or runtime.get("shared_pending")):
                     raise ValueError("Decision or session unconfirmed")
-                extra["plan"] = optimize(frame_from_result(displayed), preferences=preferences)
+                priorities = preferences.copy()
+                controls = {k: priorities.pop(k) for k in ("focus", "options", "nodes") if k in priorities}
+                extra["plan"] = optimize(frame_from_result(displayed), preferences=priorities, **controls)
             except (CommandError, ValueError, TypeError, IndexError, KeyError, AttributeError, ArithmeticError) as exc:
                 extra["plan"] = {"status": "blocked", "reason": str(exc), "submitted": False}
         if self.compact: displayed = compact_result(displayed)

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from civ_mcp.results import explicit_outcome
 from .models import congress, race
-from .search import compare_information, integer, require, solve
+from .search import compare_choices, compare_information, integer, require, solve
 from .turn import turn_model
 
 
@@ -16,10 +16,12 @@ def digest(value):
     return sha256(encoded.encode()).hexdigest()
 
 
-def optimize(source, *, preferences=None, nodes=20000, compare=False):
+def optimize(source, *, preferences=None, nodes=20000, compare=False, focus=None, options=None):
     """Return certified objective intervals within the stated model only."""
     require(isinstance(source, dict), "Expected an object")
     integer(nodes, 1)
+    require(options is None or focus is not None, "Options require a focus group")
+    require(focus is None or not compare, "Use focus and information comparison separately")
     result = dict(advisory=True, submitted=False, input_sha256=digest(source))
     if "kind" in source:
         require(preferences is None, "Preferences require a structured decision")
@@ -36,13 +38,19 @@ def optimize(source, *, preferences=None, nodes=20000, compare=False):
     else:
         kind = "turn"
         result["identity"] = source.get("identity")
-        model, context = turn_model(source, {} if preferences is None else preferences)
+        model, context = turn_model(source, {} if preferences is None else preferences, focus=focus)
     result.update(kind=kind, context=context)
     if preferences is not None:
         result["preferences"] = preferences
     if model is None:
         return dict(result, status="no_candidates", stop_reason="no_scored_choices", policy=[], first_decisions=[])
     result["model_sha256"] = digest(model)
+    if focus is not None:
+        result.update(compare_choices(model, focus, options, nodes))
+        quotes = context.pop("quotes", {})
+        for row in result["alternatives"]:
+            row.update(quotes.get(row["choice"], {}))
+        return result
     if compare:
         comparison = compare_information(model, nodes)
         result.update(comparison.pop("informed"), **comparison)
@@ -79,8 +87,41 @@ def read_source(path: Path, sequence=None):
     with path.open(encoding="utf-8") as f:
         events = [row for line in f if (row := strict_json(line)).get("sequence") == sequence]
     require(len(events) == 1, "Missing or ambiguous event sequence")
-    event = events[0]
+    return _decision(events[0])
+
+
+def _decision(event):
     require(event["event"] == "tool_result" and event["tool"] == "get_decision_context"
             and event["is_error"] is False and event["disposition"]["status"] == "ready"
             and not event.get("evidence_error") and not event.get("protocol_is_error"), "Not a ready decision event")
     return frame_from_result(event["result"])
+
+
+def read_pair(path: Path, previous, current):
+    """Do not combine branches, including reloads of the same seed on the same turn."""
+    from civ_mcp.devtools.debug import strict_json
+    from civ_mcp.devtools.decision_display import REPLACEMENT_TOOLS
+    from .observations import changes
+
+    require(integer(previous, 1) < integer(current, 1), "Previous sequence must precede current")
+    first = last = None
+    expected = previous
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            event = strict_json(line)
+            n = integer(event["sequence"], 1)
+            if not previous <= n <= current:
+                require(first is None or last is not None, "Out-of-order log")
+                continue
+            require(n == expected, "Incomplete or ambiguous history")
+            expected += 1
+            if n == previous:
+                first = event
+            replacement = event.get("tool") in REPLACEMENT_TOOLS and event["event"] != "dry_run"
+            require(event["run_id"] and event["run_id"] == first["run_id"] and not replacement,
+                    "Session or game replacement between observations")
+            if n == current:
+                last = event
+    require(first and last, "Missing decision sequence")
+    old, new = _decision(first), _decision(last)
+    return new, dict(sequences=[previous, current], previous_sha256=digest(old), **changes(old, new))

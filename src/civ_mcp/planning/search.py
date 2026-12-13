@@ -1,7 +1,7 @@
 """Finite policies over shared observations. All bounds use exact integers."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import prod
 from typing import Iterable
 
@@ -264,3 +264,48 @@ def compare_information(spec, nodes=20000):
         value.update(lower=max(0, informed["lower"] - blind["upper"]),
                      upper=informed["upper"] - blind["lower"])
     return dict(informed=informed, blind=blind, information_value=value)
+
+
+def compare_choices(spec, focus, options, nodes):
+    """Fix one present decision at a time. Re-optimize every other decision.
+
+    Restrict only after compilation so prerequisites referring to another
+    opening remain valid and make that continuation infeasible as intended.
+    A stage-zero decision couples all worlds, so no history split is needed.
+    """
+    steps = compile_policy(spec, blind=False)
+    index = next((i for i, d in enumerate(steps) if d.name == focus and not d.history), None)
+    require(index is not None, "Focus must name a current (stage zero) decision group")
+    step = steps[index]
+    lookup = {o.name: o for o in step.options}
+    names = list(lookup) if options is None else options
+    require(isinstance(names, list) and names and all(label(n) in lookup for n in names)
+            and len(set(names)) == len(names), f"Expected distinct choices from {list(lookup)}")
+    require(nodes >= len(names), "Allow at least one node per choice or select fewer choices")
+    rows = []
+    share, extra = divmod(nodes, len(names))
+    for i, name in enumerate(names):
+        steps[index] = replace(step, options=(lookup[name],))
+        run = _joint(spec, share + (i < extra), steps)
+        rows.append(dict(choice=name, **{k: run[k] for k in (
+            "status", "nodes", "lower", "upper", "policy", "scenarios")}))
+
+    # If no witness exists a branch may still be infeasible. Do not price
+    # its regret, but keep its upper bound when evaluating the other choices.
+    lower = max((r["lower"] for r in rows if r["lower"] is not None), default=None)
+    ceilings = sorted((r["upper"] for r in rows if r["upper"] is not None), reverse=True)
+    upper = ceilings[0] if ceilings else None
+    second = ceilings[1] if len(ceilings) > 1 else 0
+    for row in rows:
+        row["loss"] = None
+        if row["lower"] is not None:
+            rival = second if row["upper"] == upper else upper
+            row["loss"] = [max(0, lower-row["upper"]), max(0, rival-row["lower"])]
+    gap = upper-lower if lower is not None else None
+    selected = set(names)
+    return dict(focus=focus, omitted=[k for k in lookup if k not in selected],
+                status="infeasible" if upper is None else "optimal" if gap == 0 else "budget",
+                metric=spec["metric"], denominator=run["denominator"], budgets=spec["budgets"],
+                nodes=sum(r["nodes"] for r in rows), node_limit=nodes,
+                lower=lower, upper=upper, gap=gap, alternatives=rows,
+                proven_best=[r["choice"] for r in rows if r["loss"] == [0, 0]])

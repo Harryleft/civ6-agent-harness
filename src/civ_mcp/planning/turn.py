@@ -117,7 +117,7 @@ def science_window(data, deadline, cap):
                 caution="Check power, resources and native outcome. Missing cities and other speedups excluded.")
 
 
-def turn_model(frame, config):
+def turn_model(frame, config, *, focus=None):
     data = checked(frame)
     overview, victory = data["overview"], data["victory"]
     fields(config, (), ("values", "caps", "horizon", "reserve", "purchases", "replan", "station_cap", "worlds", "metric", "target"))
@@ -159,7 +159,7 @@ def turn_model(frame, config):
         if k.startswith("production_"):
             require(k in {f"production_{i}" for i in cities}, "Foreign production section")
     groups, warnings, missing = [], [], []
-    candidates, sites = {}, {}
+    candidates, sites, quotes = {}, {}, {}
     def group(name):
         options = [dict(name="hold", gain=0)]
         groups.append(dict(name=name, options=options))
@@ -179,6 +179,11 @@ def turn_model(frame, config):
             costs["limit:"+item] = 1
         if (any(gain) if isinstance(gain, list) else gain > 0):
             options.append(dict(name=action, gain=gain, cost=costs))
+            # add() always populates the group just opened by group(). Keep
+            # quote units separate from the integer-scaled search budgets.
+            if focus == groups[-1]["name"]:
+                quotes[action] = dict(quoted_turns=turns,
+                                      spend_now={k: float(v) for k, v in (spend or {}).items()})
 
     for city_id, city in cities.items():
         key = f"production_{city_id}"
@@ -266,6 +271,8 @@ def turn_model(frame, config):
                    warnings=warnings, missing=missing, candidates=candidates, district_sites_to_verify=sites,
                    ready_units=[u["unit_id"] for u in data["units"] if u["ready_to_move"] is True],
                    constraints="current quotes and explicit limits only; recheck shared slots and legality after every change")
+    if focus is not None:
+        context["quotes"] = quotes
     context["science"] = science_window(data, horizon, integer(config.get("station_cap", len(cities))))
     if not any(len(g["options"]) > 1 for g in groups):
         return None, context

@@ -174,8 +174,11 @@ def parser() -> Parser:
     common(plan)
     plan.add_argument("source", type=str, help="Decision JSON, model JSON or debug.jsonl")
     plan.add_argument("--sequence", type=int, help="Exact tool_result sequence for debug.jsonl")
+    plan.add_argument("--previous-sequence", type=int, help="Also show observed changes since this earlier decision in the same uninterrupted log")
+    plan.add_argument("--focus", help="Compare choices in one present group, re-optimizing other groups")
+    plan.add_argument("--option", action="append", help="Restrict --focus to these exact choice names (repeatable)")
     plan.add_argument("--preferences", help="Turn priorities and reserves as a JSON file")
-    plan.add_argument("--nodes", type=int, default=20000, help="Maximum policy edges per solve")
+    plan.add_argument("--nodes", type=int, default=20000, help="Policy edge limit per solve, shared across --focus alternatives")
     plan.add_argument("--compare", action="store_true", help="Also bound a policy without observations")
     return result
 
@@ -184,12 +187,18 @@ def execute(args: argparse.Namespace, evidence: Evidence, extra: list[str], data
     if extra and args.command != "test":
         raise CommandError("INVALID_ARGUMENT", "Arguments after -- are only accepted by test")
     if args.command == "plan":
-        from civ_mcp.planning import optimize, read_source
+        from civ_mcp.planning import optimize, read_pair, read_source
         from civ_mcp.devtools.debug import strict_json
         try:
-            source = read_source(Path(args.source), args.sequence)
+            if args.previous_sequence is not None:
+                source, observations = read_pair(Path(args.source), args.previous_sequence, args.sequence)
+            else:
+                source = read_source(Path(args.source), args.sequence)
             config = strict_json(Path(args.preferences).read_text(encoding="utf-8")) if args.preferences else None
-            data.update(optimize(source, preferences=config, nodes=args.nodes, compare=args.compare))
+            data.update(optimize(source, preferences=config, nodes=args.nodes, compare=args.compare,
+                                 focus=args.focus, options=args.option))
+            if args.previous_sequence is not None:
+                data["observations"] = observations
         except (ValueError, KeyError, TypeError, IndexError, AttributeError, ArithmeticError, OSError) as exc:
             raise CommandError("PLAN_INPUT_INVALID", str(exc)) from exc
         return "PASS"

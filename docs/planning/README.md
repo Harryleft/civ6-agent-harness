@@ -2,6 +2,45 @@
 
 给引擎一份结构化局面，或一张列出情景、预算和可选动作的表。引擎返回候选策略、上下界、剩余差距与停止原因。**最优性只覆盖输入模型中的目标、选项和约束。** 引擎不会发出游戏动作。模型仍需在同一会话读取局面，逐步决定并核对结果。
 
+## 按需比较
+
+是否咨询由模型决定。日常决策可以直接做。若几个选择竞争同一批金币、争抢一个名额，或某项工期决定还能否追上对手，可先写出自己倾向的方案和担心的取舍，再按需比较。没有固定触发条件、调用频率或自动执行。每次调用只计算当前问题。
+
+### 固定一个选择，其他安排还能怎么变
+
+```sh
+uv run --locked civ6 plan docs/planning/allocation.json --focus "city A" --nodes 60
+uv run --locked civ6 plan docs/planning/science.json --focus "two stations" --nodes 200
+```
+
+第一个例子中，A 城买地只能得到 10 分。让 A 城维修，B 城就还有钱买地，联合得分 17。第二个例子比较眼下是否安排两个站点，后续可以根据各情景的真实可见信号再决定。用 `--focus` 指定当前组，不能提前固定要等未来信号才能做的决定。
+
+- `data.alternatives` 每行对应一种选择。固定这一项后，其他组在同一预算和信息限制下重新求解。查看 `policy`、`scenarios` 了解其他安排、各情景得分与总开销。实机候选另有 `quoted_turns` 和 `spend_now`，后者只表示这一项的即时花费，用原生单位。总开销的整数尺度见 `context.units_per_resource`。
+- `loss` 是固定该选项、其余决策最优时，相对本次比较范围最优值的损失区间。分数和损失都除以 `denominator`。设该项界限为 [L,U]，其他项的最大上界为 R，所有已知可行方案的最高分为 B。损失至少为 max(0,B−U)，至多为 max(0,R−L)。无可行见证时返回 null，不能算作零损失。上下界依赖于给定的收益和约束。
+- `proven_best` 列出已证明选择本身不会损失最优值的选项，允许并列。其后续策略仍可能需要继续搜索，查看该行 `status`。没有证明时可以为空。`--nodes` 是所有候选共同分享的搜索边数上限，每项至少分一条。它不限制读日志、生成模型等耗时。
+- 可重复使用 `--option` 只研究几个精确名称。未比较的选项列在 `omitted`，不在最优性范围内。信息价值对照 `--compare` 单独运行。
+
+### 根据新观测重新决定
+
+在已有日志上运行，不连接游戏。以下是本轮大哥伦比亚实验的序号示例，其他会话要换成自己的真实序号和城市 ID。
+
+```sh
+uv run --locked civ6 plan debug.jsonl --sequence 27 --preferences docs/planning/quito.json \
+  --focus city:196610 --option produce:BUILDING:BUILDING_RESEARCH_LAB \
+  --option produce:PROJECT:PROJECT_ENHANCE_DISTRICT_CAMPUS --nodes 200
+uv run --locked civ6 plan debug.jsonl --previous-sequence 38 --sequence 73
+```
+
+第一条比较基多的两个选项，并允许另两城重新安排。第二条只用新局面求解，`data.observations` 列出两次读数中发生变化的字段，按旧值、新值排列。两条事件必须来自同一份连续日志、同一会话、同一玩家和世界，之间不能有读档或切换。观测差异不能直接解释为某个动作的因果效果。
+
+实验中 #38 在 T229 读到实验室还需 4 回合，#73 到 T230 仍需 4 回合，基多生产力从 39.60 降至 31.20。`projected_finish_shift_turns` 为 +1，表示预计完工回合后移一回合。重复生产同名项目也可能出现这一信号。若调整会改变胜利路线，模型可以重新读取该城市的报价，按新的剩余时间和偏好比较，也可以维持当前安排。缺少报价时不会沿用旧候选。不能把原先的得分当作实测胜率。
+
+授权实机时，也可以在原调试会话的一次读取中附加比较。内联 JSON 中的 `focus`、`options`、`nodes` 只供本地求解，不发送给游戏。没有设置 `--view plan` 时不调用求解器。
+
+```text
+game decision --view plan --city 196610 --preferences '{"focus":"city:196610","nodes":100,"horizon":5,"replan":true,"values":{"BUILDING_RESEARCH_LAB":10,"PROJECT_ENHANCE_DISTRICT_CAMPUS":8}}'
+```
+
 ## 先试一个能算清楚的局面
 
 在本版本的目录执行。四条命令都离线运行，JSON 中的 `data` 是求解结果。

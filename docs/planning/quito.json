@@ -1,0 +1,14 @@
+{
+  "horizon": 4,
+  "replan": true,
+  "worlds": [{"name":"science"}, {"name":"intelligence"}],
+  "metric": "worst",
+  "caps": {"UNIT_SPY":1, "UNIT_BUILDER":1},
+  "values": {
+    "UNIT_SPY": [4,9],
+    "BUILDING_RESEARCH_LAB": [10,6],
+    "PROJECT_ENHANCE_DISTRICT_CAMPUS": [8,2],
+    "UNIT_BUILDER": [3,4],
+    "PROJECT_DARK_SUMMONING": [6,8]
+  }
+}

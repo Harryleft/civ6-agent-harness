@@ -303,3 +303,135 @@ def test_unplaced_district_cannot_beat_real_production_with_a_placeholder_eta():
     assert "DISTRICT_SPACEPORT" in plan["context"]["district_sites_to_verify"]["65536"]
     row.update(is_repair=True, repair_x=10, repair_y=5)
     assert planning.optimize(frame, preferences=prefs)["first_decisions"][0]["choice"].endswith(":repair@10,5")
+
+
+def test_focus_reallocates_the_other_city_and_bounds_cost_of_choice():
+    result = planning.optimize(example("allocation"), focus="city A")
+    by_name = {row["choice"]: row for row in result["alternatives"]}
+    assert by_name["repair"]["lower"] == 17
+    assert by_name["repair"]["scenarios"][0]["spent"]["gold"] == 90
+    assert by_name["purchase shared tile"]["policy"][-1]["choice"] == "save"
+    assert by_name["purchase shared tile"]["loss"] == [7, 7]
+    assert by_name["wait"]["loss"] == [8, 8]
+    assert result["proven_best"] == ["repair"]
+    narrow = planning.optimize(example("allocation"), focus="city A", options=["wait", "purchase shared tile"])
+    assert narrow["upper"] == 10 and narrow["proven_best"] == ["purchase shared tile"]
+    assert narrow["omitted"] == ["repair"]
+
+
+def test_focus_honors_dependencies_and_does_not_peek():
+    model = example("allocation")
+    model["groups"][1]["options"][1]["requires"] = {"city A": "repair"}
+    result = planning.optimize(model, focus="city A")
+    assert result["alternatives"][0]["status"] == "infeasible"
+    assert result["alternatives"][0]["loss"] is None
+    with pytest.raises(ValueError):
+        planning.optimize(example("signals"), focus="assign")
+    for options in (["missing"], ["repair", "repair"], []):
+        with pytest.raises(ValueError):
+            planning.optimize(model, focus="city A", options=options)
+
+
+def test_focus_budget_is_shared_and_intervals_cover_exhaustive_answers():
+    for budget in range(3, 18):
+        result = planning.optimize(example("allocation"), focus="city A", nodes=budget)
+        assert result["nodes"] <= budget and result["upper"] >= 17
+        for row, optimum in zip(result["alternatives"], [10, 17, 9], strict=True):
+            assert row["upper"] >= optimum
+            if row["lower"] is not None:
+                assert row["lower"] <= optimum
+                assert row["loss"][0] <= 17-optimum <= row["loss"][1]
+            else:
+                assert row["loss"] is None and row["choice"] not in result["proven_best"]
+    with pytest.raises(ValueError):
+        planning.optimize(example("allocation"), focus="city A", nodes=2)
+
+
+def test_focus_cli_and_native_resource_units(tmp_path, capsys):
+    assert main(["plan", str(EXAMPLES / "allocation.json"), "--focus", "city A",
+                 "--option", "repair", "--option", "wait", "--output", str(tmp_path/"out")]) == 0
+    data = json.loads(capsys.readouterr().out)["data"]
+    assert data["proven_best"] == ["repair"] and data["submitted"] is False
+    prefs = dict(values={"UNIT_CULTIST": 10}, purchases=True, reserve={"faith": 1500})
+    result = planning.optimize(Egypt().read(), preferences=prefs, focus="city:65536")
+    purchase = next(r for r in result["alternatives"] if r["choice"].startswith("buy:faith"))
+    assert purchase["quoted_turns"] == 0 and purchase["spend_now"]["faith"] > 0
+    assert purchase["spend_now"]["faith"] * result["context"]["units_per_resource"]["faith"] == (
+        purchase["scenarios"][0]["spent"]["faith"])
+
+
+def test_observations_reject_branch_changes_and_compare_projected_finish(tmp_path, capsys):
+    old = Egypt().read()
+    city = old["sections"]["cities"]["data"]["cities"][0]
+    city.update(currently_building="BUILDING_LIBRARY", production_turns_left=4)
+    new = copy.deepcopy(old)
+    new["identity"]["turn"] += 1
+    for key in ("overview", "victory"):
+        new["sections"][key]["data"]["turn"] += 1
+    new["sections"]["cities"]["data"]["cities"][0]["production"] = 1
+
+    def decision(seq, frame):
+        return dict(event="tool_result", tool="get_decision_context", run_id="run", sequence=seq,
+                    is_error=False, disposition={"status": "ready"},
+                    result={"content": [{"type": "text", "text": json.dumps(frame)}]})
+
+    log = tmp_path/"debug.jsonl"
+    middle = dict(sequence=2, run_id="run", event="command")
+    def write(*events):
+        log.write_text("".join(json.dumps(e)+"\n" for e in events))
+
+    first, last = decision(1, old), decision(3, new)
+    write(first, middle, last)
+    assert main(["plan", str(log), "--sequence", "3", "--previous-sequence", "1",
+                 "--output", str(tmp_path/"out")]) == 0
+    observations = json.loads(capsys.readouterr().out)["data"]["observations"]
+    assert observations["cities"]["65536"]["projected_finish_shift_turns"] == 1
+    write(first, dict(middle, event="dry_run", tool="reload_game_save"), last)
+    assert planning.read_pair(log, 1, 3)[1] == observations
+    for between in ([], [middle, middle], [dict(middle, tool="reload_game_save")], [dict(middle, run_id="other")]):
+        write(first, *between, last)
+        with pytest.raises(ValueError):
+            planning.read_pair(log, 1, 3)
+    write(decision(1, new), middle, decision(3, old))
+    with pytest.raises(ValueError):
+        planning.read_pair(log, 1, 3)
+
+
+def test_debug_focus_does_not_reach_transport(tmp_path):
+    line = """game decision --view plan --preferences '{"focus":"tech","nodes":7}'"""
+    assert parse_command(line).arguments == {"view": "structured"}
+    _, _, events, engine, _ = run_fake(tmp_path, line+"\nquit\n", scenario="decision")
+    assert engine["observed"] == ["get_decision_context"] and engine["submissions"] == 0
+    plan, = [e["plan"] for e in events if "plan" in e]
+    assert plan["status"] == "no_candidates" and plan["preferences"] == {}
+
+
+@pytest.mark.parametrize("metric", ["expected", "coverage", "worst"])
+def test_conditional_choice_loss_against_oracle(metric):
+    rng = random.Random(42)
+    for _ in range(12):
+        spec = dict(kind="portfolio", metric=metric, budgets={"gold": 5},
+                    worlds=[dict(name=str(i), signals=[sig], weight=i+1)
+                            for i, sig in enumerate(("L", "R", "L"))],
+                    groups=[dict(name=str(i), stage=min(i, 1), options=[
+                        dict(name=str(j), gain=[rng.randrange(8) for _ in range(3)],
+                             cost=dict(gold=rng.randrange(4))) for j in range(3)])
+                            for i in range(3)])
+        if metric == "coverage":
+            spec["target"] = 9
+        best = brute_force(spec)
+        values = []
+        for choice in spec["groups"][0]["options"]:
+            restricted = copy.deepcopy(spec)
+            restricted["groups"][0]["options"] = [choice]
+            values.append(brute_force(restricted))
+        for limit in (18, 51, 1000):
+            res = planning.optimize(spec, focus="0", nodes=limit)
+            assert res["nodes"] <= limit
+            for row, value in zip(res["alternatives"], values, strict=True):
+                if row["loss"] is not None:
+                    assert row["loss"][0] <= best-value <= row["loss"][1]
+                if limit == 1000:
+                    assert row["lower"] == row["upper"] == value
+                    if value is not None:
+                        assert row["loss"] == [best-value, best-value]
