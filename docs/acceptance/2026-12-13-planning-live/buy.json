@@ -1,0 +1,31 @@
+{
+  "kind": "portfolio",
+  "worlds": [{"name": "science"}, {"name": "intelligence"}],
+  "budgets": {"limit:UNIT_SPY": 1, "limit:UNIT_BUILDER": 1, "gold": 192273, "faith": 430439},
+  "metric": "worst",
+  "groups": [
+    {"name": "city:65536", "options": [
+      {"name": "keep:PROJECT_DARK_SUMMONING", "gain": [6, 8], "cost": {}},
+      {"name": "produce:UNIT:UNIT_BUILDER", "gain": [3, 4], "cost": {"limit:UNIT_BUILDER": 1}},
+      {"name": "hold", "gain": 0}
+    ]},
+    {"name": "city:131073", "options": [
+      {"name": "keep:UNIT_SPY", "gain": [4, 9], "cost": {"limit:UNIT_SPY": 1}},
+      {"name": "produce:UNIT:UNIT_BUILDER", "gain": [3, 4], "cost": {"limit:UNIT_BUILDER": 1}},
+      {"name": "buy:gold:UNIT:UNIT_BUILDER", "gain": [3, 4], "cost": {"gold": 28160, "limit:UNIT_BUILDER": 1}},
+      {"name": "hold", "gain": 0}
+    ]},
+    {"name": "city:196610", "options": [
+      {"name": "buy:gold:BUILDING:BUILDING_RESEARCH_LAB", "gain": [10, 6], "cost": {"gold": 190720}},
+      {"name": "produce:UNIT:UNIT_BUILDER", "gain": [3, 4], "cost": {"limit:UNIT_BUILDER": 1}},
+      {"name": "buy:gold:UNIT:UNIT_BUILDER", "gain": [3, 4], "cost": {"gold": 28160, "limit:UNIT_BUILDER": 1}},
+      {"name": "hold", "gain": 0}
+    ]},
+    {"name": "tech", "options": [
+      {"name": "hold", "gain": 0}
+    ]},
+    {"name": "civic", "options": [
+      {"name": "hold", "gain": 0}
+    ]}
+  ]
+}
