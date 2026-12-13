@@ -175,3 +175,45 @@ owned[1].GetBuildings=function()return {HasBuilding=function()calls=calls+1;retu
     assert values[0].buildings == ["COAL_POWER_PLANT"]
     assert values[0].project_conversion == ("BUILDING_COAL_POWER_PLANT", "BUILDING_OIL_POWER_PLANT")
     assert conn.lua.eval("calls") == 1
+
+
+def test_industrial_project_power_is_observed_independently_of_the_queue():
+    from civ_api import narrate_cities
+
+    conn = MajorityConn("""
+    for i,c in ipairs(owned) do
+      local n=i
+      c.GetPower=function()return {
+        GetFreePower=function() return 0 end, GetTemporaryPower=function() return 0 end,
+        GetRequiredPower=function() return n==3 and 0 or 2 end,
+        IsFullyPowered=function() return n~=1 end,
+        IsFullyPoweredByActiveProject=function() return n==2 end
+      } end
+    end""")
+    values, _ = asyncio.run(GameState(conn).get_cities())
+    assert len(conn.calls) == 1
+    assert [(c.power.required, c.power.fully_powered, c.power.by_project) for c in values] == [
+        (2, False, False), (2, True, True), (0, True, False)]
+    for compact in (False, True):
+        body = narrate_cities(values, compact=compact)
+        assert "Power: insufficient" in body and "Power: supplied by project" in body
+        assert "Power: no demand" in body
+
+
+@pytest.mark.parametrize("bad", [None, 0, "false"])
+def test_power_unavailable_never_claims_a_blackout_or_supply(bad):
+    from civ_api import narrate_cities
+
+    data, _ = cities.parse_cities_response(frame([
+        city_row(), ["CITYPOWER", 65536, 0, 0, 2, bad, False]]))
+    assert data[0].power is None
+    assert "Power: " not in narrate_cities(data)
+
+
+def test_power_binds_to_full_city_id_with_temporary_supply():
+    rows = [["CITYPOWER", 65536, 1.5, 0.5, 2, True, False], city_row()]
+    values, _ = cities.observe_cities_response(frame(rows)).require_complete()
+    power = values[0].power
+    assert (power.free, power.temporary, power.required) == (1.5, 0.5, 2)
+    for bad in (rows[0], ["CITYPOWER", 131072, 0, 0, 0, True, False]):
+        assert not cities.observe_cities_response(frame(rows + [bad])).complete

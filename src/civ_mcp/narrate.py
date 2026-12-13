@@ -273,6 +273,13 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
             (c.food_surplus == 0 and c.turns_to_grow <= 0, "    !! STAGNANT: 0 food surplus; cause not established by this query"),
             (c.turns_to_grow > 15, f"    !! SLOW GROWTH: {c.turns_to_grow} turns to next pop; inspect food, housing and native growth modifiers"),
         )
+        power = ""
+        if (p := c.power) is not None:
+            status = ("no demand" if p.required == 0 else "insufficient" if not p.fully_powered
+                      else "supplied by project" if p.by_project else "fully supplied")
+            power = (f"    Power: {status} | required {number(p.required)}"
+                     f" | free {number(p.free)} | temporary {number(p.temporary)}")
+
         def district_label(location):
             kind, _, xy = location.partition("@")
             label = f"{kind.removeprefix('DISTRICT_')}({xy})"
@@ -289,7 +296,7 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
         res = [v.replace("@", " (") + ")" for v in (c.unimproved_resources or [])]
         tgt_lbl = "RANGED TARGET TILE (visible hostile occupants)" if c.attack_targets_known is True else "UNVERIFIED TARGET TILE"
         return [
-            row, warn,
+            row, warn, power,
             fragment("    City ranged targets: unknown (native observation unavailable)", c.attack_targets_known is False),
             section(None, c.attack_targets or [], lambda t: f"    >> {tgt_lbl}: {t}"),
             fragment(f"    Districts: {dists}", bool(c.districts)),

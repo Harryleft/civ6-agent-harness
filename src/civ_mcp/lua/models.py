@@ -61,6 +61,7 @@ SpyInfo = _dto('SpyInfo', (
     "city_name: str; city_owner: int; available_ops: list[str]; current_mission: str = 'none'; is_escaping: bool = False; "
     "status: str = 'idle'; escape_routes: list[str] = []; return_turn: int | None = None; local_player_id: int | None = None; unknown_ops: list[str] = []; mission_targets: dict[str, list[list[int]]] = {}; mission_end_turn: int | None = None; game_over: bool = False; needs_promotion: bool | None = None"
 ))
+CityPower = _dto('CityPower', 'free: float; temporary: float; required: float; fully_powered: bool; by_project: bool')
 CityInfo = _dto('CityInfo', (
     'city_id: int; name: str; x: int; y: int; population: int; food: float; production: float; gold: float; science: float; '
     'culture: float; faith: float; housing: float; amenities: int; turns_to_grow: int; food_surplus: float = 0.0; '
@@ -74,7 +75,7 @@ CityInfo = _dto('CityInfo', (
     'resource_visibility_known: bool | None = None; archaeology_sites: list[str] = []; religion_majority_id: int | None = None; '
     'religion_majority_name: str | None = None; religion_majority_source: str | None = None; turns_to_starvation: int | None = None; '
     'building_damage_known: bool = False; project_conversion: tuple[str, str] | None = None; growth_multiplier: float | None = None; '
-    'damaged_district_sites: list[str] | None = None'
+    'damaged_district_sites: list[str] | None = None; power: CityPower | None = None'
 ))
 PurchaseQuote = _dto('PurchaseQuote', (
     'currency: str; cost: float | None; balance: float | None; can_purchase: bool | None; visible: bool | None; reasons: list[str] = []'

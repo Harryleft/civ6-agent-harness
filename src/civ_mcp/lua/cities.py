@@ -11,7 +11,7 @@ from civ_mcp.lua._helpers import (LUA_GAME_TERMINAL, _ITEM_PARAM_MAP, _ITEM_TABL
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_CLEAN_BAR, LUA_FINITE_NN, LUA_INT,
                                     LUA_READ_SAFE, end_lua)
-from civ_mcp.lua.models import CityInfo, ProductionOption, PurchaseQuote
+from civ_mcp.lua.models import CityInfo, CityPower, ProductionOption, PurchaseQuote
 from civ_mcp.lua.purchase_facts import LUA_PURCHASE_FACTS, LUA_TRADER_CAPACITY
 from civ_mcp.lua.resource_facts import LUA_CITY_TERRITORY, LUA_RESOURCE_FACTS, LUA_VISIBLE_HOSTILE
 from civ_mcp.observation import Observation
@@ -137,6 +137,12 @@ for _,c in Players[me]:GetCities():Members() do
   loy,loyMax,loyPT,loyFlip,g:GetFoodSurplus(),g:GetFood(),g:GetGrowthThreshold(),A(pillBuildings),garrisonUnit,observed(function() return g:GetTurnsUntilStarvation() end),
   observed(function() return g:GetOverallGrowthModifier() end))
  emit("CITYATTACKS",c:GetID(),cityTargetsKnown); emit("CITYRESOURCES",c:GetID(),resourceVisibilityKnown)
+ -- Project supply may change a turn after a queue edit. Read it independently.
+ pcall(function()
+  local power=c:GetPower()
+  emit("CITYPOWER",c:GetID(),power:GetFreePower(),power:GetTemporaryPower(),power:GetRequiredPower(),
+   power:IsFullyPowered(),power:IsFullyPoweredByActiveProject())
+ end)
  if #archaeology>0 then emit("CITYSITES",c:GetID(),A(archaeology)) end
  if #unimproved>0 or #pillImprov>0 then emit("CITYTILES",c:GetID(),A(unimproved),A(pillImprov),A(occupied)) end
  if inventoryKnown then emit("CITYBLDG",c:GetID(),A(allBuildings),buildingDamageKnown) end
@@ -663,7 +669,7 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
     try: records = decode_rows(lines, "CITY_JSON")
     except (ValueError, TypeError, OverflowError): return Observation(([], []), ("City response contains an invalid JSON frame",))
     cities, distances, problems, city_by_id, counts = [], [], [], {}, []
-    details = {"CITYATTACKS", "CITYRESOURCES", "CITYSITES", "CITYTILES", "CITYBLDG", "CITYCONVERSION", "CITYFACTS"}
+    details = {"CITYATTACKS", "CITYRESOURCES", "CITYSITES", "CITYTILES", "CITYBLDG", "CITYCONVERSION", "CITYFACTS", "CITYPOWER"}
     occurrences = Counter((r[0], _city_id(r)) for r in records if r[0] in details)
     # A missing world identity is optional. If all copies lack one, keep the basic census.
     located = {_city_id(r) for r in records if r[0] == "CITYFACTS" and len(r) in (6, 7) and r[4] is not None}
@@ -707,6 +713,14 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
                     city.buildings = buildings
                     city.building_damage_known = len(parts) == 4 and parts[3] is True
             except ValueError: pass
+        elif tag == "CITYPOWER":
+            if len(parts) == 7 and type(parts[5]) is bool and type(parts[6]) is bool:
+                try:
+                    amounts = [_json_number(v) for v in parts[2:5]]
+                except (ValueError, OverflowError):
+                    continue
+                if min(amounts) >= 0:
+                    city_by_id[cid].power = CityPower(*amounts, parts[5], parts[6])
         elif tag == "CITYCONVERSION":
             city = city_by_id.get(_city_id(parts))
             if (city and len(parts) == 5 and city.currently_building == parts[2]
