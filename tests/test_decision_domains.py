@@ -25,7 +25,8 @@ class Egypt(Conn):
             return await super().execute_write(query, timeout)
         assert "ACTION_SCOPE|" in query
         self.calls.append("scope")
-        return self.tail
+        start = self.rows.index("DECISION_BEGIN|envoys") + 1
+        return self.rows[start:self.rows.index("DECISION_END|envoys")] + self.tail
 
     async def execute_read(self, query, timeout=None):
         assert "coreScope" in query

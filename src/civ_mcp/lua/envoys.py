@@ -170,7 +170,7 @@ def parse_envoy_confirmation(lines: list[str], token: str, owner: int, target: i
 
 def build_city_states_observation(owner: int, civilization: str, seed: int, turn: int, eligibility: dict[int, bool | None]) -> str:
     from civ_mcp.lua.governance import build_city_states_query
-    return W_CORE_SCOPE + f'''
+    guard = f'''
 do
  local r={{owner={owner},civ={j(civilization)},seed={seed},turn={turn}}}
  if not coreScope(r) then
@@ -178,7 +178,8 @@ do
   print("{SENTINEL}");return
  end
 end
-''' + build_city_states_query(owner, eligibility)
+'''
+    return W_CORE_SCOPE + guard + build_city_states_query(owner, eligibility, after=guard)
 
 
 def build_keep_envoys_balance(owner: int, civ: str, seed: int, turn: int, token: str) -> str:

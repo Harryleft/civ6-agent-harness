@@ -12,12 +12,14 @@ def native():
     lua.execute('''
 print=capture
 Game={GetLocalPlayer=function()return 0 end}
+GameConfiguration={IsPaused=function()return false end}
+UI={IsGameCoreBusy=function()return false end}
 Game.GetWinningTeam=function()return -1 end
 local influence={GetTokensToGive=function()return 1 end,CanGiveInfluence=function()return true end,CanGiveTokensToPlayer=function()return true end}
 local dip={HasMet=function()return true end}
 local recipient={CanReceiveInfluence=function()return true end,GetTokensReceived=function()return 1 end,GetSuzerain=function()return -1 end}
 local free={CanReceiveInfluence=function()return false end,GetTokensReceived=function()error('Must not read excluded free city details')end}
-Players={[0]={GetInfluence=function()return influence end,GetDiplomacy=function()return dip end,IsMajor=function()return true end},
+Players={[0]={IsTurnActive=function()return true end,GetInfluence=function()return influence end,GetDiplomacy=function()return dip end,IsMajor=function()return true end},
  [7]={GetInfluence=function()return recipient end,IsAlive=function()return true end,IsMajor=function()return false end,IsBarbarian=function()return false end},
  [62]={GetInfluence=function()return free end,IsAlive=function()return true end,IsMajor=function()return false end,IsBarbarian=function()return false end}}
 Players[0].IsAlive=function()return true end
