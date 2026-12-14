@@ -7,7 +7,7 @@ import random
 
 import pytest
 
-from civ_api import planning, parse_command, main
+from civ_api import planning, parse_command, main, CommandError
 from test_decision_domains import Egypt
 from test_debug_cli import run_fake, MOVE
 
@@ -131,8 +131,8 @@ def test_invalid_frame_cannot_generate_advice(corrupt):
 
 
 def test_debug_structured_read_no_writes(tmp_path):
-    line = """game decision --view plan --preferences '{"horizon":8}'"""
-    assert parse_command(line).arguments == {"view": "structured"}
+    line = """game plan --preferences '{"horizon":8}'"""
+    assert parse_command(line).arguments == {"view": "structured", "include": ["research"]}
     status, _, events, engine, _ = run_fake(tmp_path, line+"\nquit\n", scenario="decision")
     assert status == "PASS" and engine["observed"] == ["get_decision_context"]
     assert engine["submissions"] == 0
@@ -143,8 +143,29 @@ def test_debug_structured_read_no_writes(tmp_path):
     assert planning.read_source(next(tmp_path.rglob("debug.jsonl")), event["sequence"])["status"] == "ready"
 
 
+def test_game_plan_scores_current_choices_without_submitting(tmp_path):
+    line = """game plan --focus tech --nodes 100 --preferences '{"replan":true,"values":{"TECH_MINING":7,"TECH_POTTERY":9}}'"""
+    _, _, events, engine, _ = run_fake(tmp_path, line+"\nquit\n", scenario="decision", compact=True)
+    advice, = [e["plan"] for e in events if "plan" in e]
+    assert advice["proven_best"] == ["choose:TECH_POTTERY"]
+    assert advice["lower"] == advice["upper"] == 9
+    assert engine["submissions"] == 0
+
+
+def test_game_plan_focus_reads_city_once_without_sending_solver_controls():
+    intent = parse_command("game plan --city 1 2 --focus city:2 --option hold --nodes 7")
+    assert intent.arguments == {"view":"structured", "include":["research"], "city_ids":[1, 2]}
+    assert parse_command("game plan --focus city:2").arguments["city_ids"] == [2]
+
+
+@pytest.mark.parametrize("args", ["--focus city:bad", "--focus invalid", "--nodes 0", "--option hold", "--execute"])
+def test_game_plan_rejects_invalid_controls(args):
+    with pytest.raises(CommandError):
+        parse_command("game plan " + args)
+
+
 def test_debug_pending_blocks_even_advisory(tmp_path):
-    _, _, events, engine, _ = run_fake(tmp_path, MOVE+"game decision --view plan\npending\nquit --abandon\n")
+    _, _, events, engine, _ = run_fake(tmp_path, MOVE+"game plan\npending\nquit --abandon\n")
     event, = [e for e in events if e.get("tool") == "get_decision_context" and e["event"] == "tool_result"]
     assert event["plan"]["status"] == "blocked"
     assert "get_decision_context" not in engine["observed"]
@@ -404,8 +425,8 @@ def test_observations_reject_branch_changes_and_compare_projected_finish(tmp_pat
 
 
 def test_debug_focus_does_not_reach_transport(tmp_path):
-    line = """game decision --view plan --preferences '{"focus":"tech","nodes":7}'"""
-    assert parse_command(line).arguments == {"view": "structured"}
+    line = """game plan --focus tech --nodes 7"""
+    assert parse_command(line).arguments == {"view": "structured", "include": ["research"]}
     _, _, events, engine, _ = run_fake(tmp_path, line+"\nquit\n", scenario="decision")
     assert engine["observed"] == ["get_decision_context"] and engine["submissions"] == 0
     plan, = [e["plan"] for e in events if "plan" in e]

@@ -21,7 +21,7 @@ GROUPS = {
     "technology": "Inspect live research, search cached technology unlocks/effects or select research.", "civic": "Inspect live civics, search cached unlocks/effects or select a civic.",
     "climate": "Read public native climate overview and known event history.", "history": "Read the local civilization's native historical timeline.",
     "resources": "Read the native global resource panel's public/tradable resources.", "session": "Read the owned Runtime identity and pending facts without game I/O.",
-    "game": "Inspect the current game or explicitly launch, stop or recover it.", "diplomacy": "Inspect and explicitly respond to native diplomatic sessions.",
+    "game": "Inspect current facts, optionally compare choices with game plan, or explicitly manage the game.", "diplomacy": "Inspect and explicitly respond to native diplomatic sessions.",
     "trade": "Inspect routes/deals or explicitly evaluate and respond to a deal.", "spy": "Inspect spies and explicitly select a mission or destination.",
     "popup": "Explicitly close an information popup or finished session view.", "developer": "Advanced diagnostics; requires civ6 debug --developer.",
     "hotseat": "Native two-human-seat experiment; requires --hotseat-seat and --hotseat-run.",
@@ -33,6 +33,7 @@ _GW = "can_change_at_all is a general switch; can_change_now and each can_select
 _RC = "Normal restores use confirmed registered checkpoints from the current run; preserve the original baseline and retained saves. Save verification results separately before restoring. After confirmed loading read state overview, unit list, city list, then pending; check transport_unknown too before dependent writes or exit. Do not end another turn just to clear a restored queue."
 
 SHORT_HELP = {
+    ("game", "plan"): "Example: game plan --focus tech --nodes 2000. Reads fresh facts (research by default). See the plan field for model-relative bounds, exclusions and warnings. By default earlier completion scores higher. No win guarantee. A blocked or empty comparison is not a recommendation.",
     ("city", "list"): f"{_CF} {_EC}", ("empire", "cities"): f"{_CF} {_EC}",
     ("unit", "list"): _EC, ("unit", "move"): _EC,
     ("map", "area"): "Yields are GameCore_Tuner Plot:GetYield, retaining native decimals and negative values. InGame city workforce is a different context; causes of integer differences, modifier completeness and native data age are unverified. Within a yield block F/P zeros are explicit and omitted G/S/C/Fa=0; no yield block=unknown.",
@@ -86,6 +87,17 @@ _TRADE_PROPOSE_ARGS = (_EP, _A("--mode", choices=("test", "send"), default="send
         *(_A(f"--{side}-{f.replace('_', '-')}", dest=f"{side}_{f}", type=int, default=0) for f in ("gold", "gold_per_turn", "favor")),
         _A(f"--{side}-resources", dest=f"{side}_resources", default=""), _A(f"--{side}-open-borders", dest=f"{side}_open_borders", action="store_true"))),
     _A("--joint-war-target", type=int, default=S), _A("--joint-war-type", type=int, default=S))
+
+_DECISION_INPUTS = (
+    _A("--include", nargs="+", choices=("research", "diplomacy", "trade", "spies", "envoys", "congress"), default=S),
+    _A("--city", dest="city_ids", nargs="+", type=int, default=S, help="Native owned city IDs whose production choices to include"),
+)
+_PLAN_ARGS = (*_DECISION_INPUTS,
+    _A("--focus", default=S, help="Compare one group: tech, civic, city:ID or unit:ID. A focused city is included automatically."),
+    _A("--option", dest="options", action="append", default=S, help="Restrict --focus to an exact choice ID (repeatable)."),
+    _A("--nodes", type=int, default=S, help="Shared search budget in edges (default 20000)."),
+    _A("--preferences", default="{}", help="Inline JSON object with horizon, values, reserve or other turn preferences."),
+)
 
 _SPECS: dict[str, tuple] = {
     "unit": (("list", "get_units", "List current units and native IDs."),
@@ -160,7 +172,8 @@ _SPECS: dict[str, tuple] = {
     "resources": (("global", _R("world-resources", player=True), "Read own stocks and known civilizations' native tradable resources."),),
     "session": (("status", "get_runtime_status", "Read this owner's in-memory pending and process identity; no game access."),),
     "game": (("snapshot", "get_game_snapshot", "Read a consistent current-player snapshot; refuses any pending."), ("launch", "launch_game", "Explicitly launch Civ6; does not choose or load a save."), ("menu", "return_to_main_menu", "Return to the native main menu; keeps the process, never loads or saves."), ("stop", "kill_game", "Explicitly stop Civ6; pending lifecycle gates still apply."),
-             ("decision", "get_decision_context", "Read current decision facts in one request; refuses pending and never chooses actions.", (_A("--include", nargs="+", choices=("research", "diplomacy", "trade", "spies", "envoys", "congress"), default=S), _A("--city", dest="city_ids", nargs="+", type=int, default=S, help="Native owned city IDs whose production choices to include"), _A("--view", choices=("brief", "compact", "structured", "changes", "plan"), default=S, help="brief: existing reports; compact: shared headings; structured: parsed data; changes: freshly read compact facts with explicit lossless display baseline; plan: structured read plus local advisory bounds"), _A("--preferences", default=S, help="Inline JSON for --view plan only: priorities, optional focus, options and shared nodes limit"), _A("--since", default=S, help="With --view changes only: exact token from the previous decoded display; omitted/mismatched tokens return full current facts"))),
+             ("decision", "get_decision_context", "Read current decision facts in one request; refuses pending and never chooses actions.", (*_DECISION_INPUTS, _A("--view", choices=("brief", "compact", "structured", "changes"), default=S, help="brief: existing reports; compact: shared headings; structured: parsed data; changes: freshly read compact facts with explicit lossless display baseline"), _A("--since", default=S, help="With --view changes only: exact token from the previous decoded display; omitted/mismatched tokens return full current facts"))),
+             ("plan", "get_decision_context", "Optionally compare current choices with local mathematical bounds. Read-only, never submits actions.", _PLAN_ARGS, {"view": "structured"}),
              ("recover", "restart_and_load", "Explicit fault recovery: restart Civ6 and load a confirmed checkpoint.", (_A("save_name"),)), ("restart-run", "restart_run", "Start a new run on an original baseline and abandon the old run, including unresolved intents.", (_A("baseline", help="Exact original baseline authorized by the user for this task"),))),
     "diplomacy": (("list", "get_diplomacy", "Read encountered civilizations and native diplomatic actions."), ("pending", "get_pending_diplomacy", "Read current statements and verified response choices."),
                   *((n, t, "Explicit native diplomacy; inspect current options, then retain any unknown request.", (_EP, *extra)) for n, t, extra in (("respond", "respond_to_diplomacy", (_A("response", help="Exact current native choice from diplomacy pending"),)), ("close", "close_diplomacy_session", ()), ("action", "send_diplomatic_action", (_A("action", help="Native action from diplomacy list or trade options"),)), ("peace", "propose_peace", ()), ("alliance", "form_alliance", (_A("--type", dest="alliance_type", choices=("MILITARY", "RESEARCH", "CULTURAL", "ECONOMIC", "RELIGIOUS"), default="MILITARY"),))))),
@@ -243,6 +256,38 @@ def public_report_retry_command(section: str, *, target_player: int, limit: int,
     return shlex.join(words)
 
 
+def _plan_inputs(values: dict) -> dict:
+    """Keep solver controls local. Only requested observation sections travel to the game."""
+    from civ_mcp.devtools.debug import strict_json
+
+    config = strict_json(values.pop("preferences"))
+    for key, flag in (("focus", "--focus"), ("options", "--option"), ("nodes", "--nodes")):
+        if key in config:
+            raise CommandError("INVALID_DEBUG_ARGUMENT", f"Use {flag} outside --preferences")
+        if key in values:
+            config[key] = values.pop(key)
+    focus = config.get("focus")
+    if "options" in config and not focus:
+        raise CommandError("INVALID_DEBUG_ARGUMENT", "--option requires --focus")
+    if config.get("nodes", 1) < 1:
+        raise CommandError("INVALID_DEBUG_ARGUMENT", "--nodes must be positive")
+    include = values.setdefault("include", ["research"])
+    if focus in ("tech", "civic"):
+        if "research" not in include:
+            include.append("research")
+    elif focus is not None:
+        kind, _, raw_id = focus.partition(":")
+        try:
+            entity_id = int(raw_id)
+        except ValueError:
+            entity_id = -1
+        if kind not in ("city", "unit") or entity_id < 0 or str(entity_id) != raw_id:
+            raise CommandError("INVALID_DEBUG_ARGUMENT", "Use --focus tech, civic, city:ID or unit:ID")
+        if kind == "city" and entity_id not in values.setdefault("city_ids", []):
+            values["city_ids"].append(entity_id)
+    return config
+
+
 def parse_command(line: str) -> Intent:
     try: words = shlex.split(line)
     except ValueError as exc: raise CommandError("INVALID_DEBUG_ARGUMENT", str(exc), hint="Close the quoted argument; use double quotes around names with spaces. No shell expansion is performed.") from exc
@@ -254,12 +299,8 @@ def parse_command(line: str) -> Intent:
         changes, since = values.get("view") == "changes", values.pop("since", None)
         if since is not None and not changes: raise CommandError("INVALID_DEBUG_ARGUMENT", "--since requires --view changes")
         if changes: values["view"] = "compact"
-        if values.get("view") == "plan":
-            from civ_mcp.devtools.debug import strict_json
-            preferences = strict_json(values.pop("preferences", "{}"))
-            values["view"] = "structured"
-        elif "preferences" in values:
-            raise CommandError("INVALID_DEBUG_ARGUMENT", "--preferences requires --view plan")
+        if "preferences" in values:
+            preferences = _plan_inputs(values)
     if issues := validate_arguments(tool, values):
         raise CommandError("INVALID_DEBUG_ARGUMENT", issues[0]["message"], hint=f"Use {words[0]} COMMAND --help and correct the fields in details.issues.", details={"tool": tool, "issues": issues})
     if ("target_x" in values) != ("target_y" in values):

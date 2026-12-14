@@ -90,11 +90,19 @@ if args.snapshot:
 
 if args.snapshot == "decision":
     from test_decision_context import response
+    from test_server import _json_frame
     original_write = engine.execute_write
 
     async def decision_write(code, **kwargs):
         if "DECISION_BEGIN|" in code:
             observed.append("get_decision_context")
+            if "DECISION_BEGIN|research" in code:
+                return response({"research": _json_frame("TECH_JSON", [
+                    ["CURRENT", "None", -1, "None", -1, None, "unknown"],
+                    ["TECH", "Mining", "TECH_MINING", 30, 0, 3, False, "", "", "", "ERA_ANCIENT"],
+                    ["TECH", "Pottery", "TECH_POTTERY", 40, 0, 4, False, "", "", "", "ERA_ANCIENT"],
+                    ["COMPLETED", 0, 0],
+                ])})
             return response()
         return await original_write(code, **kwargs)
 

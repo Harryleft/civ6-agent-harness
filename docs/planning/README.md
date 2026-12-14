@@ -45,10 +45,10 @@ uv run --locked civ6 plan debug.jsonl --previous-sequence 38 --sequence 73
 
 实验中 #38 在 T229 读到实验室还需 4 回合，#73 到 T230 仍需 4 回合，基多生产力从 39.60 降至 31.20。`projected_finish_shift_turns` 为 +1，表示预计完工回合后移一回合。重复生产同名项目也可能出现这一信号。若调整会改变胜利路线，模型可以重新读取该城市的报价，按新的剩余时间和偏好比较，也可以维持当前安排。缺少报价时不会沿用旧候选。不能把原先的得分当作实测胜率。
 
-授权实机时，也可以在原调试会话的一次读取中附加比较。内联 JSON 中的 `focus`、`options`、`nodes` 只供本地求解，不发送给游戏。没有设置 `--view plan` 时不调用求解器。
+授权实机时，可在原调试会话内调用 `game plan`。它默认读取研究数据，`--focus city:ID` 自动加入该城市的生产选项。`--focus`、`--option`、`--nodes` 和 `--preferences` 只供本地求解。普通的 `game decision` 不启动求解器。
 
 ```text
-game decision --view plan --city 196610 --preferences '{"focus":"city:196610","nodes":100,"horizon":5,"replan":true,"values":{"BUILDING_RESEARCH_LAB":10,"PROJECT_ENHANCE_DISTRICT_CAMPUS":8}}'
+game plan --focus city:196610 --nodes 100 --preferences '{"horizon":5,"replan":true,"values":{"BUILDING_RESEARCH_LAB":10,"PROJECT_ENHANCE_DISTRICT_CAMPUS":8}}'
 ```
 
 ## 先试一个能算清楚的局面
@@ -80,8 +80,8 @@ uv run --locked civ6 plan debug-response-000176.json --preferences docs/planning
 只有在获得实机授权并已使用此版本启动的原调试会话内，才使用下列命令。将城市编号替换为本局真实编号。
 
 ```text
-game decision --view plan --include research congress --city 65536 131073
-game decision --view plan --include research --city 65536 131073 --preferences '{"values":{"UNIT_BUILDER":5,"BUILDING_MARKET":4},"horizon":6,"replan":true,"purchases":true,"reserve":{"gold":40}}'
+game plan --include research congress --city 65536 131073
+game plan --include research --city 65536 131073 --preferences '{"values":{"UNIT_BUILDER":5,"BUILDING_MARKET":4},"horizon":6,"replan":true,"purchases":true,"reserve":{"gold":40}}'
 ```
 
 本地展示层只请求一次常规 `structured` 决策，`plan` 附在 `tool_result` 事件上，原始响应不变。原生读取本身可能涉及多次非原子的查询。未决、未知或终局不生成建议。读取失败先核对原请求，勿重发。投票阶段若被换回合请求拦下，保留原会话，不能用其他进程绕过。离线议会模型可独立研究假设。

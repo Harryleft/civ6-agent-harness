@@ -43,3 +43,21 @@ def test_help_rejects_action_arguments_and_broken_quotes_without_sending(tmp_pat
     errors = [e for e in events if e["event"] == "command_blocked"]
     assert len(errors) == 4 and all(e["hint"] for e in errors)
     assert status == "PASS" and state["tool_calls"] == 0 and engine["submissions"] == 0
+
+
+def test_plan_is_a_discoverable_optional_read_in_the_same_session(tmp_path):
+    status, _, events, engine, _ = run_fake(
+        tmp_path,
+        "help game\ngame plan --help\ngame decision --view structured\n"
+        "game plan --include research --focus tech --nodes 100\nquit\n",
+        scenario="decision",
+    )
+    group, command = [e for e in events if e["event"] == "help"]
+    assert any(sub["name"] == "plan" and sub["help_command"] == "game plan --help"
+               for sub in group["subcommands"])
+    assert "--focus" in command["usage"]
+    facts, advice = [e for e in events if e["event"] == "tool_result"]
+    assert "plan" not in facts and advice["plan"]["advisory"]
+    assert advice["plan"]["submitted"] is False
+    assert status == "PASS" and engine["submissions"] == 0
+    assert engine["observed"] == ["get_decision_context", "get_decision_context"]
