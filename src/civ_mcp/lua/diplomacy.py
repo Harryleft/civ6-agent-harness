@@ -356,7 +356,7 @@ local og,ogpt,ofav=econ(me); local tg,tgpt,tfav=econ(target); emit("ECON",og,ogp
 -- A wartime working deal can contain peace terms that ordinary trade cannot submit.
 if not war then
 local turn=observed(function() return Game.GetCurrentGameTurn() end)
-emit("GOLD_INSTALLMENTS",turn,goldInstallments(me,target,turn))
+emit("ACTIVE_TERMS",turn,activeTerms(me,target,turn,false),activeTerms(me,target,turn,true))
 local deal=observed(function()
  if type(DealManager.GetPossibleDealItems)=="function" then return DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target) end
 end)
@@ -471,8 +471,8 @@ def parse_deal_options_response(lines: list[str], *, expected_player: int | None
             if tag in singles:
                 raise ValueError("Repeated trade header")
             singles[tag] = fields
-        elif tag == "GOLD_INSTALLMENTS":
-            if terms is not None or len(fields) != 2:
+        elif tag == "ACTIVE_TERMS":
+            if terms is not None or len(fields) != 3:
                 raise ValueError("Invalid active payments")
             terms = fields
         elif tag == "LIMITS":
@@ -551,6 +551,7 @@ def parse_deal_options_response(lines: list[str], *, expected_player: int | None
                        our_captive_offers=directional["CAPTIVES", "OURS"], their_captive_offers=directional["CAPTIVES", "THEIRS"])
     if terms is not None:
         opts.gold_installments = installments(terms[1], terms[0], partner=civ[0])
+        opts.resource_contracts = installments(terms[2], terms[0], partner=civ[0], resources=True)
     for (side, resource), (name, kind, amount, duration) in offers.items():
         if not directional["RES_KNOWN", side]:
             raise ValueError("Unverified resource offers")

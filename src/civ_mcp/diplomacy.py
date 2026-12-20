@@ -381,7 +381,8 @@ class DiplomacyProgress:
                         if (evaled := _parse_trade_eval(await _act(gs.conn, native.build_trade_response(self.nonce, attempt.token)))) is None: await asyncio.sleep(TRADE_POLL_SECONDS); continue
                         action, subtype, signature, sequence, parsed = evaled
                         expected = attempt.counter if attempt.phase == "ACCEPT_WAIT" else attempt.original
-                        report = narrate_test_trade(parsed, same_terms=signature == expected, preview=attempt.preview)
+                        report = narrate_test_trade(parsed, same_terms=signature == expected,
+                                                    preview=attempt.preview, action=action)
                         if attempt.phase == "ACCEPT_WAIT" and signature != attempt.counter:
                             return self.trade_summary()
                         attempt.counter = signature

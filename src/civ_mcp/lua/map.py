@@ -4,7 +4,7 @@ import math
 import re
 
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, _LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE, _LUA_VISIBLE_UNIT, SENTINEL, _bail, _bail_lua, _lua_get_city, _lua_get_unit
-from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
+from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
 from civ_mcp.lua._query_lib import _BOOL, LUA_CLEAN_BAR, LUA_DENSE_LEN, LUA_INT, end_lua
 from civ_mcp.lua.cities import _production_head
 from civ_mcp.lua.models import (
@@ -315,9 +315,25 @@ end end
 {_settle_output(10)}"""
 
 
+_LUA_STOCK = LUA_JSON + LUA_INT + r'''
+local rows,emit=rowSink()
+local function stock(pRes,idx,name)
+ local imported=pRes:GetResourceImportPerTurn(idx)
+ local base,bonus=pRes:GetResourceAccumulationPerTurn(idx),pRes:GetBonusResourcePerTurn(idx)
+ local unit,power=pRes:GetUnitResourceDemandPerTurn(idx),pRes:GetPowerResourceDemandPerTurn(idx)
+ local ok,reserved=pcall(function()return pRes:GetReservedResourceAmount(idx)end)
+ if not ok or not integer(reserved) or reserved<0 then reserved=nil end
+ local income,usage
+ if integer(base) and integer(bonus) and integer(imported) then income=base+bonus+imported end
+ if integer(unit) and integer(power) and unit>=0 and power>=0 then usage=unit+power end
+ emit("STOCKPILE",name,pRes:GetResourceAmount(idx),pRes:GetResourceStockpileCap(idx),income,usage,imported,reserved)
+end
+'''
+
+
 def build_empire_resources_query() -> str:
-    return LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_RESOURCE_FACTS + end_lua("""local me=Game.GetLocalPlayer(); local vis,pRes=PlayersVisibility[me],Players[me]:GetResources()
-local resourceObservationKnown=true; local rows,emit=rowSink()
+    return _LUA_STOCK + _LUA_KNOWN_RESOURCE + LUA_RESOURCE_FACTS + end_lua("""local me=Game.GetLocalPlayer(); local vis,pRes=PlayersVisibility[me],Players[me]:GetResources()
+local resourceObservationKnown=true
 local function emitResourceFacts(scope,plot,f) emit("RESOURCE_DETAIL",scope,plot:GetX(),plot:GetY(),f.owner_id,f.visible_now,f.improvement_type,f.pillaged,f.work_unit) end
 local classMap={RESOURCECLASS_STRATEGIC="strategic",RESOURCECLASS_LUXURY="luxury",RESOURCECLASS_BONUS="bonus",RESOURCECLASS_ARTIFACT="artifact"}
 for row in GameInfo.Resources() do
@@ -325,10 +341,12 @@ for row in GameInfo.Resources() do
     if ok and visible==true then
         local cls,rName=classMap[row.ResourceClassType],row.ResourceType:gsub("RESOURCE_","")
         if cls=="strategic" then
-            local accum=pRes:GetResourceAccumulationPerTurn(row.Index)+pRes:GetResourceImportPerTurn(row.Index)+pRes:GetBonusResourcePerTurn(row.Index)
-            local demand=pRes:GetUnitResourceDemandPerTurn(row.Index)+pRes:GetPowerResourceDemandPerTurn(row.Index)
-            emit("STOCKPILE",rName,pRes:GetResourceAmount(row.Index),pRes:GetResourceStockpileCap(row.Index),accum,demand,pRes:GetResourceImportPerTurn(row.Index))
-        elseif cls=="luxury" then local amt=pRes:GetResourceAmount(row.Index); if amt>0 then emit("LUXURY_OWNED",rName,amt) end end
+            stock(pRes,row.Index,rName)
+        elseif cls=="luxury" then
+            local amt=pRes:GetResourceAmount(row.Index)
+            if not integer(amt) or amt<0 then resourceObservationKnown=false
+            elseif amt>0 then emit("LUXURY_OWNED",rName,amt) end
+        end
     end
 end
 local myCities,seen={},{}; for _,c in Players[me]:GetCities():Members() do myCities[#myCities+1]={name=Locale.Lookup(c:GetName()),x=c:GetX(),y=c:GetY()} end
@@ -357,7 +375,7 @@ for _,city in ipairs(myCities) do for dy=-5,5 do for dx=-5,5 do
         end
     end
 end end end end
-print("EMPIRE_JSON|"..encode({schema_version=1,rows=rows})); print("RESOURCE_SCAN|true|"..tostring(resourceObservationKnown))""")
+print("EMPIRE_JSON|"..encode({schema_version=2,rows=rows,row_count=#rows})); print("RESOURCE_SCAN|true|"..tostring(resourceObservationKnown))""")
 
 
 def build_advice_query(query: str, city_id: int | None) -> str:
@@ -627,44 +645,95 @@ def parse_settle_advisor_response(lines: list[str]) -> list[SettleCandidate]:
 
 
 def build_stockpile_query() -> str:
-    return end_lua("""local pRes=Players[Game.GetLocalPlayer()]:GetResources()
+    return _LUA_STOCK + end_lua("""local pRes=Players[Game.GetLocalPlayer()]:GetResources()
 for row in GameInfo.Resources() do
-    if row.ResourceClassType=="RESOURCECLASS_STRATEGIC" and pRes:IsResourceVisible(row.Index) then
-        local imp=pRes:GetResourceImportPerTurn(row.Index)
-        local accum=pRes:GetResourceAccumulationPerTurn(row.Index)+imp+pRes:GetBonusResourcePerTurn(row.Index)
-        local demand=pRes:GetUnitResourceDemandPerTurn(row.Index)+pRes:GetPowerResourceDemandPerTurn(row.Index)
-        print("STOCKPILE|"..row.ResourceType:gsub("RESOURCE_","").."|"..pRes:GetResourceAmount(row.Index).."|"..pRes:GetResourceStockpileCap(row.Index).."|"..accum.."|"..demand.."|"..imp)
+    if row.ResourceClassType=="RESOURCECLASS_STRATEGIC" then
+        local visible=pRes:IsResourceVisible(row.Index)
+        if visible==true then stock(pRes,row.Index,(row.ResourceType:gsub("^RESOURCE_","")))
+        elseif visible~=false then emit("VISIBILITY_UNKNOWN") end
     end
-end""")
+end
+print("STOCKPILE_JSON|"..encode({schema_version=2,rows=rows,row_count=#rows}))""")
 
 
-def _stockpile(parts: list) -> ResourceStockpile: return ResourceStockpile(parts[1], *map(int, parts[2:7]))
+def _resource_name(name):
+    return isinstance(name, str) and re.fullmatch(r"[A-Z0-9_]+", name)
+
+
+def _stockpile(parts, seen):
+    if (len(parts) not in (7, 8) or parts[0] != "STOCKPILE" or not _resource_name(parts[1])
+            or parts[1] in seen or not valid_cells(parts[2:7], "iiiii")
+            or min(parts[2], parts[3], parts[5], parts[6]) < 0
+            or (len(parts) == 8 and parts[7] is not None and (type(parts[7]) is not int or parts[7] < 0))):
+        raise ValueError("Invalid or repeated strategic stockpile")
+    seen.add(parts[1])
+    return ResourceStockpile(*parts[1:])
+
+
 def parse_stockpile_response(lines: list[str]) -> list[ResourceStockpile]:
-    return [_stockpile(p) for line in lines if line.startswith("STOCKPILE|") and len(p := line.split("|")) >= 7]
+    seen = set()
+    return [_stockpile(row, seen) for row in decode_rows(lines, "STOCKPILE_JSON")]
 
 
-def _owner(value): return value if type(value) is int else None
-def _boolean(value): return value if type(value) is bool else None
+def _resource_detail(fields):
+    if not valid_cells(fields, "NBSBS"):
+        raise ValueError("Malformed resource plot details")
+    owner, visible, improvement, pillaged, work = fields
+    if (owner is not None and (type(owner) is not int or not -1 <= owner <= 63)
+            or improvement is not None and not re.fullmatch(r"NONE|IMPROVEMENT_[A-Z0-9_]+", improvement)
+            or improvement == "NONE" and pillaged is True
+            or work not in (None, "UNIT_BUILDER", "UNIT_ARCHAEOLOGIST")):
+        raise ValueError("Invalid resource owner, facility or work unit")
+    return dict(owner_id=owner, visible_now=visible, improvement_type=improvement, pillaged=pillaged, work_unit=work)
 
 
 def parse_empire_resources_response(lines: list[str]) -> tuple[list[ResourceStockpile], list[OwnedResource], list[NearbyResource], dict[str, int]]:
-    stockpiles, owned, nearby, luxuries, details = [], [], [], {}, {}
+    stockpiles, owned, nearby, luxuries = [], [], [], {}
+    seen, plots, details = set(), {}, {}
     for p in _json_rows(lines, "EMPIRE_JSON", ignore=("RESOURCE_SCAN|",)):
-        t = p[0]
-        if t == "STOCKPILE" and len(p) == 7: stockpiles.append(_stockpile(p))
-        elif t == "LUXURY_OWNED" and len(p) == 3: luxuries[p[1]] = int(p[2])
-        elif t == "OWNED" and len(p) == 6: owned.append(OwnedResource(*p[1:6]))
-        elif t == "NEARBY" and len(p) == 7: nearby.append(NearbyResource(*p[1:7]))
-        elif t == "RESOURCE_DETAIL" and len(p) == 9:
-            details[(p[1], int(p[2]), int(p[3]))] = dict(zip(
-                ("owner_id", "visible_now", "improvement_type", "pillaged", "work_unit"),
-                (_owner(p[4]), _boolean(p[5]), p[6], _boolean(p[7]), p[8]),
-            ))
-    for scope, items in (("owned", owned), ("nearby", nearby)):
-        for item in items:
-            detail = details.get((scope, item.x, item.y), {})
-            for k, v in detail.items(): setattr(item, k, v)
-            if scope == "owned" and detail: item.improved = None if item.improvement_type is None else item.improvement_type != "NONE"
+        tag = p[0]
+        if tag == "STOCKPILE":
+            stockpiles.append(_stockpile(p, seen))
+        elif tag == "LUXURY_OWNED":
+            if not valid_cells(p[1:], "si") or not _resource_name(p[1]) or p[2] <= 0 or p[1] in seen:
+                raise ValueError("Invalid or repeated luxury amount")
+            seen.add(p[1])
+            luxuries[p[1]] = p[2]
+        elif tag in ("OWNED", "NEARBY"):
+            local = tag == "OWNED"
+            if (not valid_cells(p[1:], "ssBii" if local else "ssiisi") or not _resource_name(p[1])
+                    or p[2] not in ("strategic", "luxury", "bonus", "artifact", "unknown")
+                    or not local and (not p[5].strip() or not 0 <= p[6] <= 5)):
+                raise ValueError("Invalid resource tile or nearest city")
+            xy = tuple(p[4:6] if local else p[3:5])
+            if min(xy) < 0 or xy in plots:
+                raise ValueError("Invalid or repeated resource tile")
+            plots[xy] = p
+        elif tag == "RESOURCE_DETAIL":
+            if len(p) != 9 or not valid_cells(p[1:4], "sii") or p[1] not in ("owned", "nearby"):
+                raise ValueError("Malformed resource detail key")
+            key = tuple(p[1:4])
+            if key in details:
+                raise ValueError("Repeated resource plot details")
+            detail = _resource_detail(p[4:])
+            if p[1] == "nearby" and p[5] is not True and any(p[k] is not None for k in (4, 6, 7)):
+                raise ValueError("Fogged foreign resource discloses current plot details")
+            details[key] = detail
+        else:
+            raise ValueError("Unknown resource row")
+    for xy, p in plots.items():
+        detail = details.pop((p[0].lower(), *xy), None)
+        if detail is None:
+            raise ValueError("Missing resource plot details")
+        if p[0] == "OWNED":
+            facility = detail["improvement_type"]
+            if p[3] is not (None if facility is None else facility != "NONE"):
+                raise ValueError("Conflicting resource improvement status")
+            owned.append(OwnedResource(*p[1:], **detail))
+        else:
+            nearby.append(NearbyResource(*p[1:], **detail))
+    if details:
+        raise ValueError("Unmatched resource plot details")
     return stockpiles, owned, nearby, luxuries
 
 

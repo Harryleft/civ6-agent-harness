@@ -171,7 +171,7 @@ SettleCandidate = _dto('SettleCandidate', (
 FogBoundary = _dto('FogBoundary', 'city_name: str; city_x: int; city_y: int; fog_distances: list[int]')
 UnclaimedResource = _dto('UnclaimedResource', 'resource_type: str; x: int; y: int; resource_class: str')
 StrategicMapData = _dto('StrategicMapData', 'fog_boundaries: list[FogBoundary]; unclaimed_resources: list[UnclaimedResource]')
-ResourceStockpile = _dto('ResourceStockpile', 'name: str; amount: int; cap: int; per_turn: int; demand: int; imported: int')
+ResourceStockpile = _dto('ResourceStockpile', 'name: str; amount: int; cap: int; per_turn: int; demand: int; imported: int; reserved: int | None = None')
 OwnedResource = _dto('OwnedResource', (
     'name: str; resource_class: str; improved: bool | None; x: int; y: int; owner_id: int | None = None; '
     'visible_now: bool | None = None; improvement_type: str | None = None; pillaged: bool | None = None; work_unit: str | None = None'
@@ -229,7 +229,8 @@ DealOptions = _dto('DealOptions', (
     'our_captive_offers: list[str] | None = None; their_captive_offers: list[str] | None = None; '
     'our_city_offers_known: bool = False; their_city_offers_known: bool = False; is_at_war: bool = False; game_over: bool = False; grants_open_borders: bool | None = None; '
     'resource_terms: dict[str, list[tuple[str, str, int | None]]] = {}; '
-    'currency_limits: dict[str, tuple[int | bool | None, ...]] = {}; gold_installments: list[dict] | None = None'
+    'currency_limits: dict[str, tuple[int | bool | None, ...]] = {}; gold_installments: list[dict] | None = None; '
+    'resource_contracts: list[dict] | None = None'
 ))
 TestTradeItem = _dto('TestTradeItem', 'side: str; item_type: str; amount: int; duration: int; value_id: str; subtype_id: str')
 TestTradeResult = _dto('TestTradeResult', (

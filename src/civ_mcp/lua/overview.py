@@ -78,7 +78,7 @@ local categoriesOK = pcall(function()
         end
     end
 end)
-emit("GOLD_INSTALLMENTS",goldInstallments(id,nil,Game.GetCurrentGameTurn()))
+emit("GOLD_INSTALLMENTS",activeTerms(id,nil,Game.GetCurrentGameTurn(),false))
 emit("SCORECATEGORIES", categoriesOK and categoryCount or nil, Game.GetCurrentGameTurn(), id)
 -- Use the same contact observation for scores and religion founders.
 local contacts = {}

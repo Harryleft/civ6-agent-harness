@@ -9,7 +9,7 @@ from test_public_reports import execute
 
 
 DEAL = """
-DealItemTypes=DealItemTypes or {}; DealItemTypes.GOLD=10
+DealItemTypes=DealItemTypes or {}; DealItemTypes.GOLD=10;DealItemTypes.RESOURCES=3
 DealItemSubTypes={NONE=-1}
 DealManager=DealManager or {}
 now=231;Game.GetCurrentGameTurn=function()return now end
@@ -22,6 +22,7 @@ outgoing=payment(0,4,231,30)
 function DealManager.GetPlayerDeals(me,id)
  assert(me==0 and id==partner)
  return {{FindItemsByType=function(_,kind,sub,source)
+  if kind==3 then return nil end
   assert(kind==10 and sub==-1)
   if source==0 then return {outgoing,payment(0,13,231,0)} end
   if incoming then return {payment(id,2,230,5)} end

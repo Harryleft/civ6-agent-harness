@@ -148,7 +148,8 @@ local function amount(label,fn,stock)
  if stock and (not integer(v) or v<0) then return missing(label) end
  return v
 end
-data.gold_installments=read("gold_installments",function()return goldInstallments(me,nil,turn)end)
+data.gold_installments=read("gold_installments",function()return activeTerms(me,nil,turn,false)end)
+data.resource_contracts=read("resource_contracts",function()return activeTerms(me,nil,turn,true)end)
 data.gold={balance=amount("gold.balance",function()return p:GetTreasury():GetGoldBalance()end),
  per_turn=amount("gold.per_turn",function()
   local t=p:GetTreasury()
@@ -401,6 +402,8 @@ def _validate_empire(value):
     check("envoys.available", data["envoys_available"], stock=True)
     if "gold_installments" in data and installments(data["gold_installments"], turn, me=me) is None:
         missing.add("gold_installments")
+    if "resource_contracts" in data and installments(data["resource_contracts"], turn, me=me, resources=True) is None:
+        missing.add("resource_contracts")
     if missing != set(value["unknown_fields"]) or bool(missing) != (value["status"] == "partial"):
         raise ValueError("Inconsistent empire report completeness")
 

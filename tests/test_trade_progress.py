@@ -1001,3 +1001,18 @@ def test_acceptance_and_later_cleanup_have_distinct_submission_evidence(quick_tr
     other = confirmed.outcome["data"]
     assert other["submitted"] is False and other["accepted"] and other["cleanup_confirmed"]
     assert other["request_id"] == data["request_id"] and conn.lua.eval("#sent_actions")==2
+
+
+def test_equalize_failure_is_not_a_formal_trade_refusal(quick_trade):
+    class NoAdjustment(TradeConn):
+        def response_event(self, action):
+            event = super().response_event(action)
+            return event.replace("DealAction=1,", "DealAction=7,").replace("AI_ACCEPT_DEAL", "AI_REFUSE_DEAL")
+
+    conn = NoAdjustment()
+    state = GameState(conn)
+    preview = asyncio.run(state.test_trade(1, [{"type": "GOLD", "amount": 20}], []))
+    assert "EQUALIZE_FAILED" in preview and "REJECTED" not in preview
+    assert "Acceptance unknown" in preview and "TERMS_MATCH" not in preview
+    assert not state.diplomacy_pending
+    assert list(conn.lua.globals().sent_actions.values()) == [3]

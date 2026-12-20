@@ -1666,8 +1666,8 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
     def _build_turn_report(turn_before: int, turn_after: int, events: list[lq.TurnEvent], notifications: list[lq.GameNotification],
                            stockpiles: list[lq.ResourceStockpile] | None = None, score: int | None = None) -> str:
         lines = [f"Turn {turn_before} -> {turn_after}" + (f" | Score: {score}" if score is not None else "")]
-        if stockpiles and (visible := [s for s in stockpiles if s.amount > 0 or s.per_turn > 0 or s.demand > 0]):
-            lines.append("Resources: " + ", ".join(f"{s.name} {s.amount}/{s.cap} ({s.per_turn - s.demand:+d}/t)" for s in visible))
+        if stockpiles and (visible := [s for s in stockpiles if s.amount > 0 or s.per_turn > 0 or s.demand > 0 or s.reserved]):
+            lines.append("Resources: " + ", ".join(f"{s.name} {s.amount}/{s.cap} ({s.per_turn - s.demand:+d}/t)" + (f" [reserved {s.reserved}]" if s.reserved else "") for s in visible))
         if events:
             lines.extend(["", "== Events ==", *(f"  {({1: '!!!', 2: '>>'}.get(e.priority, '--'))} {e.message}" for e in events)])
         if action_req := [n for n in notifications if n.is_action_required]:

@@ -495,7 +495,8 @@ def narrate_empire_resources(stockpiles: list[lq.ResourceStockpile], owned: list
     cls_prefix = {"strategic": "S", "luxury": "L", "bonus": "B"}
 
     def stockpile_row(s: lq.ResourceStockpile) -> str:
-        details = fields(fragment(f"income {s.per_turn}", s.per_turn > 0), fragment(f"import {s.imported}", s.imported > 0), fragment(f"demand {s.demand}", s.demand > 0), sep=", ")
+        details = fields(fragment(f"income {s.per_turn}", s.per_turn > 0), fragment(f"import {s.imported}", s.imported > 0), fragment(f"demand {s.demand}", s.demand > 0),
+                         f"reserved for production {number(s.reserved)}", sep=", ")
         return f"  {s.name}: {s.amount}/{s.cap} ({s.per_turn - s.demand:+d}/turn){_w(details, f' [{details}]')}"
 
     sections = (("strategic", "Strategic Tiles"), ("luxury", "Luxury Tiles"), ("bonus", "Bonus Tiles"), ("artifact", "Archaeology Sites"), ("unknown", "Other Resource Observations"))
@@ -504,6 +505,7 @@ def narrate_empire_resources(stockpiles: list[lq.ResourceStockpile], owned: list
         fragment("Resource visibility/scan completeness unknown; partial observations follow.", visibility_known is not True),
         section("\nStrategic Stockpiles:", stockpiles, stockpile_row, when=bool(stockpiles)),
         section("\nLuxury Resources:", sorted(luxuries.items()), lambda kv: f"  {kv[0]}: {kv[1]}{_w(kv[1] > 1, f' ({kv[1] - 1} surplus)')}", when=bool(luxuries)),
+        fragment("Surplus counts extra copies only. Check trade options for each partner.", any(n > 1 for n in luxuries.values())),
         section(None, sections, lambda spec: section(f"\n{spec[1]}:", [r for r in owned if r.resource_class == spec[0]], lambda r: f"  {r.name} at ({r.x},{r.y}) — {resource_plot_description(r)}", when=any(r.resource_class == spec[0] for r in owned))),
         section("\nNearby Resource Observations (ownership shown separately):", nearby, lambda r: f"  [{cls_prefix.get(r.resource_class, '?')}] {r.name} at ({r.x},{r.y}) — {r.distance} tiles from {r.nearest_city}; {resource_plot_description(r)}", when=bool(nearby)),
         "Facility presence/pillage does not confirm resource supply or yields. Purchase/development eligibility unchecked; fogged foreign plot details stay unknown.",
@@ -687,6 +689,13 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
         return render_lines("GAME OVER", economy, fragment(alliance, bool(opts.current_alliance)), borders)
     if opts.is_at_war:
         return render_lines(economy)
+    def contracts(rows):
+        if rows is None:
+            return "Resource contracts unknown"
+        for_direction = {"import": "Import from", "export": "Export to"}
+        return [f"  {for_direction[r['direction']]} player {r['partner_id']}: {r['resource']} x{r['amount']}"
+                f" (from T{r['enacted_turn']}, {r['remaining_turns']} turns left)" for r in rows]
+
     def payment_limits(side, label):
         def cap(value):
             return "unavailable" if value is False else number(value)
@@ -696,6 +705,7 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
     return render_lines(
         economy,
         _installments(opts.gold_installments) if opts.gold_installments != [] else "  No active gold installments with this player.",
+        contracts(opts.resource_contracts),
         payment_limits("OURS", "Our"), payment_limits("THEIRS", "Their"),
         res_sec("Our", opts.our_luxuries, opts.our_strategics, opts.our_resource_offers_known),
         res_sec("Their", opts.their_luxuries, opts.their_strategics, opts.their_resource_offers_known),
@@ -721,14 +731,15 @@ def _describe_trade_item(item: lq.TestTradeItem) -> str:
     return {"FAVOR": f"{item.amount} diplomatic favor", "CITY": f"City (id={item.value_id})", "GREAT_WORK": f"Great Work (id={item.value_id or 'UNKNOWN'})"}.get(item.item_type, f"{item.item_type} ({item.amount})")
 
 
-def narrate_test_trade(result: lq.TestTradeResult, *, same_terms: bool, preview: bool) -> str:
+def narrate_test_trade(result: lq.TestTradeResult, *, same_terms: bool, preview: bool, action: str = "") -> str:
     # Native replies contain only the returned items. Compare full fingerprints upstream.
     def offer(label, side):
         items = [_describe_trade_item(i) for i in result.counter if i.side == side]
         return fragment(f"  {label}: {', '.join(items)}", bool(items))
 
     response = (
-        "AI response: REJECTED — these terms were not accepted" if result.rejected
+        "EQUALIZE_FAILED | Preview could not balance the offer. Acceptance unknown." if preview and action == "EQUALIZE_FAILED"
+        else "AI response: REJECTED — these terms were not accepted" if result.rejected
         else "AI response: no comparable terms returned. Acceptance unknown." if not result.counter
         else "TERMS_MATCH | Preview returned unchanged terms. A formal evaluation may still reject them." if preview and same_terms
         else "AI response: terms match the offer" if same_terms
