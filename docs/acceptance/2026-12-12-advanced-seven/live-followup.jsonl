@@ -1712,3 +1712,201 @@
 {"session": "HM", "sequence": 241, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "d1a9c9817e12b9200157a030b2118d5b15f41af3a45a99e92ccd7cd52bddede7"}
 {"session": "HM", "sequence": 244, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "668fc8a8547df115ab644d31f34a987e082057ac5e803d6faa0247a6beead382"}
 {"session": "HM", "sequence": 246, "event": "pending", "raw_line_sha256": "13cf1b9fc55095ef8e9e18bdcca102f5a9aec6dd37dbafd9ee0810308293bbdf"}
+{"session": "HN", "sequence": 3, "event": "pending", "raw_line_sha256": "43b6e527c7a8046cdf52c39a56a9fd644df353db3491e9b541f18f5ba1ec1493"}
+{"session": "HN", "sequence": 6, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "75a4af1db37118b2e49be365653d237e2f7d96c5a9133d7ea174a3d7906d4597"}
+{"session": "HN", "sequence": 17, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "6806b86fe470887fe64194df4761d2f59b4343f6720a8652b2b557e03382d68a"}
+{"session": "HN", "sequence": 20, "tool": "get_trade_routes", "disposition": "observed", "raw_line_sha256": "a74c36fe5987ef49c06963ba378b1703a596e3bd9f24912b335357fe32a68f05"}
+{"session": "HN", "sequence": 23, "tool": "set_city_production", "disposition": "confirmed", "raw_line_sha256": "83c559c6117b6cd9f3a21d9adff53a284f0dd761fc371d5eacb08ad1019a5b44"}
+{"session": "HN", "sequence": 25, "event": "pending", "raw_line_sha256": "e1db44db709fa633f0fef35fed3c559deecbb9e680367846c3999782ecde8170"}
+{"session": "HN", "sequence": 28, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "bea050d0435a4501aacc68f71b267b18b8972c1938bb60d18e96a6b747ee2b8c"}
+{"session": "HN", "sequence": 31, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "33c105f194a71fddc23d2c6a29b60ba240ea16478b2b43a446962a553409a691"}
+{"session": "HN", "sequence": 34, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "393e86c76def7ad0cbb220adfa5c1013f75711a02cc1f836743ceeb81f6fbc89"}
+{"session": "HN", "sequence": 37, "tool": "get_trade_routes", "disposition": "observed", "raw_line_sha256": "e532bda9c6c5a200ce2b2b67a4845e89b32a3163370f9ad949f13f66ba9997d2"}
+{"session": "HN", "sequence": 40, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "c01db29d8d839a94cb34ab60c42c5acf2cb0d2f057ca78ed9883a36ff560b2ab"}
+{"session": "HN", "sequence": 43, "tool": "set_city_production", "disposition": "not_submitted", "raw_line_sha256": "0e6f55f0d11779c71ce67dd5e70e37d15ba3d734c33a51e5cd1dd93da893d036"}
+{"session": "HN", "sequence": 45, "event": "pending", "raw_line_sha256": "0a41a2a0aa9a59fed2a3e3ec904b86adef537e97102979b0416d19e3041ee419"}
+{"session": "HN", "sequence": 48, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "3d6243c63d400f7c7441dfab7a18737ef8e9a07264abb8516e799e17ad100861"}
+{"session": "HN", "sequence": 51, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "5e02d6b4d3a1ec72def587cf33faf0691430f387463c2c83a17888b130ee06c5"}
+{"session": "HN", "sequence": 54, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "c4e4f7300fc5c2ca935cd92bd68ce96407f49303e5f38504d3a34d72e3fbcf75"}
+{"session": "HN", "sequence": 56, "event": "pending", "raw_line_sha256": "e7b2fcda8d510aa9b0aa4a7fad28ad82fffb37ea6b84229f3e059bb92d252fe2"}
+{"session": "HN", "sequence": 59, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "a562bd6782570a324b51e7a5146b0f4d4529f207d4622e9badffb9aff10ba286"}
+{"session": "HN", "sequence": 62, "tool": "get_trade_routes", "disposition": "observed", "raw_line_sha256": "8d8787946b2cb7d7d5ac2a143c6ae5977431249a4b4bda1bc1d5e31c57aa08ad"}
+{"session": "HN", "sequence": 65, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "326dbdca831534a103047f745d90950b1e1b9722fde88b16464a635cd23d0952"}
+{"session": "HN", "sequence": 68, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "71a5cd5a561b1375ee04e56f186618429a03492f4608ef157c3c754c67792fd4"}
+{"session": "HN", "sequence": 71, "tool": "set_city_production", "disposition": "not_submitted", "raw_line_sha256": "8ef7fcecb6a672601bf57be8ca8c85531ee9d265fc39e2c9bd9f09d81ce59d7c"}
+{"session": "HN", "sequence": 74, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "e2a5485dd8a0916e7f09485ff2f5ac3d38e6f008160edc4e7d6614e9e94eb84f"}
+{"session": "HN", "sequence": 77, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "393d5ffff0b3800cba4d65e0023be18a07edee626d6c8c4b5ab5ce3b6dd7c7b1"}
+{"session": "HN", "sequence": 80, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "e53efcaecad584bf9ba687b234d7ef9ec8b0282ac34dc520815da09dd9ae9015"}
+{"session": "HN", "sequence": 82, "event": "pending", "raw_line_sha256": "18208666ca8659f09e145f74c70fe1ab4d8d9394a7e6b138b400c470bf6e72e3"}
+{"session": "HN", "sequence": 85, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "237d529983b519d56d713b52d6227e7584a20e690c2d8da03fa5809a7de0c4c8"}
+{"session": "HN", "sequence": 88, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "9bc6f079ec1b1eb9c51c122477aeafedb6d4fca3ae34773ae19070541ed5e49a"}
+{"session": "HN", "sequence": 91, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "93f52296c2a042f6c407aaa725aec964afd48a41f53f08f00ddc39f0eb0dabae"}
+{"session": "HN", "sequence": 94, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "50a39d511ecdbcb7acc481609bbbe7ea66d0b6d2c1ac63f7e7bfc56d44ce0631"}
+{"session": "HN", "sequence": 97, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "2b4b7637794ab18829821948bd644f74a976bda8c22187283cc0733c983cc433"}
+{"session": "HN", "sequence": 100, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "27d7a2d036e18bc3951afd8bdc8846f6731612329217a028e9838516508533fa"}
+{"session": "HN", "sequence": 102, "event": "pending", "raw_line_sha256": "4aa80365876331406f6e4f087530192a675a24a85ea7d41a27f4fc676d17718b"}
+{"session": "HN", "sequence": 105, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "1df8c73793cdf06a502f07c4b444f2176301c5bfb97f2bde77262e56475b5cd6"}
+{"session": "HN", "sequence": 110, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "e31bf1e0f66e2e0f0faf249808c236f1954057aaae2074125aae731d51cf83a9"}
+{"session": "HN", "sequence": 113, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "0c8cc3da8c988cc28e7d0e86ce81572e37ae42fb483e0b0d350a7f66d5859f8c"}
+{"session": "HN", "sequence": 116, "tool": "city_action", "disposition": "confirmed", "raw_line_sha256": "0e66b5f80e9cead8a12935d3565693b7256a432efb723fd993e05d41315aeff4"}
+{"session": "HN", "sequence": 119, "tool": "city_action", "disposition": "confirmed", "raw_line_sha256": "b25ae29ce4fc79192a50e8f14bc879ef2d7c1fc56966062be6fad076bfa109dc"}
+{"session": "HN", "sequence": 122, "tool": "skip_remaining_units", "disposition": "confirmed", "raw_line_sha256": "f6e6ef7c4911a4879b2f11c0006fd6ae06cc3c3063431004f1b94a4566acc256"}
+{"session": "HN", "sequence": 124, "event": "pending", "raw_line_sha256": "818dd0b8e5a63cd1035699b8e6f7c17f90a7d80244b6238dda9d7579b12c917a"}
+{"session": "HN", "sequence": 127, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "0ef67f26c54bfd44ca85931bece4ad440382633528c5e8d5345415556cb48fa0"}
+{"session": "HN", "sequence": 130, "tool": "end_turn", "disposition": "confirmed", "raw_line_sha256": "a4063a253c8cfbc57083c3e8ef81be3f042240648722b05595a46516d81b6200"}
+{"session": "HN", "sequence": 132, "event": "pending", "raw_line_sha256": "da866e500c80abae405414684db25998bd863020ffd529d42b00587dcd6236b0"}
+{"session": "HN", "sequence": 135, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "14a513aa03df3d603b0063234630875891c423e419196bb280ecc203a6b0e4a4"}
+{"session": "HN", "sequence": 138, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "eb63e4d3b94341be8ac1b62f1ebb3a545b1f3fe734627f72d8597070ed650239"}
+{"session": "HN", "sequence": 141, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "a69b9ed75f60efd56867f089ccde9069ba43491908d976b5742a91bb291c7f81"}
+{"session": "HN", "sequence": 144, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "4351b05a8acf9b6b6306a25c18d9e3f802ba86b2ebda23504a8cb984434cf40e"}
+{"session": "HN", "sequence": 147, "tool": "get_trade_routes", "disposition": "observed", "raw_line_sha256": "ecc56edef4c24d39984b413abf711bf251d72e66631d4bc9ce87d68d83d22022"}
+{"session": "HN", "sequence": 150, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "8f0af9618d2340c83bbb9a6faaad97b7ddf8347f6e78a05497ab12ae474a661b"}
+{"session": "HN", "sequence": 152, "event": "pending", "raw_line_sha256": "e9c91d7a64dde001fbabc483729dd056dccf8dd25f074141362e1ac2b64b2677"}
+{"session": "HO", "sequence": 3, "event": "pending", "raw_line_sha256": "bb7653d5fa99dad41b7f4590a534bd1cad0fca859bdd35645bd8d33ff99d442d"}
+{"session": "HO", "sequence": 6, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "4ad1d245b192c3ff958a22f5796e6ef3d5c73534e60bc07e8a8c941a2244a74b"}
+{"session": "HO", "sequence": 9, "tool": "get_unit_promotions", "disposition": "observed", "raw_line_sha256": "0095a13b1691e88c5a2f190b7fb4119bf20468e0484bc21d87edb0e2cc170a9c"}
+{"session": "HO", "sequence": 12, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "ce52c3a3d871a7fd42d7b6de3f5ae5edca162d3448e2d9a309ac16b0e59def7a"}
+{"session": "HO", "sequence": 15, "tool": "get_units", "disposition": "observed", "raw_line_sha256": "0563230bb220b6c8b5bf31001138ab063c3da06160797f257c00f373693769c2"}
+{"session": "HO", "sequence": 17, "event": "pending", "raw_line_sha256": "03ef786507ae0621f9d7e7ff1e0e34a8792fd04f0d7f72d8059c866904b32ea4"}
+{"session": "HO", "sequence": 19, "event": "pending", "raw_line_sha256": "15c38bb8f84e27820373ba95dcfa149a9f0344da6422aad1b8350126450389f6"}
+{"session": "HO", "sequence": 22, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "6a9a7e1b0a406bd3d7a74d2300e91ce7043a7b7f69cf9e26d587be057e6ef413"}
+{"session": "HO", "sequence": 25, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "397315b65a505531f41f0f2bcf573338ed8b8a813edafdaef6edfd9b69ec18d1"}
+{"session": "HO", "sequence": 27, "event": "pending", "raw_line_sha256": "06c9b16f982f5db5e5f30a3082ad430d5384551146a0b1e55eb909e2fe099972"}
+{"session": "HO", "sequence": 30, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "0f84bcd91faa70ffe0896994c59fb6dbf0560712b6a8f26ca39adfba2a227890"}
+{"session": "HO", "sequence": 33, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "3c2cbc611c6eaaff5548b4027799a3c3f5016818148634b4641c78ec72c0d048"}
+{"session": "HO", "sequence": 36, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "dcd3e05abe922e2a843d563fece23614a01d72728c3ab9614af8d2039fb8932d"}
+{"session": "HO", "sequence": 39, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "445c823480624a4bc5cc64aa930163fe0b4906b281dca328855333136346b78e"}
+{"session": "HO", "sequence": 42, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "8b76f3353d97feec6760316b4fb98ffbbe3fe729b48e8626ca145d80e5b02ebc"}
+{"session": "HO", "sequence": 45, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "ff90397a61e967be41b9ace3364639b6db29d8ba3e5c73645ba0eb30a9111d7d"}
+{"session": "HO", "sequence": 48, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "eccb9d5b0c1f6b30378c67a0724069126df93ecbcd344066972f822d9b24154e"}
+{"session": "HO", "sequence": 51, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "45a4345f4137cbe04476b9d73bb6b9fb149c4047ec15121be093ba07c0bf19f2"}
+{"session": "HO", "sequence": 54, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "2ecdccc54a5ee2b6538f70654e6566e502c70dcc6ad44be4a232691115b222c0"}
+{"session": "HO", "sequence": 57, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "d840726917b9e5e8d444234b9f2ad6abc8fb4da01fd6cfcdbf831efc2c28c12b"}
+{"session": "HO", "sequence": 60, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "b0d72ac05d0df7d3055bd175a65c8cdee3455715982d84fa931c3188a97e94c4"}
+{"session": "HO", "sequence": 62, "event": "pending", "raw_line_sha256": "69b03d6d406ed1ddc48f0003ede1f8c6545f62a1d3a17c128edf170b18e53ebc"}
+{"session": "HO", "sequence": 65, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "434efae19d3017857842f4b76e204864bfa7410e069318691f10ec15c884af6b"}
+{"session": "HO", "sequence": 68, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "abff68bce0e6cbee407d1cc9d826e90e7223843a81e6629133869535a7ad3421"}
+{"session": "HO", "sequence": 71, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "8626d8854578ee116769a8322da3290b3e044545b5ffac2f9d607bc4efc4169e"}
+{"session": "HO", "sequence": 74, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "519d0eff27f5737dfdd80dd014efa7e35f9a2cd38c2b21f9ca9daf920515489c"}
+{"session": "HO", "sequence": 76, "event": "pending", "raw_line_sha256": "a2e561fb546df41b9925fe7e7d460499ae6ebb050cf82a5e8720ed477707754d"}
+{"session": "HO", "sequence": 79, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "3e7c9f67d5fc6eb55de707a3ea49a4fda98364de41af8cfbea539552ee1e1fb3"}
+{"session": "HO", "sequence": 82, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "f71b8546f9d3200497327c6abe83dcf7508795fb7ca598be014777ea8c8ba78b"}
+{"session": "HO", "sequence": 84, "event": "pending", "raw_line_sha256": "a886bf6556b6cabd16783cf7fcf25941c0130c5c7666ef5a8c3fb3dd2e50c06b"}
+{"session": "HO", "sequence": 87, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "74ee5892167e8141fef9276aaae7362cea0eebe08e812ef892bb4fe006ad49dc"}
+{"session": "HO", "sequence": 90, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "9cfa5005762885bfb40773f4eef32f7b01ade13b3df6fae189fae83c69a1d1d0"}
+{"session": "HO", "sequence": 92, "event": "pending", "raw_line_sha256": "ca38045aed9e9e44e07b5d94deddfbfee007d37a727af632c915f0dc231454a1"}
+{"session": "HO", "sequence": 95, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "e48335e5cb4fa81941f438d0e63c64cd547615b1ac7d246abc4e252e960366b9"}
+{"session": "HO", "sequence": 98, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "02bdf645c98ea48250cd93a151155f38692f4c11e4b5786d0fe69f06f2c4a719"}
+{"session": "HO", "sequence": 101, "tool": "set_city_production", "disposition": "confirmed", "raw_line_sha256": "d99255566cfadd9013075237f1d1be303560ab5a2f5c0b1c77cedad073d90075"}
+{"session": "HO", "sequence": 104, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "1fa370abb531faf844b7021dbcc5b1b42ffc950ca95fb0a4545af29c748c1d64"}
+{"session": "HO", "sequence": 107, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "0591717e973ced9abcab19a5738122fff5981e5bf513e363c320c481a27a5d0a"}
+{"session": "HO", "sequence": 110, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "6f54dfc3df4ea715524136e12c6363559851b302eec7da6f9cdde37a0a1ea6ad"}
+{"session": "HO", "sequence": 112, "event": "pending", "raw_line_sha256": "3cfdf9ed9bd966c479faae4509502f3970868b333bb1abf4b7b232261f46f9dc"}
+{"session": "HO", "sequence": 115, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "450a21222c6da4ebf15f73dbdc6924771ba90b927e7d0578a211835728fa5954"}
+{"session": "HO", "sequence": 118, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "c6e228260a31ab415cc80e98f319d46a0262c81c6dbb1a593881f8076d0376a7"}
+{"session": "HO", "sequence": 121, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "1d120d50113b5b5190982ca5113c162f641be221f2a7ae0da71e8e246a6f25dc"}
+{"session": "HO", "sequence": 124, "tool": "set_city_production", "disposition": "not_submitted", "raw_line_sha256": "56d39b6dd55fbed0270e4d4f4396f6def7f10306ecf9a98883598ae0338028d2"}
+{"session": "HO", "sequence": 127, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "84805400efb03b03e5cee307473e0f0b1ef455677e983627f03d228f821b5ae0"}
+{"session": "HO", "sequence": 130, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "5696d7800a75eefed0a39d86667d724206b2adb202df4d531a563790cbd2319b"}
+{"session": "HO", "sequence": 132, "event": "pending", "raw_line_sha256": "c403132d8986ee8a041306ebec0ed513cd81a7d7a1af82508adb99d267c331b3"}
+{"session": "HO", "sequence": 135, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "9e8320884e600f8f711fff76d92376ca2fd0c0dab809935d7944cc21351b52f8"}
+{"session": "HO", "sequence": 138, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "d361ee18a8e30764344fbc100a824df5e9353f7dd5d87d103d6a9cb7701c5915"}
+{"session": "HO", "sequence": 141, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "bfc1e8cf3bf6bcd0a54e49c9ef38f1fe3eae1ff771cd43b9109cdf4bdf8015dd"}
+{"session": "HO", "sequence": 143, "event": "pending", "raw_line_sha256": "f242abffe0ef461e190049e05711dd6b85329bfa70c50155b0db0b64ea14c7f4"}
+{"session": "HP", "sequence": 3, "event": "pending", "raw_line_sha256": "3fd7b45e4757065f141f0fcc4da3e15a14967a7a6e3b8cc80a0179dc4935034a"}
+{"session": "HP", "sequence": 6, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "8a097d6199bea77909840038aca68517620d824d84719c3df84b94d9546fa8a4"}
+{"session": "HP", "sequence": 9, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "e64cbfcf1ad4148fc6e0936e57301608bc102a4438a522d8d6d13ac3b61eb458"}
+{"session": "HP", "sequence": 12, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "a4ad7bdc3341c5f2a244bb9f776fe45bfb502d4264658fc53a89dbaaec5b2a57"}
+{"session": "HP", "sequence": 14, "event": "pending", "raw_line_sha256": "3b791ffd6508e268ada102e97b2165e87f1084709848ca1e0bea47d8c539c7dd"}
+{"session": "HP", "sequence": 17, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "f7fe1422c0860f0f01964c99102c7c629d1653ad29fb855183e4c9b05d393e63"}
+{"session": "HP", "sequence": 20, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "9d1f3b82f156f5a43ddeab37da70af92ac43d7e0167dee8463951ccd84c468de"}
+{"session": "HP", "sequence": 22, "event": "pending", "raw_line_sha256": "272c179b31fef9e33638f2ef3d21cd72bc8863e7910e50f36a8014f6357d8e77"}
+{"session": "HP", "sequence": 25, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "7a21268526cd378c0ab2e720f2b0832935a2d05c0f9e46bcdad87210d753c56c"}
+{"session": "HP", "sequence": 28, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "5c10b352f4f8d4ac55c8b11548b5605f253dbe784682ed62c92584dbe83d102c"}
+{"session": "HP", "sequence": 31, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "74819f1bd69d9fe4e8d25cc1a23f048d11f25d2418b9736b61f4cc1c2515ddb4"}
+{"session": "HP", "sequence": 34, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "aa2e7b1d6dc033af4342512d61567239433d2b0ba28ecbe0d3406212c641126a"}
+{"session": "HP", "sequence": 37, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "9785cf955170e687c97b2d2f82460bc4cc32a2fb705653ca585f14844b6abf03"}
+{"session": "HP", "sequence": 40, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "8e07ed138eefd021461ed02e423ea687d89b9ae7e2010549306723181f6c136a"}
+{"session": "HP", "sequence": 43, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "11940eb432ce19b23ce02090375f52f3848fb0e2c8ea2e9ed36214c2bfd10ea8"}
+{"session": "HP", "sequence": 46, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "aa98ca6c979165d482925ef86474607f0c6a1897d7ae90de67a9942a0ddc52e7"}
+{"session": "HP", "sequence": 49, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "bff445b20f7cc6bf08175a82f434aabd1a1037efe6dcbe3a628bcdf3779280ed"}
+{"session": "HP", "sequence": 52, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "a93423876137b2f18e1d1c2838230a72bd86f10b149214fff4708de1043074af"}
+{"session": "HP", "sequence": 54, "event": "pending", "raw_line_sha256": "a7fcbf2590fd642c6b59efcba583f4ff7056bc858bd3c2caf4f3d6b9b7396cb1"}
+{"session": "HP", "sequence": 57, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "2a16cca5c80272f64ddf57cdaffc3b7f2d6762fdb011aabd2d03f74b51b517b3"}
+{"session": "HP", "sequence": 60, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "8a065f147a7c86a07beb8454479f2e8bf0cf318b2a90885363848a586c8d4519"}
+{"session": "HP", "sequence": 63, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "e9f0cf58710284e3a9bed3d4c561e456ea9463ce2e632b20d3a9a83404bdeac7"}
+{"session": "HP", "sequence": 66, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "d5df7cccf977790042087294a769c4c1b04383a064169e8d558ecdeeb43d81ad"}
+{"session": "HP", "sequence": 69, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "c7db8593397172ae19e7b4fd01aef015386f998353478ca9bd88440045184375"}
+{"session": "HP", "sequence": 72, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "7f4f92373f5c5e6896fc603b03d3a98bb84e5079333800a331628ec8f3c4bb5f"}
+{"session": "HP", "sequence": 74, "event": "pending", "raw_line_sha256": "79829e49dfbb699c66fab95f63546931cc50333ad426230b8a03e23430fa09ee"}
+{"session": "HP", "sequence": 77, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "80a7999e10d44be042f9de8497612710df562cca787b02519f9c14ed2c818d8e"}
+{"session": "HP", "sequence": 80, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "13115d59e213fe69964089bd4f2e258429729bea4e6d0dc052b5ac8d48dd88da"}
+{"session": "HP", "sequence": 83, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "d80584844d52d3c8bfb045d397630bb8cc2b9010dc0600661fe9ddbc60d8ef2d"}
+{"session": "HP", "sequence": 85, "event": "pending", "raw_line_sha256": "6cb8da8db0e0819ed378fd0fb6521949232536c807da46d0cd43230efae6517a"}
+{"session": "HP", "sequence": 87, "event": "pending", "raw_line_sha256": "99bf12f23d03855483bf8945fa06d9dfe73e50227fde262488e34037c63584fe"}
+{"session": "HP", "sequence": 90, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "305234b724707dd8127d9e8858c7cf8087612ca737fd2c5fb7d69216b90aba8b"}
+{"session": "HP", "sequence": 93, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "c3f27f96ad41cb9cff2473df3e067b42f02fbedd97adc34d14c04d768987fe83"}
+{"session": "HP", "sequence": 95, "event": "pending", "raw_line_sha256": "775010395cd560f9e90b6b3402599d091ca54bff5f368e40b5e7a6089032a586"}
+{"session": "HP", "sequence": 98, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "88619fb638e600f19725e8fe1bb95c36f3a4af92481eb1fffcf0ef61c3714344"}
+{"session": "HP", "sequence": 101, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "fe151285bb3a38ac965ec0a5f5fef204c55fec67d6d8842e699e5e9dd093d6c6"}
+{"session": "HP", "sequence": 104, "tool": "set_city_production", "disposition": "confirmed", "raw_line_sha256": "2d0d3014fabddfe1a45ab36c1ad8a1a6906380479518d96d9d61c68a212f5ec1"}
+{"session": "HP", "sequence": 107, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "293798383a5b48bdca1c88fe6b85b7c8f2924eb8b3c664a83b5ee063c2d6ae43"}
+{"session": "HP", "sequence": 110, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "8883d359d3834e0e53a9a588167a2dfa40ad21d9e7053fc181a5c1309aed6c0e"}
+{"session": "HP", "sequence": 113, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "c99219d5e331f9f07f597a0f38b2ef9b65faa97e63d39832682dbfeb07335440"}
+{"session": "HP", "sequence": 115, "event": "pending", "raw_line_sha256": "04dc193140e6e7c7e395ac3747d5620e9334c35e36b21b42dfb6e5a5d1025476"}
+{"session": "HP", "sequence": 118, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "03b12557ebdc6748e512b0e851e37ebf5c44126a17ebb5c43ffcfb7c0a4599fa"}
+{"session": "HP", "sequence": 121, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "c4a96479683cb0db360f9ebc2e0f709f2b87665d454eeabff16cab559d3874c1"}
+{"session": "HP", "sequence": 124, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "7fedd4b3ca066005da3bb0d31e26191b7fe40275bee906d8ff8b99bae49327b3"}
+{"session": "HP", "sequence": 127, "tool": "set_city_production", "disposition": "not_submitted", "raw_line_sha256": "a412787cf3bc7d0454eccfa0949d234779461797c89f18e58f89086490b36d8e"}
+{"session": "HP", "sequence": 130, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "930c89624a1a5c550f1f171b5ea4a68d9f7a7f27d16dc9d8c739ad5f519234b5"}
+{"session": "HP", "sequence": 133, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "ed0e814d4537120e12fcc3f88e2b7a7ed7866a9667e1ac56372479ac55829a0d"}
+{"session": "HP", "sequence": 135, "event": "pending", "raw_line_sha256": "4907d245daa7884a2ef1b6300e9a4d881839dc9c7f4fd6ad819f42dba9fbc9f1"}
+{"session": "HP", "sequence": 138, "tool": "set_city_production", "disposition": "confirmed", "raw_line_sha256": "b58492a120512820f84b25e5e3da1c84ddf30a0d52c2c67f9adbb600499849d7"}
+{"session": "HP", "sequence": 141, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "76b82002c5e4833d179aa3a0c660cd93369dc170397023dc2c7b0f251e45dec4"}
+{"session": "HP", "sequence": 144, "tool": "city_action", "disposition": "confirmed", "raw_line_sha256": "deb3da7aebd809a9c94d637294a1cd4b87fddc4bc2448a653c8c887ceabe0c05"}
+{"session": "HP", "sequence": 147, "tool": "city_action", "disposition": "confirmed", "raw_line_sha256": "71e7bfaf7f699f96b9d96b29001dc5b915cdd73c491999c39cab64b5b0fa711a"}
+{"session": "HP", "sequence": 150, "tool": "skip_remaining_units", "disposition": "confirmed", "raw_line_sha256": "a476aa3c78b752dcdb47de700f832af5e3bbcdd909e7a13510606cf3da951bcc"}
+{"session": "HP", "sequence": 152, "event": "pending", "raw_line_sha256": "9abac09b09d794da6337da996c38a6f105155cfa06018971e5b4db7c2182fc44"}
+{"session": "HP", "sequence": 155, "tool": "end_turn", "disposition": "confirmed", "raw_line_sha256": "c639f9577110f745a46594cb23f372cdf81d344ebe991ef9b10c5a440ed5951e"}
+{"session": "HP", "sequence": 157, "event": "pending", "raw_line_sha256": "42cd30b9dd10c91373e3b14502c4f0ef1dc73ad9c75da9d8750f0f27af378eee"}
+{"session": "HP", "sequence": 160, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "b7c3cd78674751794e0275a2abf52a3c10ff985827ee7436d693eecd1757c944"}
+{"session": "HP", "sequence": 163, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "7e2822a953734306bc74309f995a4962f61a1808bb3df664a6850c6389bdab9c"}
+{"session": "HP", "sequence": 165, "event": "pending", "raw_line_sha256": "3b65c88793ac64926882128e890f3edc3205c9ecf975d8f7c87b00afd0b73327"}
+{"session": "HP", "sequence": 167, "event": "pending", "raw_line_sha256": "b5f934704007960866d1244a3e82765f03445cf34ef20a2b3ed5fc48527d4cb8"}
+{"session": "HP", "sequence": 170, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "fd108691baec7cd013a837ef50243ab05e09b6707e91508291f9b0b46ff7cae5"}
+{"session": "HP", "sequence": 173, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "b89f0737b38b5928f8e957cb9998c878fe229ee0df6f66a8277c5608e7cfbe38"}
+{"session": "HP", "sequence": 175, "event": "pending", "raw_line_sha256": "a0ea497f800f47bdb44794f21a441d89fefd17b538941165cb3e7050ac8fb316"}
+{"session": "HP", "sequence": 178, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "b86c06d9121e1ed0e247de1668675b688e201ad9fddd7c4547d3dbd9add58bc6"}
+{"session": "HP", "sequence": 181, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "67683db3c02e6ab02876e0af22cd6e50b57d3a2fc067411efb78fb0966c70428"}
+{"session": "HP", "sequence": 184, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "c9a3baabdae6eef01c8cef5f629715de488f59942e089ac975e4948034b1f274"}
+{"session": "HP", "sequence": 187, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "4c79c667cd3084cb27058927965803e194a28b2971c0d4a7ea1d606f52df5f1f"}
+{"session": "HP", "sequence": 189, "event": "pending", "raw_line_sha256": "6d40218631be2f9d6fa700bb245e0c3f0aae6579772f5ac7a7da086e189f671e"}
+{"session": "HP", "sequence": 192, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "a901d5a86b7c3241dd8297dd804d96bcc14a3a63abbcfd95ac1d0b867573801d"}
+{"session": "HP", "sequence": 195, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "000a3b34f21c97037d2b03be63a3024ffaf2e0ae2e3511c13b36c5d9f655c076"}
+{"session": "HP", "sequence": 197, "event": "pending", "raw_line_sha256": "349efe58f99e9ad3e1713cae61b52d22aa65ec068703d902b2d8d72fe8883a19"}
+{"session": "HP", "sequence": 200, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "89010b4f836df83d370607321103a86b2babe160f878fc28e7c9b52e2e52a9b2"}
+{"session": "HQ", "sequence": 3, "event": "pending", "raw_line_sha256": "100747df1ec8d962747ccac1f101b509842edbdff72b7b904d870f9291a8e58a"}
+{"session": "HQ", "sequence": 6, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "f009f60446dff81819922646c42aac117839e5011b628f08b01cf25fe4177490"}
+{"session": "HQ", "sequence": 9, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "a46ef8853536b58ed48f0670e77f913db8b6fde15e3561ec980469051c1b217e"}
+{"session": "HQ", "sequence": 11, "event": "pending", "raw_line_sha256": "1109bad3a6f2321c3ec3aac2f4d651f328f00aa425eebcdeed5c2ae589b64441"}
+{"session": "HQ", "sequence": 14, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "f41941a94a945f275e8b9da9df4f82b8320251b7f478191b952e1e6a543ff1e0"}
+{"session": "HQ", "sequence": 17, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "85b33ef74cf359c413eccdd3c88b6d653ef0df3d0eeaded34d36c1a52467663c"}
+{"session": "HQ", "sequence": 19, "event": "pending", "raw_line_sha256": "10168ee3d3677521fa088ac9848c49811fbf1f4ee1cf71daab1dddd38bb4e279"}
+{"session": "HQ", "sequence": 22, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "e9592ada9bb66fa89f5735ace998c77ebddc6bdb8a5abffd689867c64ce46c43"}
+{"session": "HQ", "sequence": 25, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "032d87c1142b345d7d3a4236950bc22a4c9d86054a40f2cd749d5b31cd39b36e"}
+{"session": "HQ", "sequence": 27, "event": "pending", "raw_line_sha256": "0aca29d4054099132d24de1a20a3ad3bc270856db1d629815160e5ee93fb61d6"}
+{"session": "HQ", "sequence": 30, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "d7904d820f30dcfc4f29d8eec161a59158a2d916d327c3cb69e3fd82c23cd271"}
+{"session": "HQ", "sequence": 33, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "9365e0f610a0798c6f9069690a769e38990e49b1fb61054fad6da4601f791892"}
+{"session": "HQ", "sequence": 36, "tool": "purchase_item", "disposition": "confirmed", "raw_line_sha256": "99269a33eee26045c9e9865e6c1a830e3aa357626e98530ac8a3a9e5515b6fae"}
+{"session": "HQ", "sequence": 38, "event": "pending", "raw_line_sha256": "a2c335dfb9b385baf370c054e06a80662467b531fa4d6cce3e5605021a32761a"}
+{"session": "HQ", "sequence": 41, "tool": "purchase_item", "disposition": "not_submitted", "raw_line_sha256": "8cbfbcbd73e6774417aff2a8e7893e0642b2b91ce155a5ad3084038567e4c797"}
+{"session": "HQ", "sequence": 44, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "8672bac7b229e7a9d8ed16e5385e8b50eaab19bc75cd4f88e86f7741ca77e471"}
+{"session": "HQ", "sequence": 46, "event": "pending", "raw_line_sha256": "6f193ab79841497c1298a09bfdbd73b8421cfd5149bc78110cdb9b2ef39ea040"}
+{"session": "HQ", "sequence": 48, "event": "pending", "raw_line_sha256": "7cee491fd88e6939f86263742d68dcd36ad0acf9fb73fecd1bd069ef3a826230"}
+{"session": "HQ", "sequence": 51, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "8384dbe991cf77a8eaa7a2b198899177045e5c8dde17ab24d643ed12a028fd0b"}
+{"session": "HQ", "sequence": 54, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "7056f708b2cfbcca59aaab4f75d9d1a3d67c6836c00225dbd7fcd4944a23c767"}
+{"session": "HQ", "sequence": 56, "event": "pending", "raw_line_sha256": "516fd5fa31eaab7168ca6261bde68daab7b8be52f47ca37af4f9027bb3728e73"}
+{"session": "HQ", "sequence": 59, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "08ec803b04fc57d81862d78ed1636de32719ca0046a7319a844987ac8bf7baf5"}
+{"session": "HQ", "sequence": 62, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "64fefef67423c0448b4b1298cce4cb53f9718ced47914bcc8cbb1e48688399ac"}
+{"session": "HQ", "sequence": 65, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "2d7b92f1f4d615cfff081304786f64eb85089aa9a7d9e031533f2955f355e086"}
+{"session": "HQ", "sequence": 67, "event": "pending", "raw_line_sha256": "2c98d3d57ec5b5405785232dc1d59e6126856d377bb806e1f26deeb791836ede"}
