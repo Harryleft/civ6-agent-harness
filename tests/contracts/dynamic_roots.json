@@ -1142,6 +1142,11 @@
     {
       "name": "quick",
       "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_upgrade_commit.py::quick"
+    },
+    {
+      "name": "quick",
+      "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_upgrade_replacement.py::quick"
     }
   ],
