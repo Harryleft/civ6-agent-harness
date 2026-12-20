@@ -98,8 +98,10 @@ def reorder(root):
                     row["data"].reverse()
                     for order in row["data"]:
                         order["purchases"].reverse()
-                elif name in ("spies", "diplomacy"):
+                elif name in ("spies", "diplomacy", "units"):
                     row["data"].reverse()
+                elif name == "overview" and row["data"].get("gold_installments"):
+                    row["data"]["gold_installments"].reverse()
                 elif name in ("cities", "trade", "congress", "envoys", "victory"):
                     field = dict(cities="cities", trade="traders", congress="resolutions",
                                  envoys="city_states", victory="players")[name]

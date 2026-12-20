@@ -1,4 +1,7 @@
 """Endpoint observations only. No inference that a particular action caused a change."""
+from operator import itemgetter
+
+from civ_mcp.lua.installments import installments
 from .search import integer, label, require
 from .turn import checked, loyalty_window
 
@@ -14,6 +17,52 @@ def _index(rows, key):
         require(identifier not in result, f"Duplicate {key} in observation")
         result[identifier] = row
     return result
+
+
+def _overview(a, b):
+    delta = changed(a, b, (
+        "gold", "gold_per_turn", "gold_income", "total_maintenance", "unit_maintenance",
+        "faith", "science_yield", "culture_yield", "diplomatic_favor", "favor_per_turn",
+        "total_population", "current_research", "current_civic", "score", "era_score",
+        "current_age", "era_dark_threshold", "era_golden_threshold"))
+    # New obligations can precede the treasury rate change. Preserve identical
+    # parallel contracts and never treat an unobserved deal list as empty.
+    terms = [installments(row.get("gold_installments"), row["turn"], me=row["player_id"]) for row in (a, b)]
+    if None not in terms:
+        key = itemgetter("partner_id", "direction", "enacted_turn", "duration", "amount")
+        old, new = (sorted(rows, key=key) for rows in terms)
+        if old != new:
+            delta["gold_installments"] = [old, new]
+    return delta
+
+
+def _units(before, after):
+    def roster(frame):
+        rows = _index(frame["units"], "unit_id")
+        require(len(rows) == integer(frame["overview"]["num_units"]) == len({uid % 65536 for uid in rows})
+                and all(integer(row["unit_index"]) == uid % 65536 for uid, row in rows.items()),
+                "Inconsistent unit roster")
+        return rows
+
+    old, new = roster(before), roster(after)
+    delta = {}
+    # A reused slot, even on the same tile, cannot prove an upgrade or a death.
+    for key, seen, other in (("added", new, old), ("removed", old, new)):
+        if ids := sorted(seen.keys() - other.keys()):
+            delta[key] = {str(uid): label(seen[uid]["unit_type"]) for uid in ids}
+    for uid in sorted(old.keys() & new.keys()):
+        a, b = old[uid], new[uid]
+        entry = changed(a, b, (
+            "unit_type", "x", "y", "health", "max_health", "combat_strength", "ranged_strength",
+            "moves_remaining", "max_moves", "ready_to_move", "needs_promotion", "build_charges",
+            "action_charges", "religion", "can_upgrade", "upgrade_target", "upgrade_cost", "upgrade_resource"))
+        for key in ("targets", "valid_improvements"):
+            if isinstance(a.get(key), list) and isinstance(b.get(key), list):
+                if diff := _membership(set(a[key]), set(b[key])):
+                    entry[key] = diff
+        if entry:
+            delta.setdefault("changed", {})[str(uid)] = entry
+    return delta
 
 
 def _influence(a, b, owner):
@@ -254,10 +303,12 @@ def changes(previous, current):
     for section, compare in (("envoys", _influence), ("spies", _agents), ("diplomacy", _diplomacy)):
         if section in before and section in after:
             optional[section] = compare(before[section], after[section], old["player_id"])
+    if "research" in before and "research" in after:
+        optional["research"] = changed(before["research"], after["research"], (
+            "current_research_turns", "current_civic_turns", "current_civic_progress_pct",
+            "current_civic_turns_source", "completed_tech_count", "completed_civic_count"))
     return dict(**optional, turns=[old["turn"], new["turn"]], elapsed=elapsed,
-                overview=changed(before["overview"], after["overview"], (
-                    "gold", "gold_per_turn", "faith", "science_yield", "culture_yield", "diplomatic_favor",
-                    "total_population", "current_research", "current_civic", "total_maintenance")),
+                overview=_overview(before["overview"], after["overview"]), units=_units(before, after),
                 cities=cities_changed, new_city_ids=sorted(b.keys()-a.keys()),
                 missing_city_ids=sorted(a.keys()-b.keys()), victory=victory,
                 blockers=changed(before, after, ("blockers",)).get("blockers", []))
