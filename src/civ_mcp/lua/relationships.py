@@ -1,7 +1,20 @@
 import json
 from civ_mcp.lua import diplomacy
 from civ_mcp.results import ResultText
-from civ_mcp.lua._helpers import SENTINEL
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, SENTINEL
+from civ_mcp.lua._witness import W_CORE
+
+_PARTICIPANTS = W_CORE + '''
+local function checkParticipants(r)
+ assert(Players[r.target] and Players[r.target]:IsAlive()==true,"INVALID_PLAYER")
+ assert(Players[r.owner]:GetDiplomacy():HasMet(r.target)==true,"NOT_MET")
+ local civ=PlayerConfigurations[r.target]:GetCivilizationTypeName()
+ assert(type(civ)=="string" and civ:match("^CIVILIZATION_[A-Z0-9_]+$"),"TARGET_UNKNOWN")
+ if civ~=r.targetCiv then r.invalid=true end
+ assert(sameScope(r) and __civmcpRelationship==r,"PARTICIPANTS_CHANGED")
+ assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
+end
+'''
 
 _ACTIONS = {
     'DECLARE_FRIENDSHIP', 'DIPLOMATIC_DELEGATION', 'RESIDENT_EMBASSY', 'DENOUNCE',
@@ -18,7 +31,7 @@ def build_request(target: int, action: str, token: str) -> str:
     body = (diplomacy._build_form_alliance(target, action.removeprefix('ALLIANCE_'))
             if action.startswith('ALLIANCE_') else diplomacy._build_propose_peace(target)
             if action == 'MAKE_PEACE' else diplomacy._build_send_diplo_action(target, action))
-    return diplomacy._native_relationship_lua() + f'''
+    return _PARTICIPANTS + LUA_GAME_TERMINAL + diplomacy._native_relationship_lua() + f'''
 local token={json.dumps(token)}
 if __civmcpRelationship and __civmcpRelationship.token==token then
  print("OK:RELATIONSHIP_REQUESTED|"..token);print("{SENTINEL}");return
@@ -27,7 +40,32 @@ local previous=__civmcpRelationship
 if previous and previous.dispose then previous.dispose() end
 local r={{token=token,target={target},action={json.dumps(action)},owner=Game.GetLocalPlayer(),steps={{}}}}
 __civmcpRelationship=r
+local function checkSession(sid)
+ assert(integer(sid) and sid>=0 and DiplomacyManager.FindOpenSessionID(r.owner,r.target)==sid
+  and DiplomacyManager.IsSessionIDOpen(sid)==true,"SESSION_CHANGED")
+ local info=DiplomacyManager.GetSessionInfo(sid)
+ assert(info and info.FromPlayer==r.owner and info.ToPlayer==r.target,"SESSION_PAIR_UNKNOWN")
+end
 local function _rel_step(name, fn)
+ if r.sid then checkSession(r.sid) end
+ if name=="request" then
+  local diplo=Players[r.owner]:GetDiplomacy()
+  if r.cost~=nil then
+   local present
+   if r.action=="DIPLOMATIC_DELEGATION" then present=diplo:HasDelegationAt(r.target)
+   else present=diplo:HasEmbassyAt(r.target) end
+   assert(present==false and diplo:GetDiplomaticActionCost("DIPLOACTION_"..r.action)==r.cost
+    and Players[r.owner]:GetTreasury():GetGoldBalance()==r.gold,"ACCESS_QUOTE_CHANGED")
+  end
+  if r.action=="MAKE_PEACE" or r.action:find("^DECLARE_.+_WAR$") then
+   local atWar=r.action=="MAKE_PEACE"
+   assert(diplo:IsAtWarWith(r.target)==atWar and Players[r.target]:GetDiplomacy():IsAtWarWith(r.owner)==atWar,"WAR_STATE_CHANGED")
+  end
+ end
+ if not r.entered or name=="request" then
+  assert(not gameTerminal(r.owner) and GameConfiguration.IsPaused()==false and Players[r.owner]:IsTurnActive()==true,"INACTIVE_TURN")
+ end
+ checkParticipants(r)
  assert(not r.steps[name],"RELATIONSHIP_STAGE_ALREADY_ENTERED")
  r.entered=true;r.steps[name]={{entered=true}}
  local result=fn()
@@ -36,8 +74,7 @@ local function _rel_step(name, fn)
  return result
 end
 local function _rel_session(sid)
- local info=DiplomacyManager.GetSessionInfo(sid)
- assert(info and info.FromPlayer==r.owner and info.ToPlayer==r.target,"SESSION_PAIR_UNKNOWN")
+ checkSession(sid)
  r.sid=sid
 end
 local output={{}}
@@ -46,6 +83,9 @@ local function submit()
  assert(r.owner~=r.target and Players[r.target] and Players[r.target]:IsAlive()==true,"INVALID_PLAYER")
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  assert(Players[r.owner]:GetDiplomacy():HasMet(r.target)==true,"NOT_MET")
+ wScope(r.owner,r)
+ r.targetCiv=PlayerConfigurations[r.target]:GetCivilizationTypeName()
+ checkParticipants(r)
  r.name=Locale.Lookup(PlayerConfigurations[r.target]:GetCivilizationShortDescription())
  if r.action=="DIPLOMATIC_DELEGATION" or r.action=="RESIDENT_EMBASSY" then
   local diplo=Players[r.owner]:GetDiplomacy()
@@ -108,7 +148,6 @@ local function submit()
  if r.action=="DENOUNCE" then
   r.denounceTurn=Players[r.owner]:GetDiplomacy():GetDenounceTurn(r.target)
   assert(integer(r.denounceTurn),"DENOUNCE_BASELINE_UNKNOWN")
-  r.turn=Game.GetCurrentGameTurn()
   if r.denounceTurn==r.turn and matchesRelationship(nativeRelationship(r.owner,r.target),"DIPLO_STATE_DENOUNCED",DiplomaticStates.DENOUNCED)==true then r.noop=true;return end
  end
  {body}
@@ -122,7 +161,6 @@ for _,row in ipairs(output) do
  if row:find("^ERR:") and not r.entered then
   print("ERR:RELATIONSHIP_REFUSED|"..row:sub(5));print("{SENTINEL}");return
  end
- if row:find("^OK:ALREADY_ESTABLISHED|") then r.noop=true end
 end
 r.returned=true
 print("OK:RELATIONSHIP_REQUESTED|"..token)
@@ -161,12 +199,32 @@ if Players[r.owner]:GetDiplomacy():IsAtWarWith(r.target)=={at_war}
  and Players[r.target]:GetDiplomacy():IsAtWarWith(r.owner)=={at_war} then print("RELATIONSHIP_EFFECT") end
 '''
             label='"Peace established with "..r.name' if action=='MAKE_PEACE' else '"War declared on "..r.name'
-    return f'''
+    return _PARTICIPANTS + f'''
 local r=__civmcpRelationship
 local ok,result=pcall(function()
  assert(r and r.token=={json.dumps(token)} and r.owner=={scope.owner} and r.target=={target} and r.action=={json.dumps(action)},"RECEIPT_MISMATCH")
- assert(r.returned==true and (r.noop or r.sid and r.steps.request and r.steps.request.entered),"REQUEST_NOT_RETURNED")
- assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
+ assert(r.returned==true and (r.refused==nil or r.refused==true),"REQUEST_NOT_RETURNED")
+ if r.noop==true then
+  assert(r.entered==nil and r.sid==nil and next(r.steps)==nil and not r.refused,"CONFLICTING_NOOP")
+ else
+  assert(r.noop==nil and r.entered==true and scopeIndex(r.sid),"REQUEST_NOT_RETURNED")
+  local function requireStep(name)
+   local step=r.steps[name]
+   assert(step and step.entered==true and step.returned==true,"INCOMPLETE_STAGE_"..name)
+  end
+  requireStep("request")
+  if r.action=="MAKE_PEACE" or r.action:find("^ALLIANCE_") then
+   requireStep("clear_deal");requireStep("proposed")
+   if r.action~="MAKE_PEACE" then
+    requireStep("add_item");requireStep("subtype");requireStep("alliance_type")
+    if r.steps.accepted then requireStep("accepted") end
+   end
+  else
+   requireStep("response1");requireStep("response2")
+  end
+  if not r.action:find("^DECLARE_.+_WAR$") then requireStep("close") end
+ end
+ checkParticipants(r)
  if r.refused then
   assert(r.steps.close and r.steps.close.returned and DiplomacyManager.IsSessionIDOpen(r.sid)==false,"REFUSAL_SESSION_UNCONFIRMED")
   if r.action=="DECLARE_FRIENDSHIP" then
@@ -177,7 +235,7 @@ local ok,result=pcall(function()
     and theirs.StateType==r.theirStateType and theirs.Hash==r.theirStateHash,"REFUSAL_RELATIONSHIP_CHANGED")
    assert(matchesRelationship(ours,"DIPLO_STATE_DECLARED_FRIEND",DiplomaticStates.DECLARED_FRIEND)==false
     and matchesRelationship(theirs,"DIPLO_STATE_DECLARED_FRIEND",DiplomaticStates.DECLARED_FRIEND)==false,"REFUSAL_EFFECT_UNCONFIRMED")
-   if r.dispose then r.dispose();r.dispose=nil end
+   checkParticipants(r);if r.dispose then r.dispose();r.dispose=nil end
    return r.name.." refused your friendship"
   end
   assert(r.cost~=nil,"REFUSAL_ACTION_UNKNOWN")
@@ -186,7 +244,7 @@ local ok,result=pcall(function()
   if r.action=="DIPLOMATIC_DELEGATION" then present=diplo:HasDelegationAt(r.target)
   else present=diplo:HasEmbassyAt(r.target) end
   assert(present==false and Players[r.owner]:GetTreasury():GetGoldBalance()==r.gold,"REFUSAL_EFFECT_UNCONFIRMED")
-  if r.dispose then r.dispose();r.dispose=nil end
+  checkParticipants(r);if r.dispose then r.dispose();r.dispose=nil end
   return r.name.." refused your "..(r.action=="DIPLOMATIC_DELEGATION" and "delegation" or "embassy")
  end
  local matched=false
@@ -199,7 +257,7 @@ local ok,result=pcall(function()
   assert(Players[r.owner]:GetTreasury():GetGoldBalance()==r.gold-r.cost,"ACCESS_SPEND_UNCONFIRMED")
  end
  assert(matched,"RELATIONSHIP_UNCONFIRMED")
- if r.dispose then r.dispose();r.dispose=nil end
+ checkParticipants(r);if r.dispose then r.dispose();r.dispose=nil end
  if r.noop and not r.entered then
   return "No new request submitted. Existing relationship with "..r.name.." already satisfies "..r.action
  end

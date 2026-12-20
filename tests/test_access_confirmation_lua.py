@@ -13,7 +13,7 @@ class AccessConn(FriendshipConn):
         super().__init__()
         self.lua.execute('''
 seed=123; civilization="CIVILIZATION_SUMERIA"
-GameConfiguration={GetValue=function() return seed end}
+GameConfiguration={GetValue=function() return seed end, IsPaused=function() return false end}
 PlayerConfigurations[0]={GetCivilizationTypeName=function() return civilization end}
 submitted=false; access_reads=0; already=false; inbound=false
 access_steps={false};gold=100;access_cost=25;charge_access=true

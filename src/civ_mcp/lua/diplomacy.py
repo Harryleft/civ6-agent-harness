@@ -234,6 +234,21 @@ end
 emit("CONTEXT_COMPLETE"); print("CONTEXT_COMPLETE"); print("DIPLOMACY_SESSION_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows}))""")
 
 
+def _relationship_availability() -> str:
+    return f"""
+for player=0,63 do
+ if player~=me and Players[player] then
+  local sid=DiplomacyManager.FindOpenSessionID(me,player)
+  if sid~=nil and not integer(sid) then {_bail("ERR:DIPLOMACY_SESSION_UNKNOWN|Cannot verify open sessions; run diplomacy pending")} end
+  if sid and sid>=0 then {_bail("ERR:DIPLOMACY_SESSION_OPEN|Existing session preserved; run diplomacy pending before starting another request")} end
+ end
+end
+local queued=DiplomacyManager.HasQueuedSession(me)
+if type(queued)~="boolean" then {_bail("ERR:DIPLOMACY_SESSION_UNKNOWN|Cannot verify queued sessions; run diplomacy pending")} end
+if queued then {_bail("ERR:DIPLOMACY_SESSION_QUEUED|Queued session preserved; run diplomacy pending before starting another request")} end
+"""
+
+
 def _build_send_diplo_action(other_player_id: int, action_name: str) -> str:
     is_war = action_name in WAR_ACTIONS
     session_str = "DECLARE_FRIEND" if action_name == "DECLARE_FRIENDSHIP" else action_name
@@ -244,8 +259,7 @@ def _build_send_diplo_action(other_player_id: int, action_name: str) -> str:
 local idOk,seed,civ=pcall(function() return GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),PlayerConfigurations[me]:GetCivilizationTypeName() end)
 if not idOk or type(seed)~="number" or seed~=seed or math.abs(seed)==math.huge or seed~=math.floor(seed) or type(civ)~="string" or not civ:match("^CIVILIZATION_[%w_]+$") then {_bail("ERR:IDENTITY_UNKNOWN|Cannot scope diplomatic access request to this game")} end
 local accessScope=action.."_SCOPE|"..me.."|"..target.."|"..tostring(seed).."|"..civ
-local accOk,accPres=pcall(function() return pDiplo:{method}(target) end)
-if accOk and accPres==true then print("OK:ALREADY_ESTABLISHED|"..Locale.Lookup(PlayerConfigurations[target]:GetCivilizationShortDescription())); print(accessScope); print("{SENTINEL}"); do return end end"""
+if pDiplo:{method}(target)~=false then {_bail("ERR:ACCESS_CHANGED|Access changed before submission")} end"""
     if is_war:
         validation = f"""if pDiplo:IsAtWarWith(target) then {_bail("ERR:ALREADY_AT_WAR|Already at war with this player")} end
 local ok,canWar=pcall(function()
@@ -273,8 +287,7 @@ end"""
 local me=Game.GetLocalPlayer(); local pDiplo=Players[me]:GetDiplomacy(); local target={other_player_id}; local action="{action_name}"
 if pDiplo:HasMet(target)~=true then {_bail("ERR:NOT_MET|No verified contact with this civilization")} end
 {validation}
-local existingSid=DiplomacyManager.FindOpenSessionID(me,target)
-if existingSid and existingSid>=0 then {_bail("ERR:DIPLOMACY_SESSION_OPEN|Existing target session preserved; inspect diplomacy pending, then explicitly use diplomacy respond or diplomacy close before starting a new action")} end
+{_relationship_availability()}
 _rel_step("request",function() return DiplomacyManager.RequestSession(me,target,"{session_str}") end)
 local sid=DiplomacyManager.FindOpenSessionID(me,target)
 if sid and sid>=0 then
@@ -555,16 +568,7 @@ if allied then {_bail("ERR:ALREADY_ALLIED|Already in an alliance")} end
 if not friends then {_bail("ERR:NOT_FRIENDS|Must be declared friends first")} end
 local el,reason=nativeAllianceEligibility(pDiplo,target,allianceKey)
 if el~=true then {_bail_lua('"ERR:"..reason.."|Requested native alliance action unavailable or refused; no proposal submitted"')} end
-for player=0,63 do
- if player~=me and Players[player] then
-  local sid=DiplomacyManager.FindOpenSessionID(me,player)
-  if sid~=nil and not integer(sid) then {_bail("ERR:DIPLOMACY_SESSION_UNKNOWN|Cannot verify open sessions; run diplomacy pending")} end
-  if sid and sid>=0 then {_bail("ERR:DIPLOMACY_SESSION_OPEN|Existing session preserved; run diplomacy pending before proposing an alliance")} end
- end
-end
-local queued=DiplomacyManager.HasQueuedSession(me)
-if type(queued)~="boolean" then {_bail("ERR:DIPLOMACY_SESSION_UNKNOWN|Cannot verify queued sessions; run diplomacy pending")} end
-if queued then {_bail("ERR:DIPLOMACY_SESSION_QUEUED|Queued session preserved; run diplomacy pending before proposing an alliance")} end
+{_relationship_availability()}
 local name=Locale.Lookup(PlayerConfigurations[target]:GetCivilizationShortDescription())
 if DealManager.HasPendingDeal(me,target)~=false then {_bail("ERR:PENDING_DEAL|Existing or unknown pending deal; no alliance proposal submitted")} end
 _rel_step("clear_deal",function() return DealManager.ClearWorkingDeal(DealDirection.OUTGOING,me,target) end)
@@ -585,8 +589,10 @@ def _build_propose_peace(other_player_id: int) -> str:
     return end_lua(f"""
 local me=Game.GetLocalPlayer(); local target={other_player_id}; local pDiplo=Players[me]:GetDiplomacy()
 if not pDiplo:IsAtWarWith(target) then {_bail("ERR:NOT_AT_WAR|Not at war with player " + str(other_player_id))} end
-if not pDiplo:CanMakePeaceWith(target) then {_bail("ERR:CANNOT_MAKE_PEACE|10-turn war cooldown or other restriction")} end
+if pDiplo:CanMakePeaceWith(target)~=true then {_bail("ERR:CANNOT_MAKE_PEACE|10-turn war cooldown or other restriction")} end
 local name=Locale.Lookup(PlayerConfigurations[target]:GetCivilizationShortDescription())
+{_relationship_availability()}
+if DealManager.HasPendingDeal(me,target)~=false then {_bail("ERR:PENDING_DEAL|Existing or unknown pending deal; no peace proposal submitted")} end
 _rel_step("request",function() return DiplomacyManager.RequestSession(me,target,"MAKE_PEACE") end)
 local sid=DiplomacyManager.FindOpenSessionID(me,target); if sid and sid>=0 then _rel_session(sid) end
 if not sid or sid<0 then {_bail("ERR:NO_SESSION|Failed to open peace deal session")} end

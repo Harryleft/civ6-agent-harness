@@ -236,9 +236,9 @@ class ActionLifecycle:
             if refused:
                 self._retire(pending, complete=evidence.completes_journal_request)
                 details = dict(action=pending.kind, entity=list(pending.entity), noop=noop)
-                if refusal_code in {"ITEM_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED"}:
+                if refusal_code in {"ITEM_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED", "RELATIONSHIP_REFUSED"}:
                     # Preserve the native tag before localization or a Lua traceback.
-                    reason = re.match(r'(?:\[string "[^"]*"\]:\d+: )?([A-Z][A-Z0-9_]*)(?=[:\r\n]|$)',
+                    reason = re.match(r'(?:\[string "[^"]*"\]:\d+: )?([A-Z][A-Z0-9_]*)(?=[|:\r\n]|$)',
                                       receipt.partition("|")[2])
                     if reason:
                         details["reason"] = reason[1]

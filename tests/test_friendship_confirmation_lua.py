@@ -19,9 +19,12 @@ class FriendshipConn(DiplomacyConn):
 sessions, infos, friendship_requests, observations = {}, {}, {}, 0
 seed=123; turn=78; civilization="CIVILIZATION_SUMERIA"
 Game.GetCurrentGameTurn=function() return turn end
-GameConfiguration={GetValue=function() return seed end}
+GameConfiguration={GetValue=function() return seed end, IsPaused=function() return false end}
 PlayerConfigurations[0]={GetCivilizationTypeName=function() return civilization end}
 UI={IsGameCoreBusy=function() return false end}
+PlayerConfigurations[1].GetCivilizationTypeName=function() return "CIVILIZATION_SWEDEN" end
+DealManager.HasPendingDeal=function() return false end
+Players[0].IsTurnActive=function() return true end
 PlayerConfigurations[2].GetCivilizationTypeName=function() return "CIVILIZATION_ROME" end
 valid=true;friendship_baseline=60;friendship_submitted=false
 local diplo=Players[0]:GetDiplomacy()

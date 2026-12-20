@@ -10,7 +10,7 @@ class RelationshipConn(FriendshipConn):
         super().__init__()
         self.lua.execute('''seed=123; turn=78
 Game.GetCurrentGameTurn=function() return turn end
-GameConfiguration={GetValue=function() return seed end}
+GameConfiguration={GetValue=function() return seed end, IsPaused=function() return false end}
 PlayerConfigurations[0]={GetCivilizationTypeName=function() return "CIVILIZATION_SUMERIA" end}
 UI={IsGameCoreBusy=function() return false end}
 ''')
@@ -226,3 +226,84 @@ def test_relationship_outcome_keeps_effect_separate_from_submission(effect):
     data = result.outcome["data"]
     assert data["submitted"] is (effect != "unchanged")
     assert data["relationship_result"] == effect and data["diplomatic_action"] == "RESIDENT_EMBASSY"
+
+
+@pytest.mark.parametrize("change", [
+    "sessions[1]=71;infos[71]={FromPlayer=1,ToPlayer=0}",
+    "sessions[2]=71;infos[71]={FromPlayer=2,ToPlayer=0}",
+    "DiplomacyManager.HasQueuedSession=function()return true end",
+    "DiplomacyManager.HasQueuedSession=function()return nil end",
+    "DealManager.HasPendingDeal=function()return true end",
+    "Players[0]:GetDiplomacy().CanMakePeaceWith=function()return 0 end",
+    "Players[0]:GetDiplomacy().CanMakePeaceWith=function()initial_war=false;return true end",
+])
+def test_peace_protects_other_sessions_and_pending_deals(change):
+    conn = WarConn(True)
+    conn.lua.execute(change)
+    game = GameState(conn)
+    result = asyncio.run(game.propose_peace(1))
+    assert result.outcome["status"] == "not_submitted" and not game.pending_action_summary
+    assert conn.lua.eval("#friendship_requests==0 and #mutations==0")
+
+
+@pytest.mark.parametrize("change", [
+    "seed=51", "turn=79", "Players[0].IsTurnActive=function()return false end",
+    "GameConfiguration.IsPaused=function()return true end", "Game.GetWinningTeam=function()return 1 end",
+    "UI.IsGameCoreBusy=function()return true end",
+    "Players[1].IsAlive=function()return false end",
+    "PlayerConfigurations[1].GetCivilizationTypeName=function()return 'CIVILIZATION_ROME' end",
+    "Players[0]:GetDiplomacy().HasMet=function()return false end",
+    "sessions[2]=71", "DiplomacyManager.HasQueuedSession=function()return true end",
+])
+def test_friendship_rechecks_participants_and_session_after_eligibility(change):
+    conn = RelationshipConn()
+    conn.lua.execute(f"Players[0]:GetDiplomacy().IsDiplomaticActionValid=function() {change};return true end")
+    result = asyncio.run(GameState(conn).send_diplomatic_action(1, "DECLARE_FRIENDSHIP"))
+    assert conn.lua.eval("#friendship_requests==0 and #mutations==0")
+    assert result.outcome["status"] == "not_submitted"
+
+
+@pytest.mark.parametrize("change", [
+    "access_cost=50", "gold=20", "already=true", "already=nil",
+])
+def test_embassy_rechecks_actual_price_balance_and_access_before_request(change):
+    from test_access_confirmation_lua import AccessConn
+    conn = AccessConn()
+    conn.lua.execute(f"Players[0]:GetDiplomacy().IsDiplomaticActionValid=function() {change};return true end")
+    result = asyncio.run(GameState(conn).send_diplomatic_action(1, "RESIDENT_EMBASSY"))
+    assert conn.lua.eval("#friendship_requests==0 and #mutations==0")
+    assert result.outcome["status"] == "not_submitted"
+
+
+@pytest.mark.parametrize("change", [
+    "infos[sid].ToPlayer=2", "sessions[1]=81", "infos[sid]=nil", "turn=79",
+])
+def test_changed_dialogue_is_never_answered_or_closed_on_retry(change):
+    conn = RelationshipConn()
+    conn.lua.execute(f"""
+    readbacks={{{{[0]=87,[1]=87}}}}
+    DiplomacyManager.AddResponse=function(sid) table.insert(mutations,'response');{change} end
+    """)
+    game = GameState(conn)
+    for _ in range(2):
+        reply = asyncio.run(game.send_diplomatic_action(1, "DECLARE_FRIENDSHIP"))
+        assert "OUTCOME_UNKNOWN" in reply and game.pending_action_summary
+        assert conn.lua.eval("#friendship_requests==1 and #mutations==1 and mutations[1]=='response'")
+
+
+@pytest.mark.parametrize("change", [
+    "r.steps.request.returned=false", "r.steps.response2=nil", "r.steps.close.entered=0",
+    "r.sid=-1", "r.noop=true", "r.refused=0",
+    "Players[1].IsAlive=function()return false end",
+    "Players[0]:GetDiplomacy().HasMet=function()return false end",
+    "PlayerConfigurations[1].GetCivilizationTypeName=function()return 'CIVILIZATION_ROME' end",
+])
+def test_matching_effect_cannot_override_inconsistent_relationship_receipt(change):
+    conn = RelationshipConn()
+    game = GameState(conn)
+    def send():
+        return asyncio.run(game.send_diplomatic_action(1, "DECLARE_FRIENDSHIP"))
+    assert "OUTCOME_UNKNOWN" in send()
+    conn.lua.execute("readbacks={{[0]=87,[1]=87}};local r=__civmcpRelationship;" + change)
+    assert "OUTCOME_UNKNOWN" in send() and game.pending_action_summary
+    assert conn.lua.eval("#friendship_requests==1")
