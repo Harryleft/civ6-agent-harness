@@ -11,6 +11,11 @@ from civ_mcp.lua.models import (AgendaInfo, CivInfo, DealItem, DealOptions, Dipl
                                 TestTradeResult, TradeableCity, VisibleCity)
 
 _LUA_READ = LUA_JSON + "local rows,emit=rowSink()\n"
+WAR_ACTIONS = (
+    "DECLARE_SURPRISE_WAR", "DECLARE_FORMAL_WAR", "DECLARE_HOLY_WAR", "DECLARE_LIBERATION_WAR",
+    "DECLARE_RECONQUEST_WAR", "DECLARE_PROTECTORATE_WAR", "DECLARE_COLONIAL_WAR", "DECLARE_TERRITORIAL_WAR",
+)
+_LUA_WAR_ACTIONS = "local warActions={" + ",".join(map(json.dumps, WAR_ACTIONS)) + "}\n"
 _LUA_ALLIANCE_ELIGIBILITY = '''
 local function nativeAllianceEligibility(diplo,target,key)
  local ok,valid,reason=pcall(function()
@@ -52,7 +57,7 @@ def _native_relationship_lua() -> str:
 
 
 def build_diplomacy_query() -> str:
-    return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + LUA_CIV_IDS + LUA_CITY_CENTER + _LUA_READ + """
+    return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + LUA_CIV_IDS + LUA_CITY_CENTER + _LUA_READ + _LUA_WAR_ACTIONS + """
 local me=Game.GetLocalPlayer(); local pDiplo=Players[me]:GetDiplomacy(); local pVis=PlayersVisibility[me]
 local contacts={}
 local checkActions={"DIPLOACTION_DIPLOMATIC_DELEGATION","DIPLOACTION_DECLARE_FRIENDSHIP","DIPLOACTION_DENOUNCE","DIPLOACTION_RESIDENT_EMBASSY","DIPLOACTION_OPEN_BORDERS"}
@@ -87,7 +92,13 @@ for i=0,62 do
     end
    end
    if anyNativeAllianceEligible(pDiplo,me,i) then avail[#avail+1]="MAKE_ALLIANCE" end
-   if pDiplo:IsAtWarWith(i)==false and observed(function() return pDiplo:CanDeclareWarOn(i) end)==true then avail[#avail+1]="DECLARE_WAR" end
+   if pDiplo:IsAtWarWith(i)==false and observed(function() return pDiplo:CanDeclareWarOn(i) end)==true then
+    for _,action in ipairs(warActions) do
+     if observed(function() return pDiplo:IsDiplomaticActionValid("DIPLOACTION_"..action,i,true) end)==true then
+      avail[#avail+1]=action
+     end
+    end
+   end
    if #avail>0 then emit("ACTIONS",i,A(avail)) end
    local agendas=observed(function() return Players[i]:GetAgendaTypes() end)
    if agendas then
@@ -216,7 +227,7 @@ emit("CONTEXT_COMPLETE"); print("CONTEXT_COMPLETE"); print("DIPLOMACY_SESSION_JS
 
 
 def _build_send_diplo_action(other_player_id: int, action_name: str) -> str:
-    is_war = action_name.endswith("_WAR") and action_name.startswith("DECLARE_")
+    is_war = action_name in WAR_ACTIONS
     session_str = "DECLARE_FRIEND" if action_name == "DECLARE_FRIENDSHIP" else action_name
     access_precheck = ""
     if action_name in {"DIPLOMATIC_DELEGATION", "RESIDENT_EMBASSY"}:
@@ -229,8 +240,10 @@ local accOk,accPres=pcall(function() return pDiplo:{method}(target) end)
 if accOk and accPres==true then print("OK:ALREADY_ESTABLISHED|"..Locale.Lookup(PlayerConfigurations[target]:GetCivilizationShortDescription())); print(accessScope); print("{SENTINEL}"); do return end end"""
     if is_war:
         validation = f"""if pDiplo:IsAtWarWith(target) then {_bail("ERR:ALREADY_AT_WAR|Already at war with this player")} end
-local canWar=false; pcall(function() canWar=pDiplo:CanDeclareWarOn(target) end)
-if canWar~=true then {_bail("ERR:CANNOT_DECLARE_WAR|Cannot declare war. Possible reasons: friendship/alliance active, 10-turn peace cooldown, or target is invalid.")} end"""
+local ok,canWar=pcall(function()
+ return pDiplo:CanDeclareWarOn(target)==true and pDiplo:IsDiplomaticActionValid("DIPLOACTION_"..action,target,true)
+end)
+if not ok or canWar~=true then {_bail("ERR:CANNOT_DECLARE_WAR|Specific declaration unavailable or unverified for this target.")} end"""
     else:
         validation = f"""{access_precheck}
 local valid,results=pDiplo:IsDiplomaticActionValid("DIPLOACTION_"..action,target,true)
@@ -576,7 +589,7 @@ _rel_step("close",function() return DiplomacyManager.CloseSession(sid) end); pri
 
 _REPORT_ACTIONS = frozenset({
     "DIPLOMATIC_DELEGATION", "DECLARE_FRIENDSHIP", "DENOUNCE", "RESIDENT_EMBASSY",
-    "Open Borders (via propose_trade)", "MAKE_ALLIANCE", "DECLARE_WAR",
+    "Open Borders (via propose_trade)", "MAKE_ALLIANCE", "DECLARE_WAR", *WAR_ACTIONS,
 })
 
 
@@ -667,10 +680,12 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
             elif tag == "ACTIONS":
                 if (len(parts) != 3 or not isinstance(parts[2], list)
                         or any(not isinstance(a, str) or a not in _REPORT_ACTIONS for a in parts[2])
-                        or (civ.is_at_war and "DECLARE_WAR" in parts[2])
+                        or (civ.is_at_war and any(a == "DECLARE_WAR" or a in WAR_ACTIONS for a in parts[2]))
                         or len(set(parts[2])) != len(parts[2])):
                     raise ValueError("Invalid diplomatic action list")
-                civ.available_actions = list(parts[2])
+                # Older recordings contain only the generic eligibility flag.
+                # It is not a native session name and implies no specific type.
+                civ.available_actions = [a for a in parts[2] if a != "DECLARE_WAR"]
             elif tag == "AGENDA":
                 if not valid_cells(parts[2:], "sss") or parts[2] not in ("HISTORICAL", "HIDDEN"):
                     raise ValueError("Invalid agenda")

@@ -29,6 +29,7 @@ war_reads=0; war_steps={{[0]=initial_war,[1]=initial_war}}; war_submitted=false
 for owner=0,1 do
  local who=owner
  local d={HasMet=function() return true end,CanDeclareWarOn=function() return true end,
+          IsDiplomaticActionValid=function() return true end,
           CanMakePeaceWith=function() return true end}
  d.IsAtWarWith=function(_,target)
   assert(target==1-who)
@@ -125,3 +126,18 @@ def test_pending_friendship_points_to_popup_check_then_the_retained_request(quic
     assert confirmed.startswith("ACCEPTED|")
     assert confirmed.outcome["data"]["request_id"] == pending["request_id"]
     assert conn.lua.eval("#friendship_requests") == 1
+
+
+@pytest.mark.parametrize("eligibility", ["false", "0", "'true'", "nil", "error('unknown')"])
+def test_general_war_permission_is_not_permission_for_a_specific_declaration(eligibility):
+    conn = WarConn()
+    conn.lua.execute(f"""
+    Players[0]:GetDiplomacy().IsDiplomaticActionValid=function(_,key,target,details)
+     if key=='DIPLOACTION_DECLARE_FORMAL_WAR' and target==1 and details==true then return {eligibility} end
+     return true
+    end
+    """)
+    state = GameState(conn)
+    result = asyncio.run(state.send_diplomatic_action(1, "DECLARE_FORMAL_WAR"))
+    assert "CANNOT_DECLARE_WAR" in result
+    assert not conn.lua.eval("war_submitted") and not state.pending_action_summary
