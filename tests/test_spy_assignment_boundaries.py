@@ -2,9 +2,12 @@
 import asyncio
 
 import pytest
-
 from civ_api import GameState
-from test_spy_assignments import AssignmentConn, OffMapAssignmentConn, quick_confirmation  # noqa: F401
+from test_spy_assignments import (
+    AssignmentConn,
+    OffMapAssignmentConn,
+    quick_confirmation,  # noqa: F401 - autouse pytest fixture
+)
 
 
 def order(state, travel=False):
@@ -68,12 +71,12 @@ end
 @pytest.mark.parametrize("change", [
     "u.x=-9999;u.y=-9999",
     "Events.UnitRemovedFromMap.Add=function() return false end",
-    "local add=Events.UnitRemovedFromMap.Add;Events.UnitRemovedFromMap.Add=function(f) add(f);"
-    "offmap={{NameIndex=37,Name=u.name,Level=u.level,XLocation=10,YLocation=10,ReturnTurn=49}} end",
-    "local can=UnitManager.CanStartOperation;UnitManager.CanStartOperation=function(...) "
-    "local ok=can(...);if __civmcpSpyAssignment then PlayersVisibility[0].IsRevealed=function() return false end end;return ok end",
-    "local can=UnitManager.CanStartOperation;UnitManager.CanStartOperation=function(...) "
-    "local ok=can(...);if __civmcpSpyAssignment then Players[1].IsAlive=function()return false end end;return ok end",
+    ("local add=Events.UnitRemovedFromMap.Add;Events.UnitRemovedFromMap.Add=function(f) add(f);"
+     "offmap={{NameIndex=37,Name=u.name,Level=u.level,XLocation=10,YLocation=10,ReturnTurn=49}} end"),
+    ("local can=UnitManager.CanStartOperation;UnitManager.CanStartOperation=function(...) "
+     "local ok=can(...);if __civmcpSpyAssignment then PlayersVisibility[0].IsRevealed=function() return false end end;return ok end"),
+    ("local can=UnitManager.CanStartOperation;UnitManager.CanStartOperation=function(...) "
+     "local ok=can(...);if __civmcpSpyAssignment then Players[1].IsAlive=function()return false end end;return ok end"),
 ])
 def test_travel_cannot_leave_from_transit_or_use_expired_clearance(change):
     conn = OffMapAssignmentConn()
