@@ -1756,6 +1756,10 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
     async def list_saves(self) -> str:
         listing = await game_lifecycle.list_saves(self.conn)
         names = [n for n in checkpoints.registered_names() if checkpoints.expected_checkpoint(n) is not None]
+        run = checkpoints.current_run()
+        if run and run.source_name and checkpoints.recovery_checkpoint(run.source_name):
+            names.insert(0, run.source_name)
+            listing += f"\nVerified branch origin (recovery only): game recover {shlex.quote(run.source_name)}"
         if not (self.save_pending or self.popup_pending):
             return ResultText(listing, kind="query", status="observed", data={"submitted": False, "verified_checkpoints": names})
         cmd = f"game recover {shlex.quote(names[-1])}" if names else None
@@ -1843,7 +1847,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         begin_preparation()
         if not save_name: return _checkpoint_refusal("Error: Provide an explicit confirmed checkpoint save_name; autosave guessing is disabled.", "INVALID_TOOL_ARGUMENT")
         if error := game_lifecycle._validate_save_name(save_name): return _checkpoint_refusal(error, "INVALID_TOOL_ARGUMENT")
-        source, run = checkpoints.verified_checkpoint(save_name, allow_baseline=False), checkpoints.current_run()
+        source, run = checkpoints.recovery_checkpoint(save_name), checkpoints.current_run()
         if source is None or run is None or not source.run_id or source.run_id != run.run_id:
             msg = _unregistered_checkpoint_message(save_name, "no restart performed")
             if checkpoints.is_original_baseline_name(save_name): msg += " To abandon this run, obtain explicit authorization and use game restart-run BASELINE --execute."
@@ -1884,6 +1888,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             return "Error: Historical loading requires both source_run_id and expected_sha256; no load sent."
 
         def target_checkpoint():
+            if recovering and not restart_run: return checkpoints.recovery_checkpoint(save_name)
             if not historical: return checkpoints.verified_checkpoint(save_name, allow_baseline=restart_run or not (return_to_menu or recovering))
             record = checkpoints.archived_checkpoint(save_name, source_run_id, expected_sha256)
             return None if record is None else CheckpointSource.from_record(record)
@@ -1898,6 +1903,10 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                     f"and use save load {shlex.quote(save_name)}. No load was submitted.", "ORIGINAL_REQUIRES_MENU")
             return _checkpoint_refusal(_unregistered_checkpoint_message(save_name, "no load sent"), "UNREGISTERED_CHECKPOINT")
         expected, saved_score = expected_source.identity, (source_record["score"] if historical else checkpoints.expected_score(save_name))
+        if expected_source.origin_run_id:
+            origin = checkpoints.archived_checkpoint(save_name, expected_source.origin_run_id, expected_source.sha256)
+            if origin is None: return "ERR:OUTCOME_UNKNOWN|Branch origin changed during recovery."
+            saved_score = origin["score"]
         submitted, replacing = False, recovering
         fail_or_unknown = lambda msg, code: f"ERR:OUTCOME_UNKNOWN|{msg}" if replacing else _checkpoint_refusal(f"Error: {msg}", code)
 

@@ -105,6 +105,7 @@ def _read_json(path: Path) -> dict | None:
 @dataclass(frozen=True)
 class Run:
     run_id: str; baseline_sha256: str; civilization: str; seed: int; source_name: str | None = None
+    source: CheckpointSource | None = None
     @property
     def identity(self) -> tuple[str, int]: return self.civilization, self.seed
 
@@ -130,7 +131,7 @@ def current_run() -> Run | None:
                     or not is_int(src["turn"], 1) or not is_int(src["seed"]) or (src["civilization"], src["seed"]) != identity): return None
             orig = _read_json(_record_path(source_name))
             if orig is None or _record_origin(orig) != digest or not is_int(orig["seed"]) or not is_int(orig["turn"]) or any(orig[k] != src[k] for k in _SOURCE_KEYS): return None
-        return Run(run_id, digest, *identity, source_name)
+        return Run(run_id, digest, *identity, source_name, CheckpointSource.from_record(src) if source_name else None)
     except (OSError, ValueError, TypeError, KeyError): return None
 
 def _write_run(baseline_sha256: str, identity: tuple[str, int], source: dict | None = None) -> None:
@@ -309,6 +310,7 @@ def registered_names() -> list[str]:
 @dataclass(frozen=True)
 class CheckpointSource:
     identity: tuple[str, int, int]; sha256: str; run_id: str | None
+    origin_run_id: str | None = None
     @classmethod
     def from_record(cls, data: dict) -> CheckpointSource: return cls((data["civilization"], data["seed"], data["turn"]), data["sha256"], data["run_id"])
 
@@ -324,6 +326,25 @@ def verified_checkpoint(name: str, *, allow_baseline: bool = True) -> Checkpoint
             return original if allow_baseline and _digest(name) == original.sha256 else None
         return CheckpointSource.from_record(data) if (data := _verified_record(name)) is not None else None
     except (OSError, ValueError, KeyError, TypeError): return None
+
+
+def recovery_checkpoint(name: str) -> CheckpointSource | None:
+    """The verified opening of a historical branch is also its first recovery point.
+
+    Keep ordinary loads scoped to newly saved files. Pin both run IDs so changing
+    branches even to the same starting bytes invalidates an in-flight restart.
+    """
+    if local := verified_checkpoint(name, allow_baseline=False):
+        return local
+    run = current_run()
+    if run is None or not run.source or run.source_name != _stem(name):
+        return None
+    source = run.source
+    record = archived_checkpoint(name, source.run_id, source.sha256)
+    if record is None or CheckpointSource.from_record(record) != source or record["baseline_sha256"] != run.baseline_sha256:
+        return None
+    return CheckpointSource(source.identity, source.sha256, run.run_id, source.run_id)
+
 
 def expected_checkpoint(name: str) -> tuple[str, int, int] | None: return src.identity if (src := verified_checkpoint(name)) is not None else None
 def expected_score(name: str) -> dict | None: return None if (rec := _verified_record(name)) is None else _validated_score(rec.get("score"))
