@@ -24,7 +24,7 @@ local function wRetire(r) for n,h in pairs(r and r.handlers or {}) do pcall(func
 local function wCheckEv(ns,e)
  for _,n in ipairs(ns) do local ev=Events and Events[n];assert(ev and type(ev.Add)=="function" and type(ev.Remove)=="function",e or "OBSERVER_UNAVAILABLE") end
 end
-local function wArm(r) return pcall(function() for n,h in pairs(r.handlers) do Events[n].Add(h) end end) end
+local function wArm(r) return pcall(function() for n,h in pairs(r.handlers) do assert(Events[n].Add(h)~=false) end end) end
 local function wOwnerEvent(r,active,owner)
  return active==r and r.entered==true and owner==r.owner and sameScope(r)
 end

@@ -1,11 +1,10 @@
 from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, one_row
-from civ_mcp.lua._query_lib import LUA_DENSE_LEN
-from civ_mcp.lua._helpers import native_integer
-from civ_mcp.lua.espionage import SPY_OPERATIONS as OPERATIONS
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, native_integer
+from civ_mcp.lua.espionage import SPY_OPERATIONS as OPERATIONS, _ESCAPE_GATE
 from civ_mcp.lua.spy_roster import SPY_ROSTER, SPY_TARGETS
 
 
-_CONTEXT = W_CORE + SPY_ROSTER + LUA_DENSE_LEN + SPY_TARGETS + '''
+_CONTEXT = W_CORE + SPY_ROSTER + '''
 local function integer(v) return wInt(v,0) end
 local function spyFor(owner,id)
  local spy=wUnit(owner,id,"SPY_ID_CHANGED")
@@ -16,10 +15,44 @@ local function spyFor(owner,id)
  return spy
 end
 local assignmentValue=wField
+local function boundTarget(r)
+ local p=Map.GetPlot(r.x,r.y)
+ local c=p and Cities.GetPlotPurchaseCity(p)
+ assert(p and c,"TARGET_CITY_UNAVAILABLE")
+ local plotOK=wEntity(r,p,r,{{"GetIndex","plot",scopeIndex},{"GetX","x",scopeIndex},{"GetY","y",scopeIndex}})
+ local cityOK=wEntity(r,c,r,{{"GetID","city",scopeIndex},{"GetOwner","cityOwner",scopePlayer},
+                             {"GetX","cityX",scopeIndex},{"GetY","cityY",scopeIndex}})
+ assert(plotOK and cityOK,"TARGET_CITY_CHANGED")
+ return p,c
+end
+local function checkOperation(r)
+ local byName,byIndex=GameInfo.UnitOperations[r.opName],GameInfo.UnitOperations[r.index]
+ local function matches(op)
+  return op and op.Index==r.index and op.Hash==r.operation and op.OperationType==r.opName
+ end
+ assert(matches(byName) and matches(byIndex),"OPERATION_CHANGED")
+end
 '''
 
 
-_CHECK_TARGET = '''
+_CHECK_TARGET = LUA_GAME_TERMINAL + _ESCAPE_GATE + SPY_TARGETS + '''
+local function availableSpy(r)
+ local current=spyFor(r.owner,r.id)
+ assert(current:GetType()==r.unitType,"SPY_ID_CHANGED")
+ assert(current:GetSpyOperation()==-1 and current:GetX()==r.fromX and current:GetY()==r.fromY,"SPY_STATION_CHANGED")
+ if r.spyIdentity then assert(sameSpyIdentity(spyIdentity(current),r.spyIdentity),"SPY_ID_CHANGED") end
+ return current
+end
+local function checkTravelRoster(r)
+ local on=mapSpyRoster(r.owner)
+ for id,old in pairs(r.mapRoster) do
+  assert(sameSpyIdentity(old,on[id]) and old.unitType==on[id].unitType,"SPY_ROSTER_CHANGED")
+ end
+ for id in pairs(on) do assert(r.mapRoster[id],"SPY_ROSTER_CHANGED") end
+ local off,count=offMapSpyRoster(r.owner)
+ assert(count==r.offCount,"OFFMAP_ROSTER_CHANGED")
+ for k,old in pairs(r.offRoster) do assert(sameOffMapSpy(old,off[k]),"OFFMAP_ROSTER_CHANGED") end
+end
 local function checkTarget(spy,owner,mission,hash,plot,city)
  local cityOwner=spyInteger(city:GetOwner(),0)
  assert(cityOwner<=62,"TARGET_CITY_UNAVAILABLE")
@@ -55,20 +88,27 @@ local ok,r=pcall(function()
  local owner=Game.GetLocalPlayer()
  local scope=wScope(owner)
  local spy=spyFor(owner,{unit_id})
- local op=GameInfo.UnitOperations[{j(OPERATIONS[mission])}]
- assert(op and type(op.Hash)=="number" and op.OperationType=={j(OPERATIONS[mission])},"OPERATION_UNAVAILABLE")
- integer(op.Index)
+ local full,unitType=integer(spy:GetID()),integer(spy:GetType())
+ local fromX,fromY=integer(spy:GetX()),integer(spy:GetY())
+ local opName={j(OPERATIONS[mission])}
+ local op=GameInfo.UnitOperations[opName]
+ assert(op and scopeInteger(op.Hash) and op.OperationType==opName,"OPERATION_UNAVAILABLE")
+ local hash,index=op.Hash,integer(op.Index)
  assert(spy:GetSpyOperation()==-1,"SPY_ALREADY_ASSIGNED_OR_UNKNOWN")
  local oldEnd=spy:GetSpyOperationEndTurn()
- assert(type(oldEnd)=="number" and oldEnd==math.floor(oldEnd),"ASSIGNMENT_TIME_UNAVAILABLE")
+ assert(scopeInteger(oldEnd),"ASSIGNMENT_TIME_UNAVAILABLE")
  local plot=Map.GetPlot({x},{y})
  assert(plot and plot:GetX()=={x} and plot:GetY()=={y},"TARGET_PLOT_UNAVAILABLE")
  local city=Cities.GetPlotPurchaseCity(plot)
  assert(city,"TARGET_CITY_UNAVAILABLE")
  local cityId,cityOwner=integer(city:GetID()),integer(city:GetOwner())
  local cityX,cityY=integer(city:GetX()),integer(city:GetY())
- local params={{[UnitOperationTypes.PARAM_X]={x},[UnitOperationTypes.PARAM_Y]={y}}}
- local noop=checkTarget(spy,owner,"{mission}",op.Hash,plot,city)
+ local plotId=integer(plot:GetIndex())
+ local px,py=UnitOperationTypes.PARAM_X,UnitOperationTypes.PARAM_Y
+ assert(px~=nil and py~=nil and px~=py,"SPY_TARGET_PARAMETERS_UNAVAILABLE")
+ local gate=readEscapeGate()
+ assert(gate.id~=full,"SPY_ESCAPING")
+ local noop=checkTarget(spy,owner,"{mission}",hash,plot,city)
  assert(type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
  wCheckEv({{"UnitOperationStarted"}},"OPERATION_OBSERVER_UNAVAILABLE")
  local identity,mapRoster,offRoster,offCount
@@ -85,10 +125,10 @@ local ok,r=pcall(function()
   offRoster,offCount=offMapSpyRoster(owner)
   for _,other in pairs(offRoster) do assert(not sameSpyIdentity(other,identity),"SPY_IDENTITY_ALREADY_OFFMAP") end
  end
- return {{token={j(token)},requested={unit_id},id=spy:GetID(),owner=owner,mission={j(mission)},
-  x={x},y={y},plot=integer(plot:GetIndex()),city=cityId,cityOwner=cityOwner,cityX=cityX,cityY=cityY,
-  operation=op.Hash,index=op.Index,params=params,noop=noop,unitType=spy:GetType(),
-  fromX=spy:GetX(),fromY=spy:GetY(),
+ return {{token={j(token)},requested={unit_id},id=full,owner=owner,mission={j(mission)},
+  x={x},y={y},plot=plotId,city=cityId,cityOwner=cityOwner,cityX=cityX,cityY=cityY,
+  operation=hash,index=index,opName=opName,px=px,py=py,noop=noop,unitType=unitType,
+  fromX=fromX,fromY=fromY,
   spyIdentity=identity,mapRoster=mapRoster,offRoster=offRoster,offCount=offCount,handlers={{}},
   civ=scope.civ,seed=scope.seed,turn=scope.turn}}
 end)
@@ -108,22 +148,29 @@ local armed=wArm(r)
 if not armed then wRetire(r);print("ERR:SPY_ASSIGNMENT_REFUSED|OPERATION_OBSERVER_UNAVAILABLE");print("{SENTINEL}");return end
 local ready,current=pcall(function()
  assert(sameScope(r),"SCOPE_CHANGED_BEFORE_ENTRY")
- local current=spyFor(r.owner,r.id)
- assert(current:GetType()==r.unitType,"SPY_ID_CHANGED")
- assert(current:GetSpyOperation()==-1 and current:GetX()==r.fromX and current:GetY()==r.fromY,"SPY_STATION_CHANGED")
+ local current=availableSpy(r)
+ local plot,target=boundTarget(r)
+ checkOperation(r)
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
- if r.spyIdentity then assert(sameSpyIdentity(spyIdentity(current),r.spyIdentity),"SPY_ID_CHANGED") end
- local plot=Map.GetPlot(r.x,r.y)
- local target=plot and Cities.GetPlotPurchaseCity(plot)
- assert(plot and plot:GetIndex()==r.plot and target and target:GetID()==r.city
-  and target:GetOwner()==r.cityOwner and target:GetX()==r.cityX and target:GetY()==r.cityY,"TARGET_CITY_CHANGED")
- assert(plot:GetX()==r.x and plot:GetY()==r.y and not checkTarget(current,r.owner,r.mission,r.operation,plot,target),"TARGET_CHANGED")
- assert(sameScope(r),"SCOPE_CHANGED_BEFORE_ENTRY")
+ assert(not checkTarget(current,r.owner,r.mission,r.operation,plot,target),"TARGET_CHANGED")
+ -- The chooser may run native callbacks. Re-read the identities after it returns.
+ if r.spyIdentity then
+  checkTravelRoster(r)
+  assert(travelContact(r.owner,r.cityOwner)==true)
+  assert(r.owner==r.cityOwner or PlayersVisibility[r.owner]:IsRevealed(r.x,r.y)==true)
+ end
+ assert(readEscapeGate().id~=r.id and not gameTerminal(r.owner))
+ boundTarget(r)
+ checkOperation(r)
+ current=availableSpy(r)
+ assert(UnitOperationTypes.PARAM_X==r.px and UnitOperationTypes.PARAM_Y==r.py)
+ assert(UI.IsGameCoreBusy()==false and sameScope(r),"SCOPE_CHANGED_BEFORE_ENTRY")
  return current
 end)
 if not ready then wRetire(r);print("ERR:SPY_ASSIGNMENT_REFUSED|IDENTITY_CHANGED_BEFORE_ENTRY");print("{SENTINEL}");return end
 r.entered=true
-r.returned=UnitManager.RequestOperation(current,r.operation,r.params)~=false
+local result=UnitManager.RequestOperation(current,r.operation,{{[r.px]=r.x,[r.py]=r.y}})
+r.returned=result==nil or result==true
 print("OK:SPY_ASSIGNMENT_REQUESTED|"..r.id)
 ''', _CONTEXT + _CHECK_TARGET)
 
@@ -136,18 +183,16 @@ local ok,finish,nativeAssignment=pcall(function()
   and r.mission=={j(mission)} and r.x=={x} and r.y=={y})
  assert(sameScope(r))
  assert(UI.IsGameCoreBusy()==false)
- local plot=Map.GetPlot(r.x,r.y)
- assert(plot)
- local known=assignmentValue(r,function() return plot:GetIndex() end,scopeIndex,r.plot)
- local city=Cities.GetPlotPurchaseCity(plot)
- assert(city)
+ local function verifyBinding()
+  boundTarget(r)
+  checkOperation(r)
+  assert(UI.IsGameCoreBusy()==false and sameScope(r))
+ end
+ verifyBinding()
+ local known=true
  local function check(read,valid,expected)
   if not assignmentValue(r,read,valid,expected) then known=false end
  end
- check(function() return city:GetID() end,scopeIndex,r.city)
- check(function() return city:GetOwner() end,scopePlayer,r.cityOwner)
- check(function() return city:GetX() end,scopeIndex,r.cityX)
- check(function() return city:GetY() end,scopeIndex,r.cityY)
  local unit=UnitManager.GetUnit(r.owner,r.id%65536)
  if unit then
   check(function() return unit:GetID() end,scopeIndex,r.id)
@@ -196,22 +241,29 @@ local ok,finish,nativeAssignment=pcall(function()
     found,foundKey=row,key
    end
   end
-  assert(found and sameScope(r))
+  assert(found and UnitManager.GetUnit(r.owner,r.id%65536)==nil and Players[r.owner]:GetUnits():FindID(r.id)==nil)
+  verifyBinding()
   if not r.offMapIdentity then r.offMapIdentity={{key=foundKey,row=found}} end
   return found.finish
  end
  local spy=spyFor(r.owner,r.id)
  if r.noop then
   assert(spy:GetSpyOperation()==-1 and spy:GetX()==r.x and spy:GetY()==r.y)
-  assert(sameScope(r));return 0
+  verifyBinding();return 0
  end
  local index=spy:GetSpyOperation()
- local operation=GameInfo.UnitOperations[index]
- assert(index==r.index and operation and operation.Hash==r.operation)
+ assert(index==r.index)
  local ends=integer(spy:GetSpyOperationEndTurn())
  assert(ends>r.turn,"ASSIGNMENT_START_UNCONFIRMED")
- if r.mission~="TRAVEL" then assert(spy:GetX()==r.x and spy:GetY()==r.y) end
- assert(sameScope(r));return ends,stateProof and r.started~=true
+ spy=spyFor(r.owner,r.id)
+ assert(spy:GetType()==r.unitType and spy:GetSpyOperation()==index)
+ if r.mission=="TRAVEL" then
+  assert(spy:GetX()==-9999 and spy:GetY()==-9999)
+ else
+  assert(spy:GetX()==r.x and spy:GetY()==r.y)
+ end
+ verifyBinding()
+ return ends,stateProof and r.started~=true
 end)
 if ok then
  print("SPY_ASSIGNMENT_CONFIRMED|{token}|{unit_id}|{mission}|"..r.id.."|"..r.cityOwner..","..r.city.."|{x},{y}|"..finish.."|"..(r.noop and "SPY_ALREADY_AT_DESTINATION" or "SPY_ASSIGNMENT_STARTED")..(nativeAssignment and "|proof:native_counterspy_assignment" or ""))

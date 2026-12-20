@@ -74,6 +74,8 @@ UnitManager.RequestOperation=function(unit,op,params)
  if not deferred then applyAssignment(op,params) end
  if fail_request then error('native threw after assignment') end
 end
+EndTurnBlockingTypes={ENDTURN_BLOCKING_SPY_CHOOSE_ESCAPE_ROUTE=7}
+NotificationManager={GetList=function() return {} end}
 unsafeReads=0
 offmap={}
 Players[0].GetID=function() return 0 end

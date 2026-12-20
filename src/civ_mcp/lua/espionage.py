@@ -22,9 +22,7 @@ SPY_OPERATIONS = {
 _RANK_NAMES = {1: "Recruit", 2: "Agent", 3: "Special Agent", 4: "Senior Agent"}
 
 
-def _spy_escape_context() -> str:
-    routes = ",".join(json.dumps(name) for name in SPY_ESCAPE_DISTRICTS)
-    return LUA_NOTIFICATION_IDS + r'''
+_ESCAPE_GATE = LUA_NOTIFICATION_IDS + r'''
 local me=Game.GetLocalPlayer()
 local function readEscapeGate()
  local escapeType=EndTurnBlockingTypes and EndTurnBlockingTypes.ENDTURN_BLOCKING_SPY_CHOOSE_ESCAPE_ROUTE
@@ -48,6 +46,12 @@ local function readEscapeGate()
  if type(id)~="number" or id<0 or id%1~=0 then error("escaping identity unknown") end
  return {status="ACTIVE",id=id}
 end
+'''
+
+
+def _spy_escape_context() -> str:
+    routes = ",".join(json.dumps(name) for name in SPY_ESCAPE_DISTRICTS)
+    return _ESCAPE_GATE + r'''
 local gateOK,gate=pcall(readEscapeGate)
 local escapeGate=gateOK and gate or {status="UNKNOWN"}
 local function checkedSpy(spy,id)
