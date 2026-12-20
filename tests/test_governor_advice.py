@@ -1,6 +1,8 @@
 """Governor advice uses the same native per-choice eligibility as actions."""
 import asyncio
 
+import pytest
+
 from civ_api import GameState
 from civ_api import narrate_governors
 from test_governor_confirmation import GovernorConn
@@ -112,8 +114,6 @@ def test_missing_establishment_observation_does_not_start_a_countdown():
 
 
 def test_ambiguous_native_ownership_cannot_create_a_governor_or_promotion():
-    import pytest
-
     for change in (
         'pg.HasGovernor=function() return nil end',
         'pg.HasGovernor=function() return 0 end',
@@ -138,3 +138,36 @@ def test_advice_does_not_suggest_spending_the_last_title_twice():
             assert ("appoint_governor" in text) is (spent == 1)
             assert ("promote_governor" in text) is (spent == 1)
             assert "assign_governor" in text
+
+
+@pytest.mark.parametrize("change", [
+    "turn=42", "seed=919", "Game.GetWinningTeam=function()return 2 end",
+    "Game.GetLocalPlayer=function()return 1 end",
+    "points=3", "spent=1",
+    "governors[101]=nil", "addGovernor(102)",
+    "g.assigned=cities[65538]", "g.assigned=nil", "g.promotions[211]=true",
+])
+def test_latest_candidate_cannot_invalidate_an_earlier_governor_observation(change):
+    conn = GovernorConn()
+    conn.lua.execute("""
+local g=addGovernor(101)
+g.assigned=cities[65537]
+Players[0]:GetGovernors().CanEverAppointGovernor=function()
+ """ + change + """
+ return true
+end
+""")
+    with pytest.raises(ValueError, match="roster"):
+        asyncio.run(GameState(conn).get_governors(include_ineligible=True))
+
+
+@pytest.mark.parametrize("expanded", [True, False])
+def test_zero_titles_cannot_offer_promotion_even_if_native_permission_is_stale(expanded):
+    conn = GovernorConn()
+    conn.lua.execute("""
+points,spent=1,1
+addGovernor(101)
+Players[0]:GetGovernors().CanEarnPromotion=function() return true end
+""")
+    with pytest.raises(ValueError, match="budget"):
+        asyncio.run(GameState(conn).get_governors(include_ineligible=expanded))

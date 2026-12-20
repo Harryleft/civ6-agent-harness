@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 
-from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, SENTINEL, native_integer
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, SENTINEL, _LUA_ACTION_SCOPE, native_integer
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
 from civ_mcp.lua._query_lib import LUA_BOOL_FIELD, LUA_CS_TYPES, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_GOVERNOR_COUNTDOWN, LUA_INT, LUA_READ_SAFE, end_lua
 from civ_mcp.lua.models import (
@@ -120,10 +120,16 @@ print("POLICY_JSON|"..encode({{schema_version=1,rows=rows}}))""")
 
 
 def build_governors_query(include_ineligible: bool = False) -> str:
-    return LUA_JSON + LUA_BOOL_FIELD + LUA_GOVERNOR_COUNTDOWN + LUA_READ_SAFE + end_lua(f"""local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local pGovs=Players[me]:GetGovernors()
+    prelude = LUA_JSON + LUA_BOOL_FIELD + LUA_GOVERNOR_COUNTDOWN + LUA_READ_SAFE + _LUA_ACTION_SCOPE + LUA_GAME_TERMINAL
+    return prelude + end_lua(f"""local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local pGovs=Players[me]:GetGovernors()
+local scope={{owner=me,turn=Game.GetCurrentGameTurn(),seed=GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),
+             civ=PlayerConfigurations[me]:GetCivilizationTypeName()}}
+local final=gameTerminal(me)
+local earned,spent=pGovs:GetGovernorPoints(),pGovs:GetGovernorPointsSpent()
+local roster={{}}
 local expand={str(include_ineligible).lower()}; local omittedPromotions,omittedAppointments=0,0
 local canSpendTitle=bool(function() return pGovs:CanAppoint() end)
-emit("STATUS",pGovs:GetGovernorPoints(),pGovs:GetGovernorPointsSpent(),canSpendTitle)
+emit("STATUS",earned,spent,canSpendTitle)
 local function emitPromos(govType,govHash,g)
     for promo in GameInfo.GovernorPromotionSets() do
         if promo.GovernorType==govType then
@@ -132,6 +138,7 @@ local function emitPromos(govType,govHash,g)
             local acquired=false
             if g then acquired=bool(function() return g:HasPromotion(pr.Hash) end) end
             if acquired==nil then emit("GOV_UNKNOWN");return end
+            if g then roster[govHash].promotions[pr.Hash]=acquired end
             if acquired then
                 if expand then emit("GOV_OWNED",govType,pr.GovernorPromotionType,Locale.Lookup(pr.Name),Locale.Lookup(pr.Description),pr.Level or 0,pr.Column or 0) end
             else
@@ -148,7 +155,9 @@ local appointedTypes={{}}
 for row in GameInfo.Governors() do
     if row.TransitionStrength and row.TransitionStrength>0 then
         local has=bool(function() return pGovs:HasGovernor(row.Hash) end)
-        if has==nil then emit("GOV_UNKNOWN") end
+        if has==nil or roster[row.Hash] then emit("GOV_UNKNOWN") end
+        local entry={{appointed=has,promotions={{}}}}
+        roster[row.Hash]=entry
         if has then
             appointedTypes[row.GovernorType]=true; local g=pGovs:GetGovernor(row.Hash)
             local cityID,cityName,established,turnsLeft,assignedCity=-1,"Unassigned",false,0,g:GetAssignedCity()
@@ -163,7 +172,8 @@ for row in GameInfo.Governors() do
                 local rule=GameInfo.GovernorsCannotAssign[row.GovernorType]
                 return rule~=nil and (rule.CannotAssign==true or rule.CannotAssign==1)
             end)
-            emit("APPOINTED",row.GovernorType,Locale.Lookup(row.Name),Locale.Lookup(row.Title),cityID,cityName,established,turnsLeft,neutralized,cannotAssign,assignedCity and assignedCity:GetOwner() or nil)
+            entry.city,entry.owner=cityID,assignedCity and assignedCity:GetOwner() or nil
+            emit("APPOINTED",row.GovernorType,Locale.Lookup(row.Name),Locale.Lookup(row.Title),cityID,cityName,established,turnsLeft,neutralized,cannotAssign,entry.owner)
             emitPromos(row.GovernorType,row.Hash,g)
         end
     end
@@ -178,6 +188,28 @@ for gov in GameInfo.Governors() do
         else omittedAppointments=omittedAppointments+1 end
     end
 end
+-- Candidate checks run after the appointed roster. Re-read the facts that
+-- determine whether those earlier choices still describe the same board.
+local function unchanged()
+    local pg=Players[me]:GetGovernors()
+    for hash,entry in pairs(roster) do
+        if pg:HasGovernor(hash)~=entry.appointed then return false end
+        if entry.appointed then
+            local g=pg:GetGovernor(hash)
+            for promotion,owned in pairs(entry.promotions) do
+                if g:HasPromotion(promotion)~=owned then return false end
+            end
+            local city=g:GetAssignedCity()
+            if city==nil then
+                if entry.city~=-1 then return false end
+            elseif city:GetID()~=entry.city or city:GetOwner()~=entry.owner then return false end
+        end
+    end
+    return pg:GetGovernorPoints()==earned and pg:GetGovernorPointsSpent()==spent
+        and gameTerminal(me)==final and sameScope(scope)
+end
+local ok,current=pcall(unchanged)
+if not ok or not current then emit("GOV_UNKNOWN") end
 emit("GOV_COVERAGE",omittedPromotions,omittedAppointments); print("GOVERNOR_JSON|"..encode({{schema_version=2,row_count=#rows,rows=rows}}))""")
 
 
@@ -411,6 +443,8 @@ def parse_governors_response(lines: list[str]) -> GovernorStatus:
     for gov in appointed:
         gov.available_promotions = promos_by_gov.get(gov.governor_type, [])
         gov.acquired_promotions = owned.get(gov.governor_type, [])
+        if pts_avail == 0 and any(p.can_earn is True for p in gov.available_promotions):
+            raise ValueError("Available promotion conflicts with title budget")
     for gov in available:
         if gov.can_appoint is True and not (can_appoint and pts_avail > 0):
             raise ValueError("Available governor conflicts with appointment budget")
