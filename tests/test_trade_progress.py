@@ -975,3 +975,29 @@ def test_resource_amount_round_trip_and_limits(side, quick_trade):
     reply = asyncio.run(GameState(conn).test_trade(1, give, take))
     assert "TERMS_MATCH" in reply and "x25" in reply
     assert conn.lua.eval("sent_items[1].amount")==25
+
+
+def test_native_preview_receipt_is_not_a_settled_trade(quick_trade):
+    conn = ResourceConn()
+    state = GameState(conn)
+    result = asyncio.run(state.test_trade(1, [{"type":"RESOURCE", "name":"RESOURCE_NITER", "amount":2}], []))
+    data = result.outcome["data"]
+    assert result.outcome["status"] == "confirmed" and data["submitted"] is True
+    assert data["trade_status"] == "preview" and data["accepted"] is False
+    assert data["target"] == 1 and data["cleanup_confirmed"] is True
+
+
+def test_acceptance_and_later_cleanup_have_distinct_submission_evidence(quick_trade):
+    conn = TradeConn()
+    state = GameState(conn)
+    args = (1, [{"type":"GOLD", "amount":5}], [])
+    result = asyncio.run(state.propose_trade(*args))
+    assert "ACCEPTED|" in result
+    data = result.outcome["data"]
+    assert data["submitted"] and data["accepted"] and not data["cleanup_confirmed"]
+    assert data["next_command"] == "diplomacy pending"
+    conn.setup("queue_close(71)")
+    confirmed = asyncio.run(state.propose_trade(*args))
+    other = confirmed.outcome["data"]
+    assert other["submitted"] is False and other["accepted"] and other["cleanup_confirmed"]
+    assert other["request_id"] == data["request_id"] and conn.lua.eval("#sent_actions")==2

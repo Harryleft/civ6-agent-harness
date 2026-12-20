@@ -58,6 +58,19 @@ class TradeAttempt:
     sid: int | None = None; original: str | None = None; counter: str | None = None; result: str | None = None; journal_id: int | None = None
 
     evaluation: tuple[str, str, str] | None = None
+    trade_status: str | None = None
+
+    def receipt(self, text: str, submitted: bool, *, closed: bool = False, empty: bool = False) -> str:
+        if self.trade_status is None:
+            return text
+        data = {"request_id": self.token, "target": self.target, "submitted": submitted,
+                "trade_status": self.trade_status, "accepted": self.trade_status == "accepted",
+                "cleanup_confirmed": closed, "draft_empty_confirmed": empty}
+        if not closed:
+            data["next_command"] = "diplomacy pending" if self.phase == "DIALOGUE" else "trade pending"
+        if self.evaluation:
+            data["evaluation"] = self.evaluation[0]
+        return ResultText(text, kind="action", status="confirmed", data=data)
 
 class DiplomacyProgress:
     def __init__(self) -> None:
@@ -317,6 +330,9 @@ class DiplomacyProgress:
         if self.scope_invalid: return self.trade_summary()
         if (attempt := self.trade) is None: return "No trade attempt pending."
         observe_submission(attempt.journal_id)
+        # Only count a proposal, acceptance or explicit decline in this call.
+        # A later invocation may merely observe a prior result or close the UI.
+        submitted = False
         async def cont_act(src): continue_submission(attempt.journal_id); return await _act(gs.conn, src)
         async def cont_deal(src): continue_submission(attempt.journal_id); return await _deal(gs.conn, src)
         async def war_popup(*, confirm: bool) -> list[str]:
@@ -342,6 +358,7 @@ class DiplomacyProgress:
                         attempt.phase = "TERMS_ENTERED"
                         if _is_not_ready(await cont_deal(native.build_trade_send(self.observer_scope, attempt.target, attempt.sid, attempt.token, attempt.offer, attempt.request, action)), "TRADE|NOT_SUBMITTED|"):
                             attempt.phase = "OPEN_ENTERED"; return self.trade_summary()
+                        submitted = True
                     if attempt.phase == "TERMS_ENTERED":
                         rows = await _deal(gs.conn, native.build_trade_deal_receipt(self.observer_scope, attempt.token))
                         originals, failures = tagged_values(rows, "TRADE_ORIGINAL|"), [r.split("|", 2)[2] for r in rows if r.startswith("TRADE_PREPARE|NOT_SUBMITTED|")]
@@ -357,7 +374,8 @@ class DiplomacyProgress:
                             final = await _act(gs.conn, native.build_trade_human_accept(self.nonce, attempt.token))
                             if len(final) == 1 and final[0].startswith("TRADE_FINAL|HUMAN_ACCEPT_DEAL|") and final[0].split("|")[-1].isdigit():
                                 attempt.result, attempt.phase = "ACCEPTED|Native HUMAN_ACCEPT_DEAL confirms this entered acceptance.", "DIALOGUE"
-                                return attempt.result + "\nRun diplomacy pending and inspect the current native choices. No response was chosen."
+                                attempt.trade_status = "accepted"
+                                return attempt.receipt(attempt.result + "\nRun diplomacy pending and inspect the current native choices. No response was chosen.", submitted)
                             if ",WarType=" in attempt.counter and await war_popup(confirm=True) != ["TRADE_WAR_POPUP|ENTERED"]:
                                 return self.trade_summary()
                         if (evaled := _parse_trade_eval(await _act(gs.conn, native.build_trade_response(self.nonce, attempt.token)))) is None: await asyncio.sleep(TRADE_POLL_SECONDS); continue
@@ -368,17 +386,22 @@ class DiplomacyProgress:
                             return self.trade_summary()
                         attempt.counter = signature
                         attempt.evaluation = action, subtype, sequence
-                        if attempt.preview: attempt.result, attempt.phase = report, "PREVIEW_EXIT_READY"
+                        if attempt.preview:
+                            attempt.trade_status = "preview"
+                            attempt.result, attempt.phase = report, "PREVIEW_EXIT_READY"
                         elif attempt.phase == "ACCEPT_WAIT":
                             if subtype not in ("AI_ACCEPT_DEAL", "HUMAN_ACCEPT_DEAL") or action != "ACCEPTED": return self.trade_summary()
                             attempt.result, attempt.phase = "ACCEPTED|Native response confirms the explicitly authorized trade.\n" + report, "DIALOGUE"
-                            return attempt.result + "\nRun diplomacy pending and inspect the current native choices. No response was chosen."
+                            attempt.trade_status = "accepted"
+                            return attempt.receipt(attempt.result + "\nRun diplomacy pending and inspect the current native choices. No response was chosen.", submitted)
                         elif _is_rejected(action, subtype):
                             attempt.result, attempt.phase = "EVALUATION_REJECTED|AI evaluation did not accept these terms; no trade concluded.\n" + report, "COUNTER"
-                            return attempt.result + "\nUse respond_to_trade(accept=False) to exit this evaluation; no final dialogue was inferred."
+                            attempt.trade_status = "rejected"
+                            return attempt.receipt(attempt.result + "\nUse respond_to_trade(accept=False) to exit this evaluation; no final dialogue was inferred.", submitted)
                         elif attempt.counter != attempt.original:
                             attempt.result, attempt.phase = "COUNTER_OFFER|Fresh native counter differs from your proposal.\n" + report, "COUNTER"
-                            return attempt.result + "\nRun trade pending to review the changed counteroffer before choosing a response."
+                            attempt.trade_status = "counter"
+                            return attempt.receipt(attempt.result + "\nRun trade pending to review the changed counteroffer before choosing a response.", submitted)
                         else: attempt.phase = "ACCEPT_READY"
                     if attempt.phase in ("ACCEPT_READY", "ACCEPT_ENTERED"):
                         if attempt.phase == "ACCEPT_READY":
@@ -388,6 +411,7 @@ class DiplomacyProgress:
                             if await cont_act(native.build_trade_arm_action(self.nonce, attempt.token, "ACCEPTED")) != ["TRADE|ARMED"]: return self.trade_summary()
                             attempt.phase = "ACCEPT_ENTERED"
                             if _is_not_ready(await cont_deal(native.build_trade_accept(self.observer_scope, attempt.target, attempt.sid, attempt.token, attempt.counter)), "TRADE_ACCEPT|NOT_SUBMITTED|"): attempt.phase = "ACCEPT_NOT_SUBMITTED"
+                            else: submitted = True
                         if attempt.phase != "ACCEPT_NOT_SUBMITTED": attempt.phase = "ACCEPT_WAIT"; continue
                     if attempt.phase == "ACCEPT_NOT_SUBMITTED":
                         if await cont_act(native.build_trade_restore_evaluation(self.nonce, attempt.token)) != ["TRADE|EVALUATION_RESTORED"]: return self.trade_summary()
@@ -397,6 +421,8 @@ class DiplomacyProgress:
                         if exit_phase == "PREPARE_EXIT_READY" and await _act(gs.conn, native.build_trade_session(self.nonce, attempt.token)) != [f"TRADE_SESSION|BOUND|{attempt.sid}"]: return self.trade_summary()
                         attempt.phase, builder = "EXIT_ENTERED", (native.build_trade_abort_prepare if exit_phase == "PREPARE_EXIT_READY" else native.build_trade_close_preview)
                         if await cont_deal(builder(self.observer_scope, attempt.target, attempt.sid, attempt.token)) in (["TRADE_DEAL|NOT_READY"], ["TRADE_EXIT|NOT_SUBMITTED"]): attempt.phase = exit_phase; return self.trade_summary()
+                        if attempt.trade_status == "declined":
+                            submitted = True
                     if attempt.phase in ("EXIT_ENTERED", "DIALOGUE", "COUNTER"):
                         if await _act(gs.conn, native.build_trade_closed(self.nonce, attempt.token)) != ["TRADE_CLOSED|CONFIRMED"]:
                             if attempt.phase in ("DIALOGUE", "COUNTER"): return (attempt.result or "") + "\n" + self.trade_summary()
@@ -415,7 +441,7 @@ class DiplomacyProgress:
                         if result.startswith("ERR:NOT_SUBMITTED|"):
                             return diplomacy_refusal(result.removeprefix("ERR:NOT_SUBMITTED|"),
                                                      next_command=f"trade options {attempt.target}")
-                        return result
+                        return attempt.receipt(result, submitted, closed=True, empty=finish == ["TRADE_FINISH|CONFIRMED"])
         except (OSError, TimeoutError, LuaError, ValueError, IndexError): pass
         return (attempt.result + "\n" if attempt.result else "") + self.trade_summary()
 
@@ -471,6 +497,7 @@ class DiplomacyProgress:
             return _trade_response_refusal("TRADE_QUOTE_CHANGED" if expected_fingerprint else "TRADE_FINGERPRINT_REQUIRED",
                                            "The reviewed counteroffer has changed." if expected_fingerprint else "Acceptance requires a reviewed counteroffer fingerprint.")
         if not accept:
+            attempt.trade_status = "declined"
             attempt.result = ("DECLINED|Exited the rejected evaluation." if _is_rejected(*response[:2])
                               else "DECLINED|Explicitly declined the current native counter.")
         attempt.phase = "ACCEPT_READY" if accept else "PREVIEW_EXIT_READY"

@@ -208,3 +208,31 @@ def test_trade_labels_and_keys_are_usable_in_an_order(tag, index, bad):
 def test_resource_definition_and_city_slot_cannot_disagree(extra):
     with pytest.raises(ValueError):
         lua.parse_deal_options_response(frame(ROWS + [extra]))
+
+
+@pytest.mark.parametrize("damage", ["", "duplicate", "fraction", "unreadable", "wrong_kind", "invalid_permission"])
+def test_native_payment_limits_do_not_follow_the_income_line(damage):
+    conn = egypt()
+    conn.lua.execute("""
+DealItemTypes.GOLD=10; DealItemTypes.FAVOR=11
+local items=DealManager.GetPossibleDealItems
+cash={Type=10,Duration=0,IsValid=true,MaxAmount=8}
+installment={Type=10,Duration=30,IsValid=false,MaxAmount=4}
+quotes={cash,installment}
+DealManager.GetPossibleDealItems=function(from,to,kind,deal)
+ if kind==10 and from==0 then return quotes end
+ if kind==10 then return {{Type=10,Duration=30,IsValid=true,MaxAmount=7}} end
+ if kind==11 then return {{Type=11,Duration=0,IsValid=true,MaxAmount=0}} end
+ return items(from,to,kind,deal)
+end
+""")
+    conn.lua.execute({"": "", "duplicate": "quotes[3]=cash", "fraction": "cash.MaxAmount=1.5",
+                      "unreadable": "quotes=nil", "wrong_kind": "cash.Type=11",
+                      "invalid_permission": "cash.IsValid=1"}[damage])
+    text = narrate.narrate_deal_options(read(conn))
+    assert "Their offer limits: gold unavailable, gold/turn (30 turns) 7, favor 0" in text
+    if damage:
+        assert "Our offer limits: gold unknown, gold/turn (30 turns) unknown, favor 0" in text
+    else:
+        assert "Our offer limits: gold 8, gold/turn (30 turns) unavailable, favor 0" in text
+    assert "Niter x25" in text

@@ -377,8 +377,30 @@ local function choices(source,dest,kind)
  end
  return result
 end
+-- Treasury income is not the amount this partner can be promised. Missing
+-- terms in a readable quote are unavailable, unreadable terms stay unknown.
+local function limits(source,dest,kind)
+ return observed(function()
+  if not deal or kind==nil then return nil end
+  local items=DealManager.GetPossibleDealItems(source,dest,kind,deal)
+  if not _denseLen(items) then return nil end
+  local seen,result={},{[0]=false,[30]=false}
+  for _,entry in ipairs(items) do
+   local turns=entry.Duration
+   if entry.Type~=kind or not integer(turns) or turns<0 or seen[turns] or type(entry.IsValid)~="boolean" then return nil end
+   seen[turns]=true
+   if entry.IsValid then
+    if not integer(entry.MaxAmount) or entry.MaxAmount<0 then return nil end
+    result[turns]=entry.MaxAmount
+   end
+  end
+  return result
+ end)
+end
 for _,source in ipairs({me,target}) do
  local ours=source==me; local dest=ours and target or me; local side=ours and "OURS" or "THEIRS"
+ local gold,favor=limits(source,dest,DealItemTypes.GOLD),limits(source,dest,DealItemTypes.FAVOR)
+ emit("LIMITS",side,gold and gold[0],gold and gold[30],favor and favor[0])
  local offers=observed(function()
   local result={}
   local items=choices(source,dest,DealItemTypes.RESOURCES)
@@ -438,13 +460,18 @@ print("DEAL_OPTIONS_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows})
 
 
 def parse_deal_options_response(lines: list[str], *, expected_player: int | None = None) -> DealOptions:
-    singles, directional = {}, {}
+    singles, directional, limits = {}, {}, {}
     offers, towns, definitions, city_slots = {}, {}, {}, set()
     for tag, *fields in decode_rows(lines, "DEAL_OPTIONS_JSON"):
         if tag in ("CIV", "CIV_AT_WAR", "ECON", "OB", "ALLIANCE"):
             if tag in singles:
                 raise ValueError("Repeated trade header")
             singles[tag] = fields
+        elif tag == "LIMITS":
+            if (len(fields) != 4 or fields[0] not in ("OURS", "THEIRS") or fields[0] in limits
+                    or any(v is not None and v is not False and (type(v) is not int or v < 0) for v in fields[1:])):
+                raise ValueError("Invalid trade limits")
+            limits[fields[0]] = tuple(fields[1:])
         elif tag in ("CAPTIVES", "RES_KNOWN", "CITY_KNOWN"):
             if len(fields) != 2 or fields[0] not in ("OURS", "THEIRS") or (tag, fields[0]) in directional:
                 raise ValueError("Invalid trade direction or repeated summary")
@@ -489,9 +516,9 @@ def parse_deal_options_response(lines: list[str], *, expected_player: int | None
             raise ValueError("Unknown trade option")
     war = "CIV_AT_WAR" in singles
     if war:
-        if set(singles) != {"CIV_AT_WAR", "ECON"} or directional or offers or towns:
+        if set(singles) != {"CIV_AT_WAR", "ECON"} or directional or offers or towns or limits:
             raise ValueError("Unexpected wartime trade options")
-    elif len(singles) != 4 or len(directional) != 6:
+    elif len(singles) != 4 or len(directional) != 6 or len(limits) == 1:
         raise ValueError("Incomplete trade summaries")
     civ, econ = singles["CIV_AT_WAR" if war else "CIV"], singles["ECON"]
     if (not valid_cells(civ, "is") or not 0 <= civ[0] <= 62 or not civ[1].strip()
@@ -506,7 +533,7 @@ def parse_deal_options_response(lines: list[str], *, expected_player: int | None
     # Older recorded observations only contain the right granted by the other player.
     if not (valid_cells(borders, "B") or valid_cells(borders, "BB")) or not valid_cells(singles["ALLIANCE"], "bs"):
         raise ValueError("Invalid agreement state")
-    opts = DealOptions(*civ, *econ, has_open_borders=borders[0],
+    opts = DealOptions(*civ, *econ, has_open_borders=borders[0], currency_limits=limits,
                        grants_open_borders=borders[1] if len(borders) == 2 else None,
                        alliance_eligible=singles["ALLIANCE"][0], current_alliance=singles["ALLIANCE"][1] or None,
                        our_resource_offers_known=directional["RES_KNOWN", "OURS"],

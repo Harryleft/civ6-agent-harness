@@ -674,8 +674,15 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
         return render_lines("GAME OVER", economy, fragment(alliance, bool(opts.current_alliance)), borders)
     if opts.is_at_war:
         return render_lines(economy)
+    def payment_limits(side, label):
+        def cap(value):
+            return "unavailable" if value is False else number(value)
+        cash, gpt, favor = map(cap, opts.currency_limits.get(side, (None, None, None)))
+        return f"  {label} offer limits: gold {cash}, gold/turn (30 turns) {gpt}, favor {favor}"
+
     return render_lines(
         economy,
+        payment_limits("OURS", "Our"), payment_limits("THEIRS", "Their"),
         res_sec("Our", opts.our_luxuries, opts.our_strategics, opts.our_resource_offers_known),
         res_sec("Their", opts.their_luxuries, opts.their_strategics, opts.their_resource_offers_known),
         fragment("For multiple units use RESOURCE_NAME:amount. A bare name means one unit.",
