@@ -18,10 +18,11 @@ TABLES = {
 }
 
 
-def scan(index):
+def scan(index, *additional):
     checked, skipped, flagged = Counter(), Counter(), Counter()
     sessions, seen = {}, set()
-    for line in index.read_text().splitlines():
+    pending = 0
+    for line in (row for path in (index, *additional) for row in path.read_text().splitlines()):
         entry = json.loads(line)
         name, n = entry["session"], entry["sequence"]
         if name not in sessions:
@@ -32,7 +33,14 @@ def scan(index):
             raise ValueError(f"Invalid receipt {name}{n}")
         seen.add((name, n))
         record = json.loads(raw)
+        if entry.get("event") == "pending":
+            if record["event"] != "pending":
+                raise ValueError(f"Expected pending state {name}{n}")
+            pending += 1
+            continue
         tool = record["tool"]
+        if record["event"] != "tool_result" or tool != entry["tool"]:
+            raise ValueError(f"Tool mismatch {name}{n}")
         if tool not in TABLES or record["disposition"]["status"] != "observed":
             continue
         body = record["result"]["content"][0]["text"]
@@ -56,7 +64,7 @@ def scan(index):
             print(f"{name}{n} {tool} expected={expected} observed={len(ids)+transit} unique={len(set(ids))}")
     if ("EV", 388) in seen:
         check_boundary(sessions)
-    print(len(seen), "verified receipts", sum(checked.values()), "checked lists", dict(checked))
+    print(len(seen) - pending, "verified receipts", pending, "pending checks", sum(checked.values()), "checked lists", dict(checked))
     print("unrecognized headers", dict(skipped), "review", dict(flagged))
 
 
@@ -135,5 +143,5 @@ def check_boundary(sessions):
 
 if __name__ == "__main__":
     start = perf_counter()
-    scan(Path(__file__).with_name("live-receipts.jsonl"))
+    scan(Path(__file__).with_name("live-receipts.jsonl"), Path(__file__).with_name("live-followup.jsonl"))
     print(f"{perf_counter() - start:.3f} s")
