@@ -84,7 +84,7 @@ ProductionOption = _dto('ProductionOption', (
     'category: str; item_name: str; cost: float | None; turns: int | None = None; gold_cost: float = -1; is_repair: bool = False; '
     'repair_x: int | None = None; repair_y: int | None = None; can_produce: bool | None = True; purchases: list[PurchaseQuote] = []; '
     'base_cost: float | None = None; production_progress: float | None = None; production_reasons: list[str] = []; '
-    'building_placement: str | None = None; purchase_cost_model: str | None = None'
+    'building_placement: str | None = None; purchase_cost_model: str | None = None; resume_site: str | None = None'
 ))
 TileInfo = _dto('TileInfo', (
     'x: int; y: int; terrain: str; feature: str | None; resource: str | None; is_hills: bool; is_river: bool; is_coastal: bool; '

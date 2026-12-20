@@ -53,6 +53,7 @@ def close_trade(status):
 def close_production(options):
     for option in options:
         option.can_produce = False
+        option.resume_site = None
         option.production_reasons.insert(0, "GAME_OVER")
         for quote in option.purchases:
             quote.can_purchase = False
@@ -164,6 +165,11 @@ def json_data(value):
 def _production_conflict(overview, city, options):
     balances = {"YIELD_GOLD": overview.gold, "YIELD_FAITH": overview.faith}
     for option in options:
+        if option.resume_site is not None:
+            site = option.item_name + "@" + option.resume_site
+            if (city.currently_building == option.item_name or site not in city.districts
+                    or city.completed_districts is None or site in city.completed_districts):
+                return "District resume site differs from the city's unfinished sites"
         for quote in option.purchases:
             if quote.balance is not None and quote.currency in balances and quote.balance != balances[quote.currency]:
                 return f"{quote.currency} balance differs from overview"

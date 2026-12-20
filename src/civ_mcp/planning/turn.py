@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from fractions import Fraction
 
 from civ_mcp.devtools.decision_display import ready_frame
@@ -325,6 +326,19 @@ def turn_model(frame, config, *, focus=None):
         for item in data[key]:
             name = label(item["item_name"])
             require(not item.get("game_over"), "Terminal production row")
+            site = item.get("resume_site")
+            if site is not None:
+                require(isinstance(site, str) and re.fullmatch(r"(?:0|[1-9][0-9]*),(?:0|[1-9][0-9]*)", site)
+                        and item["category"] == "DISTRICT" and item["is_repair"] is False
+                        and item["can_produce"] is True and name != current
+                        and city.get("completed_districts") is not None
+                        and f"{name}@{site}" not in city["completed_districts"]
+                        and f"{name}@{site}" in city["districts"]
+                        and sum(d.endswith("@"+site) for c in cities.values() for d in c["districts"]) == 1,
+                        "Inconsistent district resume site")
+                if current == "nothing" or replan:
+                    add(options, name, f"produce:DISTRICT:{name}:resume@{site}", item["turns"])
+                continue
             # Only an existing wonder site can be resumed by name. The
             # placement advisor still has to check tiles for a new site.
             if item["category"] == "BUILDING" and not item["is_repair"]:
@@ -350,7 +364,7 @@ def turn_model(frame, config, *, focus=None):
             ):
                 if item["can_produce"] is True and name != current:
                     omit(name, "verify_placement")
-                if item["can_produce"] is True and (values is None or name in values):
+                if name != current and item["can_produce"] is True and (values is None or name in values):
                     sites.setdefault(str(city_id), []).append(name)
                 continue
             suffix = ""

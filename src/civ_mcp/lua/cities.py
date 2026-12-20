@@ -310,6 +310,30 @@ local function productionNumber(fn,isInt) local ok,v=pcall(fn); if ok and finite
 local function productionWire(v) return v==nil and 'nil' or string.format('%.17g',v) end
 local pPfx,pNam={{UNIT='Unit',BUILDING='Building',DISTRICT='District',PROJECT='Project'}},{{UNIT='UnitType',BUILDING='BuildingType',DISTRICT='DistrictType',PROJECT='ProjectType'}}
 local optionCount=0
+-- A visible district and even a one-turn quote do not prove that a
+-- particular site can be resumed. Probe the same BUILD as the advisor.
+local function resumeSite(item)
+ local site
+ for _,d in pCity:GetDistricts():Members() do
+  if d:GetType()==item.Index and d:IsComplete()==false then
+   if site then return end
+   site=d
+  end
+ end
+ if not site then return end
+ local x,y,op=site:GetX(),site:GetY(),CityOperationTypes
+ if not integer(x) or not integer(y) or x<0 or y<0 then return end
+ local function paused()
+  local head=bq:GetCurrentProductionTypeHash()
+  return integer(head) and head~=item.Hash and site:GetType()==item.Index
+   and site:GetOwner()==me and site:IsComplete()==false and site:IsPillaged()==false
+   and site:GetX()==x and site:GetY()==y
+ end
+ if paused() and CityManager.CanStartOperation(pCity,op.BUILD,{{[op.PARAM_DISTRICT_TYPE]=item.Hash,
+    [op.PARAM_INSERT_MODE]=op.VALUE_EXCLUSIVE,[op.PARAM_X]=x,[op.PARAM_Y]=y}},true)==true and paused() then
+  return "|RESUME@"..x..","..y
+ end
+end
 local function printProduction(kind,item,canProduce,goldCost,repair,x,y)
  optionCount=optionCount+1
  local pfx,name=pPfx[kind],item[pNam[kind]]
@@ -324,6 +348,9 @@ local function printProduction(kind,item,canProduce,goldCost,repair,x,y)
   if model=='COST_PROGRESSION_PREVIOUS_COPIES' or model=='NO_COST_PROGRESSION' or model=='COST_PROGRESSION_GAME_PROGRESS' then
    placement='|'..model
   end
+ elseif kind=='DISTRICT' and not repair and canProduce==true then
+  local ok,site=pcall(resumeSite,item)
+  if ok and site then placement=site end
  elseif kind=='BUILDING' then
   if item.IsWonder==false or item.IsWonder==0 then placement='|ordinary'
   elseif item.IsWonder==true or item.IsWonder==1 then
@@ -982,6 +1009,9 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
                     options[-1].purchase_cost_model = parts[5]
                 elif parts[1] == "BUILDING" and parts[5] in ("ordinary", "unplaced", "placed"):
                     options[-1].building_placement = parts[5]
+                elif (parts[1] == "DISTRICT" and not options[-1].is_repair
+                      and re.fullmatch(r"RESUME@(?:0|[1-9][0-9]*),(?:0|[1-9][0-9]*)", parts[5])):
+                    options[-1].resume_site = parts[5].split("@")[1]
                 else:
                     raise ValueError("Invalid production model or building placement")
             options[-1].base_cost, options[-1].production_progress = number(parts[3]), number(parts[4])
@@ -990,6 +1020,8 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
                 raise ValueError("Malformed production eligibility")
             option = indexed[(parts[1], parts[2])]
             option.can_produce = flag(parts[3])
+            if option.resume_site is not None and option.can_produce is not True:
+                raise ValueError("Cannot resume an unavailable district")
             if len(parts) == 5:
                 option.production_reasons = [unquote(reason) for reason in parts[4].split(";")]
             if option.turns is not None and option.can_produce is not True:

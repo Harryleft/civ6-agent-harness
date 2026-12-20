@@ -385,6 +385,8 @@ def narrate_city_production(options: list[lq.ProductionOption]) -> str:
             prod += ", " + " / ".join(o.production_reasons).replace("[NEWLINE]", " / ").replace("\n", " / ")
         if o.base_cost is not None and o.base_cost != o.cost:
             prod += f", static base {number(o.base_cost)}"
+        if o.resume_site is not None and o.can_produce is True:
+            prod += f", resume at ({o.resume_site})"
         return f"  {o.item_name}{_w(o.is_repair, ' [REPAIR]')}{_w(o.is_repair and o.repair_x is not None, f' at ({o.repair_x},{o.repair_y})')} ({prod}{_w(buys, '; ' + '; '.join(buys))})"
 
     groups = (
