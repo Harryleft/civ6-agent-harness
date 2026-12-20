@@ -1118,22 +1118,25 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
 
     @_guard_pending_mutation
     async def set_city_focus(self, city_id: int, focus: str) -> str:
-        if _bad_ints(city_id) or not isinstance(focus, str): return "Error: FOCUS_INVALID|A native city ID and yield name are required."
+        if _bad_ints(city_id, hi=0xFFFFFFFF) or city_id < 65536 or not isinstance(focus, str):
+            return preparation_refusal(["ERR:FOCUS_INVALID|A full city ID and yield name are required."])
         name = focus.upper()
         name = name if name == "DEFAULT" or name.startswith("YIELD_") else "YIELD_" + name
-        if name != "DEFAULT" and not re.fullmatch(r"YIELD_[A-Z0-9_]+", name): return "Error: FOCUS_INVALID|Invalid yield name."
+        if name != "DEFAULT" and not re.fullmatch(r"YIELD_[A-Z0-9_]+", name):
+            return preparation_refusal(["ERR:FOCUS_INVALID|Invalid yield name."])
 
         async def setup(scope, token):
             try:
                 rows = await self._query(scope.guard(lq.build_city_yield_focus_query(city_id, name)))
-                facts = {}
-                for key in ("CITY", "CURRENT", "GOAL"):
-                    if len(vals := [r.split("|", 1)[1] for r in rows if r.startswith(f"CITY_FOCUS_{key}|")]) != 1:
-                        return "Error: FOCUS_STATE_UNKNOWN|Native city or complete preferences unavailable; no action submitted."
-                    facts[key] = vals[0]
-            except (OSError, TimeoutError, LuaError):
-                return "Error: FOCUS_STATE_UNKNOWN|Native Citizens read failed; no action submitted."
-            if facts["CURRENT"] == facts["GOAL"]: return f"NO_CHANGE|city:{city_id}|focus:{name}|Native Citizens already match the target."
+                if rows in (["ERR:CITY_NOT_FOUND"], ["ERR:CITY_ID_CHANGED"]):
+                    return preparation_refusal(rows)
+                facts = cities.focus_preparation(rows, city_id, scope.owner, name)
+            except (OSError, TimeoutError, LuaError, ValueError):
+                return preparation_refusal(["ERR:FOCUS_STATE_UNKNOWN|Native city or complete preferences unavailable."])
+            if facts["CURRENT"] == facts["GOAL"]:
+                return ResultText(f"NO_CHANGE|city:{city_id}|focus:{name}|Native Citizens already match the target.",
+                                  kind="action", status="confirmed", data={"submitted": False, "noop": True,
+                                  "action": "city_focus", "entity": ["city", city_id], "focus": name})
             city_label = facts["CITY"].split(",")[0]
             return _plan(
                 "city_focus", ("city", city_id), lq.build_city_yield_focus_query(city_id, name, witness_token=token, expected_city=facts["CITY"], expected_goal=facts["GOAL"]),

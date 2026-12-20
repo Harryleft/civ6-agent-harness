@@ -328,6 +328,8 @@ class ActionLifecycle:
                     if (confirmed := self._confirmed_action(pending)) is not None:
                         data = {"action": pending.kind, "entity": list(pending.entity), "request_id": pending.request_id, "submitted": True}
                         if isinstance(confirmed, ResultText) and confirmed.outcome["data"].get("noop") is True: data.update(submitted=False, noop=True)
+                        if pending.kind == "city_focus":
+                            data["focus"] = pending.details["item"]
                         if pending.kind == "relationship" and isinstance(confirmed, ResultText):
                             data.update(relationship_result=confirmed.outcome["data"]["relationship_result"],
                                         diplomatic_action=pending.details["action"])

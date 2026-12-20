@@ -11,6 +11,7 @@ from civ_mcp.lua._helpers import (LUA_GAME_TERMINAL, _ITEM_PARAM_MAP, _ITEM_TABL
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_CLEAN_BAR, LUA_FINITE_NN, LUA_INT,
                                     LUA_READ_SAFE, end_lua)
+from civ_mcp.lua._witness import W_CORE
 from civ_mcp.lua.models import CityInfo, CityPower, ProductionOption, PurchaseQuote
 from civ_mcp.lua.purchase_facts import LUA_PURCHASE_FACTS, LUA_TRADER_CAPACITY
 from civ_mcp.lua.resource_facts import LUA_CITY_TERRITORY, LUA_RESOURCE_FACTS, LUA_VISIBLE_HOSTILE
@@ -578,25 +579,37 @@ if matches() then print("PRODUCTION|"..request.token.."|"..productionTurns()) el
 
 
 def _city_focus_state(city_id: int, focus: str) -> str:
-    return f"""{_lua_get_city(city_id)}; local focus={json.dumps(focus)}
+    return W_CORE + f"""
+local focusScope=wScope()
+{_lua_get_city(city_id)}; local focus={json.dumps(focus)}
+local function checkCity(key)
+ local c=wCity(me,{city_id})
+ assert(table.concat({{c:GetID(),c:GetOwner(),c:GetX(),c:GetY()}},",")==key,"CITY_CHANGED")
+ assert(sameScope(focusScope) and UI.IsGameCoreBusy()==false,"FOCUS_STATE_CHANGED")
+ return c
+end
 local ok,state=pcall(function()
  local owner,id,x,y=pCity:GetOwner(),pCity:GetID(),pCity:GetX(),pCity:GetY()
- for _,v in ipairs({{id,owner,x,y}}) do if type(v)~="number" or v%1~=0 then error("city identity unknown") end end
- if owner~=me or ({city_id}>=65536 and id~={city_id}) then error("city identity changed") end
+ assert(owner==me and id=={city_id} and scopeIndex(x) and scopeIndex(y),"CITY_CHANGED")
  local citizens,result,indices,names,targetFound=pCity:GetCitizens(),{{city=table.concat({{id,owner,x,y}},","),rows={{}},current={{}},goal={{}}}},{{}},{{}},(focus=="DEFAULT")
  for row in GameInfo.Yields() do
   local idx,name=row.Index,row.YieldType
   if type(idx)~="number" or idx%1~=0 or idx<0 or type(name)~="string" or not name:match("^YIELD_[A-Z0-9_]+$") or indices[idx] or names[name] then error("yield identity unknown") end
+  assert(GameInfo.Yields[name].Index==idx,"YIELD_CHANGED")
   indices[idx]=true; names[name]=true
   local fav,ign=citizens:IsFavoredYield(idx),citizens:IsDisfavoredYield(idx)
-  if type(fav)~="boolean" or type(ign)~="boolean" then error("citizen focus unknown") end
+  if type(fav)~="boolean" or type(ign)~="boolean" or (fav and ign) then error("citizen focus unknown") end
   local wFav,wIgn,pfx=(focus==name),(focus~="DEFAULT" and focus~=name and ign),idx..","..name..","
   if focus==name then targetFound=true end
   result.current[#result.current+1]=pfx..(fav and "1" or "0")..","..(ign and "1" or "0")
   result.goal[#result.goal+1]=pfx..(wFav and "1" or "0")..","..(wIgn and "1" or "0")
   result.rows[#result.rows+1]={{index=idx,name=name,favored=fav,ignored=ign,wantedFavored=wFav,wantedIgnored=wIgn}}
  end
- if #result.rows==0 or not targetFound then error("yield unavailable") end
+ for _,key in ipairs({{"FOOD","PRODUCTION","GOLD","SCIENCE","CULTURE","FAITH"}}) do
+  assert(names["YIELD_"..key],"INCOMPLETE_YIELD_SET")
+ end
+ assert(targetFound,"YIELD_UNAVAILABLE")
+ checkCity(result.city)
  table.sort(result.current); table.sort(result.goal); result.current=table.concat(result.current,";"); result.goal=table.concat(result.goal,";"); return result
 end)
 if not ok then print("ERR:FOCUS_STATE_UNKNOWN|City identity or complete Citizens preferences unavailable"); print("{SENTINEL}"); return end"""
@@ -617,13 +630,27 @@ for _,row in ipairs(state.rows) do print("FOCUS|"..row.name.."|"..(row.favored a
 
 def build_set_yield_focus(city_id: int, yield_type: str, *, expected_city: str, expected_current: str,
                           expected_goal: str, witness_token: str) -> str:
-    return end_lua(_city_focus_state(city_id, yield_type) + f"""
+    return end_lua(LUA_GAME_TERMINAL + _city_focus_state(city_id, yield_type) + f"""
 if state.city~={json.dumps(expected_city)} or state.current~={json.dumps(expected_current)} or state.goal~={json.dumps(expected_goal)} then print("ERR:FOCUS_CHANGED_NO_SUBMIT|City or citizen preferences changed"); print("{SENTINEL}"); return end
 if type(CityManager.RequestCommand)~="function" or CityCommandTypes.SET_FOCUS==nil or CityCommandTypes.PARAM_FLAGS==nil or CityCommandTypes.PARAM_DATA0==nil or CityCommandTypes.PARAM_YIELD_TYPE==nil then print("ERR:FOCUS_COMMAND_NO_SUBMIT|Native SET_FOCUS unavailable"); print("{SENTINEL}"); return end
 if __civmcpCityFocus~=nil and type(__civmcpCityFocus)~="table" then print("ERR:FOCUS_COMMAND_NO_SUBMIT|Receipt unavailable"); print("{SENTINEL}"); return end
 __civmcpCityFocus=__civmcpCityFocus or {{}}; local receipt={{token={json.dumps(witness_token)},city=state.city,goal=state.goal,complete=false}}; __civmcpCityFocus[{city_id}%65536]=receipt
-local function setFlag(index,flag,value) CityManager.RequestCommand(pCity,CityCommandTypes.SET_FOCUS,{{[CityCommandTypes.PARAM_FLAGS]=flag,[CityCommandTypes.PARAM_YIELD_TYPE]=index,[CityCommandTypes.PARAM_DATA0]=(value and 1 or 0)}}) end
-for _,row in ipairs(state.rows) do if row.ignored~=row.wantedIgnored then setFlag(row.index,1,row.wantedIgnored) end; if row.favored~=row.wantedFavored then setFlag(row.index,0,row.wantedFavored) end end
+local function beforeCommand()
+ assert(not gameTerminal(me) and GameConfiguration.IsPaused()==false and Players[me]:IsTurnActive()==true,"INACTIVE_TURN")
+ return checkCity(state.city)
+end
+if not pcall(beforeCommand) then print("ERR:FOCUS_CHANGED_NO_SUBMIT|City or turn unavailable"); print("{SENTINEL}"); return end
+local function setFlag(row,flag,value)
+ assert(GameInfo.Yields[row.name].Index==row.index,"YIELD_CHANGED")
+ local city=beforeCommand()
+ local result=CityManager.RequestCommand(city,CityCommandTypes.SET_FOCUS,{{[CityCommandTypes.PARAM_FLAGS]=flag,[CityCommandTypes.PARAM_YIELD_TYPE]=row.index,[CityCommandTypes.PARAM_DATA0]=(value and 1 or 0)}})
+ -- A previous command may already have taken effect. Never retry the batch.
+ assert(result==nil or result==true,"FOCUS_COMMAND_UNCONFIRMED")
+end
+for _,row in ipairs(state.rows) do
+ if row.ignored~=row.wantedIgnored then setFlag(row,1,row.wantedIgnored) end
+ if row.favored~=row.wantedFavored then setFlag(row,0,row.wantedFavored) end
+end
 receipt.complete=true; print("OK:CITY_FOCUS_REQUESTED|"..pCity:GetID())""")
 
 
@@ -960,8 +987,39 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
     return options
 
 
+def focus_preparation(rows: list[str], city_id: int, owner: int, focus: str) -> dict[str, str]:
+    """Check the goal against the complete observed preferences before skipping or writing."""
+    identity, current, goal, *flags = (r for r in rows if r != SENTINEL)
+    city = identity.removeprefix("CITY_FOCUS_CITY|")
+    if not identity.startswith("CITY_FOCUS_CITY|") or not re.fullmatch(rf"{city_id},{owner},[0-9]+,[0-9]+", city):
+        raise ValueError("City identity mismatch")
+    if not current.startswith("CITY_FOCUS_CURRENT|"):
+        raise ValueError("Missing current preferences")
+    actual = current.split("|", 1)[1]
+    expected, observed, names, indices = [], [], set(), set()
+    for item in actual.split(";"):
+        match = re.fullmatch(r"([0-9]+),(YIELD_[A-Z0-9_]+),(0|1),(0|1)", item)
+        if not match:
+            raise ValueError("Malformed preference")
+        index, name, favored, ignored = match.groups()
+        if name in names or int(index) in indices or favored == ignored == "1":
+            raise ValueError("Ambiguous preference")
+        names.add(name)
+        indices.add(int(index))
+        label = "favored" if favored == "1" else "disfavored" if ignored == "1" else "neutral"
+        observed.append(f"FOCUS|{name}|{label}")
+        keep = ignored if focus not in ("DEFAULT", name) else "0"
+        expected.append(f"{index},{name},{int(focus == name)},{keep}")
+    wanted = ";".join(expected)
+    if (not {"YIELD_" + k for k in ("FOOD", "PRODUCTION", "GOLD", "SCIENCE", "CULTURE", "FAITH")} <= names
+            or (focus != "DEFAULT" and focus not in names) or sorted(flags) != sorted(observed)
+            or goal != "CITY_FOCUS_GOAL|" + wanted):
+        raise ValueError("Incomplete preferences or inconsistent goal")
+    return {"CITY": city, "CURRENT": actual, "GOAL": wanted}
+
+
 def confirm_city_focus(rows: list[str], city: str, name: str, token: str, goal: str) -> str | None:
-    if [r for r in rows if r.startswith("CITY_FOCUS_CONFIRMED|")] == [f"CITY_FOCUS_CONFIRMED|{token}|{city}|{goal}"]:
+    if [r for r in rows if r != SENTINEL and not r.startswith("ACTION_IDENTITY|")] == [f"CITY_FOCUS_CONFIRMED|{token}|{city}|{goal}"]:
         return f"{'FOCUS_CLEARED' if name == 'DEFAULT' else 'FOCUS_SET'}|city:{city}|{name}|Native Citizens confirmed."
     return None
 

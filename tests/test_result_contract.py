@@ -1,6 +1,7 @@
 """Owner outcomes survive presentation changes and the real MCP adapter."""
 import asyncio
 import json
+import pytest
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import CallToolResult, TextContent
@@ -89,3 +90,16 @@ def test_envoy_balance_or_recipient_refusal_points_to_the_current_roster():
         record = response("refused", kind="action", status="not_submitted", code=code)
         result = command_disposition(tool, {}, record.model_dump(mode="json"), result_error(tool, record), readonly=False)
         assert result["submitted"] is False and result["next_command"] == "city-state list"
+
+
+@pytest.mark.parametrize("tool,code,expected", [
+    ("set_city_focus", "CITY_ID_CHANGED", "city list"),
+    ("set_city_focus", "FOCUS_STATE_UNKNOWN", "city workforce 262147"),
+    ("spy_action", "SPY_ASSIGNMENT_REFUSED", "spy list"),
+])
+def test_changed_city_or_spy_state_points_to_a_fresh_observation(tool, code, expected):
+    from civ_api import command_disposition
+    record = response("refused", kind="action", status="not_submitted", code=code)
+    d = command_disposition(tool, {"city_id": 262147}, record.model_dump(mode="json"),
+                            result_error(tool, record), readonly=False)
+    assert d["submitted"] is False and d["next_command"] == expected

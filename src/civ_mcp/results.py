@@ -117,6 +117,11 @@ def command_disposition(tool: str, arguments: dict, payload: dict, error: dict |
     if not isinstance(next_command, str):
         if status == "blocked" or code == "OUTCOME_UNKNOWN": next_command = "pending"
         elif code in {"KEEP_ENVOYS_REFUSED", "ENVOY_REFUSED", "INVALID_CITY_STATE"}: next_command = "city-state list"
+        elif code == "SPY_ASSIGNMENT_REFUSED": next_command = "spy list"
+        elif code == "FOCUS_INVALID": next_command = "city list"
+        elif code in {"FOCUS_STATE_UNKNOWN", "FOCUS_CHANGED_NO_SUBMIT", "FOCUS_COMMAND_NO_SUBMIT"}:
+            cid = arguments.get("city_id")
+            next_command = f"city workforce {cid}" if is_int(cid, 65536, 0xFFFFFFFF) else "city list"
         elif code == "RELATIONSHIP_REFUSED":
             next_command = ("diplomacy pending" if str(data.get("reason")).startswith("DIPLOMACY_SESSION_")
                             else "diplomacy list")
