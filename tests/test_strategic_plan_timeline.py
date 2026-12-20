@@ -54,7 +54,7 @@ def check(root):
             assert result(log[n]).startswith("ACCEPTED|")
             assert "cleanup confirmed" in result(log[n+13])
         for n, stock, reserved in ((121, 1, 0), (141, 0, 1), (232, 1, 0), (297, 0, 1),
-                                   (319, 1, 0), (346, 2, 0), (360, 0, 2), (394, 0, 0)):
+                                   (319, 1, 0), (346, 2, 0), (360, 0, 2), (394, 0, 0), (448, 0, 0)):
             assert f"COAL: {stock}/25 (+0/turn) [reserved for production {reserved}]" in result(log[n])
         assert "Slot 0 (Military): 公海" in result(log[277])
         assert "COAL\t1\t0\t0\t0" in result(log[291])
@@ -63,6 +63,9 @@ def check(root):
         assert json.loads(log[300])["disposition"]["submitted"] is False
         for n in (352, 355, 428, 445):
             assert result(log[n]).startswith("PRODUCING|UNIT_BATTLESHIP")
+        assert result(log[439]).startswith("PRODUCING|UNIT_TANK")
+        for n in (436, 442):
+            assert "COAL\t0\t0\t0\t0" in result(log[n])
         assert "Turn 231 -> 232" in result(log[386])
         assert "invested 36" in result(log[419]) and "invested 18" in result(log[411])
         plan(log, 308, 10, ["keep:UNIT_IRONCLAD"])
