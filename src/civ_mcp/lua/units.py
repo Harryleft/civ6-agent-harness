@@ -11,6 +11,7 @@ from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_COMB
                                     LUA_PROMOTION_AVAILABLE, LUA_READ_SAFE, end_lua)
 from civ_mcp.lua.models import (BuilderInfo, BuilderTask, BuilderTaskReport, CombatEstimate,
                                 PathingEstimate, ThreatInfo, UnitInfo)
+from civ_mcp.lua.resource_facts import parse_resource_cost
 from civ_mcp.lua.turn_readiness import LUA_TURN_READINESS
 from civ_mcp.observation import Observation
 
@@ -146,13 +147,31 @@ for _,u in Players[id]:GetUnits():Members() do
    end end
   end
   local promotable=observed(function() return promotionAvailable(u) end)
-  local canUp,upName,upCost=false,"",0
+  local canUp,upName,upCost,upResource=false,"",0,""
+  -- Publish only after the entire native quote succeeds. A failed getter
+  -- must never leave a partially initialized free upgrade in the roster.
   pcall(function()
    local allowed,res=UnitManager.CanStartCommand(u,UnitCommandTypes.UPGRADE,nil,true)
-   if allowed then canUp=true; upCost=u:GetUpgradeCost() or 0
-    local tgt=type(res)=="table" and UnitCommandResults and UnitCommandResults.UNIT_TYPE and res[UnitCommandResults.UNIT_TYPE]
-    if integer(tgt) then local info=GameInfo.Units[tgt]; if info and type(info.UnitType)=="string" and info.UnitType~="" and info.UnitType~=ut then upName=info.UnitType end end
+   if allowed~=true then return end
+   local cost=u:GetUpgradeCost()
+   local tgt=type(res)=="table" and UnitCommandResults and UnitCommandResults.UNIT_TYPE and res[UnitCommandResults.UNIT_TYPE]
+   if not integer(cost) or cost<0 or not integer(tgt) or tgt<0 then return end
+   local info=GameInfo.Units[tgt]
+   if not info or (info.Index~=nil and info.Index~=tgt) or type(info.UnitType)~="string"
+      or not info.UnitType:match("^UNIT_[A-Z0-9_]+$") or info.UnitType==ut then return end
+   local term=""
+   if GameInfo.Units_XP2~=nil then
+    local idx,amount=u:GetUpgradeResourceCost()
+    if not integer(idx) or idx< -1 then return end
+    if idx>=0 then
+     local r=GameInfo.Resources[idx]
+     local stock=Players[id]:GetResources():GetResourceAmount(idx)
+     if not integer(amount) or amount<0 or not integer(stock) or stock<amount or r.Index~=idx
+        or not r.ResourceType:match("^RESOURCE_[A-Z0-9_]+$") then return end
+     term=r.ResourceType..":"..amount..":"..stock
+    end
    end
+   canUp,upName,upCost,upResource=true,info.UnitType,cost,term
   end)
   local validImps=A()
   if u:GetMovesRemaining()>0 then
@@ -172,7 +191,7 @@ for _,u in Players[id]:GetUnits():Members() do
    end
   end
   emit("UNIT",uid,uid%65536,nm,ut,x,y,u:GetMovesRemaining(),u:GetMaxMoves(),u:GetMaxDamage()-u:GetDamage(),u:GetMaxDamage(),
-   cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u),unitStat(u,"GetActionCharges"))
+   cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u),unitStat(u,"GetActionCharges"),upResource)
  end
 end
 print("UNITS_JSON|"..encode({schema_version=1,rows=rows}))""")
@@ -763,8 +782,21 @@ _THREAT_SCHEMA = ("str", "int", "int", "int", "int", "int?", "int?", "int", "int
 
 def _json_unit(row: list) -> UnitInfo:
     # Earlier roster frames ended with readiness and carry no action-charge observation.
+    resource = None
+    if len(row) == len(_UNIT_SCHEMA) + 3:
+        if not isinstance(row[-1], str):
+            raise ValueError("Malformed upgrade resource")
+        resource = parse_resource_cost(row[-1])
+        row = row[:-1]
     schema = _UNIT_SCHEMA if len(row) == len(_UNIT_SCHEMA) + 1 else (*_UNIT_SCHEMA, "int?")
     unit = UnitInfo(*_wire_row(row, "UNIT", schema))
+    if unit.can_upgrade and (unit.upgrade_cost < 0 or unit.upgrade_target == unit.unit_type
+                             or unit.upgrade_target and not re.fullmatch(r"UNIT_[A-Z0-9_]+", unit.upgrade_target)):
+        raise ValueError("Invalid native upgrade target or cost")
+    if resource is not None and (not unit.can_upgrade or resource["amount"] is None
+                                 or resource["available"] is None or resource["amount"] > resource["available"]):
+        raise ValueError("Invalid upgrade resource balance")
+    unit.upgrade_resource = resource
     if unit.unit_id < 0 or unit.unit_index != unit.unit_id % 65536:
         raise ValueError("Invalid unit identity or slot")
     if min(unit.x, unit.y, unit.moves_remaining, unit.max_moves, unit.build_charges) < 0:

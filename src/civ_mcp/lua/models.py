@@ -53,7 +53,7 @@ UnitInfo = _dto('UnitInfo', (
     'unit_id: int; unit_index: int; name: str; unit_type: str; x: int; y: int; moves_remaining: float; max_moves: float; health: int; '
     'max_health: int; combat_strength: int | None = 0; ranged_strength: int | None = 0; build_charges: int = 0; targets: list[str] = []; '
     "needs_promotion: bool | None = None; can_upgrade: bool = False; upgrade_target: str = ''; upgrade_cost: int = 0; "
-    "valid_improvements: list[str] = []; religion: str = ''; ready_to_move: bool | None = None; action_charges: int | None = None; game_over: bool = False"
+    "valid_improvements: list[str] = []; religion: str = ''; ready_to_move: bool | None = None; action_charges: int | None = None; game_over: bool = False; upgrade_resource: dict | None = None"
 ))
 CapturedSpy = _dto('CapturedSpy', 'owner: int; holder: int; name: str; name_index: int; rank: int; local_player_id: int; game_over: bool = False')
 SpyInfo = _dto('SpyInfo', (
@@ -84,7 +84,8 @@ ProductionOption = _dto('ProductionOption', (
     'category: str; item_name: str; cost: float | None; turns: int | None = None; gold_cost: float = -1; is_repair: bool = False; '
     'repair_x: int | None = None; repair_y: int | None = None; can_produce: bool | None = True; purchases: list[PurchaseQuote] = []; '
     'base_cost: float | None = None; production_progress: float | None = None; production_reasons: list[str] = []; '
-    'building_placement: str | None = None; purchase_cost_model: str | None = None; resume_site: str | None = None'
+    'building_placement: str | None = None; purchase_cost_model: str | None = None; resume_site: str | None = None; '
+    'strategic_cost: dict | None = None; resource_upkeep: dict | None = None'
 ))
 TileInfo = _dto('TileInfo', (
     'x: int; y: int; terrain: str; feature: str | None; resource: str | None; is_hills: bool; is_river: bool; is_coastal: bool; '

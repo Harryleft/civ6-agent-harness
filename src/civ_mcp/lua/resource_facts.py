@@ -1,3 +1,47 @@
+import re
+
+
+def parse_resource_cost(text, *, upkeep=False):
+    if not text:
+        return None
+    fields = text.split(":")
+    if (len(fields) != (2 if upkeep else 3) or not re.fullmatch(r"RESOURCE_[A-Z0-9_]+", fields[0])
+            or any(x != "?" and not re.fullmatch(r"[0-9]+", x) for x in fields[1:])):
+        raise ValueError("Malformed strategic resource quote")
+    keys = ("amount",) if upkeep else ("amount", "available")
+    return dict(resource=fields[0], **{k: None if v == "?" else int(v) for k, v in zip(keys, fields[1:])})
+
+
+LUA_UNIT_MATERIALS = r"""
+local upkeepByUnit={}
+if GameInfo.Units_XP2 then
+ for row in GameInfo.Units_XP2() do
+  local n,k=row.ResourceMaintenanceAmount,row.ResourceMaintenanceType
+  if integer(n) and n>0 and type(k)=="string" and k:match("^RESOURCE_[A-Z0-9_]+$") then
+   upkeepByUnit[row.UnitType]=k..":"..n
+  end
+ end
+end
+local function unitMaterials(item)
+ local resource,upkeep=item.StrategicResource,upkeepByUnit[item.UnitType] or ""
+ local term=""
+ if resource~=nil and resource~="" then
+  assert(type(resource)=="string" and resource:match("^RESOURCE_[A-Z0-9_]+$"),"Invalid unit resource")
+  local ok,cost,stock=pcall(function()
+   local r=GameInfo.Resources[resource]
+   assert(r.ResourceType==resource and integer(r.Index) and r.Index>=0)
+   local amount=bq:GetUnitResourceCost(item.Index,MilitaryFormationTypes.STANDARD_MILITARY_FORMATION)
+   return amount,Players[me]:GetResources():GetResourceAmount(r.Index)
+  end)
+  term=resource..":"..(ok and integer(cost) and cost>=0 and cost or "?")..":"..
+       (ok and integer(stock) and stock>=0 and stock or "?")
+ end
+ if term=="" and upkeep=="" then return "" end
+ return "|MATERIALS="..term..","..upkeep
+end
+"""
+
+
 LUA_VISIBLE_HOSTILE = r"""
 local function visibleHostile(me,x,y)
  local ok,occupied=pcall(function()

@@ -194,6 +194,9 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
             upgrade = (f" upgrade:{tgt} ({u.upgrade_cost}g)" if tgt else f" upgrade:(target unknown; {u.upgrade_cost}g)") if compact else (
                 f" **CAN UPGRADE to {tgt} ({u.upgrade_cost}g)**" if tgt else f" **CAN UPGRADE (target unknown; {u.upgrade_cost}g)**"
             )
+            if u.upgrade_resource:
+                cost = u.upgrade_resource
+                upgrade += f" [{cost['amount']} {cost['resource']}, stock {cost['available']}]"
         moves = f"{int(u.moves_remaining)}/{int(u.max_moves)}" if u.moves_remaining == int(u.moves_remaining) else f"{u.moves_remaining:.1f}/{int(u.max_moves)}"
         rel = (u.religion or "").replace("RELIGION_", "")
         details = (
@@ -394,6 +397,11 @@ def narrate_city_production(options: list[lq.ProductionOption]) -> str:
         )
         if o.can_produce is not True and (o.production_progress is not None or o.cost is not None):
             prod += f", invested {number(o.production_progress)}, current cost {number(o.cost)}"
+        if o.strategic_cost:
+            cost = o.strategic_cost
+            prod += f", new unit requires {number(cost['amount'])} {cost['resource']} (stock {number(cost['available'])})"
+        if o.resource_upkeep:
+            prod += f", upkeep {o.resource_upkeep['amount']} {o.resource_upkeep['resource']}/turn"
         if o.production_reasons:
             prod += ", " + " / ".join(o.production_reasons).replace("[NEWLINE]", " / ").replace("\n", " / ")
         if o.base_cost is not None and o.base_cost != o.cost:

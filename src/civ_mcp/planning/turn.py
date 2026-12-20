@@ -255,7 +255,7 @@ def turn_model(frame, config, *, focus=None):
         groups.append(dict(name=name, options=options))
         return options
 
-    def add(options, item, action, turns, spend=None):
+    def add(options, item, action, turns, spend=None, *, material=None, invested=False):
         if values is not None and item not in values:
             return omit(action, "unvalued")
         if type(turns) is not int or turns < 0:
@@ -265,6 +265,22 @@ def turn_model(frame, config, *, focus=None):
             return omit(action, "outside_horizon")
         gain = values[item] if values is not None else horizon+1-turns
         costs = dict(spend or {})
+        if material is not None:
+            fields(material, ("resource", "amount", "available"))
+            resource = label(material["resource"])
+            require(re.fullmatch(r"RESOURCE_[A-Z0-9_]+", resource), "Invalid strategic resource")
+            amount, stock = material["amount"], material["available"]
+            if stock is not None:
+                require(limits.setdefault(resource, integer(stock)) == stock, "Conflicting strategic stockpiles")
+            # IS419–445: an invested ship can resume at zero coal. Purchases and
+            # upgrades always use a new quote. Never assume a queue will refund stock.
+            if not invested:
+                if amount is None or stock is None:
+                    if resource not in missing:
+                        missing.append(resource)
+                    return omit(action, "missing_resource_cost_or_stock")
+                costs[resource] = integer(amount)
+
         if item in ("UNIT_TRADER", "UNIT_SPY") and not action.startswith("keep:"):
             roster, budget = ("trade", "new_traders") if item == "UNIT_TRADER" else ("spies", "new_spies")
             needed = []
@@ -297,7 +313,7 @@ def turn_model(frame, config, *, focus=None):
             # quote units separate from the integer-scaled search budgets.
             if focus == groups[-1]["name"]:
                 quotes[action] = dict(quoted_turns=turns,
-                                      spend_now={k: float(v) for k, v in (spend or {}).items()})
+                                      spend_now={k: float(v) for k, v in costs.items() if k in ("gold", "faith") or k.startswith("RESOURCE_")})
         else:
             omit(action, "zero_value")
 
@@ -374,7 +390,9 @@ def turn_model(frame, config, *, focus=None):
                     suffix += f"@{item['repair_x']},{item['repair_y']}"
             action = label(item["category"])+":"+name+suffix
             if (current == "nothing" or replan) and name != current and item["can_produce"] is True:
-                add(options, name, "produce:"+action, item["turns"])
+                progress = item.get("production_progress")
+                add(options, name, "produce:"+action, item["turns"], material=item.get("strategic_cost"),
+                    invested=progress is not None and positive_amount(progress) > 0)
             if buy:
                 for quote in item["purchases"]:
                     if quote["can_purchase"] is not True:
@@ -384,13 +402,13 @@ def turn_model(frame, config, *, focus=None):
                             and positive_amount(quote["balance"]) == positive_amount(overview[currency]),
                             "Inconsistent purchase quote")
                     add(options, name, f"buy:{currency}:{action}", 0,
-                        {currency: positive_amount(quote["cost"])})
+                        {currency: positive_amount(quote["cost"])}, material=item.get("strategic_cost"))
     if buy:
         for unit in data["units"]:
             if unit["can_upgrade"] is True and unit["upgrade_target"] in values:
                 target = label(unit["upgrade_target"])
                 add(group(f"unit:{integer(unit['unit_id'])}"), target, "upgrade:"+target,
-                    0, {"gold": positive_amount(unit["upgrade_cost"])})
+                    0, {"gold": positive_amount(unit["upgrade_cost"])}, material=unit.get("upgrade_resource"))
     blockers = [row[0] for row in data["blockers"]]
     for kind, key, field in (("RESEARCH", "tech", "current_research"), ("CIVIC", "civic", "current_civic")):
         if f"ENDTURN_BLOCKING_{kind}" not in blockers and not replan:
@@ -427,7 +445,7 @@ def turn_model(frame, config, *, focus=None):
                    warnings=warnings, missing=missing, candidates=candidates, district_sites_to_verify=sites,
                    wonder_sites_to_verify=wonder_sites,
                    ready_units=[u["unit_id"] for u in data["units"] if u["ready_to_move"] is True],
-                   constraints="current quotes and explicit limits only; recheck shared slots and legality after every change")
+                   constraints="Current quotes and shared stocks only. Future upkeep excluded. Recheck legality after each change.")
     if focus is not None:
         context["quotes"] = quotes
     context["omissions"] = omissions
