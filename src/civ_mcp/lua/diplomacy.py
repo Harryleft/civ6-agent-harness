@@ -16,6 +16,8 @@ WAR_ACTIONS = (
     "DECLARE_RECONQUEST_WAR", "DECLARE_PROTECTORATE_WAR", "DECLARE_COLONIAL_WAR", "DECLARE_TERRITORIAL_WAR",
 )
 _LUA_WAR_ACTIONS = "local warActions={" + ",".join(map(json.dumps, WAR_ACTIONS)) + "}\n"
+ALLIANCE_ACTIONS = ("ALLIANCE_RESEARCH", "ALLIANCE_CULTURAL", "ALLIANCE_ECONOMIC",
+                    "ALLIANCE_MILITARY", "ALLIANCE_RELIGIOUS")
 _LUA_ALLIANCE_ELIGIBILITY = '''
 local function nativeAllianceEligibility(diplo,target,key)
  local ok,valid,reason=pcall(function()
@@ -36,11 +38,15 @@ local function currentAlliance(diplo,target,rel)
  end)
  if ok then return kind end
 end
-local function anyNativeAllianceEligible(diplo,owner,target)
- local ok,el=pcall(function()
-  if diplo:IsAtWarWith(target)~=false or matchesRelationship(nativeRelationship(target,owner),"DIPLO_STATE_DECLARED_FRIEND",DiplomaticStates and DiplomaticStates.DECLARED_FRIEND)~=true then return false end
-  for _,k in ipairs({"RESEARCH","CULTURAL","ECONOMIC","MILITARY","RELIGIOUS"}) do if nativeAllianceEligibility(diplo,target,"ALLIANCE_"..k)==true then return true end end; return false
- end); return ok and el==true
+local function eligibleAlliances(diplo,owner,target)
+ local ok,eligible=pcall(function()
+  local valid={}
+  if diplo:IsAtWarWith(target)~=false or matchesRelationship(nativeRelationship(target,owner),"DIPLO_STATE_DECLARED_FRIEND",DiplomaticStates and DiplomaticStates.DECLARED_FRIEND)~=true then return valid end
+  for _,key in ipairs({''' + ",".join(map(json.dumps, ALLIANCE_ACTIONS)) + '''}) do
+   if nativeAllianceEligibility(diplo,target,key)==true then valid[#valid+1]=key end
+  end
+  return valid
+ end); return ok and eligible or {}
 end
 '''
 
@@ -88,10 +94,10 @@ for i=0,62 do
    local avail={}
    for _,an in ipairs(checkActions) do
     if observed(function() return pDiplo:IsDiplomaticActionValid(an,i,false) end)==true then
-     local lb=an:gsub("DIPLOACTION_",""); avail[#avail+1]=(lb=="OPEN_BORDERS" and "Open Borders (via propose_trade)" or lb)
+     avail[#avail+1]=an:gsub("DIPLOACTION_","")
     end
    end
-   if anyNativeAllianceEligible(pDiplo,me,i) then avail[#avail+1]="MAKE_ALLIANCE" end
+   for _,key in ipairs(eligibleAlliances(pDiplo,me,i)) do avail[#avail+1]=key end
    if pDiplo:IsAtWarWith(i)==false and observed(function() return pDiplo:CanDeclareWarOn(i) end)==true then
     for _,action in ipairs(warActions) do
      if observed(function() return pDiplo:IsDiplomaticActionValid("DIPLOACTION_"..action,i,true) end)==true then
@@ -407,7 +413,7 @@ if type(borders)~="boolean" then borders=nil end
 if type(granted)~="boolean" then granted=nil end
 emit("OB",borders,granted)
 local curA=currentAlliance(pDiplo,target,nativeRelationship(target,me)) or ""
-emit("ALLIANCE",anyNativeAllianceEligible(pDiplo,me,target),curA)
+emit("ALLIANCE",#eligibleAlliances(pDiplo,me,target)>0,curA)
 end
 print("DEAL_OPTIONS_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows}))""")
 
@@ -589,7 +595,8 @@ _rel_step("close",function() return DiplomacyManager.CloseSession(sid) end); pri
 
 _REPORT_ACTIONS = frozenset({
     "DIPLOMATIC_DELEGATION", "DECLARE_FRIENDSHIP", "DENOUNCE", "RESIDENT_EMBASSY",
-    "Open Borders (via propose_trade)", "MAKE_ALLIANCE", "DECLARE_WAR", *WAR_ACTIONS,
+    "Open Borders (via propose_trade)", "MAKE_ALLIANCE", "DECLARE_WAR",
+    "OPEN_BORDERS", *ALLIANCE_ACTIONS, *WAR_ACTIONS,
 })
 
 
@@ -683,9 +690,11 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
                         or (civ.is_at_war and any(a == "DECLARE_WAR" or a in WAR_ACTIONS for a in parts[2]))
                         or len(set(parts[2])) != len(parts[2])):
                     raise ValueError("Invalid diplomatic action list")
-                # Older recordings contain only the generic eligibility flag.
-                # It is not a native session name and implies no specific type.
-                civ.available_actions = [a for a in parts[2] if a != "DECLARE_WAR"]
+                # Generic flags in old recordings imply no specific action type.
+                civ.available_actions = ["OPEN_BORDERS" if a == "Open Borders (via propose_trade)" else a
+                                         for a in parts[2] if a not in ("DECLARE_WAR", "MAKE_ALLIANCE")]
+                if len(civ.available_actions) != len(set(civ.available_actions)):
+                    raise ValueError("Duplicate diplomatic action")
             elif tag == "AGENDA":
                 if not valid_cells(parts[2:], "sss") or parts[2] not in ("HISTORICAL", "HIDDEN"):
                     raise ValueError("Invalid agenda")

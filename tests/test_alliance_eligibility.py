@@ -101,7 +101,7 @@ def test_native_false_unknown_or_unbound_action_refuses_before_any_deal_or_sessi
     conn=EligibleAllianceConn();conn.enable_query_facts();conn.lua.execute(change);state=GameState(conn)
     options=asyncio.run(state.get_deal_options(2))
     assert options.alliance_eligible is False
-    assert "MAKE_ALLIANCE" not in asyncio.run(state.get_diplomacy())[0].available_actions
+    assert not any(a.startswith("ALLIANCE_") for a in asyncio.run(state.get_diplomacy())[0].available_actions)
     text=asyncio.run(server.get_trade_options(make_ctx(game=state),2))
     assert "no currently verified eligible native type" in text and "Diplomatic Service" not in text
     result=asyncio.run(state.form_alliance(2,"RESEARCH"))
@@ -121,7 +121,7 @@ GameInfo.DiplomaticActions_XP1.DIPLOACTION_ALLIANCE_MILITARY={DiplomaticActionTy
 ''')
     # The public generic bool promises only that at least one typed action is valid.
     assert asyncio.run(state.get_deal_options(2)).alliance_eligible is True
-    assert "MAKE_ALLIANCE" in asyncio.run(state.get_diplomacy())[0].available_actions
+    assert asyncio.run(state.get_diplomacy())[0].available_actions == ["ALLIANCE_MILITARY"]
     result=asyncio.run(state.form_alliance(2,"RESEARCH"))
     assert "ALLIANCE_NOT_ELIGIBLE" in result
     assert list(conn.lua.globals().mutations.values())==[]
@@ -355,3 +355,20 @@ end
     conn.lua.execute("Players[0]:GetDiplomacy().CanDeclareWarOn=function() return false end")
     civ, = asyncio.run(GameState(conn).get_diplomacy())
     assert not civ.available_actions
+
+
+def test_diplomatic_action_names_survive_text_output():
+    from civ_api import narrate
+
+    conn = EligibleAllianceConn()
+    conn.enable_query_facts()
+    conn.lua.execute("""
+    local d=Players[0]:GetDiplomacy()
+    d.IsDiplomaticActionValid=function(_,key)
+     return key=='DIPLOACTION_RESIDENT_EMBASSY' or key=='DIPLOACTION_OPEN_BORDERS'
+    end
+    """)
+    civ, = asyncio.run(GameState(conn).get_diplomacy())
+    text = narrate.narrate_diplomacy([civ])
+    assert "RESIDENT_EMBASSY" in text and "OPEN_BORDERS" in text
+    assert civ.available_actions == ["RESIDENT_EMBASSY", "OPEN_BORDERS"]

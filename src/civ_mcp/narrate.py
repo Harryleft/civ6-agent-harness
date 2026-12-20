@@ -531,7 +531,8 @@ def narrate_diplomacy(civs: list[lq.CivInfo]) -> str:
             section(None, c.modifiers or [], lambda m: f"    {m.score:+d} {m.text}"),
             fragment(f"    !! DEFENSIVE PACTS with: {', '.join(pacts)}", bool(pacts)),
             section(None, c.agendas or [], lambda a: f"    Agenda: [Hidden] — {a.description}" if a.name == "???" else f"    Agenda: {_w(a.category == 'HIDDEN', '[Hidden] ')}{a.name} — {a.description}"),
-            fragment("    Can: " + ", ".join(a.replace("_", " ").title() for a in (c.available_actions or [])), bool(c.available_actions)),
+            fragment("    Can: " + ", ".join(c.available_actions or []), bool(c.available_actions)),
+            fragment("    OPEN_BORDERS proposes a mutual trade.", "OPEN_BORDERS" in (c.available_actions or [])),
         ]
 
     return render_lines(fragment("GAME OVER", civs[0].game_over), f"{len(civs)} civilizations:", section(None, civs, civ_block))
