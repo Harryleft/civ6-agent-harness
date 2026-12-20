@@ -267,3 +267,64 @@ def test_unplaced_order_cannot_silently_discard_coordinates(kind, item):
     state = _gs([], [])
     result = asyncio.run(state.set_city_production(65537, kind, item, 0, 1))
     assert result.outcome["status"] == "not_submitted" and state.conn.submissions == 0
+
+
+@pytest.mark.parametrize("change", [
+    "turn=42", "seed=10", "busy=true", "GameConfiguration.IsPaused=function()return true end",
+    "Players[0].IsTurnActive=function()return false end",
+    "CityManager.GetCity=function()return nil end",
+    "GameInfo.Units.UNIT_WARRIOR.Index=7", "GameInfo.Units.UNIT_WARRIOR.Hash=75",
+    "GameInfo.Units.UNIT_WARRIOR.UnitType='UNIT_SCOUT'",
+    "GameInfo.Units.UNIT_WARRIOR={Hash=6,Index=2,UnitType='UNIT_WARRIOR'}",
+    "CityOperationTypes.BUILD=7", "params.insert=2", "params.unit=9",
+])
+def test_production_revalidates_approval_at_dispatch(change, fast_action_confirmation):
+    conn = production_engine()
+    conn.lua.execute(f"CityManager.CanStartOperation=function(_,_,params) {change};return true end")
+    state = GameState(conn)
+    reply = asyncio.run(state.set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
+    assert conn.lua.eval("#submissions==0") and not state.pending_action_summary
+    assert reply.outcome["status"] == "not_submitted"
+
+
+@pytest.mark.parametrize("change", [
+    "turn=42", "seed=10", "busy=true", "city_id=131073", "city.GetOwner=function()return 1 end",
+    "production='UNIT_SCOUT'", "GameInfo.Units.UNIT_WARRIOR.Index=5",
+    "q.GetAt=function()return {Directive=0,UnitType=3} end",
+])
+def test_production_eta_must_still_belong_to_the_confirmed_queue(change, fast_action_confirmation):
+    conn = production_engine()
+    conn.lua.execute(f"local q=city:GetBuildQueue();q.GetTurnsLeft=function(){change};return 3 end")
+    state = GameState(conn)
+    for _ in range(2):
+        reply = asyncio.run(state.set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
+        assert "OUTCOME_UNKNOWN" in reply and state.pending_action_summary
+        assert conn.lua.eval("#submissions==1")
+
+
+@pytest.mark.parametrize("change", [
+    "return 0", "return 'ok'",
+    """GameInfo.Units.UNIT_WARRIOR.Index=6
+       city:GetBuildQueue().GetAt=function()return {Directive=0,UnitType=6} end""",
+])
+def test_production_cannot_confirm_an_unverified_return_or_remapped_item(change, fast_action_confirmation):
+    conn = production_engine()
+    conn.lua.execute(f"""local request=CityManager.RequestOperation
+    CityManager.RequestOperation=function(...) request(...);{change} end""")
+    game = GameState(conn)
+    for _ in range(2):
+        assert "OUTCOME_UNKNOWN" in asyncio.run(game.set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
+        assert conn.lua.eval("#submissions==1")
+
+
+@pytest.mark.parametrize("kind,product,code,query", [
+    ("DISTRICT","DISTRICT_THEATER","CANNOT_START","city district 131073 DISTRICT_THEATER"),
+    ("DISTRICT","DISTRICT_THEATER","MISSING_COORDS","city district 131073 DISTRICT_THEATER"),
+    ("BUILDING","BUILDING_EIFFEL_TOWER","ALREADY_PLACED","city wonder 131073 BUILDING_EIFFEL_TOWER"),
+    ("BUILDING","BUILDING_EIFFEL_TOWER","MISSING_COORDS","city wonder 131073 BUILDING_EIFFEL_TOWER"),
+])
+def test_placement_refusals_point_to_existing_site_or_legal_tiles(kind, product, code, query):
+    from civ_api import command_disposition, parse_command
+    args = dict(city_id=131073, item_type=kind, item_name=product)
+    advice = command_disposition("set_city_production", args, {}, {"code": code, "message": ""}, readonly=False)
+    assert advice["next_command"] == query and parse_command(query).tool.startswith("get_")

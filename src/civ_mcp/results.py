@@ -138,6 +138,14 @@ def command_disposition(tool: str, arguments: dict, payload: dict, error: dict |
                              "PROMOTION_UNAVAILABLE") else "unit list")
         elif code in {"CITY_ID_CHANGED", "CITY_NOT_FOUND", "CITY_NOT_OWNED"}:
             next_command = "city list"
+        elif (tool == "set_city_production" and code in {"CANNOT_START", "MISSING_COORDS", "ALREADY_PLACED"}
+              and is_int(arguments.get("city_id"), 65536, 0xFFFFFFFF)
+              and isinstance(arguments.get("item_name"), str)
+              and ((arguments.get("item_type") == "DISTRICT" and re.fullmatch(r"DISTRICT_[A-Z0-9_]+", arguments["item_name"]))
+                   or (arguments.get("item_type") == "BUILDING" and code in {"MISSING_COORDS", "ALREADY_PLACED"}
+                       and re.fullmatch(r"BUILDING_[A-Z0-9_]+", arguments["item_name"])))):
+            advisor = "district" if arguments["item_type"] == "DISTRICT" else "wonder"
+            next_command = f"city {advisor} {arguments['city_id']} {arguments['item_name']}"
         elif code == "NO_TILES" or (code in _PRODUCTION_ERRORS and tool in {"set_city_production", "purchase_item"}):
             cid = arguments.get("city_id")
             kind, name = arguments.get("item_type"), arguments.get("item_name")

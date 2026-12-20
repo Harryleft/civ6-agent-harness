@@ -29,6 +29,8 @@ class ProductionConn(ReadyConn):
         super().__init__()
         self.lua.execute('''
 city_id=65537; production="UNIT_OLD"; production_deferred=false
+Players[0].IsTurnActive=function()return true end
+GameConfiguration.IsPaused=function()return false end
 city={GetID=function() return city_id end,GetOwner=function() return 0 end}
 city.GetBuildQueue=function() return {CanProduce=function() return true end,
  GetSize=function()return 1 end, GetCurrentProductionTypeHash=function()return production=="UNIT_WARRIOR" and 10 or 5 end,

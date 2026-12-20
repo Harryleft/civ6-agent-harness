@@ -408,16 +408,26 @@ tParams[xKey]={target_x}; tParams[yKey]={target_y}"""
   placement.emptySite=plot:GetOwner()==me and plot:GetDistrictType()==-1
  end)
 end"""
-    submit = f"""local placement={{token={json.dumps(token)},returned=false}}
+    submit = f"""local placement=orderScope
 {site}
 local safe,valid=pcall(function()
- return pCity:GetID()=={city_id} and pCity:GetOwner()==me and Game.GetLocalPlayer()==me
-    and not gameTerminal(me)
+ local current=GameInfo.{table_name}["{item_name}"]
+ local city=CityManager.GetCity(me,{city_id}%65536)
+ for k,v in pairs(approved) do if tParams[k]~=v then return false end end
+ for k in pairs(tParams) do if approved[k]==nil then return false end end
+ return city:GetID()=={city_id} and city:GetOwner()==me and pCity:GetID()=={city_id} and pCity:GetOwner()==me
+    and current.{field}=="{item_name}" and current.Hash==placement.hash and current.Index==placement.index
+    and CityOperationTypes.BUILD~=nil and CityOperationTypes.BUILD==placement.build
+    and tParams[CityOperationTypes.{param_key}]==current.Hash
+    and tParams[CityOperationTypes.PARAM_INSERT_MODE]==CityOperationTypes.VALUE_EXCLUSIVE
+    and not gameTerminal(me) and GameConfiguration.IsPaused()==false and Players[me]:IsTurnActive()==true
+    and UI.IsGameCoreBusy()==false and sameScope(placement)
 end)
 if not safe or not valid then {_bail("ERR:PREFLIGHT_UNAVAILABLE|City or game status changed before production")} end
 __civmcpProduction=placement
-placement.returned=CityManager.RequestOperation(pCity, CityOperationTypes.BUILD, tParams)~=false
-if not placement.returned then {_bail("ERR:OUTCOME_UNKNOWN|Native production returned false after entry")} end"""
+local sent=CityManager.RequestOperation(pCity, CityOperationTypes.BUILD, tParams)
+placement.returned=sent==nil or sent==true
+if not placement.returned then {_bail("ERR:OUTCOME_UNKNOWN|Native production return unconfirmed after entry")} end"""
     wonder_chk = ""
     if itype == "BUILDING":
         # Native BuildBuilding omits coordinates for a wonder already placed.
@@ -435,6 +445,8 @@ elseif positioned then {_bail("ERR:INVALID_TARGET|Only a new wonder needs buildi
 if pCity:GetOwner()~=me then {_bail("ERR:CITY_NOT_OWNED")} end
 {LUA_INT}
 {LUA_GAME_TERMINAL}
+{W_CORE}
+local scoped,orderScope=pcall(wScope,me,{{token={json.dumps(token)},returned=false,city={city_id},build=CityOperationTypes.BUILD}})
 local item=GameInfo.{table_name}["{item_name}"]; if item==nil then {_bail(f"ERR:ITEM_NOT_FOUND|{item_name}")} end
 if item.{field}~="{item_name}" or not integer(item.Hash) or item.Hash==0 or not integer(item.Index) or item.Index<0 then
  {_bail("ERR:PREFLIGHT_UNAVAILABLE|Invalid production item identity")}
@@ -445,6 +457,8 @@ if CityOperationTypes.VALUE_EXCLUSIVE==nil or CityOperationTypes.PARAM_INSERT_MO
  {_bail("ERR:PREFLIGHT_UNAVAILABLE|Invalid production parameters")}
 end
 local tParams={{[CityOperationTypes.{param_key}]=item.Hash,[CityOperationTypes.PARAM_INSERT_MODE]=CityOperationTypes.VALUE_EXCLUSIVE}}; {xy_params}
+if scoped then orderScope.hash=item.Hash;orderScope.index=item.Index end
+local approved={{}};for k,v in pairs(tParams) do approved[k]=v end
 local function rejectionFacts(results)
  local facts={{}}
  pcall(function()
@@ -499,11 +513,11 @@ def _production_head(kind: str, name: str) -> str:
     directive, field = _ORDER_FIELDS[kind]
     # Hash-based estimates can describe a candidate even with an empty
     # queue. Read the duration without a hash only for the verified head.
-    return LUA_INT + f"""
+    return W_CORE + LUA_INT + f"""
 local item=GameInfo.{_ITEM_TABLE_MAP[kind]}[{json.dumps(name)}]
 local bq=pCity:GetBuildQueue()
 local function productionHead()
- if not item or item.{field}~={json.dumps(name)} or not integer(item.Hash) or item.Hash==0
+ if not item or request.hash~=item.Hash or request.index~=item.Index or item.{field}~={json.dumps(name)} or not integer(item.Hash) or item.Hash==0
     or not integer(item.Index) or item.Index<0 then return nil end
  local size=bq:GetSize()
  if not integer(size) or size<1 or bq:GetCurrentProductionTypeHash()~=item.Hash then return nil end
@@ -515,6 +529,16 @@ end
 local function productionTurns()
  local ok,turns=pcall(function() return bq:GetTurnsLeft() end)
  return ok and integer(turns) and turns>=0 and tostring(turns) or "?"
+end
+local function sameOrder(head)
+ local city=CityManager.GetCity(me,request.city%65536)
+ if not city or city:GetID()~=request.city or city:GetOwner()~=me or request~=__civmcpProduction then return false end
+ bq=city:GetBuildQueue()
+ item=GameInfo.{_ITEM_TABLE_MAP[kind]}[{json.dumps(name)}]
+ local current=productionHead()
+ if not current or not sameScope(request) or UI.IsGameCoreBusy()~=false then return false end
+ if not head.Location then return not current.Location end
+ return current.Location and current.Location.x==head.Location.x and current.Location.y==head.Location.y
 end
 """
 
@@ -550,7 +574,9 @@ if item.IsWonder==true or item.IsWonder==1 then
   if not found then return pending("city") end
  end
 elseif item.IsWonder~=false and item.IsWonder~=0 then return pending("is_wonder") end
-print("BUILDING_PRODUCTION|"..request.token.."|"..productionTurns())""")
+local turns=productionTurns()
+if not sameOrder(head) then return pending("changed") end
+print("BUILDING_PRODUCTION|"..request.token.."|"..turns)""")
 
 
 def build_verify_production(city_id: int, kind: str, item_name: str, target: tuple[int, int] | None, token: str) -> str:
@@ -569,13 +595,18 @@ def build_verify_production(city_id: int, kind: str, item_name: str, target: tup
     return end_lua(f"""{_lua_get_city(city_id)}
 local request=__civmcpProduction
 {_production_head(kind, item_name)}
+local verifiedHead
 local function matches()
  if not request or request.token~={json.dumps(token)} or request.returned~=true or pCity:GetOwner()~=me then return false end
  local head=productionHead()
  if not head then return false end
+ verifiedHead=head
  {position or "return true"}
 end
-if matches() then print("PRODUCTION|"..request.token.."|"..productionTurns()) else print("PRODUCTION_UNCONFIRMED") end""")
+if matches() then
+ local turns=productionTurns()
+ if sameOrder(verifiedHead) then print("PRODUCTION|"..request.token.."|"..turns) else print("PRODUCTION_UNCONFIRMED") end
+else print("PRODUCTION_UNCONFIRMED") end""")
 
 
 def _city_focus_state(city_id: int, focus: str) -> str:
