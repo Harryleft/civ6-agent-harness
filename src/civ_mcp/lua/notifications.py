@@ -8,7 +8,7 @@ from civ_mcp.lua._helpers import SENTINEL
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua.models import GameNotification
 from civ_mcp.lua.espionage import SPY_OPERATIONS
-from civ_mcp.lua._query_lib import LUA_NOTIFICATION_IDS
+from civ_mcp.lua._query_lib import LUA_NOTIFICATION_IDS, LUA_PROMOTION_AVAILABLE
 from civ_mcp.lua.turn_readiness import LUA_CITY_RANGE, LUA_TURN_READINESS
 
 
@@ -388,7 +388,7 @@ print("{SENTINEL}")
 
 
 def build_notifications_query() -> str:
-    return LUA_JSON + LUA_NOTIFICATION_IDS + LUA_CITY_RANGE + r"""
+    return LUA_JSON + LUA_NOTIFICATION_IDS + LUA_CITY_RANGE + LUA_PROMOTION_AVAILABLE + r"""
 local rows,emit=rowSink()
 local me = Game.GetLocalPlayer()
 local nm = NotificationManager
@@ -440,7 +440,7 @@ if complete then
                 end
                 if typeName=="NOTIFICATION_UNIT_PROMOTION_AVAILABLE" then
                     -- A spy's promotion target can remain valid even after its death.
-                    local present
+                    local present,available
                     pcall(function()
                         if entry:IsTargetValid()~=true then return end
                         local owner,id,kind=entry:GetTarget()
@@ -448,9 +448,30 @@ if complete then
                         if type(id)~="number" or id<0 or id%1~=0 then return end
                         local unit=Players[me]:GetUnits():FindID(id)
                         if unit==nil then present=false
-                        elseif unit:GetID()==id and unit:GetOwner()==me then present=true end
+                        elseif unit:GetID()==id and unit:GetOwner()==me then
+                            present=true
+                            available=promotionAvailable(unit)
+                        end
                     end)
-                    emit("NOTIF", typeName, msg, turn, x, y, summary, blocking, present)
+                    emit("NOTIF", typeName, msg, turn, x, y, summary, blocking, present, available)
+                elseif typeName=="NOTIFICATION_CHOOSE_CITY_PRODUCTION" then
+                    -- An occupied wonder site triggers the same notification as a completed build.
+                    local target,unknownHead
+                    pcall(function()
+                        if entry:IsTargetValid()~=true then return end
+                        local owner,id,kind=entry:GetTarget()
+                        if owner~=me or not kind or kind~=PlayerComponentTypes.CITY then return end
+                        if type(id)~="number" or id<0 or id%1~=0 then return end
+                        local city=Players[me]:GetCities():FindID(id)
+                        if not city or city:GetID()~=id or city:GetOwner()~=me then return end
+                        local q=city:GetBuildQueue()
+                        local n=q:GetSize()
+                        if type(n)~="number" or n<0 or n%1~=0 then return end
+                        if n==0 then target,unknownHead=id,false;return end
+                        local hash=q:GetCurrentProductionTypeHash()
+                        if type(hash)=="number" and hash%1==0 then target,unknownHead=id,hash==0 end
+                    end)
+                    emit("NOTIF", typeName, msg, turn, x, y, summary, blocking, target, unknownHead)
                 else
                     emit("NOTIF", typeName, msg, turn, x, y, summary, blocking)
                 end
@@ -468,15 +489,35 @@ print("{SENTINEL}")
 
 
 def _notification(parts: list) -> GameNotification:
-    if (len(parts) not in (7, 8, 9) or not parts[1]
-            or (len(parts) == 9 and parts[1] != "NOTIFICATION_UNIT_PROMOTION_AVAILABLE")
-            or any(v is not None and type(v) is not bool for v in parts[7:])
+    if (len(parts) not in (7, 8, 9, 10) or not parts[1]
+            or (len(parts) >= 8 and parts[7] is not None and type(parts[7]) is not bool)
             or any(type(parts[index]) is not str for index in (1, 2, 6))
             or any(type(parts[index]) is not int for index in (3, 4, 5))):
         raise ValueError("truncated or unexpected notification fields")
     type_name, message, turn, x, y, summary = parts[1:7]
     blocking = parts[7] if len(parts) >= 8 else None
-    present = parts[8] if len(parts) == 9 else None
+    present = available = unknown_head = None
+    hint = NOTIFICATION_TOOL_MAP.get(type_name)
+    if type_name == "NOTIFICATION_CITY_RANGE_ATTACK":
+        hint = "city list" if blocking else None
+    if len(parts) > 8:
+        if type_name == "NOTIFICATION_UNIT_PROMOTION_AVAILABLE":
+            present = parts[8]
+            available = parts[9] if len(parts) == 10 else None
+            if (any(v is not None and type(v) is not bool for v in parts[8:])
+                    or (available is not None and present is not True)):
+                raise ValueError("invalid promotion observation")
+            if blocking is False and (present is False or available is False):
+                hint = None
+        elif type_name == "NOTIFICATION_CHOOSE_CITY_PRODUCTION" and len(parts) == 10:
+            target, unknown_head = parts[8:]
+            if (target, unknown_head) != (None, None) and (
+                    type(target) is not int or not 0 <= target <= 0xFFFFFFFF or type(unknown_head) is not bool):
+                raise ValueError("invalid production observation")
+            if unknown_head:
+                hint = f"city production {target}"
+        else:
+            raise ValueError("unexpected notification observation")
     return GameNotification(
         type_name=type_name,
         message=message,
@@ -484,9 +525,10 @@ def _notification(parts: list) -> GameNotification:
         x=x,
         y=y,
         is_action_required=blocking if blocking is not None else type_name in _DECISION_NOTIFICATIONS,
-        resolution_hint=("city list" if blocking else None) if type_name == "NOTIFICATION_CITY_RANGE_ATTACK" else (
-            None if present is False and blocking is False else NOTIFICATION_TOOL_MAP.get(type_name)),
+        resolution_hint=hint,
         promotion_unit_present=present,
+        promotion_available=available,
+        production_head_unknown=unknown_head,
         summary=summary,
     )
 

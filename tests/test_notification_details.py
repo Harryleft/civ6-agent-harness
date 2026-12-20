@@ -243,3 +243,66 @@ def test_terminal_reminder_becomes_history_even_if_native_notice_persists(finish
     report = narrate_notifications(asyncio.run(game.get_notifications()))
     assert "GAME OVER" in report and "T60" in report
     assert "Action Required" not in report and "->" not in report
+
+
+@pytest.mark.parametrize("qualification", ["false", "true", "nil", "0"])
+def test_notice_is_not_proof_of_current_promotion_eligibility(qualification):
+    conn = NotificationConn()
+    conn.lua.execute("""
+PlayerComponentTypes={UNIT=1}
+EndTurnBlockingTypes={NO_ENDTURN_BLOCKING=0}
+entry.GetTypeName=function() return "NOTIFICATION_UNIT_PROMOTION_AVAILABLE" end
+entry.GetMessage=function() return "单位可升级" end
+entry.GetSummary=function() return "哈马迪可升级。" end
+entry.GetAddedTurn=function() return 227 end
+entry.GetEndTurnBlocking=function() return 0 end
+entry.IsTargetValid=function() return true end
+entry.GetTarget=function() return 0,1900555,1 end
+local u={GetID=function() return 1900555 end,GetOwner=function() return 0 end}
+Players[0].GetUnits=function() return {FindID=function() return u end} end
+UnitCommandTypes={PROMOTE=2}
+UnitCommandResults={PROMOTIONS=4}
+GameInfo={UnitPromotions={[33]={Index=33}}}
+UnitManager={CanStartCommand=function(unit,op,ui,results)
+ assert(unit==u and op==2 and ui==false and results==true)
+ return QUALIFIED,{[4]={33}}
+end}
+""".replace("QUALIFIED", qualification))
+    notice, = asyncio.run(GameState(conn).get_notifications())
+    assert notice.promotion_unit_present is True
+    assert notice.promotion_available is {"true": True, "false": False}.get(qualification)
+    for text in (narrate_notifications([notice]), GameState._build_turn_report(227, 228, [], [notice])):
+        assert "哈马迪" in text
+        assert ("promotion unavailable now" in text) == (qualification == "false")
+        assert ("promotion eligibility unknown" in text) == (qualification in {"0", "nil"})
+        assert ("unit list" in text) == (qualification != "false")
+
+
+@pytest.mark.parametrize("size,current,expected", [
+    ("0", "0", False), ("1", "0", True), ("1", "-249", False),
+    ("1", "nil", None), ("-1", "0", None), ("0.5", "0", None),
+])
+def test_production_choice_never_proves_completion_over_an_interrupted_queue(size, current, expected):
+    conn = NotificationConn()
+    conn.lua.execute("""
+PlayerComponentTypes={CITY=2}
+EndTurnBlockingTypes={NO_ENDTURN_BLOCKING=0}
+entry.GetTypeName=function() return "NOTIFICATION_CHOOSE_CITY_PRODUCTION" end
+entry.GetMessage=function() return "选择生产项目" end
+entry.GetSummary=function() return "该城市的生产已完成。" end
+entry.GetEndTurnBlocking=function() return 123 end
+entry.IsTargetValid=function() return true end
+entry.GetTarget=function() return 0,131073,2 end
+local q={GetSize=function() return SIZE end, GetCurrentProductionTypeHash=function() return HASH end}
+local c={GetOwner=function()return 0 end,GetID=function()return 131073 end,GetBuildQueue=function()return q end}
+Players[0].GetCities=function() return {FindID=function()return c end} end
+""".replace("SIZE", size).replace("HASH", current))
+    notice, = asyncio.run(GameState(conn).get_notifications())
+    assert notice.production_head_unknown is expected and notice.is_action_required
+    for text in (narrate_notifications([notice]), GameState._build_turn_report(227, 228, [], [notice])):
+        assert "选择生产项目" in text
+        if expected:
+            assert "生产已完成" not in text and "completion unconfirmed" in text
+            assert "city production 131073" in text
+        else:
+            assert "city list" in text and "queue nonempty" not in text
