@@ -2607,3 +2607,202 @@
 {"session": "HZ", "sequence": 203, "event": "pending", "raw_line_sha256": "049758094a04c4a9848a746e88c7dbd80a4d3418fc25487f64787dad7d4036e6"}
 {"session": "HZ", "sequence": 206, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "185b8118cfa5e879195139bb08d98586721a5052fd6c0543ef6a49ff790ff410"}
 {"session": "HZ", "sequence": 208, "event": "pending", "raw_line_sha256": "684bb94aa3a74843aade842d1dac7f7e8e22bef8dda0a40099563a574a56d542"}
+{"session": "IA", "sequence": 3, "event": "pending", "raw_line_sha256": "4fe5fedc444e3a49de4a9b25a69cf1b26677b6095b1df91314c3a0092c774965"}
+{"session": "IA", "sequence": 6, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "229c41ef3a4a466419923d6bf1c846b0c437658c4fc8e7c4af879d8adcbe92ca"}
+{"session": "IA", "sequence": 9, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "65516c819861f1093ef20783e9fa8b2566ea01bb99b221301a943915f1348e78"}
+{"session": "IA", "sequence": 18, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "eae3515913260f58d6cbef641e4b9d248dce8b6fbaa131ef302e162cb2b01814"}
+{"session": "IA", "sequence": 21, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "0a1e40c934b95354efde25ebfa419cb95d443693ec452dd963d0e3078d1af833"}
+{"session": "IA", "sequence": 24, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "7d50775c5bc1416a4c4b6035f7e5bb74c753673849c941446b73c5ad71978dc5"}
+{"session": "IA", "sequence": 27, "tool": "get_purchasable_tiles", "disposition": "error", "raw_line_sha256": "8a232ebc8a730e777606bea60801b88817b30d9bb17998f41f2c9fcf018f55f2"}
+{"session": "IA", "sequence": 30, "tool": "get_purchasable_tiles", "disposition": "error", "raw_line_sha256": "a7e7162a9c48c42fadaf1c42f0ba327413b2afd88b32630ac4d1dc0fa139ab38"}
+{"session": "IA", "sequence": 33, "tool": "get_city_workforce", "disposition": "ready", "raw_line_sha256": "7c19d0949b5428ff3a880fe488bc3281cba5b7dbdc784872401291c7688d7ec2"}
+{"session": "IA", "sequence": 35, "event": "pending", "raw_line_sha256": "563f1ddfcc71b6dddcfb87c252cf02ab6acaaba97b7ad34eca802c9646cb4b95"}
+{"session": "IA", "sequence": 38, "tool": "get_map_area", "disposition": "observed", "raw_line_sha256": "8b860e431fcb38b2b8f2bfbd8edc83af7683042906a0c0924c2606b58fc2067f"}
+{"session": "IA", "sequence": 41, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "bbc513fc097bbd3f37479a8f99fd0fee73ebdebbd5bc1c521ec25ce18d72ed16"}
+{"session": "IA", "sequence": 44, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "0dc69ef930ada6090476ec9db7922480c5290bcb2c59810fa8185e55bda2d57f"}
+{"session": "IA", "sequence": 47, "tool": "purchase_tile", "disposition": "not_submitted", "raw_line_sha256": "7b1ca1e774956adf2b56db03e6352ea0e65d3d2af48b1aaf80b34c06535dcbc9"}
+{"session": "IA", "sequence": 49, "event": "pending", "raw_line_sha256": "bd11879582d5f2b69ab9f4669b0557523c4fcf3c9b2c7d1dd04d3c7c98e47269"}
+{"session": "IA", "sequence": 52, "tool": "purchase_tile", "disposition": "not_submitted", "raw_line_sha256": "c321a61d596a14cb21058f2075175d0bf70738a1dcedd51056a8901f59ecca72"}
+{"session": "IA", "sequence": 54, "event": "pending", "raw_line_sha256": "2e6807be4ef3715838c163c218c63058964b94b8218dc10992ba3ec8c62b2b8e"}
+{"session": "IA", "sequence": 57, "tool": "get_city_workforce", "disposition": "ready", "raw_line_sha256": "762584dbe5f08ff2b6086adb70eeb80fba0bb08f325e04036067c19a75fa59a7"}
+{"session": "IA", "sequence": 60, "tool": "get_city_workforce", "disposition": "ready", "raw_line_sha256": "acba46f104b6d96f26828d12b67d98b37c6d9aa6608dfaad2e2ca0a3950404ee"}
+{"session": "IA", "sequence": 63, "tool": "get_policies", "disposition": "observed", "raw_line_sha256": "2620aa6c237a510571e2879e76511cfeb471ba376ab0c4e98b60b3742572e9f3"}
+{"session": "IA", "sequence": 66, "tool": "set_policies", "disposition": "unknown", "raw_line_sha256": "ecae71e548d8d2da771b66675f26c143fd2bfb82fe0751952e39421c4b780c29"}
+{"session": "IA", "sequence": 68, "event": "pending", "raw_line_sha256": "5905dbb34647aef89d4ac2bfc71df6822d551eb3b223ef3203d13b85f3622d4c"}
+{"session": "IA", "sequence": 71, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "24075e669539a261a5a7ea358dbf031467e279d1bca43e36162f60419cc2a78c"}
+{"session": "IA", "sequence": 74, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "8d9156a8c850c9d1e603a13166477d1365dd7e3102e571e39a5122461e715532"}
+{"session": "IA", "sequence": 77, "tool": "purchase_tile", "disposition": "not_submitted", "raw_line_sha256": "fd0b08e5f809f0e3f8abd25e7881e0132703404323a141b41c315a88022ffebf"}
+{"session": "IA", "sequence": 79, "event": "pending", "raw_line_sha256": "7f5d4fa36e090569961d28abc4970e29158c6042d2403ae5e753dca132fbce6b"}
+{"session": "IA", "sequence": 82, "tool": "get_policies", "disposition": "observed", "raw_line_sha256": "88a040ad91ac7b7f2bbe18079264164553998dc29d3d408f077bb267ad23dc5d"}
+{"session": "IA", "sequence": 85, "tool": "set_policies", "disposition": "confirmed", "raw_line_sha256": "c9237ed91fa88e7bf880907b8e50607f41f3ebb73f903e3af828b569239b4755"}
+{"session": "IA", "sequence": 87, "event": "pending", "raw_line_sha256": "f8df16ca65ed1b3154be798e9d591bedd5d7131e7c69dbc843765dbd94fb48d5"}
+{"session": "IA", "sequence": 90, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "88cb01f28a20dad688121680154fcf317c8135b2a7062177c1681c9568d5b5a8"}
+{"session": "IA", "sequence": 93, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "64e032914db4e15d7f950164637fcdb26924b54d593021d5c0b8a6adb1e8623c"}
+{"session": "IA", "sequence": 96, "tool": "purchase_tile", "disposition": "confirmed", "raw_line_sha256": "dedfb52c0bb9511a13d524b6c650f904b4834d2846575a037b9dabb244eced9e"}
+{"session": "IA", "sequence": 98, "event": "pending", "raw_line_sha256": "755679595cc3e20ddf5218a1c83676c3b6fb6ac14424677795e92a561ab5c1bf"}
+{"session": "IA", "sequence": 101, "tool": "get_map_area", "disposition": "observed", "raw_line_sha256": "c79fe21b20b1fd3086dc85a227b00df27c660f71177df413303b19108696dd6f"}
+{"session": "IA", "sequence": 104, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "08b27bbc77cbe7929cc2230f255ef5a1eb4a37f3654464b93d22725b81bd8853"}
+{"session": "IA", "sequence": 107, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "fa504bcda2279d8e940d6388bdc1f866fcb3d35bd384dd0ba3454d05218ce944"}
+{"session": "IA", "sequence": 110, "tool": "get_city_workforce", "disposition": "ready", "raw_line_sha256": "e60b7024bea4692885b04c2e8b90313afa3d9ee11254273f5090928c3adf46d1"}
+{"session": "IA", "sequence": 113, "tool": "get_city_workforce", "disposition": "ready", "raw_line_sha256": "46264aec1b4362ee86f97de587e66b64801517a313833bcea849655c9d2cceb8"}
+{"session": "IA", "sequence": 116, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "9c11b98c22eb6e640ea0a209972d5b491838c1b2ea06421969460ce4475fa1c2"}
+{"session": "IA", "sequence": 119, "tool": "get_game_overview", "disposition": "observed", "raw_line_sha256": "741c60a71be21c7a0cc33b4a04118f749fcaa9ba954a062b7c15b34cb3fef03c"}
+{"session": "IA", "sequence": 122, "tool": "purchase_tile", "disposition": "not_submitted", "raw_line_sha256": "2707befde78285a16ab3f6bc94cb6ad42fff21f9f9b280a438b5d8f4d90a6183"}
+{"session": "IA", "sequence": 124, "event": "pending", "raw_line_sha256": "70748e963bf2779d376c85a53410a54a01c5bb224c335b6e58813deeef6c91ec"}
+{"session": "IA", "sequence": 127, "tool": "purchase_tile", "disposition": "not_submitted", "raw_line_sha256": "6ffa1fa1def79d61e1141b39aaa8900f3b3ba22963f65d45aa07b409edf994ae"}
+{"session": "IA", "sequence": 129, "event": "pending", "raw_line_sha256": "6db144a08444ff6b54e2e1469985c673aa638e99f5b24a3246cc6e965be1fb09"}
+{"session": "IA", "sequence": 132, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "64ecc8d8bb603208934fee6935ee547c5b98a7ab7c8f3a2189eb1dbc60a4efa1"}
+{"session": "IA", "sequence": 135, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "2ecadb545c2260e6fb747f9cc367efcef8247db38af3969e9443ef4fa919fc08"}
+{"session": "IA", "sequence": 138, "tool": "get_map_area", "disposition": "observed", "raw_line_sha256": "d8bb5e0b157bbead02cac269d820ee779cdfacc72d29c9ec83602909e1f6ef04"}
+{"session": "IA", "sequence": 140, "event": "pending", "raw_line_sha256": "582257ccf26a0d41c8cd72b4c7ad7978c65e040b97033f106f1450f9ebd9611c"}
+{"session": "IA", "sequence": 142, "event": "pending", "raw_line_sha256": "f3e46850550c695a33c474385120af3fa8b8c40fb8f90495c7d48d05a47c5130"}
+{"session": "IA", "sequence": 145, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "272ab39ac6903a05de11c00af27ecdead081c5a0536ad3640c27063d151beebe"}
+{"session": "IA", "sequence": 148, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "1f8c8028ae1b888ec6e854b11a4cd1f7da1914a43276743a66a2113081bbac7f"}
+{"session": "IA", "sequence": 151, "tool": "get_game_overview", "disposition": "observed", "raw_line_sha256": "115e54392a5632d6cfa45b1161a3754ee3766c0a6f0bff610661c37fe9ad5c1d"}
+{"session": "IA", "sequence": 154, "tool": "get_units", "disposition": "observed", "raw_line_sha256": "f82e9ca133a00c951bd2e768e92eafb78e7c5c898aeb8706b084abb06c228a28"}
+{"session": "IA", "sequence": 157, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "b04f0b9ef1106bf44c7ec903035dff423912883808ba6d59e60dcef38415ad67"}
+{"session": "IA", "sequence": 159, "event": "pending", "raw_line_sha256": "cc31965f06b06ef383b550d3efaa273fc647818a020147992643d6b083afae25"}
+{"session": "IA", "sequence": 162, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "a8c033c7dfe109f0b82ffbfe4b716d89ec56d8da916ebf54fa0f8f62b4d8298f"}
+{"session": "IA", "sequence": 164, "event": "pending", "raw_line_sha256": "cf1174f77cabab98348fae745d9430395fcb811c401e9d3f1835694f05ca8b22"}
+{"session": "IB", "sequence": 3, "event": "pending", "raw_line_sha256": "d4ebb1b75a8852fd5ea8c994e0ceac6843e4c79dd39202d4449981ab67d14b6a"}
+{"session": "IB", "sequence": 6, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "421a57d0a37361c623390765a5884105c1dd97b1f7d3084bc88edfbfff49beb3"}
+{"session": "IB", "sequence": 9, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "ec0ce1b6058b973cd5f7c2cdbaea4729819c0f41bf805c537b18dca4ebea5dc1"}
+{"session": "IB", "sequence": 18, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "68fe1c2401eeb66f44bd38763d80baf82ad39836d726cabe4f01ba4b981ff32c"}
+{"session": "IB", "sequence": 21, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "3560eb0d4af650046b35c2d83703a283843d23922da7f1d2bff41099b94d94d9"}
+{"session": "IB", "sequence": 24, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "6c9ebdb1573d030bb8f025f1bd1a3befce45701dab406063df9009fefcb05a4a"}
+{"session": "IB", "sequence": 27, "tool": "get_purchasable_tiles", "disposition": "error", "raw_line_sha256": "038aa08ca8cad2126fc49ecc47d28b82626d3f5ed30c71f8d7ea0d4f0a8531d1"}
+{"session": "IB", "sequence": 30, "tool": "get_purchasable_tiles", "disposition": "error", "raw_line_sha256": "f21fd8e61775be0012455c6b586e5fe0387f2f30de6adba7baef827d7ac904e6"}
+{"session": "IB", "sequence": 33, "tool": "get_city_workforce", "disposition": "ready", "raw_line_sha256": "c1814d03a7c72dbe752125dc93739952e8db5f1794e380580c5517ece72425c2"}
+{"session": "IB", "sequence": 35, "event": "pending", "raw_line_sha256": "3aa82fd4ffcb7cdfec9f6ad2adbfba666bc1530c159fe20e86f9a7266ef5c188"}
+{"session": "IB", "sequence": 38, "tool": "get_map_area", "disposition": "observed", "raw_line_sha256": "ad47d5b958e8a4e4519f63dc848b07b80e4e7911a1a2cadfdb6557a2be651002"}
+{"session": "IB", "sequence": 41, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "4f87d361321737c322b8b503aebce583c8707d99420288788a4ad26dd00814d8"}
+{"session": "IB", "sequence": 44, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "309e15b8b509360a116490812615658794d4221982990f3bed90db79bf5911d9"}
+{"session": "IB", "sequence": 47, "tool": "purchase_tile", "disposition": "not_submitted", "raw_line_sha256": "99f671b51df419d353f5e5db7dc05f1fb4847f11dc2761adc30c91c2711c42c5"}
+{"session": "IB", "sequence": 49, "event": "pending", "raw_line_sha256": "5c3437b7220ec0678fc462dbc7e3fcbea4a584a28036966538d92465f312ab36"}
+{"session": "IB", "sequence": 52, "tool": "purchase_tile", "disposition": "not_submitted", "raw_line_sha256": "20dd9ffd3d27033ad51e2a87ce97dcc50b533323b5401ac33099300450105ce1"}
+{"session": "IB", "sequence": 54, "event": "pending", "raw_line_sha256": "9cfdfff138cfe5e8288c8592bc5f6ac7ac23fe98e2c40e6cbf986c421c801b83"}
+{"session": "IB", "sequence": 57, "tool": "get_city_workforce", "disposition": "ready", "raw_line_sha256": "5b13106580671cf2414f0d5aac35a6b48e68ddd22f8ed8b0b5b64b71d71052fa"}
+{"session": "IB", "sequence": 60, "tool": "get_city_workforce", "disposition": "ready", "raw_line_sha256": "404ae9dc816eb8bf568df4999b9951cc587b4c1fa01e0c2c991a92ae8f9ebede"}
+{"session": "IB", "sequence": 63, "tool": "get_policies", "disposition": "observed", "raw_line_sha256": "e014d4485139b893a5d06f610a09384fd3ab5f79494e3eb04b9cab4504d32821"}
+{"session": "IB", "sequence": 66, "tool": "set_policies", "disposition": "confirmed", "raw_line_sha256": "cacfcfe2126bd1324ba8feefb12060ed1bcc2bc2321daafc3a14ba43817b8fe5"}
+{"session": "IB", "sequence": 68, "event": "pending", "raw_line_sha256": "e4fd8e3da27adce3da08518ff05104f66ddc67e288f6fa14d5523c20bcba33fb"}
+{"session": "IB", "sequence": 71, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "c2bc877206304ce1475dfebfabf3878ae21cb848322d2384078fc4513aad145f"}
+{"session": "IB", "sequence": 74, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "40a5bee6a40011aba2932e202e05545696dc301c0c0802390ea8e6f25ff1cebc"}
+{"session": "IB", "sequence": 77, "tool": "get_policies", "disposition": "observed", "raw_line_sha256": "a661ffa7c0c9e8c7266ae6fda9d296b76c4a0b79828844b560177210941b6768"}
+{"session": "IB", "sequence": 79, "event": "pending", "raw_line_sha256": "95cb932e703f577b9051e727fbe9fbacbb0e5ef06c976a1569695d65f6b189bd"}
+{"session": "IB", "sequence": 82, "tool": "get_policies", "disposition": "observed", "raw_line_sha256": "786c50a37bbfcbe365c1beac2028aeb5b7f99e6d0f1a27318af2ccb7a691e7ff"}
+{"session": "IB", "sequence": 85, "tool": "get_game_overview", "disposition": "observed", "raw_line_sha256": "8931e8ec17aaf815ad5db8cb76013b1c509a91c67cbf1e19d665f56a4f195b36"}
+{"session": "IB", "sequence": 87, "event": "pending", "raw_line_sha256": "976ef7b86f449a8c7c34ed062c199f29771c0235d06154d17fd4a598df9a5f3d"}
+{"session": "IB", "sequence": 90, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "cd892ff621014c19c6d4e27e96ca1a3954975b18ea35ce650398bd7f6ae18ddd"}
+{"session": "IB", "sequence": 93, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "fab20880acb85ee656c333c4f4a45ee09d91a0b8953d3c36dd4587613c4ae50e"}
+{"session": "IB", "sequence": 96, "tool": "purchase_tile", "disposition": "confirmed", "raw_line_sha256": "aab6373f71e05fb746bcf99bdf69f176601b13eb3453a8dbbe57865267223c84"}
+{"session": "IB", "sequence": 98, "event": "pending", "raw_line_sha256": "64d259ae42a9e20d97def98e39927a096be79e8f21f19724a1a0b5ea48bb0bcd"}
+{"session": "IB", "sequence": 101, "tool": "get_map_area", "disposition": "observed", "raw_line_sha256": "a121e794c18dec9b0b005735542ac900ac9b5703f2626a2dc49ed27c055552da"}
+{"session": "IB", "sequence": 104, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "8aaa9b5e0a79477135a9739da0f6c4894a96cf4174b617e074bdde1ca953bf73"}
+{"session": "IB", "sequence": 107, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "d786c4e1ff91cc3415158ce172d86a7641ec0ae5725848119b85923f323ad9ec"}
+{"session": "IB", "sequence": 110, "tool": "get_city_workforce", "disposition": "ready", "raw_line_sha256": "91405740cf85cdf118ce8950ae68919904d13b1a7479a36eda675b6c1c0889c7"}
+{"session": "IB", "sequence": 113, "tool": "get_city_workforce", "disposition": "ready", "raw_line_sha256": "6d6d3970ce406326a4e12d9b86b643370c1f0ac440a0bafaf3b9668d96f5ac6e"}
+{"session": "IB", "sequence": 116, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "ce4d1613e41326ed128e895aa952af93af39b1a42e72f05d4207d95c6380fa44"}
+{"session": "IB", "sequence": 119, "tool": "get_game_overview", "disposition": "observed", "raw_line_sha256": "22d094ed44fb49270b7d97e1df3360a5f5aac6a9b73798847bee26addcf19614"}
+{"session": "IB", "sequence": 122, "tool": "purchase_tile", "disposition": "not_submitted", "raw_line_sha256": "48aa73901ea98695180a4434cb5dbaa21c0fff672229b27d7def98cdb540702b"}
+{"session": "IB", "sequence": 124, "event": "pending", "raw_line_sha256": "28777f6ad8500c7588711c97eb43d285f179301ec115b4a62c2d1293c525405d"}
+{"session": "IB", "sequence": 127, "tool": "purchase_tile", "disposition": "not_submitted", "raw_line_sha256": "ef465f9153e75c67ddb1f8e0b9671f17286c0a471af54bdb9beefcb52ab209e1"}
+{"session": "IB", "sequence": 129, "event": "pending", "raw_line_sha256": "1292842d1ea30d2f5087b3eb85105530e3553487fc1938fa869ddb1d04d2a761"}
+{"session": "IB", "sequence": 132, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "584ccd75c5e26529a1a99df61c98681e776ebefdf87d3dcc805cca3ff5c5e847"}
+{"session": "IB", "sequence": 135, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "d3b4bfe0cf279dea892cce53595de83a2c1892a5a83e32e4926340978caa5d43"}
+{"session": "IB", "sequence": 138, "tool": "get_map_area", "disposition": "observed", "raw_line_sha256": "71e1f58f54dbe8d111b0f070d89163d7b60e97216ab3acec2c16e638a4e54065"}
+{"session": "IB", "sequence": 140, "event": "pending", "raw_line_sha256": "f901cf26dbdab6c2d0c724506aba92304c58137c1d82f76772ebb7c207877517"}
+{"session": "IB", "sequence": 142, "event": "pending", "raw_line_sha256": "3ceddbc589fd8e8e4fd69813f152e9b582f03aa2b809831fd90f03f2be2c0435"}
+{"session": "IB", "sequence": 145, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "cc6ed74276b63e47ff91815b2cd700a9c1cb3024719b1391888c16bc78f74a33"}
+{"session": "IB", "sequence": 148, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "47e975f5e063ede7ba09039a0765da44473bca9b9f589ba63faeb8c5eae2def7"}
+{"session": "IB", "sequence": 151, "tool": "get_game_overview", "disposition": "observed", "raw_line_sha256": "cc5c9fa32d72822a9de9b5f5c236f595eb40ed6b86bcad69fac4f8c122c43fed"}
+{"session": "IB", "sequence": 154, "tool": "get_units", "disposition": "observed", "raw_line_sha256": "81407e7d94ae9d775ce2e2b18444a48ffa5c7b22602c0e8184de5e7b2d09e6dc"}
+{"session": "IB", "sequence": 157, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "d2df2000090e1a83c2ab5d75099cdf9a23c55bd3da1268364f4bb0f5ce9049a7"}
+{"session": "IB", "sequence": 159, "event": "pending", "raw_line_sha256": "bf94090498ea59bfa4c1be053ac587e06db08eef430f646fd5039a04d0738e31"}
+{"session": "IB", "sequence": 162, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "ad6fa73da19b8c68ce8834778219a250f918f9fbcf95b5dda61bac0aa3801054"}
+{"session": "IB", "sequence": 165, "tool": "set_policies", "disposition": "confirmed", "raw_line_sha256": "ab1b5b4ad3e1e4c2438ec449caeb0b91e2807fb4b852b0ee4640cb03483ec72d"}
+{"session": "IB", "sequence": 167, "event": "pending", "raw_line_sha256": "c187323b021dfff986f6fd3dad5ad968918ec782790e403d44c7f4a7d675f911"}
+{"session": "IB", "sequence": 170, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "76b3eea7b0149f8b436a6c461d2a8a8213f118bb49bada21fe0be3858077d180"}
+{"session": "IB", "sequence": 173, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "bd8eaddaa5fbb36275258174f6bf2443d14e4c434435654f2d6aa2c27c5cf7ef"}
+{"session": "IB", "sequence": 176, "tool": "purchase_tile", "disposition": "confirmed", "raw_line_sha256": "3193ade83f9b1b3428645898ce4d50d5e5182314d5697b64dd056c935039f58f"}
+{"session": "IB", "sequence": 178, "event": "pending", "raw_line_sha256": "9f8df7c6ad742cc95e4e95eb37a752f09e38975210cb19331bba3fd675e3038c"}
+{"session": "IB", "sequence": 181, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "436379ab3e4eadae6b6969a450621493243b44a50629394a81442233271c2e71"}
+{"session": "IB", "sequence": 184, "tool": "get_purchasable_tiles", "disposition": "observed", "raw_line_sha256": "5fcf6cb2b63aa87625712456b216543752dcb53137fa1ffbd2ebfe25abe253e5"}
+{"session": "IB", "sequence": 187, "tool": "get_city_workforce", "disposition": "ready", "raw_line_sha256": "9317b063d9d28d79d07980875d65a3ee051bc5753b6e139ae9801c28bcd2304f"}
+{"session": "IB", "sequence": 190, "tool": "get_city_workforce", "disposition": "ready", "raw_line_sha256": "2eecee1fd6a714fe5bfa331ea1b1b0a70487f5212755e2fe2eb34f40ba5c8e41"}
+{"session": "IB", "sequence": 193, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "a4a2624bf7ddbcfed64f36b630c776607b103ec89426c15ab9423b2f6c558410"}
+{"session": "IB", "sequence": 196, "tool": "purchase_tile", "disposition": "not_submitted", "raw_line_sha256": "5c372a5065d25827e683bb7c0164ef7e8f7f184b079df026c165787610c90ec0"}
+{"session": "IB", "sequence": 198, "event": "pending", "raw_line_sha256": "fe3786f0d7ce5affdae11d0614719d78729d6d000502ead1d8097bd53811679a"}
+{"session": "IB", "sequence": 203, "tool": "get_district_advisor", "disposition": "observed", "raw_line_sha256": "f4f9d88b42d1f5413cb2c688ab4e2b9ec026f4bd575d8fbaecb5aed249379878"}
+{"session": "IB", "sequence": 206, "tool": "get_district_advisor", "disposition": "observed", "raw_line_sha256": "e4b6c0a57df79041b3adaba552c25d4270b3e017322be6acb3cbf5a2993aed06"}
+{"session": "IB", "sequence": 211, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "cf623b790b1eada8c72c94e336cd31c0a9490473c6afe7dba242f4282dbb8126"}
+{"session": "IB", "sequence": 213, "event": "pending", "raw_line_sha256": "a9391105f5505d9c765aa00508b44971f924824bb34bbd38f22fa0eb67203258"}
+{"session": "IB", "sequence": 216, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "d4325e27c01edb5a96f60380e0f2d7767bd11603a3d21e73cafeb042f7a4fa60"}
+{"session": "IB", "sequence": 219, "tool": "set_city_production", "disposition": "not_submitted", "raw_line_sha256": "42e89de3f4a13f4ac11d492b978af00f7d7f7872e73ea2d8849a3c00e1d83652"}
+{"session": "IB", "sequence": 221, "event": "pending", "raw_line_sha256": "8935b87f4e07f5513b7dbff168c834e43b04e4a9fa5f568b3f5a7b98f375ab1b"}
+{"session": "IB", "sequence": 224, "tool": "set_city_production", "disposition": "confirmed", "raw_line_sha256": "f04fa807b784efd933118dd31bc290063b47fdf8955e66b268bbcae6af3208cd"}
+{"session": "IB", "sequence": 226, "event": "pending", "raw_line_sha256": "dac91de21fcc0373377e4204381be4e783378634cb522dc620eb93eca55a9e9e"}
+{"session": "IB", "sequence": 229, "tool": "get_district_advisor", "disposition": "observed", "raw_line_sha256": "6529d506ca978c83637605ffba735a17ce1fcef99f67d59e17e152ba4d90ec02"}
+{"session": "IB", "sequence": 232, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "1e9f4ecdaabafc7cad2fc9be4b0c8d70e23167fbc9af75ca1f71896ecd2c1c21"}
+{"session": "IB", "sequence": 235, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "651abb6489d3568852da4103bc99724d9b42922f14afefbe05a3c258dc194196"}
+{"session": "IB", "sequence": 238, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "7117a03e9a2c33b8496e50320894a85ab0db6110bea0f917c2e69bc4111847d8"}
+{"session": "IB", "sequence": 241, "tool": "get_map_area", "disposition": "observed", "raw_line_sha256": "684f86f9351c1372ec1a704f35e40cd095f0f8ca603801ffab867ae6584e8f5f"}
+{"session": "IB", "sequence": 243, "event": "pending", "raw_line_sha256": "051f869fed2f51f6f975ed2f2f8aa4bbba97baff24d03e716799384a0ce92015"}
+{"session": "IB", "sequence": 246, "tool": "set_city_production", "disposition": "confirmed", "raw_line_sha256": "3122b0565957e1c7352123eaedcdd5d73017e0e65ff3b556af4db180e657e83a"}
+{"session": "IB", "sequence": 248, "event": "pending", "raw_line_sha256": "3bc6220b477ea50e6538e7a3dcae039f5f00bb7ee378aaa1cdce98ebaa390426"}
+{"session": "IB", "sequence": 251, "tool": "get_district_advisor", "disposition": "observed", "raw_line_sha256": "84b975462b91af70682b44aa070dfdd54cf91d324707867d83131fc52658fd36"}
+{"session": "IB", "sequence": 254, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "992b558565d746b2a0e50827fa8d9b6fb204da16d98db70cce091bc06a6718dc"}
+{"session": "IB", "sequence": 257, "tool": "set_city_production", "disposition": "not_submitted", "raw_line_sha256": "d724e7086f04073ff6532d7d626b894584fc7e3cdb5397eace71d1c7bebc8106"}
+{"session": "IB", "sequence": 259, "event": "pending", "raw_line_sha256": "ffa464ba77dd9e7f2ea9debabb02356f4d49e0ec414bca5be1788812fa0509d5"}
+{"session": "IB", "sequence": 262, "tool": "get_district_advisor", "disposition": "observed", "raw_line_sha256": "a51764f345f54d9a25ffe16ab5f57d8cfcc4d161669073a49ba50eb09b406b3e"}
+{"session": "IB", "sequence": 265, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "27ec663dd13ee724076adb8b2a1410b5c7c08dad54a8dc38027ca2143f3eec67"}
+{"session": "IB", "sequence": 268, "tool": "set_city_production", "disposition": "confirmed", "raw_line_sha256": "ffaee0519d109039e5ecb0165096ea3045867c2b3db87cb55b14e828ab3d0b07"}
+{"session": "IB", "sequence": 270, "event": "pending", "raw_line_sha256": "0e3093133356911813ec2d81de4db66fb0483fd1f897dc6e7565e05e7504c172"}
+{"session": "IB", "sequence": 273, "tool": "set_city_production", "disposition": "confirmed", "raw_line_sha256": "8f062b21c3c0017a2d1ffc8bfbd042cf080f060c195fe889623fc878b1d0e43b"}
+{"session": "IB", "sequence": 275, "event": "pending", "raw_line_sha256": "8b766a309e5e4388f00f5207c97425ec80cc45bc427575890a1865b26f9ee4a7"}
+{"session": "IB", "sequence": 278, "tool": "end_turn", "disposition": "not_submitted", "raw_line_sha256": "7be5e6770ef2f6f8931efe4d66790832b738746c939d6a91c8f3e32b925193d5"}
+{"session": "IB", "sequence": 280, "event": "pending", "raw_line_sha256": "593c5235db0775178ffc5c9ef1a0f4d94e82539c80c76daecdf02eb91d77da28"}
+{"session": "IB", "sequence": 283, "tool": "get_units", "disposition": "observed", "raw_line_sha256": "4130cd414d6ccb65d1c132cdfe8f94ccb05203adbfcdae2cabf64e88e3e4e0bb"}
+{"session": "IB", "sequence": 286, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "48b084aa352b2129cf8fb17aabc371cad6b6addc2e8b75d18cef0c7598e406b3"}
+{"session": "IB", "sequence": 291, "tool": "city_action", "disposition": "confirmed", "raw_line_sha256": "67dd07683826b9d443f2629057a7afe47924f55bf16faf7618659e7f71ad63e4"}
+{"session": "IB", "sequence": 293, "event": "pending", "raw_line_sha256": "d1e2574b4672f0006fbd9f7912bf59f81e34625d6027e30c124170efa9bf62f5"}
+{"session": "IB", "sequence": 296, "tool": "city_action", "disposition": "confirmed", "raw_line_sha256": "ccaf2ffc919f577d9d4e8c5fa08e07a3f79a354856f6ae108c6ef5ea10afef81"}
+{"session": "IB", "sequence": 298, "event": "pending", "raw_line_sha256": "e0a86e59e81417d9a08705905f4134dabc50d7abf8bd71c02f892f46764bb3ac"}
+{"session": "IB", "sequence": 301, "tool": "unit_action", "disposition": "confirmed", "raw_line_sha256": "4db4090b819a5e7f20476b0fe70475a39cb67b445890adf7f9733373a0475fb1"}
+{"session": "IB", "sequence": 303, "event": "pending", "raw_line_sha256": "6120b16b70a7cdaee160c905495b61f0eef5877ac6848d860a7d060eb7529313"}
+{"session": "IB", "sequence": 306, "tool": "unit_action", "disposition": "confirmed", "raw_line_sha256": "c1fec30a144dcf0fb6737f965a0df7ebb127b71cadd35dc539ef58670cbd8538"}
+{"session": "IB", "sequence": 308, "event": "pending", "raw_line_sha256": "e0831f8661747a222eb0a7927cb42b40ed4a852f6430ece9d38b4b3d99a6ac73"}
+{"session": "IB", "sequence": 311, "tool": "unit_action", "disposition": "confirmed", "raw_line_sha256": "5554409360fc8f6496015cb185475c07418f310ad82731368d020aa58517705e"}
+{"session": "IB", "sequence": 313, "event": "pending", "raw_line_sha256": "a39225b9b27c6aeea69eadf8ed8e07dda08add9c8590f9dcb4d3aae9b7078e10"}
+{"session": "IB", "sequence": 316, "tool": "unit_action", "disposition": "confirmed", "raw_line_sha256": "966f7d057d768a2e82b2ee9136c57f04de49438758e320849f4dbc5913e05775"}
+{"session": "IB", "sequence": 318, "event": "pending", "raw_line_sha256": "c4bace7b4b8f9702b3dc6bd4eed9c1e6aa535463b449515684272eb297ae59ae"}
+{"session": "IB", "sequence": 321, "tool": "unit_action", "disposition": "confirmed", "raw_line_sha256": "9e8114ea64bb13d3a9eef58d4309ca32e141b97c9fcb610deedfa6ed0de15e2f"}
+{"session": "IB", "sequence": 323, "event": "pending", "raw_line_sha256": "f9c641766b4046f3181c2c8064cfa23fd6e8776851cb8bc7c523cfadca3248f2"}
+{"session": "IB", "sequence": 326, "tool": "unit_action", "disposition": "confirmed", "raw_line_sha256": "7ace0a0fc80fff02b048eab930133835b2de16c7201beb2f14c6722ae621eecf"}
+{"session": "IB", "sequence": 328, "event": "pending", "raw_line_sha256": "ca48f248fef4f8417c11b4132de1ce45cc3b4dfabbb617e5a9d75cbd399256a3"}
+{"session": "IB", "sequence": 331, "tool": "unit_action", "disposition": "confirmed", "raw_line_sha256": "06ecfbbecbea5f5ece12be022547ebf0ccc7a3a5dbcabac20df97cd3f5970c48"}
+{"session": "IB", "sequence": 333, "event": "pending", "raw_line_sha256": "0beb6f4a0d836752e08e69dd5c58f3b31544320f5f81bc6b1f626e36c1924710"}
+{"session": "IB", "sequence": 336, "tool": "unit_action", "disposition": "confirmed", "raw_line_sha256": "ebc6ba7bbe2518c851ba10d0557b2f197b0ffe2c0f9f265333e133634593d78d"}
+{"session": "IB", "sequence": 338, "event": "pending", "raw_line_sha256": "bb0ea42fcdba0e4c0809732ec05210e4925b77e41f946d1fb4f2f0dbfcbbd5d3"}
+{"session": "IB", "sequence": 341, "tool": "unit_action", "disposition": "confirmed", "raw_line_sha256": "a2494e9f6cc89c1b2838648ad6998eb25733e85ca1c3f75d8079e0c50f5883de"}
+{"session": "IB", "sequence": 343, "event": "pending", "raw_line_sha256": "7f72e3b04563764f57558a924a42ee4d0d73fcf96d25f16936c26a60bbbbc78f"}
+{"session": "IB", "sequence": 346, "tool": "unit_action", "disposition": "confirmed", "raw_line_sha256": "800105452b9415d4d48a81318ffbddad8a27738d82ddded7e0831462a4c3f810"}
+{"session": "IB", "sequence": 348, "event": "pending", "raw_line_sha256": "ced348dab2f6846a52593b360cff60fd0f64b2d4584336a51efcc3d4d06492a0"}
+{"session": "IB", "sequence": 351, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "28e7aa7f938eaf5900d63b418b7a15e58b9bf4307c79214ca575e0c34c605bd9"}
+{"session": "IB", "sequence": 354, "tool": "end_turn", "disposition": "confirmed", "raw_line_sha256": "1f6370b5022d63d04b3e3145e6222ab70fab54e8d29a458f808b8ec538a3a034"}
+{"session": "IB", "sequence": 356, "event": "pending", "raw_line_sha256": "174e86e3eb47cf0d9d2a8bae9cbd57137d3fd60460b2c8064d41565de259c44a"}
+{"session": "IB", "sequence": 359, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "c98c8cbe783d6318663007910e7b269d7b3aab6bdc007f130cf07f62e8121dc8"}
+{"session": "IB", "sequence": 362, "tool": "get_district_advisor", "disposition": "not_submitted", "raw_line_sha256": "1e4f649972206b793d972872f8ec73bd9cc86a3997a80eaae673fb96944813d2"}
+{"session": "IB", "sequence": 365, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "e01b36c007d43138d6e75d144ee48351b05e726d3c6fe52707d0ab0e9f78b668"}
+{"session": "IB", "sequence": 368, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "1bad8c97fdd05470bf17ad5ed83c67fa5b6da44391363b071c7160a8cad5d79b"}
+{"session": "IB", "sequence": 371, "tool": "get_map_area", "disposition": "observed", "raw_line_sha256": "e2c9f0001a5c4dce7dea75eaddd8b7859f76e0dadb97bb7e69d3f82b81afc27e"}
+{"session": "IB", "sequence": 374, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "d4078695ac4edb0f1a30c8894c30092867d35065f67ad26f5cb55d6b313a09ce"}
+{"session": "IB", "sequence": 376, "event": "pending", "raw_line_sha256": "0edc62b41b72a579c839dff70f6d47a65b2c83ffdf1dc11eb1ccdee44239b47d"}
+{"session": "IB", "sequence": 379, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "3799117557e5c0319612cf72243990865f71dd8e3ad04e3a43237ad4e5fe7965"}
+{"session": "IB", "sequence": 382, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "5cb16bb019a70ac2671b5806d71e45c3c179e126f25c58c18565100ef4d041b7"}
+{"session": "IB", "sequence": 385, "tool": "get_game_overview", "disposition": "observed", "raw_line_sha256": "11a2ef0d18d3c00cc54e79c3de99ae5f1e9b11a0554e39eb9769204e26b9303d"}
+{"session": "IB", "sequence": 388, "tool": "get_units", "disposition": "observed", "raw_line_sha256": "6038ff02062c0f5d1ce4bcdf321b4c0e26a51913c98939ca181c933901cf6532"}
+{"session": "IB", "sequence": 391, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "f5d2b0b5b571b9fd5545908b08f9f57b3165fa6f21bef376c69efa9d137ed517"}
+{"session": "IB", "sequence": 393, "event": "pending", "raw_line_sha256": "6190a27412e324ced89f8729674cf57fd8b617c5d5ca43fb16fcaa80590fc407"}
+{"session": "IB", "sequence": 396, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "3c873fa2ff671061e79047b822f27b0846b27d701d3ac7276b1db3fa86ae68bf"}
+{"session": "IB", "sequence": 398, "event": "pending", "raw_line_sha256": "88950d670d9e32efcca5bbfbedc5a0a35030ea9dfedbd5fcdf082dc9386879aa"}
