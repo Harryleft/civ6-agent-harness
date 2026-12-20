@@ -400,7 +400,7 @@ class GameStateConn(FakeConn):
             )],
             lq.build_units_query(): unit_frame([]),
             lq.build_cities_query(): _json_frame("CITY_JSON", [["CITY_COUNT", 0]]),
-            lq.build_stockpile_query(): [],
+            lq.build_stockpile_query(): _json_frame("STOCKPILE_JSON", []),
         }
         if lua in responses:
             self.calls.append(lua)

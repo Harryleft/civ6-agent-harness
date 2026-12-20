@@ -546,6 +546,8 @@ class TestSaveTools:
                 if failed_query == "cities":
                     raise ConnectionRefusedError("city facts unavailable")
                 return _load_cities()
+            if "STOCKPILE_JSON|" in query:
+                return _json_frame("STOCKPILE_JSON", [])
             return []
 
         conn.execute_write = write

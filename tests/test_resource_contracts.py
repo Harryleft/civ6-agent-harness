@@ -106,3 +106,9 @@ def test_resource_scan_rejects_untrustworthy_facts(rows):
 def test_incomplete_snapshot_cannot_prove_no_resources(rows):
     with pytest.raises(ValueError):
         lua.parse_stockpile_response(rows)
+
+
+def test_complete_empty_stock_and_truncated_stock_have_distinct_results():
+    assert lua.parse_stockpile_response(['STOCKPILE_JSON|{"schema_version":2,"rows":[],"row_count":0}']) == []
+    with pytest.raises(ValueError):
+        lua.parse_stockpile_response(['STOCKPILE_JSON|{"schema_version":2,"rows":[],"row_count":1}'])

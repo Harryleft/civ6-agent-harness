@@ -206,7 +206,7 @@ def _cities_response(*extra_rows):
 _OVERVIEW_LINE = _overview_response()
 _UNIT_LINE = _json_frame("UNITS_JSON", _unit_row())
 _CITY_LINE = _cities_response()
-_STOCKPILE_LINE = ["STOCKPILE|Iron|10|50|2|0|0"]
+_STOCKPILE_LINE = _json_frame("STOCKPILE_JSON", ["STOCKPILE", "IRON", 10, 50, 2, 0, 0, 0])
 
 
 class TestGetGameOverviewBootstrap:
