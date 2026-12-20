@@ -268,7 +268,8 @@ def _string_list(value):
 
 def _validate_spies(records, owner):
     slots = set()
-    exclusive = ("COUNTERSPY", "LISTENING_POST")
+    # GP47–79: neutralizing a governor excludes another attempt, not unrest.
+    exclusive = ("COUNTERSPY", "LISTENING_POST", "NEUTRALIZE_GOVERNOR")
     occupied = set()
     offered = set()
     stations = {}

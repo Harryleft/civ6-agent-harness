@@ -83,3 +83,18 @@ def test_occupied_listening_post_is_exclusive_on_its_plot(mutation, reverse):
         data[2:4] = reversed(data[2:4])
     with pytest.raises(ValueError):
         read(data)
+
+
+@pytest.mark.parametrize("other", ["FOMENT_UNREST", "NEUTRALIZE_GOVERNOR", "stale_offer"])
+def test_handan_governor_is_exclusive_but_different_missions_can_coexist(other):
+    # GP47→60→66→79: both can initially select the governor. After the first
+    # commitment only the different city-centre mission remains available.
+    data = handan(114)
+    data[2][10:17] = [[], "NEUTRALIZE_GOVERNOR", "on_mission", [], [], {}, 239]
+    if other != "stale_offer":
+        data[3][10:17] = [[], other, "on_mission", [], [], {}, 239]
+    if other == "FOMENT_UNREST":
+        assert len(read(data)) == 3
+    else:
+        with pytest.raises(ValueError):
+            read(data)
