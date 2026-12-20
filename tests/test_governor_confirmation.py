@@ -440,7 +440,7 @@ end
 
 @pytest.mark.parametrize("code", ["GOVERNOR_REFUSED", "GOVERNOR_IDLE_REFUSED"])
 def test_governor_refusal_points_to_native_eligibility_and_owned_promotions(code):
-    from civ_mcp.results import command_disposition
+    from civ_api import command_disposition
 
     action = "review_governor_idle" if code == "GOVERNOR_IDLE_REFUSED" else "promote_governor"
     result = command_disposition(action, {}, {}, {"code": code, "message": "refused"}, readonly=False)
