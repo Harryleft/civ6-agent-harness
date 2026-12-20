@@ -435,3 +435,86 @@ def test_blocked_purchase_cannot_continue_policy_or_redirect_to_unit_list():
     assert len(conn.unlocks) == 1 and not conn.submissions
     assert asyncio.run(server.set_policies(ctx, plan)).startswith("POLICIES_SET|")
     assert len(conn.unlocks) == len(conn.submissions) == 1
+
+
+@pytest.mark.parametrize("setup", [
+    "slots[2]=999",
+    "GameInfo.Policies.POLICY_CIVIL_PRESTIGE=GameInfo.Policies[1]",
+    "GameInfo.Policies[2].Index=-1;slots[2]=-1",
+])
+def test_policy_baseline_and_requested_identity_must_exist_before_noop_or_debit(setup):
+    conn = PolicyConn()
+    conn.lua.execute(setup)
+    result = asyncio.run(GameState(conn).set_policies(PLAN))
+    assert not conn.unlocks and not conn.submissions, result
+    assert result.outcome["status"] == "not_submitted", result
+
+
+@pytest.mark.parametrize("alter", [
+    # Put the previous card back with internally consistent IDs and hashes.
+    "r.final[2]=1;r.requested[2]='POLICY_NATURAL_PHILOSOPHY';r.add[2]=101",
+    # Alter an omitted slot and keep all requests intact.
+    "r.final[3]=6;r.add[3]=106",
+    # Make the tampered price and account still add up.
+    "r.cost=40;r.balance=900",
+])
+def test_paid_policy_continuation_remembers_the_original_request_and_untouched_slots(alter):
+    conn = PolicyConn()
+    native = conn.execute_write
+
+    async def redirect(code):
+        if "POLICY_CONTINUED|" in code:
+            conn.lua.execute("local r=__civmcpPolicyPlan;" + alter)
+        return await native(code)
+
+    conn.execute_write = redirect
+    state = GameState(conn)
+    for _ in range(2):
+        result = asyncio.run(state.set_policies(PLAN))
+        assert len(conn.unlocks) == 1 and not conn.submissions, result
+        assert "OUTCOME_UNKNOWN" in result and state.pending_action_blocks_mutations
+    assert conn.lua.eval("goldBalance") == 860
+
+
+@pytest.mark.parametrize("alter", [
+    "ignoreSubmission=true;callback=function()__civmcpPolicyPlan.final[2]=1 end",
+    "callback=function()local r=__civmcpPolicyPlan;r.unlockEntered=nil;r.unlockReturned=nil end",
+    "callback=function()GameInfo.Policies[2].PolicyType='POLICY_WRONG' end",
+])
+def test_policy_confirmation_does_not_accept_a_rewritten_target_or_payment_stage(alter):
+    conn = PolicyConn()
+    conn.lua.execute(alter + """
+local apply=culture.RequestPolicyChanges
+culture.RequestPolicyChanges=function(...)apply(...);callback()end
+""")
+    state = GameState(conn)
+    for _ in range(2):
+        assert "OUTCOME_UNKNOWN" in asyncio.run(state.set_policies(PLAN))
+    assert len(conn.unlocks) == len(conn.submissions) == 1
+    assert state.pending_action_blocks_mutations
+
+
+def test_policy_confirmation_rechecks_an_earlier_slot_after_reading_the_last_slot():
+    conn = PolicyConn()
+    conn.lua.execute("""
+local get=culture.GetSlotPolicy
+culture.GetSlotPolicy=function(self,slot)
+ if slot==3 and policyMade then slots[0]=-1 end
+ return get(self,slot)
+end
+""")
+    state = GameState(conn)
+    for _ in range(2):
+        assert "OUTCOME_UNKNOWN" in asyncio.run(state.set_policies(PLAN))
+    assert len(conn.unlocks) == len(conn.submissions) == 1
+    assert state.pending_action_blocks_mutations
+
+
+def test_valid_relocation_and_noop_have_one_total_payment_and_one_submission():
+    conn = PolicyConn()
+    state = GameState(conn)
+    plan = {1: "POLICY_NATURAL_PHILOSOPHY", 2: "POLICY_CIVIL_PRESTIGE", 3: "POLICY_URBAN_PLANNING"}
+    assert asyncio.run(state.set_policies(plan)).startswith("POLICIES_SET|")
+    assert conn.current_slots() == {0: 3, 1: 1, 2: 2, 3: 4}
+    assert asyncio.run(state.set_policies(plan)).startswith("POLICIES_UNCHANGED|")
+    assert len(conn.unlocks) == len(conn.submissions) == 1
