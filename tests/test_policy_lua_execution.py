@@ -397,3 +397,41 @@ def test_contradictory_policy_receipts_do_not_release_the_pending_gate(stage, da
     assert "OUTCOME_UNKNOWN" in asyncio.run(state.set_policies(PLAN))
     assert len(conn.unlocks) == 1 and len(conn.submissions) == int(stage == "CONFIRMED")
     assert state.pending_action_blocks_mutations
+
+
+def test_ready_receipt_starts_next_policy_stage_without_polling_it_again():
+    conn = PolicyConn()
+    native = conn.execute_write
+    ready_reads = 0
+
+    async def limited(code):
+        nonlocal ready_reads
+        rows = await native(code)
+        if any(line.startswith("POLICY_READY|") for line in rows):
+            ready_reads += 1
+            if ready_reads > 1:
+                # A repeated poll here can outrun the transport deadline.
+                await asyncio.sleep(1)
+        return rows
+
+    conn.execute_write = limited
+    result = asyncio.run(GameState(conn).set_policies(PLAN))
+    assert result.startswith("POLICIES_SET|"), result
+    assert ready_reads == 1 and len(conn.unlocks) == len(conn.submissions) == 1
+
+
+def test_blocked_purchase_cannot_continue_policy_or_redirect_to_unit_list():
+    conn = PolicyConn()
+    conn.lose_after = "unlock"
+    game = GameState(conn)
+    ctx = make_ctx(game=game)
+    plan = "2=POLICY_CIVIL_PRESTIGE 0=POLICY_DISCIPLINE"
+    assert "OUTCOME_UNKNOWN" in asyncio.run(server.set_policies(ctx, plan))
+    blocked = asyncio.run(server.purchase_tile(ctx, 65537, 11, 10))
+    data = blocked.outcome["data"]
+    assert not data["submitted"] and data["blocked_by"] == "action"
+    assert data["next_command"] == "policy set 0=POLICY_DISCIPLINE 2=POLICY_CIVIL_PRESTIGE"
+    assert data["pending_request"]["next_command"] == data["next_command"]
+    assert len(conn.unlocks) == 1 and not conn.submissions
+    assert asyncio.run(server.set_policies(ctx, plan)).startswith("POLICIES_SET|")
+    assert len(conn.unlocks) == len(conn.submissions) == 1

@@ -351,6 +351,10 @@ class ActionLifecycle:
                         if self.pending is pending: self.last_confirmation = confirmed
                         self._retire(pending, complete=pending.evidence is not None and pending.evidence.completes_journal_request)
                         return confirmed
+                    # Only the original request's _continue may send the next
+                    # stage. More reads cannot finish a stage that hasn't run.
+                    if pending.continuation and pending.scope_confirmable and pending.continuation.ready(pending.observed):
+                        return self.unknown("original action ready for its next stage")
                     if not wait or timing.remaining <= 0: return self.unknown()
                     await asyncio.sleep(min(interval, max(0, timing.remaining)))
         except (OSError, TimeoutError, LuaError, ValueError) as exc:

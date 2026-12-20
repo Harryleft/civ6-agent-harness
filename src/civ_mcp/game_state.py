@@ -250,7 +250,9 @@ class GameState:
                    else f"unit improve {i} {shlex.quote(a.intent[1])} --x {a.intent[2]} --y {a.intent[3]}"
                    if a.kind == "tile_action" and a.intent is not None and len(a.intent) == 4
                    else "city list" if k == "city" else "unit list")
-            if a.kind == "relationship" and a.intent:
+            if a.kind == "set_policies" and a.intent:
+                cmd = "policy set " + " ".join(shlex.quote(f"{slot}={card}") for slot, card in a.intent)
+            elif a.kind == "relationship" and a.intent:
                 target, action = a.intent
                 if self._actions.tool == "form_alliance":
                     cmd = f"diplomacy alliance {target} --type {action.removeprefix('ALLIANCE_')}"
@@ -260,7 +262,9 @@ class GameState:
                     cmd = f"diplomacy action {target} {action}"
             details["action"] = {"journal_id": self._actions.pending.journal_id, "kind": a.kind, "entity": a.entity,
                                  "request_id": a.request_id, "acknowledged": a.acknowledged, "submitted": a.submitted, "next_command": cmd}
-            if self.pending_action_confirmation_entry is not None:
+            if a.kind == "set_policies":
+                details["action"]["message"] = "Use the original policy plan to confirm or continue its unstarted stage."
+            elif self.pending_action_confirmation_entry is not None:
                 details["action"]["message"] = "The original action is unresolved. Use the listed original command only to confirm it."
         if self._turn_progress.pending:
             last = self._turn_progress.last_status
