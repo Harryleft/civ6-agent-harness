@@ -511,13 +511,11 @@ end
 
 def _production_head(kind: str, name: str) -> str:
     directive, field = _ORDER_FIELDS[kind]
-    # Hash-based estimates can describe a candidate even with an empty
-    # queue. Read the duration without a hash only for the verified head.
-    return W_CORE + LUA_INT + f"""
+    return LUA_INT + f"""
 local item=GameInfo.{_ITEM_TABLE_MAP[kind]}[{json.dumps(name)}]
 local bq=pCity:GetBuildQueue()
 local function productionHead()
- if not item or request.hash~=item.Hash or request.index~=item.Index or item.{field}~={json.dumps(name)} or not integer(item.Hash) or item.Hash==0
+ if not item or item.{field}~={json.dumps(name)} or not integer(item.Hash) or item.Hash==0
     or not integer(item.Index) or item.Index<0 then return nil end
  local size=bq:GetSize()
  if not integer(size) or size<1 or bq:GetCurrentProductionTypeHash()~=item.Hash then return nil end
@@ -526,6 +524,12 @@ local function productionHead()
     or head.{field}~=item.Index then return nil end
  return head
 end
+"""
+
+
+def _production_receipt(kind: str, name: str) -> str:
+    # Advisors also read the queue, without an active submission receipt.
+    return W_CORE + _production_head(kind, name) + f"""
 local function productionTurns()
  local ok,turns=pcall(function() return bq:GetTurnsLeft() end)
  return ok and integer(turns) and turns>=0 and tostring(turns) or "?"
@@ -536,7 +540,8 @@ local function sameOrder(head)
  bq=city:GetBuildQueue()
  item=GameInfo.{_ITEM_TABLE_MAP[kind]}[{json.dumps(name)}]
  local current=productionHead()
- if not current or not sameScope(request) or UI.IsGameCoreBusy()~=false then return false end
+ if not current or request.hash~=item.Hash or request.index~=item.Index
+    or not sameScope(request) or UI.IsGameCoreBusy()~=false then return false end
  if not head.Location then return not current.Location end
  return current.Location and current.Location.x==head.Location.x and current.Location.y==head.Location.y
 end
@@ -549,7 +554,7 @@ def build_verify_building_at(city_id: int, item_name: str, position: tuple[int, 
 local function pending(reason) print("BUILDING_PLACEMENT_UNCONFIRMED|"..reason); print("{SENTINEL}") end
 if pCity:GetOwner()~=me then return pending("owner") end
 local request=__civmcpProduction; if not request or request.token~={json.dumps(token)} or request.returned~=true then return pending("request") end
-{_production_head("BUILDING", item_name)}
+{_production_receipt("BUILDING", item_name)}
 local head=productionHead()
 if not head then return pending("queue") end
 if head.Location and (head.Location.x~={x} or head.Location.y~={y}) then return pending("queue_plot") end
@@ -594,7 +599,7 @@ def build_verify_production(city_id: int, kind: str, item_name: str, target: tup
  return false"""
     return end_lua(f"""{_lua_get_city(city_id)}
 local request=__civmcpProduction
-{_production_head(kind, item_name)}
+{_production_receipt(kind, item_name)}
 local verifiedHead
 local function matches()
  if not request or request.token~={json.dumps(token)} or request.returned~=true or pCity:GetOwner()~=me then return false end
