@@ -4,7 +4,7 @@ import json
 import re
 
 from civ_mcp.lua._helpers import SENTINEL, _bail, _bail_lua
-from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
+from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, decode_versioned_rows, valid_cells
 from civ_mcp.lua._query_lib import LUA_CITY_CENTER, LUA_CIV_IDS, LUA_DENSE_LEN, LUA_INT, LUA_READ_SAFE, end_lua
 from civ_mcp.lua.models import (AgendaInfo, CivInfo, DealItem, DealOptions, DiplomacyContext,
                                 DiplomacyModifier, DiplomacySession, PendingDeal, TestTradeItem,
@@ -606,7 +606,7 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
     singletons, centers = set(), set()
     our_strength = None
     # Bind children by player, even if the provider groups rows by record type.
-    records = decode_rows(lines, "DIPLOMACY_JSON")
+    version, records = decode_versioned_rows(lines, "DIPLOMACY_JSON")
     for parts in sorted(records, key=lambda row: row[0] != "CIV"):
         tag = parts[0]
         if tag not in ("CIV", "IDENTITY") and (
@@ -661,8 +661,9 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
                 civ.modifiers.append(DiplomacyModifier(score=parts[2], text=parts[3]))
                 civ.relationship_score += parts[2]
             elif tag == "ALLIANCE":
-                if not valid_cells(parts[2:], "si") or parts[3] < 0:
-                    raise ValueError("Invalid alliance level")
+                if (not valid_cells(parts[2:], "si") or not parts[2].strip() or parts[3] < 0
+                        or civ.diplomatic_state != "ALLIED" or civ.is_at_war):
+                    raise ValueError("Invalid alliance details")
                 civ.alliance_type, civ.alliance_level = parts[2:]
             elif tag == "MILITARY":
                 if not valid_cells(parts[2:], "ii") or min(parts[2:]) < 0:
@@ -705,8 +706,22 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
             else:
                 raise ValueError("Unknown diplomatic detail")
     for pid, civ in civs.items():
+        if version == 2 and civ.has_met and ("CIVCITIES", pid) not in singletons:
+            raise ValueError("Missing diplomatic city count")
         if ("CIVCITIES", pid) in singletons and civ.num_cities < len(civ.visible_cities):
             raise ValueError("Visible cities exceed the reported total")
+        if civ.diplomatic_state == "WAR" and not civ.is_at_war:
+            raise ValueError("War relation without matching war status")
+        if civ.is_at_war and civ.defensive_pact_with_us:
+            raise ValueError("Local defensive pact with a wartime opponent")
+        actions = set(civ.available_actions)
+        if (civ.has_embassy and "RESIDENT_EMBASSY" in actions
+                or civ.has_delegation and "DIPLOMATIC_DELEGATION" in actions):
+            raise ValueError("Diplomatic access already established")
+        if actions.intersection(ALLIANCE_ACTIONS) and (civ.diplomatic_state != "DECLARED_FRIEND" or civ.is_at_war):
+            raise ValueError("Alliance requires a declared friendship at peace")
+        if actions.intersection(WAR_ACTIONS) and civ.diplomatic_state in ("DECLARED_FRIEND", "ALLIED"):
+            raise ValueError("Declaration against a friend or ally")
         if civ.has_met and pid in identities: civ.civilization_type, civ.leader_type = identities[pid]
     return list(civs.values())
 

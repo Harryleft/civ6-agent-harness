@@ -343,6 +343,7 @@ def test_war_choices_name_only_supported_native_declarations():
     conn = EligibleAllianceConn()
     conn.enable_query_facts()
     conn.lua.execute("""
+pre_state=60
 local d=Players[0]:GetDiplomacy()
 d.CanDeclareWarOn=function() return true end
 d.IsDiplomaticActionValid=function(_,key,target,check)
