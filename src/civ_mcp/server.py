@@ -245,6 +245,10 @@ async def _logged(ctx: Context, tool_name: str, params: dict[str, Any], fn: Call
                 tag = str(exc).partition("|")[0]
                 if tag in {"TRADE_DESTINATIONS_UNKNOWN", "TRADE_DESTINATIONS_UNAVAILABLE"}:
                     code, command = tag, "trade routes"
+            if tool_name == "get_policies":
+                tag = str(exc).removeprefix("ERR:").partition("|")[0]
+                if tag in {"POLICY_NOT_FOUND", "POLICY_LOOKUP_MISMATCH"}:
+                    code, command = tag, "policy show"
             result = ResultText(f"Error: {exc}", kind="query" if cap.readonly else "action", status="error", code=code,
                                 data={"submitted": False if cap.readonly else None, "next_command": command})
         except BaseException:

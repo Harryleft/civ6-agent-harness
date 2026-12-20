@@ -91,7 +91,7 @@ local function assessment(same,unlocked,duration,previousEnd)
 end
 data.can_change=conditions.can_change_at_all;data.can_change_at_all=conditions.can_change_at_all
 data.change_conditions=conditions;data.current_government=scalar(current)
-data.eligibility_scope="InGame native choice preflight; Runtime pending gates still apply; keep-current acknowledges consideration; paid policy unlock is separate; eligibility is not a submission or completion guarantee"
+data.eligibility_scope="InGame native choice preflight; Runtime pending gates still apply; keep-current acknowledges consideration; paid policy unlock can also set the native civic_completed_this_turn flag. Use this flag for window checks only. Verify actual completions in research. Eligibility does not guarantee submission or completion"
 local governments_known=false;local government_count=0;local anyChange=false;local changeUnknown=false
 local previousEnd=NULL;local previousEndRead=false
 for row in GameInfo.Governments()do

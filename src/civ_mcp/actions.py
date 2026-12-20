@@ -125,6 +125,11 @@ def _native_refusal_code(receipt: str) -> str | None:
     return m[1] if (m := re.match(r"^ERR:(?:ERR:)?([A-Z][A-Z0-9_]*)(?=[|\s]|$)", receipt)) else "TOOL_REPORTED_ERROR"
 
 def _refusal_details(receipt: str, code: str | None) -> tuple[str, dict]:
+    if code == "POLICY_PLAN_REFUSED":
+        clean = receipt.splitlines()[0]
+        why = re.sub(r'^\[string "[^"]*"\]:\d+: ', '', clean.partition("|")[2]).removeprefix("ERR:").partition("|")[0]
+        if re.fullmatch(r"[A-Z][A-Z0-9_]*", why):
+            return clean, {"reason": why, "next_command": "policy show"}
     envoy = code in {"ENVOY_REFUSED", "KEEP_ENVOYS_REFUSED"}
     if envoy or code in {"ITEM_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED", "RELATIONSHIP_REFUSED", "TRADER_REFUSED"}:
         # Preserve the native tag before localization or a Lua traceback.

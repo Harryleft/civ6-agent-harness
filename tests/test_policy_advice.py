@@ -16,3 +16,36 @@ def test_obsolete_cards_are_excluded_from_default_and_explicit_inspection_explai
     candidate=read(conn,'POLICY_CIVIL_PRESTIGE').available_policies[0]
     assert candidate.obsolete is True and candidate.can_use_now is False
     assert candidate.reason=='POLICY_OBSOLETE'
+
+
+def test_policy_hints_only_offer_changes_in_an_open_window():
+    from civ_api import narrate_policies
+    conn = PolicyConn()
+    assert "POLICY_AGOGE" not in narrate_policies(read(conn))
+    conn.lua.execute("unlockCost=0;policyMade=true")
+    report = narrate_policies(read(conn))
+    assert "set_policies" not in report and "cost: free" not in report
+    conn.lua.execute("policyMade=false;slots[1]=-1")
+    assert "effects unverified" in narrate_policies(read(conn))
+
+
+def test_policy_lookup_failure_returns_to_the_roster():
+    from civ_api import server
+    from test_server import make_ctx
+    conn = PolicyConn()
+    response = asyncio.run(server.get_policies(make_ctx(game=GameState(conn)), "POLICY_ABSENT"))
+    assert response.outcome["code"] == "POLICY_NOT_FOUND"
+    assert response.outcome["data"]["next_command"] == "policy show"
+
+
+def test_inspect_only_the_requested_card():
+    import pytest
+    conn = PolicyConn()
+    lookup = conn.execute_write
+
+    async def redirected(code):
+        return await lookup(code.replace('local wanted="POLICY_CIVIL_PRESTIGE"', 'local wanted="POLICY_DISCIPLINE"'))
+
+    conn.execute_write = redirected
+    with pytest.raises(ValueError):
+        read(conn, "POLICY_CIVIL_PRESTIGE")

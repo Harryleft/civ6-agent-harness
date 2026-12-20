@@ -515,6 +515,8 @@ end
     async def get_policies(self, policy_type: str | None = None) -> lq.GovernmentStatus:
         rows, final = await self._gameplay_rows(lq.build_policies_query(policy_type), err_mode="raise")
         gov = lq.parse_policies_response(rows)
+        if policy_type is not None and [p.policy_type for p in gov.available_policies] != [policy_type]:
+            raise ValueError("POLICY_LOOKUP_MISMATCH|Requested card not confirmed")
         if final:
             gov.can_change_now, gov.change_reason, gov.available_policies = False, "GAME_OVER", []
         return gov

@@ -140,6 +140,6 @@ def parse_policy_confirmation(lines: list[str], token: str) -> str | None:
     if row[2] == 'SET':
         return 'POLICIES_SET|Complete original policy plan confirmed.'
     if row[2] == 'UNCHANGED':
-        return ResultText('POLICIES_UNCHANGED|Requested policies already active; no payment or submission.',
+        return ResultText('POLICIES_UNCHANGED|Requested slots unchanged. No payment or submission. Card effects unverified.',
                           kind="action", status="confirmed", data={"submitted": False, "noop": True})
     return None

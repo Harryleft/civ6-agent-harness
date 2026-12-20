@@ -37,10 +37,11 @@ class PolicyConn:
         self.lua.execute('''
 turn,seed,busy=41,719665280,false
 Game = {GetWinningTeam=function() return -1 end,GetLocalPlayer=function() return 0 end,GetCurrentGameTurn=function() return turn end}
-GameConfiguration={GetValue=function() return seed end}
+Game.IsAllowStrategicCommands=function()return true end
+GameConfiguration={IsPaused=function()return false end,GetValue=function() return seed end}
 PlayerConfigurations={[0]={GetCivilizationTypeName=function() return 'CIVILIZATION_SUMERIA' end}}
 Locale = {Lookup=function(value) return value end}
-PlayerOperations = {UNLOCK_POLICIES='unlock'}
+PlayerOperations = {UNLOCK_POLICIES=-1118702092}
 function applyUnlock()
  if GlobalParameters.GOVERNMENT_UNLOCK_WITH_FAITH~=0 then faithBalance=faithBalance-unlockCost
  else goldBalance=goldBalance-unlockCost end
@@ -88,6 +89,7 @@ unlockCost, goldBalance, faithBalance, policyMade = 140, 1000, 1000, false
 GlobalParameters = {GOVERNMENT_UNLOCK_WITH_FAITH=0}
 culture = {
     GetCostToUnlockPolicies=function() return unlockCost end,
+    IsInAnarchy=function()return false end,
     PolicyChangeMade=function() return policyMade end,
     GetCurrentGovernment=function() return 0 end,
     GetNumPolicySlots=function() return numSlots end,
@@ -118,7 +120,7 @@ culture = {
         if throwPolicy then error("native policy request failed after entry") end
     end,
 }
-Players = {[0]={IsAlive=function() return true end,
+Players = {[0]={IsTurnActive=function() return true end,IsAlive=function() return true end,
     GetCulture=function() return culture end,
     GetTreasury=function() return {GetGoldBalance=function() return goldBalance end} end,
     GetReligion=function() return {GetFaithBalance=function() return faithBalance end} end,
@@ -261,3 +263,24 @@ def test_policy_balance_just_below_unlock_cost_does_not_round_up():
     report = narrate_policies(status)
     assert "POLICY_UNLOCK_UNAFFORDABLE" in report
     assert "balance: 999.9999" in report
+
+
+def test_policy_refusals_keep_the_inner_reason_and_recovery():
+    conn = PolicyConn()
+    for setup, reason in [("obsolete[2]=true", "POLICY_OBSOLETE"),
+                          ("obsolete[2]=false;unlockCost=0;policyMade=true", "POLICIES_ALREADY_CHANGED")]:
+        conn.lua.execute(setup)
+        response = asyncio.run(GameState(conn).set_policies({2:"POLICY_CIVIL_PRESTIGE"}))
+        assert response.outcome["data"]["reason"] == reason
+        assert response.outcome["data"]["next_command"] == "policy show"
+        assert "stack traceback" not in response
+    assert not conn.unlocks and not conn.submissions
+
+
+def test_noop_does_not_claim_effects_while_policy_slots_are_empty():
+    conn = PolicyConn()
+    conn.lua.execute("slots[3]=-1")
+    outcome = asyncio.run(GameState(conn).set_policies({0:"POLICY_DISCIPLINE"}))
+    assert "already active" not in outcome and "effects unverified" in outcome
+    assert outcome.outcome["data"]["submitted"] is False
+    assert not conn.unlocks and not conn.submissions

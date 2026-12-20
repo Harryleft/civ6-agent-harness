@@ -718,6 +718,7 @@ def narrate_test_trade(result: lq.TestTradeResult, *, same_terms: bool, preview:
 def narrate_policies(gov: lq.GovernmentStatus) -> str:
     final = gov.change_reason == "GAME_OVER"
     cost = match(
+        (gov.policy_unlock_cost == 0 and gov.can_change_now is not True, "Policy unlock cost: 0 (change window not confirmed open)"),
         (gov.policy_unlock_cost == 0, "Policy change cost: free"),
         (gov.policy_unlock_cost is None, "Policy change cost: unknown"),
         default=lambda: f"Policy change cost: {number(gov.policy_unlock_cost)} {gov.policy_unlock_currency or 'unknown currency'}; balance: {number(gov.policy_unlock_balance)}",
@@ -732,7 +733,10 @@ def narrate_policies(gov: lq.GovernmentStatus) -> str:
             f"  {st.replace('SLOT_', '').replace('_', ' ').title()}:", [p for p in (gov.available_policies or []) if p.slot_type == st],
             lambda p: f"    {p.name} ({p.policy_type}): {p.description} [can add now {yes_no_unknown(p.can_use_now)}; {p.reason}]",
         )),
-        fragment("\nUse set_policies with slot assignments, e.g. '0=POLICY_AGOGE,1=POLICY_URBAN_PLANNING'", bool(gov.slots) and not final),
+        fragment("Incomplete policy layout. Slotted card effects unverified until all slots are filled.",
+                 not final and any(not s.current_policy for s in gov.slots)),
+        fragment("\nUse set_policies with SLOT=POLICY_ID pairs from the current list. Fill every empty slot in one plan.",
+                 not final and bool(gov.slots) and gov.can_change_now is True and any(p.can_use_now is True for p in gov.available_policies)),
         None if final else "Wildcard slots can accept any policy type.",
     )
 

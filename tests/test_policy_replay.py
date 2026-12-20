@@ -23,7 +23,12 @@ def replay(sample):
     for key, oracle in sample["targets"].items():
         gov.available_policies = [candidates[key]]
         report = narrate.narrate_policies(gov)
-        assert sha256(report.encode()).hexdigest() == oracle["sha256"], (key, oracle["sequence"])
+        # The frozen T205 responses include the old static example. Match
+        # every other byte while explicitly checking the new guidance.
+        current = "Use set_policies with SLOT=POLICY_ID pairs from the current list. Fill every empty slot in one plan."
+        legacy = "Use set_policies with slot assignments, e.g. '0=POLICY_AGOGE,1=POLICY_URBAN_PLANNING'"
+        assert current in report and legacy not in report
+        assert sha256(report.replace(current, legacy).encode()).hexdigest() == oracle["sha256"], (key, oracle["sequence"])
 
 
 def test_all_policy_projections_match_native_individual_queries():
