@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import re
 import uuid
 from collections import deque
 from dataclasses import dataclass
@@ -12,7 +11,7 @@ from civ_mcp.pending import latch_scope_invalidation, scope_conflicts, world_ide
 from civ_mcp.results import ResultText
 from civ_mcp.submission import complete_submission, enter_submission, observe_submission
 from civ_mcp.lua._helpers import native_integer
-from civ_mcp.lua.congress import build_congress_receipt, build_congress_scope_guard, build_open_world_congress, build_register_wc_voter, build_hotseat_congress_handoff
+from civ_mcp.lua.congress import build_congress_receipt, build_congress_scope_guard, build_open_world_congress, build_register_wc_voter, build_hotseat_congress_handoff, parse_vote_allocation
 
 
 _FOLLOWING_STAGES = {"STAGE1": {"STAGE2", "RESOLUTION", "NONE"}, "STAGE2": {"RESOLUTION", "NONE"}}
@@ -47,23 +46,16 @@ class CongressRequest:
 
 
 def _matches_allocation(intent: str, allocation: str) -> bool:
-    # A plan may be capped by remaining favor. Native resolution votes are
-    # positive for either option, but a downvoted proposal has a negative count.
-    spent = 0
-    for vote in json.loads(intent):
-        proposal = "proposal_key" in vote
-        key = "proposal:" + vote["proposal_key"] if proposal else f"resolution:{vote['hash']}"
-        prefix = f"{key} option={vote['option']} votes="
-        if not allocation.startswith(prefix):
+    # Order determines which items get the remaining favor after mandatory votes.
+    plan = json.loads(intent)
+    choices = parse_vote_allocation(allocation)
+    if len(plan) != len(choices):
+        return False
+    for vote, (key, (option, count)) in zip(plan, choices.items(), strict=True):
+        expected = "proposal:" + vote["proposal_key"] if "proposal_key" in vote else f"resolution:{vote['hash']}"
+        if key != expected or option != vote["option"] or count > vote["votes"]:
             return False
-        sign = "-" if proposal and vote["option"] == 2 else ""
-        match = re.match(sign + r"([1-9][0-9]*) cost=([0-9]+); ", allocation[len(prefix):])
-        if not match or int(match[1]) > vote["votes"]:
-            return False
-        spent += int(match[2])
-        allocation = allocation[len(prefix) + match.end():]
-    budget = re.fullmatch(r"favor=([0-9]+)/([0-9]+)", allocation)
-    return bool(budget and spent == int(budget[1]) <= int(budget[2]))
+    return True
 
 
 def congress_refusal(message: str) -> ResultText:

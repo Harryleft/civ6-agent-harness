@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, SENTINEL, _bail
@@ -367,6 +368,27 @@ def _world_congress_records(lines: list[str]) -> list[list]:
     return records
 
 
+def parse_vote_allocation(summary: str) -> dict[str, tuple[int, int]]:
+    """Check the native allocation independently of whether we still own the plan."""
+    *items, total = summary.split("; ")
+    budget = re.fullmatch(r"favor=([0-9]+)/([0-9]+)", total)
+    spent, choices = 0, {}
+    for item in items:
+        entry = re.fullmatch(
+            r"(resolution:-?[0-9]+|proposal:.+_-?[0-9]+_(?:-?[0-9]+|NONE)) "
+            r"option=([12]) votes=(-?[1-9][0-9]*) cost=([0-9]+)", item)
+        if not entry or entry[1] in choices:
+            raise ValueError("Invalid or duplicate World Congress allocation entry")
+        key, option, votes = entry[1], int(entry[2]), int(entry[3])
+        if (votes < 0) != (key.startswith("proposal:") and option == 2):
+            raise ValueError("Invalid World Congress allocation direction")
+        spent += int(entry[4])
+        choices[key] = (option, abs(votes))
+    if not budget or not spent == int(budget[1]) <= int(budget[2]):
+        raise ValueError("Invalid World Congress allocation budget")
+    return choices
+
+
 def _check_prices(limit, prices, known):
     if (type(limit) is not int or not isinstance(prices, list) or limit != len(prices)
             or known != (limit > 0) or any(type(v) is not int or v < 0 for v in prices)
@@ -403,9 +425,11 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
             proposal_headers[t] = p[1]
         elif t == "WC_COST_STATUS": status.vote_cost_status = p[1]
         elif t == "WC_ALLOCATION":
-            if (status.local_request in ("NONE", "STALE", "UNKNOWN") or status.vote_allocation
+            if (status.local_request not in ("VOTES_REQUESTED", "SUBMIT_REQUESTED", "CONTINUE_REQUESTED", "FINISHED")
+                    or status.vote_allocation
                     or not valid_cells(p[1:], "s") or not p[1].strip()):
                 raise ValueError("Unbound or repeated World Congress vote allocation")
+            parse_vote_allocation(p[1])
             status.vote_allocation = p[1]
         elif t == "WC_STATUS":
             status.is_in_session, status.turns_until_next, status.favor, status.max_votes = p[1] is True, int(p[2]), int(p[3]), int(p[4])
@@ -602,7 +626,8 @@ def build_register_wc_voter(votes: list[dict] | None = None, *, token: str | Non
     prefs_lua, token = encode_vote_preferences(votes), token or uuid.uuid4().hex
     return end_lua(f"""local me=Game.GetLocalPlayer(); local civ,seed,turn=PlayerConfigurations[me]:GetCivilizationTypeName(),GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),Game.GetCurrentGameTurn()
 {_native_stage_lua()}
-local current=Game.GetWorldCongress(); local stage,prior=congressStage(Game.GetCurrentTurnSegment(),current and current:IsInSession()),__civmcp_wc_request
+local current=Game.GetWorldCongress(); local session=current and current:IsInSession()
+local stage,prior=congressStage(Game.GetCurrentTurnSegment(),session),__civmcp_wc_request
 if not prior and __civmcp_wc_handler then {_bail("ERR:OUTCOME_UNKNOWN|Untracked prior congress handler; no votes submitted.")} end
 if prior then
     local same=prior.owner == me and prior.civ == civ and prior.seed == seed and prior.turn == turn
@@ -612,7 +637,8 @@ if prior then
     end
     if prior.state~="CONTINUE_REQUESTED" and prior.state~="FAILED" then {_bail("ERR:OUTCOME_UNKNOWN|Stale or partial World Congress request; no votes or continuation resent.")} end
 end
-if current and current:IsInSession() and stage~="STAGE1" and stage~="STAGE2" then {_bail("ERR:WC_PHASE_UNKNOWN|No verified local voting stage; no votes submitted.")} end
+-- Only a verified inactive segment may arm a deferred voter.
+if not ((session==false and stage=="NONE") or (session==true and (stage=="STAGE1" or stage=="STAGE2"))) then {_bail("ERR:WC_PHASE_UNKNOWN|No verified local voting stage; no votes submitted.")} end
 if GameConfiguration.IsPaused()~=false then {_bail("ERR:WC_PAUSED|An unpaused game is required; no votes submitted.")} end
 {_plan_matches_lua(prefs_lua)}{LUA_GAME_TERMINAL}
 local q={{token="{token}",owner=me,civ=civ,seed=seed,turn=turn,stage=stage,state="REGISTERED",entered=false,votes={prefs_lua}}}

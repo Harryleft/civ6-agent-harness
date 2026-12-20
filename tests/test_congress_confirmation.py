@@ -427,3 +427,17 @@ def test_lost_ballot_cannot_be_declared_unsent_after_continuation():
     conn.lua.execute('local q=__civmcp_wc_request; q.state="FAILED"; q.summary=nil')
     assert "OUTCOME_UNKNOWN" in asyncio.run(state.queue_wc_votes(PLAN))
     assert state.congress_pending
+
+
+@pytest.mark.parametrize("change", [
+    "in_session=nil; segment='TURNSEG_NORMAL'",
+    "in_session=false; segment='TURNSEG_WORLDCONGRESS_1'",
+    "in_session=false; segment='TURNSEG_WORLDCONGRESS_RESOLUTION'",
+])
+def test_ambiguous_phase_must_not_leave_an_armed_future_vote(change):
+    conn, state, _ = setup()
+    conn.lua.execute(change)
+    reply = asyncio.run(state.queue_wc_votes(PLAN))
+    conn.lua.execute("in_session=true; segment='TURNSEG_WORLDCONGRESS_1'; Events.WorldCongressStage1.Fire()")
+    assert not conn.operations and not conn.actions
+    assert "WC_PHASE_UNKNOWN" in reply and not state.congress_pending

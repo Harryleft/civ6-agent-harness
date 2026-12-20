@@ -294,7 +294,8 @@ def test_review_never_merges_two_requests_or_in_progress_results(extra):
 
     lines, token = voting_lines()
     if extra == "still_voting":
-        lines = [l.replace("WC_PHASE|false|NONE|238|FINISHED", "WC_PHASE|false|RESOLUTION|238|REGISTERED") for l in lines]
+        lines = [l.replace("WC_PHASE|false|NONE|238|FINISHED", "WC_PHASE|false|RESOLUTION|238|REGISTERED")
+                 for l in lines if not l.startswith("WC_ALLOCATION|")]
     else:
         ballot = next(l for l in lines if l.startswith("WC_BALLOT|"))
         lines.append(ballot.replace(token, "other") if extra == "second_token" else ballot.replace("STAGE1", "STAGE2"))
@@ -335,3 +336,20 @@ def test_numeric_duplicate_with_broken_width_cannot_certify_diplomatic_points(da
     lines.append(row.rsplit("|", 1)[0] if damage == "cut" else row + "|1")
     report = lua.parse_world_congress_response(lines, vote_tokens={row.split("|")[1]})
     assert not any(f.kind == "numeric" for f in report.review_facts)
+
+
+@pytest.mark.parametrize("old,new", [
+    ("FINISHED", "FAILED"), ("FINISHED", "REGISTERED"),
+    ("favor=68/73", "favor=68/67"), ("cost=60", "cost=59"),
+    ("votes=2 cost=4; favor=", "votes=-2 cost=4; favor="),
+    ("resolution:194445045 ", "resolution:1181986504 "),
+    ("option=1 votes=6", "option=3 votes=6"),
+])
+def test_invalid_local_allocation_cannot_accompany_completed_vote_review(old, new):
+    from civ_api import lua
+
+    lines, token = voting_lines()
+    damaged = [s.replace(old, new) if s.startswith(("WC_ALLOCATION|", "WC_PHASE|")) else s for s in lines]
+    assert damaged != lines
+    with pytest.raises(ValueError, match="allocation"):
+        lua.parse_world_congress_response(damaged, vote_tokens={token})
