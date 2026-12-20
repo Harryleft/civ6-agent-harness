@@ -47,7 +47,7 @@ GameOverview = _dto('GameOverview', (
     "total_maintenance: float = 0.0; unit_maintenance: float | None = None; unit_breakdown: dict[str, int] | None = None; game_speed: str = ''; "
     "game_speed_name: str = ''; speed_cost_multiplier: int = 100; enabled_victories: set[str] = set(); "
     'score_categories: list[ScoreCategory] | None = None; civilization_type: str | None = None; leader_type: str | None = None; '
-    'current_age: str | None = None; spy_capacity: int | None = None'
+    'current_age: str | None = None; spy_capacity: int | None = None; gold_installments: list[dict] | None = None'
 ), methods={"score_category_total": property(_score_category_total)})
 UnitInfo = _dto('UnitInfo', (
     'unit_id: int; unit_index: int; name: str; unit_type: str; x: int; y: int; moves_remaining: float; max_moves: float; health: int; '
@@ -229,7 +229,7 @@ DealOptions = _dto('DealOptions', (
     'our_captive_offers: list[str] | None = None; their_captive_offers: list[str] | None = None; '
     'our_city_offers_known: bool = False; their_city_offers_known: bool = False; is_at_war: bool = False; game_over: bool = False; grants_open_borders: bool | None = None; '
     'resource_terms: dict[str, list[tuple[str, str, int | None]]] = {}; '
-    'currency_limits: dict[str, tuple[int | bool | None, ...]] = {}'
+    'currency_limits: dict[str, tuple[int | bool | None, ...]] = {}; gold_installments: list[dict] | None = None'
 ))
 TestTradeItem = _dto('TestTradeItem', 'side: str; item_type: str; amount: int; duration: int; value_id: str; subtype_id: str')
 TestTradeResult = _dto('TestTradeResult', (

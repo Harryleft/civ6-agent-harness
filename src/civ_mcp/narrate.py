@@ -64,6 +64,18 @@ def narrate_score_comparison(saved: dict | None, current: dict) -> str:
     return f"Score comparison: official GetScore: {saved['official']} -> {current['official']}; {detail} Score evidence alone does not establish full world-state equality."
 
 
+def _installments(rows):
+    if rows is None:
+        return "Active gold installments unknown"
+    if not rows:
+        return []
+    def line(row):
+        action = "Pay" if row["direction"] == "pay" else "Receive from"
+        return (f"  {action} player {row['partner_id']}: {row['amount']} gold/turn"
+                f" (from T{row['enacted_turn']}, {row['remaining_turns']} turns left)")
+    return ["Active deals (treasury rates can lag new deals, do not count twice):", *map(line, rows)]
+
+
 def narrate_overview(ov: lq.GameOverview) -> str:
     def score_lines():
         if ov.score_categories is None:
@@ -101,6 +113,7 @@ def narrate_overview(ov: lq.GameOverview) -> str:
     return render_lines(
         f"Turn {ov.turn}{_w(ov.max_turns, f'/{ov.max_turns}')} | {ov.civ_name} ({ov.leader_name}) | Score: {ov.score}{_w(ov.difficulty, f' | {ov.difficulty}')}{speed}",
         f"Gold: {number(ov.gold)} ({'+' if ov.gold_per_turn >= 0 else ''}{number(ov.gold_per_turn)}/turn){_w(ov.gold_income > 0 or ov.total_maintenance > 0, f' | Income: {number(ov.gold_income)} | Maintenance: -{number(ov.total_maintenance)} (units: {number(ov.unit_maintenance)})')} | Science: {ov.science_yield:.1f} | Culture: {ov.culture_yield:.1f} | Faith: {number(ov.faith)} | Favor: {ov.diplomatic_favor} ({ov.favor_per_turn:+d}/turn)",
+        _installments(ov.gold_installments),
         f"Research: {ov.current_research} | Civic: {ov.current_civic}",
         f"Cities: {ov.num_cities} | Population: {ov.total_population} | Units: {ov.num_units}{_w(ov.unit_breakdown, f' — {breakdown}')}",
         _identity_line(ov.civilization_type, ov.leader_type), score_lines,
@@ -682,6 +695,7 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
 
     return render_lines(
         economy,
+        _installments(opts.gold_installments) if opts.gold_installments != [] else "  No active gold installments with this player.",
         payment_limits("OURS", "Our"), payment_limits("THEIRS", "Their"),
         res_sec("Our", opts.our_luxuries, opts.our_strategics, opts.our_resource_offers_known),
         res_sec("Their", opts.their_luxuries, opts.their_strategics, opts.their_resource_offers_known),

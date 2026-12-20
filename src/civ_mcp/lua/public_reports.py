@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import json
+import re
 
 from civ_mcp.lua._helpers import _LUA_KNOWN_RESOURCE, SENTINEL
+from civ_mcp.lua._json_wire import valid_cells
 from civ_mcp.lua.government_conditions import LUA_GOVERNMENT_CONDITIONS
-from civ_mcp.lua.resource_facts import LUA_RESOURCE_FACTS
+from civ_mcp.lua.installments import LUA_INSTALLMENTS, installments
 from civ_mcp.lua.query_support import json_query_header, parse_json_observation
+from civ_mcp.lua.resource_facts import LUA_RESOURCE_FACTS
 
 SECTIONS = {"empire", "governments", "climate", "climate-history", "history", "great-people-history",
             "gossip", "world-resources", "encountered", "map-search"}
@@ -139,15 +142,26 @@ end
 data.can_change_now=anyChange or (changeUnknown and NULL or false)
 data.governments=(government_count==0 or governments_known)and rows or NULL
 ''',
-    "empire": r'''
-data.gold={balance=read("gold.balance",function()return p:GetTreasury():GetGoldBalance()end),
- per_turn=read("gold.per_turn",function()local t=p:GetTreasury();return t:GetGoldYield()-t:GetTotalMaintenance()end)}
-data.science_per_turn=read("science.per_turn",function()return p:GetTechs():GetScienceYield()end)
-data.culture_per_turn=read("culture.per_turn",function()return p:GetCulture():GetCultureYield()end)
-data.faith={balance=read("faith.balance",function()return p:GetReligion():GetFaithBalance()end),
- per_turn=read("faith.per_turn",function()return p:GetReligion():GetFaithYield()end)}
-data.favor={balance=read("favor.balance",function()return p:GetFavor()end),per_turn=read("favor.per_turn",function()return p:GetFavorPerTurn()end)}
-data.envoys_available=read("envoys.available",function()return p:GetInfluence():GetTokensToGive()end)
+    "empire": LUA_INSTALLMENTS + r'''
+local function amount(label,fn,stock)
+ local v=readTyped(label,fn,"number")
+ if stock and (not integer(v) or v<0) then return missing(label) end
+ return v
+end
+data.gold_installments=read("gold_installments",function()return goldInstallments(me,nil,turn)end)
+data.gold={balance=amount("gold.balance",function()return p:GetTreasury():GetGoldBalance()end),
+ per_turn=amount("gold.per_turn",function()
+  local t=p:GetTreasury()
+  local gross,cost=t:GetGoldYield(),t:GetTotalMaintenance()
+  if type(gross)=="number" and type(cost)=="number" then return gross-cost end
+ end)}
+data.science_per_turn=amount("science.per_turn",function()return p:GetTechs():GetScienceYield()end)
+data.culture_per_turn=amount("culture.per_turn",function()return p:GetCulture():GetCultureYield()end)
+data.faith={balance=amount("faith.balance",function()return p:GetReligion():GetFaithBalance()end),
+ per_turn=amount("faith.per_turn",function()return p:GetReligion():GetFaithYield()end)}
+data.favor={balance=amount("favor.balance",function()return p:GetFavor()end,true),
+ per_turn=amount("favor.per_turn",function()return p:GetFavorPerTurn()end)}
+data.envoys_available=amount("envoys.available",function()return p:GetInfluence():GetTokensToGive()end,true)
 ''',
     "climate": r'''
 data.total_co2_footprint=read("climate.total_co2_footprint",function()return GameClimate.GetTotalCO2Footprint()end)
@@ -361,6 +375,36 @@ _REPORT_FIELDS = {
 }
 
 
+def _validate_empire(value):
+    identity, data = value["identity"], value["data"]
+    me, turn = identity["player_id"], identity["turn"]
+    if (not valid_cells([me, turn, identity["seed"], identity["civilization"]], "iiis")
+            or not 0 <= me <= 63 or turn < 0 or not re.fullmatch(r"CIVILIZATION_[A-Z0-9_]+", identity["civilization"])):
+        raise ValueError("Invalid empire identity")
+    missing = set()
+
+    def check(label, amount, *, stock=False):
+        if amount is None:
+            missing.add(label)
+        elif not valid_cells([amount], "i" if stock else "n") or (stock and amount < 0):
+            raise ValueError("Invalid empire amount: " + label)
+
+    for currency in ("gold", "faith", "favor"):
+        account = data[currency]
+        if not isinstance(account, dict) or "balance" not in account:
+            raise ValueError("Missing empire account")
+        check(currency + ".balance", account["balance"], stock=currency == "favor")
+        if "per_turn" in account:
+            check(currency + ".per_turn", account["per_turn"])
+    for field in ("science", "culture"):
+        check(field + ".per_turn", data[field + "_per_turn"])
+    check("envoys.available", data["envoys_available"], stock=True)
+    if "gold_installments" in data and installments(data["gold_installments"], turn, me=me) is None:
+        missing.add("gold_installments")
+    if missing != set(value["unknown_fields"]) or bool(missing) != (value["status"] == "partial"):
+        raise ValueError("Inconsistent empire report completeness")
+
+
 def parse(rows, *, section=None):
     value = parse_json_observation(rows, payload_key="data", payload_type=dict)
     if value["status"] == "unknown":
@@ -368,6 +412,8 @@ def parse(rows, *, section=None):
     data = value["data"]
     if not data or not _REPORT_FIELDS.get(section, set()) <= data.keys():
         raise ValueError("Native public report is missing its section data")
+    if section == "empire":
+        _validate_empire(value)
     if section in ("encountered", "map-search"):
         items = data["civilizations" if section == "encountered" else "locations"]
         if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):

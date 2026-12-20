@@ -6,6 +6,7 @@ import re
 from civ_mcp.lua._helpers import SENTINEL, _bail, _bail_lua
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, decode_versioned_rows, valid_cells
 from civ_mcp.lua._query_lib import LUA_CITY_CENTER, LUA_CIV_IDS, LUA_DENSE_LEN, LUA_INT, LUA_READ_SAFE, end_lua
+from civ_mcp.lua.installments import LUA_INSTALLMENTS, installments
 from civ_mcp.lua.models import (AgendaInfo, CivInfo, DealItem, DealOptions, DiplomacyContext,
                                 DiplomacyModifier, DiplomacySession, PendingDeal, TestTradeItem,
                                 TestTradeResult, TradeableCity, VisibleCity)
@@ -343,7 +344,7 @@ def build_deal_options_query(other_player_id: int) -> str:
            f'if observed(function() return Players[target]:IsMajor() end)~=true then {_bail("ERR:TARGET_NOT_MAJOR|Choose a major civilization from diplomacy list")} end\n'
            'local war=observed(function() return pDiplo:IsAtWarWith(target) end)\n'
            f'if type(war)~="boolean" then {_bail("ERR:RELATIONSHIP_UNKNOWN|Cannot verify peace for trade")} end')
-    return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + LUA_DENSE_LEN + _LUA_READ + hdr + """
+    return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + _LUA_READ + LUA_INSTALLMENTS + hdr + """
 emit(war and "CIV_AT_WAR" or "CIV",target,(Locale.Lookup(PlayerConfigurations[target]:GetCivilizationShortDescription()):gsub("|","/")))
 local function econ(p)
  local t=Players[p]:GetTreasury()
@@ -354,6 +355,8 @@ end
 local og,ogpt,ofav=econ(me); local tg,tgpt,tfav=econ(target); emit("ECON",og,ogpt,ofav,tg,tgpt,tfav)
 -- A wartime working deal can contain peace terms that ordinary trade cannot submit.
 if not war then
+local turn=observed(function() return Game.GetCurrentGameTurn() end)
+emit("GOLD_INSTALLMENTS",turn,goldInstallments(me,target,turn))
 local deal=observed(function()
  if type(DealManager.GetPossibleDealItems)=="function" then return DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target) end
 end)
@@ -461,12 +464,17 @@ print("DEAL_OPTIONS_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows})
 
 def parse_deal_options_response(lines: list[str], *, expected_player: int | None = None) -> DealOptions:
     singles, directional, limits = {}, {}, {}
+    terms = None
     offers, towns, definitions, city_slots = {}, {}, {}, set()
     for tag, *fields in decode_rows(lines, "DEAL_OPTIONS_JSON"):
         if tag in ("CIV", "CIV_AT_WAR", "ECON", "OB", "ALLIANCE"):
             if tag in singles:
                 raise ValueError("Repeated trade header")
             singles[tag] = fields
+        elif tag == "GOLD_INSTALLMENTS":
+            if terms is not None or len(fields) != 2:
+                raise ValueError("Invalid active payments")
+            terms = fields
         elif tag == "LIMITS":
             if (len(fields) != 4 or fields[0] not in ("OURS", "THEIRS") or fields[0] in limits
                     or any(v is not None and v is not False and (type(v) is not int or v < 0) for v in fields[1:])):
@@ -516,7 +524,7 @@ def parse_deal_options_response(lines: list[str], *, expected_player: int | None
             raise ValueError("Unknown trade option")
     war = "CIV_AT_WAR" in singles
     if war:
-        if set(singles) != {"CIV_AT_WAR", "ECON"} or directional or offers or towns or limits:
+        if set(singles) != {"CIV_AT_WAR", "ECON"} or directional or offers or towns or limits or terms is not None:
             raise ValueError("Unexpected wartime trade options")
     elif len(singles) != 4 or len(directional) != 6 or len(limits) == 1:
         raise ValueError("Incomplete trade summaries")
@@ -541,6 +549,8 @@ def parse_deal_options_response(lines: list[str], *, expected_player: int | None
                        our_city_offers_known=directional["CITY_KNOWN", "OURS"],
                        their_city_offers_known=directional["CITY_KNOWN", "THEIRS"],
                        our_captive_offers=directional["CAPTIVES", "OURS"], their_captive_offers=directional["CAPTIVES", "THEIRS"])
+    if terms is not None:
+        opts.gold_installments = installments(terms[1], terms[0], partner=civ[0])
     for (side, resource), (name, kind, amount, duration) in offers.items():
         if not directional["RES_KNOWN", side]:
             raise ValueError("Unverified resource offers")

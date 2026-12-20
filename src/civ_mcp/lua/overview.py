@@ -6,6 +6,7 @@ from civ_mcp.observation import Observation
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, SENTINEL, _int
 from civ_mcp.lua._query_lib import LUA_CURRENT_RESEARCH, LUA_RELIGION_NAME, LUA_RELIGION_SLOTS
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
+from civ_mcp.lua.installments import LUA_INSTALLMENTS, installments
 from civ_mcp.lua.models import (
     GameOverStatus,
     GameOverview,
@@ -16,7 +17,7 @@ from civ_mcp.lua.models import (
 
 
 def build_overview_query() -> str:
-    return LUA_JSON + LUA_CURRENT_RESEARCH + LUA_RELIGION_NAME + LUA_RELIGION_SLOTS + r"""
+    return LUA_JSON + LUA_INSTALLMENTS + LUA_CURRENT_RESEARCH + LUA_RELIGION_NAME + LUA_RELIGION_SLOTS + r"""
 local rows,emit=rowSink()
 local id = Game.GetLocalPlayer()
 local p = Players[id]
@@ -77,6 +78,7 @@ local categoriesOK = pcall(function()
         end
     end
 end)
+emit("GOLD_INSTALLMENTS",goldInstallments(id,nil,Game.GetCurrentGameTurn()))
 emit("SCORECATEGORIES", categoriesOK and categoryCount or nil, Game.GetCurrentGameTurn(), id)
 -- Use the same contact observation for scores and religion founders.
 local contacts = {}
@@ -326,7 +328,7 @@ def parse_overview_response(lines: list[str]) -> GameOverview:
     ranked, founders, singletons = set(), set(), set()
     for p in records[1:]:
         tag = p[0]
-        if tag in {"EXPLORE", "RELSLOTS", "ERA", "MAXTURNS", "SPEED", "VENABLED", "UNITBREAKDOWN", "DIFFICULTY", "SPY_CAPACITY"}:
+        if tag in {"EXPLORE", "RELSLOTS", "ERA", "MAXTURNS", "SPEED", "VENABLED", "UNITBREAKDOWN", "DIFFICULTY", "SPY_CAPACITY", "GOLD_INSTALLMENTS"}:
             if tag in singletons:
                 raise ValueError(f"Duplicate overview observation {tag}")
             singletons.add(tag)
@@ -336,6 +338,10 @@ def parse_overview_response(lines: list[str]) -> GameOverview:
             if len(p) == 4 and type(p[1]) is int and p[1] == player_id:
                 civilization_type = p[2] if isinstance(p[2], str) and re.fullmatch(r"CIVILIZATION_[A-Z0-9_]+", p[2]) else None
                 leader_type = p[3] if isinstance(p[3], str) and re.fullmatch(r"LEADER_[A-Z0-9_]+", p[3]) else None
+        elif tag == "GOLD_INSTALLMENTS":
+            if len(p) != 2:
+                raise ValueError("Invalid gold installment list")
+            values["gold_installments"] = installments(p[1], values["turn"], me=player_id)
         elif tag == "SPY_CAPACITY":
             if not valid_cells(p[1:], "i") or p[1] < 0:
                 raise ValueError("Invalid spy capacity")
