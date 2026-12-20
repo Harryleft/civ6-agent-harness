@@ -166,3 +166,22 @@ end
     assert [o for o in full if o.is_repair] == [exact]
     assert exact.can_produce is False and exact.turns is None and exact.production_progress == 86
     assert exact.production_reasons == ["该建筑需要市场建筑。"]
+
+
+@pytest.mark.parametrize("wonder,placed,expected", [
+    ("false", "true", "ordinary"), ("0", "nil", "ordinary"), ("true", "false", "unplaced"),
+    ("1", "true", "placed"), ("true", "nil", None), ("nil", "true", None),
+])
+def test_placement_is_bound_to_the_native_building_quote(wonder, placed, expected):
+    conn = QuoteConn()
+    conn.lua.execute(f"""
+    local b = GameInfo.Buildings.BUILDING_MONUMENT
+    b.IsWonder = {wonder}
+    local q = city:GetBuildQueue()
+    q.HasBeenPlaced = function(_, hash) assert(hash == b.Hash); return {placed} end
+    city.GetBuildQueue = function() return q end
+    """)
+    options = asyncio.run(GameState(conn).list_city_production(65537))
+    building, = [o for o in options if o.item_name == "BUILDING_MONUMENT"]
+    assert building.building_placement == expected
+    assert all(o.building_placement is None for o in options if o.category != "BUILDING")

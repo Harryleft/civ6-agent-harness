@@ -314,7 +314,15 @@ local function printProduction(kind,item,canProduce,goldCost,repair,x,y)
  local turns=canProduce==true and productionNumber(function() return bq:GetTurnsLeft(name) end,true) or nil
  local base=productionNumber(function() return item.Cost end); local suffix=repair and ('|REPAIR'..(x~=nil and ('|'..x..','..y) or '')) or ''
  print(kind..'|'..name..'|'..productionWire(cost)..'|'..productionWire(turns)..'|'..productionWire(goldCost)..suffix)
- print('PRODUCTION_FACTS|'..kind..'|'..name..'|'..productionWire(base)..'|'..productionWire(progress))
+ local placement=''
+ if kind=='BUILDING' then
+  if item.IsWonder==false or item.IsWonder==0 then placement='|ordinary'
+  elseif item.IsWonder==true or item.IsWonder==1 then
+   local ok,placed=pcall(function() return bq:HasBeenPlaced(item.Hash) end)
+   if ok and type(placed)=='boolean' then placement=placed and '|placed' or '|unplaced' end
+  end
+ end
+ print('PRODUCTION_FACTS|'..kind..'|'..name..'|'..productionWire(base)..'|'..productionWire(progress)..placement)
 end
 local function candidate(kind,item)
  local name=kind=="UNIT" and item.UnitType or item.BuildingType
@@ -890,8 +898,12 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
         if line.startswith(("UNITS:", "BUILDINGS:", "DISTRICTS:", "PROJECTS:", "REPAIRS:")): continue
         parts = line.split("|")
         if parts[0] == "PRODUCTION_FACTS":
-            if len(parts) != 5 or not options or (options[-1].category, options[-1].item_name) != (parts[1], parts[2]):
+            if len(parts) not in (5, 6) or not options or (options[-1].category, options[-1].item_name) != (parts[1], parts[2]):
                 raise ValueError("Malformed or unbound production facts")
+            if len(parts) == 6:
+                if parts[1] != "BUILDING" or parts[5] not in ("ordinary", "unplaced", "placed"):
+                    raise ValueError("Invalid building placement")
+                options[-1].building_placement = parts[5]
             options[-1].base_cost, options[-1].production_progress = number(parts[3]), number(parts[4])
         elif parts[0] == "PRODUCIBLE":
             if len(parts) not in (4, 5) or (len(parts) == 5 and (parts[3] != "false" or not parts[4])):

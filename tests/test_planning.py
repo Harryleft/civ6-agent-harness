@@ -614,3 +614,34 @@ def test_unknown_queue_cannot_release_a_shared_slot(item):
     prefs = dict(replan=True, horizon=20, values={item: 10, "UNIT_BUILDER": 1})
     result = planning.optimize(frame, preferences=prefs)
     assert result["upper"] == 2 and "production_queues" in result["context"]["missing"]
+
+
+def test_wonder_needs_a_site_and_only_the_city_with_the_site_can_resume_it():
+    frame = Egypt().read()
+    name = "BUILDING_TAJ_MAHAL"
+    def wonder(city):
+        return next(i for i in frame["sections"][f"production_{city}"]["data"] if i["item_name"] == name)
+    prefs = dict(replan=True, horizon=40, values={name: 10, "UNIT_BUILDER": 1})
+    for city in [65536, 131073]:
+        wonder(city)["building_placement"] = "unplaced"
+    plan = planning.optimize(frame, preferences=prefs)
+    assert plan["upper"] == 2
+    assert plan["context"]["wonder_sites_to_verify"] == {"65536": [name], "131073": [name]}
+    wonder(65536)["building_placement"] = "placed"
+    plan = planning.optimize(frame, preferences=prefs)
+    assert plan["upper"] == 11
+    assert plan["first_decisions"][0]["choice"] == "produce:BUILDING:" + name
+    wonder(131073)["building_placement"] = "placed"
+    with pytest.raises(ValueError, match="wonder"):
+        planning.optimize(frame, preferences=prefs)
+
+
+def test_unknown_building_placement_preserves_the_queue_but_cannot_start_a_new_wonder():
+    frame = Egypt().read()
+    name = "BUILDING_TAJ_MAHAL"
+    frame["sections"]["cities"]["data"]["cities"][0].update(currently_building=name, production_turns_left=15)
+    prefs = dict(replan=True, horizon=40, values={name: 10, "UNIT_BUILDER": 1})
+    plan = planning.optimize(frame, preferences=prefs)
+    assert plan["upper"] == 11
+    assert plan["first_decisions"][0]["choice"] == "keep:" + name
+    assert "building_placement" in plan["context"]["missing"]

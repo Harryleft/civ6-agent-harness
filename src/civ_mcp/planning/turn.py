@@ -231,6 +231,7 @@ def turn_model(frame, config, *, focus=None):
             require(k in {f"production_{i}" for i in cities}, "Foreign production section")
     groups, warnings, missing = [], [], []
     candidates, sites, quotes = {}, {}, {}
+    wonder_sites, placed_wonders = {}, {}
     omissions = []
 
     def omit(action, reason):
@@ -296,6 +297,23 @@ def turn_model(frame, config, *, focus=None):
         for item in data[key]:
             name = label(item["item_name"])
             require(not item.get("game_over"), "Terminal production row")
+            # Only an existing wonder site can be resumed by name. The
+            # placement advisor still has to check tiles for a new site.
+            if item["category"] == "BUILDING" and not item["is_repair"]:
+                placement = item.get("building_placement")
+                if placement == "placed":
+                    require(name not in placed_wonders, "Multiple cities claim the same wonder site")
+                    placed_wonders[name] = city_id
+                elif placement != "ordinary":
+                    if name != current and item["can_produce"] is True and (values is None or name in values):
+                        if placement == "unplaced":
+                            wonder_sites.setdefault(str(city_id), []).append(name)
+                            omit(name, "verify_placement")
+                        else:
+                            if "building_placement" not in missing:
+                                missing.append("building_placement")
+                            omit(name, "unknown_building_placement")
+                    continue
             # An unplaced district may have a one-turn placeholder quote.
             # CanProduce alone does not establish a usable plot or duration.
             if item["category"] == "DISTRICT" and not (
@@ -365,6 +383,7 @@ def turn_model(frame, config, *, focus=None):
                    objective="specified points by horizon" if values is not None else "early completion proxy for idle choices",
                    horizon=horizon, units_per_resource=scale, clocks=clocks(victory), blockers=blockers,
                    warnings=warnings, missing=missing, candidates=candidates, district_sites_to_verify=sites,
+                   wonder_sites_to_verify=wonder_sites,
                    ready_units=[u["unit_id"] for u in data["units"] if u["ready_to_move"] is True],
                    constraints="current quotes and explicit limits only; recheck shared slots and legality after every change")
     if focus is not None:
