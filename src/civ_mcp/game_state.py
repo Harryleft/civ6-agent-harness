@@ -629,18 +629,27 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         status = lq.parse_city_states_response(lines)
         if any(city.player_id == scope.owner for city in status.city_states):
             raise ValueError("Local player cannot be an envoy recipient")
-        if ui.game_over or final or closing.game_over:
-            status.game_over = True
-            for city in status.city_states:
-                city.can_send_envoy = False
-            return status
-        if not status.tokens_available:
-            return status
+        status.game_over = ui.game_over or final or closing.game_over
+        stable_balance = ui.tokens_available == status.tokens_available == closing.tokens_available
+        if status.game_over or not status.tokens_available:
+            status.can_keep_envoys = False
+        elif stable_balance and ui.can_keep_envoys is closing.can_keep_envoys:
+            status.can_keep_envoys = ui.can_keep_envoys
+        else:
+            status.can_keep_envoys = None
         opening_by_id = {c.player_id: c for c in ui.city_states}
         closing_by_id = {c.player_id: c for c in closing.city_states}
         for city in status.city_states:
             first, last = opening_by_id.get(city.player_id), closing_by_id.get(city.player_id)
-            if first is None or last is None or not (ui.tokens_available == status.tokens_available == closing.tokens_available):
+            # A rival can disappear from view even when we have no tokens to spend.
+            if (first is None or last is None or str(scope.owner) in (city.known_rival_envoys or {})
+                    or not (first.known_rival_envoys == city.known_rival_envoys == last.known_rival_envoys)
+                    or not (first.name == city.name == last.name and first.city_state_type == city.city_state_type == last.city_state_type)):
+                city.known_rival_envoys = None
+            if status.game_over or not status.tokens_available:
+                city.can_send_envoy = False
+                continue
+            if first is None or last is None or not stable_balance:
                 city.can_send_envoy = None
                 continue
             # Compare every revealed capital: a hidden middle sample must

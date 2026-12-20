@@ -802,6 +802,12 @@ def narrate_unit_promotions(status: lq.UnitPromotionStatus) -> str:
 
 def narrate_city_states(status: lq.EnvoyStatus) -> str:
     cs_list = status.city_states or []
+    def rivals(cs):
+        if cs.known_rival_envoys is None:
+            return " [rival envoy counts unknown]"
+        counts = ", ".join(f"player {pid}={n}" for pid, n in cs.known_rival_envoys.items())
+        return f" [known rivals, effective envoys: {counts}]" if counts else ""
+
     return render_lines(
         (f"GAME OVER — Unspent envoy tokens: {status.tokens_available}" if status.game_over
          else f"Envoy tokens available: {status.tokens_available}"),
@@ -811,8 +817,12 @@ def narrate_city_states(status: lq.EnvoyStatus) -> str:
             f" (Suzerain: {cs.suzerain_name}){_w(cs.can_send_envoy and status.tokens_available > 0, ' [can send]')}"
             f"{_w(cs.can_send_envoy is None, ' [envoy eligibility unknown]')}"
             f" [player {cs.player_id}] [capital city id:{cs.capital_city_id if cs.capital_city_id is not None else 'unknown'}]"
+            f"{rivals(cs)}"
         ), when=bool(cs_list)),
-        fragment(f"If the envoy reminder is blocking the turn, city-state keep {status.tokens_available} retains all unspent tokens.", not status.game_over and status.tokens_available > 0),
+        fragment(f"Envoy review pending. city-state keep {status.tokens_available} retains all unspent tokens.",
+                 not status.game_over and status.tokens_available > 0 and status.can_keep_envoys is True),
+        fragment("Envoy review eligibility unknown.", status.tokens_available > 0 and status.can_keep_envoys is None and not status.game_over),
+        fragment("Envoy review unavailable now.", status.tokens_available > 0 and status.can_keep_envoys is False and not status.game_over),
         fragment("\nUse send_envoy(player_id) to send an envoy.", not status.game_over and status.tokens_available > 0 and any(cs.can_send_envoy for cs in cs_list)),
     )
 

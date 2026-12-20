@@ -181,6 +181,8 @@ def _check_contacts(status, diplomacy, overview):
     for cs in status.city_states:
         if cs.player_id in majors:
             raise ValueError("City-state is also reported as a major player")
+        if any(int(pid) not in known or int(pid) == overview.player_id for pid in cs.known_rival_envoys or ()):
+            raise ValueError("Rival envoy owner differs from the diplomatic roster")
         if cs.suzerain_id is None or cs.suzerain_id == -1:
             continue
         if (cs.suzerain_id not in known
