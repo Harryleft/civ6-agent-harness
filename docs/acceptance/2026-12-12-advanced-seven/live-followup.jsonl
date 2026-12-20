@@ -500,3 +500,298 @@
 {"session": "GM", "sequence": 143, "event": "pending", "raw_line_sha256": "b8b1da80ff02b8ae321b176d38076144c89a2de7967dda8fd4a694a4b3847f89"}
 {"session": "GM", "sequence": 146, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "77bc76da2e66999ab45f7a9175f5651af7a82c7cc8bc37616af3b6e0027bd62b"}
 {"session": "GM", "sequence": 148, "event": "pending", "raw_line_sha256": "ec0580ab02481d96eb648afb8b823a93665f57dcbab40ffda3f9de00a969d84f"}
+{"session": "GN", "sequence": 4, "tool": "get_game_overview", "disposition": "observed", "raw_line_sha256": "0f5c3c76291d2351451d5972121c24f0b441e24c7f5e857aca6bf4711fdfe007"}
+{"session": "GN", "sequence": 6, "event": "pending", "raw_line_sha256": "f9637be86ba699e4e9d9a63fe84081937d85e742ccc8051614d7e322b013bd55"}
+{"session": "GN", "sequence": 9, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "2cef139e87dc375f35c31c0278cd4f18d112ce19c3a34325706200dc8ae3eb60"}
+{"session": "GN", "sequence": 12, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "6e1382ec73de95f0b4921140c55bd21081506026001314e946cea41e1920c453"}
+{"session": "GN", "sequence": 15, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "bf4f78babe0e5fa08083afe22fcefd96aa5a2cfd4a841293562648b67497cfc9"}
+{"session": "GN", "sequence": 18, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "d336a958eb00e1765351876684f751588c8dd2e580907688b3a5168629251847"}
+{"session": "GN", "sequence": 21, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "0c3a78b0d41cc5bfea9420ee4c9cd72880a4a70cfdfcb3a39307f669283ccc88"}
+{"session": "GN", "sequence": 24, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "7d0e737a35c7125f19af2d80665b1124385a72eddcafbfb3ee01317463f0a713"}
+{"session": "GN", "sequence": 27, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "db1a762701bcc2783458ec14587b8d2d75636735b2322adff05848fc05e52923"}
+{"session": "GN", "sequence": 30, "tool": "spy_action", "disposition": "not_submitted", "raw_line_sha256": "986dd878b85c9a920fa6077b25e9bb80a1affa7b0de54193afb3533e44436051"}
+{"session": "GN", "sequence": 32, "event": "pending", "raw_line_sha256": "85a647f182166ae8ec619e90b3004933bc964dee53892cf045f67477b403df4d"}
+{"session": "GN", "sequence": 35, "tool": "save_game", "disposition": "confirmed", "raw_line_sha256": "a7a55416eb804efa39ed57146434572e7ef29b22af18a9ebe241c4bd00246de5"}
+{"session": "GN", "sequence": 37, "event": "pending", "raw_line_sha256": "6ac8b9e13da0444de43fb062cea78331d1bb6d28f65cae39d8deb430ed00442a"}
+{"session": "GN", "sequence": 40, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "09f6a59cbd89b39402328995ef254f89b074d7fd732ff8b0d47e539518f66451"}
+{"session": "GN", "sequence": 43, "tool": "promote_governor", "disposition": "confirmed", "raw_line_sha256": "15e1014013fe0c45d2baa04745f5a8d55030acc967bf6b5722886b4c78f7ab07"}
+{"session": "GN", "sequence": 46, "tool": "assign_governor", "disposition": "not_submitted", "raw_line_sha256": "0a219889600a8cb8d44f6f5bf4dec87015e65680ba73196439175d2aa81822ef"}
+{"session": "GN", "sequence": 48, "event": "pending", "raw_line_sha256": "322ccce0e963019cb951b45e3fb808f56654d3ab544d1dbdf08fa58913a3024b"}
+{"session": "GN", "sequence": 51, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "a16d968b3df51d329e1e134d5821f7765dad64c4a7e9894c587c03dab3fc20ed"}
+{"session": "GN", "sequence": 53, "event": "pending", "raw_line_sha256": "896835ee0c8aec69eeb28ea93a949326b15e04f40b34df76a25cf9487c0be73d"}
+{"session": "GN", "sequence": 56, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "2ce5b95c8628ea4426e465587d42c21bdca4a15a55ec2b09d70e39e2e4fc6884"}
+{"session": "GN", "sequence": 59, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "5e4d0b013d44c88712e1800206770ff191a6709b156042f354e532df176f7234"}
+{"session": "GN", "sequence": 62, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "ba6c432e3bf93975f658516d78bf1e2b1538a989379d1c52d42884f44b54fea3"}
+{"session": "GN", "sequence": 64, "event": "pending", "raw_line_sha256": "b65b9b4e2fb9e22e9ac915b4ec1886f736c7058f9722ede81499ea46ba26e9ea"}
+{"session": "GN", "sequence": 67, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "5ce89c336de865496f525efcce4263af56efd42f1530654f5769b89c7a5b4fbf"}
+{"session": "GN", "sequence": 70, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "d680aad77e955afe8b52afd83efcd252b1652920598f16965ef43f991c75532d"}
+{"session": "GN", "sequence": 73, "tool": "promote_governor", "disposition": "confirmed", "raw_line_sha256": "d338cd82849db476d100d3b470c2d5afd174656dfff22de3fe8a21fe027ddd33"}
+{"session": "GN", "sequence": 76, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "23ced891d8a343d4c487584c6812cfbe29e23165f4da71d18ef1d88418dc9d40"}
+{"session": "GN", "sequence": 78, "event": "pending", "raw_line_sha256": "16738c206cd28ccb614d4bce94b6f6361a7ef3206a7ce6bab5efcf504b073f74"}
+{"session": "GN", "sequence": 81, "tool": "promote_governor", "disposition": "confirmed", "raw_line_sha256": "0e52223da4789d8f066c0280eefd995cacb07b83ab6b0dc47dae579a3f95f553"}
+{"session": "GN", "sequence": 84, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "05f9ddd4ecc4ee3ca5504da5f1cf0998f85ff18a0a63bfd1feff9ca6267bcb2c"}
+{"session": "GN", "sequence": 86, "event": "pending", "raw_line_sha256": "bf67acd08f9945c47431c4fd4c306f464d27ce620359ef3ac01ea8a70a36f4d5"}
+{"session": "GN", "sequence": 89, "tool": "promote_governor", "disposition": "confirmed", "raw_line_sha256": "74cc0c073fcef724094850c53ff33c44bb8d85ea3ec290caf46028c65b2ba914"}
+{"session": "GN", "sequence": 92, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "941ad0fa8c021f18b828e07f041f089ee36c75c09580bc71419dd0629a4637ea"}
+{"session": "GN", "sequence": 95, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "90754614e9adc9001c3e8f490c34ec9430ec7a65f96d108149910c4acde10b73"}
+{"session": "GN", "sequence": 98, "tool": "promote_governor", "disposition": "confirmed", "raw_line_sha256": "d5a33c8aa2304c6f5bcb932be25dd59bde319cdb22358de8fd3fd63e9c699d91"}
+{"session": "GN", "sequence": 100, "event": "pending", "raw_line_sha256": "307b07e67175957f0c93d6442a39237e04befa6b096f38180dc574730f5d19e0"}
+{"session": "GN", "sequence": 103, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "29d80d7f24bfc83665618b50fd9f9625d8cf03f3ca33a41d87b890c2fa62063f"}
+{"session": "GN", "sequence": 106, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "539f855515c85959f85b59b4882532f2363f63270164a7bbb2cf0c2e924bce5f"}
+{"session": "GN", "sequence": 109, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "fc276764196bd32bbf9575ef01469537e06d84bacfb0705e9394167e315d6cab"}
+{"session": "GN", "sequence": 112, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "66544dae79b2d62fea299ec13101d977ba86ad16cc9c1b58a88b4c943a4def68"}
+{"session": "GN", "sequence": 114, "event": "pending", "raw_line_sha256": "3902de692b0ebf35e6216851086010d3a19e56dbabdf7bcb659b0cf49a90a1a0"}
+{"session": "GN", "sequence": 117, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "36f0457833d514e1a06258ad889c2d34bb3d01cffef6bf0ebd25e146c8902540"}
+{"session": "GN", "sequence": 120, "tool": "promote_governor", "disposition": "not_submitted", "raw_line_sha256": "1fe51b7c205004010a0893eb5f199c61523be4e2506f27a0db006011bf107524"}
+{"session": "GN", "sequence": 122, "event": "pending", "raw_line_sha256": "8b458d88bdafd4b5cac96fb5ad75ceedc306db92305c7c36d94a5808ffc6540c"}
+{"session": "GN", "sequence": 125, "tool": "get_city_production", "disposition": "observed", "raw_line_sha256": "829aedc6b334171b032ca763553347435a82830694bcb5ec79cd05d3a7ef3bc5"}
+{"session": "GN", "sequence": 128, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "d3a156249ed20a71bd95b0f6cab280ea000c47e55de9ecf47c025facaf1db302"}
+{"session": "GN", "sequence": 131, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "c688fbe78356c1bd8caa9ff5ffb64011ab2dc4587c6643ab5c585872dc0ea9dc"}
+{"session": "GN", "sequence": 134, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "7a5d4922cb73cef56a5b31e150c3412959ba6e71ef2871b72ea9bafa2a525669"}
+{"session": "GN", "sequence": 136, "event": "pending", "raw_line_sha256": "afa234d06b32fa0b2afa864f8e2a5ed0f9507cac4a0bef63b04f0f7a8818b411"}
+{"session": "GN", "sequence": 139, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "3466e8a26316b162891eda8ed2148dea1958d34ca4668afe6978e5df8c431457"}
+{"session": "GN", "sequence": 142, "tool": "set_city_production", "disposition": "confirmed", "raw_line_sha256": "d9520a841ed6d07c5b0b91d99f0bb3bf4e02a1c2b449bb4312e414ade25a8125"}
+{"session": "GN", "sequence": 145, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "da78e062c65d3324b85c951c4609847a7b1d49a09dad24bf94228861daf34b4c"}
+{"session": "GN", "sequence": 148, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "328a498368e11f3d8641af458a74ca8bdf291b98916221aae41748c9d2eb5a60"}
+{"session": "GN", "sequence": 151, "tool": "send_envoy", "disposition": "confirmed", "raw_line_sha256": "2c172b573e4d8ccbaf53d343ebb4407359b832e135d5c06c812c4a6d36e6d283"}
+{"session": "GN", "sequence": 153, "event": "pending", "raw_line_sha256": "418f33bae3684b64ebe46b32d4773fa328b4bb79ef0a9a1ce61ac493df588ead"}
+{"session": "GN", "sequence": 156, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "e9010bf994417ba659134a6a03b88672989abbc47d1b34552312863988fdc28e"}
+{"session": "GN", "sequence": 159, "tool": "skip_remaining_units", "disposition": "confirmed", "raw_line_sha256": "afe692ac3406ba0e48706621e0399f14c8beb3ba0bf30619f50ae897f243a8eb"}
+{"session": "GN", "sequence": 162, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "8c8e1d1f39ad89ebe62a45d33b220e4f3be0299a28a518c93b25149a0435633d"}
+{"session": "GN", "sequence": 165, "tool": "get_notifications", "disposition": "observed", "raw_line_sha256": "99b13a2fcc2f7ad378e149ecc6d6f3303c1516ef2a1e789746a0b638b866c253"}
+{"session": "GN", "sequence": 168, "tool": "review_governor_idle", "disposition": "confirmed", "raw_line_sha256": "35b05cec829b3e742dd2a84f5e6e049d58cdbdbcfa95f8c0d739c1d218d55b5d"}
+{"session": "GN", "sequence": 171, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "fc16992d4eae9baa06071da71f563dd2dbbd73e50e7c37557ca315ef644d68e7"}
+{"session": "GN", "sequence": 173, "event": "pending", "raw_line_sha256": "74836c0a0cd835edd8b13425ab14bad58053595cbc7efda4c5fea3635c6f593d"}
+{"session": "GN", "sequence": 176, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "2e5bf93947c7fc9e5617714b16bd7216054cb4dcb1bd8563d5c98cc26d15b584"}
+{"session": "GN", "sequence": 179, "tool": "get_notifications", "disposition": "observed", "raw_line_sha256": "4ce7f38691032e625460a635d8cf86951f3dc3db288cbd99468bd1fc01d881ee"}
+{"session": "GN", "sequence": 187, "tool": "city_action", "disposition": "confirmed", "raw_line_sha256": "e242d85aea7c4ef76288ef9695968c3cce62d9f346ac7b81d504717492c430db"}
+{"session": "GN", "sequence": 189, "event": "pending", "raw_line_sha256": "31021d01492fbb6898cff1f1a45e76d654c7a522060512945bbef2a85a860ffc"}
+{"session": "GN", "sequence": 192, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "cf5d1b6ce6448af68ef94a4eec201518863c9d05d7d9017f3c70b6cb69a6ca08"}
+{"session": "GN", "sequence": 195, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "e9d9e19b70f424d71344e0476969c7d1055dc6261661d412743bc354dcc376c0"}
+{"session": "GN", "sequence": 198, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "f816d7e1e33ea693506e1fc3928ed1daaa31c7cfc43d1f1a418a2ec694fdd113"}
+{"session": "GN", "sequence": 201, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "b71ffce4f17ef5e8eb32e24d3fdeb2cd4f6514ea78532af3b8e3d857fde278e5"}
+{"session": "GN", "sequence": 205, "tool": "city_action", "disposition": "confirmed", "raw_line_sha256": "45b9d4d8aeadb3aa5e98ebfd5965ef5fde56a8174d5325bfbba71baeefdb2087"}
+{"session": "GN", "sequence": 207, "event": "pending", "raw_line_sha256": "33767fd5c0b6d19c9009a2f679841e41147868d240d00757225a61ea5dc048f7"}
+{"session": "GN", "sequence": 210, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "ed9ecafcc1c1c95411dead2bd097861f0f0ba66466f5e5a689c406ac65797be1"}
+{"session": "GN", "sequence": 213, "tool": "end_turn", "disposition": "pending", "raw_line_sha256": "c4b818bf80668c30df108aad7bbe4be95860de2bb69857f278a3621760409f0f"}
+{"session": "GN", "sequence": 215, "event": "pending", "raw_line_sha256": "d68a4be853435ab75fc4652e7ab863c5a534c4c9818dd7b42367148b2f9fb2e2"}
+{"session": "GN", "sequence": 218, "tool": "get_spies", "disposition": "unknown", "raw_line_sha256": "7e7fb19a037c88d1679371982c9ed6203f3d5c0b2bf67ba7bc8f1768d6c50280"}
+{"session": "GN", "sequence": 221, "tool": "get_governors", "disposition": "unknown", "raw_line_sha256": "19f14ad335b68d74d15df6c00e61901fc281dbefe34413489d040b50d6bfc7e1"}
+{"session": "GN", "sequence": 224, "tool": "get_city_states", "disposition": "error", "raw_line_sha256": "5d1803e88f2ab033aa43cb9bc0f6ed1c81d901a1b3bf9cab2983c467125f7ee1"}
+{"session": "GN", "sequence": 227, "tool": "dismiss_popup", "disposition": "reported", "raw_line_sha256": "ffba8c8d08d90e1ccd85f4206e346a564073a6b87798ca527444621a824ebdcc"}
+{"session": "GN", "sequence": 230, "tool": "end_turn", "disposition": "confirmed", "raw_line_sha256": "02ab3015ea7daa330d1563db41f1c22c124646074302c13e56648d3e2715e475"}
+{"session": "GN", "sequence": 232, "event": "pending", "raw_line_sha256": "167a0dd468bbab898209ebff26fe60b85d2a68ba6df0d217c65683d689693d6b"}
+{"session": "GN", "sequence": 235, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "4e2992f01b0ac3e8014d803472e9d1bd7fa0cdc39d34b77885ac12e04a0444e1"}
+{"session": "GN", "sequence": 238, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "50654eaad2a23a8ac1a21cf9ae425d769bf307f48e7c2cf90c4952fd0f038fa4"}
+{"session": "GN", "sequence": 241, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "8696fed443d5b6a6f4f6f64664de421db336ec779cc8170adb40ae954a010534"}
+{"session": "GN", "sequence": 244, "tool": "get_unit_promotions", "disposition": "observed", "raw_line_sha256": "1f974bcf6ebee42c5c8a241cf5ad47a087909534061985084f8dc09da94794fe"}
+{"session": "GN", "sequence": 247, "tool": "get_units", "disposition": "observed", "raw_line_sha256": "8b710770d3833bb4d863e2096696619aa760c884dda28db2fbc67017e42dd5d9"}
+{"session": "GN", "sequence": 250, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "da1c59f87f422743ba4da92a176efb1b3e61215bbcc61cd6b88ddcad8a8fb6b5"}
+{"session": "GN", "sequence": 255, "tool": "save_game", "disposition": "confirmed", "raw_line_sha256": "9c8cbdb6ab260f7ad494b45b1e74f9396529e04ece700b4d8d64811a52e23d38"}
+{"session": "GN", "sequence": 257, "event": "pending", "raw_line_sha256": "2e6efbc63718e23e75d3122e4dcb6b2abdb27bbfe5d6790da67552e8e5f482c1"}
+{"session": "GN", "sequence": 261, "tool": "promote_unit", "disposition": "confirmed", "raw_line_sha256": "3f676d6959a949f1c11c89d261d121f91daa31a51206cf89373578466b42b0bd"}
+{"session": "GN", "sequence": 263, "event": "pending", "raw_line_sha256": "11503ab910023c764b748f2fe6ff31e96e3fa0801437012f75cf144b06a180f4"}
+{"session": "GN", "sequence": 266, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "54bee649c3171517fc2cd17e22e12fdaad04965842aa3dce3916e91ae097fa22"}
+{"session": "GN", "sequence": 269, "tool": "get_unit_promotions", "disposition": "observed", "raw_line_sha256": "cef2075e426febcd0138aad66fb83310ee5a840573cbcdec77dd21f616cf1e5a"}
+{"session": "GN", "sequence": 272, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "b679ea290987d1832eefa24e8e92318bc3a523cc85b6ad884b0993fd86c12534"}
+{"session": "GN", "sequence": 275, "tool": "spy_action", "disposition": "confirmed", "raw_line_sha256": "fa5aa20972d7e7f5c73d3bade7983132d2e5a6857cd0d5d8f83398e0a2284bf9"}
+{"session": "GN", "sequence": 277, "event": "pending", "raw_line_sha256": "dc2221988e137c5e2b1bfb94df4146944098ba1eb8afdf74e17870f15053340d"}
+{"session": "GN", "sequence": 280, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "f58db553b9ea3135b7000dfc682ca4b76fd02b6d2254675f2c6c5f1dddea3bc0"}
+{"session": "GN", "sequence": 283, "tool": "get_notifications", "disposition": "observed", "raw_line_sha256": "0ef5ca433ae9e13165986aa3ded7bbc0fa7b6b2658465136c32568619493ea57"}
+{"session": "GN", "sequence": 286, "tool": "get_units", "disposition": "observed", "raw_line_sha256": "b279d1ead33bb30d5e8c438722d9208f163a3444ead6fa2a19fa9f36f1f21e43"}
+{"session": "GN", "sequence": 289, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "479cd2f5d88d351fee26af247b2e4aaad6829f896a2a8b71e3644390d054bef1"}
+{"session": "GN", "sequence": 292, "tool": "skip_remaining_units", "disposition": "confirmed", "raw_line_sha256": "9ce68177ebdc46952cf2e864b70e97e89f4cd11e38748a109c0c181f81ab4a12"}
+{"session": "GN", "sequence": 295, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "8b3ef95aada3d5b9f5e2439d0bc2c25a388294d8204f823589c949b9d3b9f500"}
+{"session": "GN", "sequence": 298, "tool": "get_notifications", "disposition": "observed", "raw_line_sha256": "61a1d7ebb2353eab97d5bb00f0a3c816c2c01f5d307497fa9a930cef09a710c6"}
+{"session": "GN", "sequence": 301, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "5c58c16adbbbce6995d976205d409f1f24cba0f6fd097710ed4a7bb85d925404"}
+{"session": "GN", "sequence": 306, "tool": "end_turn", "disposition": "not_submitted", "raw_line_sha256": "15ffc231baeb485e8a0ee4db0854239d06019f63328857154945796ad3f68d06"}
+{"session": "GN", "sequence": 308, "event": "pending", "raw_line_sha256": "4c9f3442456ff4024a62aec678157d8bea6311dce5f242221abccb64692a4060"}
+{"session": "GN", "sequence": 311, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "c61c148fc98a1bd8674004683967d0037d3f39e8a1fef3c51f4391b38cc2371b"}
+{"session": "GN", "sequence": 313, "event": "pending", "raw_line_sha256": "d96c0a5c753d802972c723d69c4c2931db9eb0c5493b0757846dba616ea242a3"}
+{"session": "GO", "sequence": 4, "tool": "get_game_overview", "disposition": "observed", "raw_line_sha256": "cd33a1ec1c3aba111c6fe42ca1987a9733a5655167a94f8f5677a4f98f4e50cb"}
+{"session": "GO", "sequence": 6, "event": "pending", "raw_line_sha256": "2d29a316ea0e28f998c16184f59133537703ce77d418612d54cc38dad61502c4"}
+{"session": "GO", "sequence": 9, "tool": "get_notifications", "disposition": "observed", "raw_line_sha256": "a1ff607d431564dbce964d5afd79a6b2681b877f93c14672c86c22ab035e7c94"}
+{"session": "GO", "sequence": 12, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "3e57bfb2316bec399db84a55827f53cf5a20bff00ade998577a0bf5722cf1d45"}
+{"session": "GO", "sequence": 15, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "cc5fe38284c0fa8cfe48c5e5f1d2f813463334f3ebc23c2d252d492d4a37c8e9"}
+{"session": "GO", "sequence": 18, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "99006cafae09007caf8f7b32fe5ef259814d49eb639e8beba52b5f4ff4763704"}
+{"session": "GO", "sequence": 21, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "ebeb89051684babbe98b7ff1f437f336c78e5ce8e023f0befa546e1a12586a75"}
+{"session": "GO", "sequence": 24, "tool": "end_turn", "disposition": "not_submitted", "raw_line_sha256": "8d919ab91da73511c56e3e624f5bd1bcf0ec511eeab9cad3d1cdacee4a709b30"}
+{"session": "GO", "sequence": 26, "event": "pending", "raw_line_sha256": "8123de1a97a815c2da6fed74c0c9674bcf552dc3b2b9ca50182b3878f9762f13"}
+{"session": "GO", "sequence": 30, "tool": "city_action", "disposition": "confirmed", "raw_line_sha256": "8038df7d63a5300b3e25368dd22b4be51ad93ef46eb7e393bc5f60054a7e63ac"}
+{"session": "GO", "sequence": 32, "event": "pending", "raw_line_sha256": "91345cd41121e8c346d7d6c4b335a098ec3995bf1e36e0490cc11c6df1e1a8ca"}
+{"session": "GO", "sequence": 35, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "c98d7c00acadd3dff73a1203bf5dd01e3d8c3ab863cbc32a1a31435df9a69966"}
+{"session": "GO", "sequence": 38, "tool": "get_notifications", "disposition": "observed", "raw_line_sha256": "b44dd6c85f6e14a02cbb3db8915b5657d42045d1f6b6b0b3ab1be8025266757c"}
+{"session": "GO", "sequence": 41, "tool": "get_map_area", "disposition": "observed", "raw_line_sha256": "c6993c267bcfdc11b9f12f00c75e7eb5fe01dc31d643054af01151fd6656157c"}
+{"session": "GO", "sequence": 44, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "52535a0422543892ef9c9e5eac465bbb4c9a33f30011f854a0de5026ebfbd9df"}
+{"session": "GO", "sequence": 47, "tool": "end_turn", "disposition": "pending", "raw_line_sha256": "86c64bf0feaf3f17da0c4cf1ae18f85c832bc0fcb2863e55bc52948fc7f315e1"}
+{"session": "GO", "sequence": 49, "event": "pending", "raw_line_sha256": "4df93611ba6c3b915cede89ef33443dbef7fa3510e5535e0c99e90ea28cf711b"}
+{"session": "GO", "sequence": 52, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "d1586e6d450c2e988befc748b2895eb2ec6add195d4f76dd43461f9c179eb514"}
+{"session": "GO", "sequence": 55, "tool": "get_pending_trades", "disposition": "observed", "raw_line_sha256": "3be0ab5db342d840ecbaa83ddf6f61d42bfea281da6e9c70569e101e3b1588f5"}
+{"session": "GO", "sequence": 58, "tool": "respond_to_diplomacy", "disposition": "reported", "raw_line_sha256": "9a94d5aca6a0c1ef31906c3548b2a1f5e69b93bafae4983968cc7ef419b05fa4"}
+{"session": "GO", "sequence": 60, "event": "pending", "raw_line_sha256": "e4d35bb9403da035a731b809145c50201db01881d30babff4c14ab23687b19ae"}
+{"session": "GO", "sequence": 63, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "173f82ad9c2347aaa5e9e14e1418d4d071a787a9a668918c4eee06534a822e7e"}
+{"session": "GO", "sequence": 66, "tool": "end_turn", "disposition": "confirmed", "raw_line_sha256": "a71cdf4d88655e6f2140039ae1e6d3723100d8dbaee50e32e1e66d63fa1bcb60"}
+{"session": "GO", "sequence": 68, "event": "pending", "raw_line_sha256": "82563793f87412e58ad8ca9976cfeda3f7020bc7a34210967477066aaa1f114c"}
+{"session": "GO", "sequence": 71, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "aeadb0f6e2e5e23803f9e558419e8b5e90b17b03b5b8985d8ec53a524e6f36f7"}
+{"session": "GO", "sequence": 74, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "a2fda6c7a02fb1b755a1eae679537984cae1644d1fdbd773b0da0448366013ff"}
+{"session": "GO", "sequence": 77, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "134ae5220b379b2fe3d0dd9f2c61a47973f33d7d26d85bb426f09cc1d9d53b64"}
+{"session": "GO", "sequence": 80, "tool": "get_notifications", "disposition": "observed", "raw_line_sha256": "edd9ef3243c4d4dbc6fa357fb3a0da7956fbc33c07d3c1c3f327648f3a130128"}
+{"session": "GO", "sequence": 83, "tool": "set_city_production", "disposition": "confirmed", "raw_line_sha256": "63ddd64ee305a5403a9b2a5e6bc7fa233ed6e54596d91396a7d7b8ada5949002"}
+{"session": "GO", "sequence": 86, "tool": "set_city_production", "disposition": "confirmed", "raw_line_sha256": "a0bc0b09fd1e984e781f293e7665c39ebe3708808b553ce4146f6364d17b5bb3"}
+{"session": "GO", "sequence": 89, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "3f40d3dc1158c882540981b4779df36144395a0ca9c035fdaaf6b72e5e6323d0"}
+{"session": "GO", "sequence": 93, "tool": "city_action", "disposition": "confirmed", "raw_line_sha256": "4106cca89c4373ce8e8038200b08727a24d5c560a18a9b25ea1cd3cba91a085d"}
+{"session": "GO", "sequence": 96, "tool": "skip_remaining_units", "disposition": "confirmed", "raw_line_sha256": "6ce73455b840c31936165fa5df827b8f03dc10c16473f773a013945974d1966a"}
+{"session": "GO", "sequence": 98, "event": "pending", "raw_line_sha256": "87ded70b43d76852fabd9a9790503045f83efcccdf42aebaa5d34ff06019f9d9"}
+{"session": "GO", "sequence": 101, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "b11450cec63a12f29e1838ca8fb7a5e0ff910e41e5313f07c7bba468a8da7f12"}
+{"session": "GO", "sequence": 104, "tool": "end_turn", "disposition": "pending", "raw_line_sha256": "06be16edc8c1b4c16b92d18eda33cc1905a0f3e22fcf12cdb8cf1f7d0c37b40b"}
+{"session": "GO", "sequence": 106, "event": "pending", "raw_line_sha256": "abbaa91d7caf0ec1f96477cc83d07e75ff569891c96d9e26eee37e3ddcc4e2be"}
+{"session": "GO", "sequence": 109, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "9d39d7a7e3494cfd5fffd3a91a28342c2f22a50965e490a26a1accd990f9b1a7"}
+{"session": "GO", "sequence": 112, "tool": "get_pending_trades", "disposition": "observed", "raw_line_sha256": "1bcad8a99d42bbb44c9002a6b03caaff36a4d87e085dcbc2fd0d335c985ffe95"}
+{"session": "GO", "sequence": 115, "tool": "respond_to_diplomacy", "disposition": "reported", "raw_line_sha256": "72424e4ed78ea7398bfd7734dace4be228a34cd8c391156150c94191abddd328"}
+{"session": "GO", "sequence": 118, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "52bf8aebe2647c48b036ab12a602167df6ea5343d2a8d13752c006eebab4d7b1"}
+{"session": "GO", "sequence": 120, "event": "pending", "raw_line_sha256": "cda23a10534e5f60c2131a99911853de704c0df380f767e1c4151db0ae7aa906"}
+{"session": "GO", "sequence": 123, "tool": "end_turn", "disposition": "pending", "raw_line_sha256": "1db65e6c864d10ad85e31ef4b3a4f0ed74ac0eee0fe594781fc538fbdcc1298b"}
+{"session": "GO", "sequence": 125, "event": "pending", "raw_line_sha256": "ceb8acd587aeb8f7b370a2bfb5b82a2e812486cd99a8c8880a9184431d029355"}
+{"session": "GO", "sequence": 128, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "61aab6994c8165e4480437fe5b95614694890fa3a657f1b3395b9e1968bf7983"}
+{"session": "GO", "sequence": 131, "tool": "get_pending_trades", "disposition": "observed", "raw_line_sha256": "df969383f9a5f1a6f096a9bde0a59275e18eede89f0fca1f189312130206a1f1"}
+{"session": "GO", "sequence": 134, "tool": "respond_to_diplomacy", "disposition": "reported", "raw_line_sha256": "d69d4b0c882779422e0d0cae82050fca2e412125a17087e39566d15a7326892d"}
+{"session": "GO", "sequence": 136, "event": "pending", "raw_line_sha256": "3bae678af632586900c6aa06472264f73a760bebb197196df04cb444139c6a55"}
+{"session": "GO", "sequence": 139, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "0f746528d7f8d80615a74b1728fee675a87e5bc96845255028260defc545ab79"}
+{"session": "GO", "sequence": 142, "tool": "end_turn", "disposition": "pending", "raw_line_sha256": "0cd7c03c4ab5930f811334d6014a8cd1f95a9d9edd724e3ee6b03a1a099eecd7"}
+{"session": "GO", "sequence": 144, "event": "pending", "raw_line_sha256": "59d6c3233138f49dcedb5f790afe29c8840b65895fb57164603b758469d65093"}
+{"session": "GO", "sequence": 147, "tool": "dismiss_popup", "disposition": "reported", "raw_line_sha256": "2ce78f4342c24c87a81c2023fb329d876beb84a4369e984fa7dbeb5a370ea661"}
+{"session": "GO", "sequence": 150, "tool": "end_turn", "disposition": "pending", "raw_line_sha256": "7b0df556ff8ea4623d3cdac48d3c8f41dbcfab75f975573657dd951ff82d3d02"}
+{"session": "GO", "sequence": 152, "event": "pending", "raw_line_sha256": "f076fb4e74ce8ebf69e8349bf222a4683c90fb316aac1a6e3ea2a388f3302a09"}
+{"session": "GO", "sequence": 155, "tool": "dismiss_popup", "disposition": "reported", "raw_line_sha256": "34e13524a31764eb300f72a5a98a771097cb1f98444009c4df0d65e5a22754b9"}
+{"session": "GO", "sequence": 158, "tool": "end_turn", "disposition": "confirmed", "raw_line_sha256": "a4b364361e2105aba0f3402786f07e498d33d6d5cf08909874c003a1d06d8535"}
+{"session": "GO", "sequence": 160, "event": "pending", "raw_line_sha256": "42f9bcdcbbb75547c91d6871cc6ef277cb428620408305ea288335d857923694"}
+{"session": "GO", "sequence": 163, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "2fc41a1f70e61bcce3889f2e8e06f43231c06a479bda7e2cfcdd6d6ed2f9c706"}
+{"session": "GO", "sequence": 166, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "30da0f521dcf858db893f2df361a48788fd75d850abf030371678cd585dfcffb"}
+{"session": "GO", "sequence": 169, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "25102fc90d874aea048d234e3a4e971a1372c01b59269bf97228276b0d4f1162"}
+{"session": "GO", "sequence": 172, "tool": "save_game", "disposition": "confirmed", "raw_line_sha256": "04a7d807a1a18f54036996916d2599b040199196bf9a7eaa3964fa1b082498b8"}
+{"session": "GO", "sequence": 174, "event": "pending", "raw_line_sha256": "1ba369b701e96529d1201ffb821c4f56e868ccd96c86e9d8a4aeb085e4862297"}
+{"session": "GO", "sequence": 176, "event": "pending", "raw_line_sha256": "2ba67fb75cd37fb64ca2b2b2a3dad956cc91f1494597d4e534bd8de910b811ad"}
+{"session": "GP", "sequence": 4, "tool": "get_game_overview", "disposition": "observed", "raw_line_sha256": "738d28953bb6316ae74aae15d31fecba5f570b199efd005037c546cded7ee33b"}
+{"session": "GP", "sequence": 6, "event": "pending", "raw_line_sha256": "c7bf2c5d9cdd1d526700fd7a468ce96aca6443fc6233bdefeffe60cd4c85ae45"}
+{"session": "GP", "sequence": 9, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "978519b3cbbfcf70a849a68dd6ed0d8801b921fe68825a0b38665c0fe51bb8c4"}
+{"session": "GP", "sequence": 12, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "3edcba12f7e6a11e0cc6196e5efec7efc3d98331bb3e5507de6f99b208efdde1"}
+{"session": "GP", "sequence": 15, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "1de749c5f455876807c9a6a5218588832b5c7de97f3fda7ea96144c630f4808e"}
+{"session": "GP", "sequence": 18, "tool": "set_research", "disposition": "confirmed", "raw_line_sha256": "60c906510d9d563c7379bfe8ba6b2a8c803ec2b249c254fbe3400e4189e3d03f"}
+{"session": "GP", "sequence": 21, "tool": "set_city_production", "disposition": "confirmed", "raw_line_sha256": "99eecc0dd8f9f3e9516be08aa27424d4a9c19f80381b53253661c65c8c37c075"}
+{"session": "GP", "sequence": 25, "tool": "city_action", "disposition": "confirmed", "raw_line_sha256": "11ce70fd6d19f1a8428aca94e08895b73389641a139c949ff37d5222695b0b49"}
+{"session": "GP", "sequence": 28, "tool": "skip_remaining_units", "disposition": "confirmed", "raw_line_sha256": "13ea6636932fd10eafd73dcc62d8d3fcfc210a4187a6e4d1179e4d14bb823a15"}
+{"session": "GP", "sequence": 30, "event": "pending", "raw_line_sha256": "d35baf279a07d32def841034def50b7bfecce062a9108f2296fbded250feda1c"}
+{"session": "GP", "sequence": 33, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "a39d84e13a4477b8f9da50bd120dc396c4568ff1939d84d67e2570a8b2b0d5b5"}
+{"session": "GP", "sequence": 36, "tool": "end_turn", "disposition": "confirmed", "raw_line_sha256": "00cf700cab034da6bf439c8345be49afc96f2259a1bb7924fb678cfb9f634c62"}
+{"session": "GP", "sequence": 38, "event": "pending", "raw_line_sha256": "fcb01e6d0533628ce8d940d0157d74d14f6a595ea8ea9ca706f1787c2a49a49e"}
+{"session": "GP", "sequence": 41, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "ec8196dfefd9e044fce6abc3af6066d8c422cf7f81beda5402f0a8f3b3be87fb"}
+{"session": "GP", "sequence": 44, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "9f28ef5869e4cdb554037aafdd5de70d34d643d824cb8fc6aa370b06853f5c50"}
+{"session": "GP", "sequence": 47, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "686c534dc77710453ed14ce708709f73d386fd09980ef98025b36ac7e9f35f67"}
+{"session": "GP", "sequence": 50, "tool": "save_game", "disposition": "confirmed", "raw_line_sha256": "e926a0e9fc79c031b668c5f13acdbdbe18e923bc26e222e874d04d8cdd830977"}
+{"session": "GP", "sequence": 52, "event": "pending", "raw_line_sha256": "88fed0bee46a9a426ae2ba8834a331bd395ced54efe11948fe08886c1902939d"}
+{"session": "GP", "sequence": 55, "tool": "spy_action", "disposition": "confirmed", "raw_line_sha256": "5317b1301196a6edce45d5102378b8083a6abf14a14ba3ce0c1c33338698b3f0"}
+{"session": "GP", "sequence": 57, "event": "pending", "raw_line_sha256": "427d434e81c4b9dd5719a00cd6473561702d4e6cc4e02e514d25a465dbaf6f68"}
+{"session": "GP", "sequence": 60, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "7938cbe99cc5b91760e37aa2c49184de2877a2e01d937395595a5ec2aca91c0b"}
+{"session": "GP", "sequence": 63, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "149259cca99591c27d9905922b0672c779d46c83cf604059cd0d5acfdf790d0e"}
+{"session": "GP", "sequence": 66, "tool": "spy_action", "disposition": "not_submitted", "raw_line_sha256": "c6657f2f9b1241b9719a867e1054854aeb629f41ac807c5fd4909b769d751b80"}
+{"session": "GP", "sequence": 68, "event": "pending", "raw_line_sha256": "3da7b90e35944e2e5499081bb1fa91524f33d4141838267a9bb34cef1148ba03"}
+{"session": "GP", "sequence": 71, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "dd62cd76f422e66ac88b9c42147dda6a1eb95c54b4d00c83ad22c686f2863ba3"}
+{"session": "GP", "sequence": 74, "tool": "spy_action", "disposition": "confirmed", "raw_line_sha256": "c5621bc93f2860e7641139193f01fc68a8c4c211411bf4e86e4aebed09757e76"}
+{"session": "GP", "sequence": 76, "event": "pending", "raw_line_sha256": "0069c074235c8cb336c3f325262e8e109219f7fcfe299c190a42f4e27093c0ba"}
+{"session": "GP", "sequence": 79, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "7088a874c3d5052a5180056b4ebe2487d55b9875adcb3fd2a7190cb064296e1e"}
+{"session": "GP", "sequence": 83, "tool": "city_action", "disposition": "confirmed", "raw_line_sha256": "9e6510285405113101cc4e49b8fc8a8e5d228531b24df310d617b1f5bf7bdac2"}
+{"session": "GP", "sequence": 86, "tool": "skip_remaining_units", "disposition": "confirmed", "raw_line_sha256": "51f228e29858253d234a2feb84b922cfbcb3325b98a771aa9b46ad1dfa06c476"}
+{"session": "GP", "sequence": 88, "event": "pending", "raw_line_sha256": "013950ff1001fd488c0092069def6aeda283770faad36ef143ebceb3323c3e5b"}
+{"session": "GP", "sequence": 91, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "ee64f9d7ebb241ce3e997dcc6bd5ca6e12294c135b0cea16062150d8d192792c"}
+{"session": "GP", "sequence": 94, "tool": "end_turn", "disposition": "confirmed", "raw_line_sha256": "fe77d9b4c1b6725979ac281a3e1a5ff299e5fc62612d426e75cc482a8980090d"}
+{"session": "GP", "sequence": 96, "event": "pending", "raw_line_sha256": "6a68eec19f0ddcc3637fe54a34aaed529ca71170ddb1565ca6478950c1c9b026"}
+{"session": "GP", "sequence": 99, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "b4987583a7f7fea38d8510762f832278cac1c980a239902c76cd83ccc7b58413"}
+{"session": "GP", "sequence": 102, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "39552aa2127ea7771fc749533c38bb8bd5755c2e5cceb536def6145fee711f32"}
+{"session": "GP", "sequence": 105, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "036d7d914cb614b1c0fea3ad4b9b509c815dfba7377a8c5175f83286bdacd05c"}
+{"session": "GP", "sequence": 108, "tool": "send_envoy", "disposition": "confirmed", "raw_line_sha256": "a200853c6557ffc8253028db4cdc51c5f8b3661d5240ee74e4ac777b8f6f384a"}
+{"session": "GP", "sequence": 110, "event": "pending", "raw_line_sha256": "68d643801ba3199383c3a68bdc81cd6fc4fd4af94a8a291c5248af10aff62e94"}
+{"session": "GP", "sequence": 113, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "bc846bbd5354541d895ec02a9bd6521cbf5c5211bd9f6f4074d1450d3d7e5229"}
+{"session": "GP", "sequence": 116, "tool": "get_notifications", "disposition": "observed", "raw_line_sha256": "014426f19025bb12e03337ab321d4f258808314badb8136fb0a8f5bdac87459a"}
+{"session": "GP", "sequence": 119, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "8b1c5a338f3fa2b0bf1e2c5d080ff12736f67335b8dfe622b296e0e4e5907e33"}
+{"session": "GP", "sequence": 122, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "a09f1e8b9f457c6f9f7b4f9dd028436030d606fa033c574c7c0cd9cefa58fd79"}
+{"session": "GP", "sequence": 124, "event": "pending", "raw_line_sha256": "ff8c3eb0409533525b5be1335479f965d12b9515ddb3f1c72f979a181e996bfe"}
+{"session": "GP", "sequence": 127, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "d1d0672176ea373383a86778acdce11495e7e560ebb19aa1c50b5424a6e0d946"}
+{"session": "GP", "sequence": 130, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "50e0fd78f141635cc156b5095d49d0a9cc6ec0daf8e212d9fe7a5aa62ea88720"}
+{"session": "GP", "sequence": 133, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "cab04a5e4c6ce435868ed80f25c5db819c1d91d54313904f82769a1a2d42503d"}
+{"session": "GP", "sequence": 136, "tool": "send_envoy", "disposition": "confirmed", "raw_line_sha256": "0a73036e7f18454d1bbc78b5813efc99dcbf30bd16651293591ec765587d269a"}
+{"session": "GP", "sequence": 138, "event": "pending", "raw_line_sha256": "347df15c19f56e680ba0b8589b1d447ba695f874ada1679571549a0a22a1d274"}
+{"session": "GP", "sequence": 141, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "22c681666fa9537ec539bb0240e58fd58fa5576d2012345a7ecf98e9a01a9098"}
+{"session": "GP", "sequence": 144, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "ba763f7a0a5a23afc51e9d37341d051c45f8f830e2a5a0945dd1046d96904988"}
+{"session": "GP", "sequence": 146, "event": "pending", "raw_line_sha256": "e55f013ecef722f7f657e3157934709e98fc8a00ebedeaed3423fa0f086841af"}
+{"session": "GP", "sequence": 149, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "1ed36a0fea61ea57a61a026770485a634505ba8ed35c0999a6393ac21af602f1"}
+{"session": "GP", "sequence": 152, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "751a9600304d63ccca853174b893e809f8b864b08d965f26f974395c2baa20c9"}
+{"session": "GP", "sequence": 154, "event": "pending", "raw_line_sha256": "e6c0ea693d4fd9f06606bd3cc023915549f98e2ab7799c0df187aecc193409db"}
+{"session": "GQ", "sequence": 4, "tool": "get_game_overview", "disposition": "observed", "raw_line_sha256": "675af5b353212c48fef646c48b54accaf11bd529e8c0bc6bb11afbbe7e9e9b55"}
+{"session": "GQ", "sequence": 6, "event": "pending", "raw_line_sha256": "b1d415b01e0ea9e02480006a8b36b9f285d037d37db8c352957795262cab1edf"}
+{"session": "GQ", "sequence": 9, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "7a14e00aa5c08b3764b02e1ae02f9c7cda368852a5dc01e4bf4a07766de4455c"}
+{"session": "GQ", "sequence": 12, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "507a6165c2a7ad390b9ae5600bab585043a0306b145917987584e06ea06cd8a1"}
+{"session": "GQ", "sequence": 15, "tool": "get_unit_promotions", "disposition": "observed", "raw_line_sha256": "9a8caafecaac8a3dc83ee3e4f94849440a54fab1db6c8a83beaa391d7cb7ceb5"}
+{"session": "GQ", "sequence": 18, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "d518f58e796fed68a20fa478d913d8718f71690a5df32484ec9f8737a60ff8f4"}
+{"session": "GQ", "sequence": 22, "tool": "promote_unit", "disposition": "confirmed", "raw_line_sha256": "bf822b2bd1b18e165a16857e36add7a2307ad96849883d27dbd3992059251027"}
+{"session": "GQ", "sequence": 25, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "b784cc5441a861e384b652d85bc9b0766e3c4dc98c15a7a01496ecce83356c84"}
+{"session": "GQ", "sequence": 28, "tool": "spy_action", "disposition": "confirmed", "raw_line_sha256": "e78f8cf148eb10dd75eae417f9c781933f8a08a384c264f99a205b74f75fa249"}
+{"session": "GQ", "sequence": 30, "event": "pending", "raw_line_sha256": "01cb92dad99fd7b7dc2d01876859503df6152fa14c71803279e783fb851c6820"}
+{"session": "GQ", "sequence": 33, "tool": "get_notifications", "disposition": "observed", "raw_line_sha256": "6dc95c195f0de4637145ad3fd9a3a7f23b1b313e93ce5a81f075fad08f0acfe7"}
+{"session": "GQ", "sequence": 36, "tool": "get_spies", "disposition": "observed", "raw_line_sha256": "0c36f06d8db2d7eac21b610313efbacfbdedde80e28e9e0395779795a6c2599a"}
+{"session": "GQ", "sequence": 39, "tool": "skip_remaining_units", "disposition": "confirmed", "raw_line_sha256": "a1fc81b60873ee6f590364495be54b2d56c3bfd3b380f9f6146d33400434154a"}
+{"session": "GQ", "sequence": 43, "tool": "city_action", "disposition": "confirmed", "raw_line_sha256": "153a2dac093a87209a8498c146c6f19bea8317a011b4913258c4ff7e2cc2dd61"}
+{"session": "GQ", "sequence": 45, "event": "pending", "raw_line_sha256": "d0fa8474f9ba84309bfe38c51ec6b814973e5d8b91c7c0ed87571fd2bceb0031"}
+{"session": "GQ", "sequence": 48, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "9cda8022cd88c0d7817d84069738932993161e64c1c054e7b180d99bb43c09ff"}
+{"session": "GQ", "sequence": 51, "tool": "end_turn", "disposition": "pending", "raw_line_sha256": "cb0aaf5c3c2c054d40db4d0b4607db634b6530435a1554e6946247e414589e65"}
+{"session": "GQ", "sequence": 53, "event": "pending", "raw_line_sha256": "9000d48d5dfe086fcfa7577ac73abfa05bb9613d09ed20bfe5bd9e820283e35f"}
+{"session": "GQ", "sequence": 56, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "7fdbb26eb19c2300db15b80acedb7a08ba36d9293769de936c36912306a57852"}
+{"session": "GQ", "sequence": 59, "tool": "get_pending_trades", "disposition": "observed", "raw_line_sha256": "d958846168c264cdc3f3d78ca81497ba80597eeeb42d3a2d6d8af5ebfa8579f1"}
+{"session": "GQ", "sequence": 62, "tool": "respond_to_diplomacy", "disposition": "confirmed", "raw_line_sha256": "f96c8f522bff252d3cc72d91d6e4dae46dc9c4a265542875734c59c20ad50bd1"}
+{"session": "GQ", "sequence": 64, "event": "pending", "raw_line_sha256": "5a2da235abf170c2c5afe3269ab01f7be66c8ec25bdc2e7617b5b2c898d475cd"}
+{"session": "GQ", "sequence": 67, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "68bed6ca3aa478e45982225e13df7e44389cfa323254c967d98c1d8a6688d6d8"}
+{"session": "GQ", "sequence": 70, "tool": "end_turn", "disposition": "confirmed", "raw_line_sha256": "794616ab16f0b55904d42659d10360eedc7aea6efd7a27103183d852935e29e0"}
+{"session": "GQ", "sequence": 72, "event": "pending", "raw_line_sha256": "0a848b4715caec6aa266d9181fec62671acebd3269853c481defc04cc9bbb983"}
+{"session": "GQ", "sequence": 75, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "22ac494cdab7b714c1e638bea40e495b61dbbb1b12c64bf6e9c41eadd8df2b9b"}
+{"session": "GQ", "sequence": 78, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "165168e65390ec69924b963876a42efb6bf9bc649be0aaec4ec2ba1ab970d782"}
+{"session": "GQ", "sequence": 81, "tool": "set_city_production", "disposition": "confirmed", "raw_line_sha256": "70ddea3ddf486304bcca704b308204b8f3920a215f9ffcbe62ade4725c8dbeb2"}
+{"session": "GQ", "sequence": 84, "tool": "set_city_production", "disposition": "confirmed", "raw_line_sha256": "37b201f758538ff2f4bf94ac72f1697c35cb60ff25011a0924d2b9cbc85b9d92"}
+{"session": "GQ", "sequence": 87, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "6e274892a6b9eb0ebc97c2d888cd846f9f2cebb42b574d081cbb2f219c2023e8"}
+{"session": "GQ", "sequence": 91, "tool": "city_action", "disposition": "confirmed", "raw_line_sha256": "ddda65eef1dda7c70a7c49e2b9c719e8fe7c162a18ff473afe2a2ba83b06f6c9"}
+{"session": "GQ", "sequence": 94, "tool": "skip_remaining_units", "disposition": "confirmed", "raw_line_sha256": "93927e950ded8e1e3b46d78aecba1d3b06163487d0d9bd3318ed45aee047db14"}
+{"session": "GQ", "sequence": 96, "event": "pending", "raw_line_sha256": "ce123147e7f84dd0f82eca3ff4a3a10cccbcbc3527919bfd3034a474abb2fed4"}
+{"session": "GQ", "sequence": 99, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "1dd767e79b9726dbe642351c2f5a22116ba6ac7f7901a49f70ecfb4b5d2ea888"}
+{"session": "GQ", "sequence": 102, "tool": "end_turn", "disposition": "pending", "raw_line_sha256": "eb211dffa299175870d2b5b8dd69dd1e97aa50c1fdb58f1e7efe2bb51ded8a11"}
+{"session": "GQ", "sequence": 104, "event": "pending", "raw_line_sha256": "02d78b18d5545e71beacce8da280916ec71e95cbd316ce18551ca6a6c14ff95d"}
+{"session": "GQ", "sequence": 107, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "b81cc5f6a4ba99ab7b2b98a2dfae383586c2da1b53636ccdeaa4eec700effe4a"}
+{"session": "GQ", "sequence": 110, "tool": "get_pending_trades", "disposition": "observed", "raw_line_sha256": "d9481de23b972afefecf64d52a662667d6173b753dd4246270918d5c23779806"}
+{"session": "GQ", "sequence": 113, "tool": "respond_to_diplomacy", "disposition": "not_submitted", "raw_line_sha256": "4c6d41418d1f18eb719020ea84f94008fee99197206e95661c7ac4cd3437c733"}
+{"session": "GQ", "sequence": 116, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "8e46a180085180bc88c8397a8665284801206cec79f4692ccce08a10cd6f88cd"}
+{"session": "GQ", "sequence": 119, "tool": "respond_to_diplomacy", "disposition": "confirmed", "raw_line_sha256": "1821c17cfb3dafae60ef00534be3ee802a986948d3b9c84a03e5613947f213e2"}
+{"session": "GQ", "sequence": 121, "event": "pending", "raw_line_sha256": "eec52d5b69ddfe26decebaea96cc54b97aa090f1644954c168caf63db34db22f"}
+{"session": "GQ", "sequence": 124, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "918d0f85038a51741a34e1d51513e37fad471679638894e084177a304b1317f2"}
+{"session": "GQ", "sequence": 127, "tool": "get_turn_status", "disposition": "observed", "raw_line_sha256": "2d47d1881f3d827dd37e5b0ffa51286657ad3c43b4aa8040a419ac61407d53c6"}
+{"session": "GQ", "sequence": 130, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "7920657835760c02550293314f42288613c55f8574af063d22ec96b32446c0da"}
+{"session": "GQ", "sequence": 133, "tool": "respond_to_diplomacy", "disposition": "not_submitted", "raw_line_sha256": "341891056877dd57f517885f1e83df686f16abd023f0d6877103d45abe69dca0"}
+{"session": "GQ", "sequence": 136, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "8108128591d679541e0e1c88c13591d07b99f4da7e212d11d3ff8b8901e44753"}
+{"session": "GQ", "sequence": 139, "tool": "respond_to_diplomacy", "disposition": "confirmed", "raw_line_sha256": "c0566656d875365caccfc74029a9f07b6d91da56dc94c866cc2e3b8ecc6eef43"}
+{"session": "GQ", "sequence": 142, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "68bb9e6fcdc40aeb433e4d4aced90d48245910a306fe9fb2f6e4efd8d2cec9a7"}
+{"session": "GQ", "sequence": 144, "event": "pending", "raw_line_sha256": "b5c8e844a0d1cd629efb2373ea03cf41a1e6a2953f76782154abcad4850c8a08"}
+{"session": "GQ", "sequence": 147, "tool": "end_turn", "disposition": "pending", "raw_line_sha256": "e3ffa84053f2d251d0c1084baa4cd8b0bc2d7dca40ecd1fa3bd9c73196a247e8"}
+{"session": "GQ", "sequence": 149, "event": "pending", "raw_line_sha256": "f6cebd368b229df95099ce253e93002f3cba28fb528aaf231ce923d67bfe1b97"}
+{"session": "GQ", "sequence": 152, "tool": "dismiss_popup", "disposition": "reported", "raw_line_sha256": "6d3849dbb0d35b85fd3aeb97612e83d3458b2c2753b08012e8a4985197b6921a"}
+{"session": "GQ", "sequence": 154, "event": "pending", "raw_line_sha256": "9796c1ed7034af21ac323533f24fae01e86408cff2ac7648b41cd16521935048"}
+{"session": "GQ", "sequence": 157, "tool": "end_turn", "disposition": "pending", "raw_line_sha256": "f187c7a00732217b2d39db9ad76af66ba3287ee6a6cc692690e1d3489c5b6ffd"}
+{"session": "GQ", "sequence": 160, "tool": "dismiss_popup", "disposition": "reported", "raw_line_sha256": "40d6d125be8cdb8d131da5b5b0eba946d770e34e81c77d885f559a62bd1473e0"}
+{"session": "GQ", "sequence": 163, "tool": "end_turn", "disposition": "confirmed", "raw_line_sha256": "99cd40372e67743a6e77e73e041f3cf00df4b39fe5b736bf950b1a7bf4cadc76"}
+{"session": "GQ", "sequence": 165, "event": "pending", "raw_line_sha256": "f48d38019904b4c930acc602a840f4fd37952de9fa3234abc47b2ac86f687b76"}
+{"session": "GQ", "sequence": 168, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "f1aa58daf9a31e70a561c9b584f82675f992afaf7668e80dc1c22d085e2613f6"}
+{"session": "GQ", "sequence": 171, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "46757cfcdd568b106b030de96ec6a493b4984562706799102846c72b6b813a48"}
+{"session": "GQ", "sequence": 174, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "94f630ad48a2bb3bfc6d327d09c7c91abc851822b7db417c3ab52b0e7ec682db"}
+{"session": "GQ", "sequence": 176, "event": "pending", "raw_line_sha256": "ca0a23be0a5f68e50d7b462f989e88fa4ae359afd85123a589db2095955ad1b2"}
+{"session": "GQ", "sequence": 179, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "5522bcd994c709be82ae9a61075590868a7c0bb68535a0efecec807e5aca2722"}
+{"session": "GQ", "sequence": 182, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "3395f4b922d171cfb2e775ba090b0d2db52fcb3d728e210f44d899a4cac1e352"}
+{"session": "GQ", "sequence": 184, "event": "pending", "raw_line_sha256": "8b1b65c47a21b9806e13de4c81ee1b2dec04351d37ae56a97a02acce8fde3b1c"}
+{"session": "GQ", "sequence": 187, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "282a0ce4cb6dc90c70c70d0d26ce106bdc06360407bd8bbcaa45408cc51bbe3c"}
+{"session": "GQ", "sequence": 190, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "1f1687ee7a950c4bf324c3a3a4376209d61eecdddf5d0daad17a57e7a460fb32"}
+{"session": "GQ", "sequence": 193, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "4668399e6924f610a05b93598c93bcbf1c25c3adeec4446dadb7bc112541b55c"}
+{"session": "GQ", "sequence": 195, "event": "pending", "raw_line_sha256": "6e8751516b61e32082870aa5899735f74db0229f02dce37cca755fb108b1124e"}
