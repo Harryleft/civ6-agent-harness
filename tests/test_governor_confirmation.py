@@ -344,3 +344,104 @@ end
 """)
     assert "REFUSED" in asyncio.run(GameState(conn).promote_governor(GOV, PROMO))
     assert conn.lua.eval("#submissions") == 0
+
+
+def test_assignment_names_the_displaced_governor_only_after_observing_the_vacancy():
+    conn = GovernorConn()
+    conn.lua.execute("addGovernor(101); addGovernor(102).assigned=cities[65537]")
+    game = GameState(conn)
+    # A partial update: the incoming governor has arrived but the incumbent is still there.
+    assert "OUTCOME_UNKNOWN" in asyncio.run(game.assign_governor(GOV, 65537))
+    conn.lua.execute("governors[102].assigned=nil")
+    reply = asyncio.run(game.assign_governor(GOV, 65537))
+    assert "displaced:GOVERNOR_THE_DEFENDER,now:unassigned" in reply
+    assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("change", [
+    "governors[101].assigned=cities[65538]",
+    "governors[101].assigned=cities[65537]",
+    "governors[102].assigned=cities[65537]",
+    "governors[101].assigned=false",
+])
+def test_assignment_requires_the_original_source_and_destination_occupant(change):
+    conn = GovernorConn()
+    conn.lua.execute("""
+addGovernor(101);addGovernor(102)
+local pg=Players[0]:GetGovernors()
+pg.CanAssignGovernor=function() """ + change + """;return true end
+""")
+    assert "REFUSED" in asyncio.run(GameState(conn).assign_governor(GOV, 65537))
+    assert conn.lua.eval("#submissions") == 0
+
+
+@pytest.mark.parametrize("change", [
+    "governors[101].assigned=nil",
+    "governors[102].assigned=cities[65537]",
+    "cities[65537].x=4",
+    "__civmcpGovernor=nil",
+    "__civmcpGovernor.returned=false",
+])
+def test_assignment_is_still_current_after_progress_read(change):
+    conn = GovernorConn()
+    conn.lua.execute("addGovernor(102); addGovernor(101).IsEstablished=function() " + change + ";return true end")
+    state = GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.assign_governor(GOV, 65537))
+    assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("condition", ["false", "#submissions==0"])
+def test_promotions_must_belong_to_the_named_governor(condition):
+    conn = GovernorConn()
+    conn.lua.execute("""
+addGovernor(101)
+local original=GameInfo.GovernorPromotionSets
+GameInfo.GovernorPromotionSets=function()
+ if """ + condition + """ then return original() end
+ return function() end
+end
+""")
+    state = GameState(conn)
+    result = asyncio.run(state.promote_governor(GOV, PROMO))
+    if condition == "false":
+        assert "REFUSED" in result and conn.lua.eval("#submissions") == 0
+    else:
+        assert "OUTCOME_UNKNOWN" in result and conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("change", ["spent=0", "governors[101]=nil", "__civmcpGovernor=nil"])
+def test_promotion_readback_cannot_outlive_its_title_or_receipt(change):
+    conn = GovernorConn()
+    conn.lua.execute("""
+local g=addGovernor(101)
+local previous=g.HasPromotion
+g.HasPromotion=function(self,promo)
+ if #submissions>0 then """ + change + """ end
+ return previous(self,promo)
+end
+""")
+    result = asyncio.run(GameState(conn).promote_governor(GOV, PROMO))
+    assert "OUTCOME_UNKNOWN" in result and conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("change", ["__civmcpIdleReview=nil", "__civmcpIdleReview.returned=false",
+                                    "blocker=82", "considered=false"])
+def test_governor_review_still_applies_after_reading_title_totals(change):
+    conn, game = opportunity()
+    conn.lua.execute("""
+Players[0]:GetGovernors().GetGovernorPointsSpent=function()
+ if reviews>0 then """ + change + """ end
+ return spent
+end
+""")
+    assert "OUTCOME_UNKNOWN" in asyncio.run(game.review_governor_idle(6))
+    assert conn.lua.eval("reviews") == 1
+
+
+@pytest.mark.parametrize("code", ["GOVERNOR_REFUSED", "GOVERNOR_IDLE_REFUSED"])
+def test_governor_refusal_points_to_native_eligibility_and_owned_promotions(code):
+    from civ_mcp.results import command_disposition
+
+    action = "review_governor_idle" if code == "GOVERNOR_IDLE_REFUSED" else "promote_governor"
+    result = command_disposition(action, {}, {}, {"code": code, "message": "refused"}, readonly=False)
+    assert result["next_command"] == "governor list --include-ineligible"

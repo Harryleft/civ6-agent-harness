@@ -20,7 +20,40 @@ local function checkTypes(r)
  if r.promotion then
   local p=GameInfo.GovernorPromotions[r.promotion]
   assert(p.GovernorPromotionType==r.promotion and p.Index==r.promotionIndex and p.Hash==r.promotionHash,"PROMOTION_CHANGED")
+  for row in GameInfo.GovernorPromotionSets() do
+   if row.GovernorType==r.governor and row.GovernorPromotion==r.promotion then return end
+  end
+  error("PROMOTION_NOT_IN_TREE")
  end
+end
+local function post(city)
+ if city==nil then return "unassigned" end
+ local owner,id=integer(city:GetOwner(),0),integer(city:GetID(),0)
+ local x,y=integer(city:GetX(),0),integer(city:GetY(),0)
+ assert(owner<=63,"CITY_OWNER_UNKNOWN")
+ return owner..":"..id.."@"..x..","..y
+end
+-- Check the actor separately. The other governor is identified by the destination,
+-- never by city ID alone (our capital and a city-state can share the same ID).
+local function otherOccupant(pg,r)
+ local occupant
+ for gov in GameInfo.Governors() do
+  if gov.GovernorType~=r.governor and gov.TransitionStrength and gov.TransitionStrength>0
+    and wBool(pg:HasGovernor(gov.Hash)) then
+   local city=pg:GetGovernor(gov.Hash):GetAssignedCity()
+   if city~=nil and city:GetOwner()==r.targetOwner and city:GetID()==r.city then
+    assert(not occupant and post(city)==r.destination,"AMBIGUOUS_GOVERNOR_POST")
+    occupant=gov.GovernorType
+   end
+  end
+ end
+ return occupant
+end
+local function verifyPost(pg,r)
+ local city=wCity(r.targetOwner,r.city)
+ assert(post(city)==r.destination and city:GetX()==r.cityX and city:GetY()==r.cityY,"CITY_POSITION_CHANGED")
+ assert(pg:HasGovernor(r.hash)==true and post(pg:GetGovernor(r.hash):GetAssignedCity())==r.destination
+  and not otherOccupant(pg,r),"ASSIGNMENT_UNCONFIRMED")
 end
 '''
 
@@ -85,8 +118,10 @@ local ok,r=pcall(function()
   local assigned=pg:GetGovernor(gov.Hash):GetAssignedCity()
   r.city=city:GetID();r.cityX=integer(city:GetX());r.cityY=integer(city:GetY())
   assert(r.cityX>=0 and r.cityY>=0,"CITY_POSITION_UNAVAILABLE")
-  r.noop=assigned~=nil and assigned:GetID()==r.city and assigned:GetOwner()==r.targetOwner
-   and assigned:GetX()==r.cityX and assigned:GetY()==r.cityY
+  r.source,r.destination=post(assigned),post(city)
+  r.displaced=otherOccupant(pg,r)
+  r.noop=r.source==r.destination
+  assert(not r.noop or not r.displaced,"AMBIGUOUS_GOVERNOR_POST")
   if not r.noop then assert(pg:CanAssignGovernor(gov.Hash,city,true)==true,"CANNOT_ASSIGN") end
   r.op=PlayerOperations.ASSIGN_GOVERNOR
   r.params={{[PlayerOperations.PARAM_GOVERNOR_TYPE]=gov.Index,
@@ -108,6 +143,8 @@ local ok,r=pcall(function()
  if r.operation=="assign_governor" then
   local target=wCity(r.targetOwner,r.city)
   assert(target:GetX()==r.cityX and target:GetY()==r.cityY,"CITY_POSITION_CHANGED")
+  assert(post(pg:GetGovernor(r.hash):GetAssignedCity())==r.source and otherOccupant(pg,r)==r.displaced,
+    "GOVERNOR_POST_CHANGED")
  else
   local total=integer(pg:GetGovernorPoints(),0)
   assert(total>=r.spent and (r.noop or total>r.spent),"NO_GOVERNOR_TITLES")
@@ -150,30 +187,40 @@ local ok,detail=pcall(function()
  if r.operation=="promote_governor" then
   assert(r.promotion=={j(promotion_type) if promotion_type is not None else 'nil'},"PROMOTION_CHANGED")
   assert(pg:GetGovernor(r.hash):HasPromotion(r.promotionHash)==true,"PROMOTION_UNCONFIRMED")
+  assert(pg:HasGovernor(r.hash)==true and pg:GetGovernorPointsSpent()==spent and pg:GetGovernorPoints()>=spent,
+   "PROMOTION_BASELINE_CHANGED")
   return "promotion:"..r.promotion..",spent:"..spent
  end
  if r.operation=="assign_governor" then
   assert(sameScope(r),"ASSIGNMENT_SCOPE_CHANGED")
   assert(r.city=={city_id if city_id is not None else 'nil'}
    and r.targetOwner=={j(target_owner) if target_owner is not None else 'r.owner'},"CITY_TARGET_CHANGED")
-  local city=wCity(r.targetOwner,r.city)
-  assert(city:GetX()==r.cityX and city:GetY()==r.cityY,"CITY_POSITION_CHANGED")
+  verifyPost(pg,r)
   local governor=pg:GetGovernor(r.hash)
-  local assigned=governor:GetAssignedCity()
-  assert(assigned and assigned:GetID()==r.city and assigned:GetOwner()==r.targetOwner
-   and assigned:GetX()==r.cityX and assigned:GetY()==r.cityY,"ASSIGNMENT_UNCONFIRMED")
   local reportOK,established,turns=pcall(function()
    local established=governor:IsEstablished()
    assert(type(established)=="boolean")
    return established,established and 0 or governorCountdown(governor)
   end)
+  local displacement=""
+  if r.displaced then
+   local previous=GameInfo.Governors[r.displaced]
+   assert(previous.GovernorType==r.displaced and pg:HasGovernor(previous.Hash)==true,"INCUMBENT_UNKNOWN")
+   local now=post(pg:GetGovernor(previous.Hash):GetAssignedCity())
+   assert(now~=r.destination,"INCUMBENT_STILL_ASSIGNED")
+   displacement=",displaced:"..r.displaced..",now:"..now
+  end
+  verifyPost(pg,r)
   assert(sameScope(r),"ASSIGNMENT_SCOPE_CHANGED")
   return "target_owner:"..r.targetOwner..",city:"..r.city..",established:"..(reportOK and tostring(established) or "unknown")
-   ..",turns:"..(reportOK and turns~=nil and tostring(turns) or "unknown")
+   ..",turns:"..(reportOK and turns~=nil and tostring(turns) or "unknown")..displacement
  end
  return "spent:"..spent
 end)
-if ok and pcall(function() checkTypes(r);live(r) end) then print("GOVERNOR_CONFIRMED|"..r.token.."|"..r.operation.."|"..r.governor.."|"..tostring(r.noop).."|"..detail)
+if ok and pcall(function()
+ checkTypes(r);live(r)
+ assert(__civmcpGovernor==r and r.token=={j(token)} and (r.noop or r.returned==true))
+end) then print("GOVERNOR_CONFIRMED|"..r.token.."|"..r.operation.."|"..r.governor.."|"..tostring(r.noop).."|"..detail)
 else print("GOVERNOR_OBSERVED|{token}|"..tostring(detail)) end
 ''', _CONTEXT + LUA_GOVERNOR_COUNTDOWN)
 
@@ -189,7 +236,12 @@ def parse_governor_confirmation(lines: list[str], operation: str, governor_type:
     if operation == "assign_governor":
         prefix = f"target_owner:{target_owner},city:{city_id},"
         progress = r"established:(?:true,turns:0|false,turns:(?:[0-9]+|unknown)|unknown,turns:unknown)"
-        if city_id is None or target_owner is None or not re.fullmatch(prefix + progress, row[5]):
+        displacement = r"(?:,displaced:(GOVERNOR_[A-Z0-9_]+),now:(unassigned|[0-9]+:[0-9]+@[0-9]+,[0-9]+))?"
+        match = re.fullmatch(prefix + progress + displacement, row[5])
+        if city_id is None or target_owner is None or not match:
+            return None
+        if match[1] and (row[4] == "true" or match[1] == governor_type
+                         or match[2].startswith(f"{target_owner}:{city_id}@")):
             return None
     elif operation in ("appoint_governor", "promote_governor"):
         if operation == "promote_governor" and not promotion_type:
@@ -247,7 +299,9 @@ local ok=pcall(function()
  assert(scopeInteger(nextBlocker) and scopeInteger(r.blocker) and nextBlocker~=r.blocker
   and r.blocker==EndTurnBlockingTypes.ENDTURN_BLOCKING_GOVERNOR_{reminder})
  assert(pg:HasTitleBeenConsidered()==true and pg:GetGovernorPoints()==r.earned and pg:GetGovernorPointsSpent()==r.spent)
+ assert(pg:HasTitleBeenConsidered()==true and NotificationManager.GetFirstEndTurnBlocking(r.owner)==nextBlocker)
  live(r)
+ assert(__civmcpIdleReview==r and r.returned==true and r.token=={j(token)})
 end)
 if ok then print("GOVERNOR_IDLE_REVIEWED|{token}|"..r.owner.."|"..tostring(r.expected))
 else print("GOVERNOR_IDLE_UNVERIFIED|{token}") end
