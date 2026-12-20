@@ -441,3 +441,37 @@ def test_ambiguous_phase_must_not_leave_an_armed_future_vote(change):
     conn.lua.execute("in_session=true; segment='TURNSEG_WORLDCONGRESS_1'; Events.WorldCongressStage1.Fire()")
     assert not conn.operations and not conn.actions
     assert "WC_PHASE_UNKNOWN" in reply and not state.congress_pending
+
+
+def test_cached_stage_confirmation_never_claims_a_second_submission():
+    conn, state, ctx = setup()
+    first = asyncio.run(server.queue_wc_votes(ctx, json.dumps(PLAN)))
+    assert "CONTINUE_REQUESTED" in first
+    conn.lua.execute('turn=68; in_session=false; segment="TURNSEG_NORMAL"')
+    for cached in (False, True, True):
+        receipt = asyncio.run(server.queue_wc_votes(ctx, json.dumps(PLAN)))
+        assert receipt.outcome["status"] == "confirmed" and "WC_STAGE_FINISHED" in receipt
+        data = receipt.outcome["data"]
+        assert data["cached"] is cached and data["submitted"] is False
+        assert data["stage"] == "STAGE1" and data["turn"] == 67
+        assert data["next_command"] == "congress show"
+    assert len(conn.operations) == 2 and conn.actions == ["continue"]
+
+
+def test_synchronous_vote_receipt_marks_clipped_requests_and_signed_proposal_votes():
+    from test_congress_proposals_lua import RES_VOTE, PROP_VOTE, ProposalConn
+    conn = ProposalConn()
+    conn.lua.execute('''local action=UI.RequestAction
+UI.RequestAction=function(a) action(a);in_session=false;segment="TURNSEG_NORMAL" end''')
+    state = GameState(conn)
+    plan = [RES_VOTE, PROP_VOTE | {"option": 2}]
+    receipt = asyncio.run(state.queue_wc_votes(plan))
+    assert "WC_STAGE_FINISHED" in receipt
+    assert receipt.outcome["data"]["submitted"] is True
+    assert receipt.outcome["data"]["cached"] is False
+    assert receipt.outcome["data"]["reductions"] == [
+        {"key": "proposal:" + PROP_VOTE["proposal_key"], "requested": 3, "allocated": 2}]
+    assert "3 -> 2" in receipt
+    assert "votes=-2" in receipt
+    assert asyncio.run(state.queue_wc_votes(plan)).outcome["data"]["submitted"] is False
+    assert len(conn.operations) == 3 and conn.actions == ["continue"]

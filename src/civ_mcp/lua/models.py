@@ -357,7 +357,8 @@ CongressProposal = _dto('CongressProposal', (
     'favor_costs: list[int] = []'
 ))
 CongressVoteEvidence = _dto('CongressVoteEvidence', (
-    'stage: str; kind: str; key: str; expected: tuple[int, int]; observed: tuple[int, int] | None; status: str'
+    'stage: str; kind: str; key: str; expected: tuple[int, int]; observed: tuple[int, int] | None; status: str; '
+    'requested_votes: int | None = None'
 ))
 CongressReviewFact = _dto('CongressReviewFact', 'stage: str; kind: str; key: str; status: str; data: dict')
 WorldCongressStatus = _dto('WorldCongressStatus', (

@@ -58,6 +58,27 @@ def _matches_allocation(intent: str, allocation: str) -> bool:
     return True
 
 
+def _finished(q: CongressRequest, stage: str, *, submitted: bool, cached: bool = False) -> ResultText:
+    allocation = _parse_vote_allocation(q.allocation)
+    reductions = [
+        {"key": key, "requested": vote["votes"], "allocated": count}
+        for vote, (key, (_, count)) in zip(json.loads(q.intent), allocation.items(), strict=True)
+        if count < vote["votes"]
+    ]
+    note = ", ".join(f"{r['key']} {r['requested']} -> {r['allocated']}" for r in reductions)
+    text = f"WC_STAGE_FINISHED|stage:{stage}|allocation:{q.allocation}"
+    if reductions:
+        text += "|reduced votes (requested -> allocated):" + note
+    if cached:
+        text += "|Cached stage receipt. No new votes submitted."
+    elif not submitted:
+        text += "|Original request confirmed. No new votes submitted."
+    text += "|Native stage advanced; voting outcomes require review."
+    return ResultText(text, kind="action", status="confirmed", data={
+        "stage": stage, "turn": q.turn, "submitted": submitted, "cached": cached,
+        "allocation": q.allocation, "reductions": reductions, "next_command": "congress show"})
+
+
 def congress_refusal(message: str) -> ResultText:
     code = message.removeprefix("ERR:").removeprefix("Error: ").partition("|")[0]
     return ResultText(message, kind="action", status="not_submitted", code=code,
@@ -68,7 +89,7 @@ class CongressProgress:
     def __init__(self):
         self.request: CongressRequest | None = None
         self.completed: tuple[CongressRequest, str] | None = None
-        self.vote_tokens: deque[str] = deque(maxlen=8)
+        self.vote_requests: deque[CongressRequest] = deque(maxlen=8)
 
     @property
     def pending(self) -> bool:
@@ -97,7 +118,7 @@ class CongressProgress:
         civ, seed_number, player = world_identity(civ, seed, owner)
         return (str(player), civ, str(seed_number)), native_integer(turn, minimum=0), stage
 
-    async def confirm(self, conn) -> str:
+    async def confirm(self, conn, *, submitted=False) -> str:
         q = self.request
         if q is None:
             return "NO_CHANGE|No pending Congress request."
@@ -143,6 +164,8 @@ class CongressProgress:
                 if q.allocation is not None and allocation != q.allocation:
                     return self.unknown()
                 q.allocation = allocation
+                if q.stage == "NONE" and stage in _FOLLOWING_STAGES:
+                    q.stage = stage
             elif state in {"OPENED", "ALREADY_OPEN", "FAILED", "REGISTERED"} and (allocation or q.allocation is not None):
                 return self.unknown()
             q.state = state
@@ -160,7 +183,7 @@ class CongressProgress:
                     if q.kind == 'open':
                         return congress_refusal('ERR:WC_OPEN_REFUSED|Original start failed before entry; no start event submitted.')
                     return congress_refusal('ERR:WC_VOTE_PREFERENCES|Original plan failed before any vote; no votes submitted.')
-                result = f"WC_STAGE_FINISHED|stage:{stage}|requested allocation:{allocation}|Native stage advanced; voting outcomes require review."
+                result = _finished(q, stage, submitted=submitted)
                 self.completed = (q, result)
                 return result
             return f"{self.unknown()} WC_REQUEST|{state}|stage:{stage}|allocation:{allocation}"
@@ -222,15 +245,17 @@ class CongressProgress:
             if (previous.kind == kind and previous.intent == intent
                     and previous.world == world and stage == 'NONE'
                     and previous.turn <= turn <= previous.turn + 1):
+                if result.startswith("WC_STAGE_FINISHED|"):
+                    return _finished(previous, previous.stage, submitted=False, cached=True)
                 return result
         if allows_world is not None and not allows_world((world[1], int(world[2]), int(world[0]))):
             return ResultText("ERR:OUTCOME_UNKNOWN|Congress cannot resolve a pending end-turn from another or unknown world; no request submitted.",
                               kind="action", status="not_submitted", code="OUTCOME_UNKNOWN",
                               data={"submitted": False, "next_command": "congress show"})
         guard = build_congress_scope_guard(world, turn, stage)
-        if kind == 'votes':
-            self.vote_tokens.append(token)
         self.request = CongressRequest(kind, token, intent, world, turn, stage, journal_id=enter_submission())
+        if kind == 'votes':
+            self.vote_requests.append(self.request)
         try:
             rows = await conn.execute_write(guard + code)
         except (OSError, TimeoutError, LuaError):
@@ -238,10 +263,12 @@ class CongressProgress:
         refusals = ('ERR:WC_SCOPE_REFUSED|', 'ERR:WC_OPEN_REFUSED|', 'ERR:WC_OPEN_UNAVAILABLE|', 'ERR:WC_CHOICES_UNKNOWN|',
                     'ERR:WC_NO_CHOICES|', 'ERR:WC_PHASE_UNKNOWN|', 'ERR:WC_PAUSED|', 'ERR:WC_VOTE_PREFERENCES|')
         if len(rows) == 1 and rows[0].startswith(refusals):
+            if kind == "votes":
+                self.vote_requests.pop()
             complete_submission(self.request.journal_id)
             self.request = None
             return congress_refusal(_action_result(rows))
-        result = await self.confirm(conn)
+        result = await self.confirm(conn, submitted=True)
         if self.pending:
             return result + '\n' + _action_result(rows)
         return result

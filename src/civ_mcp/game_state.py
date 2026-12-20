@@ -680,7 +680,8 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         return report
 
     def parse_congress(self, lines: list[str]) -> lq.WorldCongressStatus:
-        return lq.parse_world_congress_response(lines, vote_tokens=set(self._congress_progress.vote_tokens))
+        requests = {q.token: q for q in self._congress_progress.vote_requests if not q.invalidated}
+        return lq.parse_world_congress_response(lines, vote_tokens=set(requests), vote_requests=requests)
 
     async def get_world_congress(self) -> lq.WorldCongressStatus:
         lines, final = await self._gameplay_rows(lq.build_world_congress_query())

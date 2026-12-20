@@ -396,7 +396,8 @@ def _check_prices(limit, prices, known):
         raise ValueError("Invalid World Congress vote costs")
 
 
-def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | None = None) -> WorldCongressStatus:
+def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | None = None,
+                                  vote_requests=None) -> WorldCongressStatus:
     status = WorldCongressStatus(False, -1, 0, 5, [], [], [])
     records = _world_congress_records(lines)
     headers = [r for r in records if r[0] == "WC_STATUS"]
@@ -508,7 +509,7 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
             raise ValueError("Inconsistent World Congress proposal summary")
         status.proposal_status, status.proposal_error = state, error
     if vote_tokens and not status.is_in_session and status.native_stage == "NONE":
-        _attach_review(status, lines, vote_tokens)
+        _attach_review(status, lines, vote_tokens, vote_requests)
     return status
 
 
@@ -523,7 +524,7 @@ _RULE_METRICS = {
 }
 
 
-def _attach_review(status, lines, tokens):
+def _attach_review(status, lines, tokens, requests):
     # Lua keeps one request per stage. The public facts omit the request
     # token, so reject ambiguous joins before projecting it away.
     by_stage, by_token = {}, {}
@@ -559,6 +560,44 @@ def _attach_review(status, lines, tokens):
                 if fact.data["metric"] != metric or rule["option"] not in options:
                     continue
         status.review_facts.append(fact)
+    if requests and bound:
+        turn = parse_congress_phase(lines)[2]
+        for token in bound:
+            stage, = by_token[token]
+            _check_local_review(status, requests[token], stage, turn, token == next(reversed(requests)))
+
+
+def _check_local_review(status, request, stage, turn, latest):
+    # Lua retains one ballot per stage, but the public allocation header
+    # belongs only to the last request. Earlier stages have their own receipt.
+    if request.stage not in ("NONE", stage) or not request.turn <= turn <= request.turn + 1:
+        raise ValueError("Congress review outside the original voting stage or turn")
+    allocation = request.allocation
+    if latest and status.local_request == "FINISHED":
+        if not status.vote_allocation or (allocation and status.vote_allocation != allocation):
+            raise ValueError("Congress allocation changed after submission")
+        allocation = status.vote_allocation
+    choices = _parse_vote_allocation(allocation) if allocation else {}
+    plan = {("proposal:" + v["proposal_key"] if "proposal_key" in v else f"resolution:{v['hash']}"): v
+            for v in json.loads(request.intent)}
+    if allocation and (list(choices) != list(plan) or any(
+            opt != plan[key]["option"] or count > plan[key]["votes"] for key, (opt, count) in choices.items())):
+        raise ValueError("Congress allocation differs from the original plan")
+    for ballot in status.vote_review:
+        if ballot.stage != stage:
+            continue
+        key = f"{ballot.kind}:{ballot.key}"
+        vote = plan.get(key)
+        if (not vote or vote["option"] != ballot.expected[0] or vote["votes"] < ballot.expected[1]
+                or (allocation and choices[key] != ballot.expected)):
+            raise ValueError("Congress review differs from the allocated vote")
+        ballot.requested_votes = vote["votes"]
+    for fact in status.review_facts:
+        if fact.stage != stage or fact.kind != "debit" or not allocation:
+            continue
+        spent, budget = map(int, allocation.rsplit("favor=", 1)[1].split("/"))
+        if fact.data["planned"] != spent or fact.data["before"] not in (None, budget):
+            raise ValueError("Congress debit differs from the allocation budget")
 
 
 def encode_vote_preferences(votes: list[dict]) -> str:

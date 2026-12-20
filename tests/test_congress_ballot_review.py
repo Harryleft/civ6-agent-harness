@@ -353,3 +353,33 @@ def test_invalid_local_allocation_cannot_accompany_completed_vote_review(old, ne
     assert damaged != lines
     with pytest.raises(ValueError, match="allocation"):
         lua.parse_world_congress_response(damaged, vote_tokens={token})
+
+
+def test_review_preserves_original_budget_request_when_the_last_issue_is_clipped():
+    conn = ProposalConn()
+    state = GameState(conn)
+    run(state.queue_wc_votes([RES_VOTE, PROP_VOTE | {"option": 2}]))
+    status = after_review(state, conn)
+    assert [(v.requested_votes, v.expected) for v in status.vote_review] == [(3, (1, 3)), (3, (2, 2))]
+    assert "requested votes=3" in narrate_world_congress(status)
+    assert len(conn.operations) == 3 and conn.actions == ["continue"]
+
+
+@pytest.mark.parametrize("change", [
+    'q.ballots[1].count=2',
+    'q.ballots[1].option=2',
+    'q.ballots[1].key="19"',
+    'q.favorCost=24',
+    'q.favorBefore=26',
+    'q.summary=q.summary:gsub("votes=3","votes=2")',
+    'q.summary=nil',
+    '__civmcp_wc_ballots.STAGE2=q; __civmcp_wc_ballots.STAGE1=nil',
+])
+def test_live_review_must_match_local_request_even_with_the_same_token(change):
+    conn = ProposalConn()
+    state = GameState(conn)
+    run(state.queue_wc_votes([RES_VOTE, PROP_VOTE]))
+    conn.lua.execute("local q=__civmcp_wc_request; " + change)
+    with pytest.raises(ValueError):
+        after_review(state, conn)
+    assert len(conn.operations) == 3 and conn.actions == ["continue"]

@@ -1040,7 +1040,9 @@ def narrate_world_congress(status: lq.WorldCongressStatus) -> str:
         + (f" ({', '.join(f'{k}=' + ('UNKNOWN' if v is None else str(v)) for k, v in f.data.items())})" if f.data else "")
     )
     vote_review = [
-        f"Native vote review {v.stage} {v.kind} {v.key}: {v.status}; planned option={v.expected[0]}, votes={v.expected[1]}; observed {'UNKNOWN' if v.observed is None else f'option={v.observed[0]}, votes={v.observed[1]}'}"
+        f"Native vote review {v.stage} {v.kind} {v.key}: {v.status}; "
+        + (f"requested votes={v.requested_votes}; " if v.requested_votes is not None else "")
+        + f"allocated option={v.expected[0]}, votes={v.expected[1]}; observed {'UNKNOWN' if v.observed is None else f'option={v.observed[0]}, votes={v.observed[1]}'}"
         f"{_w(v.kind == 'resolution' and not any(f.kind == 'target' and f.stage == v.stage and f.key == v.key and f.status != 'UNKNOWN' for f in status.review_facts), '; individual resolution target unverified')}"
         for v in status.vote_review
     ] + [fact_row(f) for f in status.review_facts]
@@ -1103,7 +1105,7 @@ def narrate_world_congress(status: lq.WorldCongressStatus) -> str:
         section(None, enumerate(status.resolutions, 1), res_row, when=bool(status.resolutions)),
         fragment("These are active effects from the last session. Read the new choices when the meeting opens.", bool(status.resolutions) and imminent),
         section("\nProposals:", status.proposals, prop_row, when=bool(status.proposals)),
-        fragment("Provide every eligible resolution/proposal once in one votes array. For each resolution supply hash, option (1=A or 2=B), target from the listed choices, and votes. A targetless non-player resolution uses 0. Reserve the first-vote costs before allocating extra votes within the shared favor budget.", status.is_in_session and bool(status.proposals or status.resolutions)),
+        fragment("Provide every eligible resolution/proposal once in one votes array. For each resolution supply hash, option (1=A or 2=B), target from the listed choices, and votes. A targetless non-player resolution uses 0. Votes are upper limits. First votes are reserved for all issues, then extra votes are funded in array order within the shared favor budget.", status.is_in_session and bool(status.proposals or status.resolutions)),
     )
 
 
