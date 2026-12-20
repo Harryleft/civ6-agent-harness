@@ -368,3 +368,62 @@ def test_new_ballot_cannot_cross_game_end_even_if_native_stage_is_unchanged(winn
     assert "WC_SCOPE_REFUSED" in result
     assert not state.congress_pending
     assert not conn.operations and not conn.actions
+
+
+@pytest.mark.parametrize("method", ["open_world_congress", "queue_wc_votes"])
+def test_congress_preflight_declines_are_explicit(method):
+    conn, state, _ = setup()
+    if method == "open_world_congress":
+        conn.lua.execute('in_session=false; segment="TURNSEG_NORMAL"')
+        result = asyncio.run(state.open_world_congress())
+        code = "WC_OPEN_UNAVAILABLE"
+    else:
+        result = asyncio.run(state.queue_wc_votes([]))
+        code = "WC_VOTE_PREFERENCES"
+    assert not conn.operations and not conn.actions and not conn.opens and not state.congress_pending
+    assert code in result
+    assert result.outcome["status"] == "not_submitted" and result.outcome["code"] == code
+    assert result.outcome["data"] == {"submitted": False, "next_command": "congress show"}
+
+
+@pytest.mark.parametrize("lost", [False, True])
+def test_open_confirmation_distinguishes_sent_event_from_visible_popup(lost):
+    conn, state, _ = setup()
+    conn.drop = lost
+    if lost:
+        assert "OUTCOME_UNKNOWN" in asyncio.run(state.open_world_congress())
+    first = asyncio.run(state.open_world_congress())
+    second = asyncio.run(state.open_world_congress())
+    assert conn.opens == ["open"] and not state.congress_pending
+    assert "WC_VOTING_OPEN|" in first and "WC_VOTING_ALREADY_OPEN|" in second
+    assert first.outcome["data"]["submitted"] is True
+    assert second.outcome["data"]["submitted"] is False
+    assert first.outcome["status"] == second.outcome["status"] == "confirmed"
+
+
+@pytest.mark.parametrize("extra", ["ERR:OUTCOME_UNKNOWN|read failed", "WC_RECEIPT"])
+def test_congress_confirmation_does_not_ignore_damaged_sibling(extra):
+    conn, state, _ = setup()
+    assert "CONTINUE_REQUESTED" in asyncio.run(state.queue_wc_votes(PLAN))
+    conn.lua.execute('turn=68; in_session=false; segment="TURNSEG_NORMAL"')
+    original = conn.execute_write
+
+    async def damaged(code):
+        return [*await original(code), extra]
+
+    conn.execute_write = damaged
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.queue_wc_votes(PLAN))
+    assert state.congress_pending
+    conn.execute_write = original
+    assert "WC_STAGE_FINISHED" in asyncio.run(state.queue_wc_votes(PLAN))
+    assert len(conn.actions) == 1
+
+
+def test_lost_ballot_cannot_be_declared_unsent_after_continuation():
+    conn, state, _ = setup()
+    conn.drop = True
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.queue_wc_votes(PLAN))
+    assert conn.actions == ["continue"] and len(conn.operations) == 2
+    conn.lua.execute('local q=__civmcp_wc_request; q.state="FAILED"; q.summary=nil')
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.queue_wc_votes(PLAN))
+    assert state.congress_pending

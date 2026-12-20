@@ -129,12 +129,16 @@ if q and q.token=="{token}"{guard} then
  local same,state=q.owner==me and q.civ==civ and q.seed==seed,q.state
  if not same or turn<q.turn then state="STALE"
  elseif type(session)~="boolean" then state="UNKNOWN"
- elseif q.state=="FAILED" then state="FAILED" -- Native pre-validation sent no vote.
+ elseif q.state=="FAILED" then
+  -- A damaged status must never turn an entered vote into a safe retry.
+  if q.entered~=false or q.continued~=nil then state="UNKNOWN" end
  elseif "{kind}"=="open" then
   local intro,popup=ContextPtr:LookUpControl("/InGame/WorldCongressIntro"),ContextPtr:LookUpControl("/InGame/WorldCongressPopup")
   if turn~=q.turn or stage~=q.stage then state="STALE" elseif session and popup and intro
      and popup:IsVisible()==true and intro:IsVisible()==false and not gameTerminal(me)
-     and GameConfiguration.IsPaused()==false then state="OPENED" else state="REQUESTED" end
+     and GameConfiguration.IsPaused()==false and type(q.entered)=="boolean" then
+       state=q.entered and "OPENED" or "ALREADY_OPEN"
+  else state="REQUESTED" end
  elseif q.state=="FINISHED" then state="UNKNOWN" -- Derived only from the next native segment.
  elseif q.state=="CONTINUE_REQUESTED" and q.continued==true and turn<=q.turn+1 and (
     (session and q.stage=="STAGE1" and (stage=="STAGE2" or stage=="RESOLUTION"))
@@ -254,7 +258,7 @@ local function canOpen()
         and Game.GetCurrentTurnSegment()==segment and __civmcp_wc_request==submitted
 end
 if popup:IsVisible()==true and intro:IsVisible()==false and canOpen() then
-    __civmcp_wc_open={{token="{token}",owner=me,civ=civ,seed=seed,turn=turn,stage=stage,state="OPENED"}}
+    __civmcp_wc_open={{token="{token}",owner=me,civ=civ,seed=seed,turn=turn,stage=stage,state="OPENED",entered=false}}
     print("OK:WC_VOTING_ALREADY_OPEN|stage:"..stage.."|turn:"..turn); print("{SENTINEL}"); return
 end
 if sameOpen then {_bail("ERR:OUTCOME_UNKNOWN|Congress start already requested but voting UI is not confirmed; no start event resent.")} end
@@ -271,7 +275,7 @@ end
 local eligibleProposals,proposalError=hasEligibleProposals(wc:GetProposals(me))
 if eligibleProposals==nil then print("ERR:WC_CHOICES_UNKNOWN|"..proposalError.."; no start event sent."); print("{SENTINEL}"); return end
 if not (hasChoices or eligibleProposals) then {_bail("ERR:WC_NO_CHOICES|No native voting choices; use an explicit empty vote plan instead of starting the Intro.")} end
-local q={{token="{token}",owner=me,civ=civ,seed=seed,turn=turn,stage=stage,state="REQUESTED"}}; __civmcp_wc_open=q
+local q={{token="{token}",owner=me,civ=civ,seed=seed,turn=turn,stage=stage,state="REQUESTED",entered=false}}; __civmcp_wc_open=q
 if intro:IsVisible()~=true or popup:IsVisible()~=false or not canOpen() then
     q.state="FAILED"; {_bail("ERR:WC_OPEN_REFUSED|Congress scope changed; no start event sent.")}
 end
@@ -280,6 +284,7 @@ if UIManager:DequeuePopup(intro)==false or intro:IsVisible()~=false or popup:IsV
    or not canOpen() or __civmcp_wc_open~=q then
     {_bail("ERR:OUTCOME_UNKNOWN|Congress Intro changed during dismissal; no start event sent.")}
 end
+q.entered=true
 LuaEvents.WorldCongressIntro_ShowWorldCongress()
 if popup:IsVisible()==true and intro:IsVisible()==false and canOpen() and __civmcp_wc_open==q then
     q.state="OPENED"; print("OK:WC_VOTING_OPEN|stage:"..stage.."|turn:"..turn)
@@ -610,7 +615,7 @@ end
 if current and current:IsInSession() and stage~="STAGE1" and stage~="STAGE2" then {_bail("ERR:WC_PHASE_UNKNOWN|No verified local voting stage; no votes submitted.")} end
 if GameConfiguration.IsPaused()~=false then {_bail("ERR:WC_PAUSED|An unpaused game is required; no votes submitted.")} end
 {_plan_matches_lua(prefs_lua)}{LUA_GAME_TERMINAL}
-local q={{token="{token}",owner=me,civ=civ,seed=seed,turn=turn,stage=stage,state="REGISTERED",votes={prefs_lua}}}
+local q={{token="{token}",owner=me,civ=civ,seed=seed,turn=turn,stage=stage,state="REGISTERED",entered=false,votes={prefs_lua}}}
 local function cleanup()
     if q.handler then pcall(function() Events.WorldCongressStage1.Remove(q.handler) end); pcall(function() Events.WorldCongressStage2.Remove(q.handler) end) end
     if __civmcp_wc_handler==q.handler then __civmcp_wc_handler=nil end
@@ -709,7 +714,7 @@ local function handler(eventPlayer)
             stop("Native ballot target changed");return
         end
     end
-    q.summary=summary
+    q.summary=summary; q.entered=true
     __civmcp_wc_ballots=__civmcp_wc_ballots or {{}}; __civmcp_wc_ballots[nowStage]=q; q.state = "VOTES_REQUESTED"; cleanup()
     for _,item in ipairs(plan) do if not item.proposal then
         if not canContinue() then return end

@@ -66,6 +66,12 @@ def _matches_allocation(intent: str, allocation: str) -> bool:
     return bool(budget and spent == int(budget[1]) <= int(budget[2]))
 
 
+def congress_refusal(message: str) -> ResultText:
+    code = message.removeprefix("ERR:").removeprefix("Error: ").partition("|")[0]
+    return ResultText(message, kind="action", status="not_submitted", code=code,
+                      data={"submitted": False, "next_command": "congress show"})
+
+
 class CongressProgress:
     def __init__(self):
         self.request: CongressRequest | None = None
@@ -91,7 +97,7 @@ class CongressProgress:
     @staticmethod
     def scope(rows):
         scopes = [row.split('|') for row in rows if row.startswith('WC_SCOPE|')]
-        if len(scopes) != 1 or len(scopes[0]) != 6:
+        if len(rows) != 1 or len(scopes) != 1 or len(scopes[0]) != 6:
             raise ValueError('Congress world scope unavailable')
         _, owner, civ, seed, turn, stage = scopes[0]
         if stage not in _STAGES:
@@ -123,7 +129,7 @@ class CongressProgress:
                 return self.unknown()
             _, now, current_stage = self.scope(scopes)
             receipts = [row.split('|') for row in rows if row.startswith('WC_RECEIPT|')]
-            if len(receipts) != 1 or len(receipts[0]) != 6 or receipts[0][1] != q.token:
+            if len(rows) != 2 or len(receipts) != 1 or len(receipts[0]) != 6 or receipts[0][1] != q.token:
                 return self.unknown()
             _, _, state, stage, turn, allocation = receipts[0]
             if native_integer(turn, minimum=0) != q.turn:
@@ -131,7 +137,7 @@ class CongressProgress:
                 return self.unknown()
             if stage != q.stage and not (q.kind == 'votes' and q.stage == 'NONE' and stage in _FOLLOWING_STAGES):
                 return self.unknown()
-            if state == 'OPENED' and (q.kind != 'open' or stage != current_stage or now != q.turn):
+            if state in ('OPENED', 'ALREADY_OPEN') and (q.kind != 'open' or stage != current_stage or now != q.turn):
                 return self.unknown()
             if state == 'FINISHED' and (q.kind != 'votes' or now > q.turn + 1
                                         or current_stage not in _FOLLOWING_STAGES.get(stage, ())):
@@ -145,20 +151,23 @@ class CongressProgress:
                 if q.allocation is not None and allocation != q.allocation:
                     return self.unknown()
                 q.allocation = allocation
-            elif state in {"OPENED", "FAILED", "REGISTERED"} and (allocation or q.allocation is not None):
+            elif state in {"OPENED", "ALREADY_OPEN", "FAILED", "REGISTERED"} and (allocation or q.allocation is not None):
                 return self.unknown()
             q.state = state
             if state == 'STALE':
                 q.invalidated = True
-            elif state in ('OPENED', 'FINISHED', 'FAILED'):
+            elif state in ('OPENED', 'ALREADY_OPEN', 'FINISHED', 'FAILED'):
                 complete_submission(q.journal_id)
                 self.request = None
-                if state == 'OPENED':
-                    return f"WC_VOTING_ALREADY_OPEN|stage:{stage}|turn:{turn}"
+                if state in ("OPENED", "ALREADY_OPEN"):
+                    sent = state == "OPENED"
+                    label = "WC_VOTING_OPEN" if sent else "WC_VOTING_ALREADY_OPEN"
+                    return ResultText(f"{label}|stage:{stage}|turn:{turn}", kind="action", status="confirmed",
+                                      data={"submitted": sent, "stage": stage, "next_command": "congress show"})
                 if state == 'FAILED':
                     if q.kind == 'open':
-                        return 'ERR:WC_OPEN_REFUSED|Original start failed before entry; no start event submitted.'
-                    return 'ERR:WC_VOTE_PREFERENCES|Original plan failed before any vote; no votes submitted.'
+                        return congress_refusal('ERR:WC_OPEN_REFUSED|Original start failed before entry; no start event submitted.')
+                    return congress_refusal('ERR:WC_VOTE_PREFERENCES|Original plan failed before any vote; no votes submitted.')
                 result = f"WC_STAGE_FINISHED|stage:{stage}|requested allocation:{allocation}|Native stage advanced; voting outcomes require review."
                 self.completed = (q, result)
                 return result
@@ -239,10 +248,8 @@ class CongressProgress:
         if len(rows) == 1 and rows[0].startswith(refusals):
             complete_submission(self.request.journal_id)
             self.request = None
-            return _action_result(rows)
+            return congress_refusal(_action_result(rows))
         result = await self.confirm(conn)
         if self.pending:
             return result + '\n' + _action_result(rows)
-        if kind == 'open' and any(row.startswith('OK:WC_VOTING_OPEN|') for row in rows):
-            return _action_result(rows)
         return result

@@ -16,7 +16,7 @@ from civ_mcp.actions import (
     _PendingAction, _action_result, _scope_probe, preparation_refusal,
 )
 from civ_mcp.checkpoints import CheckpointSource
-from civ_mcp.congress import CongressProgress
+from civ_mcp.congress import CongressProgress, congress_refusal
 from civ_mcp.connection import GameConnection, LuaError
 from civ_mcp.crash_effects import NativeEffectWitness
 from civ_mcp.diplomacy import DiplomacyProgress, diplomacy_refusal
@@ -1508,9 +1508,9 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
     @_guard_pending_mutation
     async def teleport_to_city(self, unit_index: int, target_x: int, target_y: int) -> str: return await self._trader_action("teleport", "teleport_to_city", unit_index, target_x, target_y)
     @_guard_pending_mutation
-    async def vote_world_congress(self, resolution_hash: int, option: int, target_index: int, num_votes: int) -> str: return "ERR:WC_EXPLICIT_PLAN_REQUIRED|Use queue_wc_votes with the complete explicit native-stage plan."
+    async def vote_world_congress(self, resolution_hash: int, option: int, target_index: int, num_votes: int) -> str: return congress_refusal("ERR:WC_EXPLICIT_PLAN_REQUIRED|Use queue_wc_votes with the complete explicit native-stage plan.")
     @_guard_pending_mutation
-    async def submit_congress(self) -> str: return "ERR:WC_EXPLICIT_PLAN_REQUIRED|Use queue_wc_votes with the complete explicit native-stage plan."
+    async def submit_congress(self) -> str: return congress_refusal("ERR:WC_EXPLICIT_PLAN_REQUIRED|Use queue_wc_votes with the complete explicit native-stage plan.")
 
     @_guard_pending_mutation
     async def open_world_congress(self) -> str:
