@@ -1253,7 +1253,8 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                 rows = await self._query(lq.build_envoy_preparation(scope.owner, city_state_player_id, scope.civilization, scope.seed, scope.turn, token), context="read")
                 baseline = lq.parse_envoy_preparation(rows, token, scope.owner, city_state_player_id)
             except (OSError, TimeoutError, LuaError, ValueError) as error:
-                return preparation_refusal([f"ERR:ENVOY_REFUSED|{error}"])
+                reason = str(error).removeprefix("ERR:ENVOY_REFUSED|")
+                return preparation_refusal([f"ERR:ENVOY_REFUSED|{reason}"])
             return _plan(
                 "envoy", entity, lq.build_envoy_query(city_state_player_id, token, baseline),
                 lambda r, _: lq.parse_envoy_confirmation(r, token, scope.owner, city_state_player_id, baseline),
@@ -1331,6 +1332,9 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         return await self._diplomacy_progress.respond(self.conn, candidates[0].session_id, other_player_id, response)
 
     async def _relationship_action(self, entrypoint: str, target: int, action: str) -> str:
+        if _bad_ints(target, hi=62):
+            return diplomacy_refusal("Expected a player ID from diplomacy list.",
+                                      code="INVALID_PLAYER_ID", next_command="diplomacy list")
         if not relationships.supported(action):
             return diplomacy_refusal(f"{action} is not supported. Check diplomacy list for the exact action.",
                                       code="UNSUPPORTED_DIPLOMATIC_ACTION", next_command="diplomacy list")

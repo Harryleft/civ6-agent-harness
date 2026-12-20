@@ -183,3 +183,46 @@ def test_incomplete_relationship_reply_waits_for_an_unambiguous_read(fault):
     conn.inject = False
     assert action().startswith("ACCEPTED|")
     assert not game.pending_action_summary and conn.lua.eval("#friendship_requests") == 1
+
+
+@pytest.mark.parametrize("met", ["false", "nil", "0"])
+def test_unmet_contact_cannot_be_named_even_when_already_at_peace(met):
+    conn = WarConn()
+    conn.lua.execute(f"""
+    Players[0]:GetDiplomacy().HasMet=function() return {met} end
+    name_reads=0
+    PlayerConfigurations[1].GetCivilizationShortDescription=function()name_reads=name_reads+1;return 'Sweden' end
+    """)
+    result = asyncio.run(GameState(conn).propose_peace(1))
+    assert "NOT_MET" in result and "Sweden" not in result
+    assert result.outcome["status"] == "not_submitted"
+    assert conn.lua.eval("name_reads==0 and #friendship_requests==0")
+
+
+def test_peace_requires_a_real_player_and_verified_life_status():
+    conn = WarConn()
+    conn.lua.execute("Players[1].IsAlive=function()return 0 end")
+    reply = asyncio.run(GameState(conn).propose_peace(1))
+    assert "INVALID_PLAYER" in reply and not conn.lua.eval("#friendship_requests")
+
+
+@pytest.mark.parametrize("player", [None, -1, True, 1.5, 63])
+def test_invalid_relationship_player_is_rejected_before_world_queries(player):
+    conn = RelationshipConn()
+    result = asyncio.run(GameState(conn).propose_peace(player))
+    assert result.outcome["status"] == "not_submitted" and not conn.calls
+
+
+@pytest.mark.parametrize("effect", ["accepted", "rejected", "unchanged"])
+def test_relationship_outcome_keeps_effect_separate_from_submission(effect):
+    from test_relationship_refusal import RefusalConn
+    conn = RefusalConn("RESIDENT_EMBASSY")
+    if effect == "accepted":
+        conn.lua.execute("refusal.StatementType='OTHER';charge_access=true;access_steps={true}")
+    elif effect == "unchanged":
+        conn.lua.execute("already=true")
+    result = asyncio.run(GameState(conn).send_diplomatic_action(1, "RESIDENT_EMBASSY"))
+    assert result.outcome["status"] == "confirmed"
+    data = result.outcome["data"]
+    assert data["submitted"] is (effect != "unchanged")
+    assert data["relationship_result"] == effect and data["diplomatic_action"] == "RESIDENT_EMBASSY"

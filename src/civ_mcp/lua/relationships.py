@@ -1,6 +1,6 @@
 import json
 from civ_mcp.lua import diplomacy
-from civ_mcp.lua._witness import confirmed_effect
+from civ_mcp.results import ResultText
 from civ_mcp.lua._helpers import SENTINEL
 
 _ACTIONS = {
@@ -43,8 +43,9 @@ end
 local output={{}}
 local function submit()
  local print=function(row) table.insert(output,row) end
- assert(r.owner~=r.target and Players[r.target] and Players[r.target]:IsAlive(),"INVALID_PLAYER")
+ assert(r.owner~=r.target and Players[r.target] and Players[r.target]:IsAlive()==true,"INVALID_PLAYER")
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
+ assert(Players[r.owner]:GetDiplomacy():HasMet(r.target)==true,"NOT_MET")
  r.name=Locale.Lookup(PlayerConfigurations[r.target]:GetCivilizationShortDescription())
  if r.action=="DIPLOMATIC_DELEGATION" or r.action=="RESIDENT_EMBASSY" then
   local diplo=Players[r.owner]:GetDiplomacy()
@@ -221,4 +222,9 @@ def parse_confirmation(rows: list[str], token: str) -> str | None:
     if tag not in ("RELATIONSHIP_CONFIRMED", "RELATIONSHIP_REJECTED", "RELATIONSHIP_UNCHANGED"):
         return None
     outcome = "REJECTED" if tag == "RELATIONSHIP_REJECTED" else "ACCEPTED"
-    return confirmed_effect(outcome + "|" + message, noop=tag == "RELATIONSHIP_UNCHANGED")
+    effect = {"RELATIONSHIP_CONFIRMED": "accepted", "RELATIONSHIP_REJECTED": "rejected",
+              "RELATIONSHIP_UNCHANGED": "unchanged"}[tag]
+    data = {"relationship_result": effect, "submitted": effect != "unchanged"}
+    if effect == "unchanged":
+        data["noop"] = True
+    return ResultText(outcome + "|" + message, kind="action", status="confirmed", data=data)

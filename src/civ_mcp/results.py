@@ -116,6 +116,8 @@ def command_disposition(tool: str, arguments: dict, payload: dict, error: dict |
     next_command, explanation = data.get("next_command"), None
     if not isinstance(next_command, str):
         if status == "blocked" or code == "OUTCOME_UNKNOWN": next_command = "pending"
+        elif code in {"KEEP_ENVOYS_REFUSED", "ENVOY_REFUSED", "INVALID_CITY_STATE"}: next_command = "city-state list"
+        elif code == "RELATIONSHIP_REFUSED": next_command = "diplomacy list"
         elif code in _MOVE_ERRORS and tool == "unit_action":
             coords = [arguments.get(k) for k in ("unit_id", "target_x", "target_y")]
             next_command = ("unit path {} {} {}".format(*coords)

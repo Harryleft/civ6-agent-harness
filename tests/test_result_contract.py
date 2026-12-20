@@ -81,3 +81,11 @@ def test_steam_launch_failure_is_reported_as_an_error():
     disposition = command_disposition("launch_game", {}, result.model_dump(mode="json"), error, readonly=False)
     assert disposition["status"] == "error"
     assert disposition["submitted"] is None
+
+
+def test_envoy_balance_or_recipient_refusal_points_to_the_current_roster():
+    from civ_api import command_disposition
+    for tool, code in (("send_envoy", "ENVOY_REFUSED"), ("keep_envoys", "KEEP_ENVOYS_REFUSED")):
+        record = response("refused", kind="action", status="not_submitted", code=code)
+        result = command_disposition(tool, {}, record.model_dump(mode="json"), result_error(tool, record), readonly=False)
+        assert result["submitted"] is False and result["next_command"] == "city-state list"
