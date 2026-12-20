@@ -9,38 +9,57 @@ _CTX = W_CORE + '\nlocal number,unitFor=wNum,wUnit\n'
 def build_upgrade(unit_id: int, token: str) -> str:
     return emit(f'''
 local token={j(token)}
-local ok,r=pcall(function()
- assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
- local owner=Game.GetLocalPlayer();local unit=unitFor(owner,{unit_id})
- local allowed,results=UnitManager.CanStartCommand(unit,UnitCommandTypes.UPGRADE,false,true);assert(allowed==true,"CANNOT_UPGRADE")
- local target,before=number(results[UnitCommandResults.UNIT_TYPE]),number(unit:GetType())
- assert(GameInfo.Units[target] and target~=before,"UPGRADE_TARGET_UNAVAILABLE")
- local cost,balance=number(unit:GetUpgradeCost()),number(Players[owner]:GetTreasury():GetGoldBalance());assert(cost>=0 and balance>=cost,"INSUFFICIENT_GOLD")
+local function roster(owner)
+ local owned={{}}
+ for _,o in Players[owner]:GetUnits():Members() do
+  local id=o:GetID()
+  assert(scopeIndex(id) and o:GetOwner()==owner and not owned[id],"OWNED_IDS_UNAVAILABLE")
+  owned[id]=true
+ end
+ return owned
+end
+local function quote(owner,unit)
+ local command=wInt(UnitCommandTypes.UPGRADE)
+ local allowed,results=UnitManager.CanStartCommand(unit,command,false,true)
+ assert(allowed==true,"CANNOT_UPGRADE")
+ local target,before=wInt(results[UnitCommandResults.UNIT_TYPE],0),wInt(unit:GetType(),0)
+ local info=GameInfo.Units[target]
+ assert(info and target~=before and (info.Index==nil or info.Index==target)
+   and type(info.UnitType)=="string" and info.UnitType:match("^UNIT_[A-Z0-9_]+$")
+   and info.UnitType~=GameInfo.Units[before].UnitType,"UPGRADE_TARGET_UNAVAILABLE")
+ local cost,balance=wInt(unit:GetUpgradeCost(),0),number(Players[owner]:GetTreasury():GetGoldBalance())
+ assert(balance>=cost,"INSUFFICIENT_GOLD")
  local resource,resourceCost,stock=-1,0,0
  if GameInfo.Units_XP2~=nil then
-  resource,resourceCost=unit:GetUpgradeResourceCost();resource=number(resource)
+  resource,resourceCost=unit:GetUpgradeResourceCost();resource=wInt(resource,-1)
   if resource>=0 then
-   resourceCost=number(resourceCost);stock=number(Players[owner]:GetResources():GetResourceAmount(resource))
-   assert(resourceCost>=0 and stock>=resourceCost,"INSUFFICIENT_RESOURCE")
+   resourceCost=wInt(resourceCost,0);stock=wInt(Players[owner]:GetResources():GetResourceAmount(resource),0)
+   assert(stock>=resourceCost,"INSUFFICIENT_RESOURCE")
   else resourceCost=0 end
  end
- assert(type(UnitManager.RequestCommand)=="function","COMMAND_UNAVAILABLE")
- local owned={{}};for _,o in Players[owner]:GetUnits():Members() do local id=o:GetID();assert(scopeIndex(id) and o:GetOwner()==owner and not owned[id],"OWNED_IDS_UNAVAILABLE");owned[id]=true end
- local id,x,y=unit:GetID(),unit:GetX(),unit:GetY()
- assert(scopeIndex(id) and owned[id] and scopeIndex(x) and scopeIndex(y),"UPGRADE_SOURCE_UNAVAILABLE")
- assert(scopeInteger(UnitCommandTypes.UPGRADE),"COMMAND_UNAVAILABLE")
- return wScope(owner,{{token=token,id=id,requested={unit_id},before=before,target=target,owned=owned,x=x,y=y,
-  command=UnitCommandTypes.UPGRADE,cost=cost,balance=balance,resource=resource,resourceCost=resourceCost,stock=stock,handlers={{}}}})
+ return {{command=command,before=before,target=target,targetName=info.UnitType,cost=cost,balance=balance,
+  resource=resource,resourceCost=resourceCost,stock=stock}}
+end
+local ok,r=pcall(function()
+ assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
+ local owner=Game.GetLocalPlayer()
+ local r=wScope(owner,{{token=token,requested={unit_id},handlers={{}}}})
+ local unit=unitFor(owner,r.requested)
+ r.id,r.x,r.y=wInt(unit:GetID(),0),wInt(unit:GetX(),0),wInt(unit:GetY(),0)
+ for k,v in pairs(quote(owner,unit)) do r[k]=v end
+ r.owned=roster(owner)
+ assert(r.owned[r.id] and sameScope(r),"UPGRADE_SOURCE_UNAVAILABLE")
+ return r
 end)
 if not ok then print("ERR:UNIT_UPGRADE_REFUSED|"..tostring(r));print("{SENTINEL}");return end
 wRetire(__civmcpUpgrade);__civmcpUpgrade=r
-local armed=pcall(function()
+local armed,source=pcall(function()
  local function bind(name,observe)
   wCheckEv({{name}})
   r.handlers[name]=function(owner,id,a,b,c)
    if __civmcpUpgrade~=r or r.entered~=true or owner~=r.owner then return end
    if not pcall(function() if not sameScope(r) then r.uncertain=true elseif not r.chainInvalid and not r.uncertain then observe(id,a,b,c) end end) then r.uncertain=true end
-  end;Events[name].Add(r.handlers[name])
+  end;assert(Events[name].Add(r.handlers[name])~=false,"OBSERVER_UNAVAILABLE")
  end
  bind("UnitCommandStarted",function(id,cmd,a,b) if id==r.id then if cmd==r.command and a==0 and b==0 then if r.stage==nil then r.stage="STARTED" end else r.chainInvalid=true end end end)
  bind("UnitRemovedFromMap",function(id) if id==r.id then if r.stage=="STARTED" then r.stage="REMOVED" else r.chainInvalid=true end elseif id==r.newID then r.chainInvalid=true end end)
@@ -54,9 +73,22 @@ local armed=pcall(function()
   if id~=r.id and r.owned[id] then return end
   if r.stage=="ADDED" and id==r.newID and target==r.target then r.stage="UPGRADED" else r.chainInvalid=true end
  end)
+ -- Installing observers and enumerating units call back into the engine.
+ -- A different quote or roster invalidates both the price and replacement proof.
+ local owned=roster(r.owner)
+ for id in pairs(owned) do assert(r.owned[id],"ROSTER_CHANGED") end
+ for id in pairs(r.owned) do assert(owned[id],"ROSTER_CHANGED") end
+ local unit=unitFor(r.owner,r.id,nil,true)
+ for k,v in pairs(quote(r.owner,unit)) do assert(r[k]==v,"UPGRADE_QUOTE_CHANGED") end
+ assert(unit:GetID()==r.id and unit:GetOwner()==r.owner and unit:GetX()==r.x and unit:GetY()==r.y,"UPGRADE_SOURCE_CHANGED")
+ assert(type(UnitManager.RequestCommand)=="function" and UI.IsGameCoreBusy()==false and sameScope(r),"UPGRADE_CONTEXT_CHANGED")
+ return unit
 end)
-r.replacementCapable=armed;if not armed then wRetire(r) end
-r.entered=true;UnitManager.RequestCommand(unitFor(r.owner,r.id),r.command,{{}});r.returned=true
+if not armed then
+ wRetire(r);__civmcpUpgrade=nil
+ print("ERR:UNIT_UPGRADE_REFUSED|"..tostring(source));print("{SENTINEL}");return
+end
+r.entered=true;UnitManager.RequestCommand(source,r.command,{{}});r.returned=true
 print("OK:UNIT_UPGRADE_REQUESTED|"..r.id)''', _CTX)
 
 
@@ -68,16 +100,17 @@ local ok,id,details=pcall(function()
  assert(sameScope(r) and r.entered==true and r.returned==true and UI.IsGameCoreBusy()==false)
  local original,id,details=UnitManager.GetUnit(r.owner,r.id%65536),r.id,"type:"..r.before.."->"..r.target
  local replaced=not (original and original:GetID()==r.id)
- if not replaced then assert(original:GetOwner()==r.owner and original:GetType()==r.target)
+ if not replaced then assert(original:GetOwner()==r.owner and original:GetType()==r.target
+    and original:GetX()==r.x and original:GetY()==r.y)
  else
-  assert(r.replacementCapable==true and r.stage=="UPGRADED" and not r.chainInvalid and not r.uncertain)
+  assert(r.stage=="UPGRADED" and not r.chainInvalid and not r.uncertain)
   assert(scopeIndex(r.newID) and r.newID~=r.id and r.owned[r.id] and not r.owned[r.newID])
   local rep=unitFor(r.owner,r.newID);assert(rep:GetID()==r.newID and rep:GetType()==r.target and rep:GetX()==r.x and rep:GetY()==r.y)
   id=r.newID;details=details..",old_unit:"..r.id..",replacement:confirmed"
  end
  assert(number(Players[r.owner]:GetTreasury():GetGoldBalance())==r.balance-r.cost)
  if r.resource>=0 then
-  local stock=number(Players[r.owner]:GetResources():GetResourceAmount(r.resource))
+  local stock=wInt(Players[r.owner]:GetResources():GetResourceAmount(r.resource),0)
   if replaced then details=details..",resource_quote:"..r.resourceCost..",resource_net_change:"..(stock-r.stock)
   else assert(stock==r.stock-r.resourceCost) end
  end
@@ -109,8 +142,9 @@ def parse_confirmation(lines: list[str], token: str, unit_id: int, result: str,
                 source = native_integer(match[3])
                 if source == reported:
                     return None
-            if match[4] is not None and (finite_num(match[4], minimum=0) is None or finite_num(match[5]) is None):
-                return None
+            if match[4] is not None:
+                native_integer(match[4], minimum=0)
+                native_integer(match[5])
         elif result != "DELETED" or detail != "removal:confirmed":
             return None
     except ValueError:

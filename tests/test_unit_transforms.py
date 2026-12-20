@@ -28,6 +28,12 @@ UnitManager.CanStartCommand=function(unit,command,visible,check)
  assert(visible==false and check==true)
  return unit.allowed,{type=targetType}
 end
+-- The in-place engine exposes the event API but never replaces this unit.
+Events={}
+for _,key in ipairs({'UnitCommandStarted','UnitRemovedFromMap','UnitAddedToMap','UnitUpgraded'}) do
+ local listeners={}
+ Events[key]={Add=function(f) listeners[f]=true end,Remove=function(f) listeners[f]=nil end}
+end
 function applyUpgrade() u.type=targetType;balance=balance-cost end
 UnitManager.RequestCommand=function(unit,command)
  table.insert(submissions,{id=unit.id,command=command})
