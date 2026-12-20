@@ -82,7 +82,9 @@ local ok,r,targetCity=pcall(function()
  if kind=="UNIT" then
   record.formation=wInt(MilitaryFormationTypes.STANDARD_MILITARY_FORMATION,0)
  else
-  assert(city:GetBuildings():HasBuilding(item.Index)==false,"BUILDING_ALREADY_PRESENT_OR_UNKNOWN")
+  local known,present=pcall(function() return city:GetBuildings():HasBuilding(item.Index) end)
+  if not known or type(present)~="boolean" then return nil,"BUILDING_PRESENCE_UNAVAILABLE" end
+  if present then return nil,"BUILDING_ALREADY_PRESENT" end
  end
  local quote=purchaseFacts(city,kind,item,currency,false)
  if quote.can_purchase~=true then

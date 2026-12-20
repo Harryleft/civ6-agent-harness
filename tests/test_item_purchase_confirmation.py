@@ -357,3 +357,17 @@ def test_payment_cannot_use_roster_from_before_last_permission_change(change):
           if checks==2 then CHANGE end
           return can(...)
         end""".replace("CHANGE",change))
+
+
+@pytest.mark.parametrize("value,reason", [
+    ("true", "BUILDING_ALREADY_PRESENT"),
+    ("nil", "BUILDING_PRESENCE_UNAVAILABLE"),
+    ("1", "BUILDING_PRESENCE_UNAVAILABLE"),
+    ("error('unreadable')", "BUILDING_PRESENCE_UNAVAILABLE"),
+])
+def test_existing_building_and_unknown_presence_are_distinct(value,reason):
+    conn = PurchaseConn()
+    conn.lua.execute("city.GetBuildings=function() return {HasBuilding=function() return "+value+" end} end")
+    result = asyncio.run(GameState(conn).purchase_item(65537, "BUILDING", "BUILDING_MONUMENT"))
+    assert result.outcome["data"]["reason"] == reason
+    assert result.outcome["status"]=="not_submitted" and conn.lua.eval("#submissions==0 and gold==600.5")
