@@ -141,3 +141,15 @@ def test_general_war_permission_is_not_permission_for_a_specific_declaration(eli
     result = asyncio.run(state.send_diplomatic_action(1, "DECLARE_FORMAL_WAR"))
     assert "CANNOT_DECLARE_WAR" in result
     assert not conn.lua.eval("war_submitted") and not state.pending_action_summary
+
+
+@pytest.mark.parametrize("action", ["DECLARE_WAR", "Resident Embassy", "MAKE_ALLIANCE"])
+def test_unsupported_relationship_is_a_local_refusal_with_no_request(action):
+    conn = RelationshipConn()
+    state = GameState(conn)
+    result = asyncio.run(state.send_diplomatic_action(1, action))
+    assert not list(conn.lua.globals().mutations.values()) and not state.pending_action_summary
+    assert result.outcome["status"] == "not_submitted"
+    assert result.outcome["code"] == "UNSUPPORTED_DIPLOMATIC_ACTION"
+    assert result.outcome["data"]["submitted"] is False
+    assert result.outcome["data"]["next_command"] == "diplomacy list"

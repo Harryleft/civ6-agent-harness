@@ -1331,7 +1331,9 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         return await self._diplomacy_progress.respond(self.conn, candidates[0].session_id, other_player_id, response)
 
     async def _relationship_action(self, entrypoint: str, target: int, action: str) -> str:
-        if not relationships.supported(action): return "Error: UNSUPPORTED_DIPLOMATIC_ACTION|" + action
+        if not relationships.supported(action):
+            return diplomacy_refusal(f"{action} is not supported. Check diplomacy list for the exact action.",
+                                      code="UNSUPPORTED_DIPLOMATIC_ACTION", next_command="diplomacy list")
         return await self._submit_witness(
             "relationship", ("player", target), tag="RELATIONSHIP", tool=entrypoint, intent=(target, action),
             details={"target": target, "action": action}, scoped=True,
