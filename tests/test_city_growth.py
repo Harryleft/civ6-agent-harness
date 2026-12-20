@@ -64,3 +64,41 @@ def test_pending_rejected_before_any_native_io():
     conn=GrowthConn();game=GameState(conn);game._pending_load=True
     d=asyncio.run(game.get_city_growth())
     assert d['status']=='blocked' and conn.calls==0
+
+
+def test_inconsistent_owned_city_roster_is_not_a_growth_report():
+    for change in (
+        "city.GetID=function()return -1 end",
+        "Players[0].GetCities=function()return {Members=function()return ipairs({city,city})end}end",
+        "city.GetPopulation=function()city.GetOwner=function()return 1 end;return 12 end",
+        "city.GetPopulation=function()city.GetID=function()return 327683 end;return 12 end",
+        "city.GetPopulation=function()Players[0].GetCities=function()return {Members=function()return ipairs({})end}end;return 12 end",
+    ):
+        result = read(GrowthConn(change))
+        assert result["status"] == "unknown" and result["cities"] is None, change
+
+
+def test_growth_invalid_facts_do_not_produce_exact_derivatives():
+    for field, change, derived in (
+        ("population", "city.GetPopulation=function()return 2.25 end", "housing_headroom"),
+        ("turns_until_growth", "g.GetTurnsUntilGrowth=function()return -2 end", "growth_food_per_turn"),
+        ("turns_until_growth", "g.GetTurnsUntilGrowth=function()return 1.75 end", "growth_food_per_turn"),
+        ("growth_threshold", "g.GetGrowthThreshold=function()return 0 end", "food_remaining"),
+        ("food_yield", "g.GetFoodSurplus=function()return 33 end", "food_consumption"),
+    ):
+        d = read(GrowthConn(change))
+        assert d["status"] == "partial" and d["unknown_fields"], field
+        assert d["cities"][0]["derived"][derived] is None
+
+
+def test_growth_and_starvation_cannot_both_be_predicted():
+    d = read(GrowthConn("g.GetTurnsUntilStarvation=function()return 2 end"))
+    assert d["status"] == "partial" and d["unknown_fields"]
+    c = d["cities"][0]
+    assert c["turns_until_growth"] is None and c["turns_until_starvation"] is None
+    assert c["derived"]["growth_food_per_turn"] is None
+
+
+def test_growth_brief_retains_the_error_and_city_inventory_command():
+    report = read(GrowthConn(), 327683, "brief")
+    assert report["status"] == "unknown" and report["error"] and report["next_command"] == "city list"

@@ -7,16 +7,23 @@ def build_query(city_id=None, *, evidence=False):
         raise ValueError('city_id must be a nonnegative full city ID')
     header = json_query_header(precise_numbers=True)
     return header + f'\nlocal wanted={city_id if city_id is not None else -1}\nlocal evidence={str(evidence).lower()}\n' + r'''
-local cities=A();local found=false
+local cities=A();local found=false;local observed={}
 local ok,err=pcall(function()
  for _,city in p:GetCities():Members() do
   local id=city:GetID()
   if wanted<0 or id==wanted then
-   assert(city:GetOwner()==me,'OWN_CITY_SCOPE_MISMATCH');found=true
+   assert(integer(id) and id>=0 and not observed[id] and city:GetOwner()==me,'OWN_CITY_SCOPE_MISMATCH')
+   observed[id]=true;found=true
    local g=city:GetGrowth();local c={city_id=id,name=Locale.Lookup(city:GetName()),owner=me}
    local prefix='city.'..id..'.'
    local function n(key,fn)
     local value=readTyped(prefix..key,fn,'number')
+    if value~=NULL then
+     if key=='population' and (not integer(value) or value<=0)
+      or key=='growth_threshold' and value<=0
+      or (key=='turns_until_growth' or key=='turns_until_starvation') and (not integer(value) or value< -1)
+     then value=missing(prefix..key) end
+    end
     c[key]=value;return value
    end
    n('population',function()return city:GetPopulation()end)
@@ -37,10 +44,18 @@ local ok,err=pcall(function()
    n('other_growth_fraction',function()return g:GetOtherGrowthModifier()end)
    n('overall_growth_multiplier',function()return g:GetOverallGrowthModifier()end)
    c.occupied=readTyped(prefix..'occupied',function()return city:IsOccupied()end,'boolean')
+   if c.turns_until_growth~=NULL and c.turns_until_starvation~=NULL and
+      c.turns_until_growth>=0 and c.turns_until_starvation>=0 then
+    c.turns_until_growth=missing(prefix..'turns_until_growth')
+    c.turns_until_starvation=missing(prefix..'turns_until_starvation')
+   end
    local function difference(a,b)if type(a)=='number'and type(b)=='number'then return a-b end;return NULL end
    c.derived={food_consumption=difference(c.food_yield,c.food_surplus),
     food_remaining=difference(c.growth_threshold,c.food_stored),
     housing_headroom=difference(c.housing,c.population),amenities_balance=difference(c.amenities,c.amenities_needed)}
+   if c.derived.food_consumption~=NULL and c.derived.food_consumption<0 then
+    c.derived.food_consumption=missing(prefix..'food_consumption')
+   end
    c.derived.growth_food_per_turn=NULL
    if type(c.turns_until_growth)=='number'and c.turns_until_growth>=0 and type(c.food_surplus)=='number'and c.food_surplus>0 and type(c.overall_growth_multiplier)=='number'then
     c.derived.growth_food_per_turn=c.food_surplus*c.overall_growth_multiplier
@@ -80,6 +95,14 @@ local ok,err=pcall(function()
    cities[#cities+1]=c
   end
  end
+ for _,city in p:GetCities():Members() do
+  local id=city:GetID()
+  if wanted<0 or id==wanted then
+   assert(observed[id] and city:GetOwner()==me,'Owned cities changed during growth scan')
+   observed[id]=nil
+  end
+ end
+ assert(next(observed)==nil,'Owned city disappeared during growth scan')
 end)
 table.sort(cities,function(a,b)return a.city_id<b.city_id end)
 local stable=queryWorldStable()

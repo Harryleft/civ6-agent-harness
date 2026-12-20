@@ -23,12 +23,19 @@ local ok,err=pcall(function()
   x=number('city.x',function()return city:GetX()end),y=number('city.y',function()return city:GetY()end),
   population=number('city.population',function()return city:GetPopulation()end),
   food_surplus=number('city.food_surplus',function()return city:GetGrowth():GetFoodSurplus()end),yield_preferences={}}
+ assert(integer(cityData.population) and cityData.population>0,'Unknown city population')
  local citizens=city:GetCitizens()
+ local yieldIndices={}
  for _,kind in ipairs(kinds)do
   local key='YIELD_'..kind
+  local index=GameInfo.Yields[key].Index
+  assert(integer(index) and index>=0 and not yieldIndices[index],'Unknown or repeated yield index')
+  yieldIndices[index]=true
   cityData.yield_preferences[key]={
    favored=boolean('focus.'..key..'.favored',function()return citizens:IsFavoredYield(GameInfo.Yields[key].Index)end),
    ignored=boolean('focus.'..key..'.ignored',function()return citizens:IsDisfavoredYield(GameInfo.Yields[key].Index)end)}
+  local preference=cityData.yield_preferences[key]
+  assert(not (preference.favored==true and preference.ignored==true),'Conflicting city focus')
  end
  local purchased=read('purchased_plots',function()return Map.GetCityPlots():GetPurchasedPlots(city)end)
  local purchasedSet={}
@@ -84,15 +91,25 @@ local ok,err=pcall(function()
   local count=0;for key in pairs(columns[i])do assert(columns[1][key]~=nil,'Native MANAGE keys differ');count=count+1 end
   assert(count==#keys,'Native MANAGE arrays unpaired')
  end
- local result=A();local seen={}
+ assert(#keys>0,'No citizen targets for populated city')
+ local result=A();local seen={};local coordinates={};local workers=0
  for _,key in ipairs(keys)do
   local index,n,max,locked=columns[1][key],columns[2][key],columns[3][key],columns[4][key]
   assert(integer(index)and index>=0 and not seen[index],'Native MANAGE plot invalid or duplicated');seen[index]=true
   assert(integer(n)and n>=0 and integer(max)and max>=0 and integer(locked)and locked>=0,'Native MANAGE count invalid')
+  assert(locked<=n,'More locked citizens than assigned citizens')
   local plot=Map.GetPlotByIndex(index);assert(plot and plot:GetIndex()==index,'Native MANAGE plot binding unavailable')
   local label='plot.'..index
   local x=number(label..'.x',function()return plot:GetX()end)
   local y=number(label..'.y',function()return plot:GetY()end)
+  if x~=NULL and y~=NULL then
+   assert(integer(x) and x>=0 and integer(y) and y>=0,'Invalid plot location')
+   local coord=x..','..y
+   assert(not coordinates[coord],'Duplicate plot location')
+   coordinates[coord]=true
+   -- The free city center can report one worker with zero capacity.
+   if x~=cityData.x or y~=cityData.y then workers=workers+n end
+  end
   local owner=number(label..'.owner',function()return plot:GetOwner()end)
   local visible=boolean(label..'.visible',function()return vis:IsVisible(index)end)
   local observable=owner==me or visible==true
@@ -102,24 +119,35 @@ local ok,err=pcall(function()
   if purchasedKnown and not purchasedSet[index]then row.purchased_by_city=false end
   if integer(x)and integer(y)then row.is_plot_worked=boolean(label..'.worked',function()return citizens:IsPlotWorked(x,y)end)
   else row.is_plot_worked=missing(label..'.worked_coordinates')end
+  assert(row.is_plot_worked==NULL or row.is_plot_worked==(n>0),'Citizen count and worked status disagree')
   for _,kind in ipairs(kinds)do
    local yield='YIELD_'..kind
    row.yields[yield]=observable and number(label..'.'..yield,function()return plot:GetYield(GameInfo.Yields[yield].Index)end)or missing(label..'.dynamic_yields_withheld')
   end
   result[#result+1]=row;manageKeys[#manageKeys+1]=key
  end
+ assert(workers<=cityData.population,'More assigned workers than population')
+ local matched=false
+ for _,candidate in p:GetCities():Members()do
+  if candidate:GetID()==wanted then
+   assert(not matched and candidate:GetOwner()==me and candidate:GetX()==cityData.x and candidate:GetY()==cityData.y
+    and candidate:GetPopulation()==cityData.population,'Workforce city changed')
+   matched=true
+  end
+ end
+ assert(matched,'Workforce city disappeared')
  plots=result;scanComplete=true
 end)
 if not scanComplete then missing('manage.targets')end
 local stable=queryWorldStable()
 local valid=ok and stable and scanComplete
 local result={schema_version=1,status=valid and(#unknown==0 and'ready'or'partial')or'unknown',
- identity={civilization=civ or NULL,player_id=me or NULL,seed=seed or NULL,turn=turn or NULL},city=stable and cityData or NULL,
- plots=valid and plots or NULL,scan_complete=valid,purchased_plot_scan_complete=stable and purchasedKnown,
+ identity={civilization=civ or NULL,player_id=me or NULL,seed=seed or NULL,turn=turn or NULL},city=valid and cityData or NULL,
+ plots=valid and plots or NULL,scan_complete=valid,purchased_plot_scan_complete=valid and purchasedKnown,
  unknown_fields=unknown,scope='native MANAGE targets for one current owned city; not atomic; MAX_CITIZENS is not a universal citizen upper bound: the city center can report 1/0',
  yield_basis='current native plot yields, not marginal city net yields or specialist benefit'}
 if evidence then
- result.purchased_plot_ids=stable and purchasedKnown and purchasedIDs or NULL
+ result.purchased_plot_ids=valid and purchasedKnown and purchasedIDs or NULL
  result.native_manage_keys=valid and manageKeys or NULL
  result.manage_diagnostics=stable and manageDiagnostics or NULL
 end

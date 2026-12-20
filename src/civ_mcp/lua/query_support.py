@@ -54,7 +54,13 @@ async def read_city_report(game, city_id, view, *, build, brief, payload_key):
                     error="Confirm the original pending operation first.")
     rows = await game.conn.execute_write(source, timeout=30.0)
     data = parse_json_observation(rows, payload_key=payload_key, payload_type=list)
-    return dict(schema_version=1, status=data["status"], report=brief(data)) if view == "brief" else data
+    if data["status"] == "unknown" and city_id is not None:
+        data["next_command"] = "city list"
+    if view != "brief":
+        return data
+    summary = dict(schema_version=1, status=data["status"], report=brief(data))
+    summary.update((k, data[k]) for k in ("error", "next_command") if k in data)
+    return summary
 
 
 _LUA_OBSERVATION = r'''

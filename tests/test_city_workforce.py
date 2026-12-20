@@ -76,3 +76,46 @@ def test_brief_retains_false_and_unknown_current_plot_visibility(native_value,ex
     plot_rows=[line for line in d['report'].splitlines()if '[plot:'in line]
     assert len(plot_rows)==3
     assert all(f'visible now {expected};'in row for row in plot_rows)
+
+
+@pytest.mark.parametrize("change", [
+    "nativeTargets={[2]={},[3]={},[4]={},[5]={}}",
+    "nativeTargets[5][9]=3", "nativeTargets[3][7]=1", "nativeTargets[3][9]=0;nativeTargets[5][9]=0",
+    "nativeTargets[3][9]=17;nativeTargets[4][9]=20",
+    "city.GetPopulation=function()return 1.5 end",
+    "city.GetCitizens().IsDisfavoredYield=function()return true end",
+    "GameInfo.Yields.YIELD_FOOD.Index=1",
+    """local old=Map.GetPlotByIndex;Map.GetPlotByIndex=function(i)
+       local p=old(i);p.GetX=function()return 10 end;return p end""",
+    """local old=Map.GetPlotByIndex;Map.GetPlotByIndex=function(i)
+       local p=old(i);p.GetY=function()return -1 end;return p end""",
+])
+def test_contradictory_or_missing_workforce_cannot_be_ready(change):
+    d = read(WorkforceConn(change), view="evidence")
+    assert d["status"] != "ready" and d["unknown_fields"]
+    assert not d["scan_complete"] and d["plots"] is None
+
+
+@pytest.mark.parametrize("change", [
+    "city.GetOwner=function()return 1 end",
+    "city.GetID=function()return 196609 end",
+    "city.GetX=function()return 11 end",
+    "city.GetPopulation=function()return 20 end",
+    "Players[0].GetCities=function()return {Members=function()return ipairs({})end}end",
+])
+def test_workforce_change_during_manage_discards_stale_city_and_plot_evidence(change):
+    d = read(WorkforceConn(f"""local get=CityManager.GetCommandTargets
+    CityManager.GetCommandTargets=function(...) {change};return get(...) end"""), view="evidence")
+    assert d["status"] == "unknown" and d["plots"] is None
+    assert d["city"] is None and d["purchased_plot_ids"] is None and not d["purchased_plot_scan_complete"]
+
+
+def test_worker_on_center_with_zero_max_and_district_with_two_workers_are_valid():
+    value = read(WorkforceConn("nativeTargets[4][0]=0;nativeTargets[5][0]=0"))
+    assert value["status"] == "ready" and [p["citizens"] for p in value["plots"]] == [1, 0, 2]
+
+
+def test_stale_workforce_target_names_the_recovery_even_in_brief_view():
+    for view in ("brief", "structured"):
+        d = read(WorkforceConn(), city_id=196609, view=view)
+        assert d["status"] == "unknown" and d["error"] and d["next_command"] == "city list"
