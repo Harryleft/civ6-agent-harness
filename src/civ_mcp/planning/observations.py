@@ -1,5 +1,5 @@
 """Endpoint observations only. No inference that a particular action caused a change."""
-from .search import integer, require
+from .search import integer, label, require
 from .turn import checked, loyalty_window
 
 
@@ -103,6 +103,87 @@ def _agents(a, b, owner):
     return delta
 
 
+def _membership(old, new):
+    if old == new:
+        return {}
+    return {"added": sorted(new - old), "removed": sorted(old - new)}
+
+
+def _orders(rows):
+    result = {}
+    for row in rows:
+        name, kind = label(row["item_name"]), row["category"]
+        require(kind in ("UNIT", "BUILDING", "DISTRICT", "PROJECT") and name.startswith(kind + "_")
+                and ":" not in name and type(row["is_repair"]) is bool, "Invalid order identity")
+        if row["is_repair"]:
+            require(kind in ("BUILDING", "DISTRICT"), "Invalid repair")
+            name += ":repair"
+            if kind == "DISTRICT":
+                name += f"@{integer(row['repair_x'])},{integer(row['repair_y'])}"
+        require(name not in result, "Duplicate production order")
+        quotes = {}
+        for quote in row["purchases"]:
+            currency = quote["currency"]
+            require(currency in ("YIELD_GOLD", "YIELD_FAITH") and currency not in quotes, "Invalid quote currency")
+            quotes[currency] = quote
+        result[name] = row, quotes
+    return result
+
+
+def _order_changes(a, b):
+    old, new = _orders(a), _orders(b)
+    delta = _membership(old.keys(), new.keys())
+    for name in sorted(old.keys() & new.keys()):
+        (x, left), (y, right) = old[name], new[name]
+        entry = changed(x, y, ("cost", "production_progress", "turns", "can_produce",
+                               "production_reasons", "building_placement", "resume_site"))
+        # Balances are player-wide and already reported in the overview.
+        for currency in sorted(left.keys() | right.keys()):
+            if currency in left and currency in right:
+                change = changed(left[currency], right[currency], ("cost", "visible", "can_purchase", "reasons"))
+            else:
+                change = {"observed": [currency in left, currency in right]}
+            if change:
+                entry.setdefault("purchases", {})[currency] = change
+        if entry:
+            delta.setdefault("changed", {})[name] = entry
+    return delta
+
+
+def _trade(a, b):
+    def roster(sample):
+        traders = _index(sample["traders"], "unit_id")
+        active = integer(sample["active_count"])
+        integer(sample["capacity"])
+        require(len({uid % 65536 for uid in traders}) == len(traders)
+                and all(type(t["on_route"]) is bool for t in traders.values())
+                and active == sum(t["on_route"] for t in traders.values())
+                and (sample["occupied_slots"] is None or integer(sample["occupied_slots"]) >= active),
+                "Inconsistent trade observation")
+        return traders
+    old, new = roster(a), roster(b)
+    delta = changed(a, b, ("capacity", "occupied_slots", "active_count", "ghost_count"))
+    if membership := _membership(old.keys(), new.keys()):
+        delta["trader_ids"] = membership
+    for uid in sorted(old.keys() & new.keys()):
+        entry = changed(old[uid], new[uid], ("on_route", "route_origin", "route_dest", "route_owner",
+                                            "origin_yields", "dest_yields", "has_moves", "x", "y"))
+        if entry:
+            delta.setdefault("traders", {})[str(uid)] = entry
+    return delta
+
+
+def _congress(a, b):
+    delta = changed(a, b, ("is_in_session", "turns_until_next", "native_stage", "local_request", "favor",
+                            "max_votes", "favor_costs", "vote_cost_status", "proposal_status", "vote_allocation"))
+    def rules(frame):
+        return {(label(r["resolution_type"]), r["chosen_label"], r["chosen_thing"])
+                for r in frame["resolutions"] if r["is_passed"] is True}
+    if rules(a) != rules(b):
+        delta["passed_resolutions"] = [sorted(map(list, rules(frame)), key=str) for frame in (a, b)]
+    return delta
+
+
 def changes(previous, current):
     before, after = checked(previous), checked(current)
     old, new = previous["identity"], current["identity"]
@@ -111,7 +192,10 @@ def changes(previous, current):
             "Observations must be chronological and from the same player and world")
 
     def cities(frame):
-        return {c["city_id"]: c for c in frame["cities"]["cities"]}
+        rows = _index(frame["cities"]["cities"], "city_id")
+        require({k for k in frame if k.startswith("production_")} <= {f"production_{i}" for i in rows},
+                "Foreign production section")
+        return rows
 
     a, b = cities(before), cities(after)
     cities_changed = {}
@@ -119,7 +203,21 @@ def changes(previous, current):
         x, y = a[cid], b[cid]
         delta = changed(x, y, ("currently_building", "production_turns_left", "production",
                                "population", "science", "culture", "gold", "housing", "amenities",
-                               "loyalty", "loyalty_per_turn", "religion_majority_id"))
+                               "loyalty", "loyalty_per_turn", "religion_majority_id", "food", "food_surplus",
+                               "food_stored", "growth_threshold", "turns_to_grow", "turns_to_starvation",
+                               "growth_multiplier", "power", "faith", "defense_strength", "garrison_unit",
+                               "garrison_hp", "garrison_max_hp", "wall_hp", "wall_max_hp", "attack_targets_known"))
+        for field in ("districts", "completed_districts", "buildings", "damaged_district_sites",
+                      "pillaged_buildings", "pillaged_improvements", "occupied_repairs", "attack_targets"):
+            if field == "attack_targets" and not all(c.get("attack_targets_known") is True for c in (x, y)):
+                continue
+            if isinstance(x.get(field), list) and isinstance(y.get(field), list):
+                if diff := _membership(set(x[field]), set(y[field])):
+                    delta[field] = diff
+        key = f"production_{cid}"
+        if key in before and key in after:
+            if orders := _order_changes(before[key], after[key]):
+                delta["orders"] = orders
         last, now = loyalty_window(x), loyalty_window(y)
         if last != now:
             delta["loyalty_window"] = [last, now]
@@ -138,7 +236,7 @@ def changes(previous, current):
             cities_changed[str(cid)] = delta
 
     def players(frame):
-        return {p["player_id"]: p for p in frame["victory"]["players"]}
+        return _index(frame["victory"]["players"], "player_id")
 
     p, q = players(before), players(after)
     victory = {}
@@ -150,6 +248,9 @@ def changes(previous, current):
         if delta:
             victory[str(pid)] = delta
     optional = {}
+    for section, compare in (("trade", _trade), ("congress", _congress)):
+        if section in before and section in after:
+            optional[section] = compare(before[section], after[section])
     for section, compare in (("envoys", _influence), ("spies", _agents), ("diplomacy", _diplomacy)):
         if section in before and section in after:
             optional[section] = compare(before[section], after[section], old["player_id"])
