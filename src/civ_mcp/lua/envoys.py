@@ -5,8 +5,10 @@ from civ_mcp.lua._witness import SENTINEL, W_CORE, W_CORE_SCOPE, emit, j, one_ro
 _RECIPIENT = '''
 local function recipientInfluence(target)
  local cityState=Players[target]
- assert(cityState and cityState:IsAlive()==true and cityState:IsMajor()==false
-  and cityState:IsBarbarian()==false,"TARGET_UNAVAILABLE")
+ assert(cityState and cityState:IsAlive()==true,"TARGET_UNAVAILABLE")
+ local major=cityState:IsMajor()
+ assert(major~=true,"NOT_A_CITY_STATE")
+ assert(major==false and cityState:IsBarbarian()==false,"TARGET_UNAVAILABLE")
  local received=cityState:GetInfluence()
  assert(received:CanReceiveInfluence()==true,"NOT_A_CITY_STATE")
  return received
@@ -22,6 +24,8 @@ end
 
 _COUNTS = _RECIPIENT + _COUNT + '''
 local function readInfluence(owner,target)
+ assert(owner~=target,"SELF_TARGET")
+ assert(Players[owner]:GetDiplomacy():HasMet(target)==true,"TARGET_NOT_MET")
  local influence,received=Players[owner]:GetInfluence(),recipientInfluence(target)
  return count(influence:GetTokensToGive()),count(received:GetTokensReceived(owner)),
   PlayerConfigurations[target]:GetCivilizationTypeName()
@@ -120,6 +124,7 @@ local ok,reason=pcall(function()
  assert(sameScope(r),"SCOPE_CHANGED_OR_UNKNOWN")
  assert(r.entered==true and r.returned==true,"REQUEST_NOT_RETURNED")
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
+ assert(sameScope(r) and __civmcpEnvoy==r and r.entered==true and r.returned==true,"RECEIPT_CHANGED")
  print("ENVOY_WITNESS|"..r.token.."|"..r.owner.."|"..r.target.."|"..r.tokens.."|"..r.received)
 end)
 if not ok then print("ENVOY_OBSERVED|{token}|"..tostring(reason)) end
@@ -135,7 +140,9 @@ local ok,reason=pcall(function()
  {_baseline_check(before)}
  assert(coreScope(r),"CORE_SCOPE_CHANGED_OR_UNKNOWN")
  local tokens,received,civ=readInfluence(r.owner,r.target)
+ assert(Players[r.owner]:GetDiplomacy():HasMet(r.target)==true,"TARGET_NOT_MET")
  assert(civ==r.targetCiv and coreScope(r),"CORE_SCOPE_CHANGED_OR_UNKNOWN")
+ assert(__civmcpEnvoyCore==r,"CORE_RECEIPT_CHANGED")
  observedTokens,observedReceived=tokens,received
  assert(tokens==r.tokens-1 and received>r.received,"INFLUENCE_DELTA_UNCONFIRMED")
  print("ENVOY_CONFIRMED|"..r.token.."|"..r.owner.."|"..r.target.."|"..r.tokens.."|"..tokens.."|"..r.received.."|"..received)
@@ -241,6 +248,7 @@ local ok=pcall(function()
  assert(i:IsGivingTokensConsidered()==true and i:GetTokensToGive()==r.tokens)
  assert(NotificationManager.GetFirstEndTurnBlocking(r.owner)==current)
  assert(UI.IsGameCoreBusy()==false and sameScope(r))
+ assert(__civmcpKeepEnvoys==r and r.token=={j(token)} and r.returned==true and r.review==review)
 end)
 if ok then print("KEEP_REVIEWED|"..r.token.."|"..r.owner.."|"..r.tokens)
 else print("KEEP_UNVERIFIED|{token}") end

@@ -124,10 +124,22 @@ def _native_refusal_code(receipt: str) -> str | None:
     if not receipt.startswith("ERR:"): return None
     return m[1] if (m := re.match(r"^ERR:(?:ERR:)?([A-Z][A-Z0-9_]*)(?=[|\s]|$)", receipt)) else "TOOL_REPORTED_ERROR"
 
+def _refusal_details(receipt: str, code: str | None) -> tuple[str, dict]:
+    envoy = code in {"ENVOY_REFUSED", "KEEP_ENVOYS_REFUSED"}
+    if envoy or code in {"ITEM_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED", "RELATIONSHIP_REFUSED"}:
+        # Preserve the native tag before localization or a Lua traceback.
+        reason = re.match(r'(?:\[string "[^"]*"\]:\d+: )?([A-Z][A-Z0-9_]*)(?=[|:\r\n]|$)',
+                          receipt.partition("|")[2])
+        if reason:
+            return (f"ERR:{code}|{reason[1]}" if envoy else receipt), {"reason": reason[1]}
+    return receipt, {}
+
+
 def preparation_refusal(lines: list[str]) -> ResultText:
     code = _native_refusal_code(receipt) if (receipt := _submission_receipt(lines)) else None
+    receipt, details = _refusal_details(receipt, code) if receipt else ("", {})
     msg = f"Error: {receipt[4:]}" if code else "Error: ACTION_PREPARATION_FAILED|Native preparation facts missing or ambiguous."
-    return _not_submitted(msg, code or "ACTION_PREPARATION_FAILED", submitted=False)
+    return _not_submitted(msg, code or "ACTION_PREPARATION_FAILED", submitted=False, **details)
 
 class ActionLifecycle:
     def __init__(self, connection: GameConnection):
@@ -236,12 +248,8 @@ class ActionLifecycle:
             if refused:
                 self._retire(pending, complete=evidence.completes_journal_request)
                 details = dict(action=pending.kind, entity=list(pending.entity), noop=noop)
-                if refusal_code in {"ITEM_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED", "RELATIONSHIP_REFUSED"}:
-                    # Preserve the native tag before localization or a Lua traceback.
-                    reason = re.match(r'(?:\[string "[^"]*"\]:\d+: )?([A-Z][A-Z0-9_]*)(?=[|:\r\n]|$)',
-                                      receipt.partition("|")[2])
-                    if reason:
-                        details["reason"] = reason[1]
+                receipt, extra = _refusal_details(receipt, refusal_code)
+                details.update(extra)
                 return _not_submitted(_action_result([receipt]), refusal_code, **details)
         if not acknowledged and not evidence.probe_without_ack: return self.unknown("submission acknowledgement missing")
         return await self._confirm(pending, wait=True, timeout=timeout, interval=interval)
