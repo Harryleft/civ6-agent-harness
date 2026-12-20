@@ -132,7 +132,7 @@ def test_incoming_world_allowed_latches_foreign_identity_and_requires_unique_mat
         min_size=0,
         max_size=6,
     ),
-    seq=st.integers(min_value=0, max_value=1000),
+    seq=st.integers(min_value=-1, max_value=1000),
     duplicate_header=st.booleans(),
 )
 @settings(max_examples=100, deadline=None)
@@ -160,7 +160,8 @@ def test_diplomacy_choices_utf8_hex_decoding_and_duplicate_rejection(entries, se
     keys = [e[0] for e in entries]
     has_dup_key = len(keys) != len(set(keys))
 
-    if duplicate_header or has_dup_key:
+    # The native observer increments before storing the first statement.
+    if seq <= 0 or duplicate_header or has_dup_key:
         assert choices is None and parsed_seq is None
     else:
         assert parsed_seq == seq
