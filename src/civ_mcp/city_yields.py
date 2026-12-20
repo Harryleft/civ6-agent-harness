@@ -105,9 +105,46 @@ def compare_conditions(data):
     return data
 
 
-def bind_engine_conditions(data):
+def _consistent_engine_rows(rows, *, filtered):
+    """A single-city request includes global modifier counts, but only one city's objects."""
+    sizes = {"CY_ENGINE_MOD": 6, "CY_ENGINE_OBJECT": 9, "CY_ENGINE_SET": 6, "CY_ENGINE_REQUIREMENT": 6}
+    if not rows or rows[-1] != ["CY_ENGINE_SCAN", "true", "~"]:
+        return False
+    seen = set()
+    counts = {}
+    for r in rows[:-1]:
+        if not r or len(r) != sizes.get(r[0]) or not r[1].isascii() or not r[1].isdigit():
+            return False
+        tag = r[0]
+        width = {"CY_ENGINE_MOD": 2, "CY_ENGINE_OBJECT": 3, "CY_ENGINE_SET": 3, "CY_ENGINE_REQUIREMENT": 4}[tag]
+        key = tuple(r[:width])
+        if key in seen:
+            return False
+        seen.add(key)
+        if tag == "CY_ENGINE_MOD":
+            if r[3] not in ("true", "false") or not all(v.isascii() and v.isdigit() and len(v)<=10 for v in r[4:]):
+                return False
+            if int(r[4]) > int(r[5]):
+                return False
+            counts[r[1]] = [int(r[4]), int(r[5])]
+        elif tag == "CY_ENGINE_OBJECT":
+            if (r[1] not in counts or r[3] != "LOC_MODIFIER_OBJECT_CITY" or r[6] not in ("true", "false")
+                    or not all(v.isascii() and v.isdigit() for v in (r[2], r[7], r[8]))
+                    or r[5] != f"City ({r[7]}), Owner: {r[8]}, Name: {r[4]}"):
+                return False
+            counts[r[1]][0] -= int(r[6] == "true")
+            counts[r[1]][1] -= 1
+        else:
+            parent = "CY_ENGINE_OBJECT" if tag == "CY_ENGINE_SET" else "CY_ENGINE_SET"
+            if (parent, r[1], r[2]) not in seen or not r[3].isascii() or not r[3].isdigit():
+                return False
+    return all(0 <= met <= tracked and (filtered or tracked == 0) for met, tracked in counts.values())
+
+
+def bind_engine_conditions(data, *, filtered=False):
     rows = data.get('engine', [])
-    if not data.get('stable_world_turn') or not rows or rows[-1] != ['CY_ENGINE_SCAN', 'true', '~']:
+    if (not data.get('stable_world_turn') or not data['scan_complete'] or not data['requested_city_found']
+            or not _consistent_engine_rows(rows, filtered=filtered)):
         return
     mods = {r[1]: r for r in rows if r[0] == 'CY_ENGINE_MOD'}
     objects = [r for r in rows if r[0] == 'CY_ENGINE_OBJECT']
@@ -197,7 +234,13 @@ async def read_context(game, city_id=None, view='brief'):
         return dict(schema_version=1, status='blocked', pending=pending,
                     error='Pending operation exists; confirm its original request first.')
     rows = await game.conn.execute_write(code, timeout=30.0)
-    data = native.parse_response(rows)
+    try:
+        data = native.parse_response(rows)
+    except (ValueError, KeyError, IndexError, OverflowError) as exc:
+        message = f"Invalid city yield evidence: {exc}"
+        return dict(schema_version=1, status="unknown", error=message, report=message,
+                    cities=[], scan_complete=False, native_fields_complete=False, native_conditions_complete=False,
+                    rules_complete=False, next_command="city list")
     engine_rows, final_rows = None, None
     if view == 'evidence' or data['policy'].get('slotted') is True:
         engine_rows = await game.conn.execute_read(native.build_engine_query(city_id), timeout=30.0)
@@ -215,11 +258,16 @@ async def read_context(game, city_id=None, view='brief'):
         for extra in (engine_rows, final_rows):
             if extra is not None:
                 stable &= _world_observation(extra) == (world, turn)
+                stable &= [r for r in extra if r.startswith("TURN_WORLD_SEEN|")] == witnesses
     except ValueError:
         stable = False; data['identity'] = None
     data.update(schema_version=1, stable_world_turn=stable, pending=pending,
                 scope='owned cities, placed districts including unfinished; current GameInfo rules; not atomic')
-    data['native_fields_complete'] = all(
+    if city_id is not None and (not data["requested_city_found"] or [c["city_id"] for c in data["cities"]] != [city_id]):
+        data.update(requested_city_found=False, error="Owned city ID not found or changed", next_command="city list")
+        data["cities"] = []
+    scoped = stable and data['scan_complete'] and data['requested_city_found']
+    data['native_fields_complete'] = scoped and all(
         all(c[k] is not None for k in ('population', 'science', 'food_surplus')) and
         all(d['complete'] is not None and d['pillaged'] is not None and
             all(v is not None for v in (*d['adjacency'].values(), *d['plot_adjacency'].values(), *d['yields'].values())) for d in c['districts']) and
@@ -229,15 +277,19 @@ async def read_context(game, city_id=None, view='brief'):
     if not stable or not data['scan_complete']:
         data['rules_complete'] = False
     compare_conditions(data)
-    bind_engine_conditions(data)
+    bind_engine_conditions(data, filtered=city_id is not None)
     data['native_conditions_complete'] = None
     if data['policy'].get('slotted') is True:
-        data['native_conditions_complete'] = all(
+        data['native_conditions_complete'] = scoped and bool(data["modifiers"]) and all(
             c['native_conditions_met'] is not None and c['native_effect_confirmed'] is not None
             for city in data['cities'] for c in city.get('policy_conditions', []))
         if not data['native_conditions_complete']:
             data['status'] = 'unknown'
             data['errors'].append(dict(section='native_condition', error='Equipped policy conditions are incomplete or unbound; no effect confirmed.'))
     if view == 'brief':
-        return dict(schema_version=1, status=data['status'], report=brief(data))
+        summary = dict(schema_version=1, status=data['status'], report=brief(data))
+        if data.get('error'):
+            summary.update(error=data['error'], next_command=data['next_command'])
+            summary['report'] += '\n' + data['error']
+        return summary
     return data

@@ -265,3 +265,87 @@ nativeMet[10]=true
     branch = next(c for c in city['policy_conditions'] if c['modifier_id'].endswith('HIGH_ADJACENCY'))
     assert branch['observed'] == 4 and branch['meets_observed_threshold'] is True
     assert branch['native_effect_confirmed'] is True
+
+
+def test_missing_city_cannot_have_complete_policy_or_yield_evidence():
+    d, _, _ = read(view="structured", city_id=131072)
+    assert d["status"] == "unknown" and not d["native_fields_complete"]
+    assert not d["native_conditions_complete"] and d["error"] and d["next_command"] == "city list"
+    brief, _, _ = read(city_id=131072)
+    assert brief["error"] == d["error"] and brief["next_command"] == "city list"
+
+
+class DamagedYieldConn(NativeConn):
+    def __init__(self, tag, damage):
+        super().__init__()
+        self.tag, self.damage = tag, damage
+
+    async def execute_write(self, code, timeout=None):
+        rows = await super().execute_write(code, timeout)
+        row = next((s for s in rows if s.startswith(self.tag+"|")), None)
+        if row:
+            i = rows.index(row)
+            if self.damage == "duplicate":
+                rows.insert(i, row)
+            elif self.damage == "remove group":
+                prefix = "CY_DISTRICT" if self.tag == "CY_DISTRICT" else "CY_BUILDING"
+                child = "CY_YIELD" if prefix == "CY_DISTRICT" else "CY_BUILDING_YIELD"
+                rows = [s for s in rows if not s.startswith((prefix+"|", child+"|"))]
+            else:
+                cells = row.split("|")
+                index, value = self.damage
+                cells[index] = value
+                rows[i] = "|".join(cells)
+        return rows
+
+    execute_read = execute_write
+
+
+@pytest.mark.parametrize("tag,damage", [
+    ("CY_DISTRICT","remove group"), ("CY_BUILDING","remove group"),
+    ("CY_CITY",(4,"-1")), ("CY_CITY",(5,"true")), ("CY_CITY",(6,"nan")),
+    ("CY_DISTRICT",(4,"-1")), ("CY_DISTRICT",(6,"1")),
+    ("CY_BUILDING_YIELD",(3,"YIELD_UNKNOWN")), ("CY_BUILDING_YIELD",(4,"false")),
+    ("CY_POLICY","duplicate"), ("CY_SCAN","duplicate"), ("CY_RULE_DONE","duplicate"),
+    ("CY_POLICY",(4,"1")), ("CY_ROW","duplicate"),
+])
+def test_missing_groups_or_inconsistent_city_packets_cannot_certify_yields(tag, damage):
+    d, _, _ = read(DamagedYieldConn(tag, damage), view="structured")
+    assert d["status"] == "unknown" and (d.get("error") or d.get("errors"))
+    assert not d.get("native_fields_complete")
+    assert not any(c.get("native_effect_confirmed") for city in d["cities"] for c in city.get("policy_conditions", []))
+
+
+@pytest.mark.parametrize("tag,damage", [
+    ("CY_ENGINE_MOD", "duplicate"), ("CY_ENGINE_SET", "duplicate"), ("CY_ENGINE_SCAN", "duplicate"),
+    ("CY_ENGINE_MOD", (4, "22")), ("CY_ENGINE_MOD", (5, "0")),
+    ("CY_ENGINE_OBJECT", (3, "LOC_MODIFIER_OBJECT_UNIT")), ("CY_ENGINE_OBJECT", (5, "City (1), Owner: 0, Name: other")),
+    ("CY_ENGINE_SET", (3, "~")), ("CY_ENGINE_REQUIREMENT", (3, "-1")),
+])
+def test_conflicting_requirement_instance_evidence_does_not_certify_a_policy_bonus(tag, damage):
+    d, _, _ = read(DamagedYieldConn(tag, damage), view="structured")
+    assert d["status"] == "unknown" and not d["native_conditions_complete"]
+
+
+@pytest.mark.parametrize("setup", [
+    "city.GetPopulation=function()cityOwner=1;return 14 end",
+    "city.GetPopulation=function()city.GetID=function()return 131072 end;return 14 end",
+    "city.GetBuildings=function()return {HasBuilding=function()return nil end}end",
+    "city.GetBuildings=function()return {HasBuilding=function()return 0 end,IsPillaged=function()return false end}end",
+    "GameEffects.GetModifiers=function()return {[1]=10,[2]=11,[9]=10}end",
+])
+def test_native_yield_scan_cannot_drop_a_changed_city_building_or_modifier(setup):
+    conn = NativeConn()
+    conn.lua.execute(setup)
+    d, _, _ = read(conn, view="structured")
+    assert d["status"] == "unknown" and not d["native_conditions_complete"]
+
+
+def test_corrupt_native_world_evidence_cannot_be_overridden_by_a_clean_final_read():
+    class Mixed(NativeConn):
+        async def execute_read(self, code, timeout=None):
+            rows = await super().execute_read(code, timeout)
+            return [s.replace("4242", "4243") if s.startswith("TURN_WORLD_SEEN|") else s for s in rows]
+    d, _, _ = read(Mixed(), view="structured")
+    assert d["status"] == "unknown" and d["stable_world_turn"] is False
+    assert all(c["native_effect_confirmed"] is None for c in d["cities"][0]["policy_conditions"])

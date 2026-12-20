@@ -1,4 +1,7 @@
+import math
 from urllib.parse import unquote
+
+from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 
 from civ_mcp.lua._helpers import SENTINEL
 from civ_mcp.lua.notifications import LUA_TURN_WORLD
@@ -19,7 +22,7 @@ end
 
 
 def build_engine_query(city_id=None):
-    return LUA_TURN_WORLD + _LUA_YIELD_ROWS + r'''
+    return LUA_TURN_WORLD + LUA_DENSE_LEN + _LUA_YIELD_ROWS + r'''
 local before=turnWorld()
 local me=Game.GetLocalPlayer()
 local wantedCity=CITY_FILTER
@@ -30,7 +33,7 @@ end
 local wanted={}
 for row in GameInfo.PolicyModifiers() do if row.PolicyType=='POLICY_RATIONALISM' then wanted[row.ModifierId]=true end end
 local ok,err=pcall(function()
- local modifiers=GameEffects.GetModifiers();assert(type(modifiers)=='table','MODIFIER_SCAN_UNKNOWN')
+ local modifiers=GameEffects.GetModifiers();assert(_denseLen(modifiers),'MODIFIER_SCAN_UNKNOWN')
  for _,inst in ipairs(modifiers) do
   local def=GameEffects.GetModifierDefinition(inst)
   if def and wanted[def.Id] then
@@ -40,9 +43,9 @@ local ok,err=pcall(function()
     local trackedCount=GameEffects.GetModifierTrackedObjectCount(inst)
     emit('CY_ENGINE_MOD',inst,def.Id,GameEffects.GetModifierActive(inst),subjectCount,trackedCount)
     local subjects=GameEffects.GetModifierSubjects(inst) or {};local tracked=GameEffects.GetModifierTrackedObjects(inst) or {}
-    assert(type(subjects)=='table' and type(tracked)=='table' and #subjects==subjectCount and #tracked==trackedCount,'SUBJECT_SCAN_UNKNOWN')
+    assert(_denseLen(subjects)==subjectCount and _denseLen(tracked)==trackedCount and type(subjectCount)=='number' and type(trackedCount)=='number','SUBJECT_SCAN_UNKNOWN')
     local seenTracked={};for _,obj in ipairs(tracked)do assert(not seenTracked[obj],'DUPLICATE_TRACKED_OBJECT');seenTracked[obj]=true end
-    local met={};for _,obj in ipairs(subjects)do met[obj]=true end
+    local met={};for _,obj in ipairs(subjects)do assert(not met[obj],"DUPLICATE_SUBJECT");met[obj]=true end
     for _,obj in ipairs(subjects)do assert(seenTracked[obj],'SUBJECT_OUTSIDE_TRACKED_SCOPE')end
     for _,obj in ipairs(tracked) do
      if GameEffects.GetObjectsPlayerId(obj)==me then
@@ -57,7 +60,9 @@ local ok,err=pcall(function()
       local set=GameEffects.GetModifierTrackedOjectRequirementSet(inst,obj)
       if set then
        emit('CY_ENGINE_SET',inst,obj,set,GameEffects.GetRequirementSetState(set),GameEffects.GetRequirementSetDefinition(set).Id)
-       for _,req in ipairs(GameEffects.GetRequirementSetInnerRequirements(set)) do
+       local requirements=GameEffects.GetRequirementSetInnerRequirements(set)
+       assert(_denseLen(requirements),'INCOMPLETE_REQUIREMENTS')
+       for _,req in ipairs(requirements) do
         local r=GameEffects.GetRequirementDefinition(req)
         emit('CY_ENGINE_REQUIREMENT',inst,obj,req,r.Id,GameEffects.GetRequirementState(req))
        end
@@ -99,12 +104,14 @@ local scan,scanError=pcall(function()
   assert(city:GetOwner()==me,'OWN_CITY_SCOPE_MISMATCH')
   if wanted==nil or id==wanted then
    found=true;count=count+1
+   local districtCount,buildingCount=0,0
    emit('CY_CITY',id,me,Locale.Lookup(city:GetName()),finite(read(function()return city:GetPopulation()end)),
     finite(read(function()return city:GetYield(GameInfo.Yields.YIELD_SCIENCE.Index)end)),
     finite(read(function()return city:GetGrowth():GetFoodSurplus()end)))
    for _,d in city:GetDistricts():Members() do
     local did=d:GetID();local info=GameInfo.Districts[d:GetType()]
     assert(info and type(did)=='number','DISTRICT_IDENTITY_UNKNOWN')
+    districtCount=districtCount+1
     emit('CY_DISTRICT',id,did,info.DistrictType,d:GetX(),d:GetY(),
      boolean(read(function()return d:IsComplete()end)),boolean(read(function()return d:IsPillaged()end)),baseDistrict(info.DistrictType))
     for _,name in ipairs({'FOOD','PRODUCTION','GOLD','SCIENCE','CULTURE','FAITH'}) do
@@ -118,7 +125,10 @@ local scan,scanError=pcall(function()
    end
    local b=city:GetBuildings()
    for row in GameInfo.Buildings() do
-    if b:HasBuilding(row.Index) then
+    local present=b:HasBuilding(row.Index)
+    assert(type(present)=='boolean','BUILDING_PRESENCE_UNKNOWN')
+    if present then
+     buildingCount=buildingCount+1
      emit('CY_BUILDING',id,row.BuildingType,row.PrereqDistrict,boolean(read(function()return b:IsPillaged(row.Index)end)),baseDistrict(row.PrereqDistrict))
      for _,name in ipairs({'FOOD','PRODUCTION','GOLD','SCIENCE','CULTURE','FAITH'}) do
       local key='YIELD_'..name
@@ -126,6 +136,8 @@ local scan,scanError=pcall(function()
      end
     end
    end
+   assert(city:GetOwner()==me and city:GetID()==id,'CITY_CHANGED_DURING_SCAN')
+   emit('CY_CONTENTS',id,districtCount,buildingCount)
    if audit then emit('CY_TOOLTIP',id,read(function()return city:GetYieldToolTip(GameInfo.Yields.YIELD_SCIENCE.Index)end)) end
   end
  end
@@ -211,57 +223,100 @@ def parse_response(rows):
     result = {'cities': [], 'policy': {}, 'rules': {}, 'rules_complete': False,
               'scan_complete': False, 'requested_city_found': False, 'errors': [], 'cached_relations': []}
     cities, districts, buildings, completed_rows = {}, {}, {}, set()
+    summaries, contents = set(), {}
+    sizes = {"CY_CITY": 7, "CY_DISTRICT": 9, "CY_YIELD": 7, "CY_BUILDING": 6,
+             "CY_BUILDING_YIELD": 5, "CY_CONTENTS": 4, "CY_TOOLTIP": 3,
+             "CY_POLICY": 5, "CY_RULE": 6, "CY_ROW": 3, "CY_RELATION": 4,
+             "CY_SCAN": 4, "CY_RULE_DONE": 2, "CY_ERROR": 3}
+
     def scalar(v):
         if v == '~':
             return None
         if v in ('true', 'false'):
             return v == 'true'
-        return float(v)
+        value = float(v)
+        if not math.isfinite(value):
+            raise ValueError("Non-finite native yield")
+        return value
+
+    def amount(v):
+        value = scalar(v)
+        if isinstance(value, bool):
+            raise ValueError("Boolean native yield")
+        return value
+
+    def flag(v):
+        if v not in ('true', 'false', '~'):
+            raise ValueError("Invalid native flag")
+        return scalar(v)
+
     for line in rows:
         p = [unquote(v) for v in line.split('|')]
         tag = p[0]
+        if not tag.startswith("CY_"):
+            continue
+        if sizes.get(tag) != len(p):
+            raise ValueError("Malformed city yield row")
+        if tag in {"CY_SCAN", "CY_RULE_DONE", "CY_POLICY"}:
+            if tag in summaries:
+                raise ValueError("Duplicate yield summary")
+            summaries.add(tag)
         if tag == 'CY_CITY':
             cid = int(p[1])
             if cid in cities:
                 raise ValueError('Duplicate city observation')
-            c = dict(city_id=cid, owner=int(p[2]), name=p[3], population=scalar(p[4]),
-                     science=scalar(p[5]), food_surplus=scalar(p[6]), districts=[], buildings=[])
+            population = amount(p[4])
+            if cid < 0 or (population is not None and (not population.is_integer() or population <= 0)):
+                raise ValueError("Invalid city or population")
+            c = dict(city_id=cid, owner=int(p[2]), name=p[3], population=population,
+                     science=amount(p[5]), food_surplus=amount(p[6]), districts=[], buildings=[])
             cities[cid] = c; result['cities'].append(c)
         elif tag == 'CY_DISTRICT':
             cid, did = int(p[1]), int(p[2])
             if (cid, did) in districts:
                 raise ValueError('Duplicate district observation')
-            d = dict(district_id=did, district_type=p[3], base_district_type=p[8] if len(p)>8 else p[3], x=int(p[4]), y=int(p[5]),
-                     complete=scalar(p[6]), pillaged=scalar(p[7]), adjacency={}, yields={})
+            if min(did, int(p[4]), int(p[5])) < 0:
+                raise ValueError("Invalid district identity")
+            d = dict(district_id=did, district_type=p[3], base_district_type=p[8], x=int(p[4]), y=int(p[5]),
+                     complete=flag(p[6]), pillaged=flag(p[7]), adjacency={}, yields={}, plot_adjacency={})
             districts[cid, did] = d; cities[cid]['districts'].append(d)
         elif tag == 'CY_YIELD':
             d = districts[int(p[1]), int(p[2])]
             if p[3] in d['adjacency']:
                 raise ValueError('Duplicate yield observation')
-            d['adjacency'][p[3]], d['yields'][p[3]] = scalar(p[4]), scalar(p[5])
-            d.setdefault('plot_adjacency', {})[p[3]] = scalar(p[6])
+            d['adjacency'][p[3]], d['yields'][p[3]] = amount(p[4]), amount(p[5])
+            d['plot_adjacency'][p[3]] = amount(p[6])
         elif tag == 'CY_BUILDING':
             key = (int(p[1]), p[2])
             if key in buildings:
                 raise ValueError('Duplicate building observation')
-            b = dict(building_type=p[2], district_type=p[3], base_district_type=p[5] if len(p)>5 else p[3], pillaged=scalar(p[4]), yields={})
+            b = dict(building_type=p[2], district_type=p[3], base_district_type=p[5], pillaged=flag(p[4]), yields={})
             buildings[key] = b
             cities[key[0]]['buildings'].append(b)
         elif tag == 'CY_BUILDING_YIELD':
             b = buildings[int(p[1]), p[2]]
             if p[3] in b['yields']:
                 raise ValueError('Duplicate building yield observation')
-            b['yields'][p[3]] = scalar(p[4])
+            b['yields'][p[3]] = amount(p[4])
+        elif tag == 'CY_CONTENTS':
+            cid = int(p[1])
+            if cid in contents:
+                raise ValueError("Duplicate city inventory")
+            contents[cid] = (int(p[2]), int(p[3]))
         elif tag == 'CY_TOOLTIP':
             cities[int(p[1])]['science_tooltip'] = None if p[2] == '~' else p[2]
         elif tag == 'CY_POLICY':
-            result['policy'] = dict(policy_type=p[1], unlocked=scalar(p[2]), can_slot=scalar(p[3]), slotted=scalar(p[4]))
+            if p[1] != 'POLICY_RATIONALISM':
+                raise ValueError("Wrong policy")
+            result['policy'] = dict(policy_type=p[1], unlocked=flag(p[2]), can_slot=flag(p[3]), slotted=flag(p[4]))
         elif tag == 'CY_RULE':
             target = result['rules'].setdefault(p[1], {}).setdefault(p[2], {})
             if p[3] in target:
                 raise ValueError('Duplicate rule field')
             target[p[3]] = scalar(p[5]) if p[4] in ('number', 'boolean', 'nil') else p[5]
         elif tag == 'CY_ROW':
+            if (p[1], p[2]) in completed_rows:
+                raise ValueError("Repeated policy rule")
             completed_rows.add((p[1], p[2]))
         elif tag == 'CY_RELATION':
             result['cached_relations'].append(p[1:])
@@ -275,5 +330,9 @@ def parse_response(rows):
     keys = {(tab, key) for tab, values in result['rules'].items() for key in values}
     result['rules_complete'] &= keys == completed_rows and bool(keys)
     expected = {'YIELD_' + v for v in ('FOOD', 'PRODUCTION', 'GOLD', 'SCIENCE', 'CULTURE', 'FAITH')}
-    result['scan_complete'] &= all(set(d['adjacency']) == expected for d in districts.values())
+    if result['scan_complete'] and (
+            contents != {cid: (len(c['districts']), len(c['buildings'])) for cid, c in cities.items()}
+            or any(set(d['adjacency']) != expected for d in districts.values())
+            or any(set(b['yields']) != expected for b in buildings.values())):
+        raise ValueError("City districts, buildings or yield types incomplete")
     return result
