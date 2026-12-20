@@ -9,7 +9,7 @@ from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua.models import GameNotification
 from civ_mcp.lua.espionage import SPY_OPERATIONS
 from civ_mcp.lua._query_lib import LUA_NOTIFICATION_IDS
-from civ_mcp.lua.turn_readiness import LUA_TURN_READINESS
+from civ_mcp.lua.turn_readiness import LUA_CITY_RANGE, LUA_TURN_READINESS
 
 
 LUA_TURN_WORLD = r"""
@@ -35,7 +35,7 @@ end
 """
 
 def build_end_turn_blocking_query() -> str:
-    return """
+    return LUA_CITY_RANGE + """
 local okList, me, list = pcall(function()
     local player = Game.GetLocalPlayer()
     return player, NotificationManager.GetList(player)
@@ -58,12 +58,18 @@ if complete then
             local bt = entry:GetEndTurnBlocking()
             local none = EndTurnBlockingTypes.NO_ENDTURN_BLOCKING
             assert(type(bt) == "number" and type(none) == "number")
+            local typeName
             if bt ~= none then
-                local typeName = nil
                 for k, v in pairs(EndTurnBlockingTypes) do
                     if v == bt then typeName = k; break end
                 end
                 assert(typeName ~= nil)
+            elseif entry:GetTypeName()=="NOTIFICATION_CITY_RANGE_ATTACK" then
+                local required=cityRangeRequired(me)
+                assert(required~=nil)
+                if required then typeName="CITY_RANGE_ATTACK" end
+            end
+            if typeName then
                 if not seen[typeName] then
                     seen[typeName] = true
                     local msg = (entry:GetMessage() or ""):gsub("|", "/"):gsub("[\\r\\n]", " ")
@@ -382,7 +388,7 @@ print("{SENTINEL}")
 
 
 def build_notifications_query() -> str:
-    return LUA_JSON + LUA_NOTIFICATION_IDS + r"""
+    return LUA_JSON + LUA_NOTIFICATION_IDS + LUA_CITY_RANGE + r"""
 local rows,emit=rowSink()
 local me = Game.GetLocalPlayer()
 local nm = NotificationManager
@@ -428,6 +434,10 @@ if complete then
                     local kind,none=entry:GetEndTurnBlocking(),EndTurnBlockingTypes.NO_ENDTURN_BLOCKING
                     if type(kind)=="number" and type(none)=="number" then blocking=kind~=none end
                 end)
+                if typeName=="NOTIFICATION_CITY_RANGE_ATTACK" and blocking~=true then
+                    blocking=cityRangeRequired(me)
+                    if blocking==nil then complete=false end
+                end
                 if typeName=="NOTIFICATION_UNIT_PROMOTION_AVAILABLE" then
                     -- A spy's promotion target can remain valid even after its death.
                     local present
@@ -474,7 +484,8 @@ def _notification(parts: list) -> GameNotification:
         x=x,
         y=y,
         is_action_required=blocking if blocking is not None else type_name in _DECISION_NOTIFICATIONS,
-        resolution_hint=None if present is False and blocking is False else NOTIFICATION_TOOL_MAP.get(type_name),
+        resolution_hint=("city list" if blocking else None) if type_name == "NOTIFICATION_CITY_RANGE_ATTACK" else (
+            None if present is False and blocking is False else NOTIFICATION_TOOL_MAP.get(type_name)),
         promotion_unit_present=present,
         summary=summary,
     )
@@ -583,6 +594,7 @@ _DECISION_NOTIFICATIONS = NOTIFICATION_TOOL_MAP.keys() - {"NOTIFICATION_WORLD_CO
 
 
 BLOCKING_TOOL_MAP: dict[str, str] = {
+    "CITY_RANGE_ATTACK": "city list",
     "ENDTURN_BLOCKING_ARTIFACT": "unit artifact-choices",
     "ENDTURN_BLOCKING_GOVERNOR_APPOINTMENT": "governor list",
     "ENDTURN_BLOCKING_GOVERNOR_IDLE": "governor list",

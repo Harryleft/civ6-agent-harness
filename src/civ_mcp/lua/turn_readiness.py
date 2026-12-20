@@ -1,30 +1,40 @@
 from civ_mcp.lua._query_lib import LUA_DENSE_LEN, end_lua
 
-LUA_TURN_READINESS = LUA_DENSE_LEN + r'''
+# The native notification can have NO_ENDTURN_BLOCKING even when the user's
+# tactical settings require an explicit choice before ending the turn.
+LUA_CITY_RANGE = r'''
+ local function turnRead(fn,kind) local ok,v=pcall(fn); if ok and type(v)==kind then return v end end
+ local function turnBoth(a,b) if a==false or b==false then return false end; if a==true and b==true then return true end end
+local function cityRangeRequired(me,r)
+ r=r or {}
+ r.city_range_turn_blocking=turnRead(function() return UserConfiguration.IsCityRangeAttackTurnBlocking() end,"boolean")
+ r.allow_tactical_commands=turnRead(function() return Game.IsAllowTacticalCommands(me) end,"boolean")
+ local rOK,notice=pcall(function() return NotificationManager.FindType(NotificationTypes.CITY_RANGE_ATTACK,me) end)
+ if rOK and notice==nil then r.city_range_notification=false
+ elseif rOK then local dis=turnRead(function() return notice:IsDismissed() end,"boolean"); if dis~=nil then r.city_range_notification=not dis end end
+ r.city_range_attack=turnBoth(turnBoth(r.city_range_turn_blocking,r.allow_tactical_commands),r.city_range_notification)
+ return r.city_range_attack
+end
+'''
+
+LUA_TURN_READINESS = LUA_DENSE_LEN + LUA_CITY_RANGE + r'''
 local function localTurnReadiness(me,inspectUnit)
  local p,r=Players[me],{details={},queues={},queued_move_current=false}
- local function read(fn,kind) local ok,v=pcall(fn); if ok and type(v)==kind then return v end end
- local function both(a,b) if a==false or b==false then return false end; if a==true and b==true then return true end end
  local function text(fn) local ok,v=pcall(fn); if not ok or v==nil then return "unknown" end; return tostring(v):gsub("[|\r\n]","/") end
  local function unitDetail(u)
   return "unit_id="..text(function() return u:GetID() end).." at="..text(function() return u:GetX() end)..","..text(function() return u:GetY() end)
    .." moves="..text(function() return u:GetMovesRemaining() end).." ready="..text(function() return u:IsReadyToMove() end)
    .." activity="..text(function() return UnitManager.GetActivityType(u) end)
  end
- r.auto_end_turn=read(function() return UserConfiguration.IsAutoEndTurn() end,"boolean")
- r.city_range_turn_blocking=read(function() return UserConfiguration.IsCityRangeAttackTurnBlocking() end,"boolean")
- r.allow_tactical_commands=read(function() return Game.IsAllowTacticalCommands(me) end,"boolean")
- r.core_busy=read(function() return UI.IsGameCoreBusy() end,"boolean")
+ r.auto_end_turn=turnRead(function() return UserConfiguration.IsAutoEndTurn() end,"boolean")
+ cityRangeRequired(me,r)
+ r.core_busy=turnRead(function() return UI.IsGameCoreBusy() end,"boolean")
  local fOK,first=pcall(function() return p:GetUnits():GetFirstReadyUnit() end)
  if fOK and first==nil then r.first_ready_unit_present=false
  elseif fOK and (type(first)=="table" or type(first)=="userdata") then r.first_ready_unit_present=true; r.details[#r.details+1]="first_ready "..unitDetail(first) end
- r.units_have_moves=both(both(r.auto_end_turn,r.allow_tactical_commands),r.first_ready_unit_present)
- local rOK,notice=pcall(function() return NotificationManager.FindType(NotificationTypes.CITY_RANGE_ATTACK,me) end)
- if rOK and notice==nil then r.city_range_notification=false
- elseif rOK then local dis=read(function() return notice:IsDismissed() end,"boolean"); if dis~=nil then r.city_range_notification=not dis end end
- r.city_range_attack=both(both(r.city_range_turn_blocking,r.allow_tactical_commands),r.city_range_notification)
+ r.units_have_moves=turnBoth(turnBoth(r.auto_end_turn,r.allow_tactical_commands),r.first_ready_unit_present)
  if r.city_range_attack then r.details[#r.details+1]="city_range_attack: choose an attack or explicitly acknowledge the native city-range notification" end
- local blocker=read(function() return NotificationManager.GetFirstEndTurnBlocking(me) end,"number")
+ local blocker=turnRead(function() return NotificationManager.GetFirstEndTurnBlocking(me) end,"number")
  if blocker~=nil and EndTurnBlockingTypes and type(EndTurnBlockingTypes.NO_ENDTURN_BLOCKING)=="number" then
   r.native_blocker=blocker~=EndTurnBlockingTypes.NO_ENDTURN_BLOCKING
   if r.native_blocker then
