@@ -736,3 +736,14 @@ def test_idle_spy_cannot_offer_an_operation_under_a_different_name():
     spy, = asyncio.run(GameState(conn).get_spies())
     assert "SIPHON_FUNDS" in spy.unknown_ops and "SIPHON_FUNDS" not in spy.available_ops
     assert "SIPHON_FUNDS" not in spy.mission_targets
+
+
+@pytest.mark.parametrize("order", [("SPY_GAIN_SOURCES", 10, 10), ("TRAVEL", -1, -1)])
+def test_invalid_spy_order_is_known_not_submitted(order):
+    conn = AssignmentConn()
+    state = GameState(conn)
+    answer = asyncio.run(state.spy_mission(196608, *order))
+    assert "INVALID_SPY_ASSIGNMENT" in answer
+    assert not state.pending_action_summary and conn.lua.eval("#submissions") == 0
+    assert answer.outcome["status"] == "not_submitted"
+    assert answer.outcome["data"]["submitted"] is False

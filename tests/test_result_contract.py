@@ -96,6 +96,11 @@ def test_envoy_balance_or_recipient_refusal_points_to_the_current_roster():
     ("set_city_focus", "CITY_ID_CHANGED", "city list"),
     ("set_city_focus", "FOCUS_STATE_UNKNOWN", "city workforce 262147"),
     ("spy_action", "SPY_ASSIGNMENT_REFUSED", "spy list"),
+    ("spy_action", "INVALID_SPY_ASSIGNMENT", "spy list"),
+    ("spy_action", "ESCAPE_GATE_UNAVAILABLE", "spy list"),
+    ("spy_action", "SPY_NOT_ESCAPING", "spy list"),
+    ("spy_action", "ESCAPE_ROUTE_UNAVAILABLE", "spy list"),
+    ("spy_action", "ESCAPE_CHOICE_CHANGED", "spy list"),
 ])
 def test_changed_city_or_spy_state_points_to_a_fresh_observation(tool, code, expected):
     from civ_api import command_disposition

@@ -720,10 +720,15 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
 
     async def _assign_spy(self, unit_id: int, mission: str, x: int, y: int, entrypoint: str) -> str:
         mission = mission.upper() if isinstance(mission, str) else mission
+
+        def preflight():
+            if _bad_ints(unit_id, x, y) or not isinstance(mission, str) or mission not in spy_assignments.OPERATIONS:
+                return ResultText("Error: INVALID_SPY_ASSIGNMENT|Expected unit ID, target coordinates and a supported mission",
+                                  kind="action", status="not_submitted", code="INVALID_SPY_ASSIGNMENT", data={"submitted": False})
+
         return await self._submit_witness(
             "spy_assignment", ("unit", unit_id), tag="SPY_ASSIGNMENT", noop_tag=True, tool="spy_action", entrypoint=entrypoint, intent=(mission, x, y),
-            preflight=lambda: ("Error: INVALID_SPY_ASSIGNMENT|Expected unit ID, target coordinates and a supported mission"
-                               if _bad_ints(unit_id, x, y) or not isinstance(mission, str) or mission not in spy_assignments.OPERATIONS else None),
+            preflight=preflight,
             scoped=True, build_query=lambda s, t: spy_assignments.build_spy_assignment_query(unit_id, mission, x, y, t),
             build_submit=lambda t: spy_assignments.build_spy_assignment(unit_id, mission, x, y, t),
             confirm=lambda r, s, t: spy_assignments.parse_spy_assignment(r, unit_id, mission, t, x, y, s.owner, s.turn),
