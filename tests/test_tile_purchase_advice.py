@@ -92,3 +92,55 @@ def test_uncertain_native_tile_price_is_distinct_from_insufficient_gold(setup, r
     conn = connection()
     conn.lua.execute(setup)
     assert {q.reason for q in read(conn)} == {reason}
+
+
+@pytest.mark.parametrize("damage", [
+    "eligible=false", "cost=90", "balance=50", "plots[11].owner=2", "city.x=9",
+    "commandAllowed=false", "busy=true",
+    "GameConfiguration.IsPaused=function()return true end",
+    "Players[0].IsTurnActive=function()return false end",
+    "Game.IsAllowStrategicCommands=function()return false end",
+])
+def test_tile_batch_does_not_advertise_permission_after_late_change(damage):
+    conn = connection()
+    conn.lua.execute("""
+local checks=0
+CityManager.CanStartCommand=function()
+ checks=checks+1
+ local allowed=commandAllowed
+ if checks==2 then """+damage+""" end
+ return allowed
+end
+""")
+    result = read(conn)
+    assert isinstance(result, str) and result.startswith("ERR:"), result
+    assert conn.lua.eval("#submissions")==0
+
+
+def test_coordinate_lookup_cannot_alias_another_tile_with_the_same_index():
+    conn = connection()
+    conn.lua.execute("""
+local lookup=Map.GetPlot
+Map.GetPlot=function(x,y)
+ if x~=11 then return lookup(x,y) end
+ return setmetatable({x=13},{__index=plots[11]})
+end
+""")
+    assert str(read(conn)).startswith("ERR:TARGETS_UNKNOWN")
+
+
+@pytest.mark.parametrize("second", ["{12,11}", "{12,12}", "{12,13}"])
+def test_membership_comparison_ignores_order_but_not_duplicates_or_replacement(second):
+    conn = connection()
+    conn.lua.execute("""
+local calls=0
+CityManager.GetCommandTargets=function()
+ calls=calls+1
+ return {plots=calls==1 and {11,12} or """ + second + """}
+end
+""")
+    result = read(conn)
+    if second == "{12,11}":
+        assert [(t.x,t.y) for t in result] == [(11,10),(12,10)]
+    else:
+        assert str(result).startswith("ERR:TARGETS_UNKNOWN")

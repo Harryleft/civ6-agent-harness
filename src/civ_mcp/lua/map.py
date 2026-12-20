@@ -515,24 +515,54 @@ print("WPLOT_TOTAL|"..#indices)""")
 
 
 def build_purchasable_tiles_query(city_id: int) -> str:
+    targets = 'CityManager.GetCommandTargets(city,CityCommandTypes.PURCHASE,{[CityCommandTypes.PARAM_PLOT_PURCHASE]=1})'
     return _LUA_KNOWN_RESOURCE + LUA_TILE_PURCHASE_FACTS + end_lua(f"""{_lua_get_city(city_id)}
-{_placement_targets('CityManager.GetCommandTargets(pCity,CityCommandTypes.PURCHASE,{[CityCommandTypes.PARAM_PLOT_PURCHASE]=1})', 'CityCommandResults.PLOTS', allow_empty=True)}
+local city=pCity
+local cityX,cityY=city:GetX(),city:GetY()
+{_placement_targets(targets, 'CityCommandResults.PLOTS', allow_empty=True)}
+local function locate(index)
+    local plot=Map.GetPlotByIndex(index);if not plot then return end
+    local x,y=plot:GetX(),plot:GetY()
+    local at=integer(x) and integer(y) and x>=0 and y>=0 and Map.GetPlot(x,y)
+    if at and plot:GetIndex()==index and at:GetIndex()==index and at:GetX()==x and at:GetY()==y
+        and plot:GetOwner()==-1 and at:GetOwner()==-1 then return plot,x,y end
+end
+local quotes,rows={{}},{{}}
 local clsMap={{RESOURCECLASS_STRATEGIC="strategic",RESOURCECLASS_LUXURY="luxury",RESOURCECLASS_BONUS="bonus"}}
 local function wire(v) if v==nil then return "?" end; if type(v)=="number" then return string.format("%.17g",v) end; return (tostring(v):gsub("|","/")) end
 for _,index in ipairs(indices) do
-    local plot=Map.GetPlotByIndex(index); if not plot then {_bail("ERR:TARGETS_UNKNOWN|Native purchase plot unavailable")} end
-    local x,y=plot:GetX(),plot:GetY()
-    local at=integer(x) and integer(y) and x>=0 and y>=0 and Map.GetPlot(x,y)
-    if not at or plot:GetIndex()~=index or at:GetIndex()~=index or plot:GetOwner()~=-1 or at:GetOwner()~=-1 then
-        {_bail("ERR:TARGETS_UNKNOWN|Purchase plot changed or already owned")}
-    end
-    local cost,balance,allowed,reason=tilePurchaseQuote(pCity,me,plot)
+    local plot,x,y=locate(index)
+    if not plot or quotes[index] then {_bail("ERR:TARGETS_UNKNOWN|Purchase plot changed or already owned")} end
+    local cost,balance,allowed,reason=tilePurchaseQuote(city,me,plot)
+    quotes[index]={{x=x,y=y,cost=cost,balance=balance,allowed=allowed}}
     local info=GameInfo.Terrains[plot:GetTerrainType()]; local terrain=(info and Locale.Lookup(info.Name) or "unknown")..(plot:IsHills() and " Hills" or "")
     local resource,class,res="","",knownResourceIndex(me,plot)
     if res==nil then resource="unknown" elseif res>=0 then local r=GameInfo.Resources[res]; if r then resource,class=Locale.Lookup(r.Name),clsMap[r.ResourceClassType] or "unknown" else resource="unknown" end end
-    print("PTILE|"..x..","..y.."|"..wire(cost).."|"..wire(terrain).."|"..wire(resource).."|"..wire(class).."|"..wire(balance).."|"..wire(allowed).."|"..reason)
+    rows[#rows+1]=("PTILE|"..x..","..y.."|"..wire(cost).."|"..wire(terrain).."|"..wire(resource).."|"..wire(class).."|"..wire(balance).."|"..wire(allowed).."|"..reason)
 end
-print("PTILE_TOTAL|"..#indices)""")
+-- A later CanStartCommand can invalidate an earlier tile. Compare by
+-- plot index, so native list reordering alone is harmless.
+city=CityManager.GetCity(me,{city_id}%65536)
+if not city or city:GetOwner()~=me or city:GetID()~={city_id} or city:GetX()~=cityX or city:GetY()~=cityY then
+    {_bail("ERR:CITY_ID_CHANGED")}
+end
+local latest={targets}
+if type(latest)~="table" then {_bail("ERR:TARGETS_UNKNOWN|Purchase list unavailable")} end
+local currentPlots=latest[CityCommandResults.PLOTS]
+if currentPlots==nil then currentPlots={{}} end
+if _denseLen(currentPlots)~=#rows then {_bail("ERR:TARGETS_UNKNOWN|Purchase list changed")} end
+for _,index in ipairs(currentPlots) do
+    local q=quotes[index]
+    if not q then {_bail("ERR:TARGETS_UNKNOWN|Purchase list changed")} end
+    local plot,x,y=locate(index)
+    if not plot or q.x~=x or q.y~=y then {_bail("ERR:TARGETS_UNKNOWN|Purchase plot changed")} end
+    local cost,balance,allowed=tilePurchaseQuote(city,me,plot)
+    if cost~=q.cost or balance~=q.balance or allowed~=q.allowed then {_bail("ERR:TARGETS_UNKNOWN|Purchase terms changed")} end
+    quotes[index]=nil
+end
+if not tilePurchaseWindow(me) then {_bail("ERR:TARGETS_UNKNOWN|Tile purchase window unavailable")} end
+for _,row in ipairs(rows) do print(row) end
+print("PTILE_TOTAL|"..#rows)""")
 
 
 def _json_rows(lines: list[str], prefix: str, ignore=()) -> list[list]:
