@@ -1322,7 +1322,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             if self._diplomacy_progress.response is not None: return self._diplomacy_progress.trade_summary()
             return diplomacy_refusal(f"Current dialogue could not be read: {exc}; no response submitted.", next_command="diplomacy pending")
         if self._diplomacy_progress.response is not None:
-            return await self._diplomacy_progress.confirm_response(self.conn)
+            return await self._diplomacy_progress.confirm_response(self.conn, confirmation_only=True)
         candidates = [item for item in sessions.sessions if item.other_player_id == other_player_id]
         if sessions.status != "DIALOGUE" or len(candidates) != 1:
             return diplomacy_refusal(

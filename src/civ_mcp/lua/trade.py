@@ -4,7 +4,7 @@ import json
 
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, SENTINEL
 from civ_mcp.lua._query_lib import (
-    LUA_INT, LUA_LOCALIZED, LUA_PLAYER_SCOPE, LUA_READ_SAFE, LUA_TOKEN_RECEIPT, LUA_TRADE_EXIT,
+    LUA_DENSE_LEN, LUA_INT, LUA_LOCALIZED, LUA_PLAYER_SCOPE, LUA_READ_SAFE, LUA_TOKEN_RECEIPT, LUA_TRADE_EXIT,
 )
 
 _PAIR = 'local function samePair(i,a,b) return i and ((i.FromPlayer==a and i.ToPlayer==b) or (i.FromPlayer==b and i.ToPlayer==a)) end\n'
@@ -82,23 +82,32 @@ def _observer(nonce: str, *, incoming: bool = False) -> str:
 
 
 def _choices(sid: int, target: int) -> str:
-    return _PAIR + f'''local sid,target={int(sid)},{int(target)}
+    return _PAIR + LUA_DENSE_LEN + f'''local sid,target={int(sid)},{int(target)}
+local function currentConversation(me,record)
+ if not record or record.closed or record.other~=target or record.sid~=sid then return false end
+ if DiplomacyManager.FindOpenSessionID(me,target)~=sid or not samePair(DiplomacyManager.GetSessionInfo(sid),me,target) then return false end
+ local conv=ContextPtr:LookUpControl("/InGame/DiplomacyActionView/ConversationContainer")
+ if ContextPtr:IsHidden()~=false or not conv or conv:IsHidden()~=false then return false end
+ if type(GetSelectedPlayerID)=="function" and GetSelectedPlayerID()~=target then return false end
+ return observed(currentScope)==scope and __civmcp_diplomacy==observer and observer.records[sid]==record
+end
 local function readChoices()
  local me,record=Game.GetLocalPlayer(),observer.records[sid]
- if not record or record.closed or record.other~=target then return nil,"NO_CURRENT_STATEMENT" end
- if DiplomacyManager.FindOpenSessionID(me,target)~=sid then return nil,"SESSION_CHANGED" end
- if not samePair(DiplomacyManager.GetSessionInfo(sid),me,target) then return nil,"PARTICIPANTS_UNKNOWN" end
- local conv=ContextPtr:LookUpControl("/InGame/DiplomacyActionView/ConversationContainer"); if ContextPtr:IsHidden() or not conv or conv:IsHidden() then return nil,"NO_CURRENT_CONVERSATION" end
- if type(GetSelectedPlayerID)=="function" and GetSelectedPlayerID()~=target then return nil,"CURRENT_TARGET_CHANGED" end
+ if not currentConversation(me,record) then return nil,"NO_CURRENT_STATEMENT" end
+ local seq=record.seq
  local k=record.variant; local kind,subtype=DiplomacyManager.GetKeyName(k.StatementType),DiplomacyManager.GetKeyName(k.StatementSubType)
  if type(kind)~="string" or type(subtype)~="string" or k.FromPlayer==nil or k.Initiator==nil then return nil,"STATEMENT_UNKNOWN" end
  local handler,mood=GetStatementHandler(kind),GetStatementMood(k.FromPlayer,k.FromPlayerMood)
  local parsed=handler.ExtractStatement(handler,kind,subtype,k.FromPlayer,mood,k.Initiator); handler.RemoveInvalidSelections(parsed,me,target)
- local choices,descriptions={{}},{{}}
- for _,sel in ipairs(parsed.Selections or {{}}) do
-  if type(sel.Key)~="string" or not sel.Key:match("^CHOICE_[A-Z0-9_]+$") then return nil,"SELECTION_UNKNOWN" end
+ local choices,descriptions,seen={{}},{{}},{{}}
+ if not _denseLen(parsed.Selections) then return nil,"SELECTION_UNKNOWN" end
+ for _,sel in ipairs(parsed.Selections) do
+  if type(sel.Key)~="string" or not sel.Key:match("^CHOICE_[A-Z0-9_]+$") or seen[sel.Key] then return nil,"SELECTION_UNKNOWN" end
+  seen[sel.Key]=true
   if sel.IsDisabled==nil or sel.IsDisabled==false then choices[#choices+1]=sel.Key; descriptions[sel.Key]=sel end
  end
+ -- ExtractStatement and RemoveInvalidSelections can synchronously advance the dialogue.
+ if not currentConversation(me,record) or record.seq~=seq then return nil,"STATEMENT_CHANGED" end
  return choices,record,handler,descriptions
 end
 '''
@@ -117,15 +126,32 @@ def build_native_response(nonce: str, token: str, sid: int, target: int, seq: in
     return _observer(nonce) + ("" if key == "CHOICE_EXIT" else _refuse_final("DIPLO_RESPONSE")) + _choices(sid, target) + f'''local ok,choices,record,handler=pcall(readChoices); local key={json.dumps(key)}
 if not ok or not choices or record.seq~={int(seq)} then print("DIPLO_RESPONSE|NOT_SUBMITTED|STATEMENT_CHANGED"); return end
 local allowed=false; for _,c in ipairs(choices) do if c==key then allowed=true end end; if not allowed then print("DIPLO_RESPONSE|NOT_SUBMITTED|NOT_AVAILABLE"); return end
-observer.response={{token={json.dumps(token)},sid=sid,seq=record.seq,key=key,done=false}}; handler.OnSelectionButtonClicked(key); observer.response.done=true; print("DIPLO_RESPONSE|REQUESTED"); print("{SENTINEL}")
+local request={{token={json.dumps(token)},sid=sid,target=target,seq=record.seq,key=key,done=false}}
+observer.response=request
+local reply=handler.OnSelectionButtonClicked(key)
+request.done=reply==nil or reply==true
+print("DIPLO_RESPONSE|REQUESTED"); print("{SENTINEL}")
 '''
 
 
 def build_response_query(nonce: str, token: str, sid: int, target: int, seq: int) -> str:
-    return _observer(nonce) + f'''local r=observer.response; if not r or r.token~={json.dumps(token)} or r.sid~={int(sid)} then print("DIPLO_RESPONSE|UNKNOWN"); return end
-if DiplomacyManager.IsSessionIDOpen({int(sid)})==false then print("DIPLO_RESPONSE|CLOSED"); return end
-local rec=observer.records[{int(sid)}]; if r.done and rec and rec.seq>{int(seq)} then print("DIPLO_RESPONSE|CONTINUES"); return end
-print("DIPLO_RESPONSE|WAITING"); print("{SENTINEL}")
+    return _observer(nonce) + _PAIR + f'''local r=observer.response
+local sid,target={int(sid)},{int(target)}
+local function matches()
+ return observed(currentScope)==scope and __civmcp_diplomacy==observer and r and observer.response==r
+    and r.token=={json.dumps(token)} and r.sid==sid and r.seq=={int(seq)} and r.target==target and r.done==true
+end
+local state="UNKNOWN"
+if matches() then
+ local active=DiplomacyManager.IsSessionIDOpen(sid)
+ local rec=observer.records[sid]
+ if active==false then state="CLOSED"
+ elseif active==true and rec and not rec.closed and rec.sid==sid and rec.other==target
+     and samePair(DiplomacyManager.GetSessionInfo(sid),Game.GetLocalPlayer(),target) then
+  state=rec.seq>{int(seq)} and "CONTINUES" or "WAITING"
+ end
+end
+print("DIPLO_RESPONSE|"..(matches() and state or "UNKNOWN")); print("{SENTINEL}")
 '''
 
 

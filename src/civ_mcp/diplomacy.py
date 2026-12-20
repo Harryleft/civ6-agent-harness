@@ -90,9 +90,12 @@ class DiplomacyProgress:
         if not await self.ensure_observer(conn): return None, None
         try:
             rows = await _act(conn, native.build_choices_query(self.nonce, sid, target))
-            if len(headers := [r for r in rows if r.startswith("DIPLO_CHOICES|KNOWN|")]) != 1: return None, None
-            seq, choices, seen = int(headers[0].split("|")[2]), [], set()
-            for fields in tagged_parts(rows, "DIPLO_CHOICE|"):
+            if not rows or not re.fullmatch(r"DIPLO_CHOICES\|KNOWN\|[1-9][0-9]*", rows[0]):
+                return None, None
+            seq, choices, seen = int(rows[0].split("|")[2]), [], set()
+            for row in rows[1:]:
+                if not row.startswith("DIPLO_CHOICE|"): return None, None
+                fields = row.split("|")
                 key = fields[1] if len(fields) > 1 else ""
                 if len(fields) - 1 not in (1, 4) or not re.fullmatch(r"CHOICE_[A-Z0-9_]+", key) or key in seen: return None, None
                 seen.add(key); vals = [bytes.fromhex(v).decode("utf-8") for v in fields[2:]] if len(fields) == 5 else ["", "", ""]
@@ -225,10 +228,7 @@ class DiplomacyProgress:
         if self.incoming is not None: return self.trade_summary()
         if self.scope_invalid: return "ERR:OUTCOME_UNKNOWN|Diplomacy belongs to a changed world; explicit recovery required."
         if self.response is not None:
-            if (result := await self.confirm_response(conn)).startswith("OK:RESPONDED"):
-                detail = result.split("|", 1)[1] if "|" in result else "RESPONDED"
-                return f"OK:CONFIRMED|{detail}; the requested {response.upper()} was NOT submitted — this call only confirmed the pending response. Inspect current native choices and respond again."
-            return result
+            return await self.confirm_response(conn, confirmation_only=True)
         choices, seq = await self.choices(conn, sid, target)
         if choices is None or seq is None: return diplomacy_refusal("Current native diplomacy choices UNKNOWN; no response submitted.", next_command="diplomacy pending")
         keys, key = [c.key for c in choices], "CHOICE_" + response.upper()
@@ -244,20 +244,28 @@ class DiplomacyProgress:
         except (OSError, TimeoutError, LuaError): return "ERR:OUTCOME_UNKNOWN|Diplomacy response outcome unknown; repeat only confirms it."
         return await self.confirm_response(conn)
 
-    async def confirm_response(self, conn) -> str:
+    async def confirm_response(self, conn, *, confirmation_only: bool = False) -> str:
         if self.scope_invalid: return "ERR:OUTCOME_UNKNOWN|Diplomacy belongs to a changed world; explicit recovery required."
         observe_submission(self.response_journal_id); token, sid, target, seq = self.response; timing = ObserverTiming(RESPONSE_CONFIRM_SECONDS)
         while True:
             try:
                 rows = await _act(conn, native.build_response_query(self.nonce, token, sid, target, seq))
-                if rows == ["DIPLO_RESPONSE|CLOSED"]:
-                    self._finish_response(); result = "OK:RESPONDED|SESSION_CLOSED"
-                    if self.trade is not None:
+                if rows in (["DIPLO_RESPONSE|CLOSED"], ["DIPLO_RESPONSE|CONTINUES"]):
+                    self._finish_response()
+                    closed = rows == ["DIPLO_RESPONSE|CLOSED"]
+                    detail = "SESSION_CLOSED" if closed else "SESSION_CONTINUES; inspect current native choices."
+                    result = ("OK:CONFIRMED|" if confirmation_only else "OK:RESPONDED|") + detail
+                    if confirmation_only:
+                        result += f" Only the earlier response to player {target} was confirmed. The new choice was NOT submitted."
+                    next_command = "diplomacy pending" if not closed else "turn status"
+                    if closed and self.trade is not None:
                         mode = "test" if self.trade.preview else "send"
+                        next_command = "pending"
                         result += (f"\nTRADE_CONFIRMATION_PENDING|player:{self.trade.target}|phase:{self.trade.phase}|mode:{mode}"
                                    f"\nRepeat the original trade propose {self.trade.target} --mode {mode} with the same offer and request only to confirm; it does not resend. Native trade cleanup is still pending and gameplay remains blocked.")
-                    return result
-                if rows == ["DIPLO_RESPONSE|CONTINUES"]: self._finish_response(); return "OK:RESPONDED|SESSION_CONTINUES; inspect current native choices."
+                    return ResultText(result, kind="action", status="confirmed",
+                                      data={"submitted": not confirmation_only, "player_id": target, "session_id": sid,
+                                            "session_closed": closed, "next_command": next_command})
             except (OSError, TimeoutError, LuaError): pass
             if timing.remaining <= 0: break
             await asyncio.sleep(RESPONSE_POLL_SECONDS)
