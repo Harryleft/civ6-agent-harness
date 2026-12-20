@@ -257,7 +257,7 @@ def test_route_submission_requires_current_permission_and_path(during_mode_check
 
 @pytest.mark.parametrize("method,target,after", [
     ("make_trade_route",30,"__civmcpTraderAction=nil"),
-    ("make_trade_route",30,"origin.routes={}"),
+    ("make_trade_route",30,"origin.routes[1].TraderUnitID=196609"),
     ("make_trade_route",30,"foreign.owner=2"),
     ("make_trade_route",30,"mode=InterfaceModeTypes.MAKE_TRADE_ROUTE"),
     ("make_trade_route",30,"busy=true"),
