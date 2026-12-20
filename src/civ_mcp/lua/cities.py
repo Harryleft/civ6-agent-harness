@@ -408,14 +408,13 @@ tParams[xKey]={target_x}; tParams[yKey]={target_y}"""
   placement.emptySite=plot:GetOwner()==me and plot:GetDistrictType()==-1
  end)
 end"""
-    submit = f"""local placement=orderScope
-{site}
+    submit = f"""{site}
 local safe,valid=pcall(function()
  local current=GameInfo.{table_name}["{item_name}"]
  local city=CityManager.GetCity(me,{city_id}%65536)
  for k,v in pairs(approved) do if tParams[k]~=v then return false end end
  for k in pairs(tParams) do if approved[k]==nil then return false end end
- return city:GetID()=={city_id} and city:GetOwner()==me and pCity:GetID()=={city_id} and pCity:GetOwner()==me
+ return scoped and city:GetID()=={city_id} and city:GetOwner()==me and pCity:GetID()=={city_id} and pCity:GetOwner()==me
     and current.{field}=="{item_name}" and current.Hash==placement.hash and current.Index==placement.index
     and CityOperationTypes.BUILD~=nil and CityOperationTypes.BUILD==placement.build
     and tParams[CityOperationTypes.{param_key}]==current.Hash
@@ -446,7 +445,8 @@ if pCity:GetOwner()~=me then {_bail("ERR:CITY_NOT_OWNED")} end
 {LUA_INT}
 {LUA_GAME_TERMINAL}
 {W_CORE}
-local scoped,orderScope=pcall(wScope,me,{{token={json.dumps(token)},returned=false,city={city_id},build=CityOperationTypes.BUILD}})
+local placement={{token={json.dumps(token)},returned=false,city={city_id},build=CityOperationTypes.BUILD}}
+local scoped=pcall(wScope,me,placement)
 local item=GameInfo.{table_name}["{item_name}"]; if item==nil then {_bail(f"ERR:ITEM_NOT_FOUND|{item_name}")} end
 if item.{field}~="{item_name}" or not integer(item.Hash) or item.Hash==0 or not integer(item.Index) or item.Index<0 then
  {_bail("ERR:PREFLIGHT_UNAVAILABLE|Invalid production item identity")}
@@ -457,7 +457,7 @@ if CityOperationTypes.VALUE_EXCLUSIVE==nil or CityOperationTypes.PARAM_INSERT_MO
  {_bail("ERR:PREFLIGHT_UNAVAILABLE|Invalid production parameters")}
 end
 local tParams={{[CityOperationTypes.{param_key}]=item.Hash,[CityOperationTypes.PARAM_INSERT_MODE]=CityOperationTypes.VALUE_EXCLUSIVE}}; {xy_params}
-if scoped then orderScope.hash=item.Hash;orderScope.index=item.Index end
+placement.hash=item.Hash;placement.index=item.Index
 local approved={{}};for k,v in pairs(tParams) do approved[k]=v end
 local function rejectionFacts(results)
  local facts={{}}
