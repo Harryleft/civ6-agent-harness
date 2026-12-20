@@ -368,7 +368,7 @@ def _world_congress_records(lines: list[str]) -> list[list]:
     return records
 
 
-def parse_vote_allocation(summary: str) -> dict[str, tuple[int, int]]:
+def _parse_vote_allocation(summary: str) -> dict[str, tuple[int, int]]:
     """Check the native allocation independently of whether we still own the plan."""
     *items, total = summary.split("; ")
     budget = re.fullmatch(r"favor=([0-9]+)/([0-9]+)", total)
@@ -429,7 +429,7 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
                     or status.vote_allocation
                     or not valid_cells(p[1:], "s") or not p[1].strip()):
                 raise ValueError("Unbound or repeated World Congress vote allocation")
-            parse_vote_allocation(p[1])
+            _parse_vote_allocation(p[1])
             status.vote_allocation = p[1]
         elif t == "WC_STATUS":
             status.is_in_session, status.turns_until_next, status.favor, status.max_votes = p[1] is True, int(p[2]), int(p[3]), int(p[4])

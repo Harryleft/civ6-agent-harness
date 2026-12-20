@@ -11,7 +11,7 @@ from civ_mcp.pending import latch_scope_invalidation, scope_conflicts, world_ide
 from civ_mcp.results import ResultText
 from civ_mcp.submission import complete_submission, enter_submission, observe_submission
 from civ_mcp.lua._helpers import native_integer
-from civ_mcp.lua.congress import build_congress_receipt, build_congress_scope_guard, build_open_world_congress, build_register_wc_voter, build_hotseat_congress_handoff, parse_vote_allocation
+from civ_mcp.lua.congress import build_congress_receipt, build_congress_scope_guard, build_open_world_congress, build_register_wc_voter, build_hotseat_congress_handoff, _parse_vote_allocation
 
 
 _FOLLOWING_STAGES = {"STAGE1": {"STAGE2", "RESOLUTION", "NONE"}, "STAGE2": {"RESOLUTION", "NONE"}}
@@ -48,7 +48,7 @@ class CongressRequest:
 def _matches_allocation(intent: str, allocation: str) -> bool:
     # Order determines which items get the remaining favor after mandatory votes.
     plan = json.loads(intent)
-    choices = parse_vote_allocation(allocation)
+    choices = _parse_vote_allocation(allocation)
     if len(plan) != len(choices):
         return False
     for vote, (key, (option, count)) in zip(plan, choices.items(), strict=True):
