@@ -240,8 +240,13 @@ async def _logged(ctx: Context, tool_name: str, params: dict[str, Any], fn: Call
             with track_submission(tracker): result = await dispatch()
         except (LuaError, ValueError, OSError, IndexError, TypeError) as exc:
             if cap.readonly and isinstance(exc, (IndexError, TypeError)) and confirmations is None: raise
-            result = ResultText(f"Error: {exc}", kind="query" if cap.readonly else "action", status="error", code="TOOL_REPORTED_ERROR",
-                                data={"submitted": False if cap.readonly else None, "next_command": "pending"})
+            code, command = "TOOL_REPORTED_ERROR", "pending"
+            if tool_name == "get_trade_destinations" and isinstance(exc, ValueError):
+                tag = str(exc).partition("|")[0]
+                if tag in {"TRADE_DESTINATIONS_UNKNOWN", "TRADE_DESTINATIONS_UNAVAILABLE"}:
+                    code, command = tag, "trade routes"
+            result = ResultText(f"Error: {exc}", kind="query" if cap.readonly else "action", status="error", code=code,
+                                data={"submitted": False if cap.readonly else None, "next_command": command})
         except BaseException:
             if journal_id is not None:
                 if not tracker.continued and _zero_submission(tracker, sends_before, app.game.conn):

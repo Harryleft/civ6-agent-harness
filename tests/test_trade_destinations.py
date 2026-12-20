@@ -168,6 +168,9 @@ def test_public_tool_keeps_unavailable_unknown_and_empty_distinct(native_state, 
     conn.lua.execute(native_state)
     text = asyncio.run(server.get_trade_destinations(make_ctx(game=GameState(conn)), 65541))
     assert text.startswith(expected)
+    if expected.startswith("Error:"):
+        assert text.outcome["code"] == expected.split()[1].rstrip("|")
+        assert text.outcome["data"] == {"submitted": False, "next_command": "trade routes"}
     assert 'Unmet' not in text and 'Unseen' not in text
     assert conn.lua.eval('writes') == 0
 

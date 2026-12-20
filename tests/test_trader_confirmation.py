@@ -222,3 +222,17 @@ def test_submit_must_match_operation_and_preview_domain(damage):
     conn.lua.execute(damage)
     result = asyncio.run(GameState(conn).make_trade_route(196608, 30, 30))
     assert conn.lua.eval("#submissions") == 0, result
+
+
+@pytest.mark.parametrize('method,x,y,setup,reason', [
+    ('make_trade_route',30,30,'units[196608].moves=0','NO_MOVES'),
+    ('teleport_to_city',20,20,'applyTrader(21,{ox=10,oy=10,dx=30,dy=30});units[196608].x=10','TRADER_ALREADY_HAS_ROUTE'),
+])
+def test_trader_refusal_reports_reason_and_read_only_recovery(method,x,y,setup,reason):
+    conn=TraderConn()
+    conn.lua.execute(setup)
+    report=asyncio.run(getattr(GameState(conn),method)(196608,x,y))
+    assert report.outcome["status"]=="not_submitted"
+    assert report.outcome["data"]["reason"]==reason
+    assert report.outcome["data"]["next_command"]=="trade routes"
+    assert conn.lua.eval('#submissions')==0

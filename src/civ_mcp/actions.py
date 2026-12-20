@@ -126,11 +126,13 @@ def _native_refusal_code(receipt: str) -> str | None:
 
 def _refusal_details(receipt: str, code: str | None) -> tuple[str, dict]:
     envoy = code in {"ENVOY_REFUSED", "KEEP_ENVOYS_REFUSED"}
-    if envoy or code in {"ITEM_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED", "RELATIONSHIP_REFUSED"}:
+    if envoy or code in {"ITEM_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED", "RELATIONSHIP_REFUSED", "TRADER_REFUSED"}:
         # Preserve the native tag before localization or a Lua traceback.
         reason = re.match(r'(?:\[string "[^"]*"\]:\d+: )?([A-Z][A-Z0-9_]*)(?=[|:\r\n]|$)',
                           receipt.partition("|")[2])
         if reason:
+            if code == "TRADER_REFUSED":
+                return f"ERR:{code}|{reason[1]}", {"reason": reason[1], "next_command": "trade routes"}
             return (f"ERR:{code}|{reason[1]}" if envoy else receipt), {"reason": reason[1]}
     return receipt, {}
 
