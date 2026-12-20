@@ -25,7 +25,10 @@ LUA_PURCHASE_FACTS = LUA_TRADER_CAPACITY + r'''
 local function purchaseNumber(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
 local function purchaseFacts(city,kind,item,currency,withVis,capacity)
  local q={currency=currency,reasons={}}
- local function addR(v) table.insert(q.reasons,tostring(v)) end
+ local function addR(v,localized)
+  table.insert(q.reasons,tostring(v))
+  if not localized and not q.reason then q.reason=v:match("^[A-Z_]+") end
+ end
  local yr=GameInfo.Yields[currency];if not yr then addR("CURRENCY_UNAVAILABLE");return q end
  q.params={[CityCommandTypes.PARAM_YIELD_TYPE]=yr.Index}
  if kind=="UNIT" then
@@ -52,7 +55,7 @@ local function purchaseFacts(city,kind,item,currency,withVis,capacity)
   if ok and type(al)=="boolean" then q.can_purchase=al else addR("ELIGIBILITY_UNAVAILABLE") end
   if q.can_purchase==false and type(res)=="table" then
    local rs=CityCommandResults and res[CityCommandResults.FAILURE_REASONS]
-   if type(rs)=="table" then for _,k in ipairs(rs) do local tr,tx=pcall(Locale.Lookup,k);addR(tr and tx~=k and (tostring(k)..": "..tostring(tx)) or k) end end
+   if type(rs)=="table" then for _,k in ipairs(rs) do local tr,tx=pcall(Locale.Lookup,k);addR(tr and tx~=k and (tostring(k)..": "..tostring(tx)) or k,true) end end
   end
   if q.visible==false and q.can_purchase~=true then addR("NOT_OFFERED")
   else

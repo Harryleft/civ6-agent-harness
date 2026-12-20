@@ -25,6 +25,15 @@ end
 
 
 _PREFLIGHT = LUA_GAME_TERMINAL + '''
+local function roster(owner)
+ local ids={}
+ for _,unit in Players[owner]:GetUnits():Members() do
+  local id=wInt(unit:GetID(),0)
+  assert(id<=4294967295 and unit:GetOwner()==owner and not ids[id],"INVALID_UNIT_ROSTER")
+  ids[id]=true
+ end
+ return ids
+end
 local function checkPayment(r,params)
  local c,y=CityCommandTypes,GameInfo.Yields[r.currency]
  assert(c.PURCHASE==r.command and type(CityManager.RequestCommand)=="function","COMMAND_UNAVAILABLE")
@@ -76,26 +85,33 @@ local ok,r,targetCity=pcall(function()
   assert(city:GetBuildings():HasBuilding(item.Index)==false,"BUILDING_ALREADY_PRESENT_OR_UNKNOWN")
  end
  local quote=purchaseFacts(city,kind,item,currency,false)
- assert(quote.can_purchase==true,"CANNOT_PURCHASE: "..table.concat(quote.reasons,"; "))
+ if quote.can_purchase~=true then
+  local tag=quote.reason or "CANNOT_PURCHASE"
+  local detail=table.concat(quote.reasons,"; "):gsub("[\\r\\n]+"," ")
+  return nil,tag..": "..currency.." "..name..(detail~=tag and (" / "..detail) or "")
+ end
  checkPayment(record,quote.params)
- -- A permission query can change the queue, occupancy, price or currency balance.
+ -- Bracket the last authorization with the same roster. A unit that
+ -- appeared during the check must not count as a product of this purchase.
+ if kind=="UNIT" then record.before=roster(owner) end
  city,item=checkTarget(record)
  local final=purchaseFacts(city,kind,item,currency,false)
  assert(final.can_purchase==true and final.cost==quote.cost and final.balance==quote.balance,"PURCHASE_QUOTE_CHANGED")
  record.cost,record.balance,record.params=final.cost,final.balance,final.params
- if kind=="UNIT" then
-  record.before={{}}
-  for _,unit in Players[owner]:GetUnits():Members() do
-   local id=wInt(unit:GetID(),0)
-   assert(unit:GetOwner()==owner and not record.before[id],"INVALID_UNIT_ROSTER")
-   record.before[id]=true
-  end
+ if record.before then
+  local current=roster(owner)
+  for id in pairs(record.before) do assert(current[id],"UNIT_ROSTER_CHANGED");current[id]=nil end
+  assert(next(current)==nil,"UNIT_ROSTER_CHANGED")
+  assert(balanceFor(owner,currency)==record.balance,"PURCHASE_QUOTE_CHANGED")
  end
  checkPayment(record,record.params)
  city=checkTarget(record)
  checkControl(record)
  return record,city
 end)
+if ok and not r then
+ print("ERR:ITEM_PURCHASE_REFUSED|"..targetCity);print("{SENTINEL}");return
+end
 if not ok then
  print("ERR:ITEM_PURCHASE_REFUSED|"..tostring(r));print("{SENTINEL}");return
 end
@@ -123,26 +139,33 @@ local ok,product,balance=pcall(function()
  reason="ITEM_CHANGED"
  checkItem(r)
  reason="PRODUCT_UNCONFIRMED"
- local product
- if r.kind=="UNIT" then
-  local matches={{}}
-  for _,unit in Players[r.owner]:GetUnits():Members() do
-   local id=wInt(unit:GetID(),0)
-   if not r.before[id] and unit:GetOwner()==r.owner and unit:GetType()==r.itemIndex then
-    local plot=Map.GetPlot(unit:GetX(),unit:GetY())
-    if plot and sameCity(Cities.GetPlotPurchaseCity(plot),r) then table.insert(matches,id) end
+ local function productAt(city)
+  if r.kind=="UNIT" then
+   local matches={{}}
+   for _,unit in Players[r.owner]:GetUnits():Members() do
+    local id=wInt(unit:GetID(),0)
+    assert(id<=4294967295)
+    if not r.before[id] and unit:GetOwner()==r.owner and unit:GetType()==r.itemIndex then
+     local plot=Map.GetPlot(unit:GetX(),unit:GetY())
+     if plot and sameCity(Cities.GetPlotPurchaseCity(plot),r) then table.insert(matches,id) end
+    end
    end
+   assert(#matches>0);table.sort(matches);return "unit:"..table.concat(matches,",")
+  else
+   assert(city:GetBuildings():HasBuilding(r.itemIndex)==true)
+   return "building:"..r.itemIndex
   end
-  assert(#matches>0);table.sort(matches);product="unit:"..table.concat(matches,",")
- else
-  assert(city:GetBuildings():HasBuilding(r.itemIndex)==true)
-  product="building:"..r.itemIndex
  end
+ local product=productAt(city)
  reason="BALANCE_DELTA_UNCONFIRMED"
  local balance=balanceFor(r.owner,r.currency);assert(balance==r.balance-r.cost)
- reason="CITY_CHANGED";assert(sameCity(wCity(r.owner,r.city),r))
+ reason="CITY_CHANGED";city=wCity(r.owner,r.city);assert(sameCity(city,r))
  reason="ITEM_CHANGED";checkItem(r)
+ reason="PRODUCT_CHANGED";assert(productAt(city)==product)
  reason="CORE_BUSY_OR_UNKNOWN";assert(UI.IsGameCoreBusy()==false)
+ reason="RECEIPT_CHANGED"
+ assert(__civmcpItemPurchase==r and r.token=={j(token)} and r.entered==true and r.returned==true
+  and r.city=={city_id} and r.kind=={j(item_type)} and r.name=={j(item_name)} and r.currency=={j(yield_type)})
  return product,balance
 end)
 if type(r)=="table" and r.token=={j(token)} and not sameScope(r) then

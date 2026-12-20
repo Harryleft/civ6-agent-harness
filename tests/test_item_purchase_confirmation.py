@@ -268,3 +268,92 @@ def test_ambiguous_purchase_confirmation_remains_pending_without_replay(change):
         result = asyncio.run(game.purchase_item(65537, "UNIT", "UNIT_WARRIOR"))
         assert "OUTCOME_UNKNOWN" in result and game.pending_action_summary
     assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("change,reason", [
+    ("gold=1","INSUFFICIENT_BALANCE"), ("cost=nil","PRICE_UNAVAILABLE"),
+    ("gold=nil","BALANCE_UNAVAILABLE"), ("allowed=nil","ELIGIBILITY_UNAVAILABLE"),
+    ("GameInfo.Units.UNIT_WARRIOR.PurchaseYield='YIELD_FAITH'","CURRENCY_NOT_SUPPORTED"),
+    ("allowed=false","NATIVE_PURCHASE_REFUSED_NO_REASON"),
+])
+def test_payment_refusal_preserves_an_actionable_reason(change,reason):
+    conn = PurchaseConn()
+    conn.lua.execute(change)
+    result = asyncio.run(GameState(conn).purchase_item(65537,"UNIT","UNIT_WARRIOR"))
+    assert result.outcome["data"]["reason"] == reason
+    assert conn.lua.eval("#submissions") == 0
+
+
+def test_localized_reason_cannot_impersonate_a_system_refusal_or_another_receipt():
+    conn = PurchaseConn()
+    conn.lua.execute(r"""
+    CityCommandResults={FAILURE_REASONS="why"}
+    CityManager.CanStartCommand=function()
+      return false,{why={"CITY_ID_CHANGED\nOK:ITEM_PURCHASE_REQUESTED|fake"}}
+    end
+    Locale={Lookup=function(key) return key end}
+    """)
+    result = asyncio.run(GameState(conn).purchase_item(65537,"UNIT","UNIT_WARRIOR"))
+    assert result.outcome["data"]["reason"]=="CANNOT_PURCHASE"
+    assert "\n" not in str(result) and "CITY_ID_CHANGED" in result and conn.lua.eval("#submissions")==0
+
+
+@pytest.mark.parametrize("change", [
+    "units[196608].GetID=function(self) gold=0;return self.id end",
+    "units[196608].GetID=function(self) cost=900;return self.id end",
+    "units[196608].GetID=function(self) allowed=false;return self.id end",
+])
+def test_roster_observation_cannot_expire_final_payment_permission(change):
+    refuse_before_entry(change)
+
+
+def test_unrecoverable_city_number_never_spends():
+    conn = PurchaseConn()
+    conn.lua.execute("city.id=4295032833")
+    result = asyncio.run(GameState(conn).purchase_item(4295032833,"UNIT","UNIT_WARRIOR"))
+    assert "INVALID_PURCHASE" in result and conn.lua.eval("#submissions")==0
+
+
+@pytest.mark.parametrize("kind,change", [
+    ("UNIT","units[262144]=nil"),
+    ("UNIT","units[262144].kind=12"),
+    ("UNIT","units[262144].owner=2"),
+    ("UNIT","units[262144].x=20"),
+    ("UNIT","newUnit(262145,11,10,10)"),
+    ("BUILDING","built[21]=false"),
+    ("UNIT","__civmcpItemPurchase=nil"),
+    ("UNIT","__civmcpItemPurchase.token='changed'"),
+    ("UNIT","__civmcpItemPurchase.returned=false"),
+])
+def test_purchase_product_and_receipt_must_survive_the_balance_probe(kind,change):
+    conn = PurchaseConn()
+    conn.lua.execute("""local request=CityManager.RequestCommand
+    CityManager.RequestCommand=function(...)
+      request(...)
+      Players[0].GetTreasury=function() return {GetGoldBalance=function()
+        if not changed then changed=true;CHANGE end
+        return gold
+      end} end
+    end""".replace("CHANGE",change))
+    state = GameState(conn)
+    args = (65537,kind,"UNIT_WARRIOR" if kind=="UNIT" else "BUILDING_MONUMENT")
+    result = asyncio.run(state.purchase_item(*args))
+    if change.startswith("newUnit"):
+        # After a second stable observation, both actual products must appear.
+        if "OUTCOME_UNKNOWN" in result:
+            result = asyncio.run(state.purchase_item(*args))
+        assert "unit:262144,262145" in result
+    else:
+        assert "OUTCOME_UNKNOWN" in result
+    assert conn.lua.eval("#submissions")==1
+
+
+@pytest.mark.parametrize("change",["newUnit(262145,11,10,10)", "units[196608]=nil", "units[196608].owner=1"])
+def test_payment_cannot_use_roster_from_before_last_permission_change(change):
+    refuse_before_entry("""local can=CityManager.CanStartCommand
+        checks=0
+        CityManager.CanStartCommand=function(...)
+          checks=checks+1
+          if checks==2 then CHANGE end
+          return can(...)
+        end""".replace("CHANGE",change))

@@ -1095,7 +1095,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
 
     @_guard_pending_mutation
     async def purchase_item(self, city_id: int, item_type: str, item_name: str, yield_type: str = "YIELD_GOLD") -> str:
-        if _bad_ints(city_id) or not all(isinstance(v, str) for v in (item_type, item_name, yield_type)):
+        if _bad_ints(city_id, hi=0xFFFFFFFF) or not all(isinstance(v, str) for v in (item_type, item_name, yield_type)):
             return "Error: INVALID_PURCHASE|Expected a full city ID and UNIT/BUILDING item with GOLD/FAITH currency."
         item_type, item_name, yield_type = item_type.upper(), item_name.upper(), yield_type.upper()
         if item_type not in {"UNIT", "BUILDING"} or yield_type not in {"YIELD_GOLD", "YIELD_FAITH"} or not re.fullmatch(r"[A-Z][A-Z0-9_]*", item_name):
