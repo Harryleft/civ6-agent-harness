@@ -295,7 +295,12 @@ else print("ERR:OUTCOME_UNKNOWN|Congress start requested; voting UI not confirme
 def build_world_congress_query() -> str:
     return LUA_JSON + end_lua(f"""local rows,emit=rowSink()
 {_proposal_eligibility_lua()}
+{LUA_GAME_TERMINAL}
 local me=Game.GetLocalPlayer(); local pDiplo,wc=Players[me]:GetDiplomacy(),Game.GetWorldCongress()
+local initialTurn,initialSegment=Game.GetCurrentGameTurn(),Game.GetCurrentTurnSegment()
+local initialSeed,initialCiv=GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),PlayerConfigurations[me]:GetCivilizationTypeName()
+local initialFinal,initialRequest=gameTerminal(me),__civmcp_wc_request
+local initialState,initialSummary=initialRequest and initialRequest.state,initialRequest and initialRequest.summary
 {_native_stage_lua()}
 if not wc then {_bail("ERR:NO_WORLD_CONGRESS|World Congress not available yet")} end
 local inSession,meeting,favor,costs=wc:IsInSession(),wc:GetMeetingStatus(),Players[me]:GetFavor(),nativeVoteCosts(wc,me)
@@ -359,10 +364,26 @@ if inSession then
 end
 print("WC_STATUS|"..encode({{schema_version=2,row_count=#rows,rows=rows}}))
 {_congress_phase_rows_lua(sentinel=False)}{CONGRESS_METRICS_LUA}{BALLOT_REVIEW_LUA}
-if not inSession then pcall(printBallotReview,wc,me) end""")
+if not inSession then pcall(printBallotReview,wc,me) end
+-- GetReview and modifier reads can span a meeting transition. Even
+-- the phase and earlier rows in this packet must then be discarded.
+local function stableCongress()
+ local latest=Game.GetWorldCongress()
+ return latest and latest:IsInSession()==inSession and Game.GetCurrentTurnSegment()==initialSegment
+    and Players[me]:GetFavor()==favor and gameTerminal(me)==initialFinal
+    and PlayerConfigurations[me]:GetCivilizationTypeName()==initialCiv
+    and GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")==initialSeed
+    and Game.GetCurrentGameTurn()==initialTurn and Game.GetLocalPlayer()==me
+    and __civmcp_wc_request==initialRequest and (not initialRequest or
+        (initialRequest.state==initialState and initialRequest.summary==initialSummary))
+end
+local ok,stable=pcall(stableCongress)
+if not ok or not stable then print("ERR:WC_STATE_CHANGED|Congress changed during observation") end""")
 
 
 def _world_congress_records(lines: list[str]) -> list[list]:
+    if error := next((row for row in lines if row.startswith("ERR:")), None):
+        raise ValueError(error)
     records = decode_rows([l for l in lines if l == SENTINEL or l.startswith("WC_STATUS|")], "WC_STATUS")
     records.extend(l.split("|") for l in lines if l.startswith("WC_ALLOCATION|"))
     return records
@@ -542,8 +563,22 @@ def _attach_review(status, lines, tokens, requests):
     personal = {(v.stage, v.key) for v in status.vote_review if v.kind == "resolution"}
     types = {str(r.resolution_hash): r.resolution_type for r in status.resolutions}
     facts = parse_review_facts(lines, bound)
+    outcomes = {str(r.resolution_hash): r for r in status.resolutions}
+    for fact in facts:
+        if fact.kind != "rule" or fact.status != "ACTIVE":
+            continue
+        resolution = outcomes.get(fact.key)
+        rule = fact.data
+        if (not resolution
+                or (resolution.chosen_label and resolution.chosen_label != "AB"[rule["option"]-1])
+                or (resolution.target_kind and (resolution.target_kind == "PLAYER") != rule["target"].startswith("P:"))
+                or (status.turns_until_next >= 0 and rule["turns"] != status.turns_until_next + 1)):
+            fact.status, fact.data = "UNKNOWN", {}
     rules = {(f.stage, f.key): f.data for f in facts if f.kind == "rule" and f.status == "ACTIVE"}
-    for fact in facts + parse_numeric_review(lines, bound, resolutions={int(k) for k in types}):
+    # A discarded rule also cannot contribute a winning-vote point.
+    numeric_lines = [line for line in lines if not line.startswith("WC_RULE|")
+                     or tuple(line.split("|", 4)[2:4]) in rules]
+    for fact in facts + parse_numeric_review(numeric_lines, bound, resolutions={int(k) for k in types}):
         slot = fact.stage, fact.key
         if fact.kind == "target" and slot not in personal:
             continue

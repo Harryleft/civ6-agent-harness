@@ -383,3 +383,55 @@ def test_live_review_must_match_local_request_even_with_the_same_token(change):
     with pytest.raises(ValueError):
         after_review(state, conn)
     assert len(conn.operations) == 3 and conn.actions == ["continue"]
+
+
+@pytest.mark.parametrize("change", [
+    "Game.GetCurrentGameTurn=function()return 68 end",
+    "GameConfiguration.GetValue=function()return 17 end",
+    "Game.GetLocalPlayer=function()return 1 end",
+    "PlayerConfigurations[0].GetCivilizationTypeName=function()return 'CIVILIZATION_EGYPT' end",
+    "in_session=true", 'segment="TURNSEG_WORLDCONGRESS_2"',
+    "favor=1", "Game.GetWinningTeam=function()return 1 end",
+    "__civmcp_wc_request=nil", '__civmcp_wc_request.state="FAILED"',
+])
+def test_review_cannot_publish_a_snapshot_invalidated_while_getting_results(change):
+    conn = ProposalConn()
+    conn.lua.execute("""
+local wc=Game.GetWorldCongress()
+wc.GetReview=function()
+ if in_session then return {Resolutions={}, Discussions={}} end
+ """ + change + """
+ return {Resolutions={{Type=13,PlayerSelections={{PlayerID=0,OptionChosen=1,Votes=3}}}},Discussions={}}
+end
+""")
+    state = GameState(conn)
+    run(state.queue_wc_votes([RES_VOTE, PROP_VOTE]))
+    with pytest.raises(ValueError, match="Congress"):
+        after_review(state, conn)
+    assert len(conn.operations) == 3 and conn.actions == ["continue"]
+
+
+@pytest.mark.parametrize("damage", ["option", "kind", "turns", "unbound_key", "error"])
+def test_active_rule_requires_consistent_native_outcome_and_meeting(damage):
+    from civ_api import lua
+    lines, token = voting_lines()
+    rule = next(s for s in lines if s.startswith("WC_RULE|") and "|194445045|" in s)
+    parts = rule.split("|")
+    if damage == "option":
+        parts[4] = "2"
+    elif damage == "kind":
+        parts[5] = "P:0"
+    elif damage == "turns":
+        parts[6] = "88"
+    elif damage == "unbound_key":
+        parts[3] = "99"
+    else:
+        lines.append("ERR:WC_STATE_CHANGED|Congress changed during review")
+    lines[lines.index(rule)] = "|".join(parts)
+    if damage == "error":
+        with pytest.raises(ValueError):
+            lua.parse_world_congress_response(lines, vote_tokens={token})
+    else:
+        status = lua.parse_world_congress_response(lines, vote_tokens={token})
+        assert not any(f.kind == "rule" and f.key == parts[3] and f.status == "ACTIVE" for f in status.review_facts)
+        assert len(status.vote_review) == 4
