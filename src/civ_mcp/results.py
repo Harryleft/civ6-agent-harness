@@ -122,6 +122,11 @@ def command_disposition(tool: str, arguments: dict, payload: dict, error: dict |
                             if code in {"MOVE_DEFERRED", "NO_PATH", "PATH_UNKNOWN", "CANNOT_MOVE_TARGET", "ATTACK_DEFERRED"} and all(type(v) is int for v in coords)
                             else "unit list")
             if code == "MOVE_DEFERRED": explanation = "The native first movement step is after the current turn. Inspect the path, choose a different reachable target, or wait."
+        elif code == "UNIT_PROMOTION_REFUSED" and tool == "promote_unit":
+            uid = arguments.get("unit_id")
+            next_command = (f"unit promotions {uid}" if is_int(uid, 65536) and data.get("reason") in
+                            ("PROMOTION_NOT_ELIGIBLE", "CANNOT_PROMOTE", "ALREADY_HAS_PROMOTION_OR_UNKNOWN",
+                             "PROMOTION_UNAVAILABLE") else "unit list")
         elif code in {"CITY_ID_CHANGED", "CITY_NOT_FOUND", "CITY_NOT_OWNED"}:
             next_command = "city list"
         elif code == "NO_TILES" or (code in _PRODUCTION_ERRORS and tool in {"set_city_production", "purchase_item"}):

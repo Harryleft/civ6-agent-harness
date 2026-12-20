@@ -229,6 +229,17 @@ def parse(lines: list[str], unit_id: int | None = None) -> UnitPromotionStatus:
                     can_select_now=selectable))
             if seen != union:
                 raise ValueError("Native promotion catalog does not match candidate sets")
+        fields = {
+            "ui.allowed": "can_offer_promotions", "current.allowed": "can_promote_now",
+            "ui.candidates": "ui_candidates", "current.candidates": "current_candidates",
+            **{k: k for k in ("moves", "xp", "xp_needed", "owned_promotions", "core_busy")},
+        }
+        missing = {label for label, key in fields.items() if value[key] is None}
+        for row in rows or []:
+            missing.update(f"promotion.{int(row['index'])}.{key}" for key in ("name", "description", "has_promotion")
+                           if row[key] is None)
+        if missing != set(unknown):
+            raise ValueError("Native promotion missing fields differ from the reported facts")
         for key in ("moves", "xp", "xp_needed"):
             if key not in value or (value[key] is not None and not _number(value[key])):
                 raise ValueError("Native promotion reference number malformed")

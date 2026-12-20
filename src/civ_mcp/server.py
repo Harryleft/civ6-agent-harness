@@ -391,6 +391,15 @@ async def _spec_dispatch(ctx: Context, name: str, opts: dict[str, Any], values: 
     return await _logged(ctx, name, params, make_call, validation_error=verr)
 
 
+def _promotion_report(report):
+    text = nr.narrate_unit_promotions(report)
+    data = {"unit_id": report.unit_id, "unknown_fields": report.unknown_fields}
+    if report.status == "unknown":
+        return ResultText(text, kind="query", status="unknown", code="PROMOTIONS_UNCONFIRMED",
+                          data={**data, "next_command": "unit list"})
+    return ResultText(text, kind="query", status="partial" if report.status == "partial" else "observed", data=data)
+
+
 _CITY_ERR = (LuaError, OSError, ValueError, KeyError, TimeoutError)
 _PLAIN_TOOLS = [
     ("get_combat_preview", "unit_id: EntityId, target_x: int, target_y: int"), ("get_settle_advisor", "unit_id: EntityId"),
@@ -412,7 +421,7 @@ _AUTO_NARRATED = [
     ("get_strategic_map", "", nr.narrate_strategic_map),
     ("get_diplomacy", "", nr.narrate_diplomacy),
     ("get_tech_civics", "", nr.narrate_tech_civics),
-    ("get_unit_promotions", "unit_id: EntityId", nr.narrate_unit_promotions),
+    ("get_unit_promotions", "unit_id: EntityId", _promotion_report),
     ("get_city_states", "", nr.narrate_city_states),
     ("get_dedications", "", nr.narrate_dedications),
     ("get_trade_routes", "", nr.narrate_trade_routes),

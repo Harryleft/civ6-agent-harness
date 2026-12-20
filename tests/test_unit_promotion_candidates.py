@@ -243,3 +243,34 @@ def test_owned_promotions_are_still_identifiable_after_choices_disappear():
 def test_contradictory_native_ownership_cannot_authorize_a_promotion(change):
     result, _ = observe(PromotionReadConn(change))
     assert result.status == "unknown" and result.promotions is None
+
+
+@pytest.mark.parametrize("patch,status", [
+    ("fullid=1507332", "unknown"),
+    ("currentChoices=nil", "partial"),
+])
+def test_incomplete_promotion_query_keeps_its_status_through_mcp(patch, status):
+    from test_server import make_ctx
+    conn = PromotionReadConn(patch)
+    report = asyncio.run(server.get_unit_promotions(make_ctx(game=GameState(conn)), 1441796))
+    assert report.outcome["status"] == status
+    assert report.outcome["data"]["unknown_fields"]
+    if status == "unknown":
+        assert report.outcome["data"]["next_command"] == "unit list"
+    assert conn.lua.eval("writes") == 0
+
+
+@pytest.mark.parametrize("change", [
+    lambda d: d.update(unknown_fields=["current.allowed"], status="partial"),
+    lambda d: d.update(can_promote_now=None),
+    lambda d: d.update(unknown_fields=["unrelated"], status="partial"),
+    lambda d: d.update(core_busy=None, unknown_fields=["moves"], status="partial"),
+    lambda d: d["promotions"][0].update(has_promotion=None),
+])
+def test_candidate_completeness_must_describe_the_missing_facts(change):
+    conn = PromotionReadConn()
+    conn.lua.execute(unit_promotions.build(1441796))
+    report, = [json.loads(row.partition("|")[2]) for row in conn.rows if row.startswith("UNIT_PROMOTIONS|")]
+    change(report)
+    result = unit_promotions.parse(["UNIT_PROMOTIONS|" + json.dumps(report)], 1441796)
+    assert result.status == "unknown" and result.promotions is None
