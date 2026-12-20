@@ -257,7 +257,7 @@ def public_report_retry_command(section: str, *, target_player: int, limit: int,
 
 
 def _plan_inputs(values: dict) -> dict:
-    """Keep solver controls local. Only requested observation sections travel to the game."""
+    """Keep solver controls local. Collect the facts needed by each requested group."""
     from civ_mcp.devtools.debug import strict_json
 
     config = strict_json(values.pop("preferences"))
@@ -285,6 +285,8 @@ def _plan_inputs(values: dict) -> dict:
             raise CommandError("INVALID_DEBUG_ARGUMENT", "Use --focus tech, civic, city:ID or unit:ID")
         if kind == "city" and entity_id not in values.setdefault("city_ids", []):
             values["city_ids"].append(entity_id)
+    if values.get("city_ids") and "trade" not in include:
+        include.append("trade")
     return config
 
 

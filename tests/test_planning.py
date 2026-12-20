@@ -154,7 +154,7 @@ def test_game_plan_scores_current_choices_without_submitting(tmp_path):
 
 def test_game_plan_focus_reads_city_once_without_sending_solver_controls():
     intent = parse_command("game plan --city 1 2 --focus city:2 --option hold --nodes 7")
-    assert intent.arguments == {"view":"structured", "include":["research"], "city_ids":[1, 2]}
+    assert intent.arguments == {"view":"structured", "include":["research", "trade"], "city_ids":[1, 2]}
     assert parse_command("game plan --focus city:2").arguments["city_ids"] == [2]
 
 
@@ -515,3 +515,52 @@ def test_game_plan_does_not_score_during_journal_recovery(tmp_path, monkeypatch,
     advice, = [e["plan"] for e in events if "plan" in e]
     assert advice["status"] == "blocked" and "policy" not in advice
     assert not engine["submissions"]
+
+
+@pytest.mark.parametrize("idle,active,queued,available", [
+    (0, 0, False, 2), (1, 0, False, 1), (0, 1, False, 1),
+    (1, 1, False, 0), (1, 0, True, 0), (0, 0, True, 1),
+])
+def test_trader_plan_reserves_units_and_existing_orders(idle, active, queued, available):
+    frame = Egypt().read()
+    sections = frame["sections"]
+    trade = sections["trade"]["data"]
+    trade.update(active_count=active, occupied_slots=active)
+    for i in range(idle + active):
+        unit = dict(unit_type="UNIT_TRADER", unit_id=4321+i, can_upgrade=False, ready_to_move=False)
+        sections["units"]["data"].append(unit)
+        trade["traders"].append(dict(unit_id=unit["unit_id"], on_route=i < active))
+    if queued:
+        # A third city is outside the two requested production sections.
+        sections["cities"]["data"]["cities"][2]["currently_building"] = "UNIT_TRADER"
+    prefs = dict(replan=True, values={"UNIT_TRADER": 10, "UNIT_BUILDER": 1}, caps={"UNIT_TRADER": 9})
+    result = planning.optimize(frame, preferences=prefs)
+    assert sum(step["choice"] == "produce:UNIT:UNIT_TRADER" for step in result["first_decisions"]) == available
+    assert result["upper"] == result["lower"] == 10*available + 2-available
+    prefs["caps"]["UNIT_TRADER"] = 0
+    assert planning.optimize(frame, preferences=prefs)["upper"] == 2
+
+
+def test_existing_trader_order_does_not_spend_a_second_slot():
+    frame = Egypt().read()
+    frame["sections"]["cities"]["data"]["cities"][0].update(
+        currently_building="UNIT_TRADER", production_turns_left=3)
+    prefs = dict(replan=True, values={"UNIT_TRADER": 10})
+    assert planning.optimize(frame, preferences=prefs)["lower"] == 20
+    del frame["sections"]["trade"]
+    result = planning.optimize(frame, preferences=prefs)
+    assert "trade" in result["context"]["missing"]
+    assert result["lower"] == 10
+
+
+def test_buy_and_train_a_trader_compete_for_one_slot():
+    frame = Egypt().read()
+    sections = frame["sections"]
+    sections["trade"]["data"]["capacity"] = 1
+    item = next(i for i in sections["production_65536"]["data"] if i["item_name"] == "UNIT_TRADER")
+    item["purchases"][0].update(can_purchase=True, visible=True, cost=90, reasons=[])
+    item["gold_cost"] = 90
+    prefs = dict(replan=True, purchases=True, values={"UNIT_TRADER": 10})
+    result = planning.optimize(frame, preferences=prefs, focus="city:65536")
+    assert result["lower"] == result["upper"] == 10
+    assert {r["choice"] for r in result["alternatives"]} >= {"buy:gold:UNIT:UNIT_TRADER", "produce:UNIT:UNIT_TRADER"}

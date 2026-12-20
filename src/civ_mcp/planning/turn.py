@@ -151,6 +151,20 @@ def science_window(data, deadline, cap):
                 caution="Check power, resources and native outcome. Missing cities and other speedups excluded.")
 
 
+def new_trader_slots(trade, cities):
+    # Idle traders already consume unit capacity. A queued trader in an
+    # unselected city also reserves a slot (GC34–45). Do not speculate that
+    # replanning a queue will free its reservation before another order.
+    roster = trade["traders"]
+    require(isinstance(roster, list) and all(type(t["on_route"]) is bool for t in roster)
+            and len({integer(t["unit_id"]) for t in roster}) == len(roster), "Invalid trader roster")
+    active = integer(trade["active_count"])
+    occupied = integer(trade["occupied_slots"])
+    require(sum(t["on_route"] for t in roster) == active <= occupied, "Inconsistent trader counts")
+    reserved = sum(c["currently_building"] == "UNIT_TRADER" for c in cities)
+    return max(0, integer(trade["capacity"]) - occupied - (len(roster) - active) - reserved)
+
+
 def turn_model(frame, config, *, focus=None):
     data = checked(frame)
     overview, victory = data["overview"], data["victory"]
@@ -214,6 +228,14 @@ def turn_model(frame, config, *, focus=None):
             return omit(action, "outside_horizon")
         gain = values[item] if values is not None else horizon+1-turns
         costs = dict(spend or {})
+        if item == "UNIT_TRADER" and not action.startswith("keep:"):
+            if "trade" not in data:
+                if "trade" not in missing:
+                    missing.append("trade")
+                return omit(action, "missing_trade_capacity")
+            if "new_traders" not in limits:
+                limits["new_traders"] = new_trader_slots(data["trade"], cities.values())
+            costs["new_traders"] = 1
         if item in caps:
             costs["limit:"+item] = 1
         if (any(gain) if isinstance(gain, list) else gain > 0):
