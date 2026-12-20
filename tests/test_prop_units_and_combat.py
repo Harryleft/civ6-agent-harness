@@ -124,9 +124,14 @@ def test_unit_promotions_parse_enforces_catalog_bijection_and_three_valued_selec
     if drop_catalog_item and promos:
         promos.pop()
 
+    unknown = [f"promotion.{idx}.has_promotion" for idx in union if has_flags[idx] is None]
+    if can_promote_now is None:
+        unknown.append("current.allowed")
+    if core_busy is None:
+        unknown.append("core_busy")
     payload = {
         "schema_version": 1,
-        "status": "ready",
+        "status": "partial" if unknown else "ready",
         "requested_unit_id": unit_id,
         "identity": {
             "player_id": 0,
@@ -149,8 +154,12 @@ def test_unit_promotions_parse_enforces_catalog_bijection_and_three_valued_selec
         "xp": 15.0,
         "xp_needed": 15.0,
         "owned_promotions": [p["promotion_type"] for p in promos if p["has_promotion"]],
-        "unknown_fields": [],
+        "unknown_fields": unknown,
     }
+    if unknown:
+        # The same incomplete evidence must not pass as a complete observation.
+        unmarked = dict(payload, status="ready", unknown_fields=[])
+        assert unit_promotions.parse(["UNIT_PROMOTIONS|" + json.dumps(unmarked)], unit_id).status == "unknown"
     lines = ["UNIT_PROMOTIONS|" + json.dumps(payload)]
     if extra_frame:
         lines.append("EXTRA_FRAME|unexpected")
@@ -160,7 +169,7 @@ def test_unit_promotions_parse_enforces_catalog_bijection_and_three_valued_selec
     if extra_frame or mismatch:
         assert parsed.status == "unknown"
     else:
-        assert parsed.status == "ready"
+        assert parsed.status == ("partial" if unknown else "ready")
         assert len(parsed.promotions) == len(union)
         for opt in parsed.promotions:
             in_cur = opt.index in cur_set
