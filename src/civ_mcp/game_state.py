@@ -1130,7 +1130,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                 rows = await self._query(scope.guard(lq.build_city_yield_focus_query(city_id, name)))
                 if rows in (["ERR:CITY_NOT_FOUND"], ["ERR:CITY_ID_CHANGED"]):
                     return preparation_refusal(rows)
-                facts = cities.focus_preparation(rows, city_id, scope.owner, name)
+                facts = cities._focus_preparation(rows, city_id, scope.owner, name)
             except (OSError, TimeoutError, LuaError, ValueError):
                 return preparation_refusal(["ERR:FOCUS_STATE_UNKNOWN|Native city or complete preferences unavailable."])
             if facts["CURRENT"] == facts["GOAL"]:

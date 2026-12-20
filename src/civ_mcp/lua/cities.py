@@ -1023,7 +1023,7 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
     return options
 
 
-def focus_preparation(rows: list[str], city_id: int, owner: int, focus: str) -> dict[str, str]:
+def _focus_preparation(rows: list[str], city_id: int, owner: int, focus: str) -> dict[str, str]:
     """Check the goal against the complete observed preferences before skipping or writing."""
     identity, current, goal, *flags = (r for r in rows if r != SENTINEL)
     city = identity.removeprefix("CITY_FOCUS_CITY|")
