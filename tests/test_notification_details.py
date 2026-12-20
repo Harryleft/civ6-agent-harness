@@ -262,7 +262,7 @@ local u={GetID=function() return 1900555 end,GetOwner=function() return 0 end}
 Players[0].GetUnits=function() return {FindID=function() return u end} end
 UnitCommandTypes={PROMOTE=2}
 UnitCommandResults={PROMOTIONS=4}
-GameInfo={UnitPromotions={[33]={Index=33}}}
+GameInfo={UnitPromotions={[33]={Index=33,UnitPromotionType="PROMOTION_SPY_QUARTERMASTER"}}}
 UnitManager={CanStartCommand=function(unit,op,ui,results)
  assert(unit==u and op==2 and ui==false and results==true)
  return QUALIFIED,{[4]={33}}

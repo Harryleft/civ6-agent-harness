@@ -76,6 +76,12 @@ end
     assert asyncio.run(state.get_units())[0].needs_promotion is False
     conn.lua.execute('available=true;choices={}')
     assert asyncio.run(state.get_units())[0].needs_promotion is False
+    for choices in ("{3,3}", "{3,77}", "{77}", "{false,3}", "{3,2.5}"):
+        conn.lua.execute("choices="+choices)
+        assert asyncio.run(state.get_units())[0].needs_promotion is None, choices
+        assert "NEEDS PROMOTION" not in asyncio.run(server.get_units(make_ctx(game=state)))
+    conn.lua.execute("choices={3};GameInfo.UnitPromotions[3].UnitPromotionType=''")
+    assert asyncio.run(state.get_units())[0].needs_promotion is None
     conn.lua.execute('choices=nil')
     assert asyncio.run(state.get_units())[0].needs_promotion is None
     assert conn.lua.eval('requests')==0

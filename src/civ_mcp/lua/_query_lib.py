@@ -25,11 +25,16 @@ local function promotionAvailable(u)
    if not allowed then return false end
    local candidates=result and result[UnitCommandResults.PROMOTIONS]
    if type(candidates)~="table" then return nil end
+   -- Match the detailed promotion query even when one valid option comes first.
+   local seen={}
    for _,index in pairs(candidates) do
+    if type(index)~="number" or index<0 or index%1~=0 or seen[index] then return nil end
     local promotion=GameInfo.UnitPromotions[index]
-    if promotion and promotion.Index==index then return true end
+    if not promotion or promotion.Index~=index or type(promotion.UnitPromotionType)~="string"
+     or promotion.UnitPromotionType=="" then return nil end
+    seen[index]=true
    end
-   return false
+   return next(seen)~=nil
 end
 """
 LUA_CURRENT_RESEARCH = """
