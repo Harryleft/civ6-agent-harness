@@ -231,6 +231,48 @@ def _native_items() -> str:
     return LUA_INT + 'local function nativeDealItems(reason,...) local ok,e=pcall(DealManager.GetPossibleDealItems,...); assert(ok and type(e)=="table",reason); local c=0; for k in pairs(e) do assert(integer(k) and k>0,reason); c=c+1 end; for i=1,c do assert(type(e[i])=="table",reason) end; return e end\n'
 
 
+def _money_items() -> str:
+    return """local amounts={}
+local function moneyKey(owner,kind,turns) return owner..":"..kind..":"..turns end
+local function checkLimit(owner,kind,amount,turns)
+ assert(integer(amount) and amount>0 and integer(turns) and turns>=0,"INVALID_AMOUNT")
+ local key=moneyKey(owner,kind,turns)
+ assert(not amounts[key],"DUPLICATE_CURRENCY")
+ local selected=nil
+ for _,v in ipairs(nativeDealItems("CURRENCY_UNREADABLE",owner,owner==me and target or me,kind,deal)) do
+  assert(v.Type==kind and integer(v.Duration) and v.Duration>=0,"CURRENCY_UNREADABLE")
+  if v.Duration==turns then assert(not selected,"CURRENCY_AMBIGUOUS"); selected=v end
+ end
+ assert(selected and selected.IsValid==true and integer(selected.MaxAmount) and selected.MaxAmount>=0,"CURRENCY_UNAVAILABLE")
+ if amount>selected.MaxAmount then
+  local name=kind==DealItemTypes.GOLD and "GOLD" or "FAVOR"
+  error("CURRENCY_LIMIT owner="..owner.." type="..name.." turns="..turns.." max="..selected.MaxAmount.." requested="..amount,0)
+ end
+ amounts[key]=amount
+end
+local function checkAmounts()
+ for item in deal:Items() do
+  local kind=item:GetType()
+  if kind==DealItemTypes.GOLD or kind==DealItemTypes.FAVOR then
+   local key=moneyKey(item:GetFromPlayerID(),kind,item:GetDuration())
+   assert(amounts[key] and item:GetAmount()==amounts[key],"CURRENCY_CHANGED")
+   amounts[key]=nil
+  end
+ end
+ assert(next(amounts)==nil,"CURRENCY_MISSING")
+end
+"""
+
+
+def _partner_check() -> str:
+    return LUA_GAME_TERMINAL + """local function eligible()
+ local diplo=Players[me]:GetDiplomacy()
+ return not gameTerminal(me) and Players[target]:IsAlive()==true and Players[target]:IsMajor()==true
+  and Players[target]:IsHuman()==false and diplo:HasMet(target)==true and diplo:IsAtWarWith(target)==false
+end
+"""
+
+
 def _resource_items() -> str:
     return '''local supplies={}
 local function addResource(owner,name,amount,duration)
@@ -322,10 +364,12 @@ end
 
 def build_trade_send(scope: str, target: int, sid: int, token: str, offer: list[dict], request: list[dict], action: str) -> str:
     from civ_mcp.lua.diplomacy import _lua_deal_item
-    parts = []
+    parts, limits = [], []
     for owner, entries in (("me", offer), ("target", request)):
         for item in entries:
             kind = item["type"].upper()
+            if kind in ("GOLD", "FAVOR"):
+                limits.append(f"checkLimit({owner},DealItemTypes.{kind},{json.dumps(item.get('amount', 0))},{json.dumps(item.get('duration', 0))})")
             if kind == "WAR_AGREEMENT":
                 wt, enemy = ("nil" if item.get("war_type") is None else json.dumps(item["war_type"])), ("nil" if item.get("target") is None else json.dumps(item["target"]))
                 parts.append(f"expectedItems=expectedItems+addWarAgreement({owner},{enemy},{wt})")
@@ -344,22 +388,27 @@ def build_trade_send(scope: str, target: int, sid: int, token: str, offer: list[
     return _deal_guard(scope, target, sid) + _fingerprint() + LUA_TOKEN_RECEIPT + f'''local deal=DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target)
 if not deal or deal:GetItemCount()~=0 then print("TRADE|NOT_SUBMITTED|NOT_EMPTY"); return end
 __civmcp_trade_deal={{token={json.dumps(token)},sid=sid,target=target,sent=false}}
-{_native_items() if has_war or has_borders or has_resources else ""}{_resource_items() if has_resources else ""}{_war_agreements() if has_war else ""}{_open_borders() if has_borders else ""}local expectedItems=0
-{LUA_GAME_TERMINAL}
+{_native_items() if has_war or has_borders or has_resources or limits else ""}{_money_items() if limits else ""}{_resource_items() if has_resources else ""}{_war_agreements() if has_war else ""}{_open_borders() if has_borders else ""}local expectedItems=0
+{_partner_check()}
 local prepared,prepareError=pcall(function()
  local known,finished=pcall(gameTerminal,me)
  if not known or finished then error(known and "GAME_OVER" or "GAME_OUTCOME_UNKNOWN",0) end
+{chr(10).join(limits)}
 {chr(10).join(parts)}
+{"checkAmounts()" if limits else ""}
 end)
 local receipt=receiptToken(__civmcp_trade_deal,{json.dumps(token)}); receipt.original=fingerprint(deal)
 local valid,isValid=pcall(function() return deal:GetItemCount()>0 and deal:Validate()==DealValidationResult.VALID and deal:IsValid()==true end)
 {borders_check}
+local count=deal:GetItemCount()
+local gOK,still=pcall(ready)
+local known,partner=pcall(eligible)
 local checked,current=pcall(fingerprint,deal)
 if not checked or current~=receipt.original then prepared,prepareError=false,"TERMS_CHANGED" end
-local gOK,still=pcall(ready)
 if not gOK or not still or receipt~=__civmcp_trade_deal or receipt.token~={json.dumps(token)} or receipt.sid~=sid or receipt.target~=target or receipt.sent~=false then print("TRADE|UNKNOWN|SESSION_CHANGED"); return end
 if not prepared and checked then receipt.original=current; receipt.preserve=true end
-if not prepared or deal:GetItemCount()~=expectedItems or not valid or isValid~=true then receipt.failed=true; receipt.reason=not prepared and tostring(prepareError) or "TERMS_UNAVAILABLE"; print("TRADE_PREPARE|NOT_SUBMITTED|TERMS_UNAVAILABLE"); return end
+if prepared and (not known or not partner) then prepared,prepareError=false,"TRADE_PARTNER_OR_GAME_CHANGED" end
+if not prepared or count~=expectedItems or not valid or isValid~=true then receipt.failed=true; receipt.reason=not prepared and tostring(prepareError) or "TERMS_UNAVAILABLE"; print("TRADE_PREPARE|NOT_SUBMITTED|TERMS_UNAVAILABLE"); return end
 if not receipt.original then receipt.failed=true; print("TRADE_PREPARE|NOT_SUBMITTED|TERMS_UNKNOWN"); return end
 receipt.sent=true; DealManager.SendWorkingDeal(DealProposalAction.{action},me,target); print("TRADE|SENT"); print("TRADE_ORIGINAL|"..__civmcp_trade_deal.original)
 '''
@@ -415,10 +464,18 @@ if r.failed and r.sent==false then print("TRADE_PREPARE|NOT_SUBMITTED|"..(r.reas
 '''
 
 def build_trade_accept(scope: str, target: int, sid: int, token: str, signature: str) -> str:
-    return _deal_guard(scope, target, sid) + _refuse_final("TRADE_ACCEPT") + _fingerprint() + LUA_TOKEN_RECEIPT + f'''local receipt,inc,out=receiptToken(__civmcp_trade_deal,{json.dumps(token)}),DealManager.GetWorkingDeal(DealDirection.INCOMING,me,target),DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target)
+    return _deal_guard(scope, target, sid) + _refuse_final("TRADE_ACCEPT") + _partner_check() + _fingerprint() + LUA_TOKEN_RECEIPT + f'''local receipt,inc,out=receiptToken(__civmcp_trade_deal,{json.dumps(token)}),DealManager.GetWorkingDeal(DealDirection.INCOMING,me,target),DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target)
 if not receipt or fingerprint(inc)~={json.dumps(signature)} or fingerprint(out)~={json.dumps(signature)} or DealManager.AreWorkingDealsEqual(me,target)~=true then print("TRADE_ACCEPT|NOT_SUBMITTED|TERMS_CHANGED"); return end
 if not Controls.AcceptDeal or Controls.AcceptDeal:IsHidden()~=false or Controls.AcceptDeal:IsDisabled()~=false then print("TRADE_ACCEPT|NOT_SUBMITTED|NATIVE_NOT_READY"); return end
 if type(OnProposeOrAcceptDeal)~="function" then print("TRADE_ACCEPT|NOT_SUBMITTED|CALLBACK_UNKNOWN"); return end
+local function unchanged()
+ return eligible() and ready() and receipt==receiptToken(__civmcp_trade_deal,{json.dumps(token)})
+  and receipt.sid==sid and receipt.target==target and receipt.sent==true and not receipt.acceptEntered
+  and fingerprint(DealManager.GetWorkingDeal(DealDirection.INCOMING,me,target))=={json.dumps(signature)}
+  and fingerprint(DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target))=={json.dumps(signature)}
+end
+local ok,same=pcall(unchanged)
+if not ok or not same then print("TRADE_ACCEPT|NOT_SUBMITTED|EVALUATION_CHANGED"); return end
 receipt.acceptSignature={json.dumps(signature)}; receipt.acceptEntered=true; OnProposeOrAcceptDeal(); receipt.acceptReturned=true; print("TRADE_ACCEPT|REQUESTED")
 '''
 

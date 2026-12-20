@@ -79,6 +79,16 @@ function dealFor(direction)
  AddItemOfType=function(_,kind,owner) local value=item(kind,owner); table.insert(entries(),value); return value end}
 end
 DealManager.GetWorkingDeal=function(direction) return dealFor(direction) end
+function moneyChoices(owner,other,kind,deal)
+ assert(owner==1-other and deal:GetItemCount()>=0)
+ if kind==DealItemTypes.GOLD then
+  return {{Type=kind,Duration=0,IsValid=true,MaxAmount=owner==0 and 238 or 661},
+          {Type=kind,Duration=30,IsValid=true,MaxAmount=owner==0 and 4 or 181}}
+ end
+ assert(kind==DealItemTypes.FAVOR)
+ return {{Type=kind,Duration=0,IsValid=true,MaxAmount=owner==0 and 86 or 52}}
+end
+DealManager.GetPossibleDealItems=moneyChoices
 DealManager.ClearWorkingDeal=function(direction) if direction==DealDirection.OUTGOING then working_outgoing={} end end
 DealManager.HasPendingDeal=function() return pending end
 DealManager.SendWorkingDeal=function(action) sent_items=working_outgoing; table.insert(sent_actions,action); if action==9 then inspect_count=inspect_count+1 end; queue_response(action) end
@@ -579,6 +589,7 @@ GameInfo.Resources={RESOURCE_NITER={Index=44},RESOURCE_JADE={Index=40}}
 supply={Type=DealItemTypes.RESOURCES,ForType=44,IsValid=true,MaxAmount=25,Duration=0}
 options={[0]={supply},[1]={{Type=DealItemTypes.RESOURCES,ForType=40,IsValid=true,MaxAmount=1,Duration=25}}}
 DealManager.GetPossibleDealItems=function(owner,other,kind,deal)
+ if kind~=DealItemTypes.RESOURCES then return moneyChoices(owner,other,kind,deal) end
  assert(other==1-owner and kind==DealItemTypes.RESOURCES and deal:GetItemCount()==#working_outgoing)
  return options[owner]
 end
@@ -791,3 +802,85 @@ def test_closed_trade_only_discards_its_own_terms(case, quick_trade):
         assert conn.lua.eval("clears==1 and #working_outgoing==0")
         if case!="invalid":
             assert conn.lua.eval("#working_incoming==1")
+
+
+@pytest.mark.parametrize("owner,kind,turns,cap", [
+    (0,"GOLD",0,238), (0,"GOLD",30,4), (0,"FAVOR",0,86),
+    (1,"GOLD",0,661), (1,"GOLD",30,181), (1,"FAVOR",0,52),
+])
+def test_trade_native_caps_are_directional_and_duration_specific(owner, kind, turns, cap, quick_trade):
+    conn = TradeConn()
+    state = GameState(conn)
+    items = [{"type":kind,"duration":turns,"amount":cap+1}]
+    args = ([],items) if owner else (items,[])
+    refusal = asyncio.run(state.test_trade(1,*args))
+    assert "NOT_SUBMITTED" in refusal and f"max={cap}" in refusal
+    assert conn.lua.eval("#sent_actions==0 and #working_outgoing==0")
+    items[0]["amount"] = cap
+    assert "TERMS_MATCH" in asyncio.run(state.test_trade(1,*args))
+
+
+@pytest.mark.parametrize("change", [
+    "v[1].IsValid=1", "v[1].Type=DealItemTypes.FAVOR", "v[1].MaxAmount=5.5",
+    "v[1].Duration=30", "v[3]=v[1]", "v[1]=nil",
+])
+def test_ambiguous_cash_option_cannot_authorize_a_trade(change, quick_trade):
+    conn = TradeConn()
+    conn.setup("DealManager.GetPossibleDealItems=function(...) local v=moneyChoices(...);"+change+";return v end")
+    result = asyncio.run(GameState(conn).propose_trade(1,[{"type":"GOLD","amount":5}],[]))
+    assert "NOT_SUBMITTED" in result and conn.lua.eval("#sent_actions==0")
+
+
+@pytest.mark.parametrize("change", ["amount=1", "duration=30", "kind=DealItemTypes.FAVOR", "owner=1"])
+def test_adding_second_currency_cannot_rewrite_first(change, quick_trade):
+    conn = TradeConn()
+    conn.setup("""local base=dealFor
+    dealFor=function(dir)
+      local d=base(dir)
+      local add=d.AddItemOfType
+      d.AddItemOfType=function(...)
+        local entry=add(...)
+        if #working_outgoing==2 then working_outgoing[1].CHANGE end
+        return entry
+      end
+      return d
+    end""".replace("CHANGE",change))
+    result = asyncio.run(GameState(conn).propose_trade(1,[{"type":"GOLD","amount":5}],[{"type":"FAVOR","amount":3}]))
+    assert "NOT_SUBMITTED" in result and conn.lua.eval("#sent_actions==0")
+
+
+@pytest.mark.parametrize("change", [
+    "Game.GetWinningTeam=function() return 2 end",
+    "Players[1].IsAlive=function() return false end",
+    "Players[1].IsMajor=function() return nil end",
+    "Players[1].IsHuman=function() return true end",
+    "Players[0]:GetDiplomacy().HasMet=function() return false end",
+    "Players[0]:GetDiplomacy().IsAtWarWith=function() return true end",
+])
+def test_trade_validate_cannot_invalidate_partner_or_match(change, quick_trade):
+    conn = TradeConn()
+    conn.setup("""local base=dealFor
+    dealFor=function(dir)
+      local d=base(dir)
+      d.Validate=function() CHANGE;return 0 end
+      return d
+    end""".replace("CHANGE",change))
+    result = asyncio.run(GameState(conn).propose_trade(1,[{"type":"GOLD","amount":5}],[]))
+    assert "NOT_SUBMITTED" in result and conn.lua.eval("#sent_actions==0 and #working_outgoing==0")
+
+
+@pytest.mark.parametrize("change", [
+    "Game.GetWinningTeam=function() return 2 end",
+    "Players[1].IsHuman=function() return true end",
+    "Players[0]:GetDiplomacy().IsAtWarWith=function() return true end",
+    "working_outgoing[1].amount=8",
+    "__civmcp_trade_deal.sid=72",
+    "__civmcp_trade_deal.sent=false",
+    "__civmcp_trade_deal.acceptEntered=true",
+    "ms_OtherPlayerID=2",
+])
+def test_native_accept_button_probe_cannot_authorize_a_changed_evaluation(change, quick_trade):
+    conn = TradeConn()
+    conn.setup("Controls.AcceptDeal.IsDisabled=function() "+change+";return false end")
+    asyncio.run(GameState(conn).propose_trade(1,[{"type":"GOLD","amount":5}],[]))
+    assert list(conn.lua.globals().sent_actions.values())==[9]
