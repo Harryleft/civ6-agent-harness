@@ -13,6 +13,8 @@ class TraderConn(ReadyConn):
         self.lose_reply=False
         self.lua.execute('''
 capacity,allowed=2,true
+GameConfiguration.IsPaused=function()return false end
+Players[0].IsTurnActive=function()return true end
 InterfaceModeTypes={SELECTION=1,MAKE_TRADE_ROUTE=-1756334557,TELEPORT_TO_CITY=3,DIPLOMACY=4}
 mode,modeChanges=InterfaceModeTypes.SELECTION,{}
 UI.GetInterfaceMode=function() return mode end
@@ -236,3 +238,78 @@ def test_trader_refusal_reports_reason_and_read_only_recovery(method,x,y,setup,r
     assert report.outcome["data"]["reason"]==reason
     assert report.outcome["data"]["next_command"]=="trade routes"
     assert conn.lua.eval('#submissions')==0
+
+
+@pytest.mark.parametrize("during_mode_check", [
+    "GameConfiguration.IsPaused=function()return true end",
+    "Players[0].IsTurnActive=function()return false end",
+    "allowed=false",
+    "Game.GetTradeManager=function()return {GetTradeRoutePath=function()return {} end}end",
+    "UnitManager.CanStartOperation=function(u,op,vis,p) p.dx=20;return true end",
+])
+def test_route_submission_requires_current_permission_and_path(during_mode_check):
+    conn=TraderConn()
+    conn.lua.execute("UI.GetInterfaceMode=function() "+during_mode_check+";return mode end")
+    result=asyncio.run(GameState(conn).make_trade_route(196608,30,30))
+    assert result.outcome["status"]=="not_submitted"
+    assert conn.lua.eval("#submissions")==0
+
+
+@pytest.mark.parametrize("method,target,after", [
+    ("make_trade_route",30,"__civmcpTraderAction=nil"),
+    ("make_trade_route",30,"origin.routes={}"),
+    ("make_trade_route",30,"foreign.owner=2"),
+    ("make_trade_route",30,"mode=InterfaceModeTypes.MAKE_TRADE_ROUTE"),
+    ("make_trade_route",30,"busy=true"),
+    ("teleport_to_city",20,"self.x=10;self.y=10"),
+    ("teleport_to_city",20,"domestic.id=131074"),
+])
+def test_ancillary_reads_cannot_certify_disappeared_trader_evidence(method,target,after):
+    conn=TraderConn()
+    conn.lua.execute("""
+local apply=applyTrader
+function applyTrader(op,p)
+ apply(op,p)
+ units[196608].GetMovesRemaining=function(self)
+  """+after+"""
+  return 0
+ end
+end
+""")
+    state=GameState(conn)
+    for _ in range(2):
+        outcome=asyncio.run(getattr(state,method)(196608,target,target))
+        assert "OUTCOME_UNKNOWN" in outcome
+    assert conn.lua.eval("#submissions")==1
+
+
+@pytest.mark.parametrize("damage", [
+    "local submit=UnitManager.RequestOperation;UnitManager.RequestOperation=function(...) submit(...);return false end",
+    "local submit=UnitManager.RequestOperation;UnitManager.RequestOperation=function(...) submit(...);return 0 end",
+    "activeCount=function() return 2 end;capacity=3",
+])
+def test_native_rejection_or_conflicting_route_total_is_not_success(damage):
+    conn=TraderConn()
+    conn.lua.execute(damage)
+    state=GameState(conn)
+    for _ in range(2):
+        assert "OUTCOME_UNKNOWN" in asyncio.run(state.make_trade_route(196608,30,30))
+    assert conn.lua.eval("#submissions")==1
+
+
+@pytest.mark.parametrize("damage", ["owner", "city", "error"])
+def test_trader_receipt_requires_local_owner_native_city_and_unambiguous_success(damage):
+    conn=TraderConn()
+    read=conn.execute_write
+    async def altered(code):
+        rows=await read(code)
+        if not any(r.startswith("TRADER_CONFIRMED|") for r in rows):
+            return rows
+        if damage=="error":
+            return rows+["ERR:TRADE_READ_FAILED"]
+        replacement="|1:65537->" if damage=="owner" else "|0:4294967296->"
+        return [r.replace("|0:65537->",replacement) for r in rows]
+    conn.execute_write=altered
+    state=GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.make_trade_route(196608,30,30))
+    assert conn.lua.eval("#submissions")==1

@@ -1522,9 +1522,9 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         if _bad_ints(unit_id, x, y): return "Error: INVALID_TRADER_INTENT|Expected a full trader ID and nonnegative integer city coordinates."
         return await self._submit_witness(
             kind, ("unit", unit_id), tag="TRADER", tool="unit_action", entrypoint=entrypoint, intent=(x, y),
-            details={"target": (x, y)}, token_detail=True, build_query=lambda t: lq.build_trader_action_query(kind, unit_id, x, y, t),
+            details={"target": (x, y)}, token_detail=True, scoped=True, build_query=lambda s, t: lq.build_trader_action_query(kind, unit_id, x, y, t),
             build_submit=lambda t: lq.build_trader_action(kind, unit_id, x, y, t),
-            confirm=lambda r, t: lq.parse_trader_confirmation(r, t, kind, unit_id, x, y),
+            confirm=lambda r, s, t: lq.parse_trader_confirmation(r, t, kind, unit_id, x, y, owner_id=s.owner),
             guidance="Repeat the original trader action and destination to confirm only; inspect get_trade_routes. ",
         )
 

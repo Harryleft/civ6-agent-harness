@@ -64,6 +64,7 @@ local ok,r=pcall(function()
  assert(origin.owner==owner,"ORIGIN_NOT_OWNED");assert(origin.owner~=destination.owner or origin.id~=destination.id,"ALREADY_AT_DESTINATION")
  local function checkRequest()
   assert(not gameTerminal(owner),"GAME_OVER")
+  assert(GameConfiguration.IsPaused()==false and Players[owner]:IsTurnActive()==true,"INACTIVE_TURN")
   local current=traderFor(owner,{unit_id})
   eqMap(initial,traderIdentity(current),"TRADER_CHANGED")
   assert(sameCity(origin) and sameCity(destination),"CITY_CHANGED")
@@ -86,16 +87,20 @@ local ok,r=pcall(function()
  end
  local operation,params=checkRequest()
  assert(type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
- assert(UnitManager.CanStartOperation(unit,operation,nil,params)==true,"CANNOT_START_OPERATION")
- if kind=="trade_route" then
-  assert(tradePath(Game.GetTradeManager(),owner,origin.id,origin.x,origin.y,destination.owner,destination.id,destination.x,destination.y),"TRADE_PATH_UNAVAILABLE")
+ local function checkOperation()
+  assert(UnitManager.CanStartOperation(traderFor(owner,initial.id),operation,nil,params)==true,"CANNOT_START_OPERATION")
+  if kind=="trade_route" then
+   assert(tradePath(Game.GetTradeManager(),owner,origin.id,origin.x,origin.y,destination.owner,destination.id,destination.x,destination.y),"TRADE_PATH_UNAVAILABLE")
+  end
  end
+ checkOperation()
  local chooser=InterfaceModeTypes and InterfaceModeTypes[kind=="trade_route" and "MAKE_TRADE_ROUTE" or "TELEPORT_TO_CITY"]
  local selection=InterfaceModeTypes and InterfaceModeTypes.SELECTION
  assert(scopeInteger(chooser) and scopeInteger(selection) and chooser~=selection,"INTERFACE_MODE_UNAVAILABLE")
  assert(type(UI.GetInterfaceMode)=="function" and type(UI.SetInterfaceMode)=="function","INTERFACE_API_UNAVAILABLE")
  assert(scopeInteger(UI.GetInterfaceMode()),"INTERFACE_MODE_UNKNOWN")
  -- Native eligibility and path lookups can outlive the reviewed state.
+ checkOperation()
  local current,verified=checkRequest()
  assert(operation==current,"OPERATION_CHANGED")
  eqMap(verified,params,"PARAMETERS_CHANGED");eqMap(params,verified,"PARAMETERS_CHANGED")
@@ -107,7 +112,10 @@ local ok,r=pcall(function()
 end)
 if not ok then print("ERR:TRADER_REFUSED|"..tostring(r));print("{SENTINEL}");return end
 if not (__civmcpTraderAction and __civmcpTraderAction.token==token) then
- __civmcpTraderAction=r;r.entered=true;UnitManager.RequestOperation(traderFor(r.owner,r.unit),r.operation,r.params);r.returned=true
+ __civmcpTraderAction=r;r.entered=true
+ local response=UnitManager.RequestOperation(traderFor(r.owner,r.unit),r.operation,r.params)
+ r.returned=response==nil or response==true
+ if not r.returned then print("MAYBE:TRADER_RESPONSE_UNCONFIRMED");print("{SENTINEL}");return end
  r.cleanupOK,r.cleanupError=pcall(function()
   assert(sameScope(r),"SCOPE_CHANGED");local mode=UI.GetInterfaceMode();assert(scopeInteger(mode),"INTERFACE_MODE_UNKNOWN")
   if mode==r.chooser then
@@ -124,12 +132,8 @@ print("OK:TRADER_REQUESTED|"..kind.."|unit:{unit_id}")''', _CTX)
 def build_trader_action_query(kind: str, unit_id: int, x: int, y: int, token: str) -> str:
     return emit(f'''
 local r=__civmcpTraderAction;local reason="RECEIPT_MISSING_OR_MISMATCHED"
-local ok,active,capacity,unit=pcall(function()
- assert(type(r)=="table" and r.token=={j(token)} and r.kind=={j(kind)} and r.unit=={unit_id} and r.destination.x=={x} and r.destination.y=={y})
- reason="SCOPE_CHANGED";assert(sameScope(r));reason="REQUEST_NOT_RETURNED";assert(r.entered==true and r.returned==true)
- reason="CORE_BUSY_OR_UNKNOWN";assert(UI.IsGameCoreBusy()==false);reason="TRADER_CHANGED";local unit
- if r.kind=="trade_route" then unit=originalRouteEntities(r)
- else unit=traderFor(r.owner,r.unit);assert(unit:GetType()==r.unitType);reason="CITY_CHANGED";assert(sameCity(r.origin) and sameCity(r.destination)) end
+local function verifyEffect()
+ reason="TRADER_CHANGED";local unit=originalRouteEntities(r)
  reason="ROUTE_UNCONFIRMED";local routes=routesFor(r.owner);local matches=0
  for _,rt in ipairs(routes) do
   if rt.TraderUnitID==r.unit then
@@ -142,23 +146,37 @@ local ok,active,capacity,unit=pcall(function()
  reason=(r.kind=="trade_route" and "ROUTE_ESTABLISHED" or "TRANSFER_ESTABLISHED").."_INTERFACE_CLEANUP_UNCONFIRMED"
  local mode=UI.GetInterfaceMode();assert(scopeInteger(mode))
  if mode==r.chooser then assert(anotherTraderOwnsChooser(r)) end
- if r.kind=="trade_route" then originalRouteEntities(r) end
- local trade=Players[r.owner]:GetTrade();return integer(trade:GetNumOutgoingRoutes()),integer(trade:GetOutgoingRouteCapacity()),unit
-end)
-local moves="?"
-if ok then
- local known,val=pcall(function() local v=unit:GetMovesRemaining();assert(unit:GetID()==r.unit and unit:GetOwner()==r.owner and unit:GetType()==r.unitType);return wNonneg(v) end)
- if known then moves=string.format("%.17g",val) end
+ return unit,#routes
 end
-if type(r)=="table" and r.token=={j(token)} and not sameScope(r) then ok=false;reason="SCOPE_CHANGED" end
+local function verifyReceipt()
+ reason="RECEIPT_MISSING_OR_MISMATCHED"
+ assert(type(r)=="table" and __civmcpTraderAction==r and r.token=={j(token)} and r.kind=={j(kind)} and r.unit=={unit_id} and r.destination.x=={x} and r.destination.y=={y})
+ reason="REQUEST_NOT_RETURNED";assert(r.entered==true and r.returned==true)
+ reason="CORE_BUSY_OR_UNKNOWN";assert(UI.IsGameCoreBusy()==false)
+ reason="SCOPE_CHANGED";assert(sameScope(r))
+end
+local ok,active,capacity,moves=pcall(function()
+ verifyReceipt()
+ local unit=verifyEffect()
+ local trade=Players[r.owner]:GetTrade()
+ local active,capacity=integer(trade:GetNumOutgoingRoutes()),integer(trade:GetOutgoingRouteCapacity())
+ local known,val=pcall(function() local v=unit:GetMovesRemaining();assert(unit:GetID()==r.unit and unit:GetOwner()==r.owner and unit:GetType()==r.unitType);return wNonneg(v) end)
+ -- Counts, movement and chooser reads can dispatch callbacks. Rebind the
+ -- effect and original receipt before publishing success.
+ local current,total=verifyEffect()
+ reason="ROUTE_COUNT_CHANGED";assert(active==total)
+ originalRouteEntities(r)
+ verifyReceipt()
+ return active,capacity,known and string.format("%.17g",val) or "?"
+end)
 if ok then
  print("TRADER_CONFIRMED|"..r.token.."|"..r.kind.."|"..r.unit.."|"..r.origin.owner..":"..r.origin.id.."->"..r.destination.owner..":"..r.destination.id.."|at:{x},{y}|routes:"..active.."/"..capacity)
  print("TRADER_POST_MOVES|"..r.token.."|"..r.kind.."|"..r.unit.."|moves:"..moves)
 else print("TRADER_OBSERVED|{token}|"..reason) end''', _CTX)
 
 
-def parse_trader_confirmation(lines: list[str], token: str, kind: str, unit_id: int, x: int, y: int) -> str | None:
-    row = one_row(lines, "TRADER_CONFIRMED|", 7, forbidden=("TRADER_OBSERVED|",))
+def parse_trader_confirmation(lines: list[str], token: str, kind: str, unit_id: int, x: int, y: int, *, owner_id: int | None = None) -> str | None:
+    row = one_row(lines, "TRADER_CONFIRMED|", 7, forbidden=("TRADER_OBSERVED|", "ERR:", "MAYBE:"))
     if not row or row[1:4] != [token, kind, str(unit_id)]:
         return None
     if kind not in {"trade_route", "teleport"} or row[5] != f"at:{x},{y}":
@@ -171,6 +189,10 @@ def parse_trader_confirmation(lines: list[str], token: str, kind: str, unit_id: 
         return None
     source_owner, source_city, dest_owner, dest_city = endpoints.groups()
     if max(int(source_owner), int(dest_owner)) > 63 or (source_owner, source_city) == (dest_owner, dest_city):
+        return None
+    if owner_id is not None and int(source_owner) != owner_id:
+        return None
+    if any(len(v) > 10 or int(v) > 0xFFFFFFFF for v in (source_city, dest_city, *counts.groups())):
         return None
     if kind == "teleport" and source_owner != dest_owner:
         return None
