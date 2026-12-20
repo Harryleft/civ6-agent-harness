@@ -1,8 +1,8 @@
 {
-  "bytes": 621757,
+  "bytes": 630200,
   "categories": {
-    "irreducible_judgment": 2256,
-    "mechanically_enforceable": 894,
+    "irreducible_judgment": 2274,
+    "mechanically_enforceable": 906,
     "restates_code": 712
   },
   "excluded": [
@@ -13,7 +13,7 @@
     "binary assets have zero Markdown claims"
   ],
   "files": 47,
-  "markdown_claims": 3862,
+  "markdown_claims": 3892,
   "note": "Categories are review proposals. Existing tests and the pre-registered ablation determine actual pruning.",
   "roles": {
     "historical_evidence": 42,
