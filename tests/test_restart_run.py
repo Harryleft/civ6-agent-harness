@@ -168,3 +168,19 @@ def test_recover_rejects_both_originals_before_touching_unknown_owner(ready, sam
     assert app.journal.requests() == original and original[0]["journal_id"] == original_id
     assert app.journal.delivery() is None
     assert checkpoints.current_run() == run
+
+
+@pytest.mark.parametrize("reader", ["get_decision_context", "get_game_snapshot"])
+def test_detached_request_cannot_certify_a_fresh_frame(ready, reader):
+    ctx, app, calls = ready
+    request = pending(app, "d" * 32)
+
+    async def verify():
+        result = await getattr(server, reader)(ctx)
+        body = json.loads(result)
+        assert body["status"] == "blocked" and body["next_command"] == "pending"
+        assert not body.get("sections") and not body.get("data")
+        assert [r["journal_id"] for r in app.journal.requests()] == [request]
+        assert not calls
+
+    asyncio.run(verify())

@@ -199,6 +199,13 @@ async def _logged(ctx: Context, tool_name: str, params: dict[str, Any], fn: Call
                 app.game.conn.controller_epoch = journal.claim()
                 records = journal.requests_before_dispatch()
                 detached = unresolved_without_owner(records, journal.epoch, _owner_ids(app.game))
+                # The in-memory pending flags cannot see a request without a live
+                # owner. Keep diagnostic reads available, but never certify a
+                # snapshot that a planner could use as a clean decision point.
+                if detached and tool_name in {"get_game_snapshot", "get_decision_context"}:
+                    return query_result(dict(schema_version=1, status="blocked", submitted=False,
+                                             pending={"runtime_journal": True}, next_command="pending",
+                                             error="An earlier request needs recovery. Run pending."))
                 if not cap.readonly and journal.delivery() is not None:
                     return _journal_error("A previous result is awaiting delivery. Inspect pending.", submitted=False)
                 if detached and not cap.readonly and tool_name not in {"restart_and_load", "restart_run"}:

@@ -498,3 +498,20 @@ def test_rival_threshold_warns_only_for_known_enabled_religious_victory():
     rival["religion_civilizations"] = 3
     v["enabled_known"] = False
     assert "religion_gap" not in planning.optimize(frame)["context"]["clocks"][1]
+
+
+@pytest.mark.parametrize("status", ["pending", "unavailable", "settled"])
+def test_game_plan_does_not_score_during_journal_recovery(tmp_path, monkeypatch, status):
+    from civ_api import DebugSession
+    original = DebugSession.runtime
+
+    async def runtime(session):
+        state = await original(session)
+        state["crash_recovery"] = {"status": status, "next_command": "pending"}
+        return state
+
+    monkeypatch.setattr(DebugSession, "runtime", runtime)
+    _, _, events, engine, _ = run_fake(tmp_path, "game plan\nquit --abandon\n", scenario="decision")
+    advice, = [e["plan"] for e in events if "plan" in e]
+    assert advice["status"] == "blocked" and "policy" not in advice
+    assert not engine["submissions"]

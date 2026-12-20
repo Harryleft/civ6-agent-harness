@@ -308,7 +308,7 @@ class DebugSession:
             from civ_mcp.planning import optimize, frame_from_result
             try:
                 if (transport_blocked or error or evidence_error or disposition["status"] != "ready"
-                        or runtime.get("has_pending") or runtime.get("shared_pending")):
+                        or runtime.get("has_pending") or runtime.get("shared_pending") or runtime.get("crash_recovery")):
                     raise ValueError("Decision or session unconfirmed")
                 priorities = preferences.copy()
                 controls = {k: priorities.pop(k) for k in ("focus", "options", "nodes") if k in priorities}
