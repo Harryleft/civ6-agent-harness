@@ -257,3 +257,13 @@ proposals.Proposals.COMPETITION.ProposalsOfType[1].Target=1
     assert status.resolutions[0].possible_targets == ["1:Unmet Player"]
     assert status.proposals[0].target_name == "Unmet player"
     assert "PrivateName" not in narrate_world_congress(status)
+
+
+def test_proposal_name_containing_allocation_separator_cannot_reach_submission():
+    conn = ProposalConn()
+    conn.lua.execute('proposals.Proposals.COMPETITION.ProposalsOfType[1].TypeName="WC_; duplicate"')
+    state = GameState(conn)
+    assert run(state.get_world_congress()).proposal_status == "UNKNOWN"
+    with pytest.raises(ValueError):
+        run(state.queue_wc_votes([RES_VOTE, PROP_VOTE | {"proposal_key":"WC_; duplicate_-1_NONE"}]))
+    assert not conn.operations

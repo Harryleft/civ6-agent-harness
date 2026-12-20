@@ -50,3 +50,29 @@ def test_non_player_target_accepts_query_index_or_escaped_raw_value(target, expe
     asyncio.run(GameState(conn).queue_wc_votes([VOTE | {"hash": 13, "target": target}]))
     assert conn.operations[0][1] == "vote"
     assert conn.operations[0][2]["target"] == expected
+
+
+@pytest.mark.parametrize("key", ["hash", "option", "target", "votes", "opt\\u0069on"])
+def test_duplicate_fields_in_nested_ballot_do_not_change_a_vote(key):
+    from civ_api import validate_arguments
+    raw = '[{"' + key + '":2,"hash":13,"option":1,"target":0,"votes":1}]'
+    assert validate_arguments("queue_wc_votes", {"votes": raw})
+
+
+@pytest.mark.parametrize("field,value", [
+    ("target", "  "), ("target", "abc\ud800"), ("target", 2**53+1),
+    ("hash", -(2**31)-1), ("hash", 2**32), ("votes", 2**53+1),
+])
+def test_unrepresentable_native_votes_fail_before_registration(field, value):
+    conn = FakeConn()
+    with pytest.raises(ValueError):
+        asyncio.run(GameState(conn).queue_wc_votes([VOTE | {field: value}]))
+    assert not conn.calls
+
+
+@pytest.mark.parametrize("key", ["bad", "WC_TEST_-1_NONE; favor=0/0", "WC_; x_-1_NONE", "WC_\udc00_-1_NONE"])
+def test_proposal_key_must_round_trip_the_allocation_wire(key):
+    conn = FakeConn()
+    with pytest.raises(ValueError):
+        asyncio.run(GameState(conn).queue_wc_votes([dict(proposal_key=key, votes=1, option=1)]))
+    assert not conn.calls

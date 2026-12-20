@@ -109,13 +109,27 @@ def parse_policy_assignments(value: str) -> dict[int, str]:
     return assignments
 
 
+def parse_ballot_json(value: str) -> list[dict]:
+    # The ballot travels as a JSON string inside a second JSON document.
+    # Checking outer argument names alone misses conflicting vote directions.
+    def unique(pairs):
+        row = {}
+        for key, item in pairs:
+            if key in row:
+                raise ValueError(f"Duplicate ballot field: {key}")
+            row[key] = item
+        return row
+
+    return json.loads(value, object_pairs_hook=unique)
+
+
 def validate_arguments(tool: str, arguments: dict) -> list[dict]:
     if tool == "restart_run" and arguments.get("abandon_current_run") is not True:
         return _issue("abandon_current_run", "const", "Explicit authorization to abandon the current run is required.")
     if tool == "queue_wc_votes":
         from civ_mcp.lua.congress import encode_vote_preferences
         try:
-            encode_vote_preferences(json.loads(arguments.get("votes")))
+            encode_vote_preferences(parse_ballot_json(arguments.get("votes")))
             return []
         except (ValueError, TypeError, RecursionError) as exc:
             return _issue("votes", "ballot", str(exc))

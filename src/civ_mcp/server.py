@@ -22,7 +22,7 @@ from civ_mcp.gate import Gate
 from civ_mcp.logger import GameLogger
 from civ_mcp.lua import religion_defense
 from civ_mcp.native_action_recovery import NativePurchaseWitness, confirm_original_purchase
-from civ_mcp.operations import operation, parse_policy_assignments, tool_annotations, validate_arguments
+from civ_mcp.operations import operation, parse_ballot_json, parse_policy_assignments, tool_annotations, validate_arguments
 from civ_mcp.results import JournaledText, ResultText, query_result, result_tool
 from civ_mcp.runtime_journal import RuntimeJournal, runtime_directory, unresolved_without_owner
 from civ_mcp.snapshot import pending_facts, pending_requests, read_snapshot
@@ -383,7 +383,8 @@ async def _spec_dispatch(ctx: Context, name: str, opts: dict[str, Any], values: 
     for k in opts.get("upper", ()): call_vals[k] = call_vals[k].upper()
     for k in opts.get("or_empty", ()): call_vals[k] = call_vals[k] or ()
     verr = _validation_msg(name, params, opts.get("validate"))
-    if (jk := opts.get("json_arg")) and verr is None: call_vals[jk] = json.loads(call_vals[jk])
+    if name == "queue_wc_votes" and verr is None:
+        call_vals["votes"] = parse_ballot_json(call_vals["votes"])
     kw_only = opts.get("kw_only", ())
     keywords = call_vals if kw_only == "*" else {k: v for k, v in call_vals.items() if k in kw_only}
     positional = [] if kw_only == "*" else [v for k, v in call_vals.items() if k not in kw_only]
@@ -472,7 +473,7 @@ _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
     ("recruit_great_person", "individual_id: EntityId", {"log_map": {"id": "individual_id"}}),
     ("patronize_great_person", 'individual_id: EntityId, yield_type: str = "YIELD_GOLD"', {"log_map": {"id": "individual_id", "yield": "yield_type"}}),
     ("reject_great_person", "individual_id: EntityId", {"log_map": {"id": "individual_id"}}),
-    ("queue_wc_votes", "votes: str", {"validate": "Error: ", "json_arg": "votes"}),
+    ("queue_wc_votes", "votes: str", {"validate": "Error: "}),
     ("get_religion_defense", "", {"narrator": religion_defense.narrate}),
     ("get_religion_spread", "", {"method": "get_religion_status", "narrator": nr.narrate_religion_status}),
     ("run_lua", 'code: str, context: str = "gamecore"', {"method": "execute_lua", "log_keys": ("context",)}),

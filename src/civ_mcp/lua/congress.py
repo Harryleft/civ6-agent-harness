@@ -30,7 +30,7 @@ local function hasEligibleProposals(proposals)
         if not GameInfo.ProposalTypes[pType] or type(cat)~="table" or type(cat.ProposalsOfType)~="table" then return nil,"Proposal category unknown" end
         for _,p in pairs(cat.ProposalsOfType) do
             if type(p)~="table" or (p.Disabled~=nil and type(p.Disabled)~="boolean") then return nil,"Proposal eligibility unknown" end
-            if type(p.TypeName)~="string" or p.TypeName=="" or p.TypeName:find("[|%z\\1-\\31\\127]") or (p.Type~=nil and not integer(p.Type)) or not integer(p.Target) or (p.Sender~=nil and not integer(p.Sender)) or type(p.Name)~="string" or type(p.Description)~="string" then return nil,"Proposal identity or description unknown" end
+            if type(p.TypeName)~="string" or not p.TypeName:find("%S") or p.TypeName:find("; ",1,true) or p.TypeName:find("[|%z\\1-\\31\\127]") or (p.Type~=nil and not integer(p.Type)) or not integer(p.Target) or (p.Sender~=nil and not integer(p.Sender)) or type(p.Name)~="string" or type(p.Description)~="string" then return nil,"Proposal identity or description unknown" end
             local key=p.TypeName.."_"..p.Target.."_"..(p.Sender~=nil and p.Sender or "NONE")
             if keys[key] then return nil,"Duplicate proposal key" end; keys[key]=true
             local blocker,pBlocker=nil,nil
@@ -465,7 +465,7 @@ def parse_world_congress_response(lines: list[str], *, vote_tokens: set[str] | N
             if len(p) != 22:
                 malformed = True
                 continue
-            if (not valid_cells(p[1:4], "sss") or not p[3] or any(ord(c) < 32 or c == "|" for c in p[3])
+            if (not valid_cells(p[1:4], "sss") or not p[3].strip() or "; " in p[3] or any(ord(c) < 32 or c in "|\x7f" for c in p[3])
                     or (p[4] is not None and type(p[4]) is not int)
                     or not valid_cells(p[6:12], "sissss") or not valid_cells(p[16:18] + p[20:], "ssss")):
                 raise ValueError("Invalid proposal identity or description")
@@ -570,18 +570,23 @@ def encode_vote_preferences(votes: list[dict]) -> str:
         if set(vote) != ({"proposal_key", "option", "votes"} if is_prop else {"hash", "option", "target", "votes"}):
             raise ValueError("Use exactly hash/option/target/votes or proposal_key/option/votes.")
         o, n = vote["option"], vote["votes"]
-        if type(o) is not int or o not in (1, 2) or type(n) is not int or n < 1:
+        if type(o) is not int or o not in (1, 2) or type(n) is not int or not 1 <= n <= 2147483647:
             raise ValueError("option must be 1 or 2 and votes a positive integer.")
         if is_prop:
             key = vote["proposal_key"]
-            if not isinstance(key, str) or not key or any(ord(c) < 32 or c == "|" for c in key):
+            if (not isinstance(key, str) or "; " in key or not re.fullmatch(r".+_-?[0-9]+_(?:-?[0-9]+|NONE)", key)
+                    or any(ord(c) < 32 or c in "|\x7f" for c in key)):
                 raise ValueError("proposal_key must be the exact nonempty native key from the query.")
+            key.encode("utf-8")
             kind, details = "proposal", ""
         else:
             h, t = vote["hash"], vote["target"]
-            if type(h) is not int: raise ValueError("hash must be an integer.")
-            if not (type(t) is int and t >= 0) and not (isinstance(t, str) and t and not any(ord(c) < 32 for c in t)):
+            if type(h) is not int or not -2147483648 <= h <= 4294967295:
+                raise ValueError("hash must be a native 32-bit integer.")
+            if not (type(t) is int and 0 <= t <= 2147483647) and not (isinstance(t, str) and t.strip() and not any(ord(c) < 32 for c in t)):
                 raise ValueError("target must be a nonnegative integer or a non-empty raw string.")
+            if isinstance(t, str):
+                t.encode("utf-8")
             key, kind, details = str(h), "resolution", f", hash={h}, t={json.dumps(t, ensure_ascii=False)}"
         if (kind, key) in seen: raise ValueError("Each resolution hash or proposal key must appear only once.")
         seen.add((kind, key))
