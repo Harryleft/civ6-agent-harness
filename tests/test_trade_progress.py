@@ -717,3 +717,20 @@ def test_unrelated_player_in_counter_is_not_the_counterparty(quick_trade):
         result = asyncio.run(state.test_trade(1, [{"type": "GOLD", "amount": 10}], []))
         assert "OUTCOME_UNKNOWN" in result and "They give:" not in result
     assert state.diplomacy_pending and conn.lua.eval("#sent_actions") == 1
+
+
+@pytest.mark.parametrize("role", ["false", "0", "nil"])
+def test_trade_with_a_city_state_cannot_clear_the_working_deal(role, quick_trade):
+    conn = TradeConn()
+    conn.setup("working_outgoing={{}};Players[1].IsMajor=function() return " + role + " end")
+    answer = asyncio.run(GameState(conn).test_trade(1, [{"type": "GOLD", "amount": 1}], []))
+    assert "NOT_SUBMITTED" in answer
+    assert conn.lua.eval("requests==0 and #sent_actions==0 and #working_outgoing==1")
+
+
+def test_empty_offer_does_not_leave_a_ghost_request():
+    from civ_api import server
+    from test_server import make_ctx
+    answer = asyncio.run(server.propose_trade(make_ctx(), 1, mode="test"))
+    assert answer.outcome["status"] == "not_submitted"
+    assert answer.outcome["data"]["submitted"] is False

@@ -637,9 +637,14 @@ def narrate_pending_deals(context: lq.DiplomacyContext) -> str:
 
 def narrate_deal_options(opts: lq.DealOptions) -> str:
     def res_sec(side, lux, strat, known):
+        terms = opts.resource_terms.get("OURS" if side == "Our" else "THEIRS", [])
+        def quote(name, code, duration):
+            length = "duration unknown" if duration is None else (f"{duration} turns" if duration else "one-time")
+            return f"{name}={code} ({length})"
         title = f"{side} tradeable resources" if known else f"{side} resource eligibility unknown"
         return [f"\n{title}:", fragment(f"  Luxuries: {', '.join(lux)}", bool(lux)),
                 fragment(f"  Strategics: {', '.join(strat)}", bool(strat)),
+                fragment("  Terms: " + ", ".join(quote(*term) for term in terms), bool(terms) and known),
                 fragment("  None currently offered.", known and not (lux or strat))]
     def city_sec(side, cities, known):
         if not known:

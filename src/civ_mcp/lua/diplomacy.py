@@ -340,6 +340,7 @@ def build_deal_options_query(other_player_id: int) -> str:
            f'if target==me then {_bail("ERR:SELF_TARGET|Choose another player")} end\n'
            f'if not Players[target] or Players[target]:IsAlive()~=true then {_bail(f"ERR:INVALID_PLAYER|Player {other_player_id} not found")} end\n'
            f'if pDiplo:HasMet(target)~=true then {_bail(f"ERR:NOT_MET|Have not met player {other_player_id}")} end\n'
+           f'if observed(function() return Players[target]:IsMajor() end)~=true then {_bail("ERR:TARGET_NOT_MAJOR|Choose a major civilization from diplomacy list")} end\n'
            'local war=observed(function() return pDiplo:IsAtWarWith(target) end)\n'
            f'if type(war)~="boolean" then {_bail("ERR:RELATIONSHIP_UNKNOWN|Cannot verify peace for trade")} end')
     return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + LUA_DENSE_LEN + _LUA_READ + hdr + """
@@ -366,9 +367,11 @@ local function choices(source,dest,kind)
  for i=1,n do
   local item=items[i]
   if type(item)~="table" or item.Type~=kind or type(item.IsValid)~="boolean" then return nil end
-  if item.IsValid then
-   if not integer(item.ForType) or seen[item.ForType] then return nil end
+  if kind==DealItemTypes.RESOURCES or item.IsValid then
+   if not integer(item.ForType) or item.ForType<0 or seen[item.ForType] then return nil end
    seen[item.ForType]=true
+  end
+  if item.IsValid then
    result[#result+1]=item
   end
  end
@@ -383,12 +386,13 @@ for _,source in ipairs({me,target}) do
   for _,item in ipairs(items) do
    local row=GameInfo.Resources[item.ForType]
    if not row or row.Index~=item.ForType or not integer(item.MaxAmount) or item.MaxAmount<=0 then return nil end
-   result[#result+1]={Locale.Lookup(row.Name),row.ResourceType,row.ResourceClassType,item.MaxAmount}
+   if not integer(item.Duration) or item.Duration<0 then return nil end
+   result[#result+1]={Locale.Lookup(row.Name),row.ResourceType,row.ResourceClassType,item.MaxAmount,item.Duration}
   end
   return result
  end)
  emit("RES_KNOWN",side,offers~=nil)
- for _,r in ipairs(offers or {}) do emit("RES",r[1],r[2],r[3],ours and r[4] or 0,ours and 0 or r[4]) end
+ for _,r in ipairs(offers or {}) do emit("RES",r[1],r[2],r[3],ours and r[4] or 0,ours and 0 or r[4],r[5]) end
  local towns=observed(function()
   local items=choices(source,dest,DealItemTypes.CITIES)
   if not items then return nil end
@@ -435,7 +439,7 @@ print("DEAL_OPTIONS_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows})
 
 def parse_deal_options_response(lines: list[str], *, expected_player: int | None = None) -> DealOptions:
     singles, directional = {}, {}
-    offers, towns = {}, {}
+    offers, towns, definitions, city_slots = {}, {}, {}, set()
     for tag, *fields in decode_rows(lines, "DEAL_OPTIONS_JSON"):
         if tag in ("CIV", "CIV_AT_WAR", "ECON", "OB", "ALLIANCE"):
             if tag in singles:
@@ -460,22 +464,26 @@ def parse_deal_options_response(lines: list[str], *, expected_player: int | None
                 raise ValueError("Invalid trade eligibility")
             directional[tag, side] = value
         elif tag == "RES":
-            if not valid_cells(fields, "sssii"):
+            if not (valid_cells(fields, "sssii") or valid_cells(fields, "sssiii")):
                 raise ValueError("Malformed trade resource")
-            name, resource, kind, ours, theirs = fields
+            name, resource, kind, ours, theirs = fields[:5]
+            duration = fields[5] if len(fields) == 6 else None
             side = "OURS" if ours else "THEIRS"
-            if (not name or not resource.startswith("RESOURCE_") or (side, resource) in offers
+            if (not name.strip() or not re.fullmatch(r"RESOURCE_[A-Z0-9_]+", resource) or (side, resource) in offers
+                    or (duration is not None and duration < 0)
+                    or definitions.setdefault(resource, (name, kind)) != (name, kind)
                     or kind not in ("RESOURCECLASS_LUXURY", "RESOURCECLASS_STRATEGIC")
                     or min(ours, theirs) != 0 or max(ours, theirs) <= 0):
                 raise ValueError("Invalid directional resource offer")
-            offers[side, resource] = name, kind, max(ours, theirs)
+            offers[side, resource] = name, kind, max(ours, theirs), duration
         elif tag == "CITY":
             if not valid_cells(fields[:3], "sis") or len(fields) != 5:
                 raise ValueError("Malformed trade city")
             side, city, name, pop, capital = fields
-            if (side not in ("OURS", "THEIRS") or city < 0 or not name or (side, city) in towns
+            if (side not in ("OURS", "THEIRS") or not 0 <= city <= 0xFFFFFFFF or not name.strip() or (side, city % 65536) in city_slots
                     or capital is not False or (pop is not None and (type(pop) is not int or pop < 1))):
                 raise ValueError("Invalid trade city identity or population")
+            city_slots.add((side, city % 65536))
             towns[side, city] = TradeableCity(city, name, pop, capital)
         else:
             raise ValueError("Unknown trade option")
@@ -486,7 +494,7 @@ def parse_deal_options_response(lines: list[str], *, expected_player: int | None
     elif len(singles) != 4 or len(directional) != 6:
         raise ValueError("Incomplete trade summaries")
     civ, econ = singles["CIV_AT_WAR" if war else "CIV"], singles["ECON"]
-    if (not valid_cells(civ, "is") or not 0 <= civ[0] <= 62 or not civ[1]
+    if (not valid_cells(civ, "is") or not 0 <= civ[0] <= 62 or not civ[1].strip()
             or (expected_player is not None and civ[0] != expected_player)):
         raise ValueError("Wrong trade partner")
     if (len(econ) != 6 or not valid_cells(econ[:2] + econ[3:5], "nnnn")
@@ -506,9 +514,10 @@ def parse_deal_options_response(lines: list[str], *, expected_player: int | None
                        our_city_offers_known=directional["CITY_KNOWN", "OURS"],
                        their_city_offers_known=directional["CITY_KNOWN", "THEIRS"],
                        our_captive_offers=directional["CAPTIVES", "OURS"], their_captive_offers=directional["CAPTIVES", "THEIRS"])
-    for (side, _), (name, kind, amount) in offers.items():
+    for (side, resource), (name, kind, amount, duration) in offers.items():
         if not directional["RES_KNOWN", side]:
             raise ValueError("Unverified resource offers")
+        opts.resource_terms.setdefault(side, []).append((name, resource, duration))
         lux, strat = (opts.our_luxuries, opts.our_strategics) if side == "OURS" else (opts.their_luxuries, opts.their_strategics)
         (lux if kind == "RESOURCECLASS_LUXURY" else strat).append(f"{name} x{amount}" if amount > 1 else name)
     for (side, _), town in towns.items():

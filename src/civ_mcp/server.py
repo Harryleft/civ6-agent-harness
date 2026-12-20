@@ -651,7 +651,10 @@ async def propose_trade(ctx: Context, other_player_id: EntityId, offer_gold: int
     request_items = _trade_items(request_gold, request_gold_per_turn, request_resources, request_favor, request_open_borders)
     if joint_war_target is not None:
         request_items.append({"type": "WAR_AGREEMENT", "target": joint_war_target, **({"war_type": joint_war_type} if joint_war_type is not None else {})})
-    if not offer_items and not request_items: return "Error: must specify at least one offer or request item"
+    if not offer_items and not request_items:
+        return ResultText("Error: must specify at least one offer or request item", kind="action",
+                          status="not_submitted", code="INVALID_TOOL_ARGUMENT",
+                          data={"submitted": False, "next_command": f"trade options {other_player_id}"})
     gs, tool = _get_game(ctx), "test_trade" if mode == "test" else "propose_trade"
     return await _logged(ctx, tool, {"other_player_id": other_player_id, "offer_items": offer_items, "request_items": request_items},
                          lambda: (gs.test_trade if mode == "test" else gs.propose_trade)(other_player_id, offer_items, request_items))

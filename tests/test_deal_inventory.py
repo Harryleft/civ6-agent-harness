@@ -16,8 +16,8 @@ DealDirection={OUTGOING=1}
 DealItemTypes.RESOURCES=3; DealItemTypes.CITIES=4
 DealManager.GetWorkingDeal=function() return {} end
 GameInfo.Resources={[3]={Index=3,Name="Niter",ResourceType="RESOURCE_NITER",ResourceClassType="RESOURCECLASS_STRATEGIC"}}
-ours={Type=3,ForType=3,IsValid=true,MaxAmount=25}
-theirs={Type=3,ForType=3,IsValid=false,MaxAmount=12}
+ours={Type=3,ForType=3,IsValid=true,MaxAmount=25,Duration=0}
+theirs={Type=3,ForType=3,IsValid=false,MaxAmount=12,Duration=0}
 town={Type=4,ForType=131073,ForTypeName="Town",IsValid=true,MaxAmount=0}
 DealManager.GetPossibleDealItems=function(source,dest,kind)
  if kind==3 then return {source==0 and ours or theirs} end
@@ -153,3 +153,58 @@ def test_trade_resource_index_must_match_the_native_deal():
     opts = read(conn)
     assert not opts.our_resource_offers_known and not opts.our_strategics
     assert opts.their_resource_offers_known and opts.their_city_offers_known
+
+
+@pytest.mark.parametrize("major", ["false", "0", "nil"])
+def test_city_state_or_unknown_role_cannot_supply_trade_options(major):
+    conn = egypt()
+    conn.lua.execute(f"Players[2].IsMajor=function() return {major} end")
+    with pytest.raises(ValueError, match="MAJOR"):
+        read(conn)
+
+
+def test_localized_resource_quote_names_an_executable_identifier_per_direction():
+    conn = egypt()
+    conn.lua.execute("""
+GameInfo.Resources[3].Name='硝石';ours.Duration=0
+theirs.IsValid=true;theirs.Duration=30
+""")
+    text = narrate.narrate_deal_options(read(conn))
+    ours, theirs = text.split("Their tradeable resources")
+    assert "硝石 x25" in ours and "RESOURCE_NITER" in ours and "one-time" in ours
+    assert "硝石 x12" in theirs and "RESOURCE_NITER" in theirs and "30 turns" in theirs
+
+
+@pytest.mark.parametrize("change", [
+    "ours.Duration=-1", "ours.Duration=1.5",
+    "local a=DealManager.GetPossibleDealItems;DealManager.GetPossibleDealItems=function(s,d,k,w) "
+    "if s==0 and k==3 then return {ours,theirs} end;return a(s,d,k,w) end",
+])
+def test_unusable_or_conflicting_native_quote_stays_local_to_its_direction(change):
+    conn = egypt()
+    conn.lua.execute(change)
+    value = read(conn)
+    assert not value.our_resource_offers_known and not value.our_strategics
+    assert value.their_resource_offers_known and value.our_city_offers_known
+
+
+@pytest.mark.parametrize("tag,index,bad", [
+    ("CIV", 2, " "), ("RES", 1, " "), ("RES", 2, "RESOURCE_"),
+    ("RES", 2, "RESOURCE_oil"), ("RES", 2, "RESOURCE_OIL,RESOURCE_JADE"),
+    ("CITY", 3, " "), ("CITY", 2, 4294967296),
+])
+def test_trade_labels_and_keys_are_usable_in_an_order(tag, index, bad):
+    rows = [list(row) for row in ROWS]
+    next(r for r in rows if r[0] == tag)[index] = bad
+    with pytest.raises(ValueError):
+        lua.parse_deal_options_response(frame(rows))
+
+
+@pytest.mark.parametrize("extra", [
+    ["RES", "Iron", "RESOURCE_NITER", "RESOURCECLASS_STRATEGIC", 0, 2],
+    ["RES", "Niter", "RESOURCE_NITER", "RESOURCECLASS_LUXURY", 0, 2],
+    ["CITY", "OURS", 196609, "Other", 6, False],
+])
+def test_resource_definition_and_city_slot_cannot_disagree(extra):
+    with pytest.raises(ValueError):
+        lua.parse_deal_options_response(frame(ROWS + [extra]))

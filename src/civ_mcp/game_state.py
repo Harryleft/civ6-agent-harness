@@ -507,6 +507,7 @@ end
         deal = lq.parse_deal_options_response(rows, expected_player=other_player_id)
         if final:
             deal.game_over, deal.alliance_eligible = True, False
+            deal.resource_terms.clear()
             deal.our_luxuries, deal.their_luxuries, deal.our_strategics, deal.their_strategics = [], [], [], []
             deal.our_cities, deal.their_cities, deal.our_captive_offers, deal.their_captive_offers = [], [], [], []
         return deal
