@@ -81,7 +81,7 @@ end
 DealManager.GetWorkingDeal=function(direction) return dealFor(direction) end
 DealManager.ClearWorkingDeal=function(direction) if direction==DealDirection.OUTGOING then working_outgoing={} end end
 DealManager.HasPendingDeal=function() return pending end
-DealManager.SendWorkingDeal=function(action) table.insert(sent_actions,action); if action==9 then inspect_count=inspect_count+1 end; queue_response(action) end
+DealManager.SendWorkingDeal=function(action) sent_items=working_outgoing; table.insert(sent_actions,action); if action==9 then inspect_count=inspect_count+1 end; queue_response(action) end
 DealManager.AreWorkingDealsEqual=function() return true end
 DealProposalAction={ACCEPTED=1,REJECTED=2,EQUALIZE=3,PROPOSED=4,ADJUSTED=5,PENDING=6,EQUALIZE_FAILED=7,INSPECT=9}
 DealValidationResult={VALID=0}
@@ -401,12 +401,12 @@ def test_native_ongoing_war_agreement_binds_counterpart_target_type_and_duration
     conn=WarTradeConn();state=GameState(conn)
     result=asyncio.run(state.test_trade(1,[],[{'type':'WAR_AGREEMENT','target':2}]))
     assert 'cleanup confirmed' in result and 'NOT_SUBMITTED' not in result
-    assert conn.lua.eval('#working_outgoing')==1
-    assert conn.lua.eval('working_outgoing[1]:GetFromPlayerID()')==1
-    assert conn.lua.eval('working_outgoing[1]:GetSubType()')==-1258934878
-    assert conn.lua.eval('working_outgoing[1]:GetValueType()')==2
-    assert conn.lua.eval('working_outgoing[1]:GetDuration()')==25
-    assert conn.lua.eval('working_outgoing[1]:GetParameterValue("WarType")')==1941490022
+    assert conn.lua.eval('#sent_items')==1
+    assert conn.lua.eval('sent_items[1]:GetFromPlayerID()')==1
+    assert conn.lua.eval('sent_items[1]:GetSubType()')==-1258934878
+    assert conn.lua.eval('sent_items[1]:GetValueType()')==2
+    assert conn.lua.eval('sent_items[1]:GetDuration()')==25
+    assert conn.lua.eval('sent_items[1]:GetParameterValue("WarType")')==1941490022
     assert list(conn.lua.globals().sent_actions.values())==[3]
 
 
@@ -427,13 +427,13 @@ end
 ''')
     result=asyncio.run(state.test_trade(1,[],[{'type':'WAR_AGREEMENT','target':2}]))
     assert 'cleanup confirmed' in result and 'NOT_SUBMITTED' not in result
-    assert conn.lua.eval('#working_outgoing')==2
-    assert conn.lua.eval('working_outgoing[1]:GetFromPlayerID()')==0
-    assert conn.lua.eval('working_outgoing[2]:GetFromPlayerID()')==1
+    assert conn.lua.eval('#sent_items')==2
+    assert conn.lua.eval('sent_items[1]:GetFromPlayerID()')==0
+    assert conn.lua.eval('sent_items[2]:GetFromPlayerID()')==1
     for index in (1,2):
-        assert conn.lua.eval(f'working_outgoing[{index}]:GetValueType()')==2
-        assert conn.lua.eval(f'working_outgoing[{index}]:GetParameterValue("WarType")')==1941490022
-        assert conn.lua.eval(f'working_outgoing[{index}]:GetDuration()')==25
+        assert conn.lua.eval(f'sent_items[{index}]:GetValueType()')==2
+        assert conn.lua.eval(f'sent_items[{index}]:GetParameterValue("WarType")')==1941490022
+        assert conn.lua.eval(f'sent_items[{index}]:GetDuration()')==25
     assert list(conn.lua.globals().sent_actions.values())==[3]
 
 
@@ -465,7 +465,7 @@ def test_ambiguous_native_war_types_require_explicit_matching_selector(selected,
     result=asyncio.run(state.test_trade(1,[],[intent]))
     if selected==1941490022:
         assert 'NOT_SUBMITTED' not in result
-        assert conn.lua.eval('working_outgoing[1]:GetParameterValue("WarType")')==selected
+        assert conn.lua.eval('sent_items[1]:GetParameterValue("WarType")')==selected
         assert list(conn.lua.globals().sent_actions.values())==[3]
     else:
         assert ('WAR_OPTIONS_AMBIGUOUS' if selected is None else 'WAR_OPTIONS_NONE') in result
@@ -734,3 +734,60 @@ def test_empty_offer_does_not_leave_a_ghost_request():
     answer = asyncio.run(server.propose_trade(make_ctx(), 1, mode="test"))
     assert answer.outcome["status"] == "not_submitted"
     assert answer.outcome["data"]["submitted"] is False
+
+
+def test_trade_refuses_an_existing_draft_before_requesting_session(quick_trade):
+    conn = TradeConn()
+    conn.setup("prior=dealFor(DealDirection.OUTGOING):AddItemOfType(DealItemTypes.GOLD,0); prior:SetAmount(17)")
+    result = asyncio.run(GameState(conn).test_trade(1, [{"type":"GOLD","amount":5}], []))
+    assert "EXISTING_DRAFT" in result
+    assert conn.lua.eval("requests==0 and #working_outgoing==1 and working_outgoing[1]==prior and prior.amount==17")
+
+
+@pytest.mark.parametrize("case", ["match", "counter", "invalid", "external", "ignored", "retry"])
+def test_closed_trade_only_discards_its_own_terms(case, quick_trade):
+    class DraftConn(TradeConn):
+        lost = False
+
+        def response_event(self, action):
+            return super().response_event(action) + (";working_incoming[1].amount=4" if case=="counter" else "")
+
+        async def execute_in_named_state(self, name, source, timeout=5):
+            result = await super().execute_in_named_state(name, source, timeout)
+            if case=="retry" and "TRADE_FINISH|" in source and not self.lost:
+                self.lost = True
+                self.setup("dealFor(DealDirection.OUTGOING):AddItemOfType(DealItemTypes.GOLD,0):SetAmount(5)")
+                raise TimeoutError()
+            return result
+
+    conn = DraftConn()
+    conn.setup("""
+    clears=0
+    local clear=DealManager.ClearWorkingDeal
+    DealManager.ClearWorkingDeal=function(dir,...)
+      assert(dir==DealDirection.OUTGOING)
+      clears=clears+1
+      if not ignore_clear then clear(dir,...) end
+    end
+    """)
+    if case=="invalid":
+        conn.setup("local get=dealFor; DealManager.GetWorkingDeal=function(dir) local d=get(dir);d.Validate=function() return 8 end;return d end")
+    if case=="external":
+        conn.setup("Events.DiplomacySessionClosed.Add(function() working_outgoing[1].amount=19 end)")
+    if case=="ignored":
+        conn.setup("ignore_clear=true")
+    state = GameState(conn)
+    result = asyncio.run(state.test_trade(1, [{"type":"GOLD","amount":5}], []))
+    if case=="retry":
+        assert conn.lost
+        result = asyncio.run(state.test_trade(1, [{"type":"GOLD","amount":5}], []))
+    assert "cleanup confirmed" in result and not state.diplomacy_pending
+    if case in ("external","ignored"):
+        assert "DRAFT_PRESERVED" in result
+        assert conn.lua.eval("working_outgoing[1].amount") == (19 if case=="external" else 5)
+    elif case=="retry":
+        assert conn.lua.eval("clears==1 and #working_outgoing==1 and #sent_actions==1")
+    else:
+        assert conn.lua.eval("clears==1 and #working_outgoing==0")
+        if case!="invalid":
+            assert conn.lua.eval("#working_incoming==1")

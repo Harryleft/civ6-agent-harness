@@ -172,8 +172,10 @@ local function blocked()
  end end
 end
 local ok,reason=pcall(blocked); if not ok or reason then print("TRADE|NOT_SUBMITTED|"..tostring(reason or "UNKNOWN")); return end
-observer.trade={{token={json.dumps(token)},target=target,stage="OPEN_ENTERED",afterSeq=observer.seq}}; DealManager.ClearWorkingDeal(DealDirection.OUTGOING,me,target)
-local deal=DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target); if not deal or deal:GetItemCount()~=0 then observer.trade.finished=true; print("TRADE|NOT_SUBMITTED|EMPTY_DEAL_UNKNOWN"); return end
+local count=observed(function() return DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target):GetItemCount() end)
+if count~=0 then print(type(count)=="number" and count>0 and "TRADE|NOT_SUBMITTED|EXISTING_DRAFT" or "TRADE|NOT_SUBMITTED|EMPTY_DEAL_UNKNOWN"); return end
+if observed(currentScope)~=scope then print("TRADE|NOT_SUBMITTED|SCOPE_CHANGED"); return end
+observer.trade={{token={json.dumps(token)},target=target,stage="OPEN_ENTERED",afterSeq=observer.seq}}
 DiplomacyManager.RequestSession(me,target,"MAKE_DEAL"); observer.trade.stage="OPEN_REQUESTED"; print("TRADE|OPEN_REQUESTED")
 '''
 
@@ -356,7 +358,7 @@ local checked,current=pcall(fingerprint,deal)
 if not checked or current~=receipt.original then prepared,prepareError=false,"TERMS_CHANGED" end
 local gOK,still=pcall(ready)
 if not gOK or not still or receipt~=__civmcp_trade_deal or receipt.token~={json.dumps(token)} or receipt.sid~=sid or receipt.target~=target or receipt.sent~=false then print("TRADE|UNKNOWN|SESSION_CHANGED"); return end
-if not prepared and checked then receipt.original=current end
+if not prepared and checked then receipt.original=current; receipt.preserve=true end
 if not prepared or deal:GetItemCount()~=expectedItems or not valid or isValid~=true then receipt.failed=true; receipt.reason=not prepared and tostring(prepareError) or "TERMS_UNAVAILABLE"; print("TRADE_PREPARE|NOT_SUBMITTED|TERMS_UNAVAILABLE"); return end
 if not receipt.original then receipt.failed=true; print("TRADE_PREPARE|NOT_SUBMITTED|TERMS_UNKNOWN"); return end
 receipt.sent=true; DealManager.SendWorkingDeal(DealProposalAction.{action},me,target); print("TRADE|SENT"); print("TRADE_ORIGINAL|"..__civmcp_trade_deal.original)
@@ -409,7 +411,7 @@ def build_trade_closed(nonce: str, token: str, finish: bool = False) -> str:
 def build_trade_deal_receipt(scope: str, token: str) -> str:
     return _scope() + LUA_TOKEN_RECEIPT + f'''if currentScope()~={json.dumps(scope)} or ContextPtr:GetID()~="DiplomacyDealView" then print("TRADE_RECEIPT|UNKNOWN"); return end
 local r=receiptToken(__civmcp_trade_deal,{json.dumps(token)}); if not r or (r.sent~=true and r.failed~=true) then print("TRADE_RECEIPT|UNKNOWN"); return end
-if r.failed and r.sent==false then print("TRADE_PREPARE|NOT_SUBMITTED|"..(r.reason or "TERMS_UNAVAILABLE")) end; if r.original then print("TRADE_ORIGINAL|"..r.original) end; print(ContextPtr:IsHidden() and "TRADE_VIEW|HIDDEN" or "TRADE_VIEW|VISIBLE")
+if r.failed and r.sent==false then print("TRADE_PREPARE|NOT_SUBMITTED|"..(r.reason or "TERMS_UNAVAILABLE")) end; if r.original and not r.preserve then print("TRADE_ORIGINAL|"..r.original) end; print(ContextPtr:IsHidden() and "TRADE_VIEW|HIDDEN" or "TRADE_VIEW|VISIBLE")
 '''
 
 def build_trade_accept(scope: str, target: int, sid: int, token: str, signature: str) -> str:
@@ -484,7 +486,28 @@ if trade.action~=DealProposalAction.ACCEPTED or not trade.evaluation or trade.ev
 local k=record.variant; if DiplomacyManager.GetKeyName(k.StatementType)~="MAKE_DEAL" or DiplomacyManager.GetKeyName(k.StatementSubType)~="HUMAN_ACCEPT_DEAL" or k.FromPlayer~=target or k.RespondingToDealAction~=0 or k.DealAction~=0 then print("TRADE_FINAL|WAITING"); return end; print("TRADE_FINAL|HUMAN_ACCEPT_DEAL|"..record.seq)
 '''
 
-def build_trade_finish(nonce: str, token: str) -> str: return _trade(nonce, token) + 'if not trade.closed then print("TRADE_FINISH|UNKNOWN"); return end; trade.finished=true; print("TRADE_FINISH|CONFIRMED")\n'
+def build_trade_finish(nonce: str, token: str, target: int, sid: int, original: str | None, counter: str | None) -> str:
+    # The native UI can leave either side's last evaluation in the outgoing slot.
+    # Cache the result before acknowledging so a retry never deletes a later draft.
+    return _trade(nonce, token) + _fingerprint() + f'''if not trade.closed or trade.sid~={int(sid)} or target~={int(target)} then print("TRADE_FINISH|UNKNOWN"); return end
+if not trade.finishResult then
+ local function outgoing() return DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target) end
+ local function discardOwned()
+  local sig=fingerprint(outgoing())
+  if sig=="" then return true end
+  if not sig or (sig~={json.dumps(original or "")} and sig~={json.dumps(counter or "")}) then return false end
+  local active=DiplomacyManager.FindOpenSessionID(me,target)
+  if active~=nil and (type(active)~="number" or not (active<0)) then return false end
+  if DiplomacyManager.HasQueuedSession(me)~=false or DealManager.HasPendingDeal(me,target)~=false then return false end
+  if fingerprint(outgoing())~=sig or currentScope()~=scope or observer.trade~=trade then return false end
+  DealManager.ClearWorkingDeal(DealDirection.OUTGOING,me,target)
+  return fingerprint(outgoing())==""
+ end
+ trade.finishResult=observed(discardOwned)==true and "CONFIRMED" or "DRAFT_PRESERVED"
+ trade.finished=true
+end
+print("TRADE_FINISH|"..trade.finishResult)
+'''
 
 
 def build_trade_diagnostics(nonce: str, scope: str, token: str, sid: int | None) -> str:

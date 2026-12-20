@@ -346,7 +346,9 @@ class DiplomacyProgress:
                         rows = await _deal(gs.conn, native.build_trade_deal_receipt(self.observer_scope, attempt.token))
                         originals, failures = tagged_values(rows, "TRADE_ORIGINAL|"), [r.split("|", 2)[2] for r in rows if r.startswith("TRADE_PREPARE|NOT_SUBMITTED|")]
                         if len(originals) > 1 or len(failures) > 1 or "TRADE_RECEIPT|UNKNOWN" in rows: return self.trade_summary()
-                        if failures: attempt.result, attempt.phase = f"ERR:NOT_SUBMITTED|{failures[0]}; no proposal or equalize was sent.", "PREPARE_EXIT_READY"
+                        if failures:
+                            attempt.original = originals[0] if originals else None
+                            attempt.result, attempt.phase = f"ERR:NOT_SUBMITTED|{failures[0]}; no proposal or equalize was sent.", "PREPARE_EXIT_READY"
                         elif not originals: return self.trade_summary()
                         else: attempt.original, attempt.phase = originals[0], "RESPONSE_WAIT"
                     if attempt.phase in ("RESPONSE_WAIT", "ACCEPT_WAIT"):
@@ -403,8 +405,11 @@ class DiplomacyProgress:
                         attempt.phase = "CLEANUP"
                     if attempt.phase == "CLEANUP":
                         if (cleanup := await gs._diplomacy_cleanup.close(gs.conn, journal_id=attempt.journal_id)).status != "confirmed": return (attempt.result or "") + "\n" + cleanup.message
-                        if await cont_act(native.build_trade_finish(self.nonce, attempt.token)) != ["TRADE_FINISH|CONFIRMED"]: return self.trade_summary()
+                        finish = await cont_act(native.build_trade_finish(self.nonce, attempt.token, attempt.target, attempt.sid, attempt.original, attempt.counter))
+                        if finish not in (["TRADE_FINISH|CONFIRMED"], ["TRADE_FINISH|DRAFT_PRESERVED"]): return self.trade_summary()
                         result = (attempt.result or "Native trade session closed.") + "\n" + cleanup.message
+                        if finish == ["TRADE_FINISH|DRAFT_PRESERVED"]:
+                            result += "\nDRAFT_PRESERVED | Could not confirm an empty outgoing draft. Review the draft before the next trade."
                         complete_submission(attempt.journal_id); self.trade = None; return result
         except (OSError, TimeoutError, LuaError, ValueError, IndexError): pass
         return (attempt.result + "\n" if attempt.result else "") + self.trade_summary()
