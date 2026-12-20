@@ -3,7 +3,7 @@ from copy import deepcopy
 
 import pytest
 
-from civ_mcp.planning.observations import changes
+from civ_api import observation_changes as changes
 from test_decision_domains import Egypt
 
 

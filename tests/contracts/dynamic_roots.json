@@ -860,6 +860,11 @@
       "symbol": "tests/test_envoy_interleavings.py::short_confirmation"
     },
     {
+      "name": "short_confirmation",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_envoy_receipts.py::short_confirmation"
+    },
+    {
       "name": "sparse_timelines",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_formal_domains.py::sparse_timelines"

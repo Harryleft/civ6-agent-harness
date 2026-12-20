@@ -614,6 +614,7 @@ fast_confirmation  # tests/test_diplomacy_response_confirmation.py::fast_confirm
 clock  # tests/test_end_turn.py::clock
 quick_confirmation  # tests/test_envoy_confirmation.py::quick_confirmation
 short_confirmation  # tests/test_envoy_interleavings.py::short_confirmation
+short_confirmation  # tests/test_envoy_receipts.py::short_confirmation
 sparse_timelines  # tests/test_formal_domains.py::sparse_timelines
 short_confirmation  # tests/test_friendship_confirmation_lua.py::short_confirmation
 fake_launch_seams  # tests/test_game_launcher.py::TestLaunch.fake_launch_seams

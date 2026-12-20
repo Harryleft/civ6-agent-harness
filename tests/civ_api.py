@@ -24,6 +24,7 @@ from civ_mcp import (
     tuner_client,
     version,
 )
+from civ_mcp.planning.observations import changes as observation_changes
 from civ_mcp.actions import (
     ActionIntent,
     ActionLifecycle,

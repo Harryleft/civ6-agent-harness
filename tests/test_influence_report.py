@@ -3,9 +3,7 @@ import asyncio
 
 import pytest
 
-from civ_api import GameState
-from civ_mcp.lua.governance import parse_city_states_response
-from civ_mcp.narrate import narrate_city_states
+from civ_api import GameState, narrate_city_states, parse_city_states_response
 from test_envoy_confirmation import review_state
 from test_envoy_readback import ChangedDuringRead
 
