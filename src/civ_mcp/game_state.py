@@ -1361,7 +1361,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             details={"target": target, "action": action}, scoped=True,
             build_query=lambda s, t: relationships.build_confirmation(target, action, t, s),
             build_submit=lambda t: relationships.build_request(target, action, t),
-            confirm=lambda r, _, t: relationships.parse_confirmation(r, t),
+            confirm=lambda r, s, t: relationships.parse_confirmation(r, t, action, s.owner, target),
             guidance=f"Run turn status to check for blocking popups. Repeat {entrypoint} with the original request to confirm only; get_diplomacy remains readable. ",
         )
 

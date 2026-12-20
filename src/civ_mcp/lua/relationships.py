@@ -6,13 +6,16 @@ from civ_mcp.lua._witness import W_CORE
 
 _PARTICIPANTS = W_CORE + '''
 local function checkParticipants(r)
+ assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  assert(Players[r.target] and Players[r.target]:IsAlive()==true,"INVALID_PLAYER")
  assert(Players[r.owner]:GetDiplomacy():HasMet(r.target)==true,"NOT_MET")
+ if r.action~="MAKE_PEACE" and not r.action:find("^DECLARE_.+_WAR$") then
+  assert(Players[r.target]:IsMajor()==true,"MAJOR_CIV_REQUIRED")
+ end
  local civ=PlayerConfigurations[r.target]:GetCivilizationTypeName()
  assert(type(civ)=="string" and civ:match("^CIVILIZATION_[A-Z0-9_]+$"),"TARGET_UNKNOWN")
  if civ~=r.targetCiv then r.invalid=true end
  assert(sameScope(r) and __civmcpRelationship==r,"PARTICIPANTS_CHANGED")
- assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
 end
 '''
 
@@ -22,6 +25,58 @@ _ACTIONS = {
     *diplomacy.ALLIANCE_ACTIONS,
 }
 
+# Additional participants can enter via a defensive pact or their suzerain.
+# Observe both endpoints. Do not infer an unobserved player's prior war status.
+_WAR_CONTACTS = '''
+local function warContacts(r)
+ local d=Players[r.owner]:GetDiplomacy()
+ local contacts,partial={},false
+ for id=0,62 do
+  if id~=r.owner and id~=r.target and Players[id] then
+   local ok,state=pcall(function()
+    local p=Players[id]
+    local alive=p:IsAlive()
+    if alive==false then return "inactive" end
+    if alive~=true then return nil end
+    local met=d:HasMet(id)
+    if met==false then return "unmet" end
+    if met~=true then return nil end
+    local ours=d:IsAtWarWith(id)
+    if type(ours)~="boolean" or p:GetDiplomacy():IsAtWarWith(r.owner)~=ours then return nil end
+    if d:HasMet(id)~=true or p:IsAlive()~=true then return nil end
+    return ours and "war" or "peace"
+   end)
+   if ok and state then contacts[id]=state else partial=true end
+  end
+ end
+ return contacts,partial
+end
+'''
+
+_WAR_RESULT = '''
+if not r.noop then
+ local after,partial=warContacts(r)
+ local joined,met={},{}
+ for id=0,62 do
+  if after[id]=="war" then
+   local before=r.warBefore and r.warBefore[id]
+   if before=="peace" then joined[#joined+1]=id
+   elseif before=="unmet" then met[#met+1]=id
+   elseif before~="war" then partial=true end
+  end
+ end
+ local ok,open=pcall(function()
+  local sid=DiplomacyManager.FindOpenSessionID(r.owner,r.target)
+  if sid==nil or sid==-1 then return "-" end
+  if sid~=r.sid or DiplomacyManager.IsSessionIDOpen(sid)~=true then return "?" end
+  local info=DiplomacyManager.GetSessionInfo(sid)
+  if info and info.FromPlayer==r.owner and info.ToPlayer==r.target then return tostring(sid) end
+  return "?"
+ end)
+ warDetails=table.concat({table.concat(joined,","),table.concat(met,","),
+     (partial or r.warPartial) and "partial" or "observed",ok and open or "?"},"|")
+end
+'''
 
 def supported(action: str) -> bool:
     return action in _ACTIONS
@@ -31,7 +86,8 @@ def build_request(target: int, action: str, token: str) -> str:
     body = (diplomacy._build_form_alliance(target, action.removeprefix('ALLIANCE_'))
             if action.startswith('ALLIANCE_') else diplomacy._build_propose_peace(target)
             if action == 'MAKE_PEACE' else diplomacy._build_send_diplo_action(target, action))
-    return _PARTICIPANTS + LUA_GAME_TERMINAL + diplomacy._native_relationship_lua() + f'''
+    watch_war = action in diplomacy.WAR_ACTIONS
+    return _PARTICIPANTS + (_WAR_CONTACTS if watch_war else "") + LUA_GAME_TERMINAL + diplomacy._native_relationship_lua() + f'''
 local token={json.dumps(token)}
 if __civmcpRelationship and __civmcpRelationship.token==token then
  print("OK:RELATIONSHIP_REQUESTED|"..token);print("{SENTINEL}");return
@@ -50,6 +106,13 @@ local function _rel_step(name, fn)
  if r.sid then checkSession(r.sid) end
  if name=="request" then
   local diplo=Players[r.owner]:GetDiplomacy()
+  {"r.warBefore,r.warPartial=warContacts(r)" if watch_war else ""}
+  if r.action:find("^DECLARE_.+_WAR$") then
+   assert(diplo:CanDeclareWarOn(r.target)==true,"CANNOT_DECLARE_WAR")
+  end
+  if r.action~="MAKE_PEACE" and not r.action:find("^ALLIANCE_") then
+   assert(diplo:IsDiplomaticActionValid("DIPLOACTION_"..r.action,r.target,true)==true,"DIPLOMATIC_PERMISSION_CHANGED")
+  end
   if r.cost~=nil then
    local present
    if r.action=="DIPLOMATIC_DELEGATION" then present=diplo:HasDelegationAt(r.target)
@@ -61,11 +124,21 @@ local function _rel_step(name, fn)
    local atWar=r.action=="MAKE_PEACE"
    assert(diplo:IsAtWarWith(r.target)==atWar and Players[r.target]:GetDiplomacy():IsAtWarWith(r.owner)==atWar,"WAR_STATE_CHANGED")
   end
+  -- The first session scan and the permission callbacks can themselves
+  -- observe new diplomacy. Leave any intervening conversation untouched.
+  assert(DiplomacyManager.HasQueuedSession(r.owner)==false,"DIPLOMACY_SESSION_QUEUED")
+  for id=0,63 do
+   if id~=r.owner and Players[id] then
+    local sid=DiplomacyManager.FindOpenSessionID(r.owner,id)
+    assert(sid==nil or sid==-1,"DIPLOMACY_SESSION_OPEN")
+   end
+  end
  end
  if not r.entered or name=="request" then
   assert(not gameTerminal(r.owner) and GameConfiguration.IsPaused()==false and Players[r.owner]:IsTurnActive()==true,"INACTIVE_TURN")
  end
  checkParticipants(r)
+ assert(r.token==token and r.target=={target} and r.action=={json.dumps(action)},"REQUEST_CHANGED")
  assert(not r.steps[name],"RELATIONSHIP_STAGE_ALREADY_ENTERED")
  r.entered=true;r.steps[name]={{entered=true}}
  local result=fn()
@@ -200,8 +273,10 @@ if Players[r.owner]:GetDiplomacy():IsAtWarWith(r.target)=={at_war}
  and Players[r.target]:GetDiplomacy():IsAtWarWith(r.owner)=={at_war} then print("RELATIONSHIP_EFFECT") end
 '''
             label='"Peace established with "..r.name' if action=='MAKE_PEACE' else '"War declared on "..r.name'
-    return _PARTICIPANTS + f'''
+    watch_war = action in diplomacy.WAR_ACTIONS
+    return _PARTICIPANTS + (_WAR_CONTACTS if watch_war else "") + f'''
 local r=__civmcpRelationship
+local warDetails
 local ok,result=pcall(function()
  assert(r and r.token=={json.dumps(token)} and r.owner=={scope.owner} and r.target=={target} and r.action=={json.dumps(action)},"RECEIPT_MISMATCH")
  assert(r.returned==true and (r.refused==nil or r.refused==true),"REQUEST_NOT_RETURNED")
@@ -248,6 +323,7 @@ local ok,result=pcall(function()
   checkParticipants(r);if r.dispose then r.dispose();r.dispose=nil end
   return r.name.." refused your "..(r.action=="DIPLOMATIC_DELEGATION" and "delegation" or "embassy")
  end
+ {_WAR_RESULT if watch_war else ""}
  local matched=false
  local function read()
   local print=function(row) if row=={json.dumps(expected)} then matched=true end end
@@ -260,21 +336,57 @@ local ok,result=pcall(function()
  assert(matched,"RELATIONSHIP_UNCONFIRMED")
  checkParticipants(r);if r.dispose then r.dispose();r.dispose=nil end
  if r.noop and not r.entered then
+  if r.action:find("^DECLARE_.+_WAR$") then
+   return "No new request submitted. Already at war with "..r.name..". Original declaration type not verified."
+  end
   return "No new request submitted. Existing relationship with "..r.name.." already satisfies "..r.action
  end
  return {label}
 end)
-if ok then print((r.refused and "RELATIONSHIP_REJECTED|" or r.noop and not r.entered and "RELATIONSHIP_UNCHANGED|" or "RELATIONSHIP_CONFIRMED|").."{token}|"..result)
+if ok and warDetails then print("WAR_CONFIRMED|{token}|"..result.."|"..warDetails)
+elseif ok then print((r.refused and "RELATIONSHIP_REJECTED|" or r.noop and not r.entered and "RELATIONSHIP_UNCHANGED|" or "RELATIONSHIP_CONFIRMED|").."{token}|"..result)
 else print("RELATIONSHIP_OBSERVED|{token}|"..tostring(result)) end
 print("{SENTINEL}")
 '''
 
 
-def parse_confirmation(rows: list[str], token: str) -> str | None:
+def parse_confirmation(rows: list[str], token: str, action: str, owner: int, target: int) -> str | None:
     evidence = [row for row in rows if row != SENTINEL and not row.startswith("ACTION_IDENTITY|")]
     if len(evidence) != 1:
         return None
     parts = evidence[0].split("|")
+    if action in diplomacy.WAR_ACTIONS and parts[0] != "RELATIONSHIP_UNCHANGED":
+        if len(parts) != 7 or parts[:2] != ["WAR_CONFIRMED", token] or not parts[2].strip():
+            return None
+        _, _, message, joined, new, coverage, sid = parts
+        ids = set()
+        data = dict(relationship_result="war_declared", submitted=True, war_observation=coverage)
+        if coverage not in ("partial", "observed"):
+            return None
+        for field, raw, label in (("additional_war_opponents", joined, "Additional opponents previously at peace"),
+                                  ("newly_met_war_opponents", new, "New contacts already at war with us")):
+            values = []
+            for item in raw.split(",") if raw else ():
+                if not item.isascii() or not item.isdecimal() or len(item) > 2:
+                    return None
+                pid = int(item)
+                if pid > 62 or pid in (owner, target) or pid in ids or str(pid) != item:
+                    return None
+                ids.add(pid)
+                values.append(pid)
+            data[field] = values
+            if values:
+                message += f". {label} (player IDs): {raw}"
+        if coverage == "partial":
+            message += ". Other war participants incompletely observed"
+        if sid != "-":
+            if sid != "?":
+                if not sid.isascii() or not sid.isdecimal() or len(sid) > 10 or int(sid) > 0xFFFFFFFF:
+                    return None
+                data["open_session_id"] = int(sid)
+            message += ". Check diplomacy pending for remaining dialogue"
+            data["next_command"] = "diplomacy pending"
+        return ResultText("ACCEPTED|" + message, kind="action", status="confirmed", data=data)
     if len(parts) != 3 or parts[1] != token or not parts[2].strip():
         return None
     tag, _, message = parts

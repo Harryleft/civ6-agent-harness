@@ -339,8 +339,7 @@ class ActionLifecycle:
                         if pending.kind == "city_focus":
                             data["focus"] = pending.details["item"]
                         if pending.kind == "relationship" and isinstance(confirmed, ResultText):
-                            data.update(relationship_result=confirmed.outcome["data"]["relationship_result"],
-                                        diplomatic_action=pending.details["action"])
+                            data.update(confirmed.outcome["data"], diplomatic_action=pending.details["action"])
                         pending.confirmed = confirmed = ResultText(confirmed, kind="action", status="confirmed", data=data)
                         if self.pending is pending: self.last_confirmation = confirmed
                         self._retire(pending, complete=pending.evidence is not None and pending.evidence.completes_journal_request)

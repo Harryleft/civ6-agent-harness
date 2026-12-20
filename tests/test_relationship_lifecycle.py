@@ -330,3 +330,101 @@ def test_unknown_negative_session_number_does_not_authorize_relationship():
     result = asyncio.run(GameState(conn).send_diplomatic_action(1, "DECLARE_FRIENDSHIP"))
     assert "DIPLOMACY_SESSION_UNKNOWN" in result
     assert conn.lua.eval("#friendship_requests==0")
+
+
+@pytest.mark.parametrize("major", ["false", "nil", "0"])
+def test_denounce_does_not_open_a_session_without_a_verified_major(major):
+    conn = RelationshipConn()
+    conn.lua.execute(f"""
+    Players[1].IsMajor=function() return {major} end
+    Players[0]:GetDiplomacy().GetDenounceTurn=function()return -1 end
+    """)
+    reply = asyncio.run(GameState(conn).send_diplomatic_action(1, "DENOUNCE"))
+    assert conn.lua.eval("#friendship_requests==0 and #mutations==0")
+    assert reply.outcome["data"]["reason"] == "MAJOR_CIV_REQUIRED"
+
+
+@pytest.mark.parametrize("change", [
+    "Players[1].IsMajor=function() return false end",
+    "valid=false",
+    "sessions[2]=81",
+])
+def test_eligibility_cannot_expire_while_enumerating_other_sessions(change):
+    conn = RelationshipConn()
+    conn.lua.execute(f"""
+    DiplomacyManager.HasQueuedSession=function() {change};return false end
+    """)
+    reply = asyncio.run(GameState(conn).send_diplomatic_action(1, "DECLARE_FRIENDSHIP"))
+    assert conn.lua.eval("#friendship_requests==0")
+    assert reply.outcome["status"] == "not_submitted"
+
+
+@pytest.mark.parametrize("change", [
+    "d.CanDeclareWarOn=function()return false end",
+    "d.IsDiplomaticActionValid=function()return false end",
+    "GameConfiguration.IsPaused=function()return true end",
+])
+def test_declaration_rechecks_permission_after_session_lookup(change):
+    conn = WarConn()
+    conn.lua.execute(f"""
+    local d=Players[0]:GetDiplomacy()
+    DiplomacyManager.HasQueuedSession=function() {change};return false end
+    """)
+    reply = asyncio.run(GameState(conn).send_diplomatic_action(1, "DECLARE_FORMAL_WAR"))
+    assert not conn.lua.eval("war_submitted")
+    assert reply.outcome["status"] == "not_submitted"
+
+
+@pytest.mark.parametrize("change", [
+    "__civmcpRelationship=nil", "turn=turn+1", "seed=56",
+    "Players[1].IsAlive=function()return false end",
+])
+def test_last_busy_read_does_not_authorize_a_different_world_or_receipt(change):
+    conn = RelationshipConn()
+    conn.lua.execute(f"""
+    local queued=false
+    DiplomacyManager.HasQueuedSession=function() queued=true;return false end
+    UI.IsGameCoreBusy=function() if queued then {change} end;return false end
+    """)
+    reply = asyncio.run(GameState(conn).send_diplomatic_action(1, "DECLARE_FRIENDSHIP"))
+    assert conn.lua.eval("#friendship_requests==0")
+    assert reply.outcome["status"] == "not_submitted"
+
+
+def test_war_declaration_reports_only_observed_changes_and_original_dialogue():
+    conn = WarConn()
+    conn.lua.execute("""
+    war_steps={{[0]=true,[1]=true}}
+    local d=Players[0]:GetDiplomacy()
+    local orig=d.IsAtWarWith
+    d.IsAtWarWith=function(self,id)
+        if id==1 then return orig(self,id) end
+        if id==4 then return true end
+        return war_submitted
+    end
+    d.HasMet=function(_,id) return id~=5 and (id~=3 or war_submitted) end
+    local function foreign(id)
+        local obj={IsAlive=function()return true end,IsMajor=function()return id~=3 end}
+        obj.GetDiplomacy=function()
+            if id==5 then leaked=true end
+            return {IsAtWarWith=function()return id==4 or war_submitted end}
+        end
+        return obj
+    end
+    for id=2,5 do Players[id]=foreign(id) end
+    """)
+    reply = asyncio.run(GameState(conn).send_diplomatic_action(1, "DECLARE_FORMAL_WAR"))
+    assert not conn.lua.eval("leaked")
+    data = reply.outcome["data"]
+    assert data["relationship_result"] == "war_declared"
+    assert data["additional_war_opponents"] == [2]
+    assert data["newly_met_war_opponents"] == [3]
+    assert data["open_session_id"] == 80
+    assert "diplomacy pending" in reply and "War declared on Sweden" in reply
+
+
+def test_already_at_war_does_not_certify_a_specific_war_type():
+    conn = WarConn(peace=True)
+    reply = asyncio.run(GameState(conn).send_diplomatic_action(1, "DECLARE_FORMAL_WAR"))
+    assert reply.outcome["data"]["submitted"] is False
+    assert "already at war" in reply.lower() and "satisfies DECLARE_FORMAL_WAR" not in reply
