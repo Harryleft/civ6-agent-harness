@@ -406,3 +406,13 @@
 {"session": "GK", "sequence": 36, "tool": "get_pending_diplomacy", "disposition": "observed", "raw_line_sha256": "b03609820547a6e724106af6ebdaf68b7eca8dddf5790efcb9921268fbb2141c"}
 {"session": "GK", "sequence": 39, "tool": "get_diplomacy", "disposition": "observed", "raw_line_sha256": "16a931fc25f78177763db8f26be252de53bca79b8fbb5a3559667b8c623a6d92"}
 {"session": "GK", "sequence": 41, "event": "pending", "raw_line_sha256": "1ebd36e8aea9b46585e009629d5d73e6f87fc543b39fbd883a85a1e30542d4f1"}
+{"session": "GK", "sequence": 44, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "9f0da57e9bae9708f62c317378ada21a68bf2cebdd52685e8744472baf6a5d71"}
+{"session": "GK", "sequence": 46, "event": "pending", "raw_line_sha256": "bbe59030e7d42f9608de429be8e21f104e4b57966bdee9d5f18be2395aa650a4"}
+{"session": "GK", "sequence": 49, "tool": "set_city_production", "disposition": "not_submitted", "raw_line_sha256": "29a437357ac623355af5f2caad1930bcac0064c511b6ba74c5fba6762ddc3a58"}
+{"session": "GK", "sequence": 51, "event": "pending", "raw_line_sha256": "6844ed74b9403b8a0f6318f195d771d25c03950bdd1441adaef913dfd756a015"}
+{"session": "GK", "sequence": 54, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "d55a2921a991ba740606ea396dff12de9c0ee829a305db5a49563a4c39128a65"}
+{"session": "GK", "sequence": 57, "tool": "set_city_production", "disposition": "not_submitted", "raw_line_sha256": "99bb773e43c3529434032ca2d326cc3621529d84a54db204eee07e4839fbf03c"}
+{"session": "GK", "sequence": 59, "event": "pending", "raw_line_sha256": "707ede398b034786a7d1bef47b8076f8c47a45737569485a8949a131e39f570f"}
+{"session": "GK", "sequence": 62, "tool": "run_lua", "disposition": "reported", "raw_line_sha256": "30cc9e0f424e33166c34bd8e0a70737644f7408680c88c2bc272cbb3397dff2c"}
+{"session": "GK", "sequence": 65, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "fe5892899c01d14a1ac7271ecbf00711d79c8d0b26d0c31c2096e5d48571a4f2"}
+{"session": "GK", "sequence": 67, "event": "pending", "raw_line_sha256": "27ca3ff77926b9e580d48381fe9368be535db73b6c7e7ee4b65938a12040788a"}

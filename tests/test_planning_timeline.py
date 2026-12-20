@@ -84,9 +84,32 @@ def check_wonder(gf, gg):
             assert before[key]["data"] == after[key]["data"], key
 
 
+def check_earlier_cases(ew, fk, fc, gk):
+    # 408: the repair was originally reviewed by replay. FK166 is a second
+    # live incident, with the warning about the unverified unit ID preserved.
+    assert "cause unknown" in result(ew[572]) and "阿迪亚拉图" in result(ew[572])
+    assert "NOTIFICATION_SPY_KILLED" in result(ew[599])
+    after = json.loads(result(fk[174]))["sections"]
+    death, = [n for n in after["notifications"]["data"] if n["type_name"] == "NOTIFICATION_SPY_KILLED"]
+    assert (death["turn"], death["x"], death["y"]) == (232, 17, 32)
+    assert all(s["unit_id"] != 1769472 for s in after["spies"]["data"])
+    message, = [line for line in result(fk[166]).splitlines() if "id:1769472" in line]
+    assert "阿梅斯" in message and death["summary"] in message
+    assert "NOTIFICATION_SPY_KILLED (unit ID unverified)" in message and "(17,32)" in message
+    # 445: CanStartOperation accepts both locations. Only the fixed build
+    # was asked to submit these coordinates. Do not infer an old submission.
+    assert "start_9\ttrue" in result(fc[160]) and "wonderDistrict\t10,9" in result(fc[160])
+    assert result(gk[44]) == result(gk[54]) == result(gk[62])
+    assert "start_9\ttrue" in result(gk[44]) and "wonderDistrict\t10\t9" in result(gk[44])
+    for seq in (49, 57):
+        assert "ALREADY_PLACED" in result(gk[seq])
+        assert json.loads(gk[seq])["disposition"]["submitted"] is False
+
+
 if __name__ == "__main__":
     gc, gd, ge, gf, gg = (ledger(Path(".scratch/civ6"), k) for k in ("GC", "GD", "GE", "GF", "GG"))
     check_recovery(gc, gd)
     check_slots(gc, ge, gf)
     check_wonder(gf, gg)
+    check_earlier_cases(*(ledger(Path(".scratch/civ6"), k) for k in ("EW", "FK", "FC", "GK")))
     print("Verified recovery, production limits and wonder placement on T231.")
