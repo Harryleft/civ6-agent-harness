@@ -173,3 +173,16 @@ def test_rankings_and_religions_share_diplomacy_contact_boundary(flag):
 def test_uncertain_land_visibility_cannot_certify_a_map_total(flag):
     assert ["EXPLORE", 1, 1] in overview_rows()
     assert "EXPLORE" not in {r[0] for r in overview_rows(**{flag: 0})}
+
+
+def test_spy_capacity_is_optional_but_unique_and_integral():
+    assert ["SPY_CAPACITY", 0] in overview_rows()
+    def parse(extra):
+        return lq.parse_overview_response(frame("OVERVIEW_JSON", JSON_ROWS + extra)).spy_capacity
+    assert parse([]) is None
+    assert parse([["SPY_CAPACITY", 5]]) == 5
+    for bad in (-1, True, 1.5, "2"):
+        with pytest.raises(ValueError):
+            parse([["SPY_CAPACITY", bad]])
+    with pytest.raises(ValueError):
+        parse([["SPY_CAPACITY", 3]] * 2)

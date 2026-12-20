@@ -154,7 +154,7 @@ def test_game_plan_scores_current_choices_without_submitting(tmp_path):
 
 def test_game_plan_focus_reads_city_once_without_sending_solver_controls():
     intent = parse_command("game plan --city 1 2 --focus city:2 --option hold --nodes 7")
-    assert intent.arguments == {"view":"structured", "include":["research", "trade"], "city_ids":[1, 2]}
+    assert intent.arguments == {"view":"structured", "include":["research", "trade", "spies"], "city_ids":[1, 2]}
     assert parse_command("game plan --focus city:2").arguments["city_ids"] == [2]
 
 
@@ -564,3 +564,53 @@ def test_buy_and_train_a_trader_compete_for_one_slot():
     result = planning.optimize(frame, preferences=prefs, focus="city:65536")
     assert result["lower"] == result["upper"] == 10
     assert {r["choice"] for r in result["alternatives"]} >= {"buy:gold:UNIT:UNIT_TRADER", "produce:UNIT:UNIT_TRADER"}
+
+
+@pytest.mark.parametrize("capacity,transit,captive,queued,available", [
+    (3, False, None, False, 2), (2, False, None, False, 1), (1, False, None, False, 0),
+    (3, True, None, False, 1), (3, True, 0, False, 0), (3, True, 1, False, 1),
+    (3, False, None, True, 1), (None, False, None, False, 0),
+])
+def test_spy_limit_counts_own_agents_and_unselected_queues(capacity, transit, captive, queued, available):
+    frame = Egypt().read()
+    sections = frame["sections"]
+    sections["overview"]["data"]["spy_capacity"] = capacity
+    roster = sections["spies"]["data"]
+    cities = sections["cities"]["data"]["cities"]
+    cities[0]["currently_building"] = "nothing"
+    if queued:
+        cities[2]["currently_building"] = "UNIT_SPY"
+    if transit:
+        roster.append(dict(unit_id=None, status="in_transit", local_player_id=0, return_turn=220))
+    if captive is not None:
+        roster.append(dict(owner=captive, holder=1-captive, local_player_id=0))
+    prefs = dict(replan=True, horizon=20, values={"UNIT_SPY": 10, "UNIT_BUILDER": 1})
+    result = planning.optimize(frame, preferences=prefs)
+    assert result["lower"] == result["upper"] == 2 + 9*available
+    if capacity is None:
+        assert "spy_capacity" in result["context"]["missing"]
+    del sections["spies"]
+    assert planning.optimize(frame, preferences=prefs)["upper"] == 2
+
+
+def test_keeping_a_spy_reserves_just_one_slot_and_caps_can_only_tighten():
+    frame = Egypt().read()
+    frame["sections"]["overview"]["data"]["spy_capacity"] = 3
+    prefs = dict(replan=True, horizon=20, values={"UNIT_SPY": 10}, caps={"UNIT_SPY": 1})
+    assert planning.optimize(frame, preferences=prefs)["upper"] == 10
+    prefs["caps"]["UNIT_SPY"] = 7
+    assert planning.optimize(frame, preferences=prefs)["upper"] == 20
+    frame["sections"]["overview"]["data"]["spy_capacity"] = 2
+    assert planning.optimize(frame, preferences=prefs)["upper"] == 10
+
+
+@pytest.mark.parametrize("item", ["UNIT_TRADER", "UNIT_SPY"])
+def test_unknown_queue_cannot_release_a_shared_slot(item):
+    frame = Egypt().read()
+    sections = frame["sections"]
+    sections["cities"]["data"]["cities"][0]["currently_building"] = "nothing"
+    sections["cities"]["data"]["cities"][2]["currently_building"] = "QUEUE_CURRENT_ITEM_UNKNOWN"
+    sections["overview"]["data"]["spy_capacity"] = 3
+    prefs = dict(replan=True, horizon=20, values={item: 10, "UNIT_BUILDER": 1})
+    result = planning.optimize(frame, preferences=prefs)
+    assert result["upper"] == 2 and "production_queues" in result["context"]["missing"]

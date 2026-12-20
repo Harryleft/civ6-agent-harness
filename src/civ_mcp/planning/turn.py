@@ -165,6 +165,28 @@ def new_trader_slots(trade, cities):
     return max(0, integer(trade["capacity"]) - occupied - (len(roster) - active) - reserved)
 
 
+def new_spy_slots(overview, roster, cities, units):
+    # EspionageOverview counts travelling agents and our captives abroad.
+    # A foreign agent held here consumes the other player's slot.
+    player = overview["player_id"]
+    require(isinstance(roster, list) and all(integer(s["local_player_id"]) == player
+            and not s.get("game_over") for s in roster), "Invalid spy roster")
+    active = [integer(s["unit_id"]) for s in roster if s.get("unit_id") is not None]
+    require(sorted(active) == sorted(u["unit_id"] for u in units if u["unit_type"] == "UNIT_SPY"),
+            "Inconsistent on-map spies")
+    owned = 0
+    for spy in roster:
+        if "owner" in spy:
+            owner, holder = integer(spy["owner"]), integer(spy["holder"])
+            require(owner != holder and player in (owner, holder), "Invalid captive owner")
+            owned += owner == player
+        else:
+            require(spy["unit_id"] is not None or spy["status"] == "in_transit", "Invalid travelling spy")
+            owned += 1
+    reserved = sum(c["currently_building"] == "UNIT_SPY" for c in cities)
+    return max(0, integer(overview["spy_capacity"]) - owned - reserved)
+
+
 def turn_model(frame, config, *, focus=None):
     data = checked(frame)
     overview, victory = data["overview"], data["victory"]
@@ -203,6 +225,7 @@ def turn_model(frame, config, *, focus=None):
         limits[key] = positive_amount(overview[key]) - positive_amount(reserve.get(key, 0))
         require(limits[key] >= 0, "Reserve exceeds balance")
     cities = {c["city_id"]: c for c in data["cities"]["cities"]}
+    unknown_queue = any(c["currently_building"] == "QUEUE_CURRENT_ITEM_UNKNOWN" for c in cities.values())
     for k in data:
         if k.startswith("production_"):
             require(k in {f"production_{i}" for i in cities}, "Foreign production section")
@@ -228,14 +251,22 @@ def turn_model(frame, config, *, focus=None):
             return omit(action, "outside_horizon")
         gain = values[item] if values is not None else horizon+1-turns
         costs = dict(spend or {})
-        if item == "UNIT_TRADER" and not action.startswith("keep:"):
-            if "trade" not in data:
-                if "trade" not in missing:
-                    missing.append("trade")
-                return omit(action, "missing_trade_capacity")
-            if "new_traders" not in limits:
-                limits["new_traders"] = new_trader_slots(data["trade"], cities.values())
-            costs["new_traders"] = 1
+        if item in ("UNIT_TRADER", "UNIT_SPY") and not action.startswith("keep:"):
+            roster, budget = ("trade", "new_traders") if item == "UNIT_TRADER" else ("spies", "new_spies")
+            needed = []
+            if unknown_queue:
+                needed.append("production_queues")
+            if roster not in data:
+                needed.append(roster)
+            if item == "UNIT_SPY" and overview.get("spy_capacity") is None:
+                needed.append("spy_capacity")
+            if needed:
+                missing.extend(key for key in needed if key not in missing)
+                return omit(action, "missing_trade_capacity" if item == "UNIT_TRADER" else "missing_spy_capacity")
+            if budget not in limits:
+                limits[budget] = (new_trader_slots(data["trade"], cities.values()) if item == "UNIT_TRADER"
+                                  else new_spy_slots(overview, data["spies"], cities.values(), data["units"]))
+            costs[budget] = 1
         if item in caps:
             costs["limit:"+item] = 1
         if (any(gain) if isinstance(gain, list) else gain > 0):

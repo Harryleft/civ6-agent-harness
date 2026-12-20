@@ -47,7 +47,7 @@ GameOverview = _dto('GameOverview', (
     "total_maintenance: float = 0.0; unit_maintenance: float | None = None; unit_breakdown: dict[str, int] | None = None; game_speed: str = ''; "
     "game_speed_name: str = ''; speed_cost_multiplier: int = 100; enabled_victories: set[str] = set(); "
     'score_categories: list[ScoreCategory] | None = None; civilization_type: str | None = None; leader_type: str | None = None; '
-    'current_age: str | None = None'
+    'current_age: str | None = None; spy_capacity: int | None = None'
 ), methods={"score_category_total": property(_score_category_total)})
 UnitInfo = _dto('UnitInfo', (
     'unit_id: int; unit_index: int; name: str; unit_type: str; x: int; y: int; moves_remaining: float; max_moves: float; health: int; '

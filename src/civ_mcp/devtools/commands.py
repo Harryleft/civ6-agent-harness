@@ -285,8 +285,10 @@ def _plan_inputs(values: dict) -> dict:
             raise CommandError("INVALID_DEBUG_ARGUMENT", "Use --focus tech, civic, city:ID or unit:ID")
         if kind == "city" and entity_id not in values.setdefault("city_ids", []):
             values["city_ids"].append(entity_id)
-    if values.get("city_ids") and "trade" not in include:
-        include.append("trade")
+    if values.get("city_ids"):
+        for roster in ("trade", "spies"):
+            if roster not in include:
+                include.append(roster)
     return config
 
 

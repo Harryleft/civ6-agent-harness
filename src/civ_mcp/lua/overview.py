@@ -58,6 +58,10 @@ local favorPerTurn = p:GetFavorPerTurn()
 local pDiplo = p:GetDiplomacy()
 emit("OVERVIEW", Game.GetCurrentGameTurn(), id, Locale.Lookup(cfg:GetCivilizationShortDescription()), Locale.Lookup(cfg:GetLeaderName()), tr:GetGoldBalance(), tr:GetGoldYield() - tr:GetTotalMaintenance(), tonumber(string.format("%.1f", te:GetScienceYield())), tonumber(string.format("%.1f", cu:GetCultureYield())), re:GetFaithBalance(), techName, civicName, nCities, nUnits, myScore, favor, favorPerTurn, totalPop, tr:GetGoldYield(), tr:GetTotalMaintenance())
 emit("IDENTITY", id, civilizationType, leaderType)
+pcall(function()
+    local capacity = p:GetDiplomacy():GetSpyCapacity()
+    if capacity ~= nil then emit("SPY_CAPACITY", capacity) end
+end)
 local categoryCount = 0
 local categoriesOK = pcall(function()
     for row in GameInfo.ScoringCategories() do
@@ -322,7 +326,7 @@ def parse_overview_response(lines: list[str]) -> GameOverview:
     ranked, founders, singletons = set(), set(), set()
     for p in records[1:]:
         tag = p[0]
-        if tag in {"EXPLORE", "RELSLOTS", "ERA", "MAXTURNS", "SPEED", "VENABLED", "UNITBREAKDOWN", "DIFFICULTY"}:
+        if tag in {"EXPLORE", "RELSLOTS", "ERA", "MAXTURNS", "SPEED", "VENABLED", "UNITBREAKDOWN", "DIFFICULTY", "SPY_CAPACITY"}:
             if tag in singletons:
                 raise ValueError(f"Duplicate overview observation {tag}")
             singletons.add(tag)
@@ -332,6 +336,10 @@ def parse_overview_response(lines: list[str]) -> GameOverview:
             if len(p) == 4 and type(p[1]) is int and p[1] == player_id:
                 civilization_type = p[2] if isinstance(p[2], str) and re.fullmatch(r"CIVILIZATION_[A-Z0-9_]+", p[2]) else None
                 leader_type = p[3] if isinstance(p[3], str) and re.fullmatch(r"LEADER_[A-Z0-9_]+", p[3]) else None
+        elif tag == "SPY_CAPACITY":
+            if not valid_cells(p[1:], "i") or p[1] < 0:
+                raise ValueError("Invalid spy capacity")
+            values["spy_capacity"] = p[1]
         elif tag == "SCORECATEGORY":
             try:
                 if (not valid_cells(p[1:], "ssii") or not p[1].isidentifier()
