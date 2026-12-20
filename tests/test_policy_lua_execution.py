@@ -518,3 +518,71 @@ def test_valid_relocation_and_noop_have_one_total_payment_and_one_submission():
     assert conn.current_slots() == {0: 3, 1: 1, 2: 2, 3: 4}
     assert asyncio.run(state.set_policies(plan)).startswith("POLICIES_UNCHANGED|")
     assert len(conn.unlocks) == len(conn.submissions) == 1
+
+
+@pytest.mark.parametrize("change", [
+    "r.noop=true; r.final=r.current; r.unlockEntered=nil; r.unlockReturned=nil",
+    "r.count=3; r.types[3]=nil; r.current[3]=nil; r.final[3]=nil; r.clear[4]=nil; r.add[3]=nil; numSlots=3",
+    "r.final[10]=r.final[2]",
+    "GameInfo.Policies[3].GovernmentSlotType='SLOT_ECONOMIC'",
+    "GameInfo.GovernmentSlots[10].GovernmentSlotType='SLOT_DIPLOMATIC'",
+])
+def test_unlock_cannot_change_mode_shape_or_card_metadata(change):
+    conn = PolicyConn()
+    conn.lua.execute("""
+local operation=UI.RequestPlayerOperation
+UI.RequestPlayerOperation=function(...)
+ operation(...)
+ local r=__civmcpPolicyPlan
+ """ + change + """
+end
+""")
+    state = GameState(conn)
+    for _ in range(2):
+        assert "OUTCOME_UNKNOWN" in asyncio.run(state.set_policies(PLAN))
+        assert state.pending_action_blocks_mutations
+        assert len(conn.unlocks) == 1 and not conn.submissions
+
+
+def test_uncertain_submission_cannot_roll_back_to_ready_and_submit_twice():
+    conn = PolicyConn()
+    conn.lua.execute("ignoreSubmission=true")
+    state = GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.set_policies(PLAN))
+    conn.lua.execute("local r=__civmcpPolicyPlan;r.policyEntered=nil;r.policyReturned=nil")
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.set_policies(PLAN))
+    assert state.pending_action_blocks_mutations
+    assert len(conn.unlocks) == len(conn.submissions) == 1
+
+
+def test_paid_receipt_cannot_be_relabelled_as_free_even_with_consistent_flags():
+    conn = PolicyConn()
+    native = conn.execute_write
+
+    async def alter(code):
+        rows = await native(code)
+        if any(line.startswith("POLICY_CONFIRMED|") for line in rows):
+            return [line.replace("unlock_entered:true|unlock_returned:true", "unlock_entered:false|unlock_returned:false")
+                    for line in rows]
+        return rows
+
+    conn.execute_write = alter
+    state = GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.set_policies(PLAN))
+    assert state.pending_action_blocks_mutations
+    conn.execute_write = native
+    assert asyncio.run(state.set_policies(PLAN)).startswith("POLICIES_SET|")
+    assert len(conn.unlocks) == len(conn.submissions) == 1
+
+
+@pytest.mark.parametrize("stage", ["unlock", "policy"])
+def test_lost_ack_recovery_uses_only_the_original_policy_request(stage):
+    conn = PolicyConn()
+    conn.lose_after = stage
+    state = GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.set_policies(PLAN))
+    assert state.pending_action_blocks_mutations
+    assert asyncio.run(state.set_policies(PLAN)).startswith("POLICIES_SET|")
+    assert not state.pending_action_blocks_mutations
+    assert len(conn.unlocks) == len(conn.submissions) == 1
+    assert conn.current_slots() == {0: 3, 1: 4, 2: 2, 3: 5}
