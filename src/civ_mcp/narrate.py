@@ -732,7 +732,7 @@ def narrate_policies(gov: lq.GovernmentStatus) -> str:
 def narrate_governors(gov: lq.GovernorStatus) -> str:
     def assignment(governor):
         if governor.neutralized_turns is not None and governor.neutralized_turns > 0:
-            return f"Neutralized ({governor.neutralized_turns} turns remaining)"
+            return f"Neutralized ({governor.neutralized_turns} {'turn' if governor.neutralized_turns == 1 else 'turns'} remaining)"
         if governor.cannot_assign is True:
             return "City assignment unavailable under current rules"
         state = "Unassigned"
@@ -745,13 +745,14 @@ def narrate_governors(gov: lq.GovernorStatus) -> str:
             state = f"{governor.assigned_city_name} ({progress}) [owner:{owner}, city:{governor.assigned_city_id}]"
         return state if governor.neutralized_turns is not None else state + " (neutralization unknown)"
 
+    can_promote = not gov.game_over and gov.points_available > 0 and any(
+        promotion.can_earn is True for governor in gov.appointed for promotion in governor.available_promotions
+    )
     return render_lines(
         f"Governor Points: {gov.points_available} available, {gov.points_spent} spent",
         "GAME OVER" if gov.game_over else f"Native-ineligible choices omitted: {gov.omitted_promotions} promotions, {gov.omitted_appointments} appointments. Full current tree: governor list --include-ineligible.",
-        fragment("** Can appoint a new governor! **", gov.can_appoint),
-        fragment("Can promote an appointed governor.", gov.points_available > 0 and any(
-            promotion.can_earn is True for governor in gov.appointed for promotion in governor.available_promotions
-        )),
+        fragment("** Can appoint a new governor! ** Use appoint_governor(governor_type).", gov.can_appoint and not gov.game_over),
+        fragment("Can promote an appointed governor. Use promote_governor(governor_type, promotion_type).", can_promote),
         section(f"\nAppointed ({len(gov.appointed)}):", gov.appointed, lambda g: [
             f"  {g.name} ({g.governor_type}) — {assignment(g)}",
             section("    Acquired promotions:", g.acquired_promotions,
@@ -765,7 +766,8 @@ def narrate_governors(gov: lq.GovernorStatus) -> str:
             fragment(f"    Base: {g.base_ability} — {g.base_ability_desc}", bool(g.base_ability)),
             section(None, sorted(g.promotions or [], key=lambda p: (p.level, p.column)), lambda p: f"    L{p.level}: {p.name} ({p.promotion_type}) — {p.description}"),
         ], when=bool(gov.available_to_appoint)),
-        None if gov.game_over else "\nUse appoint_governor/assign_governor/promote_governor(governor_type, promotion_type).",
+        fragment("\nFor a new assignment, use assign_governor(governor_type, city_id, target_owner).",
+                 not gov.game_over and any(g.cannot_assign is not True and not g.neutralized_turns for g in gov.appointed)),
         None if gov.game_over else "If an idle reminder still blocks the turn after review, governor review acknowledges it without assigning or spending titles.",
         fragment(f"For a governor opportunity, governor review --keep-titles {gov.points_available} retains the available titles.",
                  not gov.game_over and gov.points_available > 0),

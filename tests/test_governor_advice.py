@@ -125,3 +125,16 @@ def test_ambiguous_native_ownership_cannot_create_a_governor_or_promotion():
         conn.lua.execute('local pg=Players[0]:GetGovernors();local g=addGovernor(101);' + change)
         with pytest.raises(ValueError, match="roster"):
             asyncio.run(GameState(conn).get_governors(include_ineligible=True))
+
+
+def test_advice_does_not_suggest_spending_the_last_title_twice():
+    conn = GovernorConn()
+    conn.lua.execute("addGovernor(101); points=2; spent=1")
+    for spent in (1, 2):
+        conn.lua.execute(f"spent={spent}")
+        for expanded in (False, True):
+            status = asyncio.run(GameState(conn).get_governors(include_ineligible=expanded))
+            text = narrate_governors(status)
+            assert ("appoint_governor" in text) is (spent == 1)
+            assert ("promote_governor" in text) is (spent == 1)
+            assert "assign_governor" in text
