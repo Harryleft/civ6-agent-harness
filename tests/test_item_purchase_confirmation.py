@@ -12,12 +12,14 @@ class PurchaseConn(ReadyConn):
         super().__init__()
         self.lose_reply = False
         self.lua.execute('''
+GameConfiguration.IsPaused=function() return false end
+Players[0].IsTurnActive=function() return true end
 gold,faith,cost,allowed=600.5,500.5,100.25,true
 built={};units={}
 GameInfo.Units={UNIT_WARRIOR={Hash=1001,Index=11,UnitType='UNIT_WARRIOR',PurchaseYield='YIELD_GOLD'},
  UNIT_ARCHER={Hash=1002,Index=12,UnitType='UNIT_ARCHER',PurchaseYield='YIELD_GOLD'}}
 GameInfo.Buildings={BUILDING_MONUMENT={Hash=2001,Index=21,BuildingType='BUILDING_MONUMENT',PurchaseYield='YIELD_GOLD'}}
-GameInfo.Yields={YIELD_GOLD={Index=0},YIELD_FAITH={Index=5}}
+GameInfo.Yields={YIELD_GOLD={Index=0,YieldType='YIELD_GOLD'},YIELD_FAITH={Index=5,YieldType='YIELD_FAITH'}}
 MilitaryFormationTypes={STANDARD_MILITARY_FORMATION=0}
 CityCommandTypes={PURCHASE=7,PARAM_UNIT_TYPE='unit',PARAM_BUILDING_TYPE='building',
  PARAM_YIELD_TYPE='yield',PARAM_MILITARY_FORMATION_TYPE='formation'}
@@ -184,3 +186,85 @@ def test_purchase_refusal_suggests_a_readable_scope(change, expected):
     error = {"code": result.outcome["code"], "message": "localized"}
     guidance = command_disposition("purchase_item", args, payload, error, readonly=False)
     assert guidance["submitted"] is False and guidance["next_command"] == expected
+
+
+def refuse_before_entry(setup):
+    conn = PurchaseConn()
+    conn.lua.execute(setup)
+    game = GameState(conn)
+    reply = asyncio.run(game.purchase_item(65537, "UNIT", "UNIT_WARRIOR"))
+    assert conn.lua.eval("#submissions") == 0, reply
+    assert reply.outcome["status"] == "not_submitted" and not game.pending_action_summary
+
+
+@pytest.mark.parametrize("change", [
+    "Game.GetWinningTeam=function()return 2 end",
+    "Players[0].IsAlive=function()return false end",
+    "busy=true",
+    "GameConfiguration.IsPaused=function()return true end",
+    "Players[0].IsTurnActive=function()return false end",
+    "city.owner=1;Players[1]=Players[0]",
+    "city.x=12",
+    "CityManager.GetCity=function() return nil end",
+    "GameInfo.Units.UNIT_WARRIOR=GameInfo.Units.UNIT_ARCHER",
+    "GameInfo.Units.UNIT_WARRIOR.Hash=1002",
+    "GameInfo.Yields.YIELD_GOLD.Index=5",
+    "MilitaryFormationTypes.STANDARD_MILITARY_FORMATION=2",
+    "CityCommandTypes.PURCHASE=11",
+    "CityCommandTypes.PARAM_UNIT_TYPE='different'",
+    "allowed=false",
+])
+def test_purchase_permission_cannot_change_the_command_or_target(change):
+    refuse_before_entry("""
+local allowedAtStart=CityManager.CanStartCommand
+CityManager.CanStartCommand=function(...)
+ local first=allowedAtStart(...)
+ """ + change + """
+ return first
+end""")
+
+
+@pytest.mark.parametrize("change", [
+    "CityCommandTypes.PARAM_UNIT_TYPE=CityCommandTypes.PARAM_YIELD_TYPE",
+    "CityCommandTypes.PARAM_MILITARY_FORMATION_TYPE=CityCommandTypes.PARAM_UNIT_TYPE",
+    "GameInfo.Yields.YIELD_GOLD=GameInfo.Yields.YIELD_FAITH",
+    "GameInfo.Units.UNIT_WARRIOR=GameInfo.Units.UNIT_ARCHER",
+    "GameInfo.Units.UNIT_WARRIOR.Index=11.5",
+    "units[196608].id=-5",
+    "newUnit(300000,11,10,10).id=196608",
+    "units[196608].owner=1",
+])
+def test_ambiguous_item_or_unit_baseline_cannot_authorize_payment(change):
+    refuse_before_entry(change)
+
+
+@pytest.mark.parametrize("change", ["cost=cost+25", "gold=gold-25"])
+def test_sufficient_but_changed_budget_requires_a_fresh_purchase(change):
+    refuse_before_entry("""
+Players[0].GetTreasury=function()return {GetGoldBalance=function()
+ local original=gold
+ """ + change + """
+ return original
+end} end""")
+
+
+@pytest.mark.parametrize("change", ["params.unit=1002", "params.yield=5", "params.extra=1"])
+def test_permission_cannot_rewrite_the_payment_packet(change):
+    refuse_before_entry("CityManager.CanStartCommand=function(c,op,visible,params) " + change + ";return true end")
+
+
+@pytest.mark.parametrize("change", [
+    "return 0", "return 'false'",
+    "GameInfo.Units.UNIT_WARRIOR.UnitType='UNIT_ARCHER'",
+    "units[262144].id=-1",
+    "Players[0].GetTreasury=function()return {GetGoldBalance=function() busy=true;return gold end} end",
+    "Players[0].GetTreasury=function()return {GetGoldBalance=function() city.x=12;return gold end} end",
+])
+def test_ambiguous_purchase_confirmation_remains_pending_without_replay(change):
+    conn = PurchaseConn()
+    conn.lua.execute("local submit=CityManager.RequestCommand;CityManager.RequestCommand=function(...) submit(...);"+change+" end")
+    game = GameState(conn)
+    for _ in range(2):
+        result = asyncio.run(game.purchase_item(65537, "UNIT", "UNIT_WARRIOR"))
+        assert "OUTCOME_UNKNOWN" in result and game.pending_action_summary
+    assert conn.lua.eval("#submissions") == 1
