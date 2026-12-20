@@ -235,7 +235,14 @@ class ActionLifecycle:
                        if evidence.refused is None else len(lines) == 1 and (receipt in (_SCOPE_REFUSAL, _FINAL_REFUSAL, _UNKNOWN_REFUSAL) or receipt.startswith(evidence.refused)))
             if refused:
                 self._retire(pending, complete=evidence.completes_journal_request)
-                return _not_submitted(_action_result([receipt]), refusal_code, action=pending.kind, entity=list(pending.entity), noop=noop)
+                details = dict(action=pending.kind, entity=list(pending.entity), noop=noop)
+                if refusal_code == "ITEM_PURCHASE_REFUSED":
+                    # Preserve the native tag before localization or a Lua traceback.
+                    reason = re.match(r'(?:\[string "[^"]*"\]:\d+: )?([A-Z][A-Z0-9_]*)(?=[:\r\n]|$)',
+                                      receipt.partition("|")[2])
+                    if reason:
+                        details["reason"] = reason[1]
+                return _not_submitted(_action_result([receipt]), refusal_code, **details)
         if not acknowledged and not evidence.probe_without_ack: return self.unknown("submission acknowledgement missing")
         return await self._confirm(pending, wait=True, timeout=timeout, interval=interval)
 

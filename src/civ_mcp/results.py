@@ -122,9 +122,21 @@ def command_disposition(tool: str, arguments: dict, payload: dict, error: dict |
                             if code in {"MOVE_DEFERRED", "NO_PATH", "PATH_UNKNOWN", "CANNOT_MOVE_TARGET", "ATTACK_DEFERRED"} and all(type(v) is int for v in coords)
                             else "unit list")
             if code == "MOVE_DEFERRED": explanation = "The native first movement step is after the current turn. Inspect the path, choose a different reachable target, or wait."
+        elif code in {"CITY_ID_CHANGED", "CITY_NOT_FOUND", "CITY_NOT_OWNED"}:
+            next_command = "city list"
         elif code == "NO_TILES" or (code in _PRODUCTION_ERRORS and tool in {"set_city_production", "purchase_item"}):
             cid = arguments.get("city_id")
-            next_command = f"city production {cid}" if type(cid) is int else "city list"
+            kind, name = arguments.get("item_type"), arguments.get("item_name")
+            reason = data.get("reason") if code == "ITEM_PURCHASE_REFUSED" else None
+            if not is_int(cid, 0) or reason == "CITY_ID_CHANGED":
+                next_command = "city list"
+            else:
+                next_command = f"city production {cid}"
+                # The general list omits completed buildings and hidden units.
+                if (code not in {"ITEM_NOT_FOUND", "NO_TILES"} and reason != "ITEM_UNAVAILABLE"
+                        and kind in ("UNIT", "BUILDING") and isinstance(name, str)
+                        and re.fullmatch(r"[A-Z][A-Z0-9_]*", name)):
+                    next_command += f" --item-type {kind} --item {name}"
             if code == "NO_TILES": explanation = "Choose a different eligible city/district after reviewing the available placements."
         elif code in _RESEARCH_ERRORS and tool == "set_research":
             next_command = "civic status" if arguments.get("category") == "civic" else "technology status"

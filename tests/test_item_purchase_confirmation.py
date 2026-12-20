@@ -153,3 +153,34 @@ def test_damaged_purchase_receipt_keeps_original_until_exact_effect_arrives(chan
     conn.damaged = False
     assert 'building:21' in asyncio.run(state.purchase_item(*args))
     assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize("tool,code,kind,name", [
+    ("purchase_item", "ITEM_PURCHASE_REFUSED", "UNIT", "UNIT_APOSTLE"),
+    ("set_city_production", "CANNOT_PRODUCE", "BUILDING", "BUILDING_WATER_MILL"),
+])
+def test_rejected_hidden_product_can_be_inspected_without_another_purchase(tool, code, kind, name):
+    from civ_api import command_disposition, parse_command
+    args = dict(city_id=65536, item_type=kind, item_name=name)
+    guidance = command_disposition(tool, args, {}, {"code": code, "message": "unavailable"}, readonly=False)
+    query = parse_command(guidance["next_command"])
+    assert query.tool == "get_city_production" and query.arguments == args
+    args["item_name"] = name + " --view structured"
+    assert command_disposition(tool, args, {}, {"code": code, "message": ""}, readonly=False)["next_command"] == "city production 65536"
+
+
+@pytest.mark.parametrize("change,expected", [
+    ("city.id=131073", "city list"),
+    ("GameInfo.Units.UNIT_WARRIOR=nil", "city production 65537"),
+    ("gold=0", "city production 65537 --item-type UNIT --item UNIT_WARRIOR"),
+])
+def test_purchase_refusal_suggests_a_readable_scope(change, expected):
+    from civ_api import command_disposition
+    conn = PurchaseConn()
+    conn.lua.execute(change)
+    args = dict(city_id=65537, item_type="UNIT", item_name="UNIT_WARRIOR")
+    result = asyncio.run(GameState(conn).purchase_item(**args))
+    payload = {"structuredContent": {"outcome": result.outcome}}
+    error = {"code": result.outcome["code"], "message": "localized"}
+    guidance = command_disposition("purchase_item", args, payload, error, readonly=False)
+    assert guidance["submitted"] is False and guidance["next_command"] == expected
