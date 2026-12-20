@@ -670,4 +670,5 @@ quick_confirmation  # tests/test_unit_effect_confirmation.py::quick_confirmation
 quick  # tests/test_unit_formations.py::quick
 quick_confirmation  # tests/test_unit_tasks.py::quick_confirmation
 quick  # tests/test_unit_transforms.py::quick
+quick  # tests/test_upgrade_commit.py::quick
 quick  # tests/test_upgrade_replacement.py::quick
