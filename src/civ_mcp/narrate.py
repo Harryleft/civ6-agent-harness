@@ -237,6 +237,8 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
     def city_row(c: lq.CityInfo):
         bldg = PRODUCTION_STATUS_TEXT.get(c.currently_building, c.currently_building)
         prod = f"Building: {bldg}{_w(bldg != 'nothing' and c.production_turns_left > 0, f' ({c.production_turns_left} turns)')}"
+        if bldg == "UNIT_TRADER" and c.production_turns_left < 0:
+            prod = "Queued: UNIT_TRADER (ETA unconfirmed, check trade capacity)"
         strength = number(c.defense_strength)
         defense = match(
             (c.wall_max_hp > 0, f" | Walls {c.wall_hp}/{c.wall_max_hp} Garrison {c.garrison_hp}/{c.garrison_max_hp} Def:{strength}"),

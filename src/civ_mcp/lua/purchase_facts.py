@@ -1,10 +1,15 @@
 LUA_TRADER_CAPACITY = r'''
 local function traderCapacity(owner)
  local ok,count,cap=pcall(function()
-  local n=0
+  local n,seen=0,{}
   for _,u in Players[owner]:GetUnits():Members() do
-   local kind=GameInfo.Units[u:GetType()].UnitType
-   assert(type(kind)=="string" and kind~="")
+   local id,idx=u:GetID(),u:GetType()
+   assert(u:GetOwner()==owner and type(id)=="number" and id>=0 and id%1==0 and not seen[id])
+   seen[id]=true
+   local def=GameInfo.Units[idx]
+   assert(type(idx)=="number" and idx>=0 and idx%1==0 and def.Index==idx)
+   local kind=def.UnitType
+   assert(type(kind)=="string" and kind:match("^UNIT_[A-Z0-9_]+$"))
    if kind=="UNIT_TRADER" then n=n+1 end
   end
   return n,Players[owner]:GetTrade():GetOutgoingRouteCapacity()

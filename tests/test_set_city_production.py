@@ -328,3 +328,54 @@ def test_placement_refusals_point_to_existing_site_or_legal_tiles(kind, product,
     args = dict(city_id=131073, item_type=kind, item_name=product)
     advice = command_disposition("set_city_production", args, {}, {"code": code, "message": ""}, readonly=False)
     assert advice["next_command"] == query and parse_command(query).tool.startswith("get_")
+
+
+@pytest.mark.parametrize("capacity,turns", [("2",5), ("1",-1), ("nil",-1)])
+def test_queued_trader_estimate_requires_a_free_unit_slot(capacity,turns):
+    from civ_api import narrate_cities
+    from test_resource_hint_visibility import ResourceConn
+    conn = ResourceConn()
+    conn.lua.execute("""
+    GameInfo.Units=rows({{UnitType="UNIT_TRADER",Index=2,Hash=12}})
+    city.GetBuildQueue=function() return {GetSize=function() return 1 end,
+        GetCurrentProductionTypeHash=function() return 12 end,GetTurnsLeft=function() return 5 end} end
+    local u={GetOwner=function() return 0 end,GetID=function() return 65537 end,GetType=function() return 2 end}
+    Players[0].GetUnits=function() return {Members=function() return pairs({u}) end} end
+    Players[0].GetTrade=function() return {GetOutgoingRouteCapacity=function()return CAP end} end
+    """.replace("CAP",capacity))
+    cities,_ = asyncio.run(GameState(conn).get_cities())
+    city, = cities
+    assert city.currently_building=="UNIT_TRADER" and city.production_turns_left==turns
+    text = narrate_cities(cities)
+    assert ("UNIT_TRADER (5 turns)" in text) == (turns==5)
+    assert ("check trade capacity" in text) == (turns<0)
+
+
+@pytest.mark.parametrize("change", [
+    "Players[0].GetTrade=function() return {GetOutgoingRouteCapacity=function() return 1 end} end",
+    "units[196608].owner=2", "GameInfo.Units[11].Index=13",
+    "units[196609]=units[196608]", "units[196608].id=-1",
+])
+def test_trader_slot_must_still_exist_after_native_authorization(change):
+    from civ_api import lua
+    from test_purchase_quotes import QuoteConn
+    conn = QuoteConn()
+    conn.lua.execute("""
+    local t=GameInfo.Units.UNIT_WARRIOR
+    t.UnitType="UNIT_TRADER";GameInfo.Units.UNIT_TRADER=t
+    Players[0].GetTrade=function() return {GetOutgoingRouteCapacity=function()return 3 end} end
+    CityOperationTypes.PARAM_INSERT_MODE="mode";CityOperationTypes.VALUE_EXCLUSIVE=1
+    CityManager.CanStartOperation=function() CHANGE;return true end
+    CityManager.RequestOperation=function() table.insert(submissions, 'build') end
+    """.replace("CHANGE",change))
+    result = asyncio.run(conn.execute_write(lua.build_produce_item(65537,"UNIT","UNIT_TRADER",token="trade")))
+    assert conn.lua.eval("#submissions")==0
+    assert any("TRADER_CAP" in line for line in result)
+
+
+def test_trader_cap_refusal_returns_a_query_for_the_rejected_item():
+    from civ_api import command_disposition
+    hint = command_disposition("set_city_production",
+        {"city_id":131073,"item_type":"UNIT","item_name":"UNIT_TRADER"}, {},
+        {"code":"TRADER_CAP","message":"capacity"}, readonly=False)
+    assert hint["next_command"]=="city production 131073 --item-type UNIT --item UNIT_TRADER"

@@ -103,6 +103,11 @@ def test_congress_interleaved_targets_and_budget():
 
 def test_egypt_exact_balance_and_shared_limits():
     frame = Egypt().read()
+    # Exercise exact arithmetic with a fixed-price control. Real Cultists
+    # increase in price after a purchase (HO48, HO51, HO68).
+    for cid in (65536, 131073):
+        item = next(i for i in frame["sections"][f"production_{cid}"]["data"] if i["item_name"] == "UNIT_CULTIST")
+        item["purchase_cost_model"] = "NO_COST_PROGRESSION"
     prefs = dict(values={"UNIT_CULTIST": 10}, purchases=True, reserve={"faith": 1500})
     result = planning.optimize(frame, preferences=prefs)
     assert result["lower"] == result["upper"] == 10
@@ -645,3 +650,35 @@ def test_unknown_building_placement_preserves_the_queue_but_cannot_start_a_new_w
     assert plan["upper"] == 11
     assert plan["first_decisions"][0]["choice"] == "keep:" + name
     assert "building_placement" in plan["context"]["missing"]
+
+
+@pytest.mark.parametrize("model", ["COST_PROGRESSION_PREVIOUS_COPIES", None])
+def test_empire_cannot_spend_the_same_pre_purchase_quote_twice(model):
+    frame = Egypt().read()
+    for cid in (65536, 131073):
+        item = next(i for i in frame["sections"][f"production_{cid}"]["data"] if i["item_name"] == "UNIT_CULTIST")
+        item["purchase_cost_model"] = model
+    prefs = dict(values={"UNIT_CULTIST": 10}, purchases=True)
+    answer = planning.optimize(frame, preferences=prefs)
+    assert answer["upper"] == answer["lower"] == 10
+    assert any("UNIT_CULTIST" in w and "recheck" in w for w in answer["context"]["warnings"])
+
+
+def test_conflicting_native_cost_models_cannot_remove_repricing_limit():
+    frame = Egypt().read()
+    for cid, model in ((65536, "COST_PROGRESSION_PREVIOUS_COPIES"), (131073, "NO_COST_PROGRESSION")):
+        item = next(i for i in frame["sections"][f"production_{cid}"]["data"] if i["item_name"] == "UNIT_CULTIST")
+        item["purchase_cost_model"] = model
+    with pytest.raises(ValueError):
+        planning.optimize(frame, preferences=dict(values={"UNIT_CULTIST": 10}, purchases=True))
+
+
+def test_full_trader_queue_must_not_score_as_a_working_order():
+    frame = Egypt().read()
+    city = frame["sections"]["cities"]["data"]["cities"][0]
+    city.update(currently_building="UNIT_TRADER", production_turns_left=5)
+    item = next(i for i in frame["sections"]["production_65536"]["data"] if i["item_name"]=="UNIT_TRADER")
+    item.update(can_produce=False, turns=None)
+    plan = planning.optimize(frame, preferences=dict(replan=True, values={"UNIT_TRADER": 10,"UNIT_BUILDER":1}))
+    assert "keep:UNIT_TRADER" not in [row["choice"] for row in plan["first_decisions"]]
+    assert any("UNIT_TRADER" in warning for warning in plan["context"]["warnings"])

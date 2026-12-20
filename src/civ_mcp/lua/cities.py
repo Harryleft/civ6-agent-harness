@@ -30,7 +30,7 @@ end
 
 
 def build_cities_query() -> str:
-    return end_lua(LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_VISIBLE_HOSTILE + LUA_RESOURCE_FACTS + LUA_CITY_TERRITORY + LUA_CITY_CENTER + LUA_CLEAN_BAR + LUA_INT + LUA_READ_SAFE + _LUA_CITY_MAJORITY + r"""
+    return end_lua(LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_VISIBLE_HOSTILE + LUA_RESOURCE_FACTS + LUA_CITY_TERRITORY + LUA_CITY_CENTER + LUA_CLEAN_BAR + LUA_INT + LUA_READ_SAFE + _LUA_CITY_MAJORITY + LUA_TRADER_CAPACITY + r"""
 local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local hashName={}
 for _,tbl in ipairs({{GameInfo.Units,"UnitType"},{GameInfo.Buildings,"BuildingType"},{GameInfo.Districts,"DistrictType"},{GameInfo.Projects,"ProjectType"}}) do
  for row in tbl[1]() do hashName[row.Hash]=row[tbl[2]] end
@@ -40,6 +40,9 @@ for _,c in Players[me]:GetCities():Members() do
  cityCount=cityCount+1; local nm=_cleanBar(Locale.Lookup(c:GetName())); local bq=c:GetBuildQueue()
  local producing,turnsLeft="nothing",0
  if bq:GetSize()>0 then local h=bq:GetCurrentProductionTypeHash(); producing=(h==0 and "QUEUE_CURRENT_ITEM_UNKNOWN" or (hashName[h] or "UNKNOWN")); turnsLeft=bq:GetTurnsLeft() end
+ -- A same-city purchase can leave the queued trader and its old ETA
+ -- visible until the next turn, even when all unit slots are occupied.
+ if producing=="UNIT_TRADER" and traderCapacity(me).full~=false then turnsLeft=-1 end
  local g=c:GetGrowth(); local amTotal=g:GetAmenities(); local defStr,garHP,garMax,wallHP,wallMax=0,0,0,0,0
  pcall(function() local d=_cityCenter(c); if d then
   defStr=d:GetDefenseStrength() or 0; garMax=d:GetMaxDamage(DefenseTypes.DISTRICT_GARRISON) or 0; garHP=garMax-(d:GetDamage(DefenseTypes.DISTRICT_GARRISON) or 0)
@@ -316,7 +319,12 @@ local function printProduction(kind,item,canProduce,goldCost,repair,x,y)
  local base=productionNumber(function() return item.Cost end); local suffix=repair and ('|REPAIR'..(x~=nil and ('|'..x..','..y) or '')) or ''
  print(kind..'|'..name..'|'..productionWire(cost)..'|'..productionWire(turns)..'|'..productionWire(goldCost)..suffix)
  local placement=''
- if kind=='BUILDING' then
+ if kind=='UNIT' then
+  local model=item.CostProgressionModel
+  if model=='COST_PROGRESSION_PREVIOUS_COPIES' or model=='NO_COST_PROGRESSION' or model=='COST_PROGRESSION_GAME_PROGRESS' then
+   placement='|'..model
+  end
+ elseif kind=='BUILDING' then
   if item.IsWonder==false or item.IsWonder==0 then placement='|ordinary'
   elseif item.IsWonder==true or item.IsWonder==1 then
    local ok,placed=pcall(function() return bq:HasBeenPlaced(item.Hash) end)
@@ -408,7 +416,15 @@ tParams[xKey]={target_x}; tParams[yKey]={target_y}"""
   placement.emptySite=plot:GetOwner()==me and plot:GetDistrictType()==-1
  end)
 end"""
+    trader_check = ""
+    if item_name == "UNIT_TRADER":
+        trader_check = f"""do
+ local slots=traderCapacity(me)
+ if slots.full==nil then {_bail("ERR:PREFLIGHT_UNAVAILABLE|UNIT_TRADER|not submitted|TRADER_CAPACITY_UNAVAILABLE")} end
+ if slots.full then {_bail_lua('"ERR:TRADER_CAP|Cannot build Trader: you have "..slots.count.." Traders but only "..slots.limit.." trade route capacity. Build Markets or Lighthouses to increase capacity."')} end
+end"""
     submit = f"""{site}
+{trader_check}
 local safe,valid=pcall(function()
  local current=GameInfo.{table_name}["{item_name}"]
  local city=CityManager.GetCity(me,{city_id}%65536)
@@ -485,12 +501,8 @@ if not visible then
  {_bail_lua(f'"ERR:CANNOT_PRODUCE|{item_name} cannot be produced in this city"..reason')}
 end
 {wonder_chk}
-if "{item_name}"=="UNIT_TRADER" then
- {LUA_TRADER_CAPACITY}
- local slots=traderCapacity(me)
- if slots.full==nil then {_bail("ERR:PREFLIGHT_UNAVAILABLE|UNIT_TRADER|not submitted|TRADER_CAPACITY_UNAVAILABLE")} end
- if slots.full then {_bail_lua('"ERR:TRADER_CAP|Cannot build Trader: you have "..slots.count.." Traders but only "..slots.limit.." trade route capacity. Build Markets or Lighthouses to increase capacity."')} end
-end
+{LUA_TRADER_CAPACITY if trader_check else ""}
+{trader_check}
 local checkOk,canStart,checkResults=pcall(function() return CityManager.CanStartOperation(pCity,CityOperationTypes.BUILD,tParams,true) end)
 if not checkOk or type(canStart)~="boolean" then {_bail(f"ERR:PREFLIGHT_UNAVAILABLE|{item_name}|{target_tag}not submitted|native eligibility unknown")} end
 if canStart==false then
@@ -964,9 +976,14 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
             if len(parts) not in (5, 6) or not options or (options[-1].category, options[-1].item_name) != (parts[1], parts[2]):
                 raise ValueError("Malformed or unbound production facts")
             if len(parts) == 6:
-                if parts[1] != "BUILDING" or parts[5] not in ("ordinary", "unplaced", "placed"):
-                    raise ValueError("Invalid building placement")
-                options[-1].building_placement = parts[5]
+                if parts[1] == "UNIT" and parts[5] in (
+                    "NO_COST_PROGRESSION", "COST_PROGRESSION_GAME_PROGRESS", "COST_PROGRESSION_PREVIOUS_COPIES"
+                ):
+                    options[-1].purchase_cost_model = parts[5]
+                elif parts[1] == "BUILDING" and parts[5] in ("ordinary", "unplaced", "placed"):
+                    options[-1].building_placement = parts[5]
+                else:
+                    raise ValueError("Invalid production model or building placement")
             options[-1].base_cost, options[-1].production_progress = number(parts[3]), number(parts[4])
         elif parts[0] == "PRODUCIBLE":
             if len(parts) not in (4, 5) or (len(parts) == 5 and (parts[3] != "false" or not parts[4])):

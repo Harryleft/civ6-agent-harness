@@ -278,3 +278,12 @@ end
     exact, = options(conn, item_type="UNIT", item_name="UNIT_APOSTLE")
     assert exact.purchases[1].can_purchase and exact.purchases[1].visible is None
     assert exact in options(conn)
+
+
+@pytest.mark.parametrize("model", ["COST_PROGRESSION_PREVIOUS_COPIES", "NO_COST_PROGRESSION",
+                                    "COST_PROGRESSION_GAME_PROGRESS"])
+def test_purchase_quote_carries_native_cost_model(model):
+    conn = QuoteConn()
+    conn.lua.globals().GameInfo.Units.UNIT_WARRIOR.CostProgressionModel = model
+    item, = options(conn, item_type="UNIT", item_name="UNIT_WARRIOR")
+    assert item.purchase_cost_model == model

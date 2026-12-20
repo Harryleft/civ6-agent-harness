@@ -233,6 +233,18 @@ def turn_model(frame, config, *, focus=None):
     candidates, sites, quotes = {}, {}, {}
     wonder_sites, placed_wonders = {}, {}
     omissions = []
+    price_models = {}
+    if buy:
+        # A purchase can reprice every city before the next order. Discounts
+        # and rounding make the next price unknowable from the first quote.
+        for cid in cities:
+            for row in data.get(f"production_{cid}", []):
+                name = row["item_name"]
+                if row["category"] == "UNIT" and name in values:
+                    model = row.get("purchase_cost_model")
+                    require(price_models.setdefault(name, model) == model,
+                            "Conflicting unit cost progression across cities")
+
 
     def omit(action, reason):
         omissions.append(dict(group=groups[-1]["name"], action=action, reason=reason))
@@ -268,6 +280,14 @@ def turn_model(frame, config, *, focus=None):
                 limits[budget] = (new_trader_slots(data["trade"], cities.values()) if item == "UNIT_TRADER"
                                   else new_spy_slots(overview, data["spies"], cities.values(), data["units"]))
             costs[budget] = 1
+        if action.startswith("buy:") and item in price_models and price_models[item] not in (
+            "NO_COST_PROGRESSION", "COST_PROGRESSION_GAME_PROGRESS"
+        ):
+            budget = "quote:" + item
+            if budget not in limits:
+                limits[budget] = 1
+                warnings.append(f"{item}: plan one purchase at the current price, then recheck all cities before buying another")
+            costs[budget] = 1
         if item in caps:
             costs["limit:"+item] = 1
         if (any(gain) if isinstance(gain, list) else gain > 0):
@@ -293,7 +313,15 @@ def turn_model(frame, config, *, focus=None):
             continue
         options = group(f"city:{city_id}")
         if current != "nothing" and replan:
-            add(options, current, "keep:"+current, city["production_turns_left"])
+            # A reserved order can become invalid after purchasing the last
+            # trader. It still occupies the queue but earns no completion value.
+            if current == "UNIT_TRADER" and (city["production_turns_left"] < 0 or not any(
+                row["item_name"] == current and row["can_produce"] is True for row in data[key]
+            )):
+                warnings.append(f"City {city_id}: recheck UNIT_TRADER capacity before continuing this queue")
+                omit("keep:"+current, "trader_queue_unconfirmed")
+            else:
+                add(options, current, "keep:"+current, city["production_turns_left"])
         for item in data[key]:
             name = label(item["item_name"])
             require(not item.get("game_over"), "Terminal production row")
