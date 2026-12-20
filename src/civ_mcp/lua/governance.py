@@ -337,6 +337,20 @@ def parse_policies_response(lines: list[str]) -> GovernmentStatus:
     cost, currency, balance = headers["POLICY_PAYMENT"]
     if currency not in (None, "GOLD", "FAITH") or any(v is not None and v < 0 for v in (cost, balance)):
         raise ValueError("Invalid policy payment")
+    occupied = [s.current_policy for s in slots if s.current_policy is not None]
+    if len(set(occupied)) != len(occupied) or any(not s.slot_type.strip() for s in slots):
+        raise ValueError("Invalid occupied policy layout")
+    allowed, reason, changed = headers["POLICY_PLAN"]
+    if allowed is True:
+        free = cost == 0 and changed is False and reason == "GENERAL_CHECKS_PASSED"
+        paid = (cost is not None and cost > 0 and currency is not None and balance is not None
+                and balance >= cost and reason == "PAID_UNLOCK_REQUIRED")
+        if not slots or gov_type == "NONE" or not (free or paid):
+            raise ValueError("Policy permission conflicts with payment or layout")
+    eligible = [p for p in available if p.can_use_now is True]
+    if (len(eligible) > coverage["unlocked"] or (eligible and allowed is not True)
+            or any(p.obsolete is not False or p.reason != "GENERAL_CHECKS_PASSED" for p in eligible)):
+        raise ValueError("Policy candidate conflicts with eligibility evidence")
     return GovernmentStatus(gov_name, gov_type, slots, available, cost, currency, balance, *headers["POLICY_PLAN"], coverage)
 
 

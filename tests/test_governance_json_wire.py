@@ -153,3 +153,37 @@ def test_governor_cross_row_conflicts_preserve_row_count(change):
     for order in (rows, rows[::-1]):
         with pytest.raises(ValueError):
             lq.parse_governors_response(frame("GOVERNOR_JSON", order))
+
+
+@pytest.mark.parametrize("damage", [
+    "unaffordable", "already_changed", "obsolete", "denied", "missing_unlock",
+    "active_twice", "unspecified_slot", "conflicting_reason",
+])
+def test_policy_wire_checks_cross_row_permissions(damage):
+    rows = policy_rows()
+    rows[2] = ["POLICY_PAYMENT", 75, "GOLD", 80]
+    rows[3] = ["POLICY_PLAN", True, "PAID_UNLOCK_REQUIRED", False]
+    rows[4] = ["POLICY_COVERAGE", 1, 1, 0, 0, 0]
+    rows[5][-3:] = [False, True, "GENERAL_CHECKS_PASSED"]
+    assert lq.parse_policies_response(frame("POLICY_JSON", rows)).can_change_now
+    if damage == "unaffordable":
+        rows[2][-1] = 74
+    elif damage == "already_changed":
+        rows[2][1] = 0
+        rows[3][2:] = ["GENERAL_CHECKS_PASSED", True]
+    elif damage == "obsolete":
+        rows[5][-3] = True
+    elif damage == "denied":
+        rows[3][1:3] = [False, "INACTIVE_TURN"]
+    elif damage == "missing_unlock":
+        rows[4][1] = 0
+    elif damage == "active_twice":
+        rows[0][-1] = 2
+        rows[1][-2:] = ["POLICY_OTHER", "Other"]
+        rows.append(["SLOT", 1, *rows[1][2:]])
+    elif damage == "unspecified_slot":
+        rows[1][2] = ""
+    else:
+        rows[5][-1] = "POLICY_LOCKED"
+    with pytest.raises(ValueError):
+        lq.parse_policies_response(frame("POLICY_JSON", rows))
