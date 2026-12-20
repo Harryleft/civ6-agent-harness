@@ -85,7 +85,7 @@ _EXTRA_ACTS = ("cancel-move", "pillage", "excavate", "found-city", "repair", "re
 _TRADE_PROPOSE_ARGS = (_EP, _A("--mode", choices=("test", "send"), default="send"),
     *(x for side in ("offer", "request") for x in (
         *(_A(f"--{side}-{f.replace('_', '-')}", dest=f"{side}_{f}", type=int, default=0) for f in ("gold", "gold_per_turn", "favor")),
-        _A(f"--{side}-resources", dest=f"{side}_resources", default=""), _A(f"--{side}-open-borders", dest=f"{side}_open_borders", action="store_true"))),
+        _A(f"--{side}-resources", dest=f"{side}_resources", default="", help="Comma-separated resources with optional quantity, e.g. RESOURCE_OIL:5,RESOURCE_JADE. Defaults to one each. Check trade options for limits."), _A(f"--{side}-open-borders", dest=f"{side}_open_borders", action="store_true"))),
     _A("--joint-war-target", type=int, default=S), _A("--joint-war-type", type=int, default=S))
 
 _DECISION_INPUTS = (

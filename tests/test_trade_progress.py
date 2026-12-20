@@ -586,6 +586,10 @@ class ResourceConn(TradeConn):
         self.setup("""
 GameInfo=GameInfo or {}
 GameInfo.Resources={RESOURCE_NITER={Index=44},RESOURCE_JADE={Index=40}}
+for name,idx in pairs({RESOURCE_NITER=44,RESOURCE_JADE=40}) do
+ GameInfo.Resources[name].ResourceType=name
+ GameInfo.Resources[idx]={Index=idx,ResourceType=name}
+end
 supply={Type=DealItemTypes.RESOURCES,ForType=44,IsValid=true,MaxAmount=25,Duration=0}
 options={[0]={supply},[1]={{Type=DealItemTypes.RESOURCES,ForType=40,IsValid=true,MaxAmount=1,Duration=25}}}
 DealManager.GetPossibleDealItems=function(owner,other,kind,deal)
@@ -884,3 +888,90 @@ def test_native_accept_button_probe_cannot_authorize_a_changed_evaluation(change
     conn.setup("Controls.AcceptDeal.IsDisabled=function() "+change+";return false end")
     asyncio.run(GameState(conn).propose_trade(1,[{"type":"GOLD","amount":5}],[]))
     assert list(conn.lua.globals().sent_actions.values())==[9]
+
+
+@pytest.mark.parametrize("bad", ["missing", "ineligible", "limit", "duplicate", "borders"])
+def test_no_partial_draft_if_a_later_quote_is_impossible(quick_trade, bad):
+    conn = OpenBordersTradeConn() if bad == "borders" else ResourceConn()
+    if bad == "borders":
+        conn.setup("agreement_summaries[1][1].IsValid=false")
+        give = take = [{"type": "AGREEMENT", "subtype": "OPEN_BORDERS"}]
+    else:
+        give = [{"type": "GOLD", "amount": 1}]
+        take = [{"type": "RESOURCE", "name": "RESOURCE_JADE", "amount": 2 if bad == "limit" else 1}]
+        if bad == "missing":
+            conn.setup("options[1]={}")
+        elif bad == "ineligible":
+            conn.setup("options[1][1].IsValid=false")
+        elif bad == "duplicate":
+            take *= 2
+    conn.setup("""
+added=0
+local create=dealFor
+dealFor=function(direction)
+ local d=create(direction)
+ local add=d.AddItemOfType
+ d.AddItemOfType=function(...) added=added+1;return add(...) end
+ return d
+end
+""")
+    state = GameState(conn)
+    reply = asyncio.run(state.test_trade(1, give, take))
+    assert "NOT_SUBMITTED" in reply and "DRAFT_PRESERVED" not in reply
+    assert not state.diplomacy_pending and conn.lua.eval("added==0 and #working_outgoing==0 and #sent_actions==0")
+    if bad in ("missing", "ineligible", "limit"):
+        assert "owner=1" in reply and "RESOURCE_JADE" in reply
+        assert reply.outcome["data"]["next_command"] == "trade options 1"
+        if bad == "limit":
+            assert "max=1 requested=2" in reply and "turns=25" in reply
+    assert "TERMS_MATCH" in asyncio.run(state.test_trade(1, give, []))
+
+
+@pytest.mark.parametrize("change", ["amount=9", "value=40", "duration=25", "owner=1", "kind=DealItemTypes.GOLD"])
+def test_resource_terms_survive_the_last_item_in_the_deal(quick_trade, change):
+    conn = ResourceConn()
+    conn.setup("""
+local base=dealFor
+dealFor=function(dir)
+ local d=base(dir)
+ local add=d.AddItemOfType
+ d.AddItemOfType=function(...)
+  local entry=add(...)
+  if #working_outgoing==2 then working_outgoing[1].CHANGE end
+  return entry
+ end
+ return d
+end""".replace("CHANGE", change))
+    result = asyncio.run(GameState(conn).propose_trade(
+        1, [{"type":"RESOURCE", "name":"RESOURCE_NITER", "amount":2}], [{"type":"RESOURCE", "name":"RESOURCE_JADE"}]))
+    assert "NOT_SUBMITTED" in result and conn.lua.eval("#sent_actions==0")
+
+
+@pytest.mark.parametrize("change", [
+    "GameInfo.Resources.RESOURCE_NITER.ResourceType='RESOURCE_JADE'",
+    "GameInfo.Resources[44]={Index=44,ResourceType='RESOURCE_JADE'}",
+])
+def test_named_resource_must_identify_the_quoted_index(change, quick_trade):
+    conn = ResourceConn()
+    conn.setup(change)
+    result = asyncio.run(GameState(conn).test_trade(1, [{"type":"RESOURCE","name":"RESOURCE_NITER"}], []))
+    assert "NOT_SUBMITTED" in result and conn.lua.eval("#sent_actions==0")
+
+
+@pytest.mark.parametrize("side", ["offer", "request"])
+def test_resource_amount_round_trip_and_limits(side, quick_trade):
+    from civ_api import server, validate_arguments
+    key = f"{side}_resources"
+    for bad in ("0", "-1", "1.5", "1:2", "01", "2147483648", "2e1", "一", "1"*5000):
+        assert validate_arguments("propose_trade", {key: "RESOURCE_NITER:" + bad})
+    assert validate_arguments("propose_trade", {key: "RESOURCE_NITER:2, RESOURCE_NITER"})
+    assert not validate_arguments("propose_trade", {key: "RESOURCE_NITER:25, RESOURCE_JADE"})
+    items = server._trade_items(0, 0, "RESOURCE_NITER:25, RESOURCE_JADE", 0, False)
+    assert [(item["name"], item["amount"]) for item in items] == [("RESOURCE_NITER", 25), ("RESOURCE_JADE", 1)]
+    conn = ResourceConn()
+    if side == "request":
+        conn.setup("options[1]=options[0]")
+    give, take = (items[:1], []) if side == "offer" else ([], items[:1])
+    reply = asyncio.run(GameState(conn).test_trade(1, give, take))
+    assert "TERMS_MATCH" in reply and "x25" in reply
+    assert conn.lua.eval("sent_items[1].amount")==25

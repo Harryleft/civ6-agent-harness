@@ -93,6 +93,18 @@ _NONNEG_INT_FIELDS = ("unit_id", "city_id", "target_unit_id", "individual_id", "
 _issue = lambda path, rule, message: [{"path": path if isinstance(path, list) else [path], "rule": rule, "message": message}]
 
 
+def parse_trade_resources(value: str) -> dict[str, int]:
+    if not isinstance(value, str):
+        raise ValueError("Expected a resource list")
+    result = {}
+    for raw in value.split(",") if value else ():
+        match = re.fullmatch(r"(RESOURCE_[A-Z0-9_]+)(?::([1-9][0-9]{0,9}))?", raw.strip())
+        if not match or match[1] in result or int(match[2] or 1) > 2147483647:
+            raise ValueError("Invalid or repeated resource")
+        result[match[1]] = int(match[2] or 1)
+    return result
+
+
 def parse_policy_assignments(value: str) -> dict[int, str]:
     if "=" not in value:
         raise ValueError("no valid assignments. Use SLOT=POLICY_ID.")
@@ -146,10 +158,10 @@ def validate_arguments(tool: str, arguments: dict) -> list[dict]:
         for side in ("offer", "request"):
             field = f"{side}_resources"
             raw = arguments.get(field, "")
-            if raw != "":
-                names = [name.strip() for name in raw.split(",")] if isinstance(raw, str) else []
-                if not names or len(set(names)) != len(names) or not all(re.fullmatch(r"RESOURCE_[A-Z0-9_]+", n) for n in names):
-                    return _issue(field, "format", f"{field} must list distinct comma-separated RESOURCE_ identifiers.")
+            try:
+                parse_trade_resources(raw)
+            except ValueError:
+                return _issue(field, "format", f"{field} requires distinct comma-separated RESOURCE_ identifiers with optional :amount (1..2147483647).")
             for kind in ("gold", "gold_per_turn", "favor"):
                 field = f"{side}_{kind}"
                 amount = arguments.get(field, 0)

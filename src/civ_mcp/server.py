@@ -22,7 +22,7 @@ from civ_mcp.gate import Gate
 from civ_mcp.logger import GameLogger
 from civ_mcp.lua import religion_defense
 from civ_mcp.native_action_recovery import NativePurchaseWitness, confirm_original_purchase
-from civ_mcp.operations import operation, parse_ballot_json, parse_policy_assignments, tool_annotations, validate_arguments
+from civ_mcp.operations import operation, parse_ballot_json, parse_policy_assignments, parse_trade_resources, tool_annotations, validate_arguments
 from civ_mcp.results import JournaledText, ResultText, query_result, result_tool
 from civ_mcp.runtime_journal import RuntimeJournal, runtime_directory, unresolved_without_owner
 from civ_mcp.snapshot import pending_facts, pending_requests, read_snapshot
@@ -643,7 +643,7 @@ async def get_notifications(ctx: Context) -> str:
 
 def _trade_items(gold: int, gpt: int, resources: str, favor: int, open_borders: bool) -> list[dict]:
     items = ([{"type": "GOLD", "amount": gold, "duration": 0}] if gold > 0 else []) + ([{"type": "GOLD", "amount": gpt, "duration": 30}] if gpt > 0 else [])
-    items.extend({"type": "RESOURCE", "name": r.strip(), "amount": 1} for r in resources.split(",") if r.strip())
+    items.extend({"type": "RESOURCE", "name": name, "amount": n} for name, n in parse_trade_resources(resources).items())
     if favor > 0: items.append({"type": "FAVOR", "amount": favor})
     if open_borders: items.append({"type": "AGREEMENT", "subtype": "OPEN_BORDERS"})
     return items

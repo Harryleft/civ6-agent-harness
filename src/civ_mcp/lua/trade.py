@@ -275,21 +275,48 @@ end
 
 def _resource_items() -> str:
     return '''local supplies={}
-local function addResource(owner,name,amount,duration)
- local ref=GameInfo.Resources[name]; assert(ref and integer(ref.Index) and ref.Index>=0,"RESOURCE_UNKNOWN")
- local idx,other,sel=ref.Index,owner==me and target or me,nil
+local function resourceIndex(name)
+ local ref=GameInfo.Resources[name]
+ assert(ref and ref.ResourceType==name and integer(ref.Index) and ref.Index>=0,"RESOURCE_UNKNOWN")
+ local byIndex=GameInfo.Resources[ref.Index]
+ assert(byIndex and byIndex.Index==ref.Index and byIndex.ResourceType==name,"RESOURCE_INDEX_CHANGED")
+ return ref.Index
+end
+local function quoteResource(owner,name,amount,duration)
+ local idx,other,sel=resourceIndex(name),owner==me and target or me,nil
  local key=owner..":"..idx; assert(not supplies[key],"RESOURCE_DUPLICATE")
  for _,e in ipairs(nativeDealItems("RESOURCE_OPTIONS_UNREADABLE",owner,other,DealItemTypes.RESOURCES,deal)) do
   assert(e.Type==DealItemTypes.RESOURCES and integer(e.ForType),"RESOURCE_OPTIONS_UNREADABLE")
   if e.ForType==idx then assert(not sel,"RESOURCE_AMBIGUOUS"); sel=e end
  end
- assert(sel and sel.IsValid==true and integer(amount) and amount>0 and integer(sel.MaxAmount) and amount<=sel.MaxAmount,"RESOURCE_NOT_ELIGIBLE")
+ assert(integer(amount) and amount>0 and amount<=2147483647,"INVALID_RESOURCE_AMOUNT")
+ local detail=" owner="..owner.." type="..name
+ if not sel or sel.IsValid~=true then error("RESOURCE_NOT_ELIGIBLE"..detail.." requested="..amount,0) end
+ assert(integer(sel.MaxAmount) and sel.MaxAmount>=0,"RESOURCE_OPTIONS_UNREADABLE")
  local turns=sel.Duration
  assert(integer(turns) and turns>=0 and (duration==nil or duration==turns),"RESOURCE_DURATION_UNAVAILABLE")
- local item=deal:AddItemOfType(DealItemTypes.RESOURCES,owner)
- item:SetValueType(idx); item:SetAmount(amount); item:SetDuration(turns)
- assert(item:GetFromPlayerID()==owner and item:GetType()==DealItemTypes.RESOURCES and item:GetValueType()==idx and item:GetAmount()==amount and item:GetDuration()==turns,"RESOURCE_ITEM_UNCONFIRMED")
- supplies[key]=true; return 1
+ if amount>sel.MaxAmount then
+  error("RESOURCE_LIMIT"..detail.." turns="..turns.." max="..sel.MaxAmount.." requested="..amount,0)
+ end
+ supplies[key]={name=name,amount=amount,turns=turns}
+ return function()
+  local item=deal:AddItemOfType(DealItemTypes.RESOURCES,owner)
+  item:SetValueType(idx); item:SetAmount(amount); item:SetDuration(turns)
+  return 1
+ end
+end
+local function checkResources()
+ for item in deal:Items() do
+  if item:GetType()==DealItemTypes.RESOURCES then
+   local idx=item:GetValueType()
+   local key=item:GetFromPlayerID()..":"..idx
+   local expected=supplies[key]
+   assert(expected and resourceIndex(expected.name)==idx and item:GetAmount()==expected.amount
+    and item:GetDuration()==expected.turns,"RESOURCE_ITEM_UNCONFIRMED")
+   supplies[key]=nil
+  end
+ end
+ assert(next(supplies)==nil,"RESOURCE_ITEM_MISSING")
 end
 '''
 
@@ -323,20 +350,23 @@ local function checkOpenBorders()
   local owner=item:GetFromPlayerID(); local exp=openBordersTerms[owner]; assert(exp and not seen[owner] and item:GetDuration()==exp.duration and item:GetValueType()==exp.value,"OPEN_BORDERS_ITEM_UNCONFIRMED"); seen[owner]=true
  end end; for owner in pairs(openBordersTerms) do assert(seen[owner],"OPEN_BORDERS_ITEM_UNCONFIRMED") end
 end
-local function addOpenBorders(from)
+local function quoteOpenBorders(from)
  assert(openBordersTerms[from]==nil,"OPEN_BORDERS_DUPLICATE");
  local subtype,dur,val=openBordersQuote(from,from==me and target or me,deal)
- local item=deal:AddItemOfType(DealItemTypes.AGREEMENTS,from); assert(item,"OPEN_BORDERS_ITEM_UNAVAILABLE"); item:SetSubType(subtype); item:SetDuration(dur)
- local actualVal=item:GetValueType(); assert(integer(actualVal) and (val==nil or actualVal==val),"OPEN_BORDERS_ITEM_UNCONFIRMED")
- assert(item:GetFromPlayerID()==from and item:GetType()==DealItemTypes.AGREEMENTS and item:GetSubType()==subtype and item:GetDuration()==dur,"OPEN_BORDERS_ITEM_UNCONFIRMED")
- openBordersTerms[from]={duration=dur,value=actualVal}; return 1
+ openBordersTerms[from]={duration=dur}
+ return function()
+  local item=deal:AddItemOfType(DealItemTypes.AGREEMENTS,from); assert(item,"OPEN_BORDERS_ITEM_UNAVAILABLE"); item:SetSubType(subtype); item:SetDuration(dur)
+  local actualVal=item:GetValueType(); assert(integer(actualVal) and (val==nil or actualVal==val),"OPEN_BORDERS_ITEM_UNCONFIRMED")
+  assert(item:GetFromPlayerID()==from and item:GetType()==DealItemTypes.AGREEMENTS and item:GetSubType()==subtype and item:GetDuration()==dur,"OPEN_BORDERS_ITEM_UNCONFIRMED")
+  openBordersTerms[from].value=actualVal; return 1
+ end
 end
 '''
 
 
 def _war_agreements() -> str:
     return '''local function nativeWarItems(...) return nativeDealItems("WAR_OPTIONS_UNREADABLE",...) end
-local function addWarAgreement(from,enemy,selectedType)
+local function quoteWarAgreement(from,enemy,selectedType)
  assert(from==target and integer(enemy) and enemy>=0 and enemy<=63 and enemy~=me and enemy~=target,"WAR_TARGET_UNAVAILABLE"); assert(selectedType==nil or integer(selectedType),"WAR_TYPE_UNAVAILABLE")
  assert(type(DealManager.GetPossibleDealItems)=="function" and DealAgreementTypes and integer(DealAgreementTypes.JOINT_WAR) and integer(DealAgreementTypes.THIRD_PARTY_WAR),"WAR_OPTIONS_UNAVAILABLE")
  local function options(owner,subtype)
@@ -354,17 +384,27 @@ local function addWarAgreement(from,enemy,selectedType)
  for _,own in ipairs(options(me,DealAgreementTypes.JOINT_WAR)) do for _,other in ipairs(options(target,DealAgreementTypes.JOINT_WAR)) do if own.warType==other.warType then cands[#cands+1]={name="JOINT_WAR",warType=own.warType,items={own,other}} end end end
  for _,c in ipairs(cands) do descs[#descs+1]=c.name..":"..c.warType; if selectedType==nil or selectedType==c.warType then eligible[#eligible+1]=c end end
  assert(#eligible>0,"WAR_OPTIONS_NONE eligible="..table.concat(descs,",")); assert(#eligible==1,"WAR_OPTIONS_AMBIGUOUS eligible="..table.concat(descs,","))
- for _,e in ipairs(eligible[1].items) do
-  local item=deal:AddItemOfType(DealItemTypes.AGREEMENTS,e.owner); assert(item,"WAR_ITEM_UNAVAILABLE"); item:SetSubType(e.subtype); item:SetDuration(e.duration); item:SetValueType(e.enemy); item:SetParameterValue("WarType",e.warType)
-  assert(item:GetFromPlayerID()==e.owner and item:GetSubType()==e.subtype and item:GetDuration()==e.duration and item:GetValueType()==e.enemy and item:GetParameterValue("WarType")==e.warType,"WAR_ITEM_UNCONFIRMED")
- end; return #eligible[1].items
+ return function()
+  for _,e in ipairs(eligible[1].items) do
+   local item=deal:AddItemOfType(DealItemTypes.AGREEMENTS,e.owner); assert(item,"WAR_ITEM_UNAVAILABLE"); item:SetSubType(e.subtype); item:SetDuration(e.duration); item:SetValueType(e.enemy); item:SetParameterValue("WarType",e.warType)
+   assert(item:GetFromPlayerID()==e.owner and item:GetSubType()==e.subtype and item:GetDuration()==e.duration and item:GetValueType()==e.enemy and item:GetParameterValue("WarType")==e.warType,"WAR_ITEM_UNCONFIRMED")
+  end; return #eligible[1].items
+ end
 end
 '''
 
 
 def build_trade_send(scope: str, target: int, sid: int, token: str, offer: list[dict], request: list[dict], action: str) -> str:
     from civ_mcp.lua.diplomacy import _lua_deal_item
+    # Resolve every choice before writing the first item. A failed quote must
+    # not strand an incomplete draft and block the next negotiation.
     parts, limits = [], []
+
+    def stage(quote):
+        slot = len(parts) + 1
+        limits.append(f"quotes[{slot}]={quote}")
+        parts.append(f"expectedItems=expectedItems+quotes[{slot}]()")
+
     for owner, entries in (("me", offer), ("target", request)):
         for item in entries:
             kind = item["type"].upper()
@@ -372,15 +412,16 @@ def build_trade_send(scope: str, target: int, sid: int, token: str, offer: list[
                 limits.append(f"checkLimit({owner},DealItemTypes.{kind},{json.dumps(item.get('amount', 0))},{json.dumps(item.get('duration', 0))})")
             if kind == "WAR_AGREEMENT":
                 wt, enemy = ("nil" if item.get("war_type") is None else json.dumps(item["war_type"])), ("nil" if item.get("target") is None else json.dumps(item["target"]))
-                parts.append(f"expectedItems=expectedItems+addWarAgreement({owner},{enemy},{wt})")
+                stage(f"quoteWarAgreement({owner},{enemy},{wt})")
             elif kind == "RESOURCE":
                 name, amount = json.dumps(item["name"]), json.dumps(item.get("amount", 1))
                 duration = json.dumps(item["duration"]) if "duration" in item else "nil"
-                parts.append(f"expectedItems=expectedItems+addResource({owner},{name},{amount},{duration})")
+                stage(f"quoteResource({owner},{name},{amount},{duration})")
             elif kind == "AGREEMENT" and item.get("subtype") == "OPEN_BORDERS":
-                parts.append(f"expectedItems=expectedItems+addOpenBorders({owner})")
+                stage(f"quoteOpenBorders({owner})")
             else:
                 parts.append("expectedItems=expectedItems+1\n" + _lua_deal_item(owner, item))
+    has_money = any(i["type"].upper() in ("GOLD", "FAVOR") for i in offer + request)
     has_resources = any(i["type"].upper() == "RESOURCE" for i in offer + request)
     has_war = any(i["type"].upper() == "WAR_AGREEMENT" for i in offer + request)
     has_borders = any(i["type"].upper() == "AGREEMENT" and i.get("subtype") == "OPEN_BORDERS" for i in offer + request)
@@ -388,14 +429,17 @@ def build_trade_send(scope: str, target: int, sid: int, token: str, offer: list[
     return _deal_guard(scope, target, sid) + _fingerprint() + LUA_TOKEN_RECEIPT + f'''local deal=DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target)
 if not deal or deal:GetItemCount()~=0 then print("TRADE|NOT_SUBMITTED|NOT_EMPTY"); return end
 __civmcp_trade_deal={{token={json.dumps(token)},sid=sid,target=target,sent=false}}
-{_native_items() if has_war or has_borders or has_resources or limits else ""}{_money_items() if limits else ""}{_resource_items() if has_resources else ""}{_war_agreements() if has_war else ""}{_open_borders() if has_borders else ""}local expectedItems=0
+{_native_items() if limits else ""}{_money_items() if has_money else ""}{_resource_items() if has_resources else ""}{_war_agreements() if has_war else ""}{_open_borders() if has_borders else ""}local expectedItems=0
 {_partner_check()}
 local prepared,prepareError=pcall(function()
  local known,finished=pcall(gameTerminal,me)
  if not known or finished then error(known and "GAME_OVER" or "GAME_OUTCOME_UNKNOWN",0) end
+ local quotes={{}}
 {chr(10).join(limits)}
+ assert(deal:GetItemCount()==0,"DRAFT_CHANGED")
 {chr(10).join(parts)}
-{"checkAmounts()" if limits else ""}
+{"checkAmounts()" if has_money else ""}
+{"checkResources()" if has_resources else ""}
 end)
 local receipt=receiptToken(__civmcp_trade_deal,{json.dumps(token)}); receipt.original=fingerprint(deal)
 local valid,isValid=pcall(function() return deal:GetItemCount()>0 and deal:Validate()==DealValidationResult.VALID and deal:IsValid()==true end)

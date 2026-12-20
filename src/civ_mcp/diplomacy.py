@@ -410,7 +410,12 @@ class DiplomacyProgress:
                         result = (attempt.result or "Native trade session closed.") + "\n" + cleanup.message
                         if finish == ["TRADE_FINISH|DRAFT_PRESERVED"]:
                             result += "\nDRAFT_PRESERVED | Could not confirm an empty outgoing draft. Review the draft before the next trade."
-                        complete_submission(attempt.journal_id); self.trade = None; return result
+                        complete_submission(attempt.journal_id)
+                        self.trade = None
+                        if result.startswith("ERR:NOT_SUBMITTED|"):
+                            return diplomacy_refusal(result.removeprefix("ERR:NOT_SUBMITTED|"),
+                                                     next_command=f"trade options {attempt.target}")
+                        return result
         except (OSError, TimeoutError, LuaError, ValueError, IndexError): pass
         return (attempt.result + "\n" if attempt.result else "") + self.trade_summary()
 

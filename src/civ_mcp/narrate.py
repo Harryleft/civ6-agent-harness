@@ -678,6 +678,8 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
         economy,
         res_sec("Our", opts.our_luxuries, opts.our_strategics, opts.our_resource_offers_known),
         res_sec("Their", opts.their_luxuries, opts.their_strategics, opts.their_resource_offers_known),
+        fragment("For multiple units use RESOURCE_NAME:amount. A bare name means one unit.",
+                 bool(opts.our_strategics or opts.their_strategics or opts.our_luxuries or opts.their_luxuries)),
         "\nCaptured spies (read only):",
         "  Our captive eligibility unknown" if opts.our_captive_offers is None else "  We can return: " + (", ".join(opts.our_captive_offers) or "none"),
         "  Their captive eligibility unknown" if opts.their_captive_offers is None else "  They can return: " + (", ".join(opts.their_captive_offers) or "none"),
