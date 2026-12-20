@@ -20,6 +20,8 @@ class GovernorConn(ReadyConn):
         self.cancel_reply = False
         self.lua.execute('''
 points,spent,eligible=4,0,true
+GameConfiguration.IsPaused=function() return false end
+Players[0].IsTurnActive=function() return true end
 governors,cities={},{}
 function database(list,key)
  local lookup={}
@@ -288,3 +290,57 @@ def test_governor_readback_cannot_certify_a_mixed_observation(change):
     game=GameState(conn)
     assert "OUTCOME_UNKNOWN" in asyncio.run(game.appoint_governor(GOV))
     assert game.pending_action_summary and conn.lua.eval("#submissions")==1
+
+
+@pytest.mark.parametrize("change", [
+    "GameConfiguration.IsPaused=function()return true end",
+    "Players[0].IsTurnActive=function()return false end",
+    "Players[0].IsTurnActive=function()return 1 end",
+])
+def test_governor_operations_need_local_control(change):
+    conn, game = opportunity()
+    conn.lua.execute(change)
+    review = asyncio.run(game.review_governor_idle(6))
+    appointment = asyncio.run(game.appoint_governor("GOVERNOR_THE_DEFENDER"))
+    assert 'REFUSED' in review and 'REFUSED' in appointment
+    assert conn.lua.eval("reviews==0 and #submissions==0")
+
+
+@pytest.mark.parametrize("method,args,setup", [
+    ("appoint_governor", (GOV,), "pg.CanEverAppointGovernor=function() eligible=false;return true end"),
+    ("promote_governor", (GOV, PROMO), "addGovernor(101); pg.CanEarnPromotion=function() pg.CanEarnPromotion=function()return false end;return true end"),
+    ("assign_governor", (GOV, 65537), "addGovernor(101);pg.CanAssignGovernor=function() pg.CanAssignGovernor=function()return false end;return true end"),
+    ("assign_governor", (GOV, 65537), "addGovernor(101);pg.CanAssignGovernor=function() governors[101]=nil;return true end"),
+    ("promote_governor", (GOV, PROMO), "addGovernor(101);pg.CanEarnPromotion=function() governors[101].promotions[211]=true;return true end"),
+])
+def test_governor_permission_must_survive_the_final_read(method, args, setup):
+    conn = GovernorConn()
+    conn.lua.execute("local pg=Players[0]:GetGovernors();"+setup)
+    result = asyncio.run(getattr(GameState(conn), method)(*args))
+    assert 'REFUSED' in result and conn.lua.eval("#submissions") == 0
+
+
+@pytest.mark.parametrize("method,args,change", [
+    ("assign_governor", (GOV,65537), "PARAM_CITY_DEST=PlayerOperations.PARAM_PLAYER_ONE"),
+    ("promote_governor", (GOV,PROMO), "PARAM_GOVERNOR_PROMOTION_TYPE=PlayerOperations.PARAM_GOVERNOR_TYPE"),
+    ("promote_governor", (GOV,PROMO), "PROMOTE_GOVERNOR=PlayerOperations.ASSIGN_GOVERNOR"),
+    ("assign_governor", (GOV,65537), "ASSIGN_GOVERNOR=false"),
+])
+def test_ambiguous_governor_command_never_reaches_the_engine(method, args, change):
+    conn = GovernorConn()
+    conn.lua.execute("addGovernor(101); PlayerOperations."+change+
+                     ";UI.RequestPlayerOperation=function(_,op,params) table.insert(submissions,{op=op}) end")
+    reply = asyncio.run(getattr(GameState(conn), method)(*args))
+    assert conn.lua.eval("#submissions") == 0 and "REFUSED" in reply
+
+
+def test_title_read_cannot_retarget_the_promotion_parameter():
+    conn = GovernorConn()
+    conn.lua.execute("""
+addGovernor(101)
+Players[0]:GetGovernors().GetGovernorPoints=function()
+ PlayerOperations.PARAM_GOVERNOR_PROMOTION_TYPE="another_key";return points
+end
+""")
+    assert "REFUSED" in asyncio.run(GameState(conn).promote_governor(GOV, PROMO))
+    assert conn.lua.eval("#submissions") == 0

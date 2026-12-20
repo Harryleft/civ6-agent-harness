@@ -10,6 +10,10 @@ local integer=wInt
 local function live(r)
  assert(not gameTerminal(r.owner) and UI.IsGameCoreBusy()==false and sameScope(r),"GOVERNOR_SCOPE_CHANGED")
 end
+local function localControl(r)
+ assert(GameConfiguration.IsPaused()==false and Players[r.owner]:IsTurnActive()==true,"LOCAL_TURN_REQUIRED")
+ live(r)
+end
 local function checkTypes(r)
  local gov=GameInfo.Governors[r.governor]
  assert(gov.GovernorType==r.governor and gov.Index==r.index and gov.Hash==r.hash,"GOVERNOR_CHANGED")
@@ -25,6 +29,22 @@ def build_governor_action(operation: str, governor_type: str, token: str,
                           *, promotion_type: str | None = None, city_id: int | None = None,
                           target_owner: int | None = None) -> str:
     return emit(f'''
+local function verifyCommand(r)
+ local ops=PlayerOperations
+ local command=({{appoint_governor="APPOINT_GOVERNOR",promote_governor="PROMOTE_GOVERNOR",assign_governor="ASSIGN_GOVERNOR"}})[r.operation]
+ assert(type(UI.RequestPlayerOperation)=="function" and scopeInteger(r.op) and ops[command]==r.op,"OPERATION_UNAVAILABLE")
+ for _,key in ipairs({{"APPOINT_GOVERNOR","PROMOTE_GOVERNOR","ASSIGN_GOVERNOR"}}) do
+  assert(key==command or ops[key]~=r.op,"AMBIGUOUS_GOVERNOR_COMMAND")
+ end
+ local fields={{PARAM_GOVERNOR_TYPE=r.index,PARAM_GOVERNOR_PROMOTION_TYPE=r.promotionIndex,
+               PARAM_CITY_DEST=r.city,PARAM_PLAYER_ONE=r.targetOwner}}
+ local seen={{}}
+ for name,value in pairs(fields) do
+  local key=ops[name]
+  assert((scopeInteger(key) or (type(key)=="string" and key~="")) and not seen[key] and r.params[key]==value,"GOVERNOR_PARAMETER_CHANGED")
+  seen[key]=true
+ end
+end
 local token={j(token)}
 local ok,r=pcall(function()
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
@@ -73,6 +93,18 @@ local ok,r=pcall(function()
    [PlayerOperations.PARAM_CITY_DEST]=r.city,[PlayerOperations.PARAM_PLAYER_ONE]=r.targetOwner}}
   assert(sameScope(r),"ASSIGNMENT_SCOPE_CHANGED")
  end
+ -- A permission callback may change eligibility before the request is built.
+ if not r.noop then
+  if r.operation=="assign_governor" then
+   assert(pg:CanAssignGovernor(r.hash,wCity(r.targetOwner,r.city),true)==true,"CANNOT_ASSIGN")
+  elseif r.operation=="promote_governor" then
+   assert(pg:CanEarnPromotion(r.hash,r.promotionHash)==true,"CANNOT_PROMOTE")
+   assert(pg:GetGovernor(r.hash):HasPromotion(r.promotionHash)==false,"PROMOTION_STATUS_CHANGED")
+  else
+   assert(pg:CanAppoint()==true and pg:CanEverAppointGovernor(r.hash)==true,"CANNOT_APPOINT")
+  end
+  assert(pg:HasGovernor(r.hash)==has,"APPOINTMENT_CHANGED")
+ end
  if r.operation=="assign_governor" then
   local target=wCity(r.targetOwner,r.city)
   assert(target:GetX()==r.cityX and target:GetY()==r.cityY,"CITY_POSITION_CHANGED")
@@ -81,11 +113,8 @@ local ok,r=pcall(function()
   assert(total>=r.spent and (r.noop or total>r.spent),"NO_GOVERNOR_TITLES")
   assert(pg:GetGovernorPointsSpent()==r.spent,"TITLE_BASELINE_CHANGED")
  end
- if not r.noop then
-  assert(type(UI.RequestPlayerOperation)=="function" and r.op~=nil,"OPERATION_UNAVAILABLE")
- end
  checkTypes(r)
- live(r)
+ if r.noop then live(r) else localControl(r); verifyCommand(r) end
  return r
 end)
 if not ok then print("ERR:GOVERNOR_REFUSED|"..tostring(r));print("{SENTINEL}");return end
@@ -192,7 +221,7 @@ local ok,r=pcall(function()
  assert(pg:GetGovernorPointsSpent()==r.spent and pg:GetGovernorPoints()==r.earned
   and pg:HasTitleBeenConsidered()==false and NotificationManager.GetFirstEndTurnBlocking(owner)==r.blocker,
   "GOVERNOR_REMINDER_CHANGED")
- live(r)
+ localControl(r)
  return r
 end)
 if not ok then print("ERR:GOVERNOR_IDLE_REFUSED|"..tostring(r));print("{SENTINEL}");return end
