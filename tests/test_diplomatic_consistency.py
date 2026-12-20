@@ -69,3 +69,95 @@ def test_a_new_declaration_cannot_be_offered_against_an_ally(action):
     rows.append(["ACTIONS", 2, [action]])
     with pytest.raises(ValueError):
         read(rows)
+
+
+def historical_panels(value):
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        for item in value:
+            yield from historical_panels(item)
+    elif isinstance(value, str):
+        for line in value.splitlines():
+            if line.startswith("DIPLOMACY_JSON|"):
+                yield line
+
+
+def incompatible_rows(rows):
+    # Preserve the outer row count and all unrelated participants. For a
+    # missing census, recompute the envelope count so framing alone won't help.
+    for i, raw in enumerate(rows):
+        if raw[0] == "CIVCITIES":
+            yield "census", rows[:i] + rows[i+1:]
+        elif raw[0] == "ALLIANCE":
+            yield "alliance", rows[:i] + [[*raw[:2], "", raw[3]]] + rows[i+1:]
+        elif raw[0] == "CIV" and raw[4]:
+            player = raw[1]
+            without = [r for r in rows if r[:2] != ["ACTIONS", player]]
+            if raw[10]:
+                yield "embassy", without + [["ACTIONS", player, ["RESIDENT_EMBASSY"]]]
+            if raw[6] != "DECLARED_FRIEND":
+                yield "friendship", without + [["ACTIONS", player, ["ALLIANCE_RESEARCH"]]]
+            if raw[6] in ("ALLIED", "DECLARED_FRIEND"):
+                yield "declaration", without + [["ACTIONS", player, ["DECLARE_SURPRISE_WAR"]]]
+            if raw[5]:
+                yield "pact", without + [["PACT", player, "DEFENSIVE"]]
+            elif raw[6] != "ALLIED":
+                yield "war", rows[:i] + [[*raw[:6], "WAR", *raw[7:]]] + rows[i+1:]
+
+
+def sweep():
+    from collections import Counter
+    from time import perf_counter
+    from test_domain_batch import SAMPLE
+
+    start = perf_counter()
+    totals = Counter()
+    for path in sorted(SAMPLE.parent.glob("*.json")):
+        for line in historical_panels(json.loads(path.read_text())):
+            rows = json.loads(line.split("|", 1)[1])["rows"]
+            original = parse_diplomacy_response([line])
+            assert read(rows) == original
+            totals["original"] += 1
+            for case, mutated in incompatible_rows(rows):
+                with pytest.raises(ValueError):
+                    read(mutated)
+                totals[case] += 1
+    print(dict(totals), f"{perf_counter()-start:.3f} s")
+    assert totals["original"] >= 344 and len(totals) == 8
+
+
+def verify_live_actions():
+    from pathlib import Path
+    from test_trade_timeline import ledger, result
+
+    gg, gh, gi, gj = (ledger(Path(".scratch/civ6"), k) for k in ("GG", "GH", "GI", "GJ"))
+    assert "Declare War" in result(gg[57]) and "Resident Embassy" in result(gg[57])
+    for before, after in [(gg[62], gi[9]), (gg[76], gi[12])]:
+        old, new = [json.loads(r)["disposition"] for r in (before, after)]
+        assert old["code"] == new["code"] == "UNSUPPORTED_DIPLOMATIC_ACTION"
+        assert old["submitted"] is None and new["submitted"] is False
+        assert new["status"] == "not_submitted" and new["next_command"] == "diplomacy list"
+    assert result(gg[70]) == result(gh[15])
+    native = {k: flags for k, *flags in map(str.split, result(gh[15]).splitlines())}
+    assert native["DIPLOACTION_DECLARE_FORMAL_WAR"] == ["true", "true", "false"]
+    assert "RESIDENT_EMBASSY" in result(gh[9]) and "DECLARE_WAR" not in result(gh[9])
+    assert result(gh[9]) == result(gj[9])
+    assert result(gh[18]).startswith("REJECTED|") and json.loads(gh[18])["disposition"]["submitted"]
+    assert "CANNOT_DECLARE_WAR" in result(gh[35]) and json.loads(gh[35])["disposition"]["submitted"] is False
+    assert result(gh[23]) == result(gh[40]) == result(gi[17]) == result(gj[15]) == "No pending diplomacy sessions."
+    for raw in (gh[12], gh[43], gj[12]):
+        report = json.loads(result(raw))
+        assert report["status"] == "ready" and report["identity"]["turn"] == 231
+        assert report["sections"]["overview"]["data"]["gold"] == 238.50390625
+        for civ in report["sections"]["diplomacy"]["data"]:
+            assert not civ["is_at_war"] and not civ["has_embassy"]
+            for action in ("DECLARE_FORMAL_WAR", "DECLARE_SURPRISE_WAR", "DECLARE_HOLY_WAR"):
+                expected = native["DIPLOACTION_" + action][civ["player_id"]-1] == "true"
+                assert (action in civ["available_actions"]) == expected
+
+
+if __name__ == "__main__":
+    sweep()
+    verify_live_actions()
+    print("Verified GG-GJ diplomacy reports, native refusals and idle sessions.")
