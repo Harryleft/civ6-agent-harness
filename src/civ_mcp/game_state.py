@@ -133,7 +133,7 @@ def _spy_loss_notice(unit, before, after, notices):
     # same tile. Surface corroboration without treating text as an ID receipt.
     if unit.unit_type != "UNIT_SPY" or not unit.name.strip() or after.turn != before.turn + 1:
         return None
-    candidates = [n for n in notices if n.type_name == "NOTIFICATION_SPY_KILLED"
+    candidates = [n for n in notices if n.type_name in {"NOTIFICATION_SPY_KILLED", "NOTIFICATION_SPY_CAPTURED"}
                   and n.turn == after.turn and (n.x, n.y) == (unit.x, unit.y)]
     if len(candidates) != 1 or min(unit.x, unit.y) < 0:
         return None

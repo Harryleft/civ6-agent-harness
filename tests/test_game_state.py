@@ -837,3 +837,45 @@ def test_spy_loss_notice_is_evidence_not_unit_id_proof(case):
         assert "日内瓦" in event and "cause unknown" not in event
     else:
         assert "cause unknown" in event and "SPY_KILLED" not in event
+
+
+@pytest.mark.parametrize("case", ["captured", "other_name", "still_present", "ambiguous", "old", "wrong_tile"])
+def test_spy_captured_is_correlated_without_inventing_a_native_target(case):
+    # HH126, 131 and 137. The captor roster has no live unit id.
+    lost = _unit(1900555, name="哈马迪", x=20, y=29)
+    lost.unit_type = "UNIT_SPY"
+    before = _snap(turn=230, units={lost.unit_id: lost})
+    after = _snap(turn=231, units={})
+    if case == "still_present":
+        other = _unit(1966091, name=lost.name, x=23, y=29)
+        other.unit_type = "UNIT_SPY"
+        after.units[other.unit_id] = other
+    title = "您的探员哈马迪在邯郸执行破坏火箭研究任务时被捕！"
+    row = ["NOTIF", "NOTIFICATION_SPY_CAPTURED", "间谍被俘", 231, 20, 29, title, False]
+    if case == "other_name":
+        row[6] = title.replace(lost.name, "费米")
+    if case == "old":
+        row[3] = 230
+    if case == "wrong_tile":
+        row[4] = 23
+    rows = [row]
+    if case == "ambiguous":
+        rows.append(["NOTIF", "NOTIFICATION_SPY_KILLED", "间谍已被杀", 231, 20, 29, "哈马迪被杀", False])
+
+    class Conn:
+        async def execute_write(self, query):
+            if "NOTIF|" in query:
+                return _json_frame("NOTIF", *rows, ["TOTAL", len(rows), len(rows)])
+            raise ConnectionError("no victory report")
+
+    async def current():
+        return after
+
+    game = GameState(Conn())
+    game.capture_turn_snapshot = current
+    report = run(game.report_turn_advance(230, 231, before))
+    event, = [line for line in report.splitlines() if "id:1900555" in line]
+    if case == "captured":
+        assert "NOTIFICATION_SPY_CAPTURED (unit ID unverified)" in event and title in event
+    else:
+        assert "cause unknown" in event and "NOTIFICATION_SPY" not in event
