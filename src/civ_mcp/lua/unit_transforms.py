@@ -1,6 +1,6 @@
 import re
 
-from civ_mcp.lua._helpers import native_integer
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, native_integer
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, j, one_row
 
 _CTX = W_CORE + '\nlocal number,unitFor=wNum,wUnit\n'
@@ -150,14 +150,32 @@ if ok then wRetire(r);print("UNIT_TRANSFORM_CONFIRMED|{token}|{unit_id}|DELETED|
 else print("UNIT_TRANSFORM_OBSERVED|{token}|UNKNOWN") end''', _CTX)
 
 
+_PROMOTION = _CTX + '''
+local function promotionActor(r)
+ local unit=unitFor(r.owner,r.id,"UNIT_ID_CHANGED",true)
+ assert(unit:GetType()==r.unitType and unit:GetX()==r.x and unit:GetY()==r.y,"PROMOTION_ACTOR_CHANGED")
+ local byName,byIndex=GameInfo.UnitPromotions[r.promotion],GameInfo.UnitPromotions[r.index]
+ assert(byName and byName.Index==r.index and byName.UnitPromotionType==r.promotion
+  and byIndex and byIndex.Index==r.index and byIndex.UnitPromotionType==r.promotion,"PROMOTION_UNAVAILABLE")
+ return unit
+end
+'''
+
+
 def build_promote(unit_id: int, promotion: str, token: str) -> str:
     return emit(f'''
 local function eligible(unit,index)
  local allowed,results=UnitManager.CanStartCommand(unit,UnitCommandTypes.PROMOTE,false,true)
  assert(allowed==true,"CANNOT_PROMOTE");assert(type(results)=="table","PROMOTION_OPTIONS_UNAVAILABLE")
  local options=results[UnitCommandResults.PROMOTIONS];assert(type(options)=="table","PROMOTION_OPTIONS_UNAVAILABLE")
- local m=0;for _,o in pairs(options) do assert(scopeIndex(o),"PROMOTION_OPTION_UNREADABLE");if o==index then m=m+1 end end
- assert(m==1,"PROMOTION_NOT_ELIGIBLE");assert(unit:GetExperience():HasPromotion(index)==false,"ALREADY_HAS_PROMOTION_OR_UNKNOWN")
+ local seen={{}}
+ for _,o in pairs(options) do
+  local row=scopeIndex(o) and GameInfo.UnitPromotions[o]
+  assert(row and row.Index==o and type(row.UnitPromotionType)=="string" and row.UnitPromotionType~=""
+   and not seen[o],"PROMOTION_OPTION_UNREADABLE")
+  seen[o]=true
+ end
+ assert(seen[index],"PROMOTION_NOT_ELIGIBLE");assert(unit:GetExperience():HasPromotion(index)==false,"ALREADY_HAS_PROMOTION_OR_UNKNOWN")
 end
 local ok,r,unit,parameters=pcall(function()
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
@@ -165,14 +183,25 @@ local ok,r,unit,parameters=pcall(function()
  local owner=Game.GetLocalPlayer();local unit=unitFor(owner,{unit_id});assert(scopeIndex(unit:GetID()) and unit:GetX()~=-9999,"UNIT_CONSUMED_OR_UNKNOWN")
  local promo=GameInfo.UnitPromotions[{j(promotion)}];assert(promo and scopeIndex(promo.Index),"PROMOTION_UNAVAILABLE")
  assert(unit:GetExperience():HasPromotion(promo.Index)==false,"ALREADY_HAS_PROMOTION_OR_UNKNOWN")
- local receipt=wScope(owner,{{token={j(token)},id=unit:GetID(),requested={unit_id},promotion={j(promotion)},index=promo.Index}})
- eligible(unit,receipt.index);local parameters={{[UnitCommandTypes.PARAM_PROMOTION_TYPE]=receipt.index}}
- for i=1,2 do unit=unitFor(receipt.owner,receipt.id);assert(sameScope(receipt),"PROMOTION_SCOPE_CHANGED");if i==1 then eligible(unit,receipt.index) end end
- return receipt,unit,parameters
+ local receipt=wScope(owner,{{token={j(token)},id=unit:GetID(),requested={unit_id},promotion={j(promotion)},index=promo.Index,
+  x=wInt(unit:GetX(),0),y=wInt(unit:GetY(),0),unitType=wInt(unit:GetType(),0),
+  command=UnitCommandTypes.PROMOTE,key=UnitCommandTypes.PARAM_PROMOTION_TYPE}})
+ for i=1,2 do
+  eligible(promotionActor(receipt),receipt.index)
+  assert(sameScope(receipt),"PROMOTION_SCOPE_CHANGED")
+ end
+ unit=promotionActor(receipt)
+ assert(UnitCommandTypes.PROMOTE==receipt.command and UnitCommandTypes.PARAM_PROMOTION_TYPE==receipt.key
+  and type(UnitManager.RequestCommand)=="function","PROMOTION_COMMAND_CHANGED")
+ assert(not gameTerminal(owner) and GameConfiguration.IsPaused()==false and Players[owner]:IsTurnActive()==true
+  and UI.IsGameCoreBusy()==false and sameScope(receipt),"PROMOTION_SCOPE_CHANGED")
+ return receipt,unit,{{[receipt.key]=receipt.index}}
 end)
 if not ok then print("ERR:UNIT_PROMOTION_REFUSED|"..tostring(r));print("{SENTINEL}");return end
-__civmcpPromotion=r;r.entered=true;UnitManager.RequestCommand(unit,UnitCommandTypes.PROMOTE,parameters);r.returned=true
-print("OK:UNIT_PROMOTION_REQUESTED|"..r.id)''', _CTX)
+__civmcpPromotion=r;r.entered=true
+local result=UnitManager.RequestCommand(unit,r.command,parameters)
+r.returned=result==nil or result==true
+print("OK:UNIT_PROMOTION_REQUESTED|"..r.id)''', _PROMOTION, LUA_GAME_TERMINAL)
 
 
 def build_promote_query(unit_id: int, promotion: str, token: str) -> str:
@@ -180,14 +209,15 @@ def build_promote_query(unit_id: int, promotion: str, token: str) -> str:
 local r=__civmcpPromotion
 local ok,details=pcall(function()
  assert(type(r)=="table" and r.token=={j(token)} and r.requested=={unit_id} and r.promotion=={j(promotion)})
- assert(sameScope(r) and r.entered==true and r.returned==true and UI.IsGameCoreBusy()==false and GameInfo.UnitPromotions[r.promotion].Index==r.index)
- local unit=unitFor(r.owner,r.id);local exp=unit:GetExperience();assert(exp:HasPromotion(r.index)==true)
+ assert(sameScope(r) and r.entered==true and r.returned==true and UI.IsGameCoreBusy()==false)
+ local unit=promotionActor(r);local exp=unit:GetExperience();assert(exp:HasPromotion(r.index)==true)
  local damage,moves=number(unit:GetDamage()),number(unit:GetMovesRemaining());assert(damage>=0 and moves>=0)
  local sOK,stored=pcall(function() return exp:GetStoredPromotions() end);if not sOK or not scopeIndex(stored) then stored="unknown" end
+ assert(promotionActor(r):GetExperience():HasPromotion(r.index)==true and UI.IsGameCoreBusy()==false and sameScope(r))
  return r.promotion..",damage:"..damage..",moves:"..moves..",stored_promotions:"..stored
 end)
 if ok then print("UNIT_TRANSFORM_CONFIRMED|{token}|{unit_id}|PROMOTED|"..r.id.."|"..details)
-else print("UNIT_TRANSFORM_OBSERVED|{token}|UNKNOWN") end''', _CTX)
+else print("UNIT_TRANSFORM_OBSERVED|{token}|UNKNOWN") end''', _PROMOTION)
 
 
 def build_stale_promotion_cleanup() -> str:

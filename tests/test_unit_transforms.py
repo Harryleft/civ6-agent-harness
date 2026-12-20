@@ -94,6 +94,8 @@ class PromotionConn(TransformConn):
     def __init__(self):
         super().__init__()
         self.lua.execute('''
+GameConfiguration.IsPaused=function()return false end
+Players[0].IsTurnActive=function()return true end
 promotions,stored,xp,heals,clears={},2,100,0,0
 options={14,15};eligibilityCalls=0
 UnitCommandTypes.PROMOTE=-1259482049
@@ -111,7 +113,8 @@ UnitManager.CanStartCommand=function(unit,command,visible,check)
 end
 Locale={Lookup=function(s) return s end}
 local promo={Index=14,Hash=664752614,UnitPromotionType='PROMOTION_VOLLEY',Name='Volley'}
-GameInfo.UnitPromotions={PROMOTION_VOLLEY=promo,[14]=promo}
+GameInfo.UnitPromotions={PROMOTION_VOLLEY=promo,[14]=promo,
+ [15]={Index=15,UnitPromotionType='PROMOTION_BARRAGE'}}
 exp={HasPromotion=function(self,id) return promotions[id]==true end,
  GetStoredPromotions=function() return stored end,
  SetPromotion=function() error('direct promotion forbidden') end,
@@ -244,3 +247,50 @@ def test_transform_readback_keeps_original_identity_and_intent(factory, method, 
     assert recovered.outcome["status"] == "confirmed"
     assert recovered.outcome["data"]["request_id"] == first.outcome["data"]["request_id"]
     assert game.pending_action_kind is None and conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("change", [
+    "busy=true", "Players[0].IsAlive=function() return false end",
+    "GameConfiguration.IsPaused=function() return true end",
+    "Players[0].IsTurnActive=function() return false end",
+    "u.GetX=function()return -9999 end", "u.type=2",
+    "GameInfo.UnitPromotions.PROMOTION_VOLLEY.UnitPromotionType='PROMOTION_BARRAGE'",
+    "GameInfo.UnitPromotions[14]=GameInfo.UnitPromotions[15]",
+    "UnitCommandTypes.PARAM_PROMOTION_TYPE=-1",
+    "UnitCommandTypes.PROMOTE=22",
+    "options={14,15,15}", "options={14,999}",
+])
+def test_promotion_final_permission_cannot_change_actor_or_options(change):
+    conn = PromotionConn()
+    conn.lua.execute("""
+local check=UnitManager.CanStartCommand
+UnitManager.CanStartCommand=function(...)
+ local allowed,results=check(...)
+ if eligibilityCalls==2 then """+change+""" end
+ return allowed,{promotions=options}
+end
+local submit=UnitManager.RequestCommand
+UnitManager.RequestCommand=function(...)
+ attempts=(attempts or 0)+1
+ return submit(...)
+end""")
+    game = GameState(conn)
+    reply = asyncio.run(game.promote_unit(196608, "PROMOTION_VOLLEY"))
+    assert conn.lua.eval("attempts==nil and #submissions==0"), reply
+    assert reply.outcome["status"] == "not_submitted" and not game.pending_action_summary
+
+
+@pytest.mark.parametrize("change", [
+    "return false", "return 0",
+    "u.GetDamage=function() busy=true;return 10 end",
+    "u.GetMovesRemaining=function() turn=42;return 0 end",
+    "u.GetMovesRemaining=function() u.id=262144;return 0 end",
+    "GameInfo.UnitPromotions[14].UnitPromotionType='PROMOTION_BARRAGE'",
+])
+def test_promotion_requires_consistent_readback_even_after_xp_changes(change):
+    conn = PromotionConn()
+    conn.lua.execute("local submit=UnitManager.RequestCommand; UnitManager.RequestCommand=function(...) submit(...);"+change+" end")
+    game = GameState(conn)
+    reply = asyncio.run(game.promote_unit(196608, "PROMOTION_VOLLEY"))
+    assert "OUTCOME_UNKNOWN" in reply and game.pending_action_summary
+    assert conn.lua.eval("#submissions") == 1
