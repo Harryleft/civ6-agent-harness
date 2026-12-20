@@ -307,3 +307,26 @@ def test_matching_effect_cannot_override_inconsistent_relationship_receipt(chang
     conn.lua.execute("readbacks={{[0]=87,[1]=87}};local r=__civmcpRelationship;" + change)
     assert "OUTCOME_UNKNOWN" in send() and game.pending_action_summary
     assert conn.lua.eval("#friendship_requests==1")
+
+
+@pytest.mark.parametrize("change", ["sessions[1]=nil", "infos[80].ToPlayer=2", "infos[80]=nil"])
+def test_alliance_must_bind_open_session_before_proposing_deal(change):
+    from test_alliance_confirmation_lua import AllianceConn
+    conn = AllianceConn()
+    conn.lua.execute(f"""
+    local request=DiplomacyManager.RequestSession
+    DiplomacyManager.RequestSession=function(...) request(...);{change} end
+    """)
+    game = GameState(conn)
+    for _ in range(2):
+        result = asyncio.run(game.form_alliance(1, "RESEARCH"))
+        assert "OUTCOME_UNKNOWN" in result and game.pending_action_summary
+        assert conn.lua.eval("#friendship_requests==1 and #alliance_sends==0")
+
+
+def test_unknown_negative_session_number_does_not_authorize_relationship():
+    conn = RelationshipConn()
+    conn.lua.execute("sessions[2]=-2")
+    result = asyncio.run(GameState(conn).send_diplomatic_action(1, "DECLARE_FRIENDSHIP"))
+    assert "DIPLOMACY_SESSION_UNKNOWN" in result
+    assert conn.lua.eval("#friendship_requests==0")

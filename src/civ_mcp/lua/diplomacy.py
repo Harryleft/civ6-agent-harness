@@ -239,7 +239,7 @@ def _relationship_availability() -> str:
 for player=0,63 do
  if player~=me and Players[player] then
   local sid=DiplomacyManager.FindOpenSessionID(me,player)
-  if sid~=nil and not integer(sid) then {_bail("ERR:DIPLOMACY_SESSION_UNKNOWN|Cannot verify open sessions; run diplomacy pending")} end
+  if sid~=nil and (not integer(sid) or sid < -1) then {_bail("ERR:DIPLOMACY_SESSION_UNKNOWN|Cannot verify open sessions; run diplomacy pending")} end
   if sid and sid>=0 then {_bail("ERR:DIPLOMACY_SESSION_OPEN|Existing session preserved; run diplomacy pending before starting another request")} end
  end
 end
@@ -575,10 +575,12 @@ _rel_step("clear_deal",function() return DealManager.ClearWorkingDeal(DealDirect
 local deal=DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target); if not deal then {_bail("ERR:NO_DEAL_OBJECT|Failed to get working deal")} end
 local ai_item=_rel_step("add_item",function() return deal:AddItemOfType(DealItemTypes.AGREEMENTS,me) end); assert(ai_item,"ALLIANCE_ITEM_MISSING")
 _rel_step("subtype",function() return ai_item:SetSubType(DealAgreementTypes.ALLIANCE) end); _rel_step("alliance_type",function() return ai_item:SetValueType(row.Index) end)
-_rel_step("request",function() return DiplomacyManager.RequestSession(me,target,"MAKE_DEAL") end); _rel_step("proposed",function() return DealManager.SendWorkingDeal(DealProposalAction.PROPOSED,me,target) end)
+_rel_step("request",function() return DiplomacyManager.RequestSession(me,target,"MAKE_DEAL") end)
 local sid=DiplomacyManager.FindOpenSessionID(me,target)
-if sid and sid>=0 then
- _rel_session(sid); local ok,rd=pcall(function() return DealManager.GetWorkingDeal(DealDirection.INCOMING,me,target) end)
+_rel_session(sid)
+_rel_step("proposed",function() return DealManager.SendWorkingDeal(DealProposalAction.PROPOSED,me,target) end)
+do
+ local ok,rd=pcall(function() return DealManager.GetWorkingDeal(DealDirection.INCOMING,me,target) end)
  if ok and rd then local cnt=0; pcall(function() cnt=rd:GetItemCount() or 0 end)
   if cnt>0 and DealManager.AreWorkingDealsEqual(me,target)==true then _rel_step("accepted",function() return DealManager.SendWorkingDeal(DealProposalAction.ACCEPTED,me,target) end) end
  end; _rel_step("close",function() return DiplomacyManager.CloseSession(sid) end)

@@ -106,7 +106,8 @@ local function submit()
    if __civmcpRelationship~=r or Game.GetLocalPlayer()~=r.owner or Game.GetCurrentGameTurn()~=turn
     or GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")~=seed
     or PlayerConfigurations[r.owner]:GetCivilizationTypeName()~=civ then return end
-   if from~=r.target or to~=r.owner or type(k)~="table" or k.FromPlayer~=from or k.SessionID~=r.sid then return end
+   if not scopeIndex(r.sid) or from~=r.target or to~=r.owner or type(k)~="table"
+    or k.FromPlayer~=from or k.SessionID~=r.sid then return end
    local ok,refused=pcall(function()
     local statement=r.action=="DECLARE_FRIENDSHIP" and "DECLARE_FRIEND" or r.action
     return DiplomacyManager.GetKeyName(k.StatementType)==statement

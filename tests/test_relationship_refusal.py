@@ -72,3 +72,22 @@ def test_friendship_refusal_uses_native_declare_friend_key_and_unchanged_bilater
     assert result == "REJECTED|Sweden refused your friendship"
     assert not state.pending_action_summary
     assert len(conn.lua.globals().friendship_requests) == 1
+
+
+def test_refusal_without_a_session_before_request_cannot_resolve_later_embassy():
+    conn = RefusalConn("RESIDENT_EMBASSY")
+    conn.lua.execute("""
+    local add=Events.DiplomacyStatement.Add
+    Events.DiplomacyStatement.Add=function(fn)
+     refusal.SessionID=nil
+     fn(1,0,refusal)
+     refusal.StatementType='UNRELATED'
+     refusal.SessionID=80
+     add(fn)
+    end
+    """)
+    game = GameState(conn)
+    for _ in range(2):
+        reply = asyncio.run(game.send_diplomatic_action(1, "RESIDENT_EMBASSY"))
+        assert "OUTCOME_UNKNOWN" in reply and game.pending_action_summary
+        assert conn.lua.eval("#friendship_requests==1")
