@@ -226,7 +226,12 @@ for i=0,62 do
                 end
             end)
             local known,rivals=pcall(knownRivals,csInf)
-            print("CS|"..i.."|"..name:gsub("|","/").."|"..csType.."|"..envoyCount(csInf:GetTokensReceived(me)).."|"..suzID.."|"..suzName:gsub("|","/").."|"..canSend.."|"..capitalID.."|"..(known and rivals or "?"))
+            local verified,war=pcall(function()
+                local ours=identityFlag(pDiplo:IsAtWarWith(i))
+                if Players[i]:GetDiplomacy():IsAtWarWith(me)~=ours then return "?" end
+                return ours and "1" or "0"
+            end)
+            print("CS|"..i.."|"..name:gsub("|","/").."|"..csType.."|"..envoyCount(csInf:GetTokensReceived(me)).."|"..suzID.."|"..suzName:gsub("|","/").."|"..canSend.."|"..capitalID.."|"..(known and rivals or "?").."|"..(verified and war or "?"))
         end
     end
 end
@@ -399,7 +404,8 @@ def parse_city_states_response(lines: list[str]) -> EnvoyStatus:
         raise ValueError("Impossible envoy review")
     city_states, seen, suzerains = [], set(), {}
     for row in rows[1:-1]:
-        if len(row) != 9 + extended or row[0] != "CS" or row[7] not in flags:
+        if (len(row) != (11 if extended else 9) or row[0] != "CS" or row[7] not in flags
+                or (extended and row[10] not in flags)):
             raise ValueError("Malformed city-state observation")
         player = native_integer(row[1], minimum=0, maximum=62)
         if player in seen or (not tokens and row[7] == "1") or (finished and row[7] != "0"):
@@ -416,7 +422,8 @@ def parse_city_states_response(lines: list[str]) -> EnvoyStatus:
         if suzerain is not None and suzerain >= 0 and suzerains.setdefault(suzerain, row[6]) != row[6]:
             raise ValueError("One suzerain has conflicting identities")
         city_states.append(CityStateInfo(player, row[2], row[3], native_integer(row[4], minimum=0),
-            suzerain, row[6], flags[row[7]], cap, _rival_counts(row[9]) if extended else None))
+            suzerain, row[6], flags[row[7]], cap, _rival_counts(row[9]) if extended else None,
+            flags[row[10]] if extended else None))
     if any(city.suzerain_id in seen for city in city_states):
         raise ValueError("A city-state cannot be a suzerain")
     if any(int(pid) in seen for city in city_states for pid in city.known_rival_envoys or ()):

@@ -190,6 +190,28 @@ def _check_contacts(status, diplomacy, overview):
             raise ValueError("Suzerain differs from the diplomatic roster")
 
 
+def _check_standings(overview, victory, diplomacy):
+    # Both native readers enumerate the same living, met majors. The older
+    # VFACT packet doesn't carry the PLAYER census or its military fields.
+    progress = {c.player_id: c for c in victory.players}
+    scores = {c.player_id: c.score for c in overview.rankings or ()}
+    scores[overview.player_id] = overview.score
+    if scores != {pid: p.score for pid, p in progress.items()}:
+        raise ValueError("Victory roster or scores differ from the current ranking")
+    local = progress[overview.player_id]
+    if local.num_cities != overview.num_cities:
+        raise ValueError("Local city count differs from victory progress")
+    for civ in diplomacy or ():
+        if not civ.has_met:
+            continue
+        player = progress.get(civ.player_id)
+        if not player or player.num_cities != civ.num_cities:
+            raise ValueError("Diplomatic city count differs from victory progress")
+        if hasattr(civ, "_our_military") and (civ.military_strength != player.military_strength
+                                             or civ._our_military != local.military_strength):
+            raise ValueError("Military comparison differs from victory progress")
+
+
 def _check_spies(parsed, rows, player):
     # Even an empty roster needs an owner and an explicit captive count.
     records = decode_rows(rows, "SPY_JSON")
@@ -217,6 +239,9 @@ def _check_spies(parsed, rows, player):
             continue
         point = (spy.x, spy.y)
         station = sites.get(point, point)
+        if spy.current_mission == "FABRICATE_SCANDAL" and (
+                spy.city_owner == player or any(c.player_id == spy.city_owner for c in parsed.get("diplomacy", ()))):
+            raise ValueError("Fabricate scandal requires a city-state, not a major player")
         observed_city = centers.get(station)
         if observed_city and (observed_city[0] != spy.city_owner
                               or _city_label(observed_city[1]) != _city_label(spy.city_name)):
@@ -360,6 +385,14 @@ async def read_context(game, include=(), city_ids=(), view="brief"):
             overview.rankings = None
             reject("diplomacy", "Diplomatic contacts differ from the current ranking")
 
+    if (result["checks"]["overview_scope"] and result["checks"]["victory_scope"]
+            and any(row[0] == "PLAYER" for row in decode_rows(framed["victory"]["rows"], "VICTORY_JSON"))):
+        try:
+            _check_standings(overview, parsed["victory"], parsed.get("diplomacy"))
+        except ValueError as exc:
+            result["checks"]["victory_scope"] = False
+            reject("victory", str(exc))
+            reject("diplomacy", str(exc))
     if "trade" in parsed:
         try:
             if "units" not in parsed or not result["checks"]["city_scope"]:

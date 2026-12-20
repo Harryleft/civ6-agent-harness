@@ -63,3 +63,19 @@ def test_unrequested_sections_are_not_a_roster_of_zero():
     del frame["sections"]["envoys"], frame["sections"]["spies"]
     result = changes(Egypt().read(), frame)
     assert "envoys" not in result and "spies" not in result
+
+
+def test_pact_war_compares_by_player_not_row_order_and_never_promotes_unseen_contacts():
+    a, b = pair()
+    contacts = b["sections"]["diplomacy"]["data"]
+    contacts.reverse()
+    for row in contacts:
+        if row["player_id"] in (2, 3):
+            row.update(diplomatic_state="WAR", is_at_war=True, grievances=-100, available_actions=[])
+        else:
+            row["available_actions"].reverse()
+    delta = changes(a, b)["diplomacy"]["players"]
+    assert set(delta) == {"2", "3"} and delta["2"]["is_at_war"] == [False, True]
+    assert delta["3"]["grievances"][1] == -100
+    contacts[0]["has_met"] = False
+    assert "3" not in changes(a,b)["diplomacy"]["players"]

@@ -239,3 +239,32 @@ def test_contact_conflict_cannot_bypass_the_final_world_check():
     sections = conn.read()["sections"]
     for key in ("spies", "production_65536", "congress"):
         assert "data" not in sections[key]
+
+
+@pytest.mark.parametrize("domain,tag,column,value,index", [
+    ("DIPLOMACY_JSON", "MILITARY", 2, 514, 0),
+    ("DIPLOMACY_JSON", "CIVCITIES", 2, 6, 0),
+    ("VICTORY_JSON", "PLAYER", 8, 475, 0),
+    ("VICTORY_JSON", "PLAYER", 14, 5, 0),
+    ("VICTORY_JSON", "PLAYER", 3, 355, 0),
+    ("OVERVIEW_JSON", "RANK", 3, 368, 0),
+])
+def test_conflicting_standings_are_not_ready_for_planning(domain, tag, column, value, index):
+    conn = Egypt()
+    conn.edit(domain, tag, column, value, index)
+    report = conn.read()
+    assert report["status"] == "unknown" and not report["checks"]["victory_scope"]
+    for key in ("victory", "diplomacy", "envoys"):
+        assert "data" not in report["sections"][key]
+
+
+def test_scandal_cannot_be_reported_in_a_major_players_city():
+    conn = Egypt()
+    for column, value in [(3, 40), (4, 28), (8, "Foreign City"), (9, 1), (11, "FABRICATE_SCANDAL")]:
+        conn.edit("SPY_JSON", "SPY", column, value)
+    rows = json.loads(next(r for r in conn.rows if r.startswith("UNITS_JSON|")).split("|", 1)[1])["rows"]
+    index = [r[1] for r in rows if r[0] == "UNIT"].index(1572875)
+    conn.edit("UNITS_JSON", "UNIT", 5, 40, index)
+    conn.edit("UNITS_JSON", "UNIT", 6, 28, index)
+    report = conn.read()
+    assert "Fabricate scandal" in report["sections"]["spies"]["error"]

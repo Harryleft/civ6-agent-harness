@@ -275,7 +275,7 @@ UnitPromotionStatus = _dto('UnitPromotionStatus', (
 ))
 CityStateInfo = _dto('CityStateInfo', (
     'player_id: int; name: str; city_state_type: str; effective_envoys: int; suzerain_id: int | None; suzerain_name: str; can_send_envoy: bool | None; '
-    'capital_city_id: int | None = None; known_rival_envoys: dict[str, int] | None = None'
+    'capital_city_id: int | None = None; known_rival_envoys: dict[str, int] | None = None; is_at_war: bool | None = None'
 ))
 EnvoyStatus = _dto('EnvoyStatus', (
     'tokens_available: int; city_states: list[CityStateInfo] = []; game_over: bool = False; '

@@ -41,7 +41,7 @@ def _influence(a, b, owner):
         delta["missing_city_state_ids"] = sorted(old.keys() - new.keys())
     for pid in sorted(old.keys() & new.keys()):
         x, y = old[pid], new[pid]
-        entry = changed(x, y, ("effective_envoys", "can_send_envoy", "suzerain_id", "suzerain_name"))
+        entry = changed(x, y, ("effective_envoys", "can_send_envoy", "suzerain_id", "suzerain_name", "is_at_war"))
         # Compare only shared observations. Losing sight of a player is not a drop to zero.
         left, right = x.get("known_rival_envoys") or {}, y.get("known_rival_envoys") or {}
         rivals = changed(left, right, sorted(left.keys() & right.keys(), key=int))
@@ -49,6 +49,36 @@ def _influence(a, b, owner):
             entry["known_rival_envoys"] = rivals
         if entry:
             delta.setdefault("city_states", {})[str(pid)] = entry
+    return delta
+
+
+def _diplomacy(a, b, owner):
+    def contacts(rows):
+        by_id = _index(rows, "player_id")
+        require(owner not in by_id, "Diplomatic roster contains the local player")
+        for pid, row in by_id.items():
+            require(pid <= 62 and type(row["has_met"]) is bool and type(row["is_at_war"]) is bool,
+                    "Invalid diplomatic status")
+        return {pid: row for pid, row in by_id.items() if row["has_met"]}
+
+    old, new = contacts(a), contacts(b)
+    delta = {}
+    if old.keys() != new.keys():
+        delta["new_contact_ids"] = sorted(new.keys() - old.keys())
+        delta["missing_contact_ids"] = sorted(old.keys() - new.keys())
+    for pid in sorted(old.keys() & new.keys()):
+        x, y = old[pid], new[pid]
+        entry = changed(x, y, (
+            "diplomatic_state", "is_at_war", "relationship_score", "grievances", "access_level",
+            "has_delegation", "has_embassy", "they_have_delegation", "they_have_embassy",
+            "alliance_type", "alliance_level", "defensive_pact_with_us"))
+        for field in ("defensive_pacts", "available_actions"):
+            if isinstance(x.get(field), list) and isinstance(y.get(field), list):
+                left, right = sorted(x[field]), sorted(y[field])
+                if left != right:
+                    entry[field] = [left, right]
+        if entry:
+            delta.setdefault("players", {})[str(pid)] = entry
     return delta
 
 
@@ -120,7 +150,7 @@ def changes(previous, current):
         if delta:
             victory[str(pid)] = delta
     optional = {}
-    for section, compare in (("envoys", _influence), ("spies", _agents)):
+    for section, compare in (("envoys", _influence), ("spies", _agents), ("diplomacy", _diplomacy)):
         if section in before and section in after:
             optional[section] = compare(before[section], after[section], old["player_id"])
     return dict(**optional, turns=[old["turn"], new["turn"]], elapsed=elapsed,

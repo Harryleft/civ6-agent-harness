@@ -641,10 +641,13 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         closing_by_id = {c.player_id: c for c in closing.city_states}
         for city in status.city_states:
             first, last = opening_by_id.get(city.player_id), closing_by_id.get(city.player_id)
-            # A rival can disappear from view even when we have no tokens to spend.
-            if (first is None or last is None or str(scope.owner) in (city.known_rival_envoys or {})
-                    or not (first.known_rival_envoys == city.known_rival_envoys == last.known_rival_envoys)
-                    or not (first.name == city.name == last.name and first.city_state_type == city.city_state_type == last.city_state_type)):
+            same_target = (first is not None and last is not None and first.name == city.name == last.name
+                           and first.city_state_type == city.city_state_type == last.city_state_type)
+            # Envoys can still be sent during a war. Read the two properties independently.
+            if not same_target or not (first.is_at_war is city.is_at_war is last.is_at_war):
+                city.is_at_war = None
+            if (not same_target or str(scope.owner) in (city.known_rival_envoys or {})
+                    or not (first.known_rival_envoys == city.known_rival_envoys == last.known_rival_envoys)):
                 city.known_rival_envoys = None
             if status.game_over or not status.tokens_available:
                 city.can_send_envoy = False

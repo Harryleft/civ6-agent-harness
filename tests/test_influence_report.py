@@ -63,9 +63,28 @@ def test_review_command_only_when_currently_verified(setup, eligible):
 @pytest.mark.parametrize("field", ["1:4,1:3", "3:1", "63:0", "2:-1", "1:", "", "1:1.5"])
 def test_invalid_rival_records_rejected(field):
     with pytest.raises(ValueError):
-        parse_city_states_response(["TOKENS|3|OPEN|0", "CS|3|Kabul|Unknown|1|-1|None|1||"+field, "CS_COUNT|1"])
+        parse_city_states_response(["TOKENS|3|OPEN|0", "CS|3|Kabul|Unknown|1|-1|None|1||"+field+"|0", "CS_COUNT|1"])
 
 
 def test_out_of_range_capital_cannot_be_used_as_city_identity():
     with pytest.raises(ValueError):
         parse_city_states_response(["TOKENS|3", "CS|3|Kabul|Unknown|1|-1|None|1|4294967296", "CS_COUNT|1"])
+
+
+@pytest.mark.parametrize("foreign,change,expected", [
+    ("true", "", True), ("false", "", None), ("0", "", None),
+    ("true", "atwar=false", None), ("atwar", "atwar=false", None),
+])
+def test_war_is_independent_of_envoy_permission(foreign, change, expected):
+    conn = ChangedDuringRead(change)
+    conn.lua.execute(f"""
+    atwar=true
+    Players[0].GetDiplomacy=function()return {{
+        HasMet=function()return true end, IsAtWarWith=function(_,id)return id==3 and atwar end}} end
+    Players[3].GetDiplomacy=function() return {{IsAtWarWith=function()return {foreign} end}} end
+    Players[4].GetDiplomacy=function() return {{IsAtWarWith=function()return false end}} end
+    """)
+    status = asyncio.run(GameState(conn).get_city_states())
+    first, second = status.city_states
+    assert first.is_at_war is expected and first.can_send_envoy is True
+    assert second.is_at_war is False and second.can_send_envoy is True

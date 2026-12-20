@@ -180,3 +180,32 @@ if __name__ == "__main__":
     sweep()
     verify_live_actions()
     print("Verified GG-GK diplomacy reports, native refusals and idle sessions.")
+
+
+@pytest.mark.parametrize("action", ["DECLARE_FRIENDSHIP", "OPEN_BORDERS", "RESIDENT_EMBASSY",
+                                     "DIPLOMATIC_DELEGATION", "DENOUNCE"])
+def test_peacetime_actions_are_not_valid_wartime_advice(action):
+    rows = contacts()
+    row(rows, "CIV", 1)[5:7] = [True, "WAR"]
+    row(rows, "ACTIONS", 1)[2] = [action]
+    with pytest.raises(ValueError):
+        read(rows)
+
+
+@pytest.mark.parametrize("state", ["DECLARED_FRIEND", "ALLIED"])
+def test_war_cannot_coexist_with_friendship_even_without_an_alliance_record(state):
+    rows = contacts()
+    row(rows, "CIV", 1)[5:7] = [True, state]
+    rows.remove(row(rows, "ACTIONS", 1))
+    with pytest.raises(ValueError):
+        read(rows)
+
+
+@pytest.mark.parametrize("amount,direction", [(-100, "theirs against us"), (100, "ours against them")])
+def test_diplomatic_report_keeps_grievance_direction(amount, direction):
+    from civ_api import narrate_diplomacy
+    rows = contacts()
+    row(rows, "CIV", 1)[7] = amount
+    text = narrate_diplomacy(read(rows))
+    assert f"Grievances ({direction}): 100" in text
+    assert "Diplomatic visibility: 1" in text

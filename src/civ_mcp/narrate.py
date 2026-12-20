@@ -522,13 +522,14 @@ def narrate_diplomacy(civs: list[lq.CivInfo]) -> str:
             else:
                 mil_line = f"    Military: {c.military_strength}"
         access = [lbl for ok, lbl in ((c.has_delegation, "we have delegation"), (c.they_have_delegation, "they have delegation"), (c.has_embassy, "we have embassy"), (c.they_have_embassy, "they have embassy")) if ok]
-        if c.grievances > 0:
-            access.append(f"grievances: {c.grievances}")
+        balance = ("ours against them" if c.grievances > 0 else "theirs against us")
         pacts = [next((f"{ci.civ_name} (player {pid})" for ci in civs if ci.player_id == pid), f"player {pid}") for pid in (c.defensive_pacts or [])]
         if c.defensive_pact_with_us:
             pacts.insert(0, "us")
         return [
             header, _identity_line(c.civilization_type, c.leader_type, "    "), cities_line, mil_line,
+            f"    Diplomatic visibility: {c.access_level}",
+            fragment(f"    Grievances ({balance}): {abs(c.grievances)}", c.grievances != 0),
             fragment(f"    Access: {', '.join(access)}", bool(access)),
             section(None, c.modifiers or [], lambda m: f"    {m.score:+d} {m.text}"),
             fragment(f"    !! DEFENSIVE PACTS with: {', '.join(pacts)}", bool(pacts)),
@@ -814,6 +815,7 @@ def narrate_city_states(status: lq.EnvoyStatus) -> str:
         fragment("No known city-states.", not cs_list),
         section(f"\n{len(cs_list)} known city-states:", cs_list, lambda cs: (
             f"  {cs.name} ({cs.city_state_type}) — {cs.effective_envoys} effective envoys"
+            f"{' [AT WAR]' if cs.is_at_war is True else ' [at peace]' if cs.is_at_war is False else ' [war status unknown]'}"
             f" (Suzerain: {cs.suzerain_name}){_w(cs.can_send_envoy and status.tokens_available > 0, ' [can send]')}"
             f"{_w(cs.can_send_envoy is None, ' [envoy eligibility unknown]')}"
             f" [player {cs.player_id}] [capital city id:{cs.capital_city_id if cs.capital_city_id is not None else 'unknown'}]"

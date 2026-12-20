@@ -77,7 +77,7 @@ for i=0,62 do
    local ai=Players[i]:GetDiplomaticAI(); local rel=nativeRelationship(i,me); local vis=pDiplo:GetVisibilityOn(i)
    emit("CIV",i,civName,leaderName,true,pDiplo:IsAtWarWith(i),rel and rel.StateType:match("^DIPLO_STATE_(.+)$") or "UNKNOWN",pDiplo:GetGrievancesAgainst(i),vis,
     pDiplo:HasDelegationAt(i),pDiplo:HasEmbassyAt(i),Players[i]:GetDiplomacy():HasDelegationAt(me),Players[i]:GetDiplomacy():HasEmbassyAt(me))
-   local m1,m2=observed(function() return Players[i]:GetStats():GetMilitaryStrength() or 0 end),observed(function() return Players[me]:GetStats():GetMilitaryStrength() or 0 end)
+   local m1,m2=observed(function() return Players[i]:GetStats():GetMilitaryStrength() end),observed(function() return Players[me]:GetStats():GetMilitaryStrength() end)
    if m1 and m2 then emit("MILITARY",i,m1,m2) end
    local nCities=0
    for _,ec in Players[i]:GetCities():Members() do
@@ -734,6 +734,8 @@ def parse_diplomacy_response(lines: list[str]) -> list[CivInfo]:
         if civ.is_at_war and civ.defensive_pact_with_us:
             raise ValueError("Local defensive pact with a wartime opponent")
         actions = set(civ.available_actions)
+        if civ.is_at_war and (actions or civ.diplomatic_state in ("ALLIED", "DECLARED_FRIEND")):
+            raise ValueError("Wartime contact cannot be an ally, declared friend or offer peacetime actions")
         if (civ.has_embassy and "RESIDENT_EMBASSY" in actions
                 or civ.has_delegation and "DIPLOMATIC_DELEGATION" in actions):
             raise ValueError("Diplomatic access already established")
