@@ -131,11 +131,13 @@ def _refusal_details(receipt: str, code: str | None) -> tuple[str, dict]:
         if re.fullmatch(r"[A-Z][A-Z0-9_]*", why):
             return clean, {"reason": why, "next_command": "policy show"}
     envoy = code in {"ENVOY_REFUSED", "KEEP_ENVOYS_REFUSED"}
-    if envoy or code in {"ITEM_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED", "RELATIONSHIP_REFUSED", "TRADER_REFUSED"}:
+    if envoy or code in {"ITEM_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED", "RELATIONSHIP_REFUSED", "TRADER_REFUSED", "TILE_PURCHASE_REFUSED"}:
         # Preserve the native tag before localization or a Lua traceback.
         reason = re.match(r'(?:\[string "[^"]*"\]:\d+: )?([A-Z][A-Z0-9_]*)(?=[|:\r\n]|$)',
                           receipt.partition("|")[2])
         if reason:
+            if code == "TILE_PURCHASE_REFUSED":
+                return f"ERR:{code}|{reason[1]}", {"reason": reason[1]}
             if code == "TRADER_REFUSED":
                 return f"ERR:{code}|{reason[1]}", {"reason": reason[1], "next_command": "trade routes"}
             return (f"ERR:{code}|{reason[1]}" if envoy else receipt), {"reason": reason[1]}
@@ -256,6 +258,14 @@ class ActionLifecycle:
                 self._retire(pending, complete=evidence.completes_journal_request)
                 details = dict(action=pending.kind, entity=list(pending.entity), noop=noop)
                 receipt, extra = _refusal_details(receipt, refusal_code)
+                if refusal_code == "TILE_PURCHASE_REFUSED" and pending.kind == "purchase_tile":
+                    why = extra.get("reason")
+                    if why == "CITY_ID_CHANGED":
+                        extra["next_command"] = "city list"
+                    elif why in {"BALANCE_UNAVAILABLE", "PURCHASE_SCOPE_CHANGED", "INACTIVE_TURN"}:
+                        extra["next_command"] = "state overview"
+                    else:
+                        extra["next_command"] = f"city tiles {pending.entity[1]}"
                 details.update(extra)
                 return _not_submitted(_action_result([receipt]), refusal_code, **details)
         if not acknowledged and not evidence.probe_without_ack: return self.unknown("submission acknowledgement missing")

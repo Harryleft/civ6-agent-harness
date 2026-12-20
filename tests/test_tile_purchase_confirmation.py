@@ -13,6 +13,9 @@ class TileConn(ReadyConn):
         super().__init__()
         self.lose_reply = False
         self.lua.execute('''
+GameConfiguration.IsPaused=function()return false end
+Players[0].IsTurnActive=function()return true end
+Game.IsAllowStrategicCommands=function()return true end
 balance, cost, eligible, commandAllowed = 120.5, 35.25, true, true
 city = {id=65537, owner=0, x=10, y=10}
 city.GetID=function(self) return self.id end
@@ -188,3 +191,85 @@ def test_tile_readback_cannot_confirm_a_changed_location_or_busy_core(effect):
     game = GameState(conn)
     assert "OUTCOME_UNKNOWN" in asyncio.run(game.purchase_tile(65537, 11, 10))
     assert game.pending_action_summary and conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("change,reason,command", [
+    ("eligible=false", "PLOT_NOT_PURCHASABLE", "city tiles 65537"),
+    ("city.id=131073", "CITY_ID_CHANGED", "city list"),
+    ("plots[11].owner=0", "PLOT_ALREADY_OWNED", "city tiles 65537"),
+    ("plots[11]=nil", "PLOT_UNAVAILABLE", "city tiles 65537"),
+    ("balance=1", "INSUFFICIENT_GOLD", "city tiles 65537"),
+    ("cost=nil", "COST_UNAVAILABLE", "city tiles 65537"),
+    ("balance=nil", "BALANCE_UNAVAILABLE", "state overview"),
+])
+def test_tile_refusal_explains_what_the_buyer_can_check(change, reason, command):
+    conn = TileConn()
+    conn.lua.execute(change)
+    response = asyncio.run(GameState(conn).purchase_tile(65537, 11, 10))
+    assert response.outcome["status"] == "not_submitted"
+    assert response.outcome["data"]["reason"] == reason
+    assert response.outcome["data"]["next_command"] == command
+    assert "stack traceback" not in response and conn.lua.eval("#submissions") == 0
+
+
+@pytest.mark.parametrize("change", [
+    "Players[0].IsTurnActive=function()return false end",
+    "GameConfiguration.IsPaused=function()return true end",
+    "Game.IsAllowStrategicCommands=function()return false end",
+    "params.x=12",
+    "params.plot=0",
+    "params.extra=12",
+    "CityCommandTypes.PURCHASE=2",
+    "CityCommandTypes.PARAM_X='other'",
+])
+def test_command_cannot_redirect_verified_purchase_or_outlive_its_turn(change):
+    conn = TileConn()
+    conn.lua.execute("""
+local checks=0
+CityManager.CanStartCommand=function(c,op,params)
+ checks=checks+1
+ if checks==2 then """+change+""" end
+ return true
+end
+""")
+    result = asyncio.run(GameState(conn).purchase_tile(65537, 11, 10))
+    assert result.outcome["status"]=="not_submitted", result
+    assert conn.lua.eval("#submissions")==0 and conn.lua.eval("balance")==120.5
+
+
+@pytest.mark.parametrize("effect", [
+    "plots[11].owner=1",
+    "plots[11].purchaseCity=nil",
+    "city.id=131073",
+    "__civmcpTilePurchase=nil",
+    "Map.GetPlotByIndex=function(i)return plots[12] end",
+])
+def test_late_change_in_purchase_witness_cannot_confirm_ownership(effect):
+    conn = TileConn()
+    conn.lua.execute("""
+local send=CityManager.RequestCommand
+CityManager.RequestCommand=function(...)
+ send(...)
+ Players[0].GetTreasury=function()return {GetGoldBalance=function()
+ """+effect+"""
+ return balance end} end
+end
+""")
+    state = GameState(conn)
+    for _ in range(2):
+        assert "OUTCOME_UNKNOWN" in asyncio.run(state.purchase_tile(65537, 11, 10))
+    assert conn.lua.eval("#submissions")==1
+
+
+def test_tile_readback_rejects_error_beside_success():
+    conn = TileConn()
+    native = conn.execute_write
+    async def ambiguous(code):
+        lines = await native(code)
+        if any(line.startswith("TILE_PURCHASE_CONFIRMED|") for line in lines):
+            lines.append("ERR:PURCHASE_OBSERVATION_FAILED")
+        return lines
+    conn.execute_write = ambiguous
+    game = GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(game.purchase_tile(65537, 11, 10))
+    assert game.pending_action_blocks_mutations and conn.lua.eval("#submissions")==1
