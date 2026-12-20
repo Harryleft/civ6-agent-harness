@@ -24,28 +24,60 @@ end
 """
 
 
+_LUA_POLICY_WINDOW = """
+local function policyWindow(me,culture,paid)
+ local ok,reason=pcall(function()
+  if UI.IsGameCoreBusy()~=false then return "CORE_BUSY_OR_UNKNOWN" end
+  if GameConfiguration.IsPaused()~=false or Players[me]:IsTurnActive()~=true then return "INACTIVE_TURN" end
+  if Game.IsAllowStrategicCommands(me)~=true then return "STRATEGIC_COMMANDS_DISABLED" end
+  if culture:IsInAnarchy()~=false then return "POLICY_ANARCHY_OR_UNKNOWN" end
+  if type(culture.RequestPolicyChanges)~="function" then return "POLICY_OPERATION_UNAVAILABLE" end
+  if paid then
+   local op=PlayerOperations.UNLOCK_POLICIES
+   if type(op)~="number" or op%1~=0 or type(UI.RequestPlayerOperation)~="function" then return "UNLOCK_OPERATION_UNAVAILABLE" end
+  end
+ end)
+ if not ok then return "OBSERVATION_UNAVAILABLE" end
+ return reason
+end
+"""
+
 def build_policies_query(policy_type: str | None = None) -> str:
     if policy_type is not None and not re.fullmatch(r"POLICY_[A-Z0-9_]+", policy_type):
         raise ValueError("Expected a POLICY_ identifier")
-    return LUA_JSON + LUA_BOOL_FIELD + end_lua(f"""local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local pCulture=Players[me]:GetCulture()
+    return LUA_JSON + LUA_BOOL_FIELD + _LUA_POLICY_WINDOW + end_lua(f"""local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local pCulture=Players[me]:GetCulture()
+local turn=Game.GetCurrentGameTurn()
+local function fail() print("ERR:POLICY_STATE_UNCONFIRMED");print("{SENTINEL}") end
 local wanted={"nil" if policy_type is None else json.dumps(policy_type)}
 if wanted and not GameInfo.Policies[wanted] then print("ERR:POLICY_NOT_FOUND|"..wanted);print("{SENTINEL}");return end
 local govIdx=pCulture:GetCurrentGovernment(); local govName,govType="None","NONE"
-if govIdx and govIdx>=0 then local g=GameInfo.Governments[govIdx]; if g then govName,govType=Locale.Lookup(g.Name),g.GovernmentType end end
+if govIdx~=-1 then
+ local g=GameInfo.Governments[govIdx];if not g then fail();return end
+ govName,govType=Locale.Lookup(g.Name),g.GovernmentType
+end
 {_LUA_POLICY_PAYMENT}
 emit("POLICY_PAYMENT",policyCost,policyCurrency,policyBalance)
 local numSlots=pCulture:GetNumPolicySlots(); emit("GOV",govType,govName,numSlots)
+local types,indices,occupied={{}},{{}},{{}}
 for s=0,numSlots-1 do
-    local st=GameInfo.GovernmentSlots[pCulture:GetSlotType(s)]; local slotType=st and st.GovernmentSlotType or ("SLOT_"..pCulture:GetSlotType(s))
+    types[s]=pCulture:GetSlotType(s)
+    local st=GameInfo.GovernmentSlots[types[s]]
+    if not st then fail();return end
     local pIdx=pCulture:GetSlotPolicy(s); local pType,pName="NONE","Empty"
-    if pIdx>=0 then local pe=GameInfo.Policies[pIdx]; if pe then pType,pName=pe.PolicyType,Locale.Lookup(pe.Name) end end
-    emit("SLOT",s,slotType,pType,pName)
+    indices[s]=pIdx
+    if pIdx~=-1 then
+        local pe=GameInfo.Policies[pIdx]
+        if not pe or pe.Index~=pIdx or occupied[pIdx] then fail();return end
+        occupied[pIdx]=true;pType,pName=pe.PolicyType,Locale.Lookup(pe.Name)
+    end
+    emit("SLOT",s,st.GovernmentSlotType,pType,pName)
 end
+local denied=policyWindow(me,pCulture,policyCost and policyCost>0)
 local changed=bool(function() return pCulture:PolicyChangeMade() end); local plan,reason=nil,"OBSERVATION_UNAVAILABLE"
 if numSlots==0 then plan,reason=false,"NO_POLICY_SLOTS"
 elseif policyCost==0 and changed==true then plan,reason=false,"POLICIES_ALREADY_CHANGED"
 elseif policyCost and policyCost>0 and policyBalance and policyBalance<policyCost then plan,reason=false,"POLICY_UNLOCK_UNAFFORDABLE"
-elseif type(pCulture.RequestPolicyChanges)~="function" then plan,reason=false,"POLICY_OPERATION_UNAVAILABLE"
+elseif denied then plan,reason=false,denied
 elseif policyCost==0 and changed==false then plan,reason=true,"GENERAL_CHECKS_PASSED"
 elseif policyCost and policyCost>0 and policyBalance and policyBalance>=policyCost and policyCurrency then plan,reason=true,"PAID_UNLOCK_REQUIRED" end
 emit("POLICY_PLAN",plan,reason,changed)
@@ -73,6 +105,16 @@ for policy in GameInfo.Policies() do
         end
     end
 end
+local firstCost,firstCurrency,firstBalance=policyCost,policyCurrency,policyBalance
+{_LUA_POLICY_PAYMENT}
+if policyCost~=firstCost or policyCurrency~=firstCurrency or policyBalance~=firstBalance
+ or pCulture:GetCurrentGovernment()~=govIdx or pCulture:GetNumPolicySlots()~=numSlots
+ or changed~=bool(function()return pCulture:PolicyChangeMade() end)
+ or denied~=policyWindow(me,pCulture,policyCost and policyCost>0) then fail();return end
+for s=0,numSlots-1 do
+ if types[s]~=pCulture:GetSlotType(s) or indices[s]~=pCulture:GetSlotPolicy(s) then fail();return end
+end
+if Game.GetLocalPlayer()~=me or Game.GetCurrentGameTurn()~=turn then fail();return end
 emit("POLICY_COVERAGE",eligibleCount,shown,obsoleteCount,unslottable,unknown)
 print("POLICY_JSON|"..encode({{schema_version=1,rows=rows}}))""")
 

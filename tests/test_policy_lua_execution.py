@@ -284,3 +284,116 @@ def test_noop_does_not_claim_effects_while_policy_slots_are_empty():
     assert "already active" not in outcome and "effects unverified" in outcome
     assert outcome.outcome["data"]["submitted"] is False
     assert not conn.unlocks and not conn.submissions
+
+
+PLAN = {2: "POLICY_CIVIL_PRESTIGE"}
+
+
+@pytest.mark.parametrize("damage", [
+    "Players[0].IsTurnActive=function()return false end",
+    "GameConfiguration.IsPaused=function()return true end",
+    "Game.IsAllowStrategicCommands=function()return false end",
+    "culture.IsInAnarchy=function()return true end",
+    "PlayerOperations.UNLOCK_POLICIES=false",
+    "UI.RequestPlayerOperation=nil",
+])
+def test_policy_advice_and_send_share_the_native_window(damage):
+    conn = PolicyConn()
+    conn.lua.execute(damage)
+    state = GameState(conn)
+    advice = asyncio.run(state.get_policies())
+    assert advice.can_change_now is not True and not any(p.can_use_now for p in advice.available_policies)
+    assert asyncio.run(state.set_policies(PLAN)).outcome["status"] == "not_submitted"
+    assert not conn.unlocks and not conn.submissions
+
+
+@pytest.mark.parametrize("damage", [
+    "turn=turn+1", "busy=true", "Game.GetWinningTeam=function()return 1 end",
+    "culture.GetCurrentGovernment=function()return 2 end",
+    "slots[1]=-1", "slotTypes[0]=20", "numSlots=3",
+    "unlockCost=240", "goldBalance=20", "locked[2]=true",
+])
+def test_reprice_and_recheck_before_the_first_debit(damage):
+    conn = PolicyConn()
+    conn.lua.execute("""
+local read=Players[0].GetTreasury
+Players[0].GetTreasury=function()
+ local old=read():GetGoldBalance()
+ return {GetGoldBalance=function()
+  """ + damage + """
+  return old
+ end}
+end
+""")
+    outcome = asyncio.run(GameState(conn).set_policies(PLAN))
+    assert not conn.unlocks and not conn.submissions, outcome
+    assert outcome.outcome["status"] == "not_submitted"
+
+
+@pytest.mark.parametrize("damage", [
+    "GameInfo.Policies.POLICY_CIVIL_PRESTIGE=GameInfo.Policies[4]",
+    "GameInfo.Policies[2].Hash=104",
+    "slots[2]=4",
+])
+def test_corrupt_policy_identity_cannot_replace_a_different_card(damage):
+    conn = PolicyConn()
+    conn.lua.execute(damage)
+    outcome = asyncio.run(GameState(conn).set_policies(PLAN))
+    assert not conn.unlocks and not conn.submissions, outcome
+    assert outcome.outcome["status"] == "not_submitted"
+
+
+@pytest.mark.parametrize("damage", [
+    "Game.GetWinningTeam=function()return 1 end", "GameConfiguration.IsPaused=function()return true end",
+    "GameInfo.Policies[2].Hash=104",
+    "__civmcpPolicyPlan.add[2]=104", "__civmcpPolicyPlan.clear[1]=3",
+    "goldBalance=900", "PlayerConfigurations[0].GetCivilizationTypeName=function()return 'CIVILIZATION_OTHER' end",
+])
+def test_changed_paid_plan_is_not_sent_or_charged_twice(damage):
+    conn = PolicyConn()
+    native = conn.execute_write
+    async def between_stages(code):
+        if "POLICY_CONTINUED|" in code:
+            conn.lua.execute(damage)
+        return await native(code)
+    conn.execute_write = between_stages
+    state = GameState(conn)
+    for _ in range(2):
+        assert "OUTCOME_UNKNOWN" in asyncio.run(state.set_policies(PLAN))
+    assert len(conn.unlocks)==1 and not conn.submissions
+
+
+@pytest.mark.parametrize("stage", ["unlock", "policy"])
+def test_explicit_native_denial_does_not_advance_a_policy_stage(stage):
+    conn = PolicyConn()
+    fn = "UI.RequestPlayerOperation" if stage == "unlock" else "culture.RequestPolicyChanges"
+    conn.lua.execute(f"local native={fn};{fn}=function(...) native(...);return false end")
+    state = GameState(conn)
+    for _ in range(2):
+        assert "OUTCOME_UNKNOWN" in asyncio.run(state.set_policies(PLAN))
+    assert len(conn.unlocks) == 1 and len(conn.submissions) == int(stage == "policy")
+
+
+@pytest.mark.parametrize("stage,damage", [
+    ("READY", "conflict"), ("READY", "missing"), ("CONFIRMED", "conflict"),
+    ("CONFIRMED", "missing"), ("CONFIRMED", "noop"),
+])
+def test_contradictory_policy_receipts_do_not_release_the_pending_gate(stage, damage):
+    conn = PolicyConn()
+    native = conn.execute_write
+    async def altered(code):
+        rows = await native(code)
+        record = next((r for r in rows if r.startswith("POLICY_"+stage+"|")), None)
+        if record:
+            if damage=="missing":
+                return [r for r in rows if not r.startswith("POLICY_PROGRESS|")]
+            if damage=="noop":
+                rows[rows.index(record)] = record.replace("|SET", "|UNCHANGED")
+            else:
+                rows.append("POLICY_OBSERVED|"+record.split("|")[1]+"|POLICY_LAYOUT_CHANGED")
+        return rows
+    conn.execute_write = altered
+    state = GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.set_policies(PLAN))
+    assert len(conn.unlocks) == 1 and len(conn.submissions) == int(stage == "CONFIRMED")
+    assert state.pending_action_blocks_mutations

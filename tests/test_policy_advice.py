@@ -49,3 +49,22 @@ def test_inspect_only_the_requested_card():
     conn.execute_write = redirected
     with pytest.raises(ValueError):
         read(conn, "POLICY_CIVIL_PRESTIGE")
+
+
+def test_unreadable_occupied_slots_are_not_invented_as_empty_or_valid():
+    import pytest
+    for setup in ("slots[2]=999", "slots[2]=-2", "slotTypes[2]=999", "slots[2]=4",
+                  "culture.GetCurrentGovernment=function()return 99 end"):
+        conn = PolicyConn()
+        conn.lua.execute(setup)
+        with pytest.raises(ValueError):
+            read(conn)
+
+
+def test_policy_snapshot_must_stay_on_the_same_layout_and_turn():
+    import pytest
+    for damage in ("turn=42", "slots[2]=-1", "slotTypes[0]=20", "unlockCost=240"):
+        conn = PolicyConn()
+        conn.lua.execute("local old=culture.CanSlotPolicy;culture.CanSlotPolicy=function(...) "+damage+";return old(...) end")
+        with pytest.raises(ValueError):
+            read(conn)
