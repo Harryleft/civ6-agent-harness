@@ -358,7 +358,12 @@ end
     assert not civ.available_actions
 
 
-def test_diplomatic_action_names_survive_text_output():
+@pytest.mark.parametrize("change,mutual", [
+    ("", True), ("quotes[0]={}", False), ("quotes[2]={}", False),
+    ("quotes[0][1].IsValid=false", False), ("quotes[2][2]=quotes[2][1]", False),
+    ("quotes[0][1].Duration=nil", False), ("DealManager.GetWorkingDeal=nil", False),
+])
+def test_diplomatic_action_names_survive_text_output(change, mutual):
     from civ_api import narrate
 
     conn = EligibleAllianceConn()
@@ -368,8 +373,16 @@ def test_diplomatic_action_names_survive_text_output():
     d.IsDiplomaticActionValid=function(_,key)
      return key=='DIPLOACTION_RESIDENT_EMBASSY' or key=='DIPLOACTION_OPEN_BORDERS'
     end
-    """)
+    DealDirection={OUTGOING=1}; DealItemTypes.AGREEMENTS=9; DealAgreementTypes={OPEN_BORDERS=4}
+    local deal={}
+    DealManager.GetWorkingDeal=function(dir,a,b) assert(dir==1 and a==0 and b==2); return deal end
+    quotes={}
+    for _,id in ipairs({0,2}) do quotes[id]={{SubType=4,Type=9,IsValid=true,Duration=20,ForType=-1}} end
+    DealManager.GetPossibleDealItems=function(a,b,kind,current)
+     assert(current==deal and kind==9 and a+b==2); return quotes[a]
+    end
+    """ + change)
     civ, = asyncio.run(GameState(conn).get_diplomacy())
     text = narrate.narrate_diplomacy([civ])
-    assert "RESIDENT_EMBASSY" in text and "OPEN_BORDERS" in text
-    assert civ.available_actions == ["RESIDENT_EMBASSY", "OPEN_BORDERS"]
+    assert "RESIDENT_EMBASSY" in text and ("OPEN_BORDERS" in text) is mutual
+    assert civ.available_actions == ["RESIDENT_EMBASSY"] + (["OPEN_BORDERS"] if mutual else [])

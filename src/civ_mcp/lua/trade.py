@@ -223,19 +223,38 @@ end
 '''
 
 
+_OPEN_BORDERS_QUOTE = '''local function openBordersQuote(from,to,deal)
+ assert(type(DealManager.GetPossibleDealItems)=="function" and DealAgreementTypes and integer(DealAgreementTypes.OPEN_BORDERS),"OPEN_BORDERS_OPTIONS_UNAVAILABLE")
+ local subtype,other,sel,cnt=DealAgreementTypes.OPEN_BORDERS,to,nil,0
+ for _,e in ipairs(nativeDealItems("OPEN_BORDERS_OPTIONS_UNREADABLE",from,other,DealItemTypes.AGREEMENTS,deal)) do assert(integer(e.SubType),"OPEN_BORDERS_OPTIONS_UNREADABLE"); if e.SubType==subtype then sel,cnt=e,cnt+1 end end
+ assert(cnt==1,"OPEN_BORDERS_OPTIONS_MISSING_OR_AMBIGUOUS"); assert(type(sel.IsValid)=="boolean" and integer(sel.Duration) and sel.Duration>=0,"OPEN_BORDERS_OPTIONS_UNREADABLE"); assert(sel.IsValid==true,"OPEN_BORDERS_NOT_ELIGIBLE")
+ local dur,val=sel.Duration,sel.ForType; assert(val==nil or integer(val),"OPEN_BORDERS_OPTIONS_UNREADABLE")
+ return subtype,dur,val
+end
+'''
+
+
+def mutual_borders_query() -> str:
+    return _native_items() + _OPEN_BORDERS_QUOTE + '''local function mutualBorders(me,target)
+ local deal=DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target)
+ if not deal then return false end
+ openBordersQuote(me,target,deal)
+ openBordersQuote(target,me,deal)
+ return true
+end
+'''
+
+
 def _open_borders() -> str:
-    return '''local openBordersTerms={}
+    return _OPEN_BORDERS_QUOTE + '''local openBordersTerms={}
 local function checkOpenBorders()
  local seen={}; for item in deal:Items() do if item:GetType()==DealItemTypes.AGREEMENTS and item:GetSubType()==DealAgreementTypes.OPEN_BORDERS then
   local owner=item:GetFromPlayerID(); local exp=openBordersTerms[owner]; assert(exp and not seen[owner] and item:GetDuration()==exp.duration and item:GetValueType()==exp.value,"OPEN_BORDERS_ITEM_UNCONFIRMED"); seen[owner]=true
  end end; for owner in pairs(openBordersTerms) do assert(seen[owner],"OPEN_BORDERS_ITEM_UNCONFIRMED") end
 end
 local function addOpenBorders(from)
- assert(openBordersTerms[from]==nil,"OPEN_BORDERS_DUPLICATE"); assert(type(DealManager.GetPossibleDealItems)=="function" and DealAgreementTypes and integer(DealAgreementTypes.OPEN_BORDERS),"OPEN_BORDERS_OPTIONS_UNAVAILABLE")
- local subtype,other,sel,cnt=DealAgreementTypes.OPEN_BORDERS,from==me and target or me,nil,0
- for _,e in ipairs(nativeDealItems("OPEN_BORDERS_OPTIONS_UNREADABLE",from,other,DealItemTypes.AGREEMENTS,deal)) do assert(integer(e.SubType),"OPEN_BORDERS_OPTIONS_UNREADABLE"); if e.SubType==subtype then sel,cnt=e,cnt+1 end end
- assert(cnt==1,"OPEN_BORDERS_OPTIONS_MISSING_OR_AMBIGUOUS"); assert(type(sel.IsValid)=="boolean" and integer(sel.Duration) and sel.Duration>=0,"OPEN_BORDERS_OPTIONS_UNREADABLE"); assert(sel.IsValid==true,"OPEN_BORDERS_NOT_ELIGIBLE")
- local dur,val=sel.Duration,sel.ForType; assert(val==nil or integer(val),"OPEN_BORDERS_OPTIONS_UNREADABLE")
+ assert(openBordersTerms[from]==nil,"OPEN_BORDERS_DUPLICATE");
+ local subtype,dur,val=openBordersQuote(from,from==me and target or me,deal)
  local item=deal:AddItemOfType(DealItemTypes.AGREEMENTS,from); assert(item,"OPEN_BORDERS_ITEM_UNAVAILABLE"); item:SetSubType(subtype); item:SetDuration(dur)
  local actualVal=item:GetValueType(); assert(integer(actualVal) and (val==nil or actualVal==val),"OPEN_BORDERS_ITEM_UNCONFIRMED")
  assert(item:GetFromPlayerID()==from and item:GetType()==DealItemTypes.AGREEMENTS and item:GetSubType()==subtype and item:GetDuration()==dur,"OPEN_BORDERS_ITEM_UNCONFIRMED")

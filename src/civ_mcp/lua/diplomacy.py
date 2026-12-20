@@ -9,6 +9,7 @@ from civ_mcp.lua._query_lib import LUA_CITY_CENTER, LUA_CIV_IDS, LUA_DENSE_LEN, 
 from civ_mcp.lua.models import (AgendaInfo, CivInfo, DealItem, DealOptions, DiplomacyContext,
                                 DiplomacyModifier, DiplomacySession, PendingDeal, TestTradeItem,
                                 TestTradeResult, TradeableCity, VisibleCity)
+from civ_mcp.lua.trade import mutual_borders_query
 
 _LUA_READ = LUA_JSON + "local rows,emit=rowSink()\n"
 WAR_ACTIONS = (
@@ -63,7 +64,7 @@ def _native_relationship_lua() -> str:
 
 
 def build_diplomacy_query() -> str:
-    return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + LUA_CIV_IDS + LUA_CITY_CENTER + _LUA_READ + _LUA_WAR_ACTIONS + """
+    return end_lua(_native_relationship_lua() + _LUA_ALLIANCE_ELIGIBILITY + LUA_READ_SAFE + LUA_CIV_IDS + LUA_CITY_CENTER + _LUA_READ + _LUA_WAR_ACTIONS + mutual_borders_query() + """
 local me=Game.GetLocalPlayer(); local pDiplo=Players[me]:GetDiplomacy(); local pVis=PlayersVisibility[me]
 local contacts={}
 local checkActions={"DIPLOACTION_DIPLOMATIC_DELEGATION","DIPLOACTION_DECLARE_FRIENDSHIP","DIPLOACTION_DENOUNCE","DIPLOACTION_RESIDENT_EMBASSY","DIPLOACTION_OPEN_BORDERS"}
@@ -93,7 +94,8 @@ for i=0,62 do
    local alliance=currentAlliance(pDiplo,i,rel); if alliance then emit("ALLIANCE",i,alliance,observed(function() return pDiplo:GetAllianceLevel(i) end) or 0) end
    local avail={}
    for _,an in ipairs(checkActions) do
-    if observed(function() return pDiplo:IsDiplomaticActionValid(an,i,false) end)==true then
+    if observed(function() return pDiplo:IsDiplomaticActionValid(an,i,false) end)==true and
+       (an~="DIPLOACTION_OPEN_BORDERS" or (pDiplo:IsAtWarWith(i)==false and observed(function() return mutualBorders(me,i) end)==true)) then
      avail[#avail+1]=an:gsub("DIPLOACTION_","")
     end
    end
