@@ -3030,3 +3030,165 @@
 {"session": "IG", "sequence": 133, "event": "pending", "raw_line_sha256": "e88731b9ce2cc12896ac8eb5a410b4d0ea0ea47cd325e59881f9021aafb9308e"}
 {"session": "IG", "sequence": 136, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "a67c8ad587b5acc59416a1141ae60df14ca361ec99ff2c7ddd479f56ba20fd15"}
 {"session": "IG", "sequence": 138, "event": "pending", "raw_line_sha256": "011165e9a7413a9dc81a3ed7669bc0966a347a78ac5295f4eb67e135b07c5f4a"}
+{"session": "IH", "sequence": 3, "event": "pending", "raw_line_sha256": "01e486ba8f64ab5b54b20d7f4d0109e2172bc8e2fdcd7534ad945440631729dd"}
+{"session": "IH", "sequence": 6, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "b4b7b83c94e815e16b86bc7c8e344bb46d50770cefcb1acd1f826b55b3e8485a"}
+{"session": "IH", "sequence": 9, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "8f813d18cbced0144d1741eee6da0241821482e6e76c03a4b7740d78f7d30905"}
+{"session": "IH", "sequence": 16, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "e8c76eb555bb5ce55476a699594a59f7ec9d138b01cc19b9209a7091c85ff417"}
+{"session": "IH", "sequence": 23, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "1a00ec211aa16fa4873575561501ae48c0e8118b1d8dbb10b3b976fb2ab107a3"}
+{"session": "IH", "sequence": 26, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "ec5b3c5ecce0ed8cf7276d723d6d340604bc5319444f6db25b7c08565917b5f8"}
+{"session": "IH", "sequence": 29, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "c0fdfcaf8d2fe249a82c8d984837643f097c38c9e837f7a29d3a5814b8dc1151"}
+{"session": "IH", "sequence": 32, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "da8974164a6056e927c2cbb6605e99961144cefa4abd4b3ae4d14e1e3df897be"}
+{"session": "IH", "sequence": 35, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "e406fe99b13a9f4af64a2e45e4c1b30cd83cabae5e16e4d97f1124c9ac4ea155"}
+{"session": "IH", "sequence": 38, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "63cbf04226e96d1e19ca4b0bd56f7c427b9d065ac224123f185a611de7c0b7b8"}
+{"session": "IH", "sequence": 41, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "32d8baee56780264c547e32599941d75a3a33719f40b3ad88f204e2ed2e00a80"}
+{"session": "IH", "sequence": 44, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "4788c9738481e65e6ec7829baee242909ed8c21cf6d1e539a9f494c7f17e2e90"}
+{"session": "IH", "sequence": 47, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "cd3b8b33584bc1e150098581726abd54fd21e1759769c926488131658674d51f"}
+{"session": "IH", "sequence": 50, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "3b860e5acec28a12c45355c479f666e9792ac234a01a8343f3649c74601a477d"}
+{"session": "IH", "sequence": 53, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "ad7a56b59c05f870c93e087623b091c1863e484d6e5ced2f521ca4c2cbea3eda"}
+{"session": "IH", "sequence": 55, "event": "pending", "raw_line_sha256": "3f93eb7821b979ca73cc07c7c087b7c702ca93d9fa121c2cfa1e9cb3b9894bf4"}
+{"session": "IH", "sequence": 58, "tool": "promote_governor", "disposition": "confirmed", "raw_line_sha256": "b667096910044caa5c9bcc7150fd53f420da8e6bd46c5794b3772d0ed5c0bea4"}
+{"session": "IH", "sequence": 61, "tool": "promote_governor", "disposition": "confirmed", "raw_line_sha256": "1a40c2ec8dbabed57fd0032a84914df0b7c3d1ca3c92326c63aee60053921796"}
+{"session": "IH", "sequence": 64, "tool": "assign_governor", "disposition": "not_submitted", "raw_line_sha256": "8d3d17d34ec20a9b640018649cbbf9c3b9bd732fa6a19fd70cabb7a3b1fd3959"}
+{"session": "IH", "sequence": 67, "tool": "assign_governor", "disposition": "not_submitted", "raw_line_sha256": "65b76a9928bc0719ad83aa5a9bd728c833d54eea3a91a365f098e77fd892341c"}
+{"session": "IH", "sequence": 70, "tool": "promote_governor", "disposition": "not_submitted", "raw_line_sha256": "17d167d3f293a2f85f58dfa6d0bc110ddbc7702262d374b3c888a1d6f2659e67"}
+{"session": "IH", "sequence": 73, "tool": "appoint_governor", "disposition": "not_submitted", "raw_line_sha256": "f913c8acbe23c05600a014b5b03af67105b4d444ab2f304bbaa7bc66054d2a67"}
+{"session": "IH", "sequence": 76, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "0c88fc250e68f379ee6d5bb41d85b966fb031c0af14a54f5644fbd1b635f26e5"}
+{"session": "IH", "sequence": 78, "event": "pending", "raw_line_sha256": "693b4defd638933b35a8a46dbeeb18cddf3c7b6448c0ecf56fc5c4ee8bafaf97"}
+{"session": "IH", "sequence": 81, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "4f88869d03ae0e7e3dd172711a8b5f5a0eeef6311e8c0144ccc84a2765c3229b"}
+{"session": "IH", "sequence": 84, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "446a77230aa87d09b74cb0665c86134f0d9ca2dd5f3f2012fe2538d5b5b1888d"}
+{"session": "IH", "sequence": 87, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "a50d0b84dd04dc7569b9dd683dd1f435e1e7a6b4ee48f21e7e3e3b5372aa8455"}
+{"session": "IH", "sequence": 90, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "3ab7b17a30e1cc50300415fbcb1f1d482def662571783c095bcc7f0cba0a5db7"}
+{"session": "IH", "sequence": 93, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "38520d60a5f9388482eb95234255aacbce1951fa95fbccd3ad3acf997a195afe"}
+{"session": "IH", "sequence": 96, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "c92b07eb8e26406ce29577bf0b74fa4c09d248b073843920614e3222d9e39452"}
+{"session": "IH", "sequence": 99, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "1d598e9602173ff9c3dfa2dca77f0beab8a7ce2229dbc1122c39e2209e4e4852"}
+{"session": "IH", "sequence": 102, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "7385421c2f1920eba8db2787d487cd9aa9411be045814101aff3212a69203d28"}
+{"session": "IH", "sequence": 105, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "6901f6a40558b6ea67cdef05678182893d759f570d546f9e95487a9396a0ca8f"}
+{"session": "IH", "sequence": 107, "event": "pending", "raw_line_sha256": "984e2792482d4ca0f0278a86f599ac26324dc9b6abe72db8c83cfe1421feeeb1"}
+{"session": "IH", "sequence": 109, "event": "pending", "raw_line_sha256": "3fe009e8e07da6f630f75d2cdd4d22df16df4a41a7cf1a44d28afa4e0983eb23"}
+{"session": "IH", "sequence": 112, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "3b65e689fa7a7d0dc8aeb757de3dffee580fa471fdc1af6399b447d69ca91adb"}
+{"session": "IH", "sequence": 115, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "bf4aa859849682cc596b20eb772d6e59a51efd6f99fb29a90042c925ebdba87b"}
+{"session": "IH", "sequence": 118, "tool": "get_game_overview", "disposition": "observed", "raw_line_sha256": "7d818a519d2263be0f900d2ec3f60c78910566f0d8c3ac9e04afc650f02b1299"}
+{"session": "IH", "sequence": 121, "tool": "get_units", "disposition": "observed", "raw_line_sha256": "21063bcf6b62319d7ad589a7d3ceca7cb63340f204488e9bda14ba3cefecf7ea"}
+{"session": "IH", "sequence": 124, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "2a2b77cb1788c2055ecd6c7cd729787400ee702d7703c9bb53af8f0e5c93ee5f"}
+{"session": "IH", "sequence": 126, "event": "pending", "raw_line_sha256": "ae342641abc85eb3c70de977b3a1cb6ef6a8def5ba563b80f2f83309c44d3155"}
+{"session": "IH", "sequence": 129, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "bdaeaac7b2462058e6c44e8e9c15e4125b82582872f984eafd4d0c8d67e72c2f"}
+{"session": "IH", "sequence": 132, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "033072d99fdfcdf7db3fbf8c105e1b3a27d03f3ab4642fd30e69e0f8df842dd2"}
+{"session": "IH", "sequence": 134, "event": "pending", "raw_line_sha256": "c9d070b19dde26151e9b2db6811002dacfec5506e2f0cc9514d9b9ca55c9fc44"}
+{"session": "II", "sequence": 3, "event": "pending", "raw_line_sha256": "01143716f2586eb37dadfc449bcb29f7efe2e7a179b642a47371be6ce9d36fa5"}
+{"session": "II", "sequence": 6, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "4e26d9fcbf8cd47caf2ab2c1b72e390d96eb6e1060e02ef63e7cec747907c7c6"}
+{"session": "II", "sequence": 9, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "b7a3dbf7307a18fc83606e233ce3c3958ac762216fade9c571ab504957e2935b"}
+{"session": "II", "sequence": 16, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "4d67b2be82ee474f8ae4d1b7215cd82ffb01c5394817506476db9615fdf668a7"}
+{"session": "II", "sequence": 23, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "28d9af1debb5d530d7783a871af0c9b9fe9d6a6867a30a4851b41bacef5d7e8d"}
+{"session": "II", "sequence": 26, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "edbed470130a2f6eae1b279dff8a91822a2334fe3a098d021711af750c4505fc"}
+{"session": "II", "sequence": 29, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "f0269c7cbb88dd196a60a7e66f3e43b536cf87ada4041b757a4545e944716547"}
+{"session": "II", "sequence": 32, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "70df4322780a1bb3457de01d0bda6953ca8068de08f566100095ddb209569376"}
+{"session": "II", "sequence": 35, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "4401c5d81123dfc6a4c839ff83bb226ff7b4bd33c0d514555d7d2bcf2d80958a"}
+{"session": "II", "sequence": 38, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "9688672de806c9ce64cd3243afd07a6b837805e642dc0103b0ac64f20ee6cb24"}
+{"session": "II", "sequence": 41, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "d9bf97490e709ea8d50104d34eefd6b84364c0fcbd1e6016bcf873d7e602e7d2"}
+{"session": "II", "sequence": 44, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "0973975e613f11d6ca17bd64ea410a838b3ed06d5861a20fa321d41b6b1685d3"}
+{"session": "II", "sequence": 47, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "6e6e95b77999d75cc8c840be133a79b842cbbb5661f876717de91716ca529f52"}
+{"session": "II", "sequence": 50, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "15a491a7a41e27817edd41910983d981841feb6442f62ee578ce86e3a8d10309"}
+{"session": "II", "sequence": 53, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "65924e001560cd87c3e6279afdf71d0f0dba9806de417cad3c1b2b3dfe4d6a32"}
+{"session": "II", "sequence": 55, "event": "pending", "raw_line_sha256": "db9ef970da2a29b3900cc23bb69a48541669582389ff4b3e9ad516160e3f882f"}
+{"session": "II", "sequence": 58, "tool": "promote_governor", "disposition": "confirmed", "raw_line_sha256": "eaa594b5a9cf417e795ea1176419a1bf2c3f7eb6a3002dde015f758f2e926d6f"}
+{"session": "II", "sequence": 61, "tool": "promote_governor", "disposition": "confirmed", "raw_line_sha256": "f58ed7b7d5515f62f75c9db64b75a23ec0757fa38871dbb2d9f21724ba03a36c"}
+{"session": "II", "sequence": 64, "tool": "assign_governor", "disposition": "not_submitted", "raw_line_sha256": "6c895f7ede168f0d08f8edd8e59ddb3d751a7a6d63a48db9f755e4e87c8a59d9"}
+{"session": "II", "sequence": 67, "tool": "assign_governor", "disposition": "not_submitted", "raw_line_sha256": "e3a6e5ed6d48980de6b7df8b1a53c9408c9aea6b29c77c9d90eb5fd0c84c08b2"}
+{"session": "II", "sequence": 70, "tool": "promote_governor", "disposition": "not_submitted", "raw_line_sha256": "600ea8c60abfaa42426373b9dd96e09e55000778d693cc1ec330c2d95513efec"}
+{"session": "II", "sequence": 73, "tool": "appoint_governor", "disposition": "not_submitted", "raw_line_sha256": "2270827e1fb63df00988be15c98390bcbd472a35a4376dba90bafab2585cad4f"}
+{"session": "II", "sequence": 76, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "e2ca8b6a87099d3f0465a671860ecb474868ced5788333ee075ddac8c70f155e"}
+{"session": "II", "sequence": 78, "event": "pending", "raw_line_sha256": "1e93470d24884f0b095cb83ddef041aae50d4c8d05a481c212774650f84cc9fa"}
+{"session": "II", "sequence": 81, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "ee066f2133d70432bb6ba7bbb88b84906498004057272df03af6f0041b07a2dd"}
+{"session": "II", "sequence": 84, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "86b5847bd1485fdfa5c0180502cf788391b2c56c91222d6967563d60c36bc054"}
+{"session": "II", "sequence": 87, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "9627e776580a02b371c35b7e8b1318d86248b0c774695caed5491384be4ddc75"}
+{"session": "II", "sequence": 90, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "ef75dcf6403e263a8528c1653d7892467f2c955d77728d4bcf94cb77ca098dec"}
+{"session": "II", "sequence": 93, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "b9fe701d043effc5e53cf6c52fa4b7cd08adfc997b3b6d1edd5a055cd32e5d11"}
+{"session": "II", "sequence": 96, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "fbef84091bfc4747d4e259009c8ae132c7ce8709c43a3b3b0e36d7f2e160500e"}
+{"session": "II", "sequence": 99, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "596793508d677af9470a421b3a79512d26f5117f6c1674eedf67c5d172876931"}
+{"session": "II", "sequence": 102, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "da6f395baf876ed13eb1038b15747be92aac6320ce57b93ce80566dd74b94acf"}
+{"session": "II", "sequence": 105, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "dcd7625db9ba9bc413219923c725f424433a99f3a7cf00582e9278ee7675188e"}
+{"session": "II", "sequence": 107, "event": "pending", "raw_line_sha256": "21ede7ad9a900593bff13e5619e8fecdb2f1486f28aaa75be97688ee93d105aa"}
+{"session": "II", "sequence": 110, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "5c0d42716624b68da10cceebe9cb2820e0aff5110351568a9a1ab2218be4cba0"}
+{"session": "II", "sequence": 113, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "6a5c3d29b7a4d90e93ef4db97f0681eeb5bbd349e60b51c1ab2f0eb2788953c6"}
+{"session": "II", "sequence": 116, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "d3074d1287b3667008a090994b3da630782c01e4b5624e952c260ed38c233275"}
+{"session": "II", "sequence": 119, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "1753e65da7b6fe0f828ffb9907a6115d5e24d776d7753289f633ddd9f0a54804"}
+{"session": "II", "sequence": 122, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "bf160d8edbf1d63127095ef9bbcfc783e39fd6576844e64e8890f11c1c8a32e2"}
+{"session": "II", "sequence": 124, "event": "pending", "raw_line_sha256": "1c4cb06878bfd32ef74e7d6e440c63c37fa26bf84abab1d5efd28e2ba55278a6"}
+{"session": "II", "sequence": 127, "tool": "promote_governor", "disposition": "not_submitted", "raw_line_sha256": "97f4c60d32990558b2145e2dcf1d794fa3d6a7264dcfa1a5bc6a57e15c02380a"}
+{"session": "II", "sequence": 130, "tool": "appoint_governor", "disposition": "not_submitted", "raw_line_sha256": "594749b51ef8d7758952e1d4d42e0936bfb83241c0fd96a42337b47b11651217"}
+{"session": "II", "sequence": 133, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "a8ed6b8dce95a542b9306dd41111d96b12b08c8de06186f3e23783bdbb6b0481"}
+{"session": "II", "sequence": 136, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "26cf8d85698447fe0b617cb403860922c6760a851f730a554434c9ff04729ce8"}
+{"session": "II", "sequence": 139, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "f1777ae975c0e34d63b6ae8d2b6f4942a476530c7dfa42cd41b6d24602c4c9d5"}
+{"session": "II", "sequence": 142, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "99d64e3a2a6acafd04960fc83306c277781a07e757d0cdce6bcb61973ffd0edf"}
+{"session": "II", "sequence": 145, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "2b813322652264ddfc12948dc1bbdb4ff8b2f7725673bc274827c6116ccbe3dd"}
+{"session": "II", "sequence": 148, "tool": "review_governor_idle", "disposition": "not_submitted", "raw_line_sha256": "fb2caafc2aa6f5ae9f07deb35116b6880cec3985fe1d405e4ea6249c107b07a6"}
+{"session": "II", "sequence": 150, "event": "pending", "raw_line_sha256": "cbac887fa4fe8de3f457fa39598e356f5350a4b2ab47f41dbf773f7b0301f036"}
+{"session": "II", "sequence": 152, "event": "pending", "raw_line_sha256": "1c1a4239248c430f2ce05dc0a72e1f740caa844c3d01f990bedeac00f6b5ae57"}
+{"session": "II", "sequence": 155, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "11d77c880e82fd6326576d8be0c2a0eaf508b8a44cf9e5315e969b90b0907108"}
+{"session": "II", "sequence": 158, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "103bd43b1265cab67ee6e6e21c45a75f90b07166a49aa6f8a70d869a0a9dd053"}
+{"session": "II", "sequence": 161, "tool": "get_game_overview", "disposition": "observed", "raw_line_sha256": "472a530370e7a8b1a830156f177bf86bd38a851c6718e0e320124d177e250f3b"}
+{"session": "II", "sequence": 164, "tool": "get_units", "disposition": "observed", "raw_line_sha256": "7a321daeee7477645537efe237103fd84d1bd1ca0829ce72c1078cfa539ad6fb"}
+{"session": "II", "sequence": 167, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "da2ec2c43bb4546fda1d4f77fd4509f462838355b17d7fded9182b4d4a2acf32"}
+{"session": "II", "sequence": 169, "event": "pending", "raw_line_sha256": "da37bbbd89eb858d1fe9dee58ddfbd79b4ad497691c00c8f696ea8fe608a6f6d"}
+{"session": "II", "sequence": 172, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "239cd8625d87fd4670dcd614f4922fa78da9be9ee80602b530b6b0baf472f089"}
+{"session": "II", "sequence": 175, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "5274e09ed20248c47de4cace10bd61af1633a925465f6696222efe790c957cc3"}
+{"session": "II", "sequence": 177, "event": "pending", "raw_line_sha256": "063c256fc9ed30cc62385fb8f093a5fc1df89cf9fcaafe02a44a820fb9ba2dad"}
+{"session": "IJ", "sequence": 3, "event": "pending", "raw_line_sha256": "8cdb0808ee57392e7b0d14d4053d3fa847ed9dd9a2424deef0b46d4b57694214"}
+{"session": "IJ", "sequence": 6, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "04068e32e5763dab66c7d96b3e12e17d8237747d8fce9203a7a04cd2b4cebe80"}
+{"session": "IJ", "sequence": 9, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "9ea576d5d43cf6964a1356fb717746912e0d84b8aba1e4d6be0b429c74a6d461"}
+{"session": "IJ", "sequence": 16, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "8e7ec09b01a7b4be5de23f64db20dc5d7a7e867d2fbdf38eb125d2e736594be3"}
+{"session": "IJ", "sequence": 23, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "d57e94d1bc712273619f408259df026011f2f62130e1ba9f808db95369f75748"}
+{"session": "IJ", "sequence": 26, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "e01d9b58d3ed00a7a2cdcac9836aa38549a25d8de1e9734d5e1ffd31485ebb4b"}
+{"session": "IJ", "sequence": 29, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "751febc9e772b7bc7c09b0e31e8268815a74cb536a1a60e07f98afe1ecb054c3"}
+{"session": "IJ", "sequence": 32, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "c851e206564dbf89e0384354130287a601af368a75a81bc67a2352ce3539051a"}
+{"session": "IJ", "sequence": 35, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "c37c6655779462ba14f41b1e50b3a14245e6bdedef42b9e172f76d377dfe6b7a"}
+{"session": "IJ", "sequence": 38, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "b3897d1494426b10fe8a6aeba567f4bb25aa185f5f3d5285248a4df622664b8e"}
+{"session": "IJ", "sequence": 41, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "36d526c7b8dab99d102ab79cba9737d3ae2758d6cbde5765c7dcc005cfb17f0e"}
+{"session": "IJ", "sequence": 44, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "23910a74c8078ff39e8bcced23ae304e343b0f45bb99f73b00008327e2fa6a32"}
+{"session": "IJ", "sequence": 47, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "8536c249c2f97ac446fd0af3b22402ac7c4bcef56174822a59d6e8ffd3dcb928"}
+{"session": "IJ", "sequence": 50, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "ff290be277f99ba26ee9d2541d3e68e95f3f2b5ae9c9824c6b764a857101c193"}
+{"session": "IJ", "sequence": 53, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "7f9378d77b85c71f7d6ee57611bdd33f5be9c8820b1666df235606a8f3474839"}
+{"session": "IJ", "sequence": 55, "event": "pending", "raw_line_sha256": "3e141e49fb9a5617608c2938326ac8b04ffb9be93e72422509b42de2fc316203"}
+{"session": "IJ", "sequence": 58, "tool": "promote_governor", "disposition": "confirmed", "raw_line_sha256": "5a106139c473cf610bd780479ad369a7116252a081b2dffa7b98c7b29f622c00"}
+{"session": "IJ", "sequence": 61, "tool": "promote_governor", "disposition": "confirmed", "raw_line_sha256": "99c9bdebed0ff8672cb833f7e594d963d056e65b29cf78ac527bee788e18c629"}
+{"session": "IJ", "sequence": 64, "tool": "assign_governor", "disposition": "not_submitted", "raw_line_sha256": "385df57e711a099d7d243872b42cf9ff9a2b9f158beea1629da1ffe93224cd13"}
+{"session": "IJ", "sequence": 67, "tool": "assign_governor", "disposition": "not_submitted", "raw_line_sha256": "3dccb21d6ca7896f9ec9f13b37f67986ca97bea8a5356e23e54a32511b892da9"}
+{"session": "IJ", "sequence": 70, "tool": "promote_governor", "disposition": "not_submitted", "raw_line_sha256": "3deb0ab5f98750cc1cee2f77c964e2674906fbb4c4b991ae72f9ab48b1f06c7c"}
+{"session": "IJ", "sequence": 73, "tool": "appoint_governor", "disposition": "not_submitted", "raw_line_sha256": "93dbf8174eb885427250a16b29ffb1d8162316a5ee47cacd983359d7a63c7824"}
+{"session": "IJ", "sequence": 76, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "784c244805d2159eb12078c9963c40cb6cffb02e2918269fc4c347aaeff6a863"}
+{"session": "IJ", "sequence": 78, "event": "pending", "raw_line_sha256": "e1c97e8cdb2cfc0ca8bf1885b41f8785d0e88c925b1d0a87baf675500be54a41"}
+{"session": "IJ", "sequence": 81, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "34087af2b8109d9606abfe076854b2b695efd9967244fabd6f7d27dcf2e91fcd"}
+{"session": "IJ", "sequence": 84, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "6b3ff74b864c969b1bfd2b902383ef83e00139448ef5112638e23845b6e177d5"}
+{"session": "IJ", "sequence": 87, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "2dd10834ef343ab4c7202f8af7751f52612b7c83e7fd94551b039bf146ef5cd1"}
+{"session": "IJ", "sequence": 90, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "476c077f17f6fe02b8928c13a1e1fa20aefd28a998bacefcb60b27e5181247cc"}
+{"session": "IJ", "sequence": 93, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "5556b3d78ad15da26d3674f7b6b4e5547bf0d169fd8663145f62b13c2e3e6049"}
+{"session": "IJ", "sequence": 96, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "35f47d18ad41a0b7f883f01bbdabc8a57fd934a76c166b72d55f7bba68d1ba3e"}
+{"session": "IJ", "sequence": 99, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "57508d8b851f0e68076d83e07abb28fa725d777a8987abf7b76c7dd50a3e8d73"}
+{"session": "IJ", "sequence": 102, "tool": "get_city_states", "disposition": "observed", "raw_line_sha256": "3ceac28775c44d8a218967108858540dcce267d7a00c5177e4c67d6d19d9a67b"}
+{"session": "IJ", "sequence": 105, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "7b008ab10c53a37c9e04dda8c2d223f72be4fb6a8a7d683b64a341b42344bb72"}
+{"session": "IJ", "sequence": 107, "event": "pending", "raw_line_sha256": "aa21425cde70c5ce2606e8e794919d85de7820ca694caaca113826c88fb9d0e5"}
+{"session": "IJ", "sequence": 110, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "375f62fdaac99f9004567cde7b1c56e6968e994dbdcabd2599f575b82bdf3703"}
+{"session": "IJ", "sequence": 113, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "b0c463025175cd09f3fed4dc8a8256389a44a813461e6b8a905447c8ea3e3cc6"}
+{"session": "IJ", "sequence": 116, "tool": "appoint_governor", "disposition": "confirmed", "raw_line_sha256": "0511826f43d6b3dc67b63668554acf6b0420d93919c70157668afb2e935c2c25"}
+{"session": "IJ", "sequence": 119, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "d3199a4f6c52e92d9513552e26d544063cff3cf880a5a918aea505b8fa56b00c"}
+{"session": "IJ", "sequence": 122, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "8855900a083ca0284492b0e9158660379aa96969f8761821c5e5f9909f134bd8"}
+{"session": "IJ", "sequence": 124, "event": "pending", "raw_line_sha256": "b188f65be094cd3249fe0c7ece310015632d72d0c806ceee0cd380047699f46d"}
+{"session": "IJ", "sequence": 127, "tool": "promote_governor", "disposition": "not_submitted", "raw_line_sha256": "87fa7191717843afbaed5300c26c91a57474f66826c3ee5ced2d00cee8cbe641"}
+{"session": "IJ", "sequence": 130, "tool": "appoint_governor", "disposition": "not_submitted", "raw_line_sha256": "e5a561f6ff9c98aea42dc77d22b078db952efab504fd9b366976ad83a786584b"}
+{"session": "IJ", "sequence": 133, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "d8e154630a57a2c0b95d5a8d409509e4f6e667fd6c06dd1b8c6153dcc0d6fa96"}
+{"session": "IJ", "sequence": 136, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "508e4cda704c23b4e55f36f0ac881bb2fac918704bfbb39c220630213c95f5e4"}
+{"session": "IJ", "sequence": 139, "tool": "assign_governor", "disposition": "confirmed", "raw_line_sha256": "75348d725eebe7c1338b28d945410ddd65155dfab99dcf6e9c3ba8325340246e"}
+{"session": "IJ", "sequence": 142, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "4244e1556da44bd71a0e2030b74a0a24d3de9c310c8ca71f3ee4d9507006b59d"}
+{"session": "IJ", "sequence": 145, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "0cf279582db0121d1eb021b7daf94069204a0cd506f8228fae5df71a15f39137"}
+{"session": "IJ", "sequence": 148, "tool": "review_governor_idle", "disposition": "not_submitted", "raw_line_sha256": "8e4a7505ba82736700fa6872a2734dd1fc323f159c9fc1e05a4f147e39d95762"}
+{"session": "IJ", "sequence": 150, "event": "pending", "raw_line_sha256": "05d1d9d89b44aff0339c429dfd6ffc6baef1dbccff5376b841f20c9b503bc9e1"}
+{"session": "IJ", "sequence": 152, "event": "pending", "raw_line_sha256": "d7c8104ad06cc05e4ec22ea379a79fc6d438bcc8be0e2244bff6b2162fbdcc9c"}
+{"session": "IJ", "sequence": 155, "tool": "return_to_main_menu", "disposition": "confirmed", "raw_line_sha256": "70e4e0c697cb800d210439554bbce153af093cac3052e817a6c49cbf26178891"}
+{"session": "IJ", "sequence": 158, "tool": "load_game_save", "disposition": "confirmed", "raw_line_sha256": "8b8a5fd987692feca49d86fa4959a06381ef701c367161183d0dbdd801a79e97"}
+{"session": "IJ", "sequence": 161, "tool": "get_game_overview", "disposition": "observed", "raw_line_sha256": "709305b76f3850c054a2eaaf3a653bfe83f9773fbfd439346ec7a3589b46d76b"}
+{"session": "IJ", "sequence": 164, "tool": "get_units", "disposition": "observed", "raw_line_sha256": "287dd77445d45ffe02dd755a9109b6a4b6620622e4680dc2552cf2764566185e"}
+{"session": "IJ", "sequence": 167, "tool": "get_cities", "disposition": "observed", "raw_line_sha256": "205a6ecffb34c52f497ed20ef7694dbf680fee6dae918a85743a96a5bc415722"}
+{"session": "IJ", "sequence": 169, "event": "pending", "raw_line_sha256": "6d87383a84c46edc9c6c11c4aa9dfafd83e2d4361164732e90aae1b53a708bfd"}
+{"session": "IJ", "sequence": 172, "tool": "get_decision_context", "disposition": "ready", "raw_line_sha256": "c988c0bf92a1c84a31d83d4b72b56f5e48a08a32e137e1fba1b9384c75a4dc52"}
+{"session": "IJ", "sequence": 175, "tool": "get_governors", "disposition": "observed", "raw_line_sha256": "a4f5b0cf2d702f51d97cd536b926fb6b776598e4bbd4bbea89f60247af6c8552"}
+{"session": "IJ", "sequence": 177, "event": "pending", "raw_line_sha256": "3ccc92dc8c4d6008aa5e7520442cbfedd662ce9413df8075f709bfde0ce8859a"}
