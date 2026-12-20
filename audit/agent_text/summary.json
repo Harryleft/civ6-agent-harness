@@ -1,9 +1,9 @@
 {
-  "bytes": 609980,
+  "bytes": 621757,
   "categories": {
-    "irreducible_judgment": 2224,
-    "mechanically_enforceable": 879,
-    "restates_code": 711
+    "irreducible_judgment": 2256,
+    "mechanically_enforceable": 894,
+    "restates_code": 712
   },
   "excluded": [
     "nested independent civ6-mcp repository",
@@ -13,7 +13,7 @@
     "binary assets have zero Markdown claims"
   ],
   "files": 47,
-  "markdown_claims": 3814,
+  "markdown_claims": 3862,
   "note": "Categories are review proposals. Existing tests and the pre-registered ablation determine actual pruning.",
   "roles": {
     "historical_evidence": 42,

@@ -93,6 +93,17 @@ def capture():
     check_preferences(x, y)
     check_yields(x, y, z, a)
     check_placement(a, b, c, d)
+    e = ledger(Path(".scratch/civ6"), "HE")
+    assert frame(e, 6) == frame(x, 6) == frame(e, 96)
+    assert "Loaded AdvancedModesEgyptT231SlotsGF" in result(e[91])
+    assert "No pending diplomacy" in result(e[99]) and not json.loads(e[101])["runtime"]["has_pending"]
+    for old, new in ((10, 39), (17, 46), (51, 75)):
+        assert result(d[old]) == result(e[new])
+        assert disposition(d[old])["next_command"] == disposition(e[new])["next_command"]
+    assert frame(a, 165) == frame(e, 54) and frame(e, 83) == frame(b, 6)
+    assert result(e[28]) == result(e[61]) == result(d[32])
+    assert result(e[35]) == result(e[42]) == result(e[49]) == result(d[13])
+    assert result(e[71]) == result(e[78]) == result(d[54])
     assert "Loaded AdvancedModesEgyptT231SlotsGF" in result(d[70])
     assert len(frame(d, 75)) == 18 and frame(d, 75) == frame(x, 6)
     assert "No pending diplomacy" in result(d[78]) and not json.loads(d[80])["runtime"]["has_pending"]
