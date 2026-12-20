@@ -97,6 +97,7 @@ friendship_baseline=95;readbacks={{[0]=95,[1]=95}}
     assert result.startswith('ACCEPTED|')
     assert len(conn.lua.globals().friendship_requests)==0
     assert result.outcome["data"]["submitted"] is False
+    assert "No new request submitted" in result
     assert list(conn.lua.globals().mutations.values())==[]
 
 @pytest.mark.parametrize('phase',['AddResponse','CloseSession'])
@@ -153,3 +154,32 @@ def test_unsupported_relationship_is_a_local_refusal_with_no_request(action):
     assert result.outcome["code"] == "UNSUPPORTED_DIPLOMATIC_ACTION"
     assert result.outcome["data"]["submitted"] is False
     assert result.outcome["data"]["next_command"] == "diplomacy list"
+
+
+@pytest.mark.parametrize("fault", ["conflicting", "blank", "truncated"])
+def test_incomplete_relationship_reply_waits_for_an_unambiguous_read(fault):
+    class Corrupt(RelationshipConn):
+        inject = True
+
+        async def execute_write(self, source):
+            rows = await super().execute_write(source)
+            match = next((r for r in rows if r.startswith("RELATIONSHIP_CONFIRMED|")), None)
+            if match and self.inject:
+                _, token, _ = match.split("|")
+                if fault == "blank":
+                    rows[rows.index(match)] = f"RELATIONSHIP_CONFIRMED|{token}|  "
+                elif fault == "conflicting":
+                    rows.append(f"RELATIONSHIP_OBSERVED|{token}|RELATIONSHIP_UNCONFIRMED")
+                else:
+                    rows.append("RELATIONSHIP_REJECTED")
+            return rows
+
+    conn = Corrupt()
+    conn.lua.execute("readbacks={{[0]=87,[1]=87}}")
+    game = GameState(conn)
+    def action():
+        return asyncio.run(game.send_diplomatic_action(1, "DECLARE_FRIENDSHIP"))
+    assert "OUTCOME_UNKNOWN" in action() and game.pending_action_summary
+    conn.inject = False
+    assert action().startswith("ACCEPTED|")
+    assert not game.pending_action_summary and conn.lua.eval("#friendship_requests") == 1

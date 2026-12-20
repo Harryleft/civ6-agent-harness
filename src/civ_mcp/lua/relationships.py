@@ -199,6 +199,9 @@ local ok,result=pcall(function()
  end
  assert(matched,"RELATIONSHIP_UNCONFIRMED")
  if r.dispose then r.dispose();r.dispose=nil end
+ if r.noop and not r.entered then
+  return "No new request submitted. Existing relationship with "..r.name.." already satisfies "..r.action
+ end
  return {label}
 end)
 if ok then print((r.refused and "RELATIONSHIP_REJECTED|" or r.noop and not r.entered and "RELATIONSHIP_UNCHANGED|" or "RELATIONSHIP_CONFIRMED|").."{token}|"..result)
@@ -208,8 +211,14 @@ print("{SENTINEL}")
 
 
 def parse_confirmation(rows: list[str], token: str) -> str | None:
-    matching=[row.split('|') for row in rows if row.startswith(('RELATIONSHIP_CONFIRMED|', 'RELATIONSHIP_REJECTED|', 'RELATIONSHIP_UNCHANGED|'))]
-    if len(matching)==1 and len(matching[0])==3 and matching[0][1]==token:
-        outcome = 'REJECTED' if matching[0][0] == 'RELATIONSHIP_REJECTED' else 'ACCEPTED'
-        return confirmed_effect(outcome+'|'+matching[0][2], noop=matching[0][0] == 'RELATIONSHIP_UNCHANGED')
-    return None
+    evidence = [row for row in rows if row != SENTINEL and not row.startswith("ACTION_IDENTITY|")]
+    if len(evidence) != 1:
+        return None
+    parts = evidence[0].split("|")
+    if len(parts) != 3 or parts[1] != token or not parts[2].strip():
+        return None
+    tag, _, message = parts
+    if tag not in ("RELATIONSHIP_CONFIRMED", "RELATIONSHIP_REJECTED", "RELATIONSHIP_UNCHANGED"):
+        return None
+    outcome = "REJECTED" if tag == "RELATIONSHIP_REJECTED" else "ACCEPTED"
+    return confirmed_effect(outcome + "|" + message, noop=tag == "RELATIONSHIP_UNCHANGED")
