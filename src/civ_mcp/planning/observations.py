@@ -1,6 +1,76 @@
 """Endpoint observations only. No inference that a particular action caused a change."""
-from .search import require
+from .search import integer, require
 from .turn import checked, loyalty_window
+
+
+def changed(a, b, fields):
+    return {k: [a[k], b[k]] for k in fields if k in a and k in b and a[k] != b[k]}
+
+
+def _index(rows, key):
+    result = {}
+    for row in rows:
+        identifier = integer(row[key])
+        require(identifier not in result, f"Duplicate {key} in observation")
+        result[identifier] = row
+    return result
+
+
+def _influence(a, b, owner):
+    player_keys = {str(i) for i in range(63)}
+
+    def states(sample):
+        integer(sample["tokens_available"])
+        result = _index(sample["city_states"], "player_id")
+        for pid, city in result.items():
+            require(pid != owner and pid <= 62, "Invalid city-state owner")
+            integer(city["effective_envoys"])
+            rivals = city.get("known_rival_envoys")
+            if rivals is not None:
+                require(isinstance(rivals, dict), "Invalid rival counts")
+                for key, count in rivals.items():
+                    require(key in player_keys and int(key) != owner and int(key) not in result,
+                            "Invalid rival owner")
+                    integer(count)
+        return result
+
+    old, new = states(a), states(b)
+    delta = changed(a, b, ("tokens_available", "can_keep_envoys"))
+    if old.keys() != new.keys():
+        delta["new_city_state_ids"] = sorted(new.keys() - old.keys())
+        delta["missing_city_state_ids"] = sorted(old.keys() - new.keys())
+    for pid in sorted(old.keys() & new.keys()):
+        x, y = old[pid], new[pid]
+        entry = changed(x, y, ("effective_envoys", "can_send_envoy", "suzerain_id", "suzerain_name"))
+        # Compare only shared observations. Losing sight of a player is not a drop to zero.
+        left, right = x.get("known_rival_envoys") or {}, y.get("known_rival_envoys") or {}
+        rivals = changed(left, right, sorted(left.keys() & right.keys(), key=int))
+        if rivals:
+            entry["known_rival_envoys"] = rivals
+        if entry:
+            delta.setdefault("city_states", {})[str(pid)] = entry
+    return delta
+
+
+def _agents(a, b, owner):
+    def roster(rows):
+        require(all(integer(s["local_player_id"]) == owner and not s.get("game_over") for s in rows),
+                "Spy observation outside active player scope")
+        # Captives and travelling agents have no durable on-map ID to join on.
+        return _index((s for s in rows if "holder" not in s and s["status"] != "in_transit"), "unit_id")
+
+    old, new = roster(a), roster(b)
+    delta = {}
+    if old.keys() != new.keys():
+        delta["new_on_map_ids"] = sorted(new.keys() - old.keys())
+        delta["missing_on_map_ids"] = sorted(old.keys() - new.keys())
+    for uid in sorted(old.keys() & new.keys()):
+        entry = changed(old[uid], new[uid], (
+            "rank", "xp", "moves", "needs_promotion", "status", "current_mission", "mission_end_turn",
+            "is_escaping", "escape_routes", "x", "y", "city_owner", "city_name"))
+        if entry:
+            delta.setdefault("on_map", {})[str(uid)] = entry
+    return delta
 
 
 def changes(previous, current):
@@ -9,9 +79,6 @@ def changes(previous, current):
     elapsed = new["turn"] - old["turn"]
     require(elapsed >= 0 and all(old[k] == new[k] for k in ("civilization", "seed", "player_id")),
             "Observations must be chronological and from the same player and world")
-
-    def changed(a, b, fields):
-        return {k: [a[k], b[k]] for k in fields if k in a and k in b and a[k] != b[k]}
 
     def cities(frame):
         return {c["city_id"]: c for c in frame["cities"]["cities"]}
@@ -52,7 +119,11 @@ def changes(previous, current):
                                          "religion_civilizations", "culture_visiting", "culture_required"))
         if delta:
             victory[str(pid)] = delta
-    return dict(turns=[old["turn"], new["turn"]], elapsed=elapsed,
+    optional = {}
+    for section, compare in (("envoys", _influence), ("spies", _agents)):
+        if section in before and section in after:
+            optional[section] = compare(before[section], after[section], old["player_id"])
+    return dict(**optional, turns=[old["turn"], new["turn"]], elapsed=elapsed,
                 overview=changed(before["overview"], after["overview"], (
                     "gold", "gold_per_turn", "faith", "science_yield", "culture_yield", "diplomatic_favor",
                     "total_population", "current_research", "current_civic", "total_maintenance")),
