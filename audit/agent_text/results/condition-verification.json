@@ -1,0 +1,88 @@
+{
+  "A_B_source_differences": [],
+  "A_C_source_differences": [],
+  "B_C_source_differences": [],
+  "conditions": {
+    "A": {
+      "commit": "e217eff1c64d8ef0652d65f15abc1568a4e13dd0",
+      "markdown_bytes": 1047154,
+      "markdown_files": 127
+    },
+    "B": {
+      "commit": "4714ff3df02221699dd8a47b3f45fbdc9af7e448",
+      "markdown_bytes": 32776,
+      "markdown_files": 5
+    },
+    "C": {
+      "commit": "73ac75e57ee5cea998d914c8fc237802f0c5bcd1",
+      "markdown_bytes": 67,
+      "markdown_files": 3
+    }
+  },
+  "runs": {
+    "A1": {
+      "available_skills": 111,
+      "fresh_success_result": true,
+      "head_matches_condition": true,
+      "model": "claude-opus-5[1M]",
+      "session_id": "sha256:f3fd3de52f32425252349d05e932c6da8ffa9424e36130b304d4fdbb5ac193f2"
+    },
+    "A2": {
+      "available_skills": 111,
+      "fresh_success_result": true,
+      "head_matches_condition": true,
+      "model": "claude-opus-5[1M]",
+      "session_id": "sha256:86530c53732f58ac242084c7dc7489c5c1281c0ade40d2fd15bbec545cd2e273"
+    },
+    "A3": {
+      "available_skills": 111,
+      "fresh_success_result": true,
+      "head_matches_condition": true,
+      "model": "claude-opus-5[1M]",
+      "session_id": "sha256:efe311bc4b05a0f27da22bfc771f4fc91197533064059f5709611e1e7c465075"
+    },
+    "B1": {
+      "available_skills": 0,
+      "fresh_success_result": true,
+      "head_matches_condition": true,
+      "model": "claude-opus-5[1M]",
+      "session_id": "sha256:566f298562247af5e536e3ab92309cad2d19ca1a2cab0cacd3dfc2813bc8b5b1"
+    },
+    "B2": {
+      "available_skills": 0,
+      "fresh_success_result": true,
+      "head_matches_condition": true,
+      "model": "claude-opus-5[1M]",
+      "session_id": "sha256:76dd3cc1d3cb8a2893e7f3d58d8577d6fb6a807eefed69da927d14b9596199e3"
+    },
+    "B3": {
+      "available_skills": 0,
+      "fresh_success_result": true,
+      "head_matches_condition": true,
+      "model": "claude-opus-5[1M]",
+      "session_id": "sha256:fdad207d24074ff428e847e2c861212b9519bb052aeddc28b595e3966705582d"
+    },
+    "C1": {
+      "available_skills": 0,
+      "fresh_success_result": true,
+      "head_matches_condition": true,
+      "model": "claude-opus-5[1M]",
+      "session_id": "sha256:331f56858e2a46e2cf9207cfe836eef331309d9c7096703003d56dd1323f1b6d"
+    },
+    "C2": {
+      "available_skills": 0,
+      "fresh_success_result": true,
+      "head_matches_condition": true,
+      "model": "claude-opus-5[1M]",
+      "session_id": "sha256:801ebb1f361a89d2b5f516ce12cae47331f0f49c237c085b6448567f512f68c4"
+    },
+    "C3": {
+      "available_skills": 0,
+      "fresh_success_result": true,
+      "head_matches_condition": true,
+      "model": "claude-opus-5[1M]",
+      "session_id": "sha256:be6dd8ac843378afb421453ade86e53911c56f325b79fd8cec56802418ae776b"
+    }
+  },
+  "source_baseline_identical": true
+}

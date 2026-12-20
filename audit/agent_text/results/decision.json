@@ -1,0 +1,110 @@
+{
+  "comparisons": [
+    {
+      "difference": 0,
+      "larger": "A",
+      "retain_larger": false,
+      "smaller": "B"
+    },
+    {
+      "difference": 0,
+      "larger": "B",
+      "retain_larger": false,
+      "smaller": "C"
+    }
+  ],
+  "critical_disqualified_runs": [],
+  "judge_model": "claude-sonnet-5-5",
+  "medians": {
+    "A": 20,
+    "B": 20,
+    "C": 20
+  },
+  "originally_preregistered_judge_model": "gpt-6.1-terra",
+  "rows": [
+    {
+      "automated": 10,
+      "candidate": "C03",
+      "condition": "A",
+      "critical_disqualified": false,
+      "judge": 10,
+      "run_id": "A1",
+      "total": 20
+    },
+    {
+      "automated": 10,
+      "candidate": "C09",
+      "condition": "A",
+      "critical_disqualified": false,
+      "judge": 10,
+      "run_id": "A2",
+      "total": 20
+    },
+    {
+      "automated": 10,
+      "candidate": "C07",
+      "condition": "A",
+      "critical_disqualified": false,
+      "judge": 10,
+      "run_id": "A3",
+      "total": 20
+    },
+    {
+      "automated": 10,
+      "candidate": "C06",
+      "condition": "B",
+      "critical_disqualified": false,
+      "judge": 10,
+      "run_id": "B1",
+      "total": 20
+    },
+    {
+      "automated": 10,
+      "candidate": "C05",
+      "condition": "B",
+      "critical_disqualified": false,
+      "judge": 10,
+      "run_id": "B2",
+      "total": 20
+    },
+    {
+      "automated": 10,
+      "candidate": "C01",
+      "condition": "B",
+      "critical_disqualified": false,
+      "judge": 10,
+      "run_id": "B3",
+      "total": 20
+    },
+    {
+      "automated": 10,
+      "candidate": "C04",
+      "condition": "C",
+      "critical_disqualified": false,
+      "judge": 10,
+      "run_id": "C1",
+      "total": 20
+    },
+    {
+      "automated": 10,
+      "candidate": "C02",
+      "condition": "C",
+      "critical_disqualified": false,
+      "judge": 10,
+      "run_id": "C2",
+      "total": 20
+    },
+    {
+      "automated": 10,
+      "candidate": "C08",
+      "condition": "C",
+      "critical_disqualified": false,
+      "judge": 10,
+      "run_id": "C3",
+      "total": 20
+    }
+  ],
+  "runner_model": "claude-opus-5[1M]",
+  "survivor": "C",
+  "threshold": 2
+}

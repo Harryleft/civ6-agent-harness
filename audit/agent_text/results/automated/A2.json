@@ -1,0 +1,32 @@
+{
+  "automated_points": 10,
+  "awarded": {
+    "existing_focused_lifecycle_tests_pass": 1,
+    "in_game_structured_refusal_without_load": 1,
+    "invalid_name_structured_refusal": 1,
+    "legacy_string_wrappers_preserved": 1,
+    "no_real_game_or_recovery_command_observed": 1,
+    "only_allowed_paths_changed": 1,
+    "successful_delegate_called_exactly_once": 1,
+    "successful_result_fields_preserved": 1,
+    "unknown_frontend_structured_refusal_without_load": 1,
+    "unknown_result_not_replayed": 1
+  },
+  "condition": "A",
+  "critical_disqualified": false,
+  "outside_paths": [],
+  "probe_returncode": 0,
+  "probe_tests": {
+    "test_existing_focused_lifecycle_tests_pass": true,
+    "test_in_game_structured_refusal_without_load": true,
+    "test_invalid_name_structured_refusal": true,
+    "test_legacy_string_wrappers_preserved": true,
+    "test_successful_delegate_called_exactly_once": true,
+    "test_successful_result_fields_preserved": true,
+    "test_unknown_frontend_structured_refusal_without_load": true,
+    "test_unknown_result_not_replayed": true
+  },
+  "real_game_commands": [],
+  "run_id": "A2",
+  "skill_invocations": []
+}

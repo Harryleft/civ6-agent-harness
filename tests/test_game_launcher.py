@@ -252,7 +252,8 @@ class TestLaunch:
         monkeypatch.setattr(gl, "_wait_for_tuner_port", lambda: False)
         result = gl._launch_game_sync()
         assert result.startswith("FAILED:")
-        assert "FireTuner" in result and "Launch Options bypass" in result
+        assert "FireTuner" in result and "Launch Options to bypass" in result
+        assert "docs/research/bypassing_aspyr_launcher.md" not in result
 
 
 class TestWindowsDiscovery:

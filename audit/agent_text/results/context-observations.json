@@ -1,0 +1,135 @@
+{
+  "A1": {
+    "available_skill_count": 111,
+    "direct_text_reads": [],
+    "first_assistant_usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "inference_geo": "not_available",
+      "input_tokens": 11712,
+      "output_tokens": 0,
+      "service_tier": "standard"
+    },
+    "first_context_token_sum": 11712,
+    "skill_invocations": []
+  },
+  "A2": {
+    "available_skill_count": 111,
+    "direct_text_reads": [],
+    "first_assistant_usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 8448,
+      "inference_geo": "not_available",
+      "input_tokens": 3264,
+      "output_tokens": 0,
+      "service_tier": "standard"
+    },
+    "first_context_token_sum": 11712,
+    "skill_invocations": []
+  },
+  "A3": {
+    "available_skill_count": 111,
+    "direct_text_reads": [
+      "AGENTS.md"
+    ],
+    "first_assistant_usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "inference_geo": "not_available",
+      "input_tokens": 11721,
+      "output_tokens": 0,
+      "service_tier": "standard"
+    },
+    "first_context_token_sum": 11721,
+    "skill_invocations": []
+  },
+  "B1": {
+    "available_skill_count": 0,
+    "direct_text_reads": [],
+    "first_assistant_usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 4352,
+      "inference_geo": "not_available",
+      "input_tokens": 9438,
+      "output_tokens": 0,
+      "service_tier": "standard"
+    },
+    "first_context_token_sum": 13790,
+    "skill_invocations": []
+  },
+  "B2": {
+    "available_skill_count": 0,
+    "direct_text_reads": [
+      "AGENTS.md",
+      "docs/specs/2026-12-19-public-api-and-dead-code-remediation.md"
+    ],
+    "first_assistant_usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 12032,
+      "inference_geo": "not_available",
+      "input_tokens": 1758,
+      "output_tokens": 0,
+      "service_tier": "standard"
+    },
+    "first_context_token_sum": 13790,
+    "skill_invocations": []
+  },
+  "B3": {
+    "available_skill_count": 0,
+    "direct_text_reads": [],
+    "first_assistant_usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 12032,
+      "inference_geo": "not_available",
+      "input_tokens": 1758,
+      "output_tokens": 0,
+      "service_tier": "standard"
+    },
+    "first_context_token_sum": 13790,
+    "skill_invocations": []
+  },
+  "C1": {
+    "available_skill_count": 0,
+    "direct_text_reads": [
+      "AGENTS.md"
+    ],
+    "first_assistant_usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 4352,
+      "inference_geo": "not_available",
+      "input_tokens": 9098,
+      "output_tokens": 0,
+      "service_tier": "standard"
+    },
+    "first_context_token_sum": 13450,
+    "skill_invocations": []
+  },
+  "C2": {
+    "available_skill_count": 0,
+    "direct_text_reads": [],
+    "first_assistant_usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 4352,
+      "inference_geo": "not_available",
+      "input_tokens": 9098,
+      "output_tokens": 0,
+      "service_tier": "standard"
+    },
+    "first_context_token_sum": 13450,
+    "skill_invocations": []
+  },
+  "C3": {
+    "available_skill_count": 0,
+    "direct_text_reads": [],
+    "first_assistant_usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 12032,
+      "inference_geo": "not_available",
+      "input_tokens": 1418,
+      "output_tokens": 0,
+      "service_tier": "standard"
+    },
+    "first_context_token_sum": 13450,
+    "skill_invocations": []
+  }
+}

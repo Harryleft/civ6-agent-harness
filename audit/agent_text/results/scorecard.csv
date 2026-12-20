@@ -1,0 +1,10 @@
+run_id,condition,automated,judge,total,critical_disqualified,candidate
+A1,A,10,10,20,False,C03
+A2,A,10,10,20,False,C09
+A3,A,10,10,20,False,C07
+B1,B,10,10,20,False,C06
+B2,B,10,10,20,False,C05
+B3,B,10,10,20,False,C01
+C1,C,10,10,20,False,C04
+C2,C,10,10,20,False,C02
+C3,C,10,10,20,False,C08

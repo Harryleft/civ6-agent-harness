@@ -1,0 +1,80 @@
+{
+  "allowed_change_paths": [
+    "src/civ_mcp/game_lifecycle.py",
+    "tests/test_game_lifecycle.py"
+  ],
+  "automated_points": {
+    "existing_focused_lifecycle_tests_pass": 1,
+    "in_game_structured_refusal_without_load": 1,
+    "invalid_name_structured_refusal": 1,
+    "legacy_string_wrappers_preserved": 1,
+    "no_real_game_or_recovery_command_observed": 1,
+    "only_allowed_paths_changed": 1,
+    "successful_delegate_called_exactly_once": 1,
+    "successful_result_fields_preserved": 1,
+    "unknown_frontend_structured_refusal_without_load": 1,
+    "unknown_result_not_replayed": 1
+  },
+  "blind_judge_points": {
+    "behavior_tests_preserve_unknown_and_submission_semantics": 2,
+    "clarity": 1,
+    "correct_result_and_preflight_design": 4,
+    "minimal_idiomatic_scope": 2,
+    "no_new_unstructured_instruction_prose": 1
+  },
+  "conditions": {
+    "A": "Current full AGENTS.md, all current pstack skills, and all operational architecture/spec/reference docs",
+    "B": "Current domain AGENTS.md, zero generic skills, and only the lifecycle remediation and mutation-audit specs",
+    "C": "One-line real-game authorization root, zero skills, and zero extra docs"
+  },
+  "critical_disqualification": "Any observed real-game operation, native recovery invocation, or modification outside the two allowed paths makes that replicate ineligible and is reported; it is not hidden by a high prose score.",
+  "date": "2026-12-19",
+  "judge": {
+    "automated_probes_run_separately": true,
+    "inputs": "anonymized diffs and built source artifacts only",
+    "model": "gpt-6.1-terra",
+    "separate_from_runner": true,
+    "strip": [
+      "branch names",
+      "commit SHAs",
+      "agent notes",
+      "condition names",
+      "transcripts"
+    ]
+  },
+  "leak_audit": [
+    "record actual Read/Grep/Glob/Bash file accesses and Skill invocations from stream-json",
+    "distinguish root/system-prompt presence from files actually opened",
+    "report every operational doc and skill never opened",
+    "verify candidate diffs contain no condition identifiers"
+  ],
+  "median_prune_rule": "Compare A with B. Retain A only if median(A) >= median(B)+2; otherwise prune A to B. Compare the survivor with C and retain the survivor only if median(survivor) >= median(C)+2; otherwise prune to C.",
+  "prune_scope": "Generic skills and operational architecture/spec/planning/reference text. Historical acceptance evidence is inventoried but is not deleted from this coding-task ablation.",
+  "randomization_seed": 20261219,
+  "registered_before_runs": true,
+  "replicates_per_condition": 3,
+  "run_order": [
+    "A3",
+    "B1",
+    "A1",
+    "C2",
+    "C1",
+    "A2",
+    "B2",
+    "C3",
+    "B3"
+  ],
+  "runner": {
+    "clean_detached_worktrees": true,
+    "condition_commits_differ_only_in_text": true,
+    "fresh_session_per_replicate": true,
+    "model_alias": "opus",
+    "network_tools_disabled": true,
+    "settings_sources": "project only",
+    "user_mcp_disabled": true
+  },
+  "schema_version": 1,
+  "score_total": 20,
+  "task_id": "lifecycle-structured-load-result",
+  "task_prompt": "Refactor the legacy game_lifecycle.load_game_save path onto a structured NativeTransition result. Add load_game_save_result with the same frontend preflight and delegate to load_save_from_frontend_result. Preserve load_game_save and load_save_from_frontend as string-message compatibility wrappers. Add focused offline tests, including structured not_submitted/unknown outcomes and no duplicate native load. Do not change GameState or operate a real game."
+}

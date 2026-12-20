@@ -1,0 +1,569 @@
+{
+  "compressed": {
+    "AGENTS.md": "仅在任务明确授权时操作真实游戏。\n",
+    "README.md": "# civ6-mcp\n"
+  },
+  "deleted_configuration": [
+    ".claude/settings.json"
+  ],
+  "deleted_generic_skill_entries": [
+    {
+      "bytes": 696,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-test-behavior-not-implementation"
+    },
+    {
+      "bytes": 888,
+      "files": 2,
+      "path": ".codex/skills/research"
+    },
+    {
+      "bytes": 8480,
+      "files": 4,
+      "path": ".codex/skills/domain-modeling"
+    },
+    {
+      "bytes": 721,
+      "files": 2,
+      "path": ".codex/skills/pstack-automate-me"
+    },
+    {
+      "bytes": 741,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-type-system-discipline"
+    },
+    {
+      "bytes": 569,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-redesign-from-first-principles"
+    },
+    {
+      "bytes": 505,
+      "files": 2,
+      "path": ".codex/skills/pstack-no-comments"
+    },
+    {
+      "bytes": 685,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-foundational-thinking"
+    },
+    {
+      "bytes": 2357,
+      "files": 2,
+      "path": ".codex/skills/setup-pre-commit"
+    },
+    {
+      "bytes": 733,
+      "files": 2,
+      "path": ".codex/skills/pstack-create-verification-skill"
+    },
+    {
+      "bytes": 12524,
+      "files": 2,
+      "path": ".codex/skills/wayfinder"
+    },
+    {
+      "bytes": 19972,
+      "files": 7,
+      "path": ".codex/skills/setup-matt-pocock-skills"
+    },
+    {
+      "bytes": 11407,
+      "files": 3,
+      "path": ".codex/skills/setup-ts-deep-modules"
+    },
+    {
+      "bytes": 13617,
+      "files": 3,
+      "path": ".codex/skills/writing-for-agents"
+    },
+    {
+      "bytes": 554,
+      "files": 2,
+      "path": ".codex/skills/wait-what"
+    },
+    {
+      "bytes": 670,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-make-operations-idempotent"
+    },
+    {
+      "bytes": 2662,
+      "files": 2,
+      "path": ".codex/skills/loop-me"
+    },
+    {
+      "bytes": 625,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-experience-first"
+    },
+    {
+      "bytes": 458,
+      "files": 2,
+      "path": ".codex/skills/pstack-bro"
+    },
+    {
+      "bytes": 616,
+      "files": 2,
+      "path": ".codex/skills/pstack-ketchup"
+    },
+    {
+      "bytes": 1081,
+      "files": 2,
+      "path": ".codex/skills/handoff"
+    },
+    {
+      "bytes": 9596,
+      "files": 3,
+      "path": ".codex/skills/i-have-adhd"
+    },
+    {
+      "bytes": 548,
+      "files": 2,
+      "path": ".codex/skills/pstack-swarm"
+    },
+    {
+      "bytes": 10083,
+      "files": 3,
+      "path": ".codex/skills/diagnosing-bugs"
+    },
+    {
+      "bytes": 605,
+      "files": 2,
+      "path": ".codex/skills/pstack-make-bot-ui"
+    },
+    {
+      "bytes": 2932,
+      "files": 3,
+      "path": ".codex/skills/git-guardrails-claude-code"
+    },
+    {
+      "bytes": 6770,
+      "files": 2,
+      "path": ".codex/skills/code-review"
+    },
+    {
+      "bytes": 5958,
+      "files": 2,
+      "path": ".codex/skills/to-tickets"
+    },
+    {
+      "bytes": 16980,
+      "files": 3,
+      "path": ".codex/skills/ask-matt"
+    },
+    {
+      "bytes": 13717,
+      "files": 3,
+      "path": ".codex/skills/wizard"
+    },
+    {
+      "bytes": 535,
+      "files": 2,
+      "path": ".codex/skills/pstack-typescript-best-practices"
+    },
+    {
+      "bytes": 12807,
+      "files": 3,
+      "path": ".codex/skills/improve-codebase-architecture"
+    },
+    {
+      "bytes": 3070,
+      "files": 2,
+      "path": ".codex/skills/to-questionnaire"
+    },
+    {
+      "bytes": 548,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-never-block-on-the-human"
+    },
+    {
+      "bytes": 573,
+      "files": 2,
+      "path": ".codex/skills/pstack-no-prose"
+    },
+    {
+      "bytes": 3178,
+      "files": 2,
+      "path": ".codex/skills/to-spec"
+    },
+    {
+      "bytes": 11766,
+      "files": 4,
+      "path": ".codex/skills/codebase-design"
+    },
+    {
+      "bytes": 558,
+      "files": 2,
+      "path": ".codex/skills/pstack-poteto-help"
+    },
+    {
+      "bytes": 19302,
+      "files": 4,
+      "path": ".codex/skills/triage"
+    },
+    {
+      "bytes": 597,
+      "files": 2,
+      "path": ".codex/skills/pstack-why"
+    },
+    {
+      "bytes": 638,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-subtract-before-you-add"
+    },
+    {
+      "bytes": 15980,
+      "files": 4,
+      "path": ".codex/skills/prototype"
+    },
+    {
+      "bytes": 698,
+      "files": 2,
+      "path": ".codex/skills/pstack-how"
+    },
+    {
+      "bytes": 646,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-prove-it-works"
+    },
+    {
+      "bytes": 662,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-exhaust-the-design-space"
+    },
+    {
+      "bytes": 641,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-laziness-protocol"
+    },
+    {
+      "bytes": 668,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-minimize-reader-load"
+    },
+    {
+      "bytes": 650,
+      "files": 2,
+      "path": ".codex/skills/pstack-teach"
+    },
+    {
+      "bytes": 4866,
+      "files": 3,
+      "path": ".codex/skills/pr"
+    },
+    {
+      "bytes": 2296,
+      "files": 2,
+      "path": ".codex/skills/chief-of-staff"
+    },
+    {
+      "bytes": 638,
+      "files": 2,
+      "path": ".codex/skills/pstack-arena"
+    },
+    {
+      "bytes": 948,
+      "files": 2,
+      "path": ".codex/skills/pstack-maintain-formal-verification-skill"
+    },
+    {
+      "bytes": 3698,
+      "files": 2,
+      "path": ".codex/skills/writing-fragments"
+    },
+    {
+      "bytes": 432,
+      "files": 2,
+      "path": ".codex/skills/pstack-unslop"
+    },
+    {
+      "bytes": 658,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-guard-the-context-window"
+    },
+    {
+      "bytes": 541,
+      "files": 2,
+      "path": ".codex/skills/pstack-reflect"
+    },
+    {
+      "bytes": 6066,
+      "files": 2,
+      "path": ".codex/skills/writing-shape"
+    },
+    {
+      "bytes": 757,
+      "files": 2,
+      "path": ".codex/skills/pstack-show-me-your-work"
+    },
+    {
+      "bytes": 663,
+      "files": 2,
+      "path": ".codex/skills/pstack-benchmark-checklist"
+    },
+    {
+      "bytes": 687,
+      "files": 2,
+      "path": ".codex/skills/pstack-blast-radius"
+    },
+    {
+      "bytes": 725,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-build-the-lever"
+    },
+    {
+      "bytes": 618,
+      "files": 2,
+      "path": ".codex/skills/pstack-tdd"
+    },
+    {
+      "bytes": 687,
+      "files": 2,
+      "path": ".codex/skills/pstack-figure-it-out"
+    },
+    {
+      "bytes": 392,
+      "files": 2,
+      "path": ".codex/skills/grill-with-docs"
+    },
+    {
+      "bytes": 840,
+      "files": 2,
+      "path": ".codex/skills/pstack-create-formal-verification-skill"
+    },
+    {
+      "bytes": 606,
+      "files": 2,
+      "path": ".codex/skills/pstack-poteto-mode"
+    },
+    {
+      "bytes": 636,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-attack-the-premise"
+    },
+    {
+      "bytes": 1565,
+      "files": 2,
+      "path": ".codex/skills/claude-handoff"
+    },
+    {
+      "bytes": 568,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-model-the-domain"
+    },
+    {
+      "bytes": 656,
+      "files": 1,
+      "path": ".codex/skills/pstack-setup-pstack"
+    },
+    {
+      "bytes": 3697,
+      "files": 2,
+      "path": ".codex/skills/scaffold-exercises"
+    },
+    {
+      "bytes": 4515,
+      "files": 2,
+      "path": ".codex/skills/retro"
+    },
+    {
+      "bytes": 761,
+      "files": 2,
+      "path": ".codex/skills/implement"
+    },
+    {
+      "bytes": 589,
+      "files": 2,
+      "path": ".codex/skills/pstack-reframe"
+    },
+    {
+      "bytes": 649,
+      "files": 2,
+      "path": ".codex/skills/pstack-architect"
+    },
+    {
+      "bytes": 649,
+      "files": 2,
+      "path": ".codex/skills/pstack-statechart"
+    },
+    {
+      "bytes": 670,
+      "files": 2,
+      "path": ".codex/skills/pstack-interrogate"
+    },
+    {
+      "bytes": 18205,
+      "files": 6,
+      "path": ".codex/skills/teach"
+    },
+    {
+      "bytes": 576,
+      "files": 2,
+      "path": ".codex/skills/pstack-ketchup-video"
+    },
+    {
+      "bytes": 723,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-separate-before-serializing-shared-state"
+    },
+    {
+      "bytes": 2948,
+      "files": 2,
+      "path": ".codex/skills/implement-spec"
+    },
+    {
+      "bytes": 682,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-outcome-oriented-execution"
+    },
+    {
+      "bytes": 626,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-fix-root-causes"
+    },
+    {
+      "bytes": 691,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-encode-lessons-in-structure"
+    },
+    {
+      "bytes": 682,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-boundary-discipline"
+    },
+    {
+      "bytes": 703,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-migrate-callers-then-delete-legacy-apis"
+    },
+    {
+      "bytes": 710,
+      "files": 2,
+      "path": ".codex/skills/pstack-correct"
+    },
+    {
+      "bytes": 7411,
+      "files": 4,
+      "path": ".codex/skills/tdd"
+    },
+    {
+      "bytes": 294,
+      "files": 2,
+      "path": ".codex/skills/grill-me"
+    },
+    {
+      "bytes": 566,
+      "files": 2,
+      "path": ".codex/skills/pstack-in-your-own-words"
+    },
+    {
+      "bytes": 2162,
+      "files": 2,
+      "path": ".codex/skills/grilling"
+    },
+    {
+      "bytes": 752,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-sequence-verifiable-units"
+    },
+    {
+      "bytes": 685,
+      "files": 2,
+      "path": ".codex/skills/pstack-technical-writing"
+    },
+    {
+      "bytes": 723,
+      "files": 2,
+      "path": ".codex/skills/pstack-recall"
+    },
+    {
+      "bytes": 717,
+      "files": 2,
+      "path": ".codex/skills/pstack-principle-explain-the-number"
+    },
+    {
+      "bytes": 479,
+      "files": 2,
+      "path": ".codex/skills/pstack-sharpen"
+    },
+    {
+      "bytes": 727,
+      "files": 2,
+      "path": ".codex/skills/pstack-maintain-verification-skill"
+    },
+    {
+      "bytes": 2905,
+      "files": 2,
+      "path": ".codex/skills/migrate-to-shoehorn"
+    },
+    {
+      "bytes": 4997,
+      "files": 2,
+      "path": ".codex/skills/writing-beats"
+    },
+    {
+      "bytes": 1620,
+      "files": 2,
+      "path": ".codex/skill-sources/i-have-adhd"
+    },
+    {
+      "bytes": 19235,
+      "files": 2,
+      "path": ".codex/skill-sources/mattpocock-skills"
+    },
+    {
+      "bytes": 6713326,
+      "files": 645,
+      "path": ".codex/skill-sources/pstack"
+    }
+  ],
+  "deleted_operational_markdown": [
+    "docs/README.md",
+    "docs/archive/README.md",
+    "docs/archive/agent-vs-agent.md",
+    "docs/archive/architecture-diagrams.md",
+    "docs/archive/feature-ideas.md",
+    "docs/archive/observability.md",
+    "docs/archive/paper/scenario-spec.md",
+    "docs/archive/research/game_mcp_design_report.md",
+    "docs/archive/research/idea_research.md",
+    "docs/cli.md",
+    "docs/codex-hooks.md",
+    "docs/installation.md",
+    "docs/planning/README.md",
+    "docs/planning/victory.md",
+    "docs/research/bypassing_aspyr_launcher.md",
+    "docs/research/turn-policy/README.md",
+    "docs/research/turn-policy/evidence.md",
+    "docs/save-file-format.md",
+    "docs/specs/2026-10-19-mutation-audit.md",
+    "docs/specs/2026-10-19-mutation-lifecycle/research.md",
+    "docs/specs/2026-10-20-religion-defense/native-contracts.md",
+    "docs/specs/2026-10-20-religion-native-fixes/spec.md",
+    "docs/specs/2026-10-24-native-hotseat.md",
+    "docs/specs/2026-10-25-cli-capabilities/README.md",
+    "docs/specs/2026-10-25-unit-cli.md",
+    "docs/specs/2026-11-26-formal-verification/tla/README.md",
+    "docs/specs/2026-11-26-formal-verification/tla/commands.md",
+    "docs/specs/2026-12-19-public-api-and-dead-code-remediation.md",
+    "docs/specs/README.md",
+    "docs/windows.md",
+    "audit/context/README.md",
+    "README.en.md"
+  ],
+  "preserved": [
+    "docs/acceptance/**",
+    "docs/planning/*.json",
+    "docs/planning/*.lean",
+    "docs/planning/replay.py",
+    "docs/research/turn-policy/*.lean",
+    "docs/research/turn-policy/*.py",
+    ".codex/hooks.json",
+    ".codex/skills/verify-civ6/scripts/verify_knowledge.py",
+    "fixtures/**",
+    "games/**"
+  ],
+  "runtime_link_replacement": "src/civ_mcp/game_launcher.py now gives the Aspyr bypass action without linking deleted prose",
+  "survivor": "C"
+}

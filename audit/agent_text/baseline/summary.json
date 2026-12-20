@@ -1,0 +1,37 @@
+{
+  "bytes": 7868263,
+  "categories": {
+    "irreducible_judgment": 7373,
+    "mechanically_enforceable": 2300,
+    "restates_code": 3187
+  },
+  "excluded": [
+    "nested independent civ6-mcp repository",
+    ".scratch",
+    "runtime civ6_knowledge data",
+    "game match records",
+    "binary assets have zero Markdown claims"
+  ],
+  "files": 953,
+  "markdown_claims": 12860,
+  "note": "Categories are review proposals. Existing tests and the pre-registered ablation determine actual pruning.",
+  "roles": {
+    "architecture_spec": 21,
+    "historical_evidence": 42,
+    "operational": 6,
+    "reference": 9,
+    "skill": 226,
+    "vendor_skill": 649
+  },
+  "schema_version": 1,
+  "scope": [
+    "AGENTS/CLAUDE/GEMINI",
+    ".claude",
+    ".cursor",
+    ".codex/skills",
+    ".codex/skill-sources",
+    "tracked Markdown under docs and audit",
+    "root README files"
+  ],
+  "local_skill_and_config_text_replaced_with_sha256": 7187
+}

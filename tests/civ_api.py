@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from __future__ import annotations
 from civ_mcp import (
+    __version__,
+    autosave,
     planning,
     checkpoints,
     pending,

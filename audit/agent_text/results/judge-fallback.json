@@ -1,0 +1,12 @@
+{
+  "fallback_judge_model": "claude-sonnet-5-5",
+  "original_failure_events": "judge-original-failure.jsonl",
+  "original_failure_sha256": "cf0fbb9290eed27d04030fdd85dc5664fc99864de38127be46133d298d300fbd",
+  "original_judge_model": "gpt-6.1-terra",
+  "protocol_change": "Separate fresh read-only judge model substituted; anonymized artifacts and rubric unchanged.",
+  "reason": "Codex usage limit exhausted; service reported retry at 2026-12-22 07:53. No candidate scores were returned.",
+  "recorded_before_any_blind_scores": true,
+  "timestamp": "2026-12-19T13:42:24.526997+00:00",
+  "redacted_failure_sha256": "a66034c2934ec104724fda6ecd7e8641403388d7418d2bac372debf489525c07",
+  "redactions": "Local home directory and thread ID removed. Original digest refers to the private log."
+}

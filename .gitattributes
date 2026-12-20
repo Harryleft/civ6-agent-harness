@@ -7,3 +7,10 @@ games/2026-10-19-gold/runs/2026-10-20-windows-full-game-01/reports/2026-10-21-vi
 audit/context/*.json text eol=lf
 audit/context/*.py text eol=lf
 audit/context/*.txt text eol=lf
+
+# The agent-text inventory records the byte counts and hashes of these files.
+/AGENTS.md text eol=lf
+/README.md text eol=lf
+docs/acceptance/**/*.md text eol=lf
+.codex/skills/verify-civ6/scripts/verify_knowledge.py text eol=lf
+audit/agent_text/**/*.jsonl text eol=lf

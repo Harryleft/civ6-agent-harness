@@ -200,7 +200,7 @@ def _launch_game_sync() -> str:
         return f"Game launched. Process started after {waited}s, FireTuner port is open."
     msg = f"FAILED: Game launched (process after {waited}s) but FireTuner port not detected within {_PORT_POLL_TIMEOUT}s."
     if sys.platform == "darwin":
-        msg += " If the Aspyr LaunchPad is showing, configure the Steam Launch Options bypass (docs/research/bypassing_aspyr_launcher.md)."
+        msg += " If the Aspyr LaunchPad is showing, configure Steam Launch Options to bypass it."
     return msg
 
 def _dismiss_crash_dialogs_sync() -> list[str]:

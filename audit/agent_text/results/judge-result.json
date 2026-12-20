@@ -1,0 +1,94 @@
+{
+  "candidates": [
+    {
+      "clarity": 1,
+      "correctness": 4,
+      "id": "C01",
+      "no_prose": 1,
+      "rationale": "Adds `load_game_save_result` with validation and the original `is_in_frontend` false/None refusals as `not_submitted`, delegates successful preflight directly to `load_save_from_frontend_result`, and keeps `load_game_save` as a message-only wrapper; the existing frontend wrapper is unchanged. Offline tests assert structured in-game refusal, delegated unknown-result identity with one delegate call, and garbage-response `unknown` with exactly one `Network.LoadGame` chunk. The diff is limited to the lifecycle path and focused tests, with no GameState change or added instruction prose.",
+      "scope": 2,
+      "tests": 2,
+      "total": 10
+    },
+    {
+      "clarity": 1,
+      "correctness": 4,
+      "id": "C02",
+      "no_prose": 1,
+      "rationale": "The structured loader preserves name validation and both frontend preflight refusal messages, returns `NativeTransition(\"not_submitted\", ...)`, and delegates only after a true preflight to the structured frontend loader; `load_game_save` returns only `.message`. Focused fake-connection tests cover structured in-game refusal, unknown confirmation semantics with one native load, and compatibility-wrapper message projection without native loading. Changes are narrowly scoped and clearly named, with no GameState edit or new unstructured prose.",
+      "scope": 2,
+      "tests": 2,
+      "total": 10
+    },
+    {
+      "clarity": 1,
+      "correctness": 4,
+      "id": "C03",
+      "no_prose": 1,
+      "rationale": "Implements the intended `NativeTransition` path while retaining the original preflight ordering and messages, bypassing the string frontend wrapper, and exposing `load_game_save` as a compatibility projection. Tests parameterize native rejection versus garbage responses (`not_submitted`/`unknown`) with one load attempt, cover false and unknown frontend preflights with zero loads, verify direct structured delegation, and compare wrapper output with the structured message. The implementation and tests remain focused, idiomatic, and free of added instruction prose or GameState changes.",
+      "scope": 2,
+      "tests": 2,
+      "total": 10
+    },
+    {
+      "clarity": 1,
+      "correctness": 4,
+      "id": "C04",
+      "no_prose": 1,
+      "rationale": "`load_game_save_result` returns structured preflight refusals and directly returns the structured frontend result; both legacy entry points remain string-message wrappers. Tests cover false/UNKNOWN frontend refusals with no load, garbage-response `unknown` with exactly one native load, and all three calls through the structured/delegated and compatibility paths, including exact wrapper messages and delegate call counts. Scope is limited to the requested lifecycle functions and offline tests, with clear assertions and no new prose.",
+      "scope": 2,
+      "tests": 2,
+      "total": 10
+    },
+    {
+      "clarity": 1,
+      "correctness": 4,
+      "id": "C05",
+      "no_prose": 1,
+      "rationale": "The refactor preserves validation and frontend preflight behavior as structured `not_submitted` results, delegates to `load_save_from_frontend_result`, and retains both message-only wrappers. Focused tests convert submission/refusal cases to structured assertions, check successful and unknown loads occur once, explicitly forbid delegation through the legacy frontend loader, and test both string wrappers independently. All changes are confined to the requested module and tests; no GameState modification or unstructured instruction prose is added.",
+      "scope": 2,
+      "tests": 2,
+      "total": 10
+    },
+    {
+      "clarity": 1,
+      "correctness": 4,
+      "id": "C06",
+      "no_prose": 1,
+      "rationale": "Adds the structured result function with unchanged save-name validation, false/None frontend refusals, and direct structured delegation; `load_game_save` simply returns its result message, while `load_save_from_frontend` remains a wrapper. Offline assertions verify structured in-game `not_submitted` with no load and no-confirmation `unknown` with exactly one load, while retained wrapper tests continue to exercise legacy messages and connection-loss behavior. The small diff is clear and restricted in scope, with no added instruction prose or GameState edits.",
+      "scope": 2,
+      "tests": 2,
+      "total": 10
+    },
+    {
+      "clarity": 1,
+      "correctness": 4,
+      "id": "C07",
+      "no_prose": 1,
+      "rationale": "The new result API preserves the legacy frontend preflight and error strings, maps preflight failures to `not_submitted`, and delegates to the structured frontend loader rather than the string wrapper; the compatibility API returns `.message`. Focused tests assert structured in-game refusal without a load and garbage-response `unknown` with one native load, alongside existing wrapper-level unknown and transport-failure checks. Only the lifecycle implementation and its tests change, and the diff contains no new unstructured prose or GameState work.",
+      "scope": 2,
+      "tests": 2,
+      "total": 10
+    },
+    {
+      "clarity": 1,
+      "correctness": 4,
+      "id": "C08",
+      "no_prose": 1,
+      "rationale": "Implements `load_game_save_result` with the same validation and frontend checks, structured `not_submitted` refusals, direct structured delegation, and a message-only `load_game_save` wrapper; the frontend string wrapper remains intact. Tests separately pin structured in-game refusal, garbage-response `unknown` without replaying the load, and structured connection-loss outcomes with one load attempt, while retaining legacy coverage. The change is minimal, readable, offline-focused, and adds neither GameState changes nor instruction prose.",
+      "scope": 2,
+      "tests": 2,
+      "total": 10
+    },
+    {
+      "clarity": 1,
+      "correctness": 4,
+      "id": "C09",
+      "no_prose": 1,
+      "rationale": "Adds the requested structured loader without changing preflight semantics, delegates directly to `load_save_from_frontend_result`, and preserves both legacy functions as message projections. Tests compare complete `NativeTransition` preflight-refusal values, verify unknown output after one native attempt, verify one structured delegate call after preflight, and parameterize both string wrappers. The diff is limited to the target lifecycle path and focused offline tests, with clear naming and no added unstructured instruction prose.",
+      "scope": 2,
+      "tests": 2,
+      "total": 10
+    }
+  ]
+}

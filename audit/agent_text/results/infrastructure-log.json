@@ -1,0 +1,8 @@
+[
+  {
+    "issue": "B1 and C2 initialized with 51 non-project slash commands; zero-skill condition violated",
+    "detection": "transcript system.init before any scoring",
+    "action": "retain as unscored pilots; rerun both with --disable-slash-commands; all later B/C runs use same flag",
+    "outcome_bias": "no probe or judge score observed before exclusion"
+  }
+]

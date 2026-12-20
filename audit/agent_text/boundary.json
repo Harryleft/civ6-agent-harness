@@ -1,0 +1,43 @@
+{
+  "allowed_root_markdown": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "GEMINI.md",
+    "README.md"
+  ],
+  "disabled_plugins": [
+    "pstack@cursor-plugins"
+  ],
+  "historical_markdown_prefixes": [
+    "docs/acceptance/"
+  ],
+  "inventoried_directories": [
+    ".claude",
+    ".codex/skills",
+    ".codex/skill-sources",
+    ".cursor",
+    "audit",
+    "docs"
+  ],
+  "package_readme": {
+    "exact": "# civ6-mcp\n",
+    "path": "README.md"
+  },
+  "root": {
+    "aliases": {
+      "CLAUDE.md": "AGENTS.md",
+      "GEMINI.md": "AGENTS.md"
+    },
+    "exact": "仅在任务明确授权时操作真实游戏。\n",
+    "path": "AGENTS.md"
+  },
+  "root_markdown_scope": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "GEMINI.md",
+    "README.md",
+    "README.en.md"
+  ],
+  "schema_version": 1,
+  "survivor": "C"
+}
