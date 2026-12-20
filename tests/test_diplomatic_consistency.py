@@ -131,7 +131,7 @@ def verify_live_actions():
     from pathlib import Path
     from test_trade_timeline import ledger, result
 
-    gg, gh, gi, gj = (ledger(Path(".scratch/civ6"), k) for k in ("GG", "GH", "GI", "GJ"))
+    gg, gh, gi, gj, gk = (ledger(Path(".scratch/civ6"), k) for k in ("GG", "GH", "GI", "GJ", "GK"))
     assert "Declare War" in result(gg[57]) and "Resident Embassy" in result(gg[57])
     for before, after in [(gg[62], gi[9]), (gg[76], gi[12])]:
         old, new = [json.loads(r)["disposition"] for r in (before, after)]
@@ -146,7 +146,7 @@ def verify_live_actions():
     assert result(gh[18]).startswith("REJECTED|") and json.loads(gh[18])["disposition"]["submitted"]
     assert "CANNOT_DECLARE_WAR" in result(gh[35]) and json.loads(gh[35])["disposition"]["submitted"] is False
     assert result(gh[23]) == result(gh[40]) == result(gi[17]) == result(gj[15]) == "No pending diplomacy sessions."
-    for raw in (gh[12], gh[43], gj[12]):
+    for raw in (gh[12], gh[43], gj[12], gk[33]):
         report = json.loads(result(raw))
         assert report["status"] == "ready" and report["identity"]["turn"] == 231
         assert report["sections"]["overview"]["data"]["gold"] == 238.50390625
@@ -156,8 +156,27 @@ def verify_live_actions():
                 expected = native["DIPLOACTION_" + action][civ["player_id"]-1] == "true"
                 assert (action in civ["available_actions"]) == expected
 
+    assert "refused your friendship" in result(gj[28])
+    assert json.loads(gj[39])["disposition"]["submitted"] is True
+    assert result(gj[39]) == result(gj[66])
+    for raw in (gj[66], gk[12]):
+        assert json.loads(raw)["disposition"]["submitted"] is False
+        assert json.loads(raw)["result"]["structuredContent"]["outcome"]["data"]["noop"]
+    assert "No new request submitted" in result(gk[12])
+    assert all(json.loads(gj[n])["disposition"]["status"] == "not_submitted" for n in (56, 61))
+    assert "Loaded AdvancedModesEgyptT231SlotsGF" in result(gk[25])
+    before, changed, repeated, restored = [
+        {k: v["data"] for k, v in json.loads(result(raw))["sections"].items()}
+        for raw in (gj[12], gj[53], gk[20], gk[33])]
+    assert changed["diplomacy"] == repeated["diplomacy"]
+    assert [next(c["relationship_score"] for c in frame["diplomacy"] if c["player_id"] == 3)
+            for frame in (before, changed, restored)] == [-18, -27, -18]
+    assert before == restored and len(restored) == 18
+    assert result(gk[36]) == "No pending diplomacy sessions."
+    assert not json.loads(gk[41])["runtime"]["has_pending"]
+
 
 if __name__ == "__main__":
     sweep()
     verify_live_actions()
-    print("Verified GG-GJ diplomacy reports, native refusals and idle sessions.")
+    print("Verified GG-GK diplomacy reports, native refusals and idle sessions.")
