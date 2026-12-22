@@ -3,7 +3,8 @@ path,bytes,content_bytes,sha256,role,symlink_to,restates_code,mechanically_enfor
 AGENTS.md,49,49,bb818301c7e313770d652c5e9954294b0bbb56829f5e7e26f3d811a249c4207d,operational,,0,1,0
 CLAUDE.md,9,49,bb818301c7e313770d652c5e9954294b0bbb56829f5e7e26f3d811a249c4207d,operational,AGENTS.md,0,0,0
 GEMINI.md,9,49,bb818301c7e313770d652c5e9954294b0bbb56829f5e7e26f3d811a249c4207d,operational,AGENTS.md,0,0,0
-README.md,11,11,8282b28b8c4ba36739b5d0899a56d57c3442852cecdeef0e558ec07a1f81155c,reference,,0,0,0
+README.en.md,3474,3474,cbd61375f1d5008fac523790a5a3226ac131026258671cc377eeeb11eef9e0d8,reference,,13,2,10
+README.md,3491,3491,7a4a18a73da47366cae94d595016f61c3b0ff0a3573e731969e789b319c52894,reference,,12,1,14
 docs/acceptance/2026-10-17-architecture-deepening.md,4669,4669,6cf17bbf572bfb77c22d096f800e0d93f9e8b34ecac61a63eec7152ee2f793e4,historical_evidence,,4,10,18
 docs/acceptance/2026-10-17-civ6-knowledge.md,5158,5158,4098fdafe90cbd4c4d0b62f72a3337ea02ca2f26166aa898ff2e39a1472aece1,historical_evidence,,11,9,28
 docs/acceptance/2026-10-17-knowledge-expansion.md,3359,3359,60545514d9177b5af2dd7a3fb70cf34eef7d2bf1fb86474a62e9fd717f00eedc,historical_evidence,,12,2,15
@@ -46,3 +47,11 @@ docs/acceptance/2026-12-12-prince-seven/runtime.md,3134,3134,3b2976b94b27c5a3e2a
 docs/acceptance/2026-12-12-prince-seven/sampling.md,7784,7784,f7860c00ef98f501053c10a1ade71883d96883e97e0bac082492da6b06fc916c,historical_evidence,,31,1,12
 docs/acceptance/2026-12-13-planning-live/README.md,2926,2926,4fd94fb8db8cfa525ad288a7b343422bd003b999b8272a2e4969511850c82da2,historical_evidence,,7,2,21
 docs/acceptance/README.md,4213,4213,4f10698d2a6b59cfdb3d1623b2de8c77eae4f18d87348034153fe6368d9e6816,historical_evidence,,17,9,2
+docs/cli.md,2318,2318,bcacf44c6e3b632dcfc8b8cad08c2c73b90587a4a85efdcc20de8723e1721270,reference,,16,2,11
+docs/installation.md,3757,3757,94991a4231cc43b4343cc62a6e378c15ed4f4099260f27213dcfb90f70ee716a,reference,,17,7,10
+docs/planning/README.md,14562,14562,11819026fd1d05eb1e09f14413c81f916be92fc15c8173ce019a6b0f5914d0fb,architecture_spec,,45,15,70
+docs/planning/victory.md,9709,9709,f0a719cebd41d2a6c711198c09f61eab9ecfd494ff42373dddb827618eb5fc08,architecture_spec,,18,12,40
+docs/research/bypassing_aspyr_launcher.md,10018,10018,5dbed3377960330fd0ab1dacc2cad405c293764d4ec5405f1b189fa5c2606b64,architecture_spec,,34,6,47
+docs/research/turn-policy/README.md,9274,9274,c15d16dc01662a67306993cbd05c4ca0cc298674843050140010ea1e2e7a5d6a,architecture_spec,,9,16,79
+docs/research/turn-policy/evidence.md,5268,5268,480bdd7cf02b40dc0272d9a49d1446b2f938ab4dc30760ea7196c9d8ff72bcb0,architecture_spec,,9,5,17
+docs/windows.md,5696,5696,664987ca812f56c40b255062efce09d93294ad7c144dbcc9b578ea765ccfa9eb,reference,,25,10,10

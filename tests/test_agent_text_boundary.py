@@ -1,4 +1,4 @@
-"""Keep the empirically selected minimal agent-text boundary executable."""
+"""Keep agent instructions minimal while preserving public documentation."""
 
 import json
 import subprocess
@@ -10,12 +10,11 @@ AUDIT = ROOT / "audit/agent_text"
 POLICY = json.loads((AUDIT / "boundary.json").read_text(encoding="utf-8"))
 
 
-def test_root_and_required_package_readme_are_minimal():
-    for key in ("root", "package_readme"):
-        contract = POLICY[key]
-        assert (ROOT / contract["path"]).read_text(encoding="utf-8") == contract["exact"]
-    root = (ROOT / POLICY["root"]["path"]).read_text(encoding="utf-8")
-    for alias, target in POLICY["root"]["aliases"].items():
+def test_root_agent_instructions_are_minimal():
+    contract = POLICY["root"]
+    root = (ROOT / contract["path"]).read_text(encoding="utf-8")
+    assert root == contract["exact"]
+    for alias, target in contract["aliases"].items():
         path = ROOT / alias
         if path.is_symlink():
             assert path.readlink().as_posix() == target
@@ -23,10 +22,18 @@ def test_root_and_required_package_readme_are_minimal():
             assert path.read_text(encoding="utf-8") in {target, root}
 
 
-def test_no_operational_markdown_returns_outside_historical_evidence():
-    allowed_roots = set(POLICY["allowed_root_markdown"])
-    scoped = set(POLICY["root_markdown_scope"])
-    assert {path.name for path in ROOT.glob("*.md") if path.name in scoped} <= allowed_roots
+def test_public_readmes_link_to_each_other_and_setup():
+    # The ablation measured agent tasks, not whether visitors could get started.
+    for name, translation in (("README.md", "README.en.md"), ("README.en.md", "README.md")):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert f"]({translation})" in text, name
+        assert "](docs/installation.md)" in text, name
+    for guide in POLICY["public_guides"]:
+        assert (ROOT / guide).is_file(), guide
+
+
+def test_only_public_guides_and_historical_evidence_in_inventoried_directories():
+    guides = set(POLICY["public_guides"])
     historical = tuple(POLICY["historical_markdown_prefixes"])
     unexpected = []
     for directory in POLICY["inventoried_directories"]:
@@ -37,7 +44,7 @@ def test_no_operational_markdown_returns_outside_historical_evidence():
             if path.suffix not in {".md", ".mdc"} or not (path.is_file() or path.is_symlink()):
                 continue
             relative = path.relative_to(ROOT).as_posix()
-            if not relative.startswith(historical):
+            if relative not in guides and not relative.startswith(historical):
                 unexpected.append(relative)
     assert unexpected == []
 
