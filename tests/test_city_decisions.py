@@ -149,3 +149,37 @@ def test_city_must_still_be_pending_and_eligible_after_observer_registration(cha
     result=asyncio.run(state.resolve_city_capture(65537,'raze'))
     assert 'CITY_DECISION_REFUSED' in result and 'OUTCOME_UNKNOWN' not in result
     assert conn.lua.eval('#submissions')==0
+
+
+@pytest.mark.parametrize("change", [
+    "params.flags=CityDestroyDirectives.RAZE", "params.extra=1", "captured={second}",
+    "CityDestroyDirectives.KEEP=CityDestroyDirectives.RAZE", "busy=true",
+])
+def test_final_eligibility_cannot_redirect_a_keep_request(change):
+    conn = DecisionConn()
+    conn.lua.execute("""
+local count=0
+CityManager.CanStartCommand=function(city,cmd,params)
+ count=count+1
+ if count==2 then """ + change + """ end
+ return true
+end""")
+    result = asyncio.run(GameState(conn).resolve_city_capture(65537, "keep"))
+    assert conn.lua.eval("#submissions") == 0, (conn.lua.eval("submissions[1].flag"), result)
+    assert "CITY_DECISION_REFUSED" in result
+
+
+def test_raze_receipt_cannot_come_from_rebellion(monkeypatch):
+    conn = DecisionConn()
+    conn.lua.execute("local apply=applyDecision;applyDecision=function(c,flag) apply(c,flag);c.removed=true;Events.CityRemovedFromMap.Fire(0,65537) end")
+    original = conn.execute_write
+
+    async def wrong_source(code):
+        return [line.replace("|captured", "|rebelled") if line.startswith("CITY_DECISION_CONFIRMED|") else line
+                for line in await original(code)]
+
+    monkeypatch.setattr(conn, "execute_write", wrong_source)
+    state = GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.resolve_city_capture(65537, "raze"))
+    assert state.pending_action_summary is not None
+    assert conn.lua.eval("#submissions") == 1

@@ -126,3 +126,54 @@ def test_manual_ack_cannot_bypass_lost_write_binding(tmp_path, fault, command):
     assert engine["attack_writes"] == 1
     assert RuntimeJournal(tmp_path / "runtime-journal").delivery() is not None
     assert any(event.get("code") == "RUNTIME_ACK_FAILED" for event in events)
+
+
+@pytest.mark.parametrize("fault", [None, "other_player", "other_action", "ordinary_trade", "bool_player"])
+def test_open_borders_lost_refusal_is_bound_to_its_diplomatic_intent(tmp_path, fault):
+    import asyncio
+    from pathlib import Path
+
+    from civ_api import DebugSession, Evidence, GameState
+    from test_restart_run import Client
+    from test_server import make_ctx
+    from test_trade_progress import OpenBordersTradeConn
+
+    conn = OpenBordersTradeConn()
+    conn.is_connected = True
+    conn.setup("agreement_summaries[0]=nil")  # Native refusal after opening the session.
+    journal = RuntimeJournal(tmp_path / "journal")
+
+    class LostReply(Client):
+        async def call_tool(self, name, arguments, meta=None):
+            result = await super().call_tool(name, arguments, meta)
+            if name == "send_diplomatic_action":
+                raise TimeoutError("lost after settlement")
+            if name == "get_runtime_status" and fault and journal.delivery():
+                status = json.loads(result.content[0].text)
+                row, = status["crash_recovery"]["receipt"]["requests"]
+                row["arguments"] = {
+                    "other_player": {"other_player_id": 2, "action": "open_borders"},
+                    "other_action": {"other_player_id": 1, "action": "DENOUNCE"},
+                    "ordinary_trade": {"other_player_id": 1, "offer_items": [], "request_items": []},
+                    "bool_player": {"other_player_id": True, "action": "open_borders"},
+                }[fault]
+                result.content[0].text = json.dumps(status)
+            return result
+
+    async def run():
+        client = LostReply(make_ctx(game=GameState(conn), journal=journal))
+        evidence = Evidence(Path.cwd(), ["offline"], str(tmp_path / "proof"))
+        cli = DebugSession(client, evidence, {"tool_calls": 0}, lambda _: None, False)
+        await cli.start()
+        await cli.command("diplomacy action 1 open_borders")
+        assert cli.transport_unknown and journal.delivery()["outcome"]["status"] == "not_submitted"
+        await cli.command("pending")
+        assert conn.lua.globals().requests == 1
+        assert (cli.transport_unknown is None) == (fault is None)
+        assert (journal.delivery() is None) == (fault is None)
+        assert (evidence.path / "transport-recovered.json").exists() == (fault is None)
+
+    try:
+        asyncio.run(run())
+    finally:
+        journal.close()

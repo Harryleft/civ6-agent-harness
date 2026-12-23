@@ -112,7 +112,18 @@ def _matches_write_delivery(receipt, unknown: dict, session_id: str) -> bool:
     originals = [r for r in rows if _owns_client_request(r, token)]
     if len(originals) != 1 or originals[0].get("session_id") != session_id: return False
     orig = originals[0]
-    if not isinstance(orig.get("tool"), str) or orig["journal_id"] <= 0 or operation(orig["tool"]) is not operation(unknown["tool"]): return False
+    # OPEN_BORDERS enters the trade gate but keeps the diplomatic arguments.
+    # An ordinary offer to the same player must never stand in for that intent.
+    expected = unknown["tool"]
+    args, stored = unknown.get("arguments", {}), orig.get("arguments")
+    if expected == "send_diplomatic_action" and isinstance(args, dict) and str(args.get("action")).upper() == "OPEN_BORDERS":
+        if (orig.get("tool") != "propose_trade" or stored != args
+                or not is_int(stored.get("other_player_id"), 0)):
+            return False
+    elif orig.get("tool") == "propose_trade" and isinstance(stored, dict) and "action" in stored:
+        return False
+    elif not isinstance(orig.get("tool"), str) or operation(orig["tool"]) is not operation(expected):
+        return False
     if (outcome := explicit_outcome({"structuredContent": {"outcome": receipt.get("outcome")}})) is None: return False
     action_id = orig.get("action_request_id")
     if receipt.get("tool") == orig.get("tool") and receipt["journal_id"] == orig["journal_id"]:
@@ -256,7 +267,12 @@ class DebugSession:
 
     def _record_unknown(self, tool: str, arguments: dict, request: dict, binding: dict, readonly: bool, cap, runtime: dict, exc: Exception) -> None:
         unknown = {"tool": tool, "arguments": arguments, "request_sequence": request["sequence"], **binding, "error": f"{type(exc).__name__}: {exc}"}
-        if readonly and not cap.may_confirm_pending:
+        # The foreground CLI serializes calls. Entity lists can confirm only
+        # an action already owned at dispatch. Without one, waiting for an
+        # action receipt would lock the session forever after a lost read.
+        pure_list = (tool in {"get_units", "get_cities"} and runtime["pending"]["action"] is False
+                     and not runtime.get("shared_pending"))
+        if readonly and (not cap.may_confirm_pending or pure_list):
             self.event("tool_outcome_unknown", request=request["sequence"], **unknown, status="query_unavailable", submitted=False, next_command="pending", hint="The query reply was lost. No game action was submitted or confirmed. Run pending in this session to check the same Runtime before continuing.")
             return
         if readonly and (action_id := next((r for r in runtime.get("pending_requests", []) if r["owner"] == "action"), {}).get("request_id")): unknown["action_request_id"] = action_id

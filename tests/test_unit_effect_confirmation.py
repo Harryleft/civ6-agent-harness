@@ -189,3 +189,25 @@ def test_last_charge_absence_needs_both_exact_activation_and_exact_removal_evide
     conn.lua.execute(setup)
     assert 'OUTCOME_UNKNOWN' in asyncio.run(state.activate_great_person(196608))
     assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize("kind,mode", [
+    ("launch_inquisition", "spread"), ("spread_religion", "great_person"),
+    ("condemn_heretic", "prophet"), ("activate_great_person", "spread"),
+])
+def test_crossed_effect_receipt_cannot_confirm_other_operation(kind, mode):
+    from civ_api import lua
+
+    token = "a" * 32
+    row = f"UNIT_EFFECT_CONFIRMED|{token}|{kind}|196608|{mode}|42|charges_remaining:1|city:0:65537 pressure:9->11"
+    assert lua.parse_unit_effect_confirmation([row], kind, 196608, token) is None
+
+
+@pytest.mark.parametrize("damage", ["bad_pressure", "contradiction"])
+def test_damaged_spread_cannot_claim_native_pressure_increase(damage):
+    from civ_api import lua
+
+    token = "a" * 32
+    row = f"UNIT_EFFECT_CONFIRMED|{token}|spread_religion|196608|spread|42|charges_remaining:1|city:0:65537 pressure:9->11"
+    rows = [row.replace("9->11", "9->8")] if damage == "bad_pressure" else [row, f"UNIT_EFFECT_OBSERVED|{token}|CORE_BUSY"]
+    assert lua.parse_unit_effect_confirmation(rows, "spread_religion", 196608, token) is None

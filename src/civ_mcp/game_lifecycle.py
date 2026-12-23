@@ -87,7 +87,7 @@ local function scope()
  if not integer(me) or me<0 or me>63 or not Players[me] then return nil,"IDENTITY_UNKNOWN" end
  local civ,seed=PlayerConfigurations[me]:GetCivilizationTypeName(),GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")
  if type(civ)~="string" or not civ:match("^CIVILIZATION_[A-Z0-9_]+$") or not integer(seed) then return nil,"WORLD_UNKNOWN" end
- return me.."|"..civ.."|"..seed,me
+ return me.."|"..civ.."|"..string.format("%.0f",seed),me
 end
 local function noPending(me)
  local queued=DiplomacyManager.HasQueuedSession(me)

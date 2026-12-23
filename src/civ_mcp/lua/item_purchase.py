@@ -99,6 +99,7 @@ local ok,r,targetCity=pcall(function()
  city,item=checkTarget(record)
  local final=purchaseFacts(city,kind,item,currency,false)
  assert(final.can_purchase==true and final.cost==quote.cost and final.balance==quote.balance,"PURCHASE_QUOTE_CHANGED")
+ assert(final.cost==0 or final.balance-final.cost<final.balance,"UNOBSERVABLE_DEBIT")
  record.cost,record.balance,record.params=final.cost,final.balance,final.params
  if record.before then
   local current=roster(owner)
@@ -160,7 +161,7 @@ local ok,product,balance=pcall(function()
  end
  local product=productAt(city)
  reason="BALANCE_DELTA_UNCONFIRMED"
- local balance=balanceFor(r.owner,r.currency);assert(balance==r.balance-r.cost)
+ local balance=balanceFor(r.owner,r.currency);assert(balance==r.balance-r.cost and (r.cost==0 or balance<r.balance))
  reason="CITY_CHANGED";city=wCity(r.owner,r.city);assert(sameCity(city,r))
  reason="ITEM_CHANGED";checkItem(r)
  reason="PRODUCT_CHANGED";assert(productAt(city)==product)
@@ -180,7 +181,7 @@ else print("ITEM_PURCHASE_OBSERVED|{token}|"..reason) end
 
 
 def parse_item_purchase_confirmation(lines: list[str], token: str, city_id: int, item_type: str, item_name: str, yield_type: str) -> str | None:
-    row = one_row(lines, ("ITEM_PURCHASE_CONFIRMED|", "ITEM_PURCHASE_OBSERVED|"), 8)
+    row = one_row(lines, ("ITEM_PURCHASE_CONFIRMED|", "ITEM_PURCHASE_OBSERVED|"), 8, forbidden=("ERR:", "MAYBE:"))
     if not row or row[:5] != ["ITEM_PURCHASE_CONFIRMED", token, str(city_id), item_name, yield_type]:
         return None
     product_pattern = {"UNIT": r"unit:([0-9]+(?:,[0-9]+)*)", "BUILDING": r"building:([0-9]+)"}.get(item_type)
@@ -189,5 +190,7 @@ def parse_item_purchase_confirmation(lines: list[str], token: str, city_id: int,
         return None
     ids = product[1].split(",")
     if len(set(ids)) != len(ids) or any(i != "0" and i.startswith("0") for i in ids):
+        return None
+    if item_type == "UNIT" and any(len(i) > 10 or int(i) > 4294967295 for i in ids):
         return None
     return f"PURCHASED|{item_name}|city:{city_id}|{yield_type}|{row[5]}|{row[6]}|{row[7]}"

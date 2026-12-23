@@ -12,7 +12,7 @@ local ok,r=pcall(function()
  assert(sameScope(r),"CORE_SCOPE_UNKNOWN_OR_CHANGED")
  r.created,r.before=created,false;return r
 end)
-if ok then __civmcpInquisitionCore=r;print("INQUISITION_CORE_PREPARED|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.created.."|"..r.civ.."|"..r.seed.."|"..r.turn)
+if ok then __civmcpInquisitionCore=r;print("INQUISITION_CORE_PREPARED|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.created.."|"..r.civ.."|"..string.format("%.0f",r.seed).."|"..string.format("%.0f",r.turn))
 else print("INQUISITION_CORE_REFUSED|"..tostring(r)) end''', W_CORE)
 
 
@@ -42,5 +42,5 @@ local ok=pcall(function()
  reason="CORE_RELIGION_OR_FLAG_UNKNOWN";assert(known)
  reason="CORE_LAUNCH_FLAG_STILL_FALSE";assert(flag==true)
 end)
-if ok then print("INQUISITION_CORE_CONFIRMED|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.created.."|"..r.civ.."|"..r.seed.."|"..r.turn.."|false->true")
+if ok then print("INQUISITION_CORE_CONFIRMED|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.created.."|"..r.civ.."|"..string.format("%.0f",r.seed).."|"..string.format("%.0f",r.turn).."|false->true")
 else print("INQUISITION_CORE_OBSERVED|{token}|"..reason) end''', W_CORE)

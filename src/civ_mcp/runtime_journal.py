@@ -1,6 +1,7 @@
 import json
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 from civ_mcp.file_lock import acquire
@@ -25,6 +26,42 @@ def valid_delivery(receipt: object) -> bool:
             return False
         previous = row["journal_id"]
     return previous == receipt["journal_id"] and isinstance(receipt.get("tool"), str)
+
+
+@dataclass
+class NativeWatch:
+    journal: "RuntimeJournal"
+    number: int
+    invalidated: bool = False
+
+    def __call__(self) -> None:
+        self.invalidated = True
+        self.journal.invalidate_native_action(self.number)
+
+
+@contextmanager
+def watch_scope(watch: NativeWatch | None):
+    """Persist the read boundary before awaiting a live identity observation."""
+    if watch is None or watch.invalidated:
+        yield
+        return
+    journal, number = watch.journal, watch.number
+    witness = journal.native_action(number)
+    if (witness is None or witness.get("probe_open", False) is not False
+            or witness.get("scope_invalid", False) is not False):
+        raise ValueError("Original native scope needs explicit recovery")
+    journal.begin_probe(number, witness)
+    try:
+        yield
+    except Exception:
+        # A handled unavailable read is retryable. Cancellation, process
+        # death or a failed conflict commit must leave the barrier intact.
+        if not watch.invalidated:
+            journal.finish_inconclusive_probe(number)
+        raise
+    else:
+        if not watch.invalidated:
+            journal.finish_inconclusive_probe(number)
 
 
 class RuntimeJournal:
@@ -145,7 +182,7 @@ class RuntimeJournal:
                                       (self.epoch, session, tool, json.dumps(arguments, ensure_ascii=False, allow_nan=False), client_request_id))
             return insert.lastrowid
 
-    def record_native_action(self, witness, request_id: str, scope) -> None:
+    def record_native_action(self, witness, request_id: str, scope) -> NativeWatch:
         dispatch_id = current_journal_id()
         if witness.kind == "purchase_tile":
             number = witness.journal_id
@@ -165,9 +202,46 @@ class RuntimeJournal:
                              (original["journal_id"], json.dumps(data, ensure_ascii=False, allow_nan=False)))
             self._db.execute("UPDATE pending SET action_request_id = ? WHERE id = ?", (request_id, original["journal_id"]))
 
+        # Bind to the original ID. A later observation can run under a different dispatch.
+        return NativeWatch(self, number)
+
+    def _store_native_action(self, journal_id: int, witness: dict) -> None:
+        with self._db:
+            changed = self._db.execute("UPDATE native_action SET witness = ? WHERE id = ?",
+                                       (json.dumps(witness, ensure_ascii=False, allow_nan=False), journal_id))
+            if changed.rowcount != 1:
+                raise ValueError("Missing native action witness")
+
+    def invalidate_native_action(self, journal_id: int) -> None:
+        witness = self.native_action(journal_id)
+        if witness is not None and witness.get("scope_invalid") is not True:
+            witness.pop("probe_open", None)
+            self._store_native_action(journal_id, {**witness, "scope_invalid": True})
+
+    def begin_probe(self, journal_id: int, witness: dict) -> None:
+        # The controller lease and app lock span the probe. Commit before the
+        # first native read so a crash cannot erase an observed contradiction.
+        self._store_native_action(journal_id, {**witness, "probe_open": True})
+
+    def finish_inconclusive_probe(self, journal_id: int) -> None:
+        witness = self.native_action(journal_id)
+        if witness is None or witness.pop("probe_open", None) is not True:
+            raise ValueError("No matching native probe")
+        self._store_native_action(journal_id, witness)
+
     def native_action(self, journal_id: int) -> dict | None:
-        row = self._db.execute("SELECT witness FROM native_action WHERE id = ?", (journal_id,)).fetchone()
-        return json.loads(row[0]) if row is not None else None
+        def read(db):
+            if self._db is None and not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_action'").fetchone():
+                return None  # A read-only status check can precede migration.
+            row = db.execute("SELECT witness FROM native_action WHERE id = ?", (journal_id,)).fetchone()
+            if row is None:
+                return None
+            data = json.loads(row[0])
+            if not isinstance(data, dict):
+                raise ValueError("Malformed native action witness")
+            return data
+
+        return self._inspect(read, None)
 
     def bind_action_request(self, journal_id: int, request_id: str) -> None:
         with self._db:

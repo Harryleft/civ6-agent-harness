@@ -1,3 +1,4 @@
+from civ_mcp.lua.units import _matches_unit_id
 from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, one_row
 
 
@@ -226,10 +227,10 @@ else print("TILE_ACTION_OBSERVED|{token}|UNKNOWN") end
 def parse_tile_action(
     lines: list[str], unit_id: int, kind: str, token: str, coordinates: tuple[int, int] | None = None,
 ) -> str | None:
-    row = one_row(lines, 'TILE_ACTION_CONFIRMED|', 8)
+    row = one_row(lines, 'TILE_ACTION_CONFIRMED|', 8, forbidden=("TILE_ACTION_OBSERVED|",))
     if row is not None:
         if coordinates is not None and row[6] != f"{coordinates[0]},{coordinates[1]}":
             return None
-        if row[1:4] == [token, str(unit_id), kind] and row[4].isdigit() and row[5] in {_OPERATIONS[kind][1], 'ALREADY_' + _OPERATIONS[kind][1]}:
+        if row[1:4] == [token, str(unit_id), kind] and _matches_unit_id(row[4], unit_id) and row[5] in {_OPERATIONS[kind][1], 'ALREADY_' + _OPERATIONS[kind][1]}:
             return confirmed_effect(f'{row[5]}|unit:{row[4]}|at:{row[6]}|{row[7]}', noop=row[5].startswith('ALREADY_'))
     return None

@@ -130,3 +130,23 @@ def test_world_turn_and_owner_changes_prevent_continuation_even_after_return(cha
     conn.lua.execute(restore)
     assert 'OUTCOME_UNKNOWN' in asyncio.run(state.found_religion(*RELIGION_ARGS))
     assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize("old,new", [
+    ("BELIEF_SPARK", "BELIEF_FORGE"), ("RELIGION_BUDDHISM", "RELIGION_HINDUISM"),
+    ("BELIEF_WORK", "BELIEF_CHORAL"), ("BELIEF_PROPERTY", "BELIEF_STEWARDSHIP")])
+def test_religion_receipt_must_match_original_arguments(monkeypatch, old, new):
+    conn = ReligionConn()
+    conn.lua.execute('pantheon=1;canPantheon=false;created=4;earned=0;religions={{Religion=4,Founder=0,Beliefs={10,20,30}}}')
+    original = conn.execute_write
+
+    async def wrong(code):
+        return [line.replace(old, new) if line.startswith("RELIGION_PLAN_CONFIRMED|") else line
+                for line in await original(code)]
+
+    monkeypatch.setattr(conn, "execute_write", wrong)
+    state = GameState(conn)
+    result = asyncio.run(state.choose_pantheon(old) if old == "BELIEF_SPARK" else state.found_religion(*RELIGION_ARGS))
+    assert "OUTCOME_UNKNOWN" in result
+    assert state.pending_action_summary is not None
+    assert conn.lua.eval("#submissions") == 0

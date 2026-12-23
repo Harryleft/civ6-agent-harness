@@ -51,6 +51,7 @@ local ok,r,targetCity=pcall(function()
  assert(cost~=nil,"COST_UNAVAILABLE")
  assert(balance~=nil,"BALANCE_UNAVAILABLE")
  assert(balance>=cost,"INSUFFICIENT_GOLD")
+ assert(cost==0 or balance-cost<balance,"UNOBSERVABLE_DEBIT")
  assert(allowed==true and CityManager.CanStartCommand(city,c.PURCHASE,params)==true,"CANNOT_PURCHASE")
  -- Eligibility checks can change the quote or replace the city in the same slot.
  city,plot=target()
@@ -109,7 +110,7 @@ local ok,balance=pcall(function()
  verifyOwnership()
  reason="GOLD_DELTA_UNCONFIRMED"
  local balance=number(Players[r.owner]:GetTreasury():GetGoldBalance())
- assert(balance==r.balance-r.cost)
+ assert(balance==r.balance-r.cost and (r.cost==0 or balance<r.balance))
  verifyOwnership()
  reason="RECEIPT_CHANGED"
  assert(__civmcpTilePurchase==r and r.token=={j(token)} and r.city=={city_id} and r.x=={x} and r.y=={y})

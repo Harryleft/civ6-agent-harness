@@ -408,3 +408,23 @@ def test_real_journal_allows_only_original_handoff_observation(agent, tmp_path, 
         assert journal.delivery() is None
     finally:
         journal.close()
+
+
+@pytest.mark.parametrize("reply", ["OUTCOME_UNKNOWN", "no structured receipt", "error_code"])
+def test_batch_stops_before_new_write_without_clean_confirmation(agent, monkeypatch, reply):
+    from mcp.types import CallToolResult
+
+    calls = []
+
+    async def call(name, arguments, context):
+        calls.append(name)
+        if reply == "error_code":
+            return CallToolResult(content=[], structuredContent={"outcome": {
+                "version": 1, "kind": "action", "status": "confirmed", "data": {}, "code": "OUTCOME_UNKNOWN"}})
+        return reply
+
+    monkeypatch.setattr(agent.server.mcp._tool_manager, "call_tool", call)
+    commands = [{"tool": "unit_action"}, {"tool": "set_research"}]
+    result = asyncio.run(agent.hotseat_actions(json.dumps(commands), context(Connection())))
+    assert calls == ["unit_action"]
+    assert len(json.loads(result)) == 1

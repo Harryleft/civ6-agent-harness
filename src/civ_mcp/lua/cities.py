@@ -240,8 +240,8 @@ pcall(function()
  if not center or center:GetID() ~= q.districtId or center:GetOwner() ~= q.districtOwner
   or center:GetCity():GetID() ~= q.cityId then return end
  print("CITY_ATTACK_SOURCE|"..me.."|"..city:GetID().."|"..center:GetOwner().."|"..center:GetID())
- print("CITY_ATTACK_WITNESS|"..q.token.."|"..q.owner.."|"..q.cityId.."|"..q.districtOwner.."|"..q.districtId.."|"..q.civ.."|"..q.seed
-  .."|"..q.turn.."|"..q.targetX.."|"..q.targetY.."|"..q.targetOwner.."|"..q.targetId.."|started:"..tostring(q.started)
+ print("CITY_ATTACK_WITNESS|"..q.token.."|"..q.owner.."|"..q.cityId.."|"..q.districtOwner.."|"..q.districtId.."|"..q.civ.."|"..string.format("%.0f",q.seed)
+  .."|"..string.format("%.0f",q.turn).."|"..q.targetX.."|"..q.targetY.."|"..q.targetOwner.."|"..q.targetId.."|started:"..tostring(q.started)
   .."|command_matches:"..tostring(q.command==CityCommandTypes.RANGE_ATTACK).."|rawCommand:"..tostring(q.rawCommand).."|rawData:"..tostring(q.rawData))
  if UI.IsGameCoreBusy()~=false then return end
  local changedHP=false

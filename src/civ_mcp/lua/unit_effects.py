@@ -1,4 +1,6 @@
-from civ_mcp.lua._witness import SENTINEL, W_CORE, W_PRESSURES, emit, j, one_row
+import re
+
+from civ_mcp.lua._witness import SENTINEL, W_CORE, W_NUM_RE, W_PRESSURES, emit, finite_num, j, one_row
 from civ_mcp.lua.great_works import LUA_GREAT_WORK
 
 
@@ -387,7 +389,7 @@ local ok,detail,target=pcall(function()
   reason="REQUEST_NOT_RETURNED";assert(r.entered==true and r.returned==true)
   reason="STARTED_OR_REMOVED_EVENT_MISSING";assert(r.started==true and r.removed==true)
   reason="DUAL_UNIT_ABSENCE_UNCONFIRMED";assert(native==nil and owned==nil)
-  print("INQUISITION_INGAME_WITNESS|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.created.."|"..r.civ.."|"..r.seed.."|"..r.turn.."|events+absent")
+  print("INQUISITION_INGAME_WITNESS|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.created.."|"..r.civ.."|"..string.format("%.0f",r.seed).."|"..string.format("%.0f",r.turn).."|events+absent")
   return "apostle:removed","at:"..r.x..","..r.y
  end
  reason="SCOPE_CHANGED";assert(scopeKnown)
@@ -463,15 +465,15 @@ local ok,detail,target=pcall(function()
  if unit then assert(sameEffectEntity(r,unit,r)) end
  assert(sameEffectEntity(r,city,r.city) and sameScope(r))
   if current==r.pressure then
-   print("SPREAD_INGAME_WITNESS|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.religion.."|"..r.city.id.."|"..r.civ.."|"..r.seed.."|"..r.turn)
+   print("SPREAD_INGAME_WITNESS|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.religion.."|"..r.city.id.."|"..r.civ.."|"..string.format("%.0f",r.seed).."|"..string.format("%.0f",r.turn))
    if unit==nil and r.charges==1 and r.removed==true then
-    print("SPREAD_CONSUMED_WITNESS|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.religion.."|"..r.city.id.."|"..r.civ.."|"..r.seed.."|"..r.turn.."|last_charge_removed")
+    print("SPREAD_CONSUMED_WITNESS|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.religion.."|"..r.city.id.."|"..r.civ.."|"..string.format("%.0f",r.seed).."|"..string.format("%.0f",r.turn).."|last_charge_removed")
    elseif unit~=nil and remaining>0 then
-    print("SPREAD_CHARGE_WITNESS|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.religion.."|"..r.city.id.."|"..r.civ.."|"..r.seed.."|"..r.turn.."|"..r.charges.."|"..remaining)
+    print("SPREAD_CHARGE_WITNESS|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.religion.."|"..r.city.id.."|"..r.civ.."|"..string.format("%.0f",r.seed).."|"..string.format("%.0f",r.turn).."|"..r.charges.."|"..remaining)
    end
    return "charges_remaining:"..remaining,"city:"..r.city.owner..":"..r.city.id.." pressure:unchanged"
   end
-  return "charges_remaining:"..remaining,"city:"..r.city.owner..":"..r.city.id.." pressure:"..r.pressure.."->"..current
+  return "charges_remaining:"..remaining,"city:"..r.city.owner..":"..r.city.id..string.format(" pressure:%.17g->%.17g",r.pressure,current)
 end)
 if ok then
  if r.mode~="condemn" and r.mode~="spread" and r.mode~="inquisition" then wRetire(r) end
@@ -483,7 +485,7 @@ else print("UNIT_EFFECT_OBSERVED|{token}|"..reason) end
 
 
 def parse_unit_effect_confirmation(lines: list[str], kind: str, unit_id: int, token: str) -> str | None:
-    row = one_row(lines, "UNIT_EFFECT_CONFIRMED|", 8)
+    row = one_row(lines, "UNIT_EFFECT_CONFIRMED|", 8, forbidden=("UNIT_EFFECT_OBSERVED|", "ERR:", "MAYBE:"))
     if row is not None:
         if row[1:4] == [token, kind, str(unit_id)]:
             if row[4] == "inquisition" and kind == "launch_inquisition":
@@ -499,7 +501,9 @@ def parse_unit_effect_confirmation(lines: list[str], kind: str, unit_id: int, to
                 return f"INQUISITION_LAUNCHED|unit:{unit_id}|religion:{row[5]}|launched:false->true|{row[7]}|Apostle consumption confirmed."
             if row[4] == "condemn" and kind == "condemn_heretic":
                 return f"HERETIC_CONDEMNED|unit:{unit_id}|target:{row[5]}|{row[6]}|{row[7]}|Target removal confirmed; rewards not measured."
-            if row[4] == "spread":
+            if row[4] == "spread" and kind == "spread_religion":
+                if not re.fullmatch(r"charges_remaining:[0-9]+", row[6]):
+                    return None
                 if "pressure:unchanged" in row[7]:
                     native = [line.split('|') for line in lines if line.startswith('SPREAD_INGAME_WITNESS|')]
                     core = [line.split('|') for line in lines if line.startswith(('SPREAD_CORE_CONFIRMED|', 'SPREAD_CORE_UNCHANGED|'))]
@@ -536,10 +540,16 @@ def parse_unit_effect_confirmation(lines: list[str], kind: str, unit_id: int, to
                         return (f"RELIGION_SPREAD_EXECUTED|unit:{unit_id}|religion:{row[5]}|{row[6]}|{row[7]}"
                                 f"|GameCore followers:{before}->{after}; spread charge:{charge[0][9]}->{charge[0][10]}; GameCore {core[0][12]}; pressure effect unmeasured.")
                     return None
+                change = re.fullmatch(rf"city:[0-9]+:[0-9]+ pressure:({W_NUM_RE})->({W_NUM_RE})", row[7])
+                if not change:
+                    return None
+                before, after = (finite_num(v, minimum=0) for v in change.groups())
+                if before is None or after is None or after <= before:
+                    return None
                 return f"RELIGION_SPREAD|unit:{unit_id}|religion:{row[5]}|{row[6]}|{row[7]}|Pressure increase confirmed."
-            if row[4] == "prophet":
+            if row[4] == "prophet" and kind == "activate_great_person":
                 return f"RELIGION_FOUNDING_READY|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}|Choose religion and beliefs separately."
-            if row[4] == "great_person":
+            if row[4] == "great_person" and kind == "activate_great_person":
                 return f"GP_ACTIVATED|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}|Activation confirmed; rewards not measured."
             if row[4] == "great_work" and kind == "activate_great_person":
                 return f"GREAT_WORK_CREATED|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}|Creation confirmed; yields not measured."

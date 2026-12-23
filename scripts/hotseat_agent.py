@@ -48,13 +48,21 @@ async def wait_for_congress_handoff(game, *, timeout=8.0, interval=0.1):
         await asyncio.sleep(min(interval, remaining))
 
 
+# Check native type and integrality before formatting. Lua 5.1 tostring
+# can silently round a fractional value to the expected world identifier.
+_SEED_QUERY = """
+local seed=GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")
+local seedField=type(seed)=="number" and seed%1==0 and string.format("%.0f",seed) or ""
+"""
+
+
 async def match_status(conn) -> dict:
     """Read official global victory separately from a local player's defeat.
 
     GameCore survives end screens. Do not infer global victory from scores,
     the configured turn limit, or one human's elimination.
     """
-    code = '''
+    code = _SEED_QUERY + '''
 local ok,team,selector=pcall(Game.GetWinningTeam)
 -- Stock WorldInput.IsGameOver uses GetWinningTeam() ~= nil. The native
 -- active-game result is nil, not an absent/failed query or a winning team.
@@ -68,7 +76,7 @@ end
 -- IsHotseat is UI-only; active operation guards independently verify it via
 -- phase(). Core remains readable when an end screen removes that UI context.
 print("MATCH|"..Game.GetCurrentGameTurn().."|"..Game.GetLocalPlayer().."|"..
- GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED").."|"..
+ seedField.."|"..
  PlayerConfigurations[0]:GetCivilizationTypeName().."|"..PlayerConfigurations[1]:GetCivilizationTypeName().."|"..
  tostring(Players[0]:IsHuman()).."|"..tostring(Players[1]:IsHuman()).."|"..
  tostring(Players[0]:IsAlive()).."|"..tostring(Players[1]:IsAlive()).."|"..team.."|"..victory)
@@ -110,12 +118,12 @@ def terminal_receipt(status: dict) -> str:
 
 
 def phase_code() -> str:
-    return '''
+    return _SEED_QUERY + '''
 print("HS|"..tostring(GameConfiguration.IsHotseat()).."|"..tostring(Game.GetLocalPlayer()).."|"..
  tostring(Game.GetCurrentGameTurn()).."|"..tostring(GameConfiguration.IsPaused()).."|"..
  tostring(Players[0]:IsHuman()).."|"..tostring(Players[1]:IsHuman()).."|"..
  tostring(Players[Game.GetLocalPlayer()]:IsTurnActive()).."|"..
- tostring(GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")).."|"..
+ seedField.."|"..
  PlayerConfigurations[0]:GetCivilizationTypeName().."|"..PlayerConfigurations[1]:GetCivilizationTypeName())
 '''
 
@@ -419,11 +427,16 @@ async def hotseat_actions(actions_json: str, ctx: Context) -> str:
                 response.runtime_receipt = receipt
                 return response
             outcome = explicit_outcome(payload)
-            if result.isError or not outcome or outcome["status"] not in {"ready", "observed", "confirmed"}:
+            if (result.isError or not outcome or outcome["code"] is not None
+                    or outcome["status"] not in {"ready", "observed", "confirmed"}
+                    or (not operation(name).readonly and (outcome["kind"] != "action" or outcome["status"] != "confirmed"))):
                 break
         else:
             results.append({"tool": name, "result": result})
-        if any(tag in str(result) for tag in ("ERR:", "WAIT|", "BLOCKED|", "REFUSED|", "Error:", "FAILED|", "INVALID|")):
+            # Plain text carries no positive acknowledgement for a mutation.
+            if not operation(name).readonly:
+                break
+        if any(tag in str(result) for tag in ("OUTCOME_UNKNOWN", "ERR:", "WAIT|", "BLOCKED|", "REFUSED|", "Error:", "FAILED|", "INVALID|")):
             break
     return json.dumps(results, ensure_ascii=False)
 

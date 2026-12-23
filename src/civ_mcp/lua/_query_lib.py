@@ -88,8 +88,8 @@ end
 LUA_PLAYER_SCOPE = (
     'local function currentScope() local me=Game.GetLocalPlayer(); local seed=GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"); '
     'local civ=PlayerConfigurations[me]:GetCivilizationTypeName(); '
-    'if type(me)~="number" or me<0 or type(seed)~="number" or type(civ)~="string" then error("world unknown") end; '
-    'return tostring(me).."|"..civ.."|"..tostring(seed) end\n'
+    'if type(me)~="number" or me<0 or type(seed)~="number" or seed%1~=0 or type(civ)~="string" then error("world unknown") end; '
+    'return tostring(me).."|"..civ.."|"..string.format("%.0f",seed) end\n'
 )
 LUA_LOCALIZED = (
     'local function localized(value) if type(value)~="string" or value=="" then return nil end; '

@@ -89,7 +89,7 @@ else print("GP_POOL_OBSERVED|{token}|"..reason) end''', _CTX)
 
 
 def parse_great_person_pool_confirmation(lines: list[str], token: str, kind: str, individual: int, currency: str) -> str | None:
-    row = one_row(lines, "GP_POOL_CONFIRMED|", (8, 9))
+    row = one_row(lines, "GP_POOL_CONFIRMED|", (8, 9), forbidden=("GP_POOL_OBSERVED|",))
     if not row or row[1:5] != [token, kind, str(individual), currency]:
         return None
     if len(row) == 9:

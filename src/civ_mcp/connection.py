@@ -167,4 +167,9 @@ class GameConnection:
 
 def _parse_output(payload: str) -> str | None:
     if not payload.startswith("O"): return None
-    return payload[sep + 2:] if (sep := payload.find(": ", 2)) >= 0 else payload.lstrip("O").lstrip("\x00").strip()
+    # The context prefix is optional. A colon inside an unlabelled OUT
+    # frame belongs to the value, even when the suffix looks like END.
+    body = payload[1:].lstrip("\x00")
+    if body.startswith("CIVMCP|"):
+        return body
+    return body[sep + 2:] if (sep := body.find(": ")) >= 0 else body.strip()

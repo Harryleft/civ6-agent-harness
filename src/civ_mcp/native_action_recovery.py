@@ -3,7 +3,29 @@ from dataclasses import dataclass
 
 from civ_mcp import lua
 from civ_mcp._runtime_helpers import is_hex32, is_int
+from civ_mcp.lua._helpers import SENTINEL, _LUA_ACTION_SCOPE
 from civ_mcp.results import ResultText
+
+
+class ScopeConflict(Exception):
+    """At least one known field contradicts the recorded native request."""
+
+
+async def read_scoped(conn, scope, code: str, *, advance: bool = False):
+    # Keep the check and read in one Lua packet. Missing fields alone are retryable.
+    guard = f"""do
+{_LUA_ACTION_SCOPE}
+local expected={{owner={scope.owner},turn={scope.turn},civ="{scope.civilization}",seed={scope.seed}}}
+if not sameScope(expected, {str(advance).lower()}) then
+ if expected.invalid then print("DETACHED_ACTION_SCOPE_CONFLICT") end
+ print("{SENTINEL}"); return
+end
+end
+"""
+    rows = await conn.execute_write(guard + code)
+    if "DETACHED_ACTION_SCOPE_CONFLICT" in rows:
+        raise ScopeConflict
+    return rows
 
 
 @dataclass(frozen=True)
@@ -40,10 +62,10 @@ class NativePurchaseWitness:
     async def read_effect(self, conn, scope):
         if self.kind == "purchase_tile":
             city, x, y = self.args
-            rows = await conn.execute_write(scope.guard(lua.build_tile_purchase_query(city, x, y, self.token)))
+            rows = await read_scoped(conn, scope, lua.build_tile_purchase_query(city, x, y, self.token))
             return lua.parse_tile_purchase_confirmation(rows, self.token, city, x, y)
         city, kind, name, currency = self.args
-        rows = await conn.execute_write(scope.guard(lua.build_item_purchase_query(city, kind, name, currency, self.token)))
+        rows = await read_scoped(conn, scope, lua.build_item_purchase_query(city, kind, name, currency, self.token))
         return lua.parse_item_purchase_confirmation(rows, self.token, city, kind, name, currency)
 
 

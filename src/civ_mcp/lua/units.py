@@ -396,7 +396,7 @@ end)"""
  local q=__civmcpMoveSegment; if not q or q.token~="{witness_token}" or not u then return end
  if q.owner~=me or q.id~=u:GetID() or q.turn~=Game.GetCurrentGameTurn() or q.civ~=PlayerConfigurations[me]:GetCivilizationTypeName()
   or q.seed~=GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED") or q.targetX~={move_target_x} or q.targetY~={move_target_y} then return end
- print("MOVE_WITNESS|"..q.token.."|"..q.owner.."|"..q.id.."|"..q.civ.."|"..q.seed.."|"..q.turn.."|"..q.fromX.."|"..q.fromY
+ print("MOVE_WITNESS|"..q.token.."|"..q.owner.."|"..q.id.."|"..q.civ.."|"..string.format("%.0f",q.seed).."|"..string.format("%.0f",q.turn).."|"..q.fromX.."|"..q.fromY
   .."|"..q.targetX.."|"..q.targetY.."|"..tostring(q.done).."|rawCommand:"..tostring(q.rawCommand).."|rawData:"..tostring(q.rawData))
  local plot=nil; pcall(function() local qd=UnitManager.GetQueuedDestination(u); plot=qd and Map.GetPlotByIndex(qd) end)
  local qm=plot and plot:GetX()==q.targetX and plot:GetY()==q.targetY
@@ -418,7 +418,7 @@ pcall(function()
  if u:GetOwner()~=q.owner or u:GetID()~=q.id or u:GetX()~=q.moveX or u:GetY()~=q.moveY or (q.moveX==q.fromX and q.moveY==q.fromY) then return end
  if UnitManager.GetQueuedDestination(u)~=nil or UI.IsGameCoreBusy()~=false or UI.IsProcessingMessages()~=false then return end
  if not sameScope(q) or q.uncertain or q.chainInvalid or q.moveStage~="CLEARED" then return end
- q.closed=true; print("MOVE_INTERRUPTED|"..q.token.."|"..q.owner.."|"..q.id.."|"..q.civ.."|"..q.seed.."|"..q.turn
+ q.closed=true; print("MOVE_INTERRUPTED|"..q.token.."|"..q.owner.."|"..q.id.."|"..q.civ.."|"..string.format("%.0f",q.seed).."|"..string.format("%.0f",q.turn)
   .."|"..q.fromX.."|"..q.fromY.."|"..q.targetX.."|"..q.targetY.."|"..q.moveX.."|"..q.moveY.."|entered:true|returned:true|chain:CLEARED|queue:nil")
 end)"""
     id_guard = (f'local original=__civmcpMoveSegment; if u and (not original or original.token~="{witness_token}" or original.id~=u:GetID()) then u=nil end'
@@ -1132,7 +1132,7 @@ def _matches_unit_id(raw: str, requested: int) -> bool:
     if not re.fullmatch(r"0|[1-9][0-9]{0,9}", raw):
         return False
     actual = int(raw)
-    return actual == requested if requested >= 65536 else actual % 65536 == requested
+    return actual <= 0xFFFFFFFF and (actual == requested if requested >= 65536 else actual % 65536 == requested)
 
 
 def confirm_unit_readiness(rows: list[str], kind: str, unit_id: int, owner: int, token: str) -> str | None:

@@ -28,16 +28,16 @@ local function scopeInteger(value)
 end
 local function scopeIndex(value) return scopeInteger(value) and value>=0 end
 local function scopePlayer(value) return scopeIndex(value) and value<=63 end
-local function sameScope(r)
+local function sameScope(r,allowAdvance)
  if r.invalid then return false end
  local known=true
- local function check(read,valid,expected)
+ local function check(read,valid,expected,alternate)
   local ok,value=pcall(read)
   if not ok or not valid(value) then known=false
-  elseif value~=expected then r.invalid=true end
+  elseif value~=expected and value~=alternate then r.invalid=true end
  end
  check(function() return Game.GetLocalPlayer() end,scopePlayer,r.owner)
- check(function() return Game.GetCurrentGameTurn() end,scopeIndex,r.turn)
+ check(function() return Game.GetCurrentGameTurn() end,scopeIndex,r.turn,allowAdvance and r.turn+1 or nil)
  check(function() return PlayerConfigurations[r.owner]:GetCivilizationTypeName() end,
   function(value) return type(value)=="string" and value:match("^CIVILIZATION_[A-Z0-9_]+$")~=nil end,r.civ)
  check(function() return GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED") end,scopeInteger,r.seed)
@@ -170,4 +170,11 @@ def native_integer(value: str, *, minimum: int | None = None, maximum: int | Non
 
 
 def native_game_identity(civilization: str, seed: str) -> tuple[str, int]:
-    return native_civilization(civilization), native_integer(seed)
+    # A persisted decimal seed must survive its next Lua literal exactly.
+    number = native_integer(seed)
+    try:
+        if float(number) != number:
+            raise ValueError("world seed would round in Lua")
+    except OverflowError as exc:
+        raise ValueError("world seed exceeds Lua numeric range") from exc
+    return native_civilization(civilization), number

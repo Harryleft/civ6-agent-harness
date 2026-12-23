@@ -46,3 +46,20 @@ def test_wrong_world_or_incomplete_native_facts_fail_closed(agent):
     with pytest.raises(ValueError):asyncio.run(agent.match_status(native))
     native=Native();native.lua.execute('Game.GetWinningTeam=function() error("native unavailable") end')
     with pytest.raises(Exception):asyncio.run(agent.match_status(native))
+
+
+@pytest.mark.parametrize("seed", ["-1896272000.0000002", '"-1896272000"'])
+@pytest.mark.parametrize("view", ["phase", "match_status"])
+def test_invalid_native_seed_cannot_alias_the_fixed_world(agent, seed, view):
+    native = Native()
+    native.lua.execute("""
+        GameConfiguration.IsPaused=function() return false end
+        Players[1].IsTurnActive=function() return true end
+        GameConfiguration.GetValue=function() return """ + seed + " end")
+
+    async def execute(code):
+        return await native.execute_in_named_state("GameCore_Tuner", code)
+
+    native.execute_write = execute
+    with pytest.raises(ValueError):
+        asyncio.run(getattr(agent, view)(native))

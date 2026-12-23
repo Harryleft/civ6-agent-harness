@@ -253,3 +253,88 @@ def test_winner_overrides_local_turn_flags(result, local_active):
         assert "WAITING_FOR_PLAYERS" not in report and "GAME OVER" in report
         assert state.turn_pending is (result == "pending")
         assert (facts["next_command"] == "turn end") is state.turn_pending
+
+
+@pytest.mark.parametrize("damage", ["incomplete", "unknown", "contradiction", "duplicate", "wrong_turn", "error"])
+def test_unreliable_local_read_cannot_certify_turn_or_retire_pending(clock, damage):
+    conn = GameStateConn()
+    original = conn.execute_write
+
+    async def changed(code):
+        rows = await original(code)
+        if "TURN_LOCAL|" not in code:
+            return rows
+        header, done = rows
+        return {
+            "incomplete": [header],
+            "unknown": [header.replace("|NONE|", "|READINESS_UNKNOWN|").replace("native_blocker=0", "native_blocker=?"), done],
+            "contradiction": [header.replace("native_blocker=0", "native_blocker=1"), done],
+            "duplicate": [header, done, done],
+            "wrong_turn": [header.replace("|50|", "|5_0|"), done],
+            "error": [header, "ERR:READ_FAILED", done],
+        }[damage]
+
+    conn.execute_write = changed
+    state = GameState(conn)
+    state._pending_end_turn = True
+    state._pending_end_turn_from = 49
+    state._turn_progress.world = (conn.civ, conn.seed, conn.player)
+    report = asyncio.run(state.get_turn_status())
+    result = asyncio.run(state.end_turn())
+    assert state.turn_pending and not conn.requests and "Turn 49 -> 50" not in result
+    assert report.outcome["status"] == "unknown" and report.outcome["data"]["phase"] == "UNKNOWN"
+    conn.execute_write = original
+    assert "Turn 49 -> 50" in asyncio.run(state.end_turn())
+    assert not state.turn_pending and not conn.requests
+
+
+@pytest.mark.parametrize("which", ["TURN_STATE", "TURN_UI_READY"])
+@pytest.mark.parametrize("value", ["5_0", "５０", "+50", "50 "])
+def test_turn_indices_follow_native_decimal_protocol(clock, which, value):
+    conn = GameStateConn()
+    method = "execute_read" if which == "TURN_STATE" else "execute_write"
+    original = getattr(conn, method)
+
+    async def changed(code):
+        return [line.replace(which + "|50|", which + "|" + value + "|") for line in await original(code)]
+
+    setattr(conn, method, changed)
+    result = asyncio.run(GameState(conn).get_turn_status())
+    assert result.outcome["data"]["phase"] == "UNKNOWN"
+
+
+@pytest.mark.parametrize("extra", ["ERR:PARTIAL", "TURN_WORLD_SEEN|CIVILIZATION_SUMERIA|2|0|50",
+                                   "TURN_WORLD_SEEN|CIVILIZATION_SUMERIA|1|0|51"])
+def test_inconsistent_world_packet_cannot_certify_readiness(extra):
+    conn = GameStateConn()
+    original = conn.execute_read
+
+    async def changed(code):
+        rows = await original(code)
+        return rows + [extra] if "TURN_STATE|" in code else rows
+
+    conn.execute_read = changed
+    report = asyncio.run(GameState(conn).get_turn_status())
+    assert report.outcome["data"]["phase"] == "UNKNOWN"
+
+
+@pytest.mark.parametrize("when", ["before", "during"])
+def test_local_readiness_cannot_mix_worlds_at_the_same_turn(when):
+    from civ_api import end_turn as et
+
+    class Switching(NativeStatusConn):
+        async def execute_write(self, code):
+            if "TURN_LOCAL|" in code:
+                switch = "GameConfiguration.GetValue=function() return 2 end"
+                self.lua.execute(switch if when == "before" else
+                                 "UserConfiguration.IsAutoEndTurn=function() " + switch + ";return false end")
+            return await super().execute_write(code)
+
+    state = GameState(Switching())
+    state._pending_end_turn = True
+    progress = state._turn_progress
+    progress.from_turn = 77
+    progress.world = ("CIVILIZATION_SUMERIA", 1, 0)
+    status = asyncio.run(et.read_turn_status(state, row_observer=progress._observe_rows))
+    assert status.phase == "UNKNOWN" and status.ready is not True
+    assert progress._scope_invalid

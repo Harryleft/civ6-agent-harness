@@ -54,7 +54,7 @@ else print("REBASE_OBSERVED|{token}|"..tostring(mv)) end''', W_CORE)
 
 
 def parse_rebase_confirmation(lines: list[str], unit_id: int, x: int, y: int, token: str) -> str | None:
-    row = one_row(lines, "REBASE_CONFIRMED|", 9)
+    row = one_row(lines, "REBASE_CONFIRMED|", 9, forbidden=("REBASE_OBSERVED|",))
     if not row or row[1:3] != [token, str(unit_id)] or row[5:7] != [str(x), str(y)]:
         return None
     try:

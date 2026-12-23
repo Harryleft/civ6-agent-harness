@@ -151,7 +151,7 @@ end
 
 
 def parse_city_attack(lines: list[str], unit_id: int, token: str) -> str | None:
-    row = one_row(lines, 'UNIT_CITY_ATTACK_CONFIRMED|', (8, 9))
+    row = one_row(lines, 'UNIT_CITY_ATTACK_CONFIRMED|', (8, 9), forbidden=("UNIT_CITY_ATTACK_OBSERVED|",))
     if not row or row[1:3] != [token, str(unit_id)]:
         return None
     if not (re.fullmatch(r'target:\d+:\d+', row[3]) and all(re.fullmatch(l + r':\d+->\d+', v) for l, v in zip(('wall', 'garrison', 'owner', 'attacker_hp'), row[4:8]))):

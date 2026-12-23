@@ -25,6 +25,8 @@ jobs:
       - run: python audit/context/verify_evaluation.py
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked
+      - name: Replay runtime contracts and compare Lean inputs offline
+        run: uv run --locked python docs/specs/runtime-system/project.py
       - name: Replay public planning models against exhaustive search
         run: uv run --locked python scripts/verify_planning.py
       - name: Build and inspect the public wheel

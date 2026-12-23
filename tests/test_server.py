@@ -1002,3 +1002,22 @@ def test_turn_pending_trade_options_cannot_mix_an_old_balance_with_new_favor():
     assert "1026.2109375" in report and "Provisional" in report
     assert report.outcome["status"] == "unknown" and game.turn_pending
     assert not game.called("end_turn")
+
+
+@pytest.mark.parametrize("missing", ["CIVILIZATION_ROME", "LEADER_TRAJAN"])
+def test_report_missing_cached_rule_names_only_its_source(monkeypatch, missing):
+    from civ_api import knowledge
+
+    async def report(**_):
+        return {"status": "ready", "data": {"civilizations": [
+            {"civilization": "CIVILIZATION_ROME", "leader": "LEADER_TRAJAN"}]}}
+
+    async def lookup(key, level):
+        return json.dumps({"status": "error" if key == missing else "ready"})
+
+    ctx = make_ctx()
+    app_of(ctx).game.get_public_report = report
+    monkeypatch.setattr(knowledge, "get", lookup)
+    result = json.loads(run(server.get_public_report(ctx, "encountered", include_rules=True)))
+    assert result["status"] == "partial"
+    assert result["unknown_fields"] == ["cached_rules." + missing]

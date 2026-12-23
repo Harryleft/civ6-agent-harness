@@ -211,6 +211,8 @@ async def exercise():
             assert result.outcome["data"]["acknowledged"] == receipt_id
         else:
             original, = recovery["requests"]
+            if app.journal.native_action(original["journal_id"]) is None:
+                assert recovery["next_command"] == "save list", recovery
             result = await server.probe_runtime_action(ctx, original["journal_id"])
             if result.outcome["status"] == "unknown":
                 assert app.journal.requests() == [dict(original, state="unknown")] and app.journal.delivery() is None
@@ -277,3 +279,163 @@ def test_two_python_processes_keep_one_native_submission(tmp_path, kind, phase):
     else:
         source = {"tile": "#submissions", "move": "submissions", "turn": "requests"}[kind]
         assert conn.lua.eval(source) == 1
+
+
+@pytest.mark.parametrize("kind", ["tile", "item"])
+@pytest.mark.parametrize("live", [True, False])
+@pytest.mark.parametrize("seed", ["123", "nil", "error('unavailable')"])
+def test_world_contradiction_survives_owner_changes(tmp_path, kind, live, seed):
+    from test_crash_gameplay_effects import runtime
+
+    async def scenario():
+        conn = TileConn() if kind == "tile" else PurchaseConn()
+        conn.is_connected = conn.lose_reply = True
+        ctx, app = runtime(tmp_path, conn)
+        try:
+            first = await (server.purchase_tile(ctx, 65537, 11, 10) if kind == "tile"
+                           else server.purchase_item(ctx, 65537, "UNIT", "UNIT_WARRIOR"))
+            assert first.outcome["status"] == "unknown"
+            original, = app.journal.requests()
+            number = original["journal_id"]
+            conn.lua.execute("original=GameConfiguration.GetValue;GameConfiguration.GetValue=function() return " + seed + " end")
+            if live:
+                try:
+                    await app.game.get_game_identity()
+                except ValueError:
+                    assert seed != "123"
+            else:
+                app.journal.close()
+                ctx, app = runtime(tmp_path, conn)
+                assert (await server.probe_runtime_action(ctx, number)).outcome["status"] == "unknown"
+            app.journal.close()
+            conn.lua.execute("GameConfiguration.GetValue=original")
+            ctx, app = runtime(tmp_path, conn)
+            recovery = json.loads(await server.get_runtime_status(ctx))["crash_recovery"]
+            conflict = seed == "123"
+            assert recovery["next_command"] == ("save list" if conflict else f"pending --probe {number}")
+            result = await server.probe_runtime_action(ctx, number)
+            assert result.outcome["status"] == ("unknown" if conflict else "confirmed")
+            assert app.journal.requests() == ([original] if conflict else [])
+            assert bool(app.journal.delivery()) == (not conflict)
+            assert conn.lua.eval("#submissions") == 1
+        finally:
+            app.journal.close()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("seed", [10**14, -(10**14), 2**53-1])
+def test_integral_seed_preserves_identity_and_latches_conflict(tmp_path, seed):
+    from test_crash_gameplay_effects import runtime
+
+    async def scenario():
+        conn = TileConn()
+        conn.lua.globals().seed = seed
+        conn.is_connected = conn.lose_reply = True
+        ctx, app = runtime(tmp_path, conn)
+        try:
+            assert await app.game.get_game_identity() == ("sumeria", seed)
+            assert (await server.purchase_tile(ctx, 65537, 11, 10)).outcome["status"] == "unknown"
+            original, = app.journal.requests()
+            conn.lua.globals().seed = seed - 1
+            assert await app.game.get_game_identity() == ("sumeria", seed - 1)
+            app.journal.close()
+            conn.lua.globals().seed = seed
+            ctx, app = runtime(tmp_path, conn)
+            assert (await server.probe_runtime_action(ctx, original["journal_id"])).outcome["status"] == "unknown"
+            assert app.journal.delivery() is None
+            assert conn.lua.eval("#submissions") == 1
+        finally:
+            app.journal.close()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("fault", ["cancel", "storage"])
+def test_interrupted_conflicting_probe_cannot_be_replayed_as_clean(tmp_path, fault, monkeypatch):
+    from test_crash_gameplay_effects import runtime
+
+    async def scenario():
+        conn = TileConn()
+        conn.is_connected = conn.lose_reply = True
+        ctx, app = runtime(tmp_path, conn)
+        try:
+            await server.purchase_tile(ctx, 65537, 11, 10)
+            original, = app.journal.requests()
+            n = original["journal_id"]
+            app.journal.close()
+            ctx, app = runtime(tmp_path, conn)
+            conn.lua.execute("originalSeed=seed;seed=123")
+            interrupted = []
+
+            def stop(number):
+                interrupted.append(number)
+                if fault == "cancel":
+                    raise asyncio.CancelledError
+                raise OSError("interrupted while persisting the observed conflict")
+
+            monkeypatch.setattr(app.journal, "invalidate_native_action", stop)
+            if fault == "cancel":
+                with pytest.raises(asyncio.CancelledError):
+                    await server.probe_runtime_action(ctx, n)
+            else:
+                assert (await server.probe_runtime_action(ctx, n)).outcome["status"] == "unknown"
+            assert interrupted == [n]
+            app.journal.close()
+            conn.lua.execute("seed=originalSeed")
+            ctx, app = runtime(tmp_path, conn)
+            assert (await server.probe_runtime_action(ctx, n)).outcome["status"] == "unknown"
+            assert app.journal.delivery() is None
+            assert app.journal.requests() == [original]
+            assert json.loads(await server.get_runtime_status(ctx))["crash_recovery"]["next_command"] == "save list"
+            assert conn.lua.eval("#submissions") == 1
+        finally:
+            app.journal.close()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("observer", ["identity", "confirmation"])
+def test_crash_during_live_scope_invalidation_preserves_barrier(tmp_path, observer, monkeypatch):
+    from test_crash_gameplay_effects import runtime
+
+    async def scenario():
+        conn = TileConn()
+        conn.is_connected = conn.lose_reply = True
+        ctx, app = runtime(tmp_path, conn)
+        try:
+            await server.purchase_tile(ctx, 65537, 11, 10)
+            original, = app.journal.requests()
+            n = original["journal_id"]
+
+            def interrupted(number):
+                assert number == n
+                raise asyncio.CancelledError
+
+            monkeypatch.setattr(app.journal, "invalidate_native_action", interrupted)
+            conn.lua.execute("oldSeed=seed; seed=123")
+            with pytest.raises(asyncio.CancelledError):
+                if observer == "identity":
+                    await app.game.get_game_identity()
+                else:
+                    await app.game.confirm_pending_action(wait=False)
+            app.journal.close()
+            conn.lua.execute("seed=oldSeed")
+            ctx, app = runtime(tmp_path, conn)
+            assert (await server.probe_runtime_action(ctx, n)).outcome["status"] == "unknown"
+            assert app.journal.requests() == [original]
+            assert app.journal.delivery() is None and conn.lua.eval("#submissions") == 1
+            assert json.loads(await server.get_runtime_status(ctx))["crash_recovery"]["next_command"] == "save list"
+        finally:
+            app.journal.close()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("seed,turn", [(2**53+1, 41), (-(2**53+1), 41), (123, 2**53+1), (123, 2**53)])
+def test_stored_scope_must_survive_lua_numeric_conversion(seed, turn):
+    from civ_api import _ActionScope
+
+    # At 2^53 a double cannot distinguish the current and the following turn.
+    with pytest.raises(ValueError):
+        _ActionScope.from_fields("CIVILIZATION_SUMERIA", str(seed), str(turn), "0")

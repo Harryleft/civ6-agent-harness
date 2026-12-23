@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import asyncio, sqlite3, time, uuid
+import asyncio, json, sqlite3, time, uuid
 from dataclasses import dataclass, field
 from typing import Callable, Protocol
 
@@ -15,6 +15,7 @@ from civ_mcp.lua.notifications import LUA_TURN_WORLD, build_interturn_receipts_q
 from civ_mcp.lua.turn_readiness import build_turn_readiness_query
 from civ_mcp.pending import ObserverTiming, WorldIdentity, latch_scope_invalidation, scope_conflicts, world_conflict, world_identity
 from civ_mcp.results import ResultText
+from civ_mcp.runtime_journal import NativeWatch, watch_scope
 from civ_mcp.submission import complete_submission, enter_submission, observe_submission
 
 class TurnContext(Protocol):
@@ -54,23 +55,64 @@ def _native_turn_refusal(rows: list[str]) -> str | None:
 class LocalTurnReadiness:
     reason: str; facts: dict[str, bool | None]; details: list[str]
 
-async def read_local_readiness(gs: TurnContext, expected_turn: int) -> LocalTurnReadiness:
-    rows = await gs.conn.execute_write(build_turn_readiness_query())
+def _local_reason(blocker: bool | None, queued: bool | None, moves: bool | None, attack: bool | None) -> str:
+    # Cross-check the Lua summary before accepting its clearance or advice.
+    if blocker is True: return "BLOCKED"
+    if queued is True: return "QUEUED_MOVE_CURRENT"
+    if moves is True: return "UNITS_HAVE_MOVES"
+    if attack is True: return "CITY_RANGE_ATTACK"
+    if None in (blocker, queued, moves, attack): return "READINESS_UNKNOWN"
+    return "NONE"
+
+
+async def read_local_readiness(gs: TurnContext, expected_turn: int, *, world: WorldIdentity | None = None,
+                               row_observer: Callable[[list[str]], None] | None = None) -> LocalTurnReadiness:
+    code = build_turn_readiness_query()
+    if world is not None:
+        # Scope both sides of the separate UI read. Even after a successful
+        # DONE, a late conflict must reach the pending request's observer.
+        key = "|".join(map(str, (*world, expected_turn)))
+        check = f"""
+local function localScope()
+ local actual=turnWorld()
+ if actual=={json.dumps(key)} then return true end
+ print("TURN_WORLD_SEEN|"..(actual or "UNKNOWN"))
+ return false
+end
+if not localScope() then return end
+"""
+        code = LUA_TURN_WORLD + check + code + "\nlocalScope()"
+    rows = await gs.conn.execute_write(code)
+    if row_observer is not None:
+        row_observer(rows)
+    if any(row.startswith("TURN_WORLD_SEEN|") for row in rows):
+        raise ValueError("World changed or was unavailable during local readiness")
+    # Direct Lua runners may preserve the transport sentinel.
+    if rows and rows[-1] == lq.SENTINEL:
+        rows = rows[:-1]
     headers = tagged_parts(rows, "TURN_LOCAL|")
-    if len(headers) != 1 or "TURN_LOCAL_DONE" not in rows: raise ValueError("Native local-turn readiness unavailable")
+    if (len(headers) != 1 or rows.count("TURN_LOCAL_DONE") != 1 or rows[-1] != "TURN_LOCAL_DONE"
+            or any(s.startswith(("ERR:", "MAYBE:", "Error:")) for s in rows)):
+        raise ValueError("Native local-turn readiness unavailable")
     _, turn, reason, *fields = headers[0]
-    if int(turn) != expected_turn or reason not in LOCAL_ACTION_REASONS | {"NONE", "READINESS_UNKNOWN"}:
+    if native_integer(turn, minimum=0) != expected_turn or reason not in LOCAL_ACTION_REASONS | {"NONE", "READINESS_UNKNOWN"}:
         raise ValueError("Native local-turn readiness does not match the observed turn")
     values = dict(f.split("=", 1) for f in fields)
     if set(values) != set(LOCAL_READINESS_FACTS) or len(fields) != len(values) or any(v not in {"0", "1", "?"} for v in values.values()):
         raise ValueError("Malformed native local-turn readiness")
-    return LocalTurnReadiness(reason, {k: _BOOL.get(v) for k, v in values.items()}, tagged_values(rows, "TURN_LOCAL_DETAIL|"))
+    facts = {k: _BOOL.get(v) for k, v in values.items()}
+    if reason != _local_reason(facts["native_blocker"], facts["queued_move_current"], facts["units_have_moves"], facts["city_range_attack"]):
+        raise ValueError("Local readiness reason conflicts with native fields")
+    return LocalTurnReadiness(reason, facts, tagged_values(rows, "TURN_LOCAL_DETAIL|"))
 
 def _world_observation(rows: list[str]) -> tuple[WorldIdentity, int]:
     records = tagged_parts(rows, "TURN_WORLD|")
     if len(records) != 1 or len(records[0]) != 5: raise ValueError("Native world identity unavailable")
     _, civ, seed, player, turn = records[0]
-    try: return world_identity(civ, seed, player), native_integer(turn, minimum=0)
+    seen = tagged_parts(rows, "TURN_WORLD_SEEN|")
+    if any(row[1:] != records[0][1:] for row in seen) or any(row.startswith(("ERR:", "MAYBE:", "Error:")) for row in rows):
+        raise ValueError("Contradictory native world evidence")
+    try: return world_identity(civ, seed, player), native_integer(turn, minimum=0, maximum=2**53 - 1)
     except ValueError as exc: raise ValueError("Malformed native world identity") from exc
 
 def _world_evidence(rows: list[str]) -> list[WorldIdentity]:
@@ -94,10 +136,12 @@ class TurnStatus:
     def ready(self) -> bool | None:
         facts = (self.local_turn_active, self.local_turn_complete)
         if False in facts or self.ui_processing is True: return False
+        if self.errors or (self.local_readiness and self.local_readiness.reason == "READINESS_UNKNOWN"): return None
         return True if all(f is True for f in facts) and self.ui_processing is False else None
 
     @property
     def phase(self) -> str:
+        if self.errors or (self.local_readiness and self.local_readiness.reason == "READINESS_UNKNOWN"): return "UNKNOWN"
         if self.local_turn_active is False: return "WAITING_FOR_PLAYERS"
         if self.local_turn_active is True and self.local_turn_complete is False: return "LOCAL_TURN_STARTING"
         if self.local_turn_active is True and self.local_turn_complete is True:
@@ -124,15 +168,16 @@ def _turn_query(body: str) -> str:
 
 async def read_turn_status(gs: TurnContext, *, world_observer: Callable[[list[WorldIdentity]], None] | None = None,
                            row_observer: Callable[[list[str]], None] | None = None,
-                           attempt: tuple[str, WorldIdentity, int] | None = None) -> TurnStatus:
+                           attempt: tuple[str, WorldIdentity, int] | None = None,
+                           include_local: bool = True) -> TurnStatus:
     status = TurnStatus()
     try:
         lines = await gs.conn.execute_read(_turn_query(
-            'local p = Players[Game.GetLocalPlayer()]\nprint("TURN_STATE|"..tostring(Game.GetCurrentGameTurn()).."|"..fact(function() return p:IsTurnActive() end).."|"..fact(function() return p:IsTurnActiveComplete() end))'))
+            'local p = Players[Game.GetLocalPlayer()]\nprint("TURN_STATE|"..turnField(Game.GetCurrentGameTurn()).."|"..fact(function() return p:IsTurnActive() end).."|"..fact(function() return p:IsTurnActiveComplete() end))'))
         core_world, core_turn = _observe_world(lines, status, world_observer, row_observer)
         if len(rows := tagged_parts(lines, "TURN_STATE|")) != 1 or len(rows[0]) != 4: raise ValueError("Malformed native turn state")
         _, turn, active, complete = rows[0]
-        if (obs_turn := int(turn)) < 0 or obs_turn != core_turn: raise ValueError("Invalid native turn")
+        if (obs_turn := native_integer(turn, minimum=0)) != core_turn: raise ValueError("Invalid native turn")
         status.observed_turn, status.local_turn_active, status.local_turn_complete = obs_turn, _BOOL.get(active), _BOOL.get(complete)
     except (OSError, TimeoutError, LuaError, ValueError, IndexError) as exc:
         status.errors.append(f"GameCore: {exc}"); return status
@@ -140,14 +185,14 @@ async def read_turn_status(gs: TurnContext, *, world_observer: Callable[[list[Wo
         lines = await gs.conn.execute_write(_turn_query(
             (turn_event_history_lua(*attempt) if attempt else "") +
             'local mode="?"\nlocal ok,v=pcall(UI.GetInterfaceMode); if ok and type(v)=="number" then mode=tostring(v) end\n'
-            'print("TURN_UI_READY|"..tostring(Game.GetCurrentGameTurn()).."|"..'
+            'print("TURN_UI_READY|"..turnField(Game.GetCurrentGameTurn()).."|"..'
             'fact(function() local pr=UI.IsProcessingMessages(); if type(pr)~="boolean" then return nil end; return not pr end).."|"..'
             'fact(UI.HasSentTurnComplete).."|"..fact(UI.CanEndTurn).."|"..'
             'fact(function() return Players[Game.GetLocalPlayer()]:CanUnreadyTurn() end).."|"..mode)'))
         ui_world, ui_turn = _observe_world(lines, status, world_observer, row_observer)
         if len(rows := tagged_parts(lines, "TURN_UI_READY|")) != 1 or len(rows[0]) != 7: raise ValueError("Malformed native UI turn state")
         _, turn, ready, sent, can_end, can_unready, mode = rows[0]
-        if int(turn) != status.observed_turn or ui_turn != status.observed_turn or ui_world != core_world:
+        if native_integer(turn, minimum=0) != status.observed_turn or ui_turn != status.observed_turn or ui_world != core_world:
             raise ValueError("Native contexts observed different worlds or turns")
         status.ui_processing = {"1": False, "0": True}.get(ready)
         status.has_sent_turn_complete, status.can_end_turn, status.can_unready_turn = _BOOL.get(sent), _BOOL.get(can_end), _BOOL.get(can_unready)
@@ -161,12 +206,19 @@ async def read_turn_status(gs: TurnContext, *, world_observer: Callable[[list[Wo
                     "request_returned_nonfalse": _BOOL.get(returned), "listening": _BOOL.get(listening),
                     "events": events.split(",") if events else []}
     except (OSError, TimeoutError, LuaError, ValueError, IndexError) as exc: status.errors.append(f"InGame: {exc}")
-    try: status.local_readiness = await read_local_readiness(gs, status.observed_turn)
+    if not include_local:
+        return status
+    try:
+        status.local_readiness = await read_local_readiness(
+            gs, status.observed_turn, world=core_world, row_observer=row_observer)
     except (OSError, TimeoutError, LuaError, ValueError, IndexError) as exc: status.errors.append(f"InGame local readiness: {exc}")
     return status
 
 async def read_turn_state(gs: TurnContext) -> tuple[int | None, bool | None]:
-    s = await read_turn_status(gs); return s.observed_turn, s.ready
+    # Loading a checkpoint needs a stable world with its UI ready. Unit and
+    # notification choices matter for advancing a turn, not for loading it.
+    s = await read_turn_status(gs, include_local=False)
+    return s.observed_turn, s.ready
 
 def _scoped_outcome_query() -> str:
     return (LUA_TURN_WORLD + "\nlocal worldBefore = turnWorld()\nlocal function outcome()\n"
@@ -254,6 +306,11 @@ class TurnProgress:
         self.journal_id = self.from_turn = self.attempt_token = self.baseline = None
         self.world = self.submitted_at = self.submission_confirmed = self.last_observed_at = self.phase_changed_at = self.last_status = None
         self.pending = self._scope_invalid = False; self.read_failures = 0
+        self._invalidate_witness: NativeWatch | None = None
+
+    def observe_identity_rows(self, rows: list[list[str]]) -> None:
+        # The game identity packet orders turn before player, unlike TURN_WORLD.
+        self._observe_rows(["|".join(("TURN_WORLD_SEEN", r[1], r[2], r[4], r[3])) for r in rows if len(r) == 5])
 
     def _observe_rows(self, rows: list[str]) -> None:
         if not self.pending or self.world is None:
@@ -304,14 +361,16 @@ class TurnProgress:
     async def get_status(self, gs: TurnContext) -> str:
         attempt = (self.attempt_token, self.world, self.from_turn) if (
             self.pending and not self._scope_invalid and self.attempt_token and self.world and self.from_turn is not None) else None
-        status = await read_turn_status(gs, row_observer=self._observe_rows, attempt=attempt); self.observe(status)
+        with watch_scope(self._invalidate_witness):
+            status = await read_turn_status(gs, row_observer=self._observe_rows, attempt=attempt); self.observe(status)
         # Diplomatic defeat can leave the player inactive, while a score defeat
         # can leave production prompts active. Neither flag establishes a winner.
         if status.world is not None:
             facts = {"submitted": False, "pending": self.pending, "observed_turn": status.observed_turn}
             try:
-                rows = await gs.conn.execute_read(_scoped_outcome_query())
-                self._observe_rows(rows)
+                with watch_scope(self._invalidate_witness):
+                    rows = await gs.conn.execute_read(_scoped_outcome_query())
+                    self._observe_rows(rows)
                 if (_world_observation(rows) != (status.world, status.observed_turn)
                         or self.pending and self.scope_state(status) != "match"):
                     raise ValueError("Outcome does not match the observed world and turn")
@@ -362,6 +421,9 @@ class TurnProgress:
             civ, seed, _ = self.world
             if identity == (civ.removeprefix("CIVILIZATION_").lower(), seed): return
         self._scope_invalid = latch_scope_invalidation(self._scope_invalid, self.pending)
+        if self._invalidate_witness is not None:
+            self._invalidate_witness()
+            self._invalidate_witness = None
 
     def _scope_error(self) -> str:
         return self._outcome("ERR:OUTCOME_UNKNOWN|Pending end-turn belongs to a changed game. New-world readiness cannot confirm the original request; use explicit recovery. No request was resent.", status="unknown", code="OUTCOME_UNKNOWN")
@@ -444,7 +506,7 @@ class TurnProgress:
         self.pending, self.from_turn, self.submitted_at, self.attempt_token = True, turn_before, time.monotonic(), uuid.uuid4().hex
         if (record := getattr(gs, "record_native_action", None)) is not None:
             from civ_mcp.actions import _ActionScope; from civ_mcp.crash_effects import NativeEffectWitness
-            try: record(NativeEffectWitness("end_turn", (), self.attempt_token), self.attempt_token, _ActionScope(self.world[0], self.world[1], turn_before, self.world[2]))
+            try: self._invalidate_witness = record(NativeEffectWitness("end_turn", (), self.attempt_token), self.attempt_token, _ActionScope(self.world[0], self.world[1], turn_before, self.world[2]))
             except (OSError, sqlite3.Error, ValueError): self.reset(); return refuse("Native end-turn witness could not be recorded; no request sent.")
         try:
             source = lq.build_end_turn(turn_before, self.world, request_token=self.attempt_token)
@@ -483,15 +545,17 @@ class TurnProgress:
                 while timing.remaining > 0:
                     if timing.due("game_over", 10.0):
                         try:
-                            st = await gs.conn.execute_read(_scoped_outcome_query())
-                            self._observe_rows(st)
+                            with watch_scope(self._invalidate_witness):
+                                st = await gs.conn.execute_read(_scoped_outcome_query())
+                                self._observe_rows(st)
                             if self._scope_invalid: return self._scope_error()
                             _world_observation(st)
                             if not any(l == "GAME_ACTIVE" or l.startswith("GAME_OVER|") for l in st): fail()
                             elif (gameover := lq.parse_gameover_response(st)) is not None: complete_submission(self.journal_id); self.reset(); return _game_over_result(gameover)
                         except (OSError, TimeoutError, LuaError, ValueError): fail()
-                    status = await read_turn_status(gs, row_observer=self._observe_rows)
-                    self.observe(status); turn_after, ready = status.observed_turn, status.ready
+                    with watch_scope(self._invalidate_witness):
+                        status = await read_turn_status(gs, row_observer=self._observe_rows)
+                        self.observe(status); turn_after, ready = status.observed_turn, status.ready
                     if status.errors or turn_after is None: fail()
                     if self._scope_invalid: return self._scope_error()
                     if turn_after is not None and turn_after < turn_before:

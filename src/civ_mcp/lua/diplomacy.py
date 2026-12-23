@@ -259,7 +259,7 @@ def _build_send_diplo_action(other_player_id: int, action_name: str) -> str:
         access_precheck = f"""
 local idOk,seed,civ=pcall(function() return GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),PlayerConfigurations[me]:GetCivilizationTypeName() end)
 if not idOk or type(seed)~="number" or seed~=seed or math.abs(seed)==math.huge or seed~=math.floor(seed) or type(civ)~="string" or not civ:match("^CIVILIZATION_[%w_]+$") then {_bail("ERR:IDENTITY_UNKNOWN|Cannot scope diplomatic access request to this game")} end
-local accessScope=action.."_SCOPE|"..me.."|"..target.."|"..tostring(seed).."|"..civ
+local accessScope=action.."_SCOPE|"..me.."|"..target.."|"..string.format("%.0f",seed).."|"..civ
 if pDiplo:{method}(target)~=false then {_bail("ERR:ACCESS_CHANGED|Access changed before submission")} end"""
     if is_war:
         validation = f"""if pDiplo:IsAtWarWith(target) then {_bail("ERR:ALREADY_AT_WAR|Already at war with this player")} end

@@ -222,6 +222,17 @@ def test_timeout_retains_process_and_only_allows_read_only_inspection(tmp_path):
     assert (evidence.path / "transport-unknown.json").is_file()
 
 
+@pytest.mark.parametrize("command,tool", [("unit list", "get_units"), ("city list", "get_cities")])
+def test_lost_entity_list_without_action_owner_cannot_strand_session(tmp_path, command, tool):
+    status, state, events, _, _ = run_fake(
+        tmp_path, f"{command}\npending\n{command}\nunit move 0 22 9 --dry-run\nquit\n",
+        drop_reply=tool)
+    failed, = [e for e in events if e["event"] == "tool_outcome_unknown"]
+    assert failed["status"] == "query_unavailable" and failed["submitted"] is False
+    assert next(e for e in events if e["event"] == "dry_run")["local_policy_allows_execution"]
+    assert not state.get("transport_unknown") and status == "PASS"
+
+
 def test_pure_query_rpc_timeout_does_not_block_next_write_or_exit(tmp_path):
     status, state, events, engine, evidence = run_fake(tmp_path,
         "state overview\npending\nunit move 0 22 9 --execute\nunit move 0 22 9 --execute\nquit\n",

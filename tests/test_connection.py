@@ -166,3 +166,16 @@ def test_unknown_or_ambiguous_named_context_sends_no_command(monkeypatch, states
             await conn.execute_in_named_state("DiplomacyActionView", "Close()")
         return writer.messages()
     assert run(go()) == []
+
+
+@pytest.mark.parametrize("body", ["note: a: b  ", "literal: CIVMCP|request1|END", "title: 城市"])
+def test_contextless_output_preserves_colons_and_does_not_steal_completion(monkeypatch, body):
+    async def go():
+        conn, writer = await make_connection(monkeypatch, incoming=tuple(
+            frame(TAG, "O\x00" + value) for value in [
+                "CIVMCP|request1|OUT|" + body, "CIVMCP|request1|OUT|tail", "CIVMCP|request1|END",
+            ]
+        ))
+        assert await conn.execute_read("read_once()") == [body, "tail"]
+        assert len(writer.messages()) == 1
+    run(go())

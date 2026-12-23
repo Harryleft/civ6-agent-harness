@@ -14,6 +14,7 @@ from uuid import uuid4
 from mcp.server.fastmcp import Context, FastMCP
 from pydantic import Field
 from civ_mcp import knowledge, lua as lq, narrate as nr
+from civ_mcp._runtime_helpers import is_hex32
 from civ_mcp.actions import bind_live_action
 from civ_mcp.connection import GameConnection, LuaError
 from civ_mcp.crash_effects import confirm_original_effect
@@ -21,7 +22,7 @@ from civ_mcp.game_state import GameState
 from civ_mcp.gate import Gate
 from civ_mcp.logger import GameLogger
 from civ_mcp.lua import religion_defense
-from civ_mcp.native_action_recovery import NativePurchaseWitness, confirm_original_purchase
+from civ_mcp.native_action_recovery import NativePurchaseWitness, ScopeConflict, confirm_original_purchase
 from civ_mcp.operations import operation, parse_ballot_json, parse_policy_assignments, parse_trade_resources, tool_annotations, validate_arguments
 from civ_mcp.results import JournaledText, ResultText, query_result, result_tool
 from civ_mcp.runtime_journal import RuntimeJournal, runtime_directory, unresolved_without_owner
@@ -278,6 +279,14 @@ async def _logged(ctx: Context, tool_name: str, params: dict[str, Any], fn: Call
         return result
 
 
+def _can_probe_witness(witness: dict | None, orig: dict) -> bool:
+    # An intent can survive a crash before its native evidence is registered.
+    return (isinstance(witness, dict) and witness.get("scope_invalid", False) is False
+            and witness.get("probe_open", False) is False
+            and is_hex32(witness.get("request_id"))
+            and witness.get("request_id") == orig.get("action_request_id"))
+
+
 @result_tool(mcp, annotations=tool_annotations("get_runtime_status"))
 async def get_runtime_status(ctx: Context) -> str:
     app = ctx.request_context.lifespan_context
@@ -295,8 +304,9 @@ async def get_runtime_status(ctx: Context) -> str:
                                 if f in row: owner[f] = row[f]
                     if (row := next((r for r in records if r["journal_id"] == owner.get("journal_id")), None)) is not None: owner["state"] = row["state"]
                 if detached := unresolved_without_owner(records, app.journal.epoch, _owner_ids(game)):
-                    cand = next((r for r in detached if r["tool"] in {"purchase_tile", "purchase_item", "end_turn", "city_attack"}
-                                 or (r["tool"] == "unit_action" and str(r["arguments"].get("action")).lower() in {"move", "attack"})), None)
+                    cand = next((r for r in detached if (r["tool"] in {"purchase_tile", "purchase_item", "end_turn", "city_attack"}
+                                 or (r["tool"] == "unit_action" and str(r["arguments"].get("action")).lower() in {"move", "attack"}))
+                                 and _can_probe_witness(app.journal.native_action(r["journal_id"]), r)), None)
                     crash_recovery = {"status": "pending", "requests": detached, "submitted": None, "next_command": f"pending --probe {cand['journal_id']}" if cand else "save list"}
                 if (delivery := app.journal.delivery()) is not None:
                     crash_recovery = {"status": "settled", "receipt": delivery, "next_command": f"pending --ack {delivery['journal_id']}"}
@@ -333,10 +343,19 @@ async def probe_runtime_action(ctx: Context, journal_id: Annotated[int, Field(st
                 records = journal.requests(); orig = next((r for r in records if r["journal_id"] == journal_id), None)
                 if (orig is not None and orig["controller_epoch"] != journal.epoch and journal.delivery() is None
                         and not any(pending_facts(app.game).values()) and not any(r["tool"] in _REPLACEMENT_TOOLS for r in records)):
-                    if (witness := journal.native_action(journal_id)) is not None:
-                        res = await (confirm_original_purchase(app.game.conn, witness, orig)
-                                     if orig["tool"] in {"purchase_tile", "purchase_item"} else confirm_original_effect(app.game, witness, orig))
-                        if res is not None: res.runtime_receipt = journal.settle_request(orig, res); return res
+                    witness = journal.native_action(journal_id)
+                    if _can_probe_witness(witness, orig):
+                        journal.begin_probe(journal_id, witness)
+                        try:
+                            res = await (confirm_original_purchase(app.game.conn, witness, orig)
+                                         if orig["tool"] in {"purchase_tile", "purchase_item"} else confirm_original_effect(app.game, witness, orig))
+                        except ScopeConflict:
+                            journal.invalidate_native_action(journal_id)
+                        else:
+                            if res is not None:
+                                res.runtime_receipt = journal.settle_request(orig, res)
+                                return res
+                            journal.finish_inconclusive_probe(journal_id)
             except (OSError, LuaError, sqlite3.Error, ValueError, TypeError, KeyError): pass
         return _journal_error("No conclusive native evidence for the original action; its outcome remains unknown.", submitted=None)
 
@@ -513,8 +532,11 @@ async def get_public_report(ctx: Context, section: str, target_player: Annotated
         if include_rules and section == "encountered" and res.get("data"):
             for civ in res["data"].get("civilizations", []):
                 civ["cached_rules"] = {k: json.loads(await knowledge.get(civ[k], "rule")) for k in ("civilization", "leader") if civ.get(k)}
-                for rule in civ["cached_rules"].values():
-                    if rule.get("status") == "error": res["status"] = "partial"; res.setdefault("unknown_fields", []).append("cached_rules." + civ[k])
+                for field, rule in civ["cached_rules"].items():
+                    if rule.get("status") == "error":
+                        if res.get("status") in ("ready", "observed"):
+                            res["status"] = "partial"
+                        res.setdefault("unknown_fields", []).append("cached_rules." + civ[field])
         if view == 'brief':
             from civ_mcp.resource_search import brief
             res = brief(res, search_kind=search_kind, query=query, limit=limit, offset=offset)

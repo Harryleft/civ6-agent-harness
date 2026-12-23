@@ -2,7 +2,7 @@
   "mutations": {
     "units_and_combat": ["unit_action", "set_unit_formation", "promote_unit", "upgrade_unit", "skip_remaining_units"],
     "cities_and_economy": ["city_action", "set_city_focus", "set_city_production", "purchase_item", "purchase_tile"],
-    "government_and_research": ["appoint_governor", "assign_governor", "promote_governor", "change_government", "choose_dedication", "send_envoy", "set_policies", "set_research"],
+    "government_and_research": ["appoint_governor", "assign_governor", "promote_governor", "review_governor_idle", "change_government", "choose_dedication", "send_envoy", "keep_envoys", "set_policies", "set_research"],
     "religion_and_great_people": ["choose_artifact", "choose_pantheon", "found_religion", "patronize_great_person", "recruit_great_person", "reject_great_person"],
     "diplomacy_and_congress": ["close_diplomacy_session", "form_alliance", "negotiate_incoming_trade", "open_world_congress", "propose_peace", "propose_trade", "queue_wc_votes", "respond_to_diplomacy", "respond_to_trade", "send_diplomatic_action", "spy_action"],
     "turn_and_recovery": ["ack_runtime_result", "dismiss_popup", "end_turn", "kill_game", "launch_game", "load_game_save", "load_save", "load_save_from_menu", "reload_game_save", "restart_and_load", "restart_run", "return_to_main_menu", "save_game"],

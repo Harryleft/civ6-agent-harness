@@ -1,5 +1,5 @@
 from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, one_row
-from civ_mcp.lua.units import _LUA_UNIT_READINESS
+from civ_mcp.lua.units import _LUA_UNIT_READINESS, _matches_unit_id
 
 _TASKS = {'automate': ('AUTOMATE_EXPLORE', 'AUTOMATED', None), 'heal': ('HEAL', 'HEALING', 'ACTIVITY_HEAL'), 'alert': ('ALERT', 'ALERT', 'ACTIVITY_SENTRY'), 'sleep': ('SLEEP', 'SLEEPING', 'ACTIVITY_SLEEP')}
 _CTX = W_CORE + _LUA_UNIT_READINESS + '''
@@ -108,10 +108,10 @@ if ok then wRetire(r);print("UNIT_TASK_CONFIRMED|{token}|{unit_id}|{kind}|"..r.i
 
 
 def parse_task_confirmation(lines: list[str], unit_id: int, kind: str, token: str) -> str | None:
-    row = one_row(lines, 'UNIT_TASK_CONFIRMED|', 6)
+    row = one_row(lines, 'UNIT_TASK_CONFIRMED|', 6, forbidden=("UNIT_TASK_OBSERVED|",))
     label = 'AWAKE' if kind == 'wake' else _TASKS[kind][1]
     labels = {label} | ({f'ALREADY_{label}'} if kind != 'automate' else set()) | ({'ALREADY_HEALTHY'} if kind == 'heal' else set())
-    if row and row[1:4] == [token, str(unit_id), kind] and row[4].isdigit() and row[5] in labels:
+    if row and row[1:4] == [token, str(unit_id), kind] and _matches_unit_id(row[4], unit_id) and row[5] in labels:
         detail = 'No new operation submitted.' if row[5].startswith('ALREADY_') else ('Native exploration request accepted; movement and continued exploration not measured.' if kind == 'automate' else 'Native task started; completion not measured.')
         if row[5] == 'AWAKE':
             detail = 'Native wake command observed and awake activity confirmed.'

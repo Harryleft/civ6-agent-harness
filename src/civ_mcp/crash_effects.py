@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from civ_mcp._runtime_helpers import is_hex32, is_int, tagged_parts
 from civ_mcp.lua import crash_effects as native
 from civ_mcp.lua._helpers import native_integer
+from civ_mcp.native_action_recovery import ScopeConflict, read_scoped
+from civ_mcp.pending import scope_conflicts
 from civ_mcp.results import ResultText
 
 _UNIT_INTENTS = {"move", "attack"}
@@ -66,12 +68,21 @@ async def confirm_original_effect(game, record, intent):
     if kind == "end_turn":
         world, before, after = (scope.civilization, scope.seed, scope.owner), scope.turn, scope.turn + 1
         query, expected = native.turn_receipt(token, world, before), [f"DETACHED_TURN|{token}|{before}|{after}"]
-        if await conn.execute_write(query) != expected:
+        if await read_scoped(conn, scope, query, advance=True) != expected:
             return None
-        status = await read_turn_status(game)
+
+        def observe(rows):
+            for row in rows:
+                fields = row.split("|")
+                if len(fields) == 5 and fields[0] in {"TURN_WORLD", "TURN_WORLD_SEEN"}:
+                    _, civ, seed, player, turn = fields
+                    if scope_conflicts(world, civ, seed, player, turn=turn, baseline=before):
+                        raise ScopeConflict
+
+        status = await read_turn_status(game, row_observer=observe)
         if (status.world != world or status.observed_turn != after or status.ready is not True or status.errors
                 or any(seen != world for seen in status.world_observations)
-                or await visible_information_popups(conn) != [] or await conn.execute_write(query) != expected):
+                or await visible_information_popups(conn) != [] or await read_scoped(conn, scope, query, advance=True) != expected):
             return None
         data.update(from_turn=before, to_turn=after)
         message = f"TURN_ADVANCED|{before}|{after}|original native turn lifecycle verified"
@@ -80,10 +91,10 @@ async def confirm_original_effect(game, record, intent):
             return None
         actor, x, y = args
         if kind == "move":
-            rows = await conn.execute_write(scope.guard(native.move_receipt(actor, x, y, token)))
+            rows = await read_scoped(conn, scope, native.move_receipt(actor, x, y, token))
             observed, position = _witness_value(rows, "DETACHED_MOVE", token, args), (x, y)
             if observed is None:
-                rows = await conn.execute_write(scope.guard(native.interrupted_move_receipt(actor, x, y, token)))
+                rows = await read_scoped(conn, scope, native.interrupted_move_receipt(actor, x, y, token))
                 if (partial := _interrupted_move(rows, token, args)) is None:
                     return None
                 observed, *position = partial
@@ -93,9 +104,9 @@ async def confirm_original_effect(game, record, intent):
             data.update(unit_id=observed, x=position[0], y=position[1], interrupted=interrupted)
             message = f"{'MOVE_INTERRUPTED' if interrupted else 'MOVE_CONFIRMED'}|unit:{observed}|now_at:{position[0]},{position[1]}"
         else:
-            message = parse_city_attack(await conn.execute_write(scope.guard(native.siege_receipt(actor, x, y, token))), actor, token) if kind == "attack" else None
+            message = parse_city_attack(await read_scoped(conn, scope, native.siege_receipt(actor, x, y, token)), actor, token) if kind == "attack" else None
             if message is None:
-                rows = await conn.execute_write(scope.guard(native.attack_receipt(kind, actor, x, y, token)))
+                rows = await read_scoped(conn, scope, native.attack_receipt(kind, actor, x, y, token))
                 if (damage := _witness_value(rows, "DETACHED_DAMAGE", token, args)) is None:
                     return None
                 data["damage"] = damage

@@ -371,3 +371,29 @@ def test_existing_building_and_unknown_presence_are_distinct(value,reason):
     result = asyncio.run(GameState(conn).purchase_item(65537, "BUILDING", "BUILDING_MONUMENT"))
     assert result.outcome["data"]["reason"] == reason
     assert result.outcome["status"]=="not_submitted" and conn.lua.eval("#submissions==0 and gold==600.5")
+
+
+@pytest.mark.parametrize("damage", ["err", "maybe", "overflow_id", "zero_delta", "underflow"])
+def test_item_receipt_requires_consistent_fields_and_observable_payment(damage):
+    from civ_api import lua
+
+    token = "b" * 32
+    row = f"ITEM_PURCHASE_CONFIRMED|{token}|65537|UNIT_WARRIOR|YIELD_GOLD|unit:262144|cost:1|balance:500->499"
+    rows = {"err": [row, "ERR:COMMAND"], "maybe": [row, "MAYBE:COMMAND"],
+            "overflow_id": [row.replace("262144", "4294967296")],
+            "zero_delta": [row.replace("500->499", "1e20->1e20")],
+            "underflow": [row.replace("cost:1", "cost:1e-999").replace("500->499", "500->500")]}[damage]
+    assert lua.parse_item_purchase_confirmation(rows, token, 65537, "UNIT", "UNIT_WARRIOR", "YIELD_GOLD") is None
+
+
+@pytest.mark.parametrize("tile", [True, False])
+def test_positive_cost_that_cannot_change_balance_refused_before_submission(tile):
+    from test_tile_purchase_confirmation import TileConn
+
+    conn = TileConn() if tile else PurchaseConn()
+    conn.lua.execute("cost=1;balance=1e20;gold=1e20")
+    state = GameState(conn)
+    result = asyncio.run(state.purchase_tile(65537, 11, 10) if tile else
+                         state.purchase_item(65537, "UNIT", "UNIT_WARRIOR"))
+    assert conn.lua.eval("#submissions") == 0, result
+    assert "UNOBSERVABLE_DEBIT" in result

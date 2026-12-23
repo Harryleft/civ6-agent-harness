@@ -15,6 +15,7 @@ from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, native_civilization, native_
 from civ_mcp.native_action_recovery import NativePurchaseWitness
 from civ_mcp.pending import ObserverTiming
 from civ_mcp.results import ResultText
+from civ_mcp.runtime_journal import NativeWatch, watch_scope
 from civ_mcp.submission import complete_submission, continue_submission, enter_submission, observe_submission
 
 bind_live_action: ContextVar[Callable[[str, str], None] | None] = ContextVar("bind_live_action", default=None)
@@ -64,6 +65,14 @@ class _PendingAction:
     evidence: _ActionEvidence | None = None; submit_context: str = "write"; gamecore_query: str | None = None
     continuation: ActionContinuation | None = None; request_id: str = field(default_factory=lambda: uuid4().hex)
     journal_id: int | None = None; recovery: NativePurchaseWitness | NativeEffectWitness | None = None
+    invalidate_witness: NativeWatch | None = None
+
+    def invalidate_scope(self) -> None:
+        self.details["scope_invalid"] = True
+        if self.invalidate_witness is not None:
+            self.invalidate_witness()
+            self.invalidate_witness = None
+
     @property
     def submitted(self) -> bool | None: return True if self.acknowledged and (self.evidence is None or self.evidence.ack_proves_submission) else None
 
@@ -73,7 +82,7 @@ class _ActionScope:
     @classmethod
     def from_fields(cls, civilization: str, seed: str, turn: str, owner: str) -> _ActionScope:
         _, seed_value = native_game_identity(civilization, seed)
-        return cls(civilization, seed_value, native_integer(turn, minimum=0), native_integer(owner, minimum=0, maximum=63))
+        return cls(civilization, seed_value, native_integer(turn, minimum=0, maximum=2**53 - 1), native_integer(owner, minimum=0, maximum=63))
     @property
     def identity(self) -> tuple[str, int]: return self.civilization.removeprefix("CIVILIZATION_").lower(), self.seed
     def guard_submission(self, code: str) -> str:
@@ -96,7 +105,9 @@ end
 
 def _scope_probe(tag: str, *, bound_owner: int | None = None, game_identity: bool = False) -> str:
     civ_owner = "owner" if bound_owner is None else str(bound_owner)
-    id_row = 'print("GAMESEED|"..civ.."|"..tostring(seed))' if game_identity else ""
+    # Lua 5.1 tostring can round integers and emit exponents. Format only
+    # validated values. The empty field must stay unknown, never become 0.
+    id_row = 'print("GAMESEED|"..civ.."|"..seed)' if game_identity else ""
     return (
         '\ndo local function integer(v) return type(v)=="number" and v==v and math.abs(v)<math.huge and v==math.floor(v) end\n'
         'local function read(g,okf) local ok,v=pcall(g); if ok and okf(v) then return v end; return "" end\n'
@@ -104,7 +115,9 @@ def _scope_probe(tag: str, *, bound_owner: int | None = None, game_identity: boo
         f'local civ=read(function() return PlayerConfigurations[{civ_owner}]:GetCivilizationTypeName() end,function(v) return type(v)=="string" and v:match("^CIVILIZATION_[A-Z0-9_]+$")~=nil end)\n'
         'local seed=read(function() return GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED") end,integer)\n'
         'local turn=read(function() return Game.GetCurrentGameTurn() end,function(v) return integer(v) and v>=0 end)\n'
-        f'print("{tag}|"..civ.."|"..tostring(seed).."|"..tostring(turn).."|"..tostring(owner)); {id_row} end\n'
+        'local function decimal(v) if v=="" then return "" end; return string.format("%.0f",v) end\n'
+        'seed,turn,owner=decimal(seed),decimal(turn),decimal(owner)\n'
+        f'print("{tag}|"..civ.."|"..seed.."|"..turn.."|"..owner); {id_row} end\n'
     )
 
 def _not_submitted(message: str, code: str = "NOT_SUBMITTED", **data) -> ResultText:
@@ -230,7 +243,8 @@ class ActionLifecycle:
             if self.pending is not None: return self.unknown("dependent action was not submitted", new_operation_blocked=True)
         if (evidence := pending.evidence) is None: raise RuntimeError("Action submission requires receipt evidence")
         try:
-            if pending.recovery is not None and self.record_native_action is not None: self.record_native_action(pending.recovery, pending.request_id, scope)
+            if pending.recovery is not None and self.record_native_action is not None:
+                pending.invalidate_witness = self.record_native_action(pending.recovery, pending.request_id, scope)
             elif pending.kind == "purchase_tile" and getattr(pending.recovery, "journal_id", None) is not None: raise ValueError("Missing tile purchase journal writer")
             elif pending.recovery is None and (bind := bind_live_action.get()) is not None: bind(evidence.tool, pending.request_id)
         except (OSError, sqlite3.Error, ValueError) as exc:
@@ -296,7 +310,7 @@ class ActionLifecycle:
             try: obs = parse(val)
             except ValueError: known = False
             else:
-                if ident is not None and exp is not None and obs != exp: p.details["scope_invalid"] = True
+                if ident is not None and exp is not None and obs != exp: p.invalidate_scope()
         return known
 
     def observe_scope_rows(self, rows: list[list[str]]) -> bool:
@@ -340,17 +354,19 @@ class ActionLifecycle:
                 while True:
                     if (ret := self._retired_result(pending)) is not None: return ret
                     pending.scope_confirmable = False
-                    ret, rows = await fetch(pending.context, probe + pending.query)
-                    if ret is not None: return ret
-                    pending.observed = rows
-                    if pending.gamecore_query is not None:
-                        self.observe_scope_rows(_identity_rows(pending.observed))
-                        ret, core_rows = await fetch("read", pending.gamecore_query)
-                        if ret is not None: return ret
+                    with watch_scope(pending.invalidate_witness):
                         ret, rows = await fetch(pending.context, probe + pending.query)
                         if ret is not None: return ret
-                        pending.observed = rows; self.observe_scope_rows(_identity_rows(pending.observed)); pending.observed += core_rows
-                    if (confirmed := self._confirmed_action(pending)) is not None:
+                        pending.observed = rows
+                        if pending.gamecore_query is not None:
+                            self.observe_scope_rows(_identity_rows(pending.observed))
+                            ret, core_rows = await fetch("read", pending.gamecore_query)
+                            if ret is not None: return ret
+                            ret, rows = await fetch(pending.context, probe + pending.query)
+                            if ret is not None: return ret
+                            pending.observed = rows; self.observe_scope_rows(_identity_rows(pending.observed)); pending.observed += core_rows
+                        confirmed = self._confirmed_action(pending)
+                    if confirmed is not None:
                         data = {"action": pending.kind, "entity": list(pending.entity), "request_id": pending.request_id, "submitted": True}
                         if isinstance(confirmed, ResultText) and confirmed.outcome["data"].get("noop") is True: data.update(submitted=False, noop=True)
                         if pending.kind == "city_focus":
@@ -372,7 +388,7 @@ class ActionLifecycle:
 
     def _confirmed_action(self, pending: _PendingAction) -> str | None:
         if pending.evidence is not None and pending.evidence.invalidates_scope is not None and pending.evidence.invalidates_scope(pending.observed):
-            pending.details["scope_invalid"] = True
+            pending.invalidate_scope()
         if pending.identity is not None:
             pending.scope_confirmable = self.observe_scope_rows(_identity_rows(pending.observed)) and not pending.details.get("scope_invalid", False)
             if not pending.scope_confirmable: return None

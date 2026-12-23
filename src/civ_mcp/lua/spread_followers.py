@@ -71,5 +71,5 @@ local ok,after,unitState,charges=pcall(function()
 end)
 if ok then
  local out=after>r.before and "SPREAD_CORE_CONFIRMED|" or "SPREAD_CORE_UNCHANGED|"
- print(out..r.token.."|"..r.id.."|"..r.owner.."|"..r.religion.."|"..r.city.."|"..r.civ.."|"..r.seed.."|"..r.turn.."|"..r.before.."|"..after..(unitState and "|unit_state:"..unitState or "")..(charges and "|charges_remaining:"..charges or ""))
+ print(out..r.token.."|"..r.id.."|"..r.owner.."|"..r.religion.."|"..r.city.."|"..r.civ.."|"..string.format("%.0f",r.seed).."|"..string.format("%.0f",r.turn).."|"..r.before.."|"..after..(unitState and "|unit_state:"..unitState or "")..(charges and "|charges_remaining:"..charges or ""))
 else print("SPREAD_CORE_OBSERVED|{token}") end''', W_CORE)

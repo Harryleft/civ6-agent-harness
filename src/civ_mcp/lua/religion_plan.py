@@ -113,11 +113,13 @@ else print("RELIGION_PLAN_OBSERVED|{token}|"..tostring(status)) end''', _OBSERVE
 
 
 def religion_plan_ready(lines: list[str], token: str) -> bool:
-    return one_row(lines, "RELIGION_PLAN_READY|") in (["RELIGION_PLAN_READY", token, "2"], ["RELIGION_PLAN_READY", token, "3"])
+    return one_row(lines, "RELIGION_PLAN_READY|", forbidden=("RELIGION_PLAN_CONFIRMED|", "RELIGION_PLAN_OBSERVED|")) in (["RELIGION_PLAN_READY", token, "2"], ["RELIGION_PLAN_READY", token, "3"])
 
 
-def parse_religion_confirmation(lines: list[str], kind: str, token: str) -> str | None:
-    row = one_row(lines, "RELIGION_PLAN_CONFIRMED|")
+def parse_religion_confirmation(lines: list[str], kind: str, token: str, *, expected: tuple[str, ...] | None = None) -> str | None:
+    row = one_row(lines, "RELIGION_PLAN_CONFIRMED|", forbidden=("RELIGION_PLAN_READY|", "RELIGION_PLAN_OBSERVED|"))
+    if expected is not None and (not row or tuple(row[3:-1]) != expected):
+        return None
     if not row or row[1:3] != [token, kind] or row[-1] not in {"CONFIRMED", "UNCHANGED"}:
         return None
     suffix = "UNCHANGED" if row[-1] == "UNCHANGED" else "FOUNDED"

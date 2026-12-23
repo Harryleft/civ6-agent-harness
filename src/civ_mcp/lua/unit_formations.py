@@ -62,7 +62,7 @@ local ok,err=pcall(function()
    else lines[#lines+1]="FORMATION_OPTION|"..choice.."|"..tostring(allowed);for _,l in ipairs(optionLines)do lines[#lines+1]=l end end
   end
  end
- assert(sameScope(r),"WORLD_CHANGED");print("FORMATION_SCOPE|"..r.owner.."|"..r.turn.."|"..r.seed.."|"..r.civ)
+ assert(sameScope(r),"WORLD_CHANGED");print("FORMATION_SCOPE|"..r.owner.."|"..string.format("%.0f",r.turn).."|"..string.format("%.0f",r.seed).."|"..r.civ)
  for _,l in ipairs(lines)do print(l)end
 end)
 if not ok then print("FORMATION_ERROR|"..tostring(err))end''', _CTX)

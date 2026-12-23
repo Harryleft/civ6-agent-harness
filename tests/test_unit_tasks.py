@@ -177,3 +177,33 @@ def test_wake_refuses_ineligible_native_command_without_dispatch():
     conn.lua.execute('u.allowed=false')
     assert 'CANNOT_WAKE' in asyncio.run(server.unit_action(ctx,196608,'wake'))
     assert conn.lua.eval('#submissions')==0
+
+
+@pytest.mark.parametrize("tile", [False, True])
+@pytest.mark.parametrize("fault", ["other_unit", "other_generation", "mixed"])
+def test_task_receipt_requires_original_unit_and_no_contradiction(monkeypatch, tile, fault):
+    from test_tile_actions import TileActionConn
+
+    conn = TileActionConn() if tile else TaskConn()
+    conn.lua.execute("plot.improvement=6" if tile else "u.damage=0")
+    orig = conn.execute_write
+    tag = "TILE_ACTION" if tile else "UNIT_TASK"
+
+    async def damaged(code):
+        lines = await orig(code)
+        for i, line in enumerate(lines):
+            if line.startswith(tag + "_CONFIRMED|"):
+                fields = line.split("|")
+                if fault == "mixed":
+                    lines.append(f"{tag}_OBSERVED|{fields[1]}|UNKNOWN")
+                else:
+                    fields[4] = "196609" if fault == "other_unit" else "262144"
+                    lines[i] = "|".join(fields)
+        return lines
+
+    monkeypatch.setattr(conn, "execute_write", damaged)
+    state = GameState(conn)
+    result = asyncio.run(state.repair_improvement(196608) if tile else state.heal_unit(196608))
+    assert "OUTCOME_UNKNOWN" in result
+    assert state.pending_action_summary is not None
+    assert conn.lua.eval("#submissions") == 0

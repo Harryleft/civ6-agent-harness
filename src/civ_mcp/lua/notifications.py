@@ -13,6 +13,10 @@ from civ_mcp.lua.turn_readiness import LUA_CITY_RANGE, LUA_TURN_READINESS
 
 
 LUA_TURN_WORLD = r"""
+local function turnField(v)
+    if type(v)=="number" and v%1==0 and v>=0 then return string.format("%.0f",v) end
+    return ""
+end
 local function turnWorld()
     local ok, value = pcall(function()
         local me = Game.GetLocalPlayer()
@@ -22,7 +26,7 @@ local function turnWorld()
         local function integer(n) return type(n)=="number" and n==n and math.abs(n)<math.huge and n==math.floor(n) end
         if not integer(me) or me<0 or me>63 or type(civ)~="string" or not civ:match("^CIVILIZATION_[A-Z0-9_]+$")
             or not integer(seed) or not integer(turn) or turn<0 then return nil end
-        return civ.."|"..string.format("%.0f",seed).."|"..me.."|"..turn
+        return civ.."|"..string.format("%.0f",seed).."|"..me.."|"..turnField(turn)
     end)
     if ok then return value end
 end
@@ -99,7 +103,7 @@ local expectedWorld = EXPECTED_WORLD
 local function scopeReason()
     local world = turnWorld()
     if not expectedWorld or not world then return "WORLD_UNKNOWN" end
-    local expectedScope = expectedWorld.."|"..expected
+    local expectedScope = expectedWorld.."|"..turnField(expected)
     if world ~= expectedScope then
         if world:match("^(.*)|[^|]+$") ~= expectedWorld then return "WORLD_CHANGED" end
         return "TURN_CHANGED"
@@ -151,9 +155,9 @@ local function integer(value)
 end
 retireAttempt(__civmcpTurnAttempt)
 retireAttempt(__civmcpAdvance)
-local advance={token=REQUEST_TOKEN,original=expectedWorld.."|"..expected,handlers={},events={}}
+local advance={token=REQUEST_TOKEN,original=expectedWorld.."|"..turnField(expected),handlers={},events={}}
 __civmcpAdvance=advance
-local nextScope=expectedWorld.."|"..(expected+1)
+local nextScope=expectedWorld.."|"..turnField(expected+1)
 advance.armed=pcall(function()
     for _,name in ipairs({"LocalPlayerTurnEnd","LocalPlayerTurnBegin","LocalPlayerChanged","LocalPlayerTurnUnready"}) do
         local function handler()
@@ -181,7 +185,7 @@ advance.armed=pcall(function()
     end
 end)
 if not advance.armed then retireAttempt(advance) end
-local attempt={schema=2,token=REQUEST_TOKEN,scope=expectedWorld.."|"..expected,owner=me,turn=expected,
+local attempt={schema=2,token=REQUEST_TOKEN,scope=expectedWorld.."|"..turnField(expected),owner=me,turn=expected,
     stage="ENTERED",handlers={},capable=true}
 __civmcpTurnAttempt=attempt
 local readable=pcall(function()

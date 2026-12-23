@@ -125,7 +125,8 @@ local q={record}
 local session=wc and wc:IsInSession()
 if wc==nil and not q then session=false end
 local stage=congressStage(Game.GetCurrentTurnSegment(),session)
-print("WC_SCOPE|"..me.."|"..civ.."|"..seed.."|"..turn.."|"..stage)
+local function decimal(n) if type(n)=="number" and n%1==0 then return string.format("%.0f",n) end; return "" end
+print("WC_SCOPE|"..me.."|"..civ.."|"..decimal(seed).."|"..decimal(turn).."|"..stage)
 if q and q.token=="{token}"{guard} then
  local same,state=q.owner==me and q.civ==civ and q.seed==seed,q.state
  if not same or turn<q.turn then state="STALE"

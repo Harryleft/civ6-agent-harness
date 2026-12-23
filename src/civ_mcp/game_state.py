@@ -44,6 +44,7 @@ from civ_mcp.native_action_recovery import NativePurchaseWitness
 from civ_mcp.operations import validate_arguments
 from civ_mcp.results import ResultText
 from civ_mcp.snapshot import pending_facts
+from civ_mcp.runtime_journal import watch_scope
 from civ_mcp.submission import audited_observation, begin_preparation, complete_submission, current_journal_id, enter_submission
 
 log = logging.getLogger(__name__)
@@ -402,9 +403,15 @@ end
     # ── Read Queries ──────────────────────────────────────────────────────────
 
     async def get_game_identity(self) -> tuple[str, int]:
+        pending = self._actions.pending
+        with watch_scope(pending.invalidate_witness if pending else None), watch_scope(self._turn_progress._invalidate_witness):
+            return await self._read_game_identity()
+
+    async def _read_game_identity(self) -> tuple[str, int]:
         lines = await self.conn.execute_write(_scope_probe("GAME_SCOPE", game_identity=True) + f'print("{lq.SENTINEL}")')
         if scopes := [line.split("|") for line in lines if line.startswith("GAME_SCOPE|")]:
             self._actions.observe_scope_rows(scopes)
+            self._turn_progress.observe_identity_rows(scopes)
             if len(scopes) != 1 or len(scopes[0]) != 5:
                 raise ValueError("missing or ambiguous native scope")
         if not (rows := [line.split("|") for line in lines if line.startswith("GAMESEED|")]):
@@ -1298,7 +1305,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         return await self._submit_witness(
             "choose_pantheon", None, tag="RELIGION_PLAN", intent=(belief_type,), ack_proves_submission=False,
             details={"belief": belief_type}, token_detail=True, build_query=lq.build_religion_confirmation,
-            build_submit=lambda t: lq.build_pantheon_plan(belief_type, t), confirm=lambda r, t: lq.parse_religion_confirmation(r, "choose_pantheon", t),
+            build_submit=lambda t: lq.build_pantheon_plan(belief_type, t), confirm=lambda r, t: lq.parse_religion_confirmation(r, "choose_pantheon", t, expected=(belief_type,)),
             guidance="Repeat the original pantheon choice to confirm only. ",
         )
 
@@ -1308,7 +1315,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         return await self._submit_witness(
             "found_religion", None, tag="RELIGION_PLAN", intent=intent, ack_proves_submission=False,
             details={"religion": intent}, token_detail=True, build_query=lq.build_religion_confirmation,
-            build_submit=lambda t: lq.build_religion_plan(*intent, t), confirm=lambda r, t: lq.parse_religion_confirmation(r, "found_religion", t),
+            build_submit=lambda t: lq.build_religion_plan(*intent, t), confirm=lambda r, t: lq.parse_religion_confirmation(r, "found_religion", t, expected=intent),
             continuation=lambda t: ActionContinuation(ready=lambda rows: lq.religion_plan_ready(rows, t), code=lq.build_religion_continuation(t), steps=2, label="religion"),
             guidance="Repeat found_religion with the original religion and both beliefs to confirm or continue only its unstarted stage. ",
         )

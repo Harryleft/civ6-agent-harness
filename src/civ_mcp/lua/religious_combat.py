@@ -122,5 +122,5 @@ else print("RELIGIOUS_COMBAT_OBSERVED|{token}|"..tostring(detail)) end''', _CTX)
 
 
 def parse_religious_attack(lines: list[str], unit_id: int, token: str) -> str | None:
-    row = one_row(lines, 'RELIGIOUS_COMBAT_CONFIRMED|', 6)
+    row = one_row(lines, 'RELIGIOUS_COMBAT_CONFIRMED|', 6, forbidden=("RELIGIOUS_COMBAT_OBSERVED|",))
     return f"RELIGIOUS_COMBAT_CONFIRMED|unit:{unit_id}|" + '|'.join(row[3:]) if row and row[1:3] == [token, str(unit_id)] else None

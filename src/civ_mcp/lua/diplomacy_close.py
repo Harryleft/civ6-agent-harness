@@ -55,7 +55,7 @@ if ok then print("DIPLOMACY_CLOSE_CONFIRMED|"..r.token.."|"..r.target.."|"..r.si
 
 
 def parse_confirmation(lines: list[str], target: int, token: str) -> str | None:
-    row = one_row(lines, "DIPLOMACY_CLOSE_CONFIRMED|", 4)
+    row = one_row(lines, "DIPLOMACY_CLOSE_CONFIRMED|", 4, forbidden=("DIPLOMACY_CLOSE_OBSERVED|",))
     if row and row[1:3] == [token, str(target)] and row[3].isdigit():
         return f"DIPLOMACY_SESSION_CLOSED|player:{target}|session:{row[3]}"
     return None

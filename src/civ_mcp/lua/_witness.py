@@ -84,7 +84,7 @@ def one_row(
     *,
     forbidden: tuple[str, ...] = (),
 ) -> list[str] | None:
-    if forbidden and any(line.startswith(forbidden) for line in lines):
+    if any(line.startswith(("ERR:", "MAYBE:", "Error:", *forbidden)) for line in lines):
         return None
     rows = [line.split("|") for line in lines if line.startswith(prefix)]
     if len(rows) != 1:
@@ -116,7 +116,13 @@ def purchase_balance_matches(cost_field: str, balance_field: str, currency_label
         return False
     price = finite_num(cost[1], minimum=0)
     before, after = (finite_num(value, minimum=0) for value in balances.groups())
-    return price is not None and before is not None and after is not None and before - price == after
+    if price is None or before is None or after is None:
+        return False
+    # Reject nonzero significands that underflow to zero on the wire.
+    for text, value in zip((cost[1], *balances.groups()), (price, before, after)):
+        if value == 0 and any(d in "123456789" for d in text.lower().split("e")[0]):
+            return False
+    return before - price == after and (price == 0 or after < before)
 
 
 def confirmed_effect(message: str, *, noop: bool) -> str:
