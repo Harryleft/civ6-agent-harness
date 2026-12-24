@@ -126,3 +126,66 @@ def test_explicit_native_refusal_cannot_be_confirmed_by_coinciding_state(monkeyp
     state = GameState(conn)
     assert "OUTCOME_UNKNOWN" in asyncio.run(getattr(state, action)(196608))
     assert state.pending_action_summary and conn.lua.eval("#" + counter) == 1
+
+
+@pytest.mark.parametrize("action", ["skip_unit", "fortify_unit", "cancel_unit_move"])
+@pytest.mark.parametrize("value", ['"false"', 'setmetatable({},{__tostring=function() return "false" end})'])
+def test_idle_confirmation_requires_a_native_boolean(action, value, monkeypatch):
+    from civ_api import game_state
+    monkeypatch.setattr(game_state, "ACTION_CONFIRM_TIMEOUT", .005)
+    cancel = action == "cancel_unit_move"
+    conn = CancelConn() if cancel else ReadyConn()
+    counter = "commands" if cancel else "submissions"
+    # Preflight sees an idle core. Only the subsequent observation is malformed.
+    method = "RequestCommand" if cancel else "RequestOperation"
+    conn.lua.execute(f"""
+        local original=UnitManager.{method}
+        UnitManager.{method}=function(...) busy={value}; return original(...) end
+    """)
+    state = GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(getattr(state, action)(196608))
+    assert state.pending_action_summary and conn.lua.eval("#" + counter) == 1
+    conn.lua.execute("busy=false")
+    assert "OUTCOME_UNKNOWN" not in asyncio.run(getattr(state, action)(196608))
+    assert not state.pending_action_summary and conn.lua.eval("#" + counter) == 1
+
+
+@pytest.mark.parametrize("value", ['"false"', 'setmetatable({},{__tostring=function() return "false" end})', 'nil'])
+def test_movement_and_combat_do_not_print_idle_for_untyped_status(value):
+    from civ_api import lua
+    conn = ReadyConn()
+    conn.lua.execute(f"""
+        busy={value}
+        local u=units[196608]
+        u.GetMaxDamage=function() return 100 end
+        u.GetDamage=function() return 0 end
+        u.GetAttacksRemaining=function() return 1 end
+        Players[0].GetUnits=function() return {{FindID=function() return u end}} end
+    """)
+    pos = asyncio.run(conn.execute_write(lua.build_unit_position_query(196608)))
+    atk = asyncio.run(conn.execute_write(lua.build_attack_followup_query(20,17,196608)))
+    assert any(r.startswith("POS|") and "|busy:unknown|" in r for r in pos)
+    assert any(r.startswith("ATTACKER|") and "|busy:unknown|" in r for r in atk)
+    assert "CORE_BUSY|unknown" in atk
+
+
+@pytest.mark.parametrize("action,activity", [("skip_unit", 2), ("fortify_unit", 1)])
+@pytest.mark.parametrize("wrong", ["0", "nil", '"1"', "3"])
+def test_unready_alone_does_not_prove_the_requested_activity(action, activity, wrong, monkeypatch):
+    from civ_api import game_state
+    monkeypatch.setattr(game_state, "ACTION_CONFIRM_TIMEOUT", .005)
+    conn = ReadyConn()
+    conn.lua.execute(f"""
+        local send=UnitManager.RequestOperation
+        UnitManager.RequestOperation=function(u,op)
+            send(u,op)
+            u.activity={wrong}
+        end
+    """)
+    state = GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(getattr(state, action)(196608))
+    assert state.pending_action_summary and conn.lua.eval("#submissions") == 1
+    conn.lua.execute(f"units[196608].activity={activity}")
+    result = asyncio.run(getattr(state, action)(196608))
+    assert result.startswith("SKIPPED" if action == "skip_unit" else "FORTIFIED")
+    assert conn.lua.eval("#submissions") == 1 and not state.pending_action_summary

@@ -80,3 +80,19 @@ class TestHandshake:
 
         with pytest.raises(ConnectionError, match="APP handshake timed out"):
             run(go())
+
+
+def test_corrupt_utf8_is_not_an_observation():
+    async def go():
+        payload = frame(tuner_client.TAG_COMMAND, "Ocity").replace(b"city", b"cit\xff")
+        with pytest.raises(ConnectionError, match="UTF-8"):
+            await tuner_client.recv_message(make_reader(payload))
+    run(go())
+
+
+def test_only_protocol_terminator_removed():
+    async def go():
+        raw = "Ocity\x00\x00"
+        msg = await tuner_client.recv_message(make_reader(frame(tuner_client.TAG_COMMAND, raw)))
+        assert msg.payload == raw
+    run(go())

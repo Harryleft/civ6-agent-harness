@@ -160,16 +160,16 @@ class GameConnection:
                     text = _parse_output(msg.payload)
                     if text == completion: return lines
                     if text is not None and text.startswith(output_prefix):
-                        if (val := text[len(output_prefix):]).strip() != SENTINEL: lines.append(val)
+                        if (val := text[len(output_prefix):]) != SENTINEL: lines.append(val)
         except TimeoutError as exc:
             raise TimeoutError(f"Incomplete response from Civ 6 within {timeout:.1f}s (Lua state {state_index}); command outcome is unknown.") from exc
 
 
 def _parse_output(payload: str) -> str | None:
     if not payload.startswith("O"): return None
-    # The context prefix is optional. A colon inside an unlabelled OUT
-    # frame belongs to the value, even when the suffix looks like END.
+    # A token anywhere before the first separator belongs to the body.
+    # Treating the apparent label as context could promote a stale line's
+    # quoted END or OUT to a response. Completion must match exactly.
     body = payload[1:].lstrip("\x00")
-    if body.startswith("CIVMCP|"):
-        return body
-    return body[sep + 2:] if (sep := body.find(": ")) >= 0 else body.strip()
+    label, sep, value = body.partition(": ")
+    return value if sep and "CIVMCP|" not in label else body

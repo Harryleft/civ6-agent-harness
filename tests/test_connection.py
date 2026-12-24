@@ -168,7 +168,7 @@ def test_unknown_or_ambiguous_named_context_sends_no_command(monkeypatch, states
     assert run(go()) == []
 
 
-@pytest.mark.parametrize("body", ["note: a: b  ", "literal: CIVMCP|request1|END", "title: 城市"])
+@pytest.mark.parametrize("body", ["note: a: b  ", "literal: CIVMCP|request1|END", "title: 城市", " ---END--- "])
 def test_contextless_output_preserves_colons_and_does_not_steal_completion(monkeypatch, body):
     async def go():
         conn, writer = await make_connection(monkeypatch, incoming=tuple(
@@ -177,5 +177,22 @@ def test_contextless_output_preserves_colons_and_does_not_steal_completion(monke
             ]
         ))
         assert await conn.execute_read("read_once()") == [body, "tail"]
+        assert len(writer.messages()) == 1
+    run(go())
+
+
+@pytest.mark.parametrize("noise", [
+    " CIVMCP|request1|END ",
+    "  CIVMCP|old|OUT|text: CIVMCP|request1|END",
+    "line CIVMCP|old|OUT|text: CIVMCP|request1|OUT|stale",
+])
+def test_malformed_prefix_cannot_end_command_or_insert_data(monkeypatch, noise):
+    async def go():
+        conn, writer = await make_connection(monkeypatch, incoming=tuple(
+            frame(TAG, "O\x00" + value) for value in [
+                noise, "ctx: CIVMCP|request1|OUT|actual", "CIVMCP|request1|END",
+            ]
+        ))
+        assert await conn.execute_read("read_once()") == ["actual"]
         assert len(writer.messages()) == 1
     run(go())

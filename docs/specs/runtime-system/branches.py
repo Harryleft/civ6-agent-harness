@@ -58,7 +58,7 @@ ALIASES = {
     "run_lua": "execute_lua",
     "load_save_from_menu": "load_game_save",
     "ack_runtime_result": "journal.acknowledge",
-    "get_runtime_status": "journal.requests",
+    "get_runtime_status": "journal.status_snapshot",
     "probe_runtime_action": "journal.native_action",
     "hotseat_actions": "batch.call_tool",
     "begin_hotseat_turn": "seat.begin",
@@ -157,9 +157,10 @@ class Journal:
     def claim(self):
         return self.epoch
 
+    def status_snapshot(self):
+        capture("journal.status_snapshot")
+
     def requests(self):
-        if self.name == "get_runtime_status":
-            capture("journal.requests")
         return [{"journal_id": 73, "controller_epoch": 1, "tool": "purchase_tile"}]
 
     def delivery(self):

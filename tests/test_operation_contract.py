@@ -122,3 +122,66 @@ def test_unrecognized_research_category_cannot_dispatch_technology():
     result = asyncio.run(server.set_research(ctx, "TECH_MINING", category="culture"))
     assert app_of(ctx).game.calls == []
     assert result.outcome["status"] == "not_submitted"
+
+
+@pytest.mark.parametrize("tool,args", [
+    ("unit_action", {"unit_id": 7, "action": "move", "target_x": True, "target_y": 2}),
+    ("unit_action", {"unit_id": 7, "action": "move", "target_x": 1.0, "target_y": 2}),
+    ("unit_action", {"unit_id": 7, "action": "move", "target_x": "1", "target_y": 2}),
+    ("unit_action", {"unit_id": 7, "action": "skip", "target_city": 12}),
+    ("propose_trade", {"other_player_id": 1, "offer_gold": True}),
+    ("propose_trade", {"other_player_id": 1, "offer_open_borders": 1}),
+    ("respond_to_trade", {"other_player_id": 1, "accept": "yes"}),
+    ("load_game_save", {"save_name": "a", "expected_sha256": "null"}),
+    ("get_decision_context", {"city_ids": "[1,2]"}),
+    ("get_decision_context", {"city_ids": [True]}),
+    ("get_runtime_status", {"ctx": None}),
+    ("ack_runtime_result", {"receipt_id": 1, "journal_id": 2}),
+    ("ack_runtime_result", {"receipt_id": True}),
+    ("ack_runtime_result", {"receipt_id": 1.0}),
+    ("ack_runtime_result", {"receipt_id": "1"}),
+    ("ack_runtime_result", {"receipt_id": 2**63}),
+])
+def test_mcp_rejects_reinterpreted_arguments_before_handler(monkeypatch, tool, args):
+    from mcp.server.fastmcp.exceptions import ToolError
+    entry = server.mcp._tool_manager.get_tool(tool)
+    reached = []
+
+    async def observe(**kwargs):
+        reached.append(kwargs)
+        return "entered"
+
+    monkeypatch.setattr(entry, "fn", observe)
+    with pytest.raises(ToolError):
+        asyncio.run(entry.run(args, context=make_ctx()))
+    assert not reached
+
+
+@pytest.mark.parametrize("name", ["null", "[]", "{}", '["checkpoint"]', "罗马 01"])
+def test_save_name_compared_as_text_even_if_it_spells_json(monkeypatch, name):
+    ctx = make_ctx()
+    calls = []
+
+    async def recover(save_name=None):
+        calls.append(save_name)
+        return "offline"
+
+    monkeypatch.setattr(app_of(ctx).game, "restart_and_load", recover, raising=False)
+    entry = server.mcp._tool_manager.get_tool("restart_and_load")
+    asyncio.run(entry.run({"save_name": name}, context=ctx))
+    assert calls == [name]
+
+
+def test_preview_and_execution_reject_undeclared_or_retyped_arguments(tmp_path):
+    from test_debug_cli import run_fake
+
+    commands = [
+        'unit_action {"unit_id":7,"action":"move","target_x":1.0,"target_y":2}',
+        'unit_action {"unit_id":7,"action":"skip","target_city":12}',
+        'propose_trade {"other_player_id":1,"offer_gold":true}',
+        'ack_runtime_result {"receipt_id":1,"journal_id":2}',
+    ]
+    _, state, events, engine, _ = run_fake(tmp_path, "".join(
+        "call " + mode + c + "\n" for c in commands for mode in ("--dry-run ", "")) + "quit\n")
+    assert [e["code"] for e in events if e["event"] == "command_blocked"] == ["INVALID_TOOL_ARGUMENT"] * 8
+    assert engine["submissions"] == state["tool_calls"] == 0

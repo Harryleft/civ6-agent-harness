@@ -1,6 +1,7 @@
 from dataclasses import asdict
 
 _PENDING_GUIDANCE = {
+    "handoff": ("A hotseat transition is unverified. Only the original controller may check the original handoff.", "pending"),
     "popup": ("The previous popup dismiss may have run. Use the original command to read its receipt without closing again.", "popup dismiss"),
     "replacement": ("The previous game or save replacement is unverified. Inspect the current game before any explicit checkpoint recovery.", "state overview"),
     "save": ("The original save is unverified. Inspect available saves without submitting another save.", "save list"),
@@ -17,6 +18,7 @@ def pending_facts(game) -> dict[str, bool]:
         "diplomacy": game.diplomacy_pending, "congress": game.congress_pending,
         "save": game.save_pending, "replacement": game.replacement_pending,
         "popup": getattr(game, "popup_pending", False),
+        "handoff": getattr(game, "handoff_pending", False),
     }
 
 

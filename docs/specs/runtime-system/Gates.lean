@@ -3,6 +3,7 @@ import Business
 import Turn
 namespace Runtime.Admission
 structure Permissions where
+  handoff : Bool
   save : Bool
   replacement : Bool
   popup : Bool
@@ -11,9 +12,10 @@ structure Permissions where
   turn : Bool
   diplomacy : Bool
 
-def flags (n : Nat) : Permissions := ⟨n.testBit 0, n.testBit 1, n.testBit 2, n.testBit 3, n.testBit 4, n.testBit 5, n.testBit 6⟩
+def flags (n : Nat) : Permissions := ⟨n.testBit 0, n.testBit 1, n.testBit 2, n.testBit 3, n.testBit 4, n.testBit 5, n.testBit 6, n.testBit 7⟩
 
 structure Facts where
+  handoff : Bool
   popup : Bool
   replacement : Bool
   save : Bool
@@ -48,6 +50,7 @@ def pythonAction (p : Permissions) (s : Facts) : Bool :=
 
 def pythonGate (readOnly io : Bool) (p : Permissions) (s : Facts) : Bool :=
   if (readOnly || (!io)) then false else
+  if (s.handoff && (!p.handoff)) then true else
   if (s.popup && (!p.popup)) then true else
   if (s.replacement && (!p.replacement)) then true else
   if (s.save && (!p.save)) then true else

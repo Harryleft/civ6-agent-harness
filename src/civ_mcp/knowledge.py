@@ -3,7 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from civ_mcp._runtime_helpers import is_int, sha256_json
+from civ_mcp._runtime_helpers import dumps_json, is_int, loads_strict, sha256_json
 
 KnowledgeTopic = Literal["civics", "technologies", "districts", "congress", "economy", "resources", "combat", "diplomacy", "victory", "civilizations"]
 KnowledgeLevel = Literal["summary", "brief", "rule", "evidence"]
@@ -14,7 +14,8 @@ QUERY_TIMEOUT = 10.0
 # inside the default checkout. Only this reviewed CLI may execute in-process.
 # Recheck the differential benchmark when admitting another CLI revision.
 _STOCK_QUERY_SHA256 = "1d8113bfc0bf25bfb0c3407b13ca3613d93b954a1a1f67fdc48252533b9739e6"
-DEFAULT_ROOT = Path(__file__).resolve().parents[2] / "civ6_knowledge"
+_BUNDLED_ROOT = Path(__file__).resolve().parents[2] / "civ6_knowledge"
+DEFAULT_ROOT = _BUNDLED_ROOT
 APPLICABILITY = {"status": "static_snapshot", "current_session_verified": False, "action_applicability": "unverified", "active_mods_verified": False, "active_modes_verified": False}
 SEARCH_PROFILE_DETAILS = frozenset({"configuration_enabled_mods", "installed_catalog_gaps", "derived_tables", "language_preference", "missing_optional_tables"})
 _LEVEL_FIELDS = {
@@ -82,12 +83,16 @@ def _standard_query(root, entry_id, level, search):
         return None
     source = _parsed_snapshot(modules["reader"], root, manifest)
     source.verify_files()
+    return source, _snapshot_result(source, query, modules["brief"].compact, entry_id, level, search)
+
+
+def _snapshot_result(source, query, compact, entry_id, level, search):
     if entry_id is None:
         result = query.search_cards(source, search["query"], search["topic"], search["limit"])
     else:
-        result = query.show_card(source, entry_id, level, modules["brief"].compact)
+        result = query.show_card(source, entry_id, level, compact)
     # Preserve the portable CLI's JSON key order for existing consumers.
-    return source, json.loads(json.dumps(result, sort_keys=True, ensure_ascii=False))
+    return loads_strict(dumps_json(result, sort_keys=True))
 
 
 def _error(message: str) -> str:
@@ -109,7 +114,7 @@ def _knowledge_root(combined_err: bool = False) -> Path:
 
 
 async def _legacy_query(root, script, arguments):
-    source = read_snapshot(root, topics=())
+    source = await asyncio.to_thread(read_snapshot, root)
     proc = await asyncio.create_subprocess_exec(
         sys.executable, "-X", "utf8", "-B", str(script), "--root", str(root), *arguments,
         stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
@@ -123,12 +128,33 @@ async def _legacy_query(root, script, arguments):
             try: proc.kill()
             except ProcessLookupError: pass
             await proc.communicate()
-    try: result = json.loads(stdout.decode("utf-8"))
+    try: result = loads_strict(stdout.decode("utf-8"))
     except (ValueError, UnicodeError): raise ValueError("Knowledge query returned invalid UTF-8 JSON") from None
     if not isinstance(result, dict): raise ValueError("Knowledge query did not return a JSON object")
     if proc.returncode != 0 or result.get("status") == "error":
         raise ValueError(result.get("error") or f"Knowledge query failed (exit {proc.returncode})")
     return source, result
+
+
+def _verify_external(source, result, entry_id, level, search):
+    # Never load an external program into this process. Recompute against
+    # the original snapshot using the bundled search and view definitions.
+    query_path = _portable_path(_BUNDLED_ROOT, "query")
+    brief_path = _portable_path(_BUNDLED_ROOT, "brief")
+    if query_path is None or brief_path is None:
+        raise ValueError("Bundled knowledge verifier unavailable")
+    code = query_path.read_bytes().replace(b"\r\n", b"\n")
+    if hashlib.sha256(code).hexdigest() != _STOCK_QUERY_SHA256:
+        raise ValueError("Bundled knowledge query differs from the reviewed version")
+    query = _portable_module(query_path, code)
+    brief = _portable_module(brief_path, brief_path.read_bytes())
+    expected = _snapshot_result(source, query, brief.compact, entry_id, level, search)
+    # Dict equality would accept false as 0 and 1.0 as 1. Compare typed
+    # JSON including the ordered page, totals, provenance and all fields.
+    if dumps_json(result, sort_keys=True) != dumps_json(expected, sort_keys=True):
+        raise ValueError("Knowledge query differs from the standard snapshot result")
+    source.verify_files()
+    return expected
 
 
 def _read_section(card, field, source):
@@ -163,7 +189,8 @@ async def _query(arguments: list[str], *, entry_id: str | None = None, level: Kn
             )
         except TimeoutError:
             raise ValueError("Knowledge query timed out") from None
-        if lookup is None:
+        external = lookup is None
+        if external:
             lookup = await _legacy_query(root, script, arguments)
         source, result = lookup
         if entry_id is None:
@@ -176,6 +203,9 @@ async def _query(arguments: list[str], *, entry_id: str | None = None, level: Kn
         elif result.get("id") != entry_id or any(f not in result for f in _LEVEL_FIELDS[level]):
             raise ValueError("Invalid knowledge entry response")
         source.verify_unchanged()
+        if external:
+            result = await asyncio.to_thread(_verify_external, source, result, entry_id, level, search_arguments)
+            source.verify_unchanged()
         if section is not None:
             return json.dumps(_read_section(result, section, source), ensure_ascii=False)
         profile = source.profile

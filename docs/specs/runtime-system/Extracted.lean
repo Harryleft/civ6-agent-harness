@@ -10,8 +10,8 @@ inductive RowState where
   | recorded | submitting | unknown
   deriving DecidableEq
 
-def pythonOrphan (state : RowState) (old owned : Bool) : Bool :=
-  (old || ((state == .recorded || state == .submitting || state == .unknown) && (!owned)))
+def pythonOrphan (state : RowState) (old owned batch : Bool) : Bool :=
+  (old || batch || ((state == .recorded || state == .submitting || state == .unknown) && (!owned)))
 
 def pythonReject (readOnly receipt detached recovery : Bool) : Bool :=
   ((!readOnly) && receipt) || (detached && (!readOnly) && !recovery)

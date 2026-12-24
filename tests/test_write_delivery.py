@@ -73,11 +73,25 @@ def test_exact_lost_write_is_delivered_once_and_the_session_can_continue(tmp_pat
 
 
 @pytest.mark.parametrize("fault", ["old-token", "different-session", "changed-runtime", "wrong-action", "unknown-action",
-                                    "duplicate-original", "other-tool", "missing-outcome", "wrong-receipt-id"])
+                                    "duplicate-original", "other-tool", "missing-outcome", "wrong-receipt-id",
+                                    "unit", "target", "command", "retired", "boolean-action", "conflicting-client"])
 def test_unrelated_or_inconclusive_receipt_cannot_release_or_ack_a_write(tmp_path, fault):
     def corrupt(runtime, receipt):
         row, = receipt["requests"]
-        if fault == "old-token":
+        if fault == "unit":
+            row["arguments"]["unit_id"] = 8
+        elif fault == "target":
+            row["arguments"]["target_x"] += 1
+        elif fault == "command":
+            row["arguments"]["action"] = "move"
+        elif fault == "retired":
+            receipt["retirement_reason"] = "verified_checkpoint"
+        elif fault == "boolean-action":
+            row["action_request_id"] = True
+            receipt["outcome"]["data"]["action_confirmation"]["data"]["request_id"] = 1
+        elif fault == "conflicting-client":
+            row["confirmation_client_request_ids"] = [row["client_request_id"]]
+        elif fault == "old-token":
             row["client_request_id"] = "0" * 32
         elif fault == "different-session":
             row["session_id"] = "old-runtime"
@@ -177,3 +191,86 @@ def test_open_borders_lost_refusal_is_bound_to_its_diplomatic_intent(tmp_path, f
         asyncio.run(run())
     finally:
         journal.close()
+
+
+@pytest.mark.parametrize("fault", ["session", "action", "ordinal", "tool", "nested_error", "nested_result",
+                                   "unavailable", "memory_error", "duplicate_action"])
+def test_lost_query_requires_the_same_durable_confirmation(tmp_path, fault):
+    def corrupt(runtime, receipt):
+        row, = receipt["requests"]
+        nested = receipt["outcome"]["data"]["action_confirmation"]
+        if fault == "session":
+            row["session_id"] = "another"
+        elif fault == "action":
+            row["action_request_id"] = "f" * 32
+        elif fault == "ordinal":
+            row["journal_id"] = receipt["journal_id"] = 999
+        elif fault == "tool":
+            receipt["tool"] = "get_cities"
+        elif fault == "nested_error":
+            nested["code"] = "OUTCOME_UNKNOWN"
+        elif fault == "nested_result":
+            nested["message"] = "some other result"
+        elif fault == "unavailable":
+            runtime["crash_recovery"] = {"status":"unavailable", "next_command":"pending"}
+        elif fault == "memory_error":
+            runtime["last_action_confirmation"]["code"] = "OUTCOME_UNKNOWN"
+        else:
+            receipt["requests"].append(dict(row, journal_id=2))
+            receipt["journal_id"] = 2
+
+    _, state, events, engine, evidence = run_fake(
+        tmp_path, "unit attack 2 12 20\nunit list\npending\nquit --abandon\n",
+        scenario="attack-receipt", drop_reply="get_units", corrupt_delivery=corrupt)
+    assert engine["attack_writes"] == 1
+    assert RuntimeJournal(tmp_path / "runtime-journal").delivery() is not None
+    assert state["transport_unknown"]["tool"] == "get_units"
+    assert not (evidence.path / "transport-recovered.json").exists()
+    assert not any(event.get("recovered_confirmation") for event in events)
+
+
+@pytest.mark.parametrize("fault", ["before", "after", None])
+def test_lost_query_ack_retry_preserves_original_evidence(tmp_path, fault):
+    _, state, events, engine, evidence = run_fake(
+        tmp_path, "unit attack 2 12 20\nunit list\npending\npending\nquit\n",
+        scenario="attack-receipt", drop_reply="get_units", ack_fault=fault)
+    assert engine["attack_writes"] == 1
+    assert sum(e.get("code") == "RUNTIME_ACK_FAILED" for e in events) == int(bool(fault))
+    assert not state.get("transport_unknown") and not state["unresolved_on_exit"]
+    proof = json.loads((evidence.path / "transport-recovered.json").read_text())
+    assert proof["runtime_receipt"]["journal_id"] == proof["lost_query"]["journal_id"]
+    assert proof["runtime_receipt"]["outcome"]["data"]["action_confirmation"] == proof["action_confirmation"]
+    assert RuntimeJournal(tmp_path / "runtime-journal").delivery() is None
+
+
+@pytest.mark.parametrize("command", ["pending --ack 1", 'call ack_runtime_result {"receipt_id":1}'])
+def test_manual_ack_also_checks_lost_query_owner(tmp_path, command):
+    def other_session(_, receipt):
+        receipt["requests"][0]["session_id"] = "other"
+
+    _, state, events, engine, _ = run_fake(
+        tmp_path, f"unit attack 2 12 20\nunit list\n{command}\nquit --abandon\n",
+        scenario="attack-receipt", drop_reply="get_units", corrupt_delivery=other_session)
+    assert engine["attack_writes"] == 1
+    assert any(e.get("code") == "RUNTIME_ACK_FAILED" for e in events)
+    assert state["transport_unknown"]["tool"] == "get_units"
+    assert RuntimeJournal(tmp_path / "runtime-journal").delivery()["journal_id"] == 1
+
+
+def test_query_proof_disk_error_leaves_confirmation_and_receipt(tmp_path, monkeypatch):
+    from civ_api import Evidence
+    save = Evidence.json
+
+    def fail(self, name, value):
+        if name == "transport-recovered":
+            raise OSError("disk full before acknowledgement")
+        return save(self, name, value)
+
+    monkeypatch.setattr(Evidence, "json", fail)
+    _, state, events, engine, _ = run_fake(
+        tmp_path, "unit attack 2 12 20\nunit list\npending\nquit --abandon\n",
+        scenario="attack-receipt", drop_reply="get_units")
+    assert engine["attack_writes"] == 1
+    assert state["transport_unknown"]["tool"] == "get_units"
+    assert RuntimeJournal(tmp_path / "runtime-journal").delivery()["journal_id"] == 1
+    assert next(e for e in events if e["event"] == "pending")["evidence_error"]["file"] == "transport-recovered.json"

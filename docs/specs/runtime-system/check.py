@@ -32,6 +32,7 @@ INTERRUPT = RECOVER | {"dismiss_popup"}
 BALLOT = {"open_world_congress", "queue_wc_votes"}
 REPLY = {"respond_to_diplomacy", "respond_to_trade", "negotiate_incoming_trade"}
 POLICY = {
+    "handoff": {"begin_hotseat_turn", "end_hotseat_turn"},
     "save": RECOVER, "replacement": RECOVER, "popup": INTERRUPT, "action": INTERRUPT,
     "congress": INTERRUPT | BALLOT | {"end_turn"},
     "turn": INTERRUPT | BALLOT | REPLY | {"end_turn"},
@@ -108,9 +109,13 @@ async def routes(tools):
                                    outcome=ResultText("", kind="action", status="not_submitted",
                                                       data={"submitted": False}).outcome)
                     lost = dict(tool=name, arguments=args, client_request_id="a"*32)
-                    assert debug._matches_write_delivery(receipt, lost, "s"), (name, tool, args)
-                    assert not debug._matches_write_delivery(receipt, lost, "foreign")
-                    assert not debug._matches_write_delivery(receipt, dict(lost, client_request_id="b"*32), "s")
+                    schema = tools[name].parameters
+                    assert debug._matches_write_delivery(receipt, lost, "s", schema), (name, tool, args)
+                    assert not debug._matches_write_delivery(receipt, lost, "foreign", schema)
+                    assert not debug._matches_write_delivery(receipt, dict(lost, client_request_id="b"*32), "s", schema)
+                    for field in params:
+                        corrupted = dict(row, arguments={k: v for k, v in params.items() if k != field})
+                        assert not debug._matches_write_delivery(dict(receipt, requests=[corrupted]), lost, "s", schema), (name, field)
     return hits
 
 
@@ -287,7 +292,8 @@ async def takeover(work):
                     raise TimeoutError("ack unavailable")
 
             cli = debug.DebugSession(None, NS(summary={"run_id": "test"}, json=save), {}, lambda _: None, True)
-            cli.transport_unknown = {"tool": "restart_and_load", "client_request_id": token}
+            cli.tools["restart_and_load"] = NS(inputSchema=server.mcp._tool_manager.get_tool("restart_and_load").parameters)
+            cli.transport_unknown = {"tool": "restart_and_load", "arguments": {"save_name": "test"}, "client_request_id": token}
             cli.acknowledge_runtime_result = ack
             fail = failure
             if fail != "none":

@@ -116,6 +116,12 @@ def test_restarted_controller_reads_only_the_original_purchase(tmp_path, kind, f
         ctx, restarted = new_runtime()
         try:
             assert (await action(ctx, *args)).outcome["data"]["submitted"] is False
+            before = restarted.journal.requests()
+            recovery = json.loads(await server.get_runtime_status(ctx))["crash_recovery"]
+            assert recovery["requests"] == before
+            expected = "save list" if fault == "replacement_pending" else f"pending --probe {original['journal_id']}"
+            assert recovery["next_command"] == expected
+            assert restarted.journal.requests() == before and restarted.journal.delivery() is None
             assert (await server.probe_runtime_action(ctx, original["journal_id"] + 1)).outcome["status"] == "unknown"
             if fault == "refused_recovery":
                 # Empty input is refused before disconnect or any checkpoint/file read.

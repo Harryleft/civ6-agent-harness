@@ -7,6 +7,7 @@ from civ_mcp.snapshot import pending_requests
 
 
 class GateState(Protocol):
+    handoff_pending: bool
     popup_pending: bool
     replacement_pending: bool
     save_pending: bool
@@ -28,6 +29,7 @@ class GateState(Protocol):
 
 
 _DIRECT_GUIDANCE = {
+    "handoff": "An unresolved hotseat transition still owns the current seat.",
     "replacement": "Load or save completion is not confirmed; inspect or recover before gameplay.",
     "save": "Load or save completion is not confirmed; inspect or recover before gameplay.",
     "diplomacy": "Native diplomacy attempt is pending; confirm its original request or use explicit recovery.",
@@ -57,7 +59,7 @@ class Gate:
         game, capability = self.game, operation(name)
         if capability.readonly or not capability.game_io:
             return None
-        for domain in ("popup", "replacement", "save"):
+        for domain in ("handoff", "popup", "replacement", "save"):
             if getattr(game, f"{domain}_pending") and not capability.allows_pending(domain):
                 return self._blocked(domain, direct)
         for domain in (("diplomacy", "turn", "congress") if direct else ("congress", "diplomacy", "turn")):

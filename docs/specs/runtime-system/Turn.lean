@@ -115,4 +115,71 @@ theorem advanceRequiresEvidence (before : Nat) (after : Option Nat) (sameWorld e
 #print axioms statusExact
 #print axioms processingExact
 #print axioms localReadyExact
+
+-- The first component of pcall controls entry. Extra returns are ignored
+-- by Lua's assignment to exactly two locals; zero results supply nil.
+theorem protectedReturns (values : Option (List V)) (b : Bool) :
+    asBool (readBoolean values) = some b ↔
+      ∃ tail, values = some (.flag b :: tail) := by
+  cases values with
+  | none => simp [readBoolean,asBool,both,choose,truth]
+  | some xs =>
+    cases xs with
+    | nil => simp [readBoolean,asBool,both,choose,truth,flagType]
+    | cons x xs =>
+      cases x <;> simp [readBoolean,asBool,both,choose,truth,flagType]
+
+def allThree (a b c : Option Bool) : Option Bool :=
+  if [a,b,c].contains (some false) then some false else
+  if [a,b,c].contains none then none else some true
+
+theorem tacticalExact (a b c : Option Bool) :
+    turnBoth (turnBoth (tri a) (tri b)) (tri c) = tri (allThree a b c) ∧
+    pyAll a b c = tri (allThree a b c) ∧
+    (allThree a b c = some false ↔ a = some false ∨ b = some false ∨ c = some false) := by
+  rcases a with _ | (_|_) <;> rcases b with _ | (_|_) <;> rcases c with _ | (_|_)
+  all_goals decide +kernel
+
+def Tactical.moves (f : Tactical) :=
+  allThree f.auto_end_turn f.allow_tactical_commands f.first_ready_unit_present
+
+def Tactical.attack (f : Tactical) :=
+  allThree f.city_range_turn_blocking f.allow_tactical_commands f.city_range_notification
+
+theorem luaTactical (f : Tactical) :
+    luaMoves f = tri f.moves ∧ luaAttack f = tri f.attack :=
+  ⟨(tacticalExact ..).1,(tacticalExact ..).1⟩
+
+theorem triSame (x y : Option Bool) : tri x = tri y ↔ x = y := by
+  cases x <;> cases y <;> simp [tri]
+
+theorem summaryExact (f : Tactical) (moves attack : Option Bool) :
+    summariesOK f moves attack = true ↔ moves = f.moves ∧ attack = f.attack := by
+  simp only [summariesOK, (tacticalExact ..).2.1]
+  simp [triSame,Tactical.moves,Tactical.attack]
+
+-- A mismatched packet cannot obtain LOCAL_READY even when its reason and
+-- both summary bits have been changed consistently with each other.
+theorem readyFromFacts (a c p : V) (errors : Bool) (f : Tactical)
+    (blocker queued moves attack : Option Bool) (reason : V) :
+    (summariesOK f moves attack = true ∧ reason = pyReason blocker queued moves attack ∧
+      pyPhase (parseFlag (fact a)) (parseFlag (fact c)) (readUI p)
+        errors (localClass blocker queued moves attack) = .text "LOCAL_READY") ↔
+    (a = .flag true ∧ c = .flag true ∧ p = .flag false ∧ errors = false ∧
+      reason = .text "NONE" ∧ blocker = some false ∧ queued = some false ∧
+      moves = some false ∧ attack = some false ∧
+      (f.auto_end_turn = some false ∨ f.allow_tactical_commands = some false ∨
+        f.first_ready_unit_present = some false) ∧
+      (f.city_range_turn_blocking = some false ∨ f.allow_tactical_commands = some false ∨
+        f.city_range_notification = some false)) := by
+  rw [localReadyExact, summaryExact, ← (tacticalExact ..).2.2, ← (tacticalExact ..).2.2]
+  have clear : pyReason (some false) (some false) (some false) (some false) = .text "NONE" := rfl
+  change _ ↔ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ f.moves = some false ∧ f.attack = some false
+  grind
+
+#print axioms protectedReturns
+#print axioms tacticalExact
+#print axioms luaTactical
+#print axioms summaryExact
+#print axioms readyFromFacts
 end Runtime.Lang

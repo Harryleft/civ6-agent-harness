@@ -33,4 +33,29 @@ def later (before : Nat) : Option Nat → V
 def pyAdvance (before : Nat) (after : Option Nat) (ready : V) (sameWorld : Bool) : V :=
   (both .py (.flag after.isSome) (both .py (later before after) (both .py (same ready (.flag true)) (.flag sameWorld))))
 
+def readBoolean (values : Option (List V)) : V :=
+  let r := match values with
+    | none => (V.flag false, V.text "error")
+    | some xs => (V.flag true, xs.headD .absent)
+  choose .lua (both .lua r.1 (flagType r.2)) r.2 .absent
+
+def turnBoth (a b : V) : V :=
+  choose .lua (either .lua (same a (.flag false)) (same b (.flag false))) (.flag false)
+    (choose .lua (both .lua (same a (.flag true)) (same b (.flag true))) (.flag true) .absent)
+
+def pyAll (a b c : Option Bool) : V :=
+  (choose .py (either .py (same (.flag false) (tri a)) (either .py (same (.flag false) (tri b)) (same (.flag false) (tri c)))) (.flag false) (choose .py (either .py (same .absent (tri a)) (either .py (same .absent (tri b)) (same .absent (tri c)))) .absent (.flag true)))
+
+structure Tactical where
+  auto_end_turn : Option Bool
+  city_range_turn_blocking : Option Bool
+  allow_tactical_commands : Option Bool
+  first_ready_unit_present : Option Bool
+  city_range_notification : Option Bool
+
+def luaMoves (f : Tactical) := (turnBoth (turnBoth (tri f.auto_end_turn) (tri f.allow_tactical_commands)) (tri f.first_ready_unit_present))
+def luaAttack (f : Tactical) := (turnBoth (turnBoth (tri f.city_range_turn_blocking) (tri f.allow_tactical_commands)) (tri f.city_range_notification))
+def summariesOK (f : Tactical) (moves attack : Option Bool) :=
+  !((tri moves != pyAll f.auto_end_turn f.allow_tactical_commands f.first_ready_unit_present) || (tri attack != pyAll f.city_range_turn_blocking f.allow_tactical_commands f.city_range_notification))
+
 end Runtime.Lang

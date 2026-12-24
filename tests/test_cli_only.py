@@ -111,11 +111,12 @@ def test_hotseat_cli_uses_real_controller_stdio_but_previews_do_not_touch_game(t
     params,pending=hotseat_server(ROOT,0,run)
     evidence=Evidence(ROOT,['hotseat-cli-preview'],str(tmp_path/'proof'))
     state,events={},[]
-    commands='hotseat begin --dry-run\nhotseat end --dry-run\nhotseat actions \'[]\' --dry-run\npending\nquit\n'
+    commands='hotseat begin --dry-run\nhotseat end --dry-run\nhotseat actions \'[{"tool":"get_units"}]\' --dry-run\nhotseat actions \'[]\' --dry-run\npending\nquit\n'
     status=asyncio.run(serve(evidence,state,offline=False,timeout=10,source=StringIO(commands),emit=events.append,server=params,shared_pending_path=pending))
     assert status=='PASS' and state['tool_calls']==0 and state['mcp_session_closed']
     assert state['runtime']['connected']is False and state['runtime']['shared_pending']is None
     assert len([e for e in events if e['event']=='dry_run'])==3
+    assert "INVALID_TOOL_ARGUMENT" in str(events)
     assert not pending.exists()
 
 

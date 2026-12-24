@@ -18,7 +18,7 @@ theorem actionExact (p : Permissions) (s : Facts) : pythonAction p s = conflicts
   grind
 
 def barred (p : Permissions) (s : Facts) : Bool :=
-  (s.save && !p.save) || (s.popup && !p.popup) || (s.replacement && !p.replacement) ||
+  (s.handoff && !p.handoff) || (s.save && !p.save) || (s.popup && !p.popup) || (s.replacement && !p.replacement) ||
   (s.diplomacy && !p.diplomacy) || (s.turn && !p.turn) ||
   (s.congress && s.congressRefuses && !p.congress) || conflicts p s
 

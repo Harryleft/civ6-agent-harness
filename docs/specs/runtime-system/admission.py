@@ -201,6 +201,7 @@ structure Permissions where
 def flags (n : Nat) : Permissions := ⟨{policy}⟩
 
 structure Facts where
+  handoff : Bool
   popup : Bool
   replacement : Bool
   save : Bool

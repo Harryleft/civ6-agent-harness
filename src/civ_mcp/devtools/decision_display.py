@@ -6,7 +6,7 @@ from civ_mcp.devtools.turn_timing import DECISION_CHECKS, valid_identity
 from civ_mcp.results import explicit_outcome
 
 CORE = frozenset(("overview", "units", "cities", "threats", "victory", "notifications", "blockers", "outcome"))
-PENDING = frozenset(("action", "turn", "diplomacy", "congress", "save", "replacement", "popup"))
+PENDING = frozenset(("action", "turn", "diplomacy", "congress", "save", "replacement", "popup", "handoff"))
 REPLACEMENT_TOOLS = frozenset(("load_save", "load_game_save", "reload_game_save", "kill_game", "return_to_main_menu", "launch_game",
     "load_save_from_menu", "restart_and_load", "restart_run", "run_lua", "begin_hotseat_turn", "end_hotseat_turn"))
 _ENC, _PATCH_ENC, _ENTITIES = "decision-lines-v1", "line-splices-v1", {"cities", "units"}

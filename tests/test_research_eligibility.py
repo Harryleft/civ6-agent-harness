@@ -225,3 +225,32 @@ def test_selected_research_must_match_receipt_details_and_submission(field):
     conn.damaged = False
     assert asyncio.run(state.set_research("TECH_POTTERY")) == 'RESEARCHING|TECH_POTTERY'
     assert conn.writes == (1, 0, 0)
+
+
+@pytest.mark.parametrize("category,table,target,field", [
+    ("tech", "Technologies", "TECH_POTTERY", "TechnologyType"),
+    ("civic", "Civics", "CIVIC_PARTIAL", "CivicType"),
+])
+@pytest.mark.parametrize("damage", ["sentinel", "name", "hash_after_submit"])
+def test_selection_requires_stable_research_identity(category, table, target, field, damage):
+    conn = SelectionConn()
+    state = GameState(conn)
+    ctx = make_ctx(game=state)
+    row = conn.lua.globals().GameInfo[table][target]
+    if damage == "hash_after_submit":
+        conn.lose_reply = True
+        assert "OUTCOME_UNKNOWN" in asyncio.run(server.set_research(ctx, target, category))
+        row.Hash += 1
+    elif damage == "sentinel":
+        row.Index = -1
+        conn.lua.execute("current_tech=-1;current_civic=-1")
+    else:
+        row[field] = "DIFFERENT"
+    result = asyncio.run(server.set_research(ctx, target, category))
+    if damage == "hash_after_submit":
+        assert "OUTCOME_UNKNOWN" in result and conn.writes == (1, 0, 0)
+        row.Hash -= 1
+        assert asyncio.run(server.set_research(ctx, target, category)).outcome["status"] == "confirmed"
+        assert conn.writes == (1, 0, 0)
+    else:
+        assert "CHOICE_REFUSED" in result and conn.writes == (0, 0, 0)

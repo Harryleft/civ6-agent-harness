@@ -303,7 +303,7 @@ def batch_guard():
     )
     reject = structured.body[-1]
     assert ast.unparse(reject.body[0]) == ast.unparse(tags.body[0]) == "break"
-    assert ast.unparse(structured.orelse[-1]) == "if not operation(name).readonly:\n    break"
+    assert ast.unparse(structured.orelse[-1]) == "if not operation(name).readonly or _unresolved_read(result):\n    break"
     formula = translate(
         reject.test,
         {

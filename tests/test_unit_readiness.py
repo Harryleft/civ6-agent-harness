@@ -106,3 +106,64 @@ def test_skip_rejects_truncated_or_contradictory_roster_before_moving_any_unit()
         result = asyncio.run(GameState(conn).skip_remaining_units())
         assert conn.lua.eval("#submissions") == 0, result
         assert result.outcome['status'] == 'not_submitted'
+
+
+def test_batch_pins_full_native_id_even_if_generation_is_zero():
+    class Recycled(ReadyConn):
+        async def execute_write(self, source):
+            rows = await super().execute_write(source)
+            if "READY_UNIT|0" in rows:
+                self.lua.execute("units[0].id=262144")
+            return rows
+    conn = Recycled()
+    conn.lua.execute("units={};addUnit(0,true,0);addUnit(196609,true,0)")
+    state = GameState(conn)
+    result = asyncio.run(state.skip_remaining_units())
+    assert conn.lua.eval("#submissions") == 0
+    assert result.outcome["data"]["stopped_unit"] == 0
+    assert result.outcome["data"]["completed_units"] == []
+    assert asyncio.run(state.skip_unit(0)).startswith("SKIPPED|unit:262144|")
+    assert conn.lua.eval("#submissions") == 1
+
+
+def test_batch_validates_all_owners_and_identifiers_before_first_send():
+    for addition in ("addUnit(4294967297,true,0)", "addUnit(262144,true,0)",
+                     "addUnit(196609,true,0).GetOwner=function() return 4 end"):
+        conn = ReadyConn()
+        conn.lua.execute(addition)
+        result = asyncio.run(GameState(conn).skip_remaining_units())
+        assert conn.lua.eval("#submissions") == 0, addition
+        assert result.outcome["status"] == "not_submitted"
+
+
+def test_batch_rejects_noncanonical_or_out_of_range_roster_before_any_submission():
+    class Invalid(ReadyConn):
+        async def execute_write(self, source):
+            rows = await super().execute_write(source)
+            if "READY_UNIT|196608" in rows:
+                return self.change(rows)
+            return rows
+    for change in (
+        lambda rows: ["READY_UNIT|0196608", rows[-1]],
+        lambda rows: ["READY_UNIT|196608", "READY_UNIT|4294967297", "OK:READY_UNITS|196608,4294967297"],
+        lambda rows: ["READY_UNIT|196608", "READY_UNIT|262144", "OK:READY_UNITS|196608,262144"],
+    ):
+        conn = Invalid()
+        conn.change = change
+        result = asyncio.run(GameState(conn).skip_remaining_units())
+        assert conn.lua.eval("#submissions") == 0, result
+        assert result.outcome["status"] == "not_submitted"
+
+
+def test_batch_stops_before_second_order_on_unstructured_success(monkeypatch):
+    conn = ReadyConn()
+    conn.lua.execute("addUnit(196609,true,0)")
+    seen = []
+    async def opaque(self, unit_id, kind, *, scope):
+        seen.append(unit_id)
+        return "SKIPPED|unverified"
+    monkeypatch.setattr(GameState, "_set_unit_readiness", opaque)
+    result = asyncio.run(GameState(conn).skip_remaining_units())
+    assert seen == [196608]
+    assert result.outcome["status"] == "stopped"
+    assert result.outcome["data"]["completed_units"] == []

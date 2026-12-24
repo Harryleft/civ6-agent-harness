@@ -11,23 +11,270 @@ th,td{padding:.6em .4em;vertical-align:top;text-align:left;border-bottom:1px sol
 th{background:#eff5f5}th:first-child{width:24%}strong{color:#00645e}
 code,pre{font: .9em/1.5 ui-monospace,monospace;overflow-wrap:anywhere}pre{white-space:pre-wrap;background:#f1f5f6;padding:1em}
 .lead{padding:.9em 1em;border-left:4px solid #137872;background:#edf7f4}footer{margin-top:2em}
+figure{margin:1.3em 0}.flow td:nth-child(2){font-variant-numeric:tabular-nums}.flow b{background:#d5efea;color:#004d49;border-radius:4px;padding:.1em .3em}td{overflow-wrap:anywhere}
 @media print{body{font-size:11pt;padding:0}tr,pre,p{break-inside:avoid}h2,h3{break-after:avoid}}
 </style>
 <main>
-<small>Civ6 Agent Harness　/　基线 f69d6824 加本地修复</small>
+<small>Civ6 Agent Harness　/　基线 474f3136 加本地修复</small>
 <h1>系统级工程正确性验证</h1>
-<p class="lead"><strong>已证明请求协议的部分全局性质。整项目的工程正确性仍未证成。</strong> 在下述模型与运行假设下，失联请求未解决时，其他请求交错执行也无法放行普通写入。一次错误签收或任意多次错误签收，都不能解除回执阻断。对每个操作的业务效果，仍须证明完整的源码语义。未连接真实游戏，不涉及策略胜率。</p>
-<h2>本轮结论与证据</h2>
-<p><strong>149 条入口的指定判断已完成组合证明。完整业务效果仍为 0 / 149。</strong> <a href="assumptions.md">10 类外部接口假设</a>列明了游戏行为、传输和存档边界。<a href="obligations.csv">逐项清单</a>的 <code>engine_dependencies</code> 表示外部依赖，<code>decision_scope</code> 表示此次比较的具体判断，<code>success_obligation</code> 是还需完整证明的业务条件。没有把成功条件写成外部假设。</p>
+<p class="lead"><strong>政体变更已连通带前提的确认路径。完整实现等价性仍为 0 / 149。</strong> 149 条规约均已检查公开工具名、实参和入口判断。<a href="#families">按业务族查看</a>已有条件证明和未完成的规约。</p>
+<p>按<a href="#assumptions">E1–E10</a>约定核对项目源码，CPython、Lua 5.1、SQLite 和 MCP SDK 依其公开语义建模。状态效果以核对过的原生读取或对应事件为准。后续变化另记，不能改写原回执。全部验证均在本机离线进行。</p>
+<h2 id="equivalence">政体变更何时算生效</h2>
+<p><a href="contracts.tsv">原规约</a>要求当前政体等于请求政体。修复前，三种情况在公共动作封装里都被写成 <code>confirmed</code>。修复后，目标 <code>GOVERNMENT_OLIGARCHY</code>（索引 2）的 MCP 结构化响应和 SQLite 回执一致。原生接口由<a href="../../../tests/test_player_choices.py">离线夹具</a>提供。</p>
+<table>
+<tr><th>初始条件</th><th>文本结果</th><th>回读政体</th><th>结构化状态</th></tr>
+<tr><td>立即生效</td><td><code>GOVERNMENT_CHANGED</code></td><td>2</td><td>confirmed</td></tr>
+<tr><td>已选中目标</td><td><code>GOVERNMENT_UNCHANGED</code></td><td>2</td><td>confirmed</td></tr>
+<tr><td>第 41 回合启动，过渡期 3 回合</td><td><code>GOVERNMENT_CHANGE_STARTED</code>，预计第 44 回合结束</td><td>−1</td><td>started</td></tr>
+</table>
+<p><a href="Government.lean">confirmedEffective</a> 核对目标名称、索引、哈希、无政府期和考虑标记。过渡分支另要求原生请求获接受、变更标记成立、过渡期结束回合符合计算。<code>started</code> 表明这次提交已获证实，允许继续推进回合，不预言第 44 回合的结果。自动批处理仍仅在确认生效时继续。</p>
+<p><a href="Observation.lean">freshCalls</a> 进一步检查新令牌下的调用顺序。保留原政体只需交回考虑标记，真正变更则先调用目标哈希，再交回标记。<code>governmentPreflight</code> 检查开窗、解锁与当前玩家的操作条件。重复令牌不再提交。</p>
+<p><a href="Selections.lean">requestedGovernmentEffective</a> 把 JSON 原始请求与令牌、目标、玩家和原生读数相连。<a href="Observation.lean">observedGovernment、startedNeverPromoted 和 recordedPhase</a> 对任意有限的已分类读取序列，核对首条有效证据及日志所存状态。缺读可重试，身份冲突不能被后续读数覆盖。<a href="choice_effects.py">延迟对照</a>中，两条轨迹读到 2，交付时分别为 2 和 0。<a href="ChoiceText.lean">lastReadBoundary</a> 说明只有既往读数时无法判断任意后续状态。</p>
+<h3>从请求字节到政体回执</h3>
+<p><a href="GovernmentSession.lean">governmentSession</a> 由原始请求和重复请求的 SDK 投影提取各自的客户端编号，并核对重复请求的政体目标。它使用 <a href="GovernmentDispatch.lean">dispatchDelivery</a> 对原请求与重复确认的交付分支作双向检查。在表中列出的前提下，返回 <code>confirmed</code> 且数据库为指定状态，当且仅当原始参数和门禁通过、允许回读、首份有效证据显示目标政体已生效、交付事务提交，且响应和数据库逐项相符。</p>
+<table>
+<tr><th>环节</th><th>已证明的关系</th></tr>
+<tr><td>解析与提交</td><td><a href="ScopeSetup.lean">prepareExact</a> 从初始命令的报文读取文明、玩家、种子与回合，核对已知世界和二进制浮点数的精确表示范围。<a href="GovernmentDispatch.lean">governmentDispatch</a> 连接原始 JSON、门禁、作用域、请求目标与玩家。<code>sentOnlyOnce</code> 规定变更和确认标记的调用条件，并排除重复调用。</td></tr>
+<tr><td>原生输出与回读</td><td><a href="Channel.lean">channelExact</a> 处理上下文前缀、无关帧、结束帧与中断。<a href="ChoiceOutput.lean">printedDelivery</a> 与 <a href="GovernmentWire.lean">governmentLines</a> 核对行前缀、唯一性、列数、令牌、目标与标签。<a href="ScopeWire.lean">printedScope</a> 从同一批报文解析读数两端的身份。<a href="ScopeTrace.lean">scopeWindow</a> 和 <a href="GovernmentRun.lean">nativePolling</a> 区分可重试的缺失和持续阻断的冲突。</td></tr>
+<tr><td>回执内容</td><td><a href="GovernmentReceipt.lean">governmentResult</a> 和 <a href="GovernmentDecision.lean">governmentStarted</a> 分别判定生效与过渡。<a href="GovernmentReply.lean">selectedPayload</a> 从首次有效报文取得文本，核对两组十进制捕获值和原生过渡期。<a href="GovernmentFlow.lean">governmentFlow</a> 连接状态、请求号、目标、消息和数据库交付。<a href="GovernmentOutput.lean">sdkJournalAgreement</a> 把这些结果与 <a href="WireEnvelope.lean">MCP 封装</a>交给 SDK 的文本和结构化字段逐项对应，另验证回滚时没有生成已提交回执。</td></tr>
+<tr><td>日志与中断</td><td><a href="JournalText.lean">requestColumn</a> 核对 JSON 参数列的转义与解码。<a href="JournalStages.lean">deliveryPrepared</a> 处理首次发送、带客户端编号的重复确认和不带编号的重复确认。<a href="GovernmentLedger.lean">governmentTransaction</a> 核对原请求快照、确认行删除、其他行不变和提交失败回滚。<a href="Interrupted.lean">cutAfterSend</a> 验证进入发送后遭遇取消，清理成功则保留未知请求，清理失败则保留提交中请求。</td></tr>
+<tr><td>尚缺的源码对应</td><td>定理输入仍包含门禁读数、原生调用轨迹、原请求与重复确认的运行时关联及事务结果。原生报文依赖 E1，十进制输出按 Lua 的精确整数格式建模。还需从实际异步执行推出这些输入、请求所有权、首次与重复确认的对应关系，以及调用被拒、异常、进程接管和 SDK 最终序列化的全部效果。当前的无证据分支仅说明不能生成已核准回执。</td></tr>
+</table>
+<p><a href="government_replay.py">10 个离线场景</a>通过真实 stdio 处理器、MCP SDK、业务函数、内存 FireTuner 帧、Lua 5.1 和临时 SQLite 库。覆盖变更、保持原政体、进入无政府期、丢回包、延迟生效后带编号与无编号的重复确认、提交失败、回合冲突、原生抛错和拒绝。另在发送后注入一次取消，验证异常传播和请求保留。原生游戏接口使用离线夹具。</p>
+<p>修复了两个边界错误。原生回读中切换回合时，末端身份核对现在会阻止确认。大整数过渡期改用精确十进制输出，结束回合超出安全范围时在发送前拒绝。</p>
+<p>另用 2,170 组去重的回执行对照 Python 和 Lean。30 组确认生效、15 组确认启动、2,125 组未确认。两边分类一致。样例覆盖行顺序、重复与丢失、令牌错误、中文、标点、前导零和错误前缀。此对照只检验分类，不证明任意输入下的解释器等价。</p>
+<p>还修复了 JSON Unicode 转义在 Lua 5.1 中变成另一个标识的问题。原实现可能把 <code>GOVERNMENT_政</code> 发给 <code>GOVERNMENT_u653f</code>。现在直接传 UTF-8，拒绝会破坏回执行的分隔符、控制字符和无法按原值回传的献词索引。<a href="ChoiceText.lean">targetSpelling</a> 核对字符串转义及按竖线分隔的结果。</p>
+<p><a href="../../../tests/test_research_eligibility.py">科技和市政回归</a>复现了空队列索引 −1、错误名称和提交后哈希变化三类误判。修复后拒绝前两种情况，第三种保持未知，恢复原映射后可回读，未再次提交。<a href="Selections.lean">researchOperation 与 researchReadback</a> 核对操作类型、参数和原目标。<code>dedicationReadback</code> 检查时代、已选列表无重复、索引和可用名额。</p>
+<h2>城市编号和两次读取</h2>
+<p><a href="../../../tests/test_query_support.py">相邻编号反例</a>中，请求城市 9007199254740993，Lua 5.1 读取到 9007199254740992，原增长报告仍标为 <code>ready</code>。增长和劳动力查询现仅接受 0 至 9007199254740991 的整数编号。增长查询不指定城市时仍可读取全部自有城市。</p>
+<p><a href="city_reads.py">提取器</a>检查两处 Python 参数构造、Lua 读取顺序及关键判断。<a href="CityScope.lean">growthRechecked 与 growthRequested</a> 核对匹配城市的归属、去重及前后列表，允许顺序变化。<code>workforceRechecked</code> 核对两次匹配的唯一城市、坐标、人口与归属。<code>reportScope</code> 核对世界字段、读取异常和缺失标记对主体数据与状态的影响。定理以筛选前的列表、成功读取的值或失败标记为输入。仍需证明逐项读取时点、派生数值、地块和专家席位、摘要与输出序列化。</p>
+<h2>知识库搜索与外部结果复核</h2>
+<p>在临时知识库中，外部程序把 Pottery 的旧结果交给 Writing 请求。服务原先只核对字段和条数，仍返回 <code>TECH_POTTERY</code>。现在 <a href="../../../src/civ_mcp/knowledge.py">外部查询复核</a>在父进程读取的原快照上，按同一组参数重新运行仓库查询。外部程序仍在子进程执行。搜索和单条详情均须与标准结果一致。</p>
+<p>忽略 JSON 对象的键顺序和排版。数组顺序、筛选、总数、来源、数字类型及字段内容必须一致，重复键直接拒绝。通过比对后复查规则文件与清单，返回标准结果。在仓库完整知识库的临时副本上，5 组搜索、4 种详情层级和 1 组字段读取通过两条路径返回完全相同的文本。<a href="../../../tests/test_knowledge_reader.py">回归用例</a>包括原查询错配、重排、漏项、四种详情层级、规则字段投影前的类型变化和查询期间文件变化。</p>
+<p><a href="knowledge_reads.py">提取器</a>检查查询与复核分支。<a href="KnowledgeScope.lean">knowledgeMatches、knowledgePage</a> 核对名称、别名、主题、回退、条数、截断和页内容。<code>externalExact</code> 和 <code>externalMismatch</code> 刻画接受条件及任意不一致时的拒绝。<code>externalPage</code> 把复核与标准页关联起来。定理从有序卡片、规范 JSON 文本和文件核对结果开始，快照装载、序列化保真、各层次视图与错误封装仍需单独证明。</p>
+<h2>已完成的等价证明及其前提</h2>
+<table>
+<tr><th>范围</th><th>已证明</th><th>仍需证明</th></tr>
+<tr><td>JSON 文本到请求</td><td><a href="Lexemes.lean">转义、整数与浮点词法</a>、<a href="JsonText.lean">分词</a>、<a href="JsonTree.lean">数组与对象文法</a>。<code>documentExact</code> 双向比较可执行解析器与归纳文法，保留键序和重复键。<code>textToTool</code> 再核对 UTF-8、换行、嵌套重复键、非有限数、信封和 SDK 投影。</td><td><a href="Decimal.lean">十六进制、十进制位权和最近偶数舍入</a>已逐项验证。仍需组合所有浮点指数和溢出分支，连接资源耗尽及 SDK 拒绝路径。</td></tr>
+<tr><td>Python 和 Lua 表达式</td><td><a href="Machine.lean">machineExact</a> 对任意受限表达式证明栈机器的终值与直接求值双向一致，覆盖异常、短路、条件和相等比较。<a href="Execution.lean">五段提取表达式</a>核对阻塞优先级、就绪、阶段和推进。</td><td>事实读取已投影。仍需验证提取器到运行语义的对应，以及项目实际使用的算术、可变对象、元方法和协程调度。</td></tr>
+<tr><td>签收与数据库</td><td><a href="Settlement.lean">settlementExact</a> 从左连接计数和子查询推导删除范围，核对直接行数和总变化数。<a href="AckRun.lean">historyExact</a> 对任意有限签收序列双向比较事务执行与合法历史，同时传递回执、请求、证据和退役归档，区分提交和客户端收到确认。</td><td><a href="AckController.lean">controllerAck、onlyCurrentRaw 与 ackReleasesIff</a> 另含控制器接管、新旧控制器竞争和提交后丢失响应。依赖唯一主键和独占写入。回执字段、部分校验结果及异常时点尚未逐项从原始列和执行路径推出。</td></tr>
+<tr><td>业务回调结束后</td><td><a href="Finalization.lean">结算分支</a>覆盖 140 条可能经过公共日志路径的规约。对普通写入及脚本的全新请求，比较是否纳入回执，并区分未提交、未决、继续确认与恢复退役。</td><td>从释放后的所有者和跟踪器事实开始。还需逐项推导各业务路径如何形成这些输入。</td></tr>
+<tr><td>SQLite 写入</td><td><a href="delivery.py">提取实际 SQL 和 Python 分支</a>。<a href="Delivery.lean">writeExact、batchWrites、deliveryAtomic</a> 对任意长度的已选行序列，核对结算、退役、未发送确认行删除、回执保留原参数、其他键不变和失败回滚。</td><td>在独占事务和唯一主键下验证。恢复授权、跳过证据、编码和事务失败以实际检查结果为输入。尚需把每次查询获取的列、请求重建和所有写入路径组合。</td></tr>
+<tr><td>公开入口与参数</td><td><a href="Entry.lean">catalogEntryDecision</a> 将帧解析、形参次序、默认值、分支选择和指定门禁判断相连。修正了旧 <code>frameBinding</code> 把带斜线的内部名称当作公开工具名的问题。<a href="EntryReplay.lean">离线复跑</a>中，339 个公开参数样例覆盖全部 149 个分支，443 个额外参数或内部名称样例均被拒绝。</td><td>分支选择器是对源码条件的建模。指定门禁使用当时的已分类事实。仍需证明所有回调的取值、异常及业务效果，不能用入口通过数代替业务通过数。</td></tr>
+</table>
+<p><a href="json_replay.py">JSON 对照</a>共 3,104 个不同文本，包括 339 个入口样例。2,041 个接受，1,063 个拒绝。接受时逐项核对类型、键序、字符码点和浮点位模式。<a href="settlement.py">签收对照</a>独立重读 96 个临时数据库的四张表，核对保留行的全部列。覆盖两种批次、8 种证据组合，以及正常、三处漏删、额外写入与提交失败。上述有限对照不能替代运行库的通用等价证明。</p>
+<h2>结论与证据</h2>
+<p>此前修复了<a href="#frames">错误签收和 Lua 回传混入旧结果的问题</a>。另已处理<a href="#status-read">恢复状态混用不同版本、补错请求归属和损坏日志误判</a>、<a href="#turn-window">回合提交与确认</a>、<a href="#turn-cycle">跨进程接管</a>、<a href="#probe-advice">复查建议</a>、<a href="#keywords">参数传递</a>、<a href="#skip-checkpoint">批次进度</a>和<a href="#handoff">热座交接</a>等问题。</p>
+<p><strong>149 条入口的指定判断已完成组合证明。完整业务效果仍为 0 / 149。</strong> <a href="#assumptions">10 类外部接口假设</a>列明了游戏行为、传输和存档边界。<a href="obligations.csv">逐项清单</a>的 <code>engine_dependencies</code> 表示外部依赖，<code>decision_scope</code> 表示此次比较的具体判断，<code>success_obligation</code> 是还需完整证明的业务条件。<code>conditional_effect</code> 标出本轮重点检查的条件定理，<code>remaining_obligation</code> 标出尚缺的证据类型。Lean 验证时逐行核对定理引用。</p>
 <table>
 <tr><th>执行环节</th><th>已证结论</th><th>还需验证</th></tr>
-<tr><td>Lua 读取 → Python 判断</td><td><a href="Language.lean">受限语言语义</a>区分空值、布尔值、数字、字符串、集合和异常。<a href="Turn.lean">回合定理</a>核对了受保护调用、阻塞优先级、状态判定及推进条件。两端实际执行交叉检查 81 组阻塞组合和 10 组受保护调用。</td><td>原生事实构造、一般浮点运算、表别名与回调交错等尚无完整翻译。</td></tr>
-<tr><td>传输 → 输出行</td><td><a href="Stream.lean">streamExact</a> 描述任意长度的已分类帧序列。当前请求的首个完成标志之前不能有错误，返回行保持原顺序。另用 Lua 5.1 执行真实包装脚本，经内存字节流核对 10 组往返。</td><td>分帧、字节解码与标志识别需要独立等价证明。该定理不能保证外部脚本不会伪造输出。</td></tr>
+<tr><td>Lua 读取 → Python 判断</td><td><a href="Language.lean">受限语言语义</a>区分空值、布尔值、数字、字符串、集合和异常。<a href="Turn.lean">回合定理</a>核对了受保护调用、阻塞优先级、状态判定及推进条件。离线执行 Lua 5.1 和 Python，核对 81 组阻塞组合、10 组受保护调用和 27 组三值组合。</td><td>原生事实构造、一般浮点运算、表别名与回调交错等尚无完整翻译。</td></tr>
+<tr><td>传输 → 输出行</td><td><a href="Stream.lean">streamExact</a> 描述任意长度的已分类帧序列。当前请求的首个完成标志之前不能有错误，返回行保持原顺序。另用 Lua 5.1 执行真实包装脚本，经内存字节流核对 14 组往返。</td><td>已接入<a href="#frames">接收帧模型</a>，底层读流与解释器实现仍需验证。该定理不能保证外部脚本不会伪造输出。</td></tr>
 <tr><td>入口 → 执行权限</td><td><a href="Composition.lean">decisionExact 和 policyTrace</a> 对任意有限次入口判断证明提取结果与策略一致。145 条适用共用门禁，其余 4 条分别比较签收、内存标志、证据资格或批处理继续条件。<code>conflictToGate</code> 把持久冲突阻断接到 90 条普通写入。</td><td>依赖正确提取的谓词、成功取得控制权和准确的日志投影。任意动作的状态变化及其对下一步输入的影响仍未证成。</td></tr>
 </table>
+<h2 id="frames">哪条消息能改变系统状态？</h2>
+<p>临时数据库中有一条等待签收的回执 1。向服务发送下面这行消息，它既请求执行签收，又声称已经有了结果。修复前，服务删除了回执 1。修复后返回 <code>-32600</code>，回执保留。随后给出合法签收，回执才被移除。</p>
+<pre>{"jsonrpc":"2.0","id":2,"method":"tools/call","result":{},"params":{"name":"ack_runtime_result","arguments":{"receipt_id":1}}}</pre>
+<table>
+<tr><th>输入</th><th>修复前</th><th>修复后</th></tr>
+<tr><td>最后一行有合法 JSON，但输入已结束且没有换行符</td><td>可能进入工具调用</td><td>拒绝不完整帧，返回 <code>-32700</code>。保留 LF 和 CRLF 两种正常结尾。</td></tr>
+<tr><td>省略 <code>arguments</code> 或写成 <code>null</code></td><td>两者都可能变成空参数</td><td>只允许省略或给出对象。对象内部的 <code>null</code> 由各自的形参规约处理。</td></tr>
+<tr><td>关联标识损坏、出现在错误的 <code>params.meta</code> 中，或 SDK 改动了值</td><td>可能丢失关联，或用改变后的值继续</td><td>若提供标识，必须位于 <code>params._meta</code> 下，且为 32 位小写十六进制。预检还比对请求编号、工具名、参数和标识。</td></tr>
+<tr><td>旧请求的输出里引用了当前请求的 <code>END</code> 或 <code>OUT</code>，行首还有异常前缀</td><td>可能提前结束，或把旧文本加入当前结果</td><td>首个分隔符前已有协议标记时，不能把它当作普通上下文剥离。完成标记必须完全匹配。</td></tr>
+<tr><td>输出中有空格包围的 <code>---END---</code></td><td>被当成控制行丢弃</td><td>保留原文。仅精确的哨兵行被过滤。</td></tr>
+</table>
+<h3>证明怎样接到 149 条业务规约</h3>
+<ol>
+<li><a href="bridge.py">入口提取程序</a>核对 Python 分支和 SDK 取值位置，生成<a href="Checked.lean">比较函数</a>。<a href="Bridge.lean">byteExact、identicalExact 和 frameOrigin</a>要求完整帧可原样编码回 UTF-8，所有嵌套键唯一，数据类型、字段次序、数组元素和有限浮点值按位一致。预检可能失败，也可以返回任意值，只有符合比较条件的工具请求能通过。</li>
+<li><code>frameBinding</code> 连接这项检查与 149 条入口的形参来源。<code>byteLoss</code> 在任意有限交错中定位使指定回执消失的具体请求、前缀状态及提交证据。<code>byteBarrier</code> 和 <code>byteStatus</code> 连接 90 条普通写入与状态查询。缺少有效签收时，下一次普通写入被拦截。假设状态查询读取的队首与该队列一致，查询只可显示当前队首或报告不可用。</li>
+<li>依赖 E1 的 143 条规约还引用<a href="PacketStream.lean">packetTrace</a>。从<a href="Packets.lean">帧包</a>核对小端长度、16 MiB 上限、尾部至多一个协议 NUL 和 UTF-8。成功收集时首个完成标记之前无错误，每条结果来自这一前缀中的当前请求，保留次序。<code>rawValue</code> 允许正文含冒号、NUL 和其他完整标记。</li>
+</ol>
+<p><a href="../../../tests/test_runtime_crash_recovery.py">入口与恢复</a>和<a href="../../../tests/test_connection.py">回传</a>修复前分别复现 2 项与 4 项失败。真实 SDK 在内存流中回放 149 条入口的 339 组样例，每组另加一个冲突字段，两类均符合预期。沿用注册的严格校验器，业务函数替换为记录器。验证包中的 <code>packets.py</code> 对照 Python 异步读取与 Lean 的 1,104 组输入，867 组得到相同输出，237 组均失败。</p>
+<p><strong>仍需证明的部分。</strong> 通用帧定理接受可替换的词法函数。<a href="#equivalence">文本定理</a>已代入具体解析器，仍需证明与 Python 解码器一致。预检会多执行一遍 SDK 解析，依赖实际分派再次解析同一行得到相同结果。接收模型从读出的头字段和正文开始，依赖 <code>readexactly</code> 与 <code>struct.unpack</code> 的行为。异步调度、外部脚本伪造标记、解释器和提取器本身仍在证明范围之外。上述规约只验证了这段共同路径。</p>
+<h2 id="status-read">同一页里的请求、回执和证据来自同一时刻吗？</h2>
+<p>例如请求 41 已提交，旧进程退出，状态页开始读取。另一个控制器在读取过程中完成了确认和签收，删除了原生证据。旧代码会同时显示“41 仍待接管”和“没有可用证据”。在这个例子里，这两件事从未同时成立。</p>
+<table>
+<tr><th>读取顺序</th><th>旧流程</th><th>当前流程</th></tr>
+<tr><td>第一次查询</td><td colspan="2">读到未决请求 41，尚无回执，原生证据有效。</td></tr>
+<tr><td>另一连接提交确认和签收</td><td>结束读取事务，另开连接找证据。</td><td>当前读事务仍保留先前的版本。</td></tr>
+<tr><td>本次返回</td><td>混用签收前的请求与签收后的证据，建议查看存档。</td><td>按原版本建议复查 41。执行入口仍须重新核实它是否存在。</td></tr>
+<tr><td>重新查询</td><td colspan="2">看到新版本，不再列出请求 41。一次读取的一致性不能保证下一次读取仍是旧状态。</td></tr>
+</table>
+<p><a href="../../../src/civ_mcp/runtime_journal.py">日志读取</a>在同一事务内取得未决请求、当前回执和相关证据。有回执时优先显示签收，不解析无关证据。<a href="../../../src/civ_mcp/server.py">状态入口</a>按原日志编号补充请求状态，并核对会话和控制器代次。对动作还要核对请求令牌，另一行即使有相同令牌也不能改写原编号。</p>
+<h3>怎样从业务建议追溯到原始行</h3>
+<ol>
+<li><a href="status_reads.py">提取程序</a>检查 Python 语法树和 SQL 语句，生成<a href="Rows.lean">字段构造</a>与<a href="StatusReads.lean">查询程序</a>。<a href="Columns.lean">fieldsExact、storedAction 和 cursorExact</a>核对必填列、类型、编号顺序、参数、动作令牌和回合批次进度。完整的旧格式可以没有两列进度信息，只缺其中一列时拒绝读取。</li>
+<li><a href="ReadMachine.lean">读事务模型</a>允许其他连接在任意两次查询之间提交。<a href="Status.lean">singleVersion、snapshotExact 和 ownerUpdate</a>检查三种路径，包括只读观察者、持有控制权的连接和已有事务内的读取。调用方已开启事务时沿用该事务，不代为提交。</li>
+<li><code>sqlEvidence</code> 从复查编号追溯到原始 SQL 行及其证据，核对嵌套键唯一性、令牌、冲突和中断标志。<code>malformedWitness</code> 与 <code>scanFailure</code> 区分缺失、损坏和根本无需读取的证据。遇到必须解码却损坏的证据，状态为不可用。</li>
+<li><code>visibleBarrier</code> 将上述读取与<a href="JournalTrace.lean">回执日志</a>相连。对任意有限调用序列，若每次签收都没有携带指定的唯一原编号，或未能提交，原回执仍留在队列中。下一次普通写入受阻，状态页只能报告不可用或显示当前队首回执，不能推荐另一项复查。队首可能是更早的请求。</li>
+</ol>
+<p><a href="../../../tests/test_submission_journal_states.py">隔离回归</a>复现了 7 项跨事务和归属错误、7 项缺列错误以及 2 项重复编号错误。修复后连同对照组共 22 项通过。证据包中 <code>cross.py</code> 让实际 Python 服务读取临时 SQLite，再执行 Lean 模型，两条请求各取 31 种证据，961 组返回的下一步命令完全一致。484 组建议查看存档，318 组报告不可用，93 组建议复查第一条，66 组建议复查第二条。</p>
+<p><strong>证明边界。</strong> 内部 <code>status_snapshot()</code> 现在返回三项，增加了按编号索引的原生证据文本。对外状态格式不变。需要复查时会多读一批未决请求的证据并占用相应内存。该证明使用 SQLite 的读事务语义，假定每次成功读取遵守给定的列类型和查询顺序。数据库列文本与 JSON 模型的对应、SQLite 驱动、内存状态采集及 MCP 输出序列化仍需精化。961 组对照仅比较建议命令和相关状态，没有验证所有 JSON 字节或游戏效果。</p>
+<h2 id="turn-window">第 51 回合已经就绪，为什么还要再读一次？</h2>
+<p>假设第 50 回合已经提交。第一次读到第 51 回合就绪，之后还要检查议会、外交和弹窗。离线反例中，最后一次弹窗检查同时改变了地图种子，旧实现仍确认推进并清除了原请求。现在要等交互检查结束，再从核心、界面和本地状态复查同一世界、同一新回合。</p>
+<table>
+<tr><th>相同的起点</th><th>交互检查期间发生的变化</th><th>原请求接下来怎样处理</th></tr>
+<tr><td rowspan="4">50 已提交<br>首次读到 51 就绪</td><td>议会结果属于 50，或“没有会话”与错误同包</td><td>保留请求。有效证据必须来自同一次轮询。</td></tr>
+<tr><td>弹窗检查后，界面又开始处理消息</td><td>保留请求。后续可重新观察，不能重复发送结束回合指令。</td></tr>
+<tr><td>地图种子改变，或回合退回 49</td><td>记录冲突。即使读数随后恢复，原请求仍需显式恢复。</td></tr>
+<tr><td>全部交互检查通过，复读仍是原世界的 51，且就绪</td><td>允许按普通推进路径确认并进入报告阶段。</td></tr>
+</table>
+<h3>提交、推进和重开分别需要什么证据</h3>
+<ul>
+<li><strong>提交之前。</strong> <a href="../../../src/civ_mcp/lua/notifications.py">Lua 入口</a>在切换界面和安装事件监听器前后各检查一次。<a href="Poll.lean">nativeSend</a> 证明在所提取的控制路径上，任一次检查失败都无法到达提交点。后一次还要求处于选择模式。<a href="../../../src/civ_mcp/lua/turn_readiness.py">队列扫描</a>遇到半缺失坐标或无限移动点时保留不确定性。</li>
+<li><strong>普通推进。</strong> <a href="polling.py">提取程序</a>核对 Python 语法树和实际生成的 Lua，生成<a href="Polling.lean">提交与轮询判断</a>。<code>sameReadExact</code> 对照核心、界面、回合标签、本地事实及其摘要。<code>confirmationWindow</code> 要求推进前的两次就绪观察各自有效。<code>coherentPrefix</code> 定位任意有限序列中第一轮满足条件的证据，<code>traceEvidence</code> 把这轮的世界和回合核对到解码后的分组读数。新回合有本地决策待做，仍可表示上一回合已经结束。</li>
+<li><strong>议会登记。</strong> 未开会时，已登记的投票计划可以等待这次结束回合触发。<code>registrationOnly</code> 证明登记本身不能确认为推进。<a href="../../../tests/test_congress_confirmation.py">议会回归</a>覆盖同步触发原生投票和继续回合的路径。</li>
+<li><strong>同回合重开。</strong> <a href="../../../tests/test_turn_reopened.py">原生事件回放</a>覆盖单位、世界、监听器和回执受损。<code>reopenExact</code> 对分列结果证明只能接受唯一一行、原令牌、原回合、单位阻塞标签和规范十进制单位编号。原生事件的实际出处和先后顺序还需进一步证明。</li>
+</ul>
+<p><a href="../../../tests/test_end_turn_native.py">Lua 5.1 回调测试</a>与<a href="../../../tests/test_end_turn.py">Python 回合回归</a>等先复现 32 项失败，另补两项议会登记用例。相关测试共 364 项通过。另在切换模式和安装监听器时分别改变 6 个原生标志，每个取真、假、空值或数字 0，共 8,192 组，只有两组允许发送。交叉组合 8 种议会、6 种外交、7 种弹窗和 9 种末次状态，共 3,024 组单轮复查，4 组确认，全部未重发。计算组合数时区分弹窗回复是否保留传输结束符。</p>
+<p><strong>证明边界。</strong> 二次读取增加了提交前的原生检查和候选推进时的读取开销。模型以按协议分列的值、原生返回值及异常分类为输入。部分词法解码、探测是否完成、监听器执行、持久写入和取消时点仍未证明。两次相同的观察不能排除中间发生过未被观察到的变化。轮询定理只处理普通确认，终局、跨进程接管和报告内容需分别证明。这里没有假设 SDK、解释器或翻译器本身已获验证。</p>
+<h2 id="turn-cycle">接管进程如何确定是原来的请求推进了回合？</h2>
+<p>第 78 回合发送后进程退出。接管进程看到第 79 回合，第一次检查原请求时也没有发现异常。但最后读取界面的过程中，回调可能撤销就绪、改变地图或替换请求记录。旧代码先验明身份，再查询界面，直接用查询前的身份确认成功。离线复现了 6 例误确认。</p>
+<table>
+<tr><th>核对时点</th><th>必须看到的证据</th><th>缺失或矛盾时</th></tr>
+<tr><td>原请求进入后</td><td>原世界第 78 回合结束，接着是同一世界第 79 回合开始。</td><td>仅有计数变化不足以确认。乱序、重复、撤销或玩家切换使这次监听记录失效。</td></tr>
+<tr><td>前后两次原生回执</td><td>每次读取界面之前和之后都核对原世界、下一回合、原令牌、事件标记和请求状态。用 <code>rawequal</code> 核对一次读取内的 Lua 表身份。</td><td>即使界面查询抛错也再核对世界。读到明确冲突时写入冲突标记，日志持久化成功后不能靠重试消除。</td></tr>
+<tr><td>两次回执之间</td><td>Python 复核下一回合的就绪状态、世界观察及无信息弹窗的完整回复。</td><td>本次复查保持未确认，不重发结束回合指令。</td></tr>
+</table>
+<p><a href="turn_cycle.py">提取程序</a>从实际 Lua 监听器和<a href="../../../src/civ_mcp/lua/crash_effects.py">回执</a>提取条件，核对 <a href="../../../src/civ_mcp/crash_effects.py">Python 处理分支</a>的语法树，生成<a href="Lifecycle.lean">事件与回执模型</a>。<a href="Cycle.lean">证明</a>中的 <code>exactCycle</code> 约束全部已送达该监听器的事件，<code>rechecked</code> 和 <code>detachedExact</code> 约束两次回执与中间读数。<code>cycleWitness</code> 定位首次完整且此前无冲突的复查。<code>detachedTrace</code> 证明，其他请求任意穿插时，原请求从待接管变为已交付，必能在这段有限复查记录中找到一次证据完整的检查。</p>
+<p><a href="../../../tests/test_crash_gameplay_effects.py">接管回归</a>扩展到 10 类末次回调变化，包括只缺部分世界字段、读取抛错、回合倒退和替换成内容相同的新表。另用 Lua 5.1 对 6 种事件和回合组合回放长度 0 至 4 的全部 1,555 条序列，只有预期顺序产生原生回执。</p>
+<p><strong>适用条件。</strong> 原请求身份和所有权已核实，期间同一请求没有显式恢复或签收，复查归类为证据不足、冲突或成功。模型依赖引擎事件如实投递、世界和令牌读数可靠、冲突被正确分类并持久化。没有证明两个独立查询之间 Lua 表身份始终不变，也没有证明所有原始字节、异常与调度都会被映射到正确的模型输入。</p>
+<h2 id="probe-advice">状态页推荐的复查能执行吗？</h2>
+<p>一次购买请求失联，日志里还有一条结果未知的读档。旧版 <code>get_runtime_status</code> 建议复查购买，但 <code>probe_runtime_action</code> 因为世界可能已更换，会在查询原生证据之前拒绝。<a href="../../../src/civ_mcp/server.py">两个入口</a>现在共同检查内存中的未决状态和日志里的全部世界替换记录。即使一条替换记录仍有本地所有者，也不能跳过它。</p>
+<table>
+<tr><th>当前状态</th><th>建议</th><th>复查条件</th></tr>
+<tr><td>有待签收回执</td><td><code>pending --ack 编号</code></td><td>先签收指定回执，不推荐复查另一请求。</td></tr>
+<tr><td>存在待接管记录，但有内存阻断、替换操作或缺少合格候选</td><td><code>save list</code></td><td>只查看存档，不触发加载、重发或签收。</td></tr>
+<tr><td>有合格候选且无阻断</td><td><code>pending --probe 编号</code></td><td>按日志顺序选择第一条旧控制器记录，要求操作受支持、令牌一致、没有持久冲突或中断。</td></tr>
+</table>
+<p><a href="effects.py">源码检查</a>核对了两个入口的语法树，并从源码读取替换操作集合。<a href="Effects.lean">availableExact、candidateExact、firstProbe 和 adviceAdmitted</a> 证明在日志主键唯一、控制权取得成功、读数与证据未变的条件下，推荐的编号一定能通过复查入口判断。<a href="#status-read">一次状态查询内的版本一致性</a>已单独验证。之后执行复查时仍需以最新状态为准。</p>
+<p><a href="../../../tests/test_native_action_recovery.py">重启回归</a>对比购买地块和购买物品时的建议、日志、回执和实际提交次数。另用隔离日志交叉检查 2,400 组情况，1,200 组优先签收，1,140 组只建议查看存档，60 组推荐复查且全部到达对应编号的复查入口。检查在写入复查标记前停止，没有调用游戏。</p>
+<h2 id="keywords">同一条请求，入口和执行端看到的值相同吗？</h2>
+<p>以回执 41 为例。请求中同时写入 <code>receipt_id=41</code> 和 <code>journal_id=42</code>，旧入口会丢掉第二个字段，继续签收 41。新入口在接管日志前拒绝整次调用。下表列出另外三种原先会改变操作含义的输入。</p>
+<table>
+<tr><th>传入值</th><th>原先到达业务函数的值</th><th>当前处理</th></tr>
+<tr><td>移动坐标 <code>true</code></td><td>整数 <code>1</code></td><td>拒绝，要求整数</td></tr>
+<tr><td>交易答复 <code>"yes"</code></td><td>布尔值 <code>true</code></td><td>拒绝，要求布尔值</td></tr>
+<tr><td>存档名 <code>"null"</code></td><td>空值</td><td>保留四个字符，后续仍须通过存档检查</td></tr>
+</table>
+<p><a href="../../../src/civ_mcp/results.py">MCP 入口</a>使用 FastMCP 的工具元数据接口。先按注册类型严格校验，再把原始参数交给 Python，只有省略的参数才使用函数默认值。旧客户端若依赖额外字段、把数组编码为字符串、把开关写成文本或把整数写成小数，需改为声明的 JSON 类型。仅要求传入文本的字段仍按文本处理。</p>
+<table>
+<tr><th>从哪里开始</th><th>已经验证到哪里</th><th>尚未覆盖</th></tr>
+<tr><td>106 个注册操作<br>170 个形参</td><td><a href="keywords.py">提取器</a>对照函数签名、上下文注入、必传项、类型描述、默认值与<a href="Formals.lean">形参表</a>。<a href="Keywords.lean">allKeywordCalls</a> 在 149 条规约上检查每次成功绑定都保留调用方提供的全部字段和值，拒绝重名和未知字段。显式空值不触发默认值。</td><td>从解码后的值出发。FastMCP 向校验器送入原始字段、Pydantic 严格校验、JSON Schema 校验和 Python 解释器仍需独立验证。</td></tr>
+<tr><td>参数绑定 → 业务函数</td><td><a href="ForwardArgs.lean">boundForward</a> 将 93 组已提取的参数表达式接到原始参数和默认值。即使调用方省略选填项，表达式读取的值也须来自本操作的对应形参。</td><td>依赖选择了正确的分派分支。转换函数、解析失败、业务副作用与未覆盖的手写分派仍待证明。</td></tr>
+<tr><td>两条命令<br>先写入，后传错值</td><td>以前第一条可能先执行。<a href="../../../src/civ_mcp/operations.py">现在先检查整批</a>。<a href="BatchInput.lean">rejectedNoCalls</a> 证明解析失败、长度超出 1 至 20 或任一子命令未通过静态检查时，调用数为零。<code>originalPrefix</code> 证明通过后只能按原顺序执行一个前缀。允许清单为 88 个操作，还要求当前控制器实际提供该工具。</td><td>具体业务附加约束、参数编码及执行中产生的回执、异常和取消仍是模型输入。运行中出现错误不会撤销已经生效的命令。</td></tr>
+<tr><td>签收 → 下一次写入</td><td><a href="JournalTrace.lean">onlyOriginalAck</a> 证明已有回执消失，必能找到一次实际执行的签收，其原始解码参数对象只含同编号的 <code>receipt_id</code>，范围为 1 至 2⁶³−1。<code>malformedBarrier</code> 将缺字段、额外字段、值或类型不符和事务回滚接到 90 条普通写入。</td><td>依赖已建模的 SDK 路由、事务结果与队列投影。未证明所有数据库状态与游戏状态保持同步。</td></tr>
+</table>
+<p><a href="../../../tests/test_operation_contract.py">参数回归</a>与<a href="../../../tests/test_hotseat_agent.py">批次回归</a>分别复现参数改写和非法尾项。离线对照 170 个形参的 5,863 组输入，两套类型校验同时接受 1,774 组，同时拒绝 4,089 组。对照不含额外业务判断，样例一致不能推出两套运行库对所有输入等价。</p>
+<h2>一个签收请求怎样影响后续写入</h2>
+<p>假设队首回执为 41。客户端发来一行 JSON，同一参数里先写 <code>"receipt_id":42</code>，再写 <code>"receipt_id":41</code>。修复前，后一个值覆盖了前一个值，服务端删除了 41。现在两处入口在 SDK 建立字典之前检查整行，重复键触发解析错误，下一行合法消息仍可处理。</p>
+<table>
+<tr><th>环节</th><th>本轮发现与修复</th><th>证明能说明什么</th></tr>
+<tr><td>原始输入 → 分派</td><td><a href="../../../src/civ_mcp/server.py">标准输入</a>与<a href="../../../scripts/hotseat_agent.py">热座入口</a>共用校验。<a href="../../../tests/test_runtime_crash_recovery.py">独立进程测试</a>依次发送 12 个坏帧与 4 个非法签收参数对象，检查未接管日志，再成功签收。</td><td><a href="Ingress.lean">nestedExact</a> 从保留键值对的树出发检查所有层的键唯一性与有限浮点数。<code>forwardExact</code> 表明合法帧按原顺序保留，包含相同内容的两帧也各自保留。</td></tr>
+<tr><td>接管 → 读队首</td><td><a href="../../../src/civ_mcp/runtime_journal.py">SQLite 日志</a>在同一事务里升级旧表、迁移状态、分配控制器编号，拒绝与存量请求代次相等或更低的新代次。只读进程用一致的快照。</td><td><a href="Journal.lean">handoffTrace</a> 覆盖任意有限次接管、释放、回滚与提交后退出。队列、回执内容和请求编号序列不变，已提交的代次不回退。<code>rejectedRetains</code> 排除取得控制权失败后仍然签收的路径。</td></tr>
+<tr><td>核对 → 删除</td><td>原来只核对回执编号，同批但未列在回执里的请求也可能被一并删除。现在在删除事务里核对状态、编号序列、恢复归档和完整请求。<a href="../../../tests/test_submission_journal_states.py">事务测试</a>覆盖隐藏行、会话和参数被替换、迁移中断、删除失败及提交失败。</td><td><code>rowProjection</code> 证明投影仅改写状态和退役原因。<code>noHiddenErase</code> 表明每个被清理的结算行和对应原生证据，都能在队首回执找到同编号的原始请求。编号核对独立于 JSON 编码。<code>queueChangesIff</code> 分别给出队列变化和客户端收到确认的充要条件。</td></tr>
+<tr><td>后续任意入口 → 写入</td><td>每一步以此前执行得到的队列重新判断签收，允许新到达的较小编号改变队首。</td><td><a href="JournalTrace.lean">lossWitness</a> 证明，已有编号若在最终队列里消失，轨迹中必有一次针对该编号的签收，且在该步满足队首、输入、控制权、回执和提交条件。<code>replayBarrier</code> 把错号或回滚不能解除阻断的结论接到 90 条普通写入。</td></tr>
+</table>
+<p><a href="storage.py">提取程序</a>匹配入口、控制器及 SQL 代码并生成<a href="Guarded.lean">判定函数</a>。分派模型要求 SDK 再次解析与预检一致。字符串转义与 Python 解码器、SQL 行重建、排序后的 JSON 编码和文件锁尚未完成实现等价证明。元数据比较只证明编码结果相同。<code>extra</code> 表示行解码、I/O 等额外检查是否通过。混合操作的交错轨迹只把队列逐步传递，其他字段可以来自每步独立的快照，因此尚未证明整个数据库和游戏世界在相邻两步间保持一致。</p>
+<p>输入与事务部分先复现 15 个失败用例，另补 7 项回归。独立进程中的 12 个坏帧、4 个非法签收与后续合法签收算一个测试。全部使用离线服务与临时数据库。</p>
+<h2>哪些回执可以解锁下一步</h2>
+<p>假设第 41 号请求命令单位 2 攻击坐标 (12, 20)。服务端已保存结果，客户端没有收到回复。现在运行 <code>pending</code>。下表区分签收前、提交中和提交后的故障。</p>
+<table class="flow">
+<tr><th>实际收到的证据</th><th>客户端</th><th>持久队列与后续普通写入</th></tr>
+<tr><td>编号是布尔值，或同一编号出现两次</td><td>拒绝签收</td><td>保留回执，阻止写入</td></tr>
+<tr><td>请求令牌相同，目标换成 (13, 20)</td><td>恢复写入时拒绝不符的参数</td><td>保留回执，阻止写入</td></tr>
+<tr><td>单位列表确认了攻击，但保存完整证据失败</td><td>保留未决请求，不发送签收</td><td>保留回执，阻止写入</td></tr>
+<tr><td>证据已保存，签收事务回滚</td><td>继续等待签收</td><td>保留回执，阻止写入</td></tr>
+<tr><td>签收已提交，回复丢失</td><td>再次检查队列和之前保存的证据</td><td>该回执已删除。仍需通过客户端和其他门禁</td></tr>
+</table>
+<p><a href="PythonData.lean">解码值模型</a>区分布尔、整数、浮点、文本、空值、数组和对象。<code>strictObject</code> 证明从无重复键的已读前缀继续构建对象时，重复键会使本次构建失败。<a href="receipt.py">提取器</a>检查源码，生成<a href="Decoded.lean">回执读取和签收判断</a>。<a href="Receipt.lean">定理与证明</a>对任意长度的请求列表验证编号必须是严格递增的正整数，末项与回执编号相同，且不超过 SQLite 有符号整数上限。</p>
+<ul>
+<li><code>ackFromValues</code> 对已解码的输入、唯一编号队列和给定的事务结果，刻画删除队首、清理同批已结算行、客户端确认成功各自的条件。<code>retainedDecoded</code> 和 <code>typedBarrier</code> 把错误签收不能释放回执的结论接到任意有限次入口交错及后续 90 条普通写入。</li>
+<li><code>confirmationExact</code> 要求原动作的标识和确认事实一致。<code>evidenceBeforeAck</code> 和 <code>noPrematureClear</code> 覆盖丢失列表查询回复后、队列仍有已结算回执的恢复分支。内存与回执的确认内容按编码结果比较。证明未假定编码一定无碰撞。</li>
+<li><code>writeOwnerExact</code> 和 <code>writeSendExact</code> 证明丢失写入回复后从已结算回执恢复时，发送签收前必须找到唯一的原请求，核对会话、记账工具和编码后的参数，并保存证据。这里以标准化后的请求和后续业务判断为输入。<code>staleWriteRetains</code> 证明在此期间若队首换成另一编号，旧签收不会删除记录或报告成功。<code>currentWriteCommits</code> 证明同一回执仍为队首且提交成功时恰好移除队首，回复丢失时客户端不会误报成功。</li>
+<li>从原始字节解析到解码值、控制器独占、实际事务的故障时点和 SDK 执行尚需证明。公开参数到记账参数的转换目前经分派对照与反例检查。<code>run_lua</code> 的日志只保存上下文，不含源码，不能据此核验任意脚本的内容。</li>
+</ul>
+<h3>前一批复现并修复的 33 个失败用例</h3>
+<ul>
+<li><a href="../../../tests/test_write_delivery.py">查询与写入</a>共 18 个原先失败的用例，另补 3 项回归。<a href="../../../src/civ_mcp/devtools/debug.py">客户端</a>核对请求、会话、动作和确认内容，先保留证据，再签收。写入回复丢失时按公开参数、默认值和服务端记账规则对照原意图。测试包括换目标、旧会话、错误归属、磁盘写入失败和签收前后中断。</li>
+<li><a href="../../../tests/test_submission_journal_states.py">日志</a>共 11 项，覆盖确认请求标识列表损坏、未退役的终态记录和重复冲突标志。<a href="../../../src/civ_mcp/runtime_journal.py">读取路径</a>拒绝不一致的记录。</li>
+<li><a href="../../../tests/test_turn_status.py">回合</a>新增 4 个汇总与原始字段矛盾的反例。已通过检查的报文仍须满足下表的推导条件。</li>
+</ul>
+<h2>“不可行动”为什么还不能确认已跳过</h2>
+<p>在<a href="../../../tests/test_cancel_move.py">离线单位测试</a>里，命令已经发出，单位也不再等待指令。旧实现在两种情况下会误报成功。一是把字符串 <code>"false"</code> 或带 <code>__tostring</code> 的表打印成布尔值，二是单位处于其他活动时直接使用提交前的动作标签。分别复现了 9 个状态编码和 8 个活动核对失败用例。</p>
+<table>
+<tr><th>Lua 读回</th><th>修复后的处理</th><th>证据</th></tr>
+<tr><td>字符串、表、数字、无返回、异常</td><td>核心状态编码为 <code>unknown</code>。移动与战斗的观测也共用这项校验。</td><td><code>idleExact</code> 证明空闲文本只能来自受保护调用成功且首个返回值为布尔假。额外返回值不覆盖首项。</td></tr>
+<tr><td>核心空闲，单位不可行动，活动与请求不符或不可读</td><td>保留未决请求，等待同一单位的活动匹配。重试只读回，测试检查了命令总数仍为 1。</td><td><code>readinessExact</code> 要求活动码相符、单位标识和会话字段匹配、布尔读回为假、结果标签合法。批量跳过的外层停止条件见下表。</td></tr>
+<tr><td>取消移动后目标为空</td><td>还须确认核心空闲、单位身份及位置未变。</td><td><code>cancelExact</code> 区分读取失败与成功返回空目标。Lua 的固定宽度赋值会将零个返回值补为 nil。</td></tr>
+</table>
+<p><a href="../../../src/civ_mcp/lua/units.py">单位实现</a>、<a href="signals.py">源码匹配与执行对照</a>、<a href="Signals.lean">提取表达式</a>、<a href="Units.lean">Lean 证明</a>。这里的会话字段指请求令牌和玩家编号。证明从受保护调用的返回序列、整数活动码及切分后的字段开始。标识是否被正确解码、世界和令牌如何取得、命令是否正确提交、无操作和跨重启分支仍需单独证明。未通过实机核验活动枚举的含义。</p>
+<h3>批量跳过怎样避免误操作新单位</h3>
+<p>离线重放中，名单上的单位编号为 0。执行前该槽位被编号 262144 的新单位占用。两者除以 65536 的余数都是 0，旧实现跳过了新单位并报告成功。另一次名单混入 4294967297，旧实现在发现问题前已经下发命令。<a href="../../../tests/test_unit_readiness.py">回归测试</a>覆盖这两组反例、同一槽位出现两次、前导零、非本方单位和缺少结构化回复。3 个用例先失败后通过，另补 1 个用例。</p>
+<table>
+<tr><th>检查时间</th><th>实际判断与证明</th></tr>
+<tr><td>收到完整名单</td><td><a href="../../../src/civ_mcp/game_state.py">Python</a> 检查十进制格式、32 位无符号范围、槽位唯一和末行一致。<code>rosterExact</code> 和 <code>skipSafe</code> 在词法与末行比较结果给定时，证明不合格的名单不会调用单个单位。单独调用仍可使用短编号。</td></tr>
+<tr><td>发送每一条命令之前</td><td>批量操作要求所属玩家与完整编号同时一致，编号小于 65536 也不例外。<code>pinnedExact</code> 对任意编号验证该条件。名单预检与提交之间的槽位替换会被拦截。</td></tr>
+<tr><td>决定是否继续</td><td><a href="Units.lean">skipPartition</a> 对正常返回的任意有限序列，证明要么按排序名单全部调用并完成，要么在第一个没有完成的单位停止。<code>proceedExact</code> 要求没有未决动作，且收到无错误码的结构化动作确认或明确无需执行的回复。只看文字前缀不能继续。</td></tr>
+</table>
+<h3 id="skip-checkpoint">第二个单位失联，第三个会被执行吗？</h3>
+<p>一次离线重放给出三个单位。旧实现把第二个单位的确认当作有人负责整批请求。状态查询漏掉了未结清的批次。确认迟到后再次调用，第三个单位收到了命令，第一批请求仍悬而未决。修复后，子操作只能确认自己的结果。</p>
+<table>
+<tr><th>时刻</th><th>已持久化的进度</th><th>现在允许做什么</th></tr>
+<tr><td>首次发送前</td><td>有序名单 196608、196609、196610。已完成列表为空。</td><td>保存成功才能进入第一个单位。保存失败时没有命令发出。</td></tr>
+<tr><td>196608 已确认</td><td>完成列表为 196608，并保存该单位的完整结构化结果。</td><td>更新须命中同一请求、当前控制器、原名单和上一次保存的结果。提交成功后才能进入 196609。</td></tr>
+<tr><td>196609 已发送，尚未持久化结果</td><td>仍只有 196608。游戏可能已经执行 196609。</td><td>即使进程退出或随后收到确认，也不能推断整批完成。未结清记录阻止 90 个普通写入口，196610 不会通过重试自动执行。</td></tr>
+<tr><td>处理原批次</td><td>正常完成要覆盖全名单。明确未提交可停在下一个单位并报告部分完成。未决请求保留原进度。</td><td>结果未知时不自动续跑。经核验的恢复可归档原请求，归档不会把它改成成功。普通签收只处理已经生成的回执。</td></tr>
+</table>
+<p><a href="skip_journal.py">提取器</a>匹配回调、数据校验及 SQL 更新，生成<a href="Checkpoints.lean">批次模型</a>。<a href="Units.lean">skipCompletedExact</a> 检查版本、动作、完整单位编号和布尔标志。已提交的确认还须带 32 位十六进制请求标识。无需执行的回复须明确给出 <code>noop=true</code>。<a href="Skip.lean">stepCommitted、checkpointAtomic、cutSafe 和 normalTrace</a> 分别验证更新前提、事务结果、中断位置和无中断路径。任意有限名单上，已保存的单位构成调用序列的前缀，最多有一次已进入的子调用还没有保存成功。这里统计方法调用，方法内部仍可能拒绝发出原生命令。</p>
+<p><code>batchVisible</code> 和 <code>batchBlocks</code> 从有效日志行推导状态可见与写入阻断。<code>signedExact</code> 和 <code>rejectedBatchRetains</code> 把普通回执中的 <code>skip_progress</code> 校验接入队首签收。完成名单、已完成结果的编码、首个停止位置或结束条件不符时，签收不会删除队列中的任何项。未携带进度的旧记录和恢复归档分别沿用原检查。</p>
+<p><a href="../../../tests/test_action_preparation_journal.py">离线用例</a>分两轮复现 13 和 13 项失败，另补 6 项。独立进程在第二个单位发送后直接退出，不执行清理，再由新控制器接管。另测逐个位置取消、写盘失败、回执替换和代次不符。进度每次同步提交整个已完成列表，结果大小固定时，累计序列化工作量随单位数的平方增长。</p>
+<p><strong>适用条件</strong>为日志已启用、入口串行执行、事务具备原子性，且模型中的中断位置、回执、日志行与真实运行相符。前缀判断比较编码结果。原生名单完整性、Lua 全部求值步骤、请求标识的真实来源、字节解码及每个异常到数据库状态的映射还需证明。以上结论无法保证外部游戏恰好执行一次。</p>
+<h3 id="handoff">热座交接失去回复后，谁可以继续？</h3>
+<p>离线测试在开始和结束回合时都丢弃了原生回复。旧状态查询显示没有未决操作。再移走共享记录、让席位仍显示为原玩家时，两条路径都发出了第二条原生命令。修复后，运行时单独报告 <code>pending.handoff</code>，保留原请求编号。CLI 与决策展示也校验这第八个状态字段。</p>
+<table>
+<tr><th>证据</th><th>服务端与热座入口的处理</th><th>已核对的性质</th></tr>
+<tr><td>内存仍持有请求</td><td>保留未决标志，拦截其他写入。状态只在日志命中原请求、当前会话和代次时提示 <code>hotseat begin</code> 或 <code>hotseat end</code>。</td><td><code>handoffVisible</code>、<code>guideExact</code> 和 <code>handoffBarrier</code> 核对提示及 90 个普通写入口。日志表和共享文件的会话标识各自比对。</td></tr>
+<tr><td>原控制器按原命令重试</td><td>核对共享文件的席位、阶段、工具、会话、编号、代次和 SQLite 活跃记录。匹配后只观察交接结果。</td><td><code>ownerExact</code> 验证身份条件。布尔值和浮点值不能充当编号。<code>liveRequiresEvidence</code> 验证存在活跃请求时必须通过所有权判断。</td></tr>
+<tr><td>共享记录丢失、被替换或退回登记阶段</td><td>拒绝再次提交。即使最后一次读取时文件被改回登记阶段，提交函数也检查内存中是否已有原请求。</td><td><code>neverResubmit</code> 验证发送前的保护条件。缺失证据时不自动重建交接，可能需要恢复原记录才能继续。</td></tr>
+</table>
+<p><a href="../../../scripts/hotseat_agent.py">热座代理</a>、<a href="../../../tests/test_hotseat_agent.py">离线失联测试</a>、<a href="handoff.py">提取器</a>、<a href="Handoff.lean">判定函数</a>和<a href="Seat.lean">证明</a>。模型从已解码记录、活跃日志和内存值开始，要求同一控制器串行运行。尚未证明文件系统、所有并发调度、席位和原生回合事件的完整对应。只读能力仍可进入公共门禁，实际调用还要通过席位等其他限制。</p>
+<h3>Lua 与 Python 怎样处理未知信息</h3>
+<table><tr><th>原生布尔字段</th><th>示例</th><th>正确汇总</th></tr>
+<tr><td>全部为真</td><td>自动结束回合已启用、允许战术命令、存在就绪单位</td><td>仍需处理单位</td></tr>
+<tr><td>至少一项明确为假</td><td>允许战术命令为假，城市攻击通知未知</td><td>这项不阻塞</td></tr>
+<tr><td>没有明确为假，至少一项未知</td><td>允许战术命令，城市攻击设置开启，通知未知</td><td>未知，不能据此放行</td></tr></table>
+<p><a href="Turn.lean">protectedReturns</a> 处理 Lua 受保护调用的失败、空返回和多返回值。<code>tacticalExact</code> 和 <code>luaTactical</code> 证明两个三值汇总与独立条件相符。<code>summaryExact</code> 和 <code>readyFromFacts</code> 把 Python 的交叉核验接到本地就绪判断。这里只证明已解码字段到阶段的关系。队列路径、通知和原生对象到这些字段的完整映射仍需证明。</p>
+<h2>从一个请求追到下一次写入</h2>
+<p>此前补充了 <a href="Effects.lean">34 条 Lean 定理</a>。<a href="effects.py">源码检查</a>限定了可识别的控制流，生成 <a href="Control.lean">运行步骤</a>。下例从三个请求开始，较早的请求可以较晚结算。查看状态时，数据库先按编号排序。</p>
+<figure aria-label="未签收的回执阻断后续普通写入">
+<table class="flow">
+<tr><th>发生的事</th><th>待签收编号</th><th>下一次普通写入</th></tr>
+<tr><td>先后收到 43、41、42</td><td><b>41</b>　42　43</td><td>阻断，先签收 41</td></tr>
+<tr><td>试图先签收 43</td><td><b>41</b>　42　43</td><td>阻断，队列未变</td></tr>
+<tr><td>签收 41，回复丢失</td><td><b>42</b>　43</td><td>阻断，重签 41 无效</td></tr>
+<tr><td>签收 42</td><td><b>43</b></td><td>阻断，仍有回执</td></tr>
+<tr><td>签收 43</td><td>空</td><td>继续检查未决请求和业务门禁</td></tr>
+</table>
+<figcaption><small>粗体为当前可签收编号。示例中，回复丢失发生在数据库提交之后。回执清空只解除了这一项限制。</small></figcaption>
+</figure>
+<p><code>receiptTrace</code> 从同一份初始队列出发，逐步比较提取出的判断与独立策略。<code>traceOrdered</code> 证明编号严格递增。<code>retainedAcrossEntries</code> 和 <code>unacknowledgedBlocks</code> 证明只要缺少针对原编号的有效签收，任意有限次入口调用之后，原回执还在并继续阻止 90 条普通写入。每步新提交了哪些回执由输入提供。这个模型无法识别一笔本该持久化却从未写入的结果。</p>
+<table>
+<tr><th>源码路径</th><th>现在可以证明什么</th><th>从哪里开始仍需证据</th></tr>
+<tr><td><a href="../../../src/civ_mcp/submission.py">异常与取消</a></td><td>一旦进入提交阶段并尝试发送，或已经开始外部动作、接续旧请求，后续建模事件中的取消不能按零发送丢弃请求。捕获只读异常后恢复原检查范围。</td><td>需逐个证明各业务路径都把原生读、写和接续正确分类。取消时的清理写盘仍可能失败。</td></tr>
+<tr><td><a href="../../../src/civ_mcp/runtime_journal.py">签收和状态</a></td><td>SQL 按编号删除与队首签收等价。状态投影同时保留待签收回执和失联编号，读取失败时显式表示不可用。</td><td>依赖控制器独占、唯一主键、JSON 解码及 SQLite 原子事务。内存事实的构造、CPython 解码器和 MCP 交付仍未全部建模。</td></tr>
+<tr><td><a href="../../../scripts/hotseat_agent.py">热座批处理</a></td><td>按序执行到第一个停止位置。前序结果保持原顺序，普通异常记录一次，待签收编号随结果返回。取消时不调用后续项。</td><td>定理从解码树和已分类的子调用结果出发。取消前的内存记录不保证能交给调用方，子操作需要单独证明。</td></tr>
+<tr><td><a href="../../../src/civ_mcp/game_lifecycle.py">开发者 Lua</a></td><td>从逻辑上下文到脚本调用，提交尝试至多一次。从已分类的输出流到返回文本，正常响应必须经过完成帧。可变参数的打印顺序，包括中间的 nil 位置，在给定字符串转换结果后保持。</td><td>还需验证上下文发现、原生编号、字节分帧、令牌识别和外层日志。这里没有限制用户脚本内部的效果次数。</td></tr>
+</table>
+<h3>此前的 19 个失败用例与 8 项补充回归</h3>
+<ul>
+<li><a href="../../../tests/test_submission_journal_states.py">日志</a>覆盖捕获只读异常后发送再取消、只读中取消、多回执乱序签收、重复 JSON 键、同时存在失联请求和回执，以及两个 SQLite 连接交错结算。只读进程现在用一次事务取得请求和回执。</li>
+<li><a href="../../../tests/test_hotseat_agent.py">热座</a>覆盖重复命令字段、重复参数、非有限数及未决的文本或 JSON 回复。另在 20 个位置分别运行普通异常、取消、回执、未知结果与正常结束，共 100 次批处理。</li>
+<li><a href="../../../tests/test_tuner_client.py">传输</a>拒绝损坏的 UTF-8，保留正文尾部的 NUL。<a href="../../../tests/test_game_lifecycle.py">脚本入口</a>在进入提交阶段前拒绝含 NUL 的源码和解释器无法转换的数字上下文。</li>
+</ul>
 <h3>怎样理解“结束回合已就绪”</h3>
 <p>核心激活且已完成启动 → 界面不再处理 → 读取无错 → 本地没有四类阻塞 → <code>LOCAL_READY</code>。原生接口返回数字 0 或空字符串时，Lua 会把它当作真值。这里先验证布尔类型，因此它们都不能代替布尔确认。<code>advanceRequiresEvidence</code> 还要求世界匹配、回合严格增加。新回合可能需要新的单位决策，后续议会、外交、弹窗和终局检查各有独立条件。</p>
-<h3>26 个新增失败用例与一处模型偏差</h3>
+<h3>前一轮的 26 个失败用例与一处模型偏差</h3>
 <ul>
 <li><a href="../../../tests/test_turn_status.py">19 个回合用例</a>覆盖重复或缺失完成标记、读错、矛盾事实、非协议数字和同回合换世界。<a href="../../../src/civ_mcp/end_turn.py">判定代码</a>核对本地读取前后的世界及各项原始事实。读取不完整时保留未决请求。加载存档独立检查世界、核心和界面，不依赖新回合的单位操作检查。</li>
 <li><a href="../../../tests/test_native_action_recovery.py">4 个持久化身份用例</a>防止种子在 Lua 中舍入或相邻回合无法区分。进入原生接口前已经丢失的精度仍无法恢复。</li>
@@ -41,9 +288,27 @@ code,pre{font: .9em/1.5 ui-monospace,monospace;overflow-wrap:anywhere}pre{white-
 <tr><th>已核对的范围</th><th>证据与限制</th></tr>
 <tr><td>149 / 149 条<br><meter min="0" max="149" value="149">149</meter></td><td><strong>入口和业务方法。</strong> <a href="branches.py">离线拦截程序</a>调用注册函数，在业务方法开始前记录实参。<a href="calls.json">339 组样例</a>与单独编写的预期规则一致。Lean 检查<a href="Bound.lean">两张表</a>相等。<code>composedCalls</code> 允许任意有限次组合这些样例，前提是对两张表使用相同的状态转换函数。它没有验证该函数的内部行为。</td></tr>
 <tr><td>124 / 149 条<br><meter min="0" max="149" value="124">124</meter></td><td><strong>发现 Lua 静态引用。</strong> 沿 Python 源码中的名称找到了 Lua 构造器或解析器等关联。引用可能位于条件分支，无法由此断定实际执行路径，也不能推断其余入口绝不触及 Lua。</td></tr>
-<tr><td>85 / 149 条<br><meter min="0" max="149" value="85">85</meter></td><td><strong>参数位置和变换。</strong> 80 个共用分派函数的操作展开为 93 种参数传递情况。<code>symbolicForward</code> 证明已提取表达式对任意参数赋值一致。假设参数已成功绑定，大小写转换和解析函数两端相同。尚未验证异常和参数校验逻辑。</td></tr>
+<tr><td>85 / 149 条<br><meter min="0" max="149" value="85">85</meter></td><td><strong>参数位置和变换。</strong> 80 个共用分派函数的操作展开为 93 种参数传递情况。<code>symbolicForward</code> 证明已提取表达式对任意参数赋值一致。<code>originalOrDefault</code> 核对成功绑定的值来自原始字段或同名默认值。大小写转换和解析函数两端相同。业务校验和转换异常仍待验证。</td></tr>
 <tr><td>28 / 149 条<br><meter min="0" max="149" value="28">28</meter></td><td><strong>新增业务判断定理。</strong> <a href="guards.py">提取程序</a>把部分 Python 和 Lua 条件转为 <a href="Wire.lean">Lean 表达式</a>。<a href="Business.lean">定理</a>涉及城市 5 条、单位 17 条、购买 3 条、宗教 2 条及热座批处理 1 条。各条只覆盖指定条件，依赖字段解析、数值比较和原生证据分类。</td></tr>
+<tr><td>7 / 149 条<br><meter min="0" max="149" value="7">7</meter></td><td><strong>单位与战斗的空闲状态。</strong>3 个入口核对空闲字段，跳过、驻防、批量跳过和取消移动另有条件确认定理。</td></tr>
+<tr><td>27 / 149 条<br><meter min="0" max="149" value="27">27</meter></td><td><strong>部分业务效果。</strong> <a href="obligations.csv">conditional_effect 列</a>列出附带前提的效果定理。这组规约与上面的业务判断有重叠，数量不能相加。每行最后一列说明尚未证明的部分。</td></tr>
 <tr><td>0 / 149 条<br><meter min="0" max="149" value="0">0</meter></td><td><strong>从完整输入到业务结果的实现级证明。</strong> 缺少对每条规约全部返回、异常、状态变化和副作用的验证。要组合为项目级定理，还需证明每步运行都能对应模型中的合法转换，且前一步保证的条件足够支撑下一步。</td></tr>
+</table>
+<h3 id="families">按业务族查看进度</h3>
+<p>沿用<a href="obligations.csv">规约清单</a>的业务分组。部分效果列按已有条件定理的规约数统计。完整通过要求覆盖成功、拒绝、异常及全部副作用。</p>
+<table>
+<tr><th>业务族</th><th>规约数</th><th>部分效果</th><th>完整通过</th><th>已有条件定理的规约</th></tr>
+<tr><td>政体与研究</td><td>16</td><td>4</td><td>0</td><td><code>change_government</code>、<code>choose_dedication</code>、<code>set_research/tech</code>、<code>set_research/civic</code></td></tr>
+<tr><td>回合与恢复</td><td>13</td><td>2</td><td>0</td><td><code>ack_runtime_result</code>、<code>end_turn</code></td></tr>
+<tr><td>回合、胜利与恢复查询</td><td>9</td><td>3</td><td>0</td><td><code>get_runtime_status</code>、<code>get_turn_status</code>、<code>probe_runtime_action</code></td></tr>
+<tr><td>单位与战斗</td><td>38</td><td>7</td><td>0</td><td><code>get_units</code>、<code>skip_remaining_units</code>、<code>unit_action/attack</code>、<code>unit_action/cancel_move</code>、<code>unit_action/fortify</code>、<code>unit_action/move</code>、<code>unit_action/skip</code></td></tr>
+<tr><td>城市与经济</td><td>24</td><td>4</td><td>0</td><td><code>city_action/attack</code>、<code>get_cities</code>、<code>get_city_growth</code>、<code>get_city_workforce</code></td></tr>
+<tr><td>外交与议会</td><td>24</td><td>0</td><td>0</td><td>—</td></tr>
+<tr><td>宗教与伟人</td><td>13</td><td>0</td><td>0</td><td>—</td></tr>
+<tr><td>地图与定居</td><td>5</td><td>1</td><td>0</td><td><code>get_public_report</code></td></tr>
+<tr><td>知识库</td><td>3</td><td>2</td><td>0</td><td><code>get_knowledge</code>、<code>search_knowledge</code></td></tr>
+<tr><td>热座与诊断</td><td>4</td><td>4</td><td>0</td><td><code>run_lua</code>、<code>begin_hotseat_turn</code>、<code>end_hotseat_turn</code>、<code>hotseat_actions</code></td></tr>
+<tr><td><strong>合计</strong></td><td>149</td><td>27</td><td>0</td><td>122 条仍缺业务效果定理。</td></tr>
 </table>
 <h3>签收成功与收到回复的区别</h3>
 <p><a href="semantics.py">源码提取</a>检查服务端的加锁、日志调用、成功回复、异常处理、回执主键校验和 SQL 事务。<a href="Refinement.lean"><code>transactionExact</code></a>对任意请求编号、当前回执、待处理行和三种事务结果，给出回执状态、两张表的删除条件和成功回复。下表假设原回执为 42，输入编号有效且没有其他操作插入。</p>
@@ -72,7 +337,7 @@ code,pre{font: .9em/1.5 ui-monospace,monospace;overflow-wrap:anywhere}pre{white-
 <tr><td>一　补全请求状态</td><td>将失联细分为可核查、核查中断、确定冲突，另有已交付待签收。用真实 SQLite 和离线购地夹具交叉 4 种状态、7 类事件，生成 28 条转换。<code>probeExact</code> 核对每条转换，<code>wholeTrace</code> 证明按这张表执行任意有限序列时，投影到请求账本的结果一致。未证明每个真实状态都落在这 4 类里。</td></tr>
 <tr><td>二　逐项写业务要求</td><td><a href="contracts.tsv">106 个操作，149 条规约</a>。按单位、城市、交易、生产等分支展开，逐项标明成功所需条件。核对注册表、入口类型、未决权限与 165 组分派样例。35 种单位和城市动作另做 280 组参数有无检查。<a href="obligations.csv">逐项证明清单</a>列出适用定理。<code>implementation_proof</code> 列仍有 149 个 <code>open</code>，表示这些入口从完整输入到最终业务效果的实现证明都未完成。表中未枚举每个函数内部的每条路径。</td></tr>
 <tr><td>三　统一两端数据</td><td><code>signedRoundTrip</code> 对任意数学整数证明带符号十进制编码可以还原。Python 和 Lua 5.1 实际运行另核对 404 个可精确表示的整数、10 个无效或不可用值。两端信任的数值库和格式化函数仍在证明范围外。若原生值在进入 Lua 前已损失精度，后续格式化无法还原。</td></tr>
-<tr><td>四　从源码提取判断</td><td>提取分派、核查、签收和 SQL 清理条件。<code>ackExact</code> 检查签收编号，<code>cleanupExact</code> 检查两张表的删除条件，<code>activeSurvives</code> 证明未被归入回执批次的活动行不会被清理。前提是有控制器锁、至多一张有效回执、主键一致、事务原子提交，SQL 条件按给定语义执行。<a href="Observed.lean">其余执行表</a>来自受控运行。</td></tr>
+<tr><td>四　从源码提取判断</td><td>提取分派、核查、签收和 SQL 清理条件。<code>ackExact</code> 检查签收编号，<code>cleanupExact</code> 检查两张表的删除条件，<code>activeSurvives</code> 证明未被归入回执批次的活动行不会被清理。单次事务定理只考察当前回执。<code>sqlTrace</code> 将它扩展到按主键排列的多张回执，前提是控制器锁有效、主键与内容一致、事务原子提交，SQL 条件按给定语义执行。<a href="Observed.lean">其余执行表</a>来自受控运行。</td></tr>
 <tr><td>五　组合验证</td><td><a href="Project.lean">组合定理</a>中的 <code>allWriteBoundaries</code> 对任意长度的规范日志行列表证明写入判断与模型一致。<code>barrierUntilResolution</code> 涵盖 90 条普通写入规约，在原编号只接受探测、没有签收或验证恢复的区间内，即使其他编号任意交错，仍不能放行。<code>wrongAcksBlockWrites</code> 覆盖错误签收序列，对两项恢复与一个扩展入口也生效。前提是到达启用日志的有效分派路径，最终数据库状态与轨迹对应。</td></tr>
 </table>
 <h2>恢复后什么时候能再写</h2>
@@ -114,9 +379,9 @@ code,pre{font: .9em/1.5 ui-monospace,monospace;overflow-wrap:anywhere}pre{white-
 <tr><td>身份字段</td><td><code>fieldAgreement</code> 证明给定解析成功、有效、匹配及可接受替代值的分类后，Python 和 Lua 单字段更新逻辑一致。<code>probeGuardExact</code> 检查记录类型、冲突位、未完成标记、请求标识格式与匹配情况。尚未证明任意数值、编码或异常在两种语言中必然分类一致。</td></tr>
 <tr><td>执行表与归纳</td><td>文明、种子、玩家各 3 类，回合 4 类，既往冲突 2 类，3 种处理模式，共 648 项。每类取一个代表值。<code>scopeExact</code> 验证全表，<code>allPrefixes</code> 和 <code>contradictionBlocksSuffix</code> 证明按表组合任意多次观察和重启，已确认的矛盾不会自行清除。重启按已提交的冲突位建模。</td></tr>
 <tr><td>全局组合</td><td><code>forwardSimulation</code> 证明增加冲突位的账本模型投影到原事件模型保持阶段轨迹。<code>refinedAtMostOnce</code> 保留每个日志编号最多一次进入提交。<code>conflictedBlocksDispatch</code> 证明有冲突且无所有者的未决请求在没有验证恢复时，经历任意多次崩溃、其他请求和签收后，仍阻止普通写入。领域证据、事件分类与数据库映射为前提。</td></tr>
-<tr><td>故障注入</td><td>反转签收成功分支，篡改签收编号比较、SQL 批次选择、未知状态、回执拦截、请求标识、中断标记、Python 字段比较及 Lua 冲突写入，9 个临时源码副本均在目标定理处失败。另将核查、购买和入口分类的观测数据各改错一处，3 处均被对应定理拦截。另改错 8 条生成的业务表达式，全部被对应定理拒绝。对回合语义、门禁和帧收集另做 7 项表达式故障注入，四组合计 27 项。另按 106 个操作和 7 类未决状态核对 742 对权限。</td></tr>
+<tr><td>故障注入</td><td>197 项源码、观测值或生成表达式变异均在预期定理处失败。包括政体身份、开窗、重复令牌、城市编号范围、回合核对、二次枚举、劳动力人口检查、知识库别名、分页、外部结果比较及快照复核。另注入一个与标准公理同名的自定义公理，验证器按全名拒绝。权限检查覆盖 106 个操作和 8 类未决状态的 848 种组合。</td></tr>
 </table>
-<p><a href="sources.csv">源码清单</a>记录 482 个 Python 文件的散列和函数数，含 <code>src</code> 下 123 个文件、脚本、知识库、测试及本机验证工具。Lua 片段嵌在 Python 中。286 个 Lua 模块导出包括类型、构造器与解析器。接口一致性检查没有证明每个导出的功能。清单中 <code>open</code> 表示文件整体语义仍待证。</p>
+<p><a href="sources.csv">源码清单</a>记录 503 个 Python 文件的散列和函数数，含 <code>src</code> 下 123 个文件、脚本、知识库、测试及本机验证工具。Lua 片段嵌在 Python 中。286 个 Lua 模块导出包括类型、构造器与解析器。接口一致性检查没有证明每个导出的功能。清单中 <code>open</code> 表示文件整体语义仍待证。</p>
 
 <h2>此前修复的两条 CLI 故障路径</h2>
 <ol>
@@ -140,20 +405,48 @@ code,pre{font: .9em/1.5 ui-monospace,monospace;overflow-wrap:anywhere}pre{white-
 <table>
 <tr><th>验证层</th><th>本机离线结果与边界</th></tr>
 <tr><td>入口与静态检查</td><td>123 个运行包 Python 文件和 20 个脚本通过运行边界检查。106 个操作由 103 个常规 MCP 工具及 3 个实验热座入口组成。核对 52 个读、54 个写或控制操作，以及 29 种单位动作和 6 种城市动作。打包检查另核对 286 个 Lua 导出、3 个便携知识模块。</td></tr>
-<tr><td>分派与观察</td><td>对 7 类未决状态的全部 128 种组合检查 106 个门禁入口，共 13,568 项。另从注册函数取得 135 组分派参数，交叉 128 种组合、是否有失联请求、是否有未签收回执，得到 69,120 个场景。验证写入前记账、拦截、签收及快照与决策读取阻断。每组使用固定的待确认发掘动作，观察端不给新证据。实际领域执行由离线回调代替。状态、签收、探测三个特殊入口独立验证。热座入口未纳入常规分派矩阵。</td></tr>
+<tr><td>分派与观察</td><td>对 8 类未决状态的全部 256 种组合检查 106 个门禁入口，共 27,136 项。另从注册函数取得 135 组分派参数，交叉 256 种组合、是否有失联请求、是否有未签收回执，得到 138,240 个场景。验证写入前记账、拦截、签收及快照与决策读取阻断。每组使用固定的待确认发掘动作，观察端不给新证据。实际领域执行由离线回调代替。状态、签收、探测三个特殊入口独立验证。热座入口未纳入常规分派矩阵。</td></tr>
 <tr><td>持久化与交接</td><td>从临时 SQLite 实例读出 63 个转换结果，生成 Lean 等式逐条检查。两个独立控制器竞争同一目录，覆盖正常交接、证据保存失败、签收提交前后中断。并发两次写入时，首个回执未签收前仅一次进入执行。恢复回读在此处由替身提供。</td></tr>
-<tr><td>TLA+ 有限模型</td><td>9 个模型合计 3,007 个不同状态（按模型各自计数）。覆盖回合与交易组合、门禁、弹窗及议会、日志、恢复、回执、世界身份、会话退出和交易。3 个故障配置分别破坏回执阻断、签收匹配、上下文唯一性，均出现预期反例。修订了本机适配器的交易版本、评估记录、议会分配和存档来源样例，未修改模型判定条件。</td></tr>
-<tr><td>项目回归</td><td id="tests">macOS 离线回归 6,203 项通过，0 项失败，4 项因仅适用 Windows 跳过（默认代码页 1 项、原生进程生命周期 3 项）。运行边界、公共接口、上下文评估、规划示例回放和 wheel 构建检查均通过。</td></tr>
+<tr><td>TLA+ 有限模型</td><td>9 个模型合计 3,135 个不同状态（按模型各自计数）。覆盖回合与交易组合、门禁、弹窗及议会、日志、恢复、回执、世界身份、会话退出和交易。3 个故障配置分别破坏回执阻断、签收匹配、上下文唯一性，均出现预期反例。修订了本机适配器的交易版本、评估记录、议会分配、存档来源及恢复请求参数样例，将热座交接作为独立的未决状态加入门禁模型。</td></tr>
+<tr><td>项目回归</td><td id="tests">本轮 macOS 全量离线回归 6,517 项通过，0 项失败。Windows 默认代码页 1 项和原生进程生命周期 3 项跳过。运行边界、公共接口和 Git 空白检查通过。</td></tr>
 </table>
 <h2>尚未证明的部分</h2>
-<p>提取器、Python 与 Lua 解释器、离线引擎夹具以及数据库行到模型的映射未在 Lean 内验证。证明假定单一前台 CLI 串行调用、SQLite 原子提交与系统文件锁有效、日志标识不复用、零发送及原生确认的证据可信。日志模型把正确签收、验证恢复和原生回读作为已分类事件。CLI 证据保存成功指文件写入函数成功返回，不涵盖突然断电。此前的保护覆盖接管探测和已接入标记的在线确认、身份与回合读取。其他引擎读取、数据库损坏、旧版本从未持久化的冲突不在该保证内。</p>
+<p>运行库采用公开语义。源码提取、离线引擎夹具和数据库行到模型的完整映射仍需核查。证明假定单一前台 CLI 串行调用、SQLite 原子提交与系统文件锁有效、日志标识不复用、零发送及原生确认的证据可信。日志模型把正确签收、验证恢复和原生回读作为已分类事件。CLI 证据保存成功指文件写入函数成功返回，不涵盖突然断电。此前的保护覆盖接管探测和已接入标记的在线确认、身份与回合读取。其他引擎读取、数据库损坏、旧版本从未持久化的冲突不在该保证内。</p>
 <p>执行样例只能检查部分源码与模型的对应关系。尚无覆盖全部 Python 与 Lua 分支的语义等价证明，也未穷尽每种实体、参数、操作系统或外部引擎时序。故不能据此保证所有动作的实际游戏效果、信息摘要无遗漏、所有合法局面均可表达，或每场游戏都能自动结束。开发者任意 Lua 和绕过 CLI 的独立诊断程序不享有完整的 CLI 证据保证。</p>
 
+<h2 id="assumptions">外部接口假设和证明边界</h2>
+<p>适用于 <a href="obligations.csv">149 条规约</a> 所要求的工程正确性。每行的 <code>engine_dependencies</code> 标注主要外部依赖，按实际动作与业务类别整理，供审阅。它不是通过完整调用图计算出的最小依赖集。子操作继承自己的接口假设。例如批处理也要满足所选子操作的条件。破折号表示这一层业务判断不需要游戏引擎。</p>
+<p>以下条件允许原生函数拒绝、抛错、返回缺失数据、异步完成或永远没有可用证据。它们没有被当作 Lean 公理加入验证器。不假设游戏一定执行请求，也不假设程序选择了正确的实体、正确处理返回值或一定会结束。</p>
+<table>
+<tr><th>编号</th><th>外部接口承诺</th><th>实现仍须履行的责任</th></tr>
+<tr><td>E1</td><td>FireTuner 在连接期间把命令送至指明的 Lua 状态。一个命令帧至多执行一次。已收到的完整帧按发送顺序交付，原生输出的上下文前缀符合约定，输出保留 UTF-8 内容。允许连接中断及后续帧丢失。</td><td>选对状态，正确封装、解析和绑定请求。错误、超时及未完成的流不得伪装成成功。</td></tr>
+<tr><td>E2</td><td>同一次原生读取的文明、玩家、种子和回合表示取值当时的世界。一次观察区间内不能发生无法区分的世界替换或更换后恢复原标识。跨重启时旧世界令牌不会被新世界复用。</td><td>在敏感操作两端重新核对世界。取值缺失时保留不确定性，已知冲突不得被后续成功覆盖。</td></tr>
+<tr><td>E3</td><td>原生实体全编号含代次，在证据有效期内不会复用。原生 API 对有效实体返回相应的所有者、坐标及标识。原生整数进入 Lua 前没有丢失必要精度。短编号只表示槽位。</td><td>正确处理编号范围、代次、转换、查找失败和对象替换。不能由短编号推出跨代身份。</td></tr>
+<tr><td>E4</td><td>地图可见性、揭示状态、地块归属、单位状态和实际战斗事件按原生接口含义返回。预估数据只表达预估。单位测试沿用现有夹具的约定，跳过对应 ACTIVITY_HOLD，驻防和休眠对应 ACTIVITY_SLEEP，活动码互异。成功查询排队目标时，首项为 nil 或无返回值表示没有目标。</td><td>按当前玩家过滤，核对行动者和目标。不得将目标消失或预测值直接当成战果。</td></tr>
+<tr><td>E5</td><td>原生库存、余额、产出、队列、政策、宗教等读数反映读取时刻的状态。若只用前后差值归因，观察窗口内没有另一笔能造成相同差值和资产变化的无关操作。</td><td>核对币种、价格、资产、相关事件与令牌。不能只凭余额变化、资格检查或请求函数返回就宣称生效。</td></tr>
+<tr><td>E6</td><td>会话、交易、投票、任务和阶段标识在相应协议内能区分不同对象。原生事件按接口约定描述参与者、阶段和事件类型。</td><td>对照原对象、条款与阶段重新检查。会话关闭不代表交易获接受。</td></tr>
+<tr><td>E7</td><td>核心和界面各自报告本次调用时的真实回合、忙碌状态、终局与交互。已交付的事件参数符合注册接口的事件含义。不能凭一次回调推断后续事件发生。</td><td>核对多次读取的一致性、事件顺序与原令牌。正常推进、重开、本地阻塞和终局分开处理。</td></tr>
+<tr><td>E8</td><td>游戏及操作系统按各自接口报告进程、存档和菜单状态。相同文件句柄在读取期间对应同一文件版本，原生加载读取经选中的存档。</td><td>确认进程身份、存档内容、来源和加载后的世界。不能凭文件存在、启动成功或菜单动作推断已加载。</td></tr>
+<tr><td>E9</td><td>热座状态中的玩家和交接事件对应当前操作席位，外部控制者不绕过独占控制。</td><td>执行前后检查席位和回合，处理未签收结果，失败后停止冲突动作。</td></tr>
+<tr><td>E10</td><td>调用方提供的扩展脚本若要享受输出归属保证，须遵守输出协议，不伪造控制帧、不改写传输函数、不绕过日志修改共享确认记录。</td><td><code>run_lua</code> 的契约只涵盖脚本提交与返回记录。任意脚本内部效果不能由外层请求次数推出。</td></tr>
+</table>
+<h3>解释器和持久化边界</h3>
+<ul>
+<li><a href="Language.lean">Language.lean</a> 给出受限表达式的求值语义。<a href="language.py">language.py</a> 只翻译白名单中的语法，遇到未知结构即报错。真假值、保留操作数的短路、空值、布尔类型检查、错误与受保护调用在该片段内有区别。数值和集合按真假值分类，不能据此推出任意算术、对象相等或变更语义。使用的是无副作用表达式，不支持自定义运算符和元方法。</li>
+<li><a href="Turn.lean">Turn.lean</a> 对三个原生状态、四种本地阻塞事实和错误状态作组合证明。原生事实在输入处已经分类。尚未证明所有 Lua API 的取值过程都能正确构造这些事实。</li>
+<li><a href="Stream.lean">Stream.lean</a> 从解码并分类的帧开始。成功要求有当前请求的完成帧，且此前没有错误或更早的完成帧。之前属于该请求的非哨兵行按原顺序返回。<a href="PacketStream.lean">PacketStream.lean</a> 进一步核对字节解码、标记和结果来源。仍依赖底层读流和本地解释器。</li>
+<li><a href="Composition.lean">Composition.lean</a> 对已校验的入口、启用日志且成功取得控制权的路径，比较门禁拒绝、签收返回、探测资格、内存标志或批处理继续条件。门禁的动态读取与异步调用结果取自检查时刻。普通入口假定拦截返回非空文本。<a href="Effects.lean">取消定理</a>另行分析了在提交边界传播的取消。热座交接只在席位检查已通过时进入该判断。未覆盖直接绕过服务层的调用。</li>
+<li><a href="Refinement.lean">Refinement.lean</a> 的日志结论依赖独占控制器、持久编号不复用、回执编号唯一、SQLite 提交原子性以及数据库行到模型的关系。不能把存储实现、文件系统、CPython、Lua 虚拟机、MCP 序列化或源码转换器的正确性归到游戏引擎假设里。</li>
+</ul>
+<h3>一条规约何时才算完成</h3>
+<p>对每个输入和允许的事件时序，都要证明真实执行的返回值、异常和副作用符合该条的成功条件与失败约束。对相邻操作，还要证明前一步返回的真实状态和模型状态仍然对应，足以应用下一步定理。当前 <code>policyTrace</code> 对给定观察序列逐项比较判断，<code>conflictToGate</code> 另把持久冲突接到普通写入门禁。<code>receiptTrace</code> 进一步证明了队列状态的传递。游戏状态及日志写入来源的对应关系还需分别证明。尚未自动翻译的分支保留在 <code>implementation_proof=open</code>。</p>
 <h2>复跑</h2>
 <p>从项目根目录执行。主验证使用 Python 3.12、锁定依赖和 Lean 4.36.0。<a href="check.py">check.py</a> 不连接游戏。输出中的模拟磁盘满属于预期故障注入。</p>
-<p><a href="project.py">主验证程序</a>不带参数时重建并比较规约清单、公式与执行表。这一步已接入本地 CI 配置，尚未在远程执行。带 <code>--lean</code> 时另检查 Lean 定理与源码清单。<code>--negative</code> 追加故障注入。仅在审查源文件变更和新输入后才使用 <code>--lean /path/to/lean --refresh</code> 更新基线。</p>
+<p><strong>完整验收请使用 <code>--require-complete</code>。</strong> 仍有未证规约时，该命令返回非零退出码。普通回放通过只表示现有证据可复验。<code>implementation_proof</code> 记录逐条审查后登记的完整定理名，目前均为 <code>open</code>。该检查核对登记情况与定理引用，不能自动判定定理含义是否覆盖中文规约。</p>
+<p><a href="project.py">主验证程序</a>不带参数时重建并比较规约清单、公式与执行表。这一步已接入 CI 配置。带 <code>--lean</code> 时另检查源码清单、149 行引用和 580 条定理（含私有辅助定理）的传递公理依赖。仅接受 Lean 的 <code>propext</code>、<code>Classical.choice</code> 和 <code>Quot.sound</code>。<code>--negative</code> 追加故障注入。仅在审查源文件变更和新输入后才使用 <code>--lean /path/to/lean --refresh</code> 更新基线。</p>
 <pre>uv run --locked python docs/specs/runtime-system/project.py
 uv run --locked python docs/specs/runtime-system/project.py --lean /path/to/lean --negative
+uv run --locked python docs/specs/runtime-system/project.py --lean /path/to/lean --require-complete
 uv run --locked python docs/specs/runtime-system/check.py --lean /path/to/lean
 uv run --locked pytest -q -rs
 uv run --locked python scripts/runtime_lint.py

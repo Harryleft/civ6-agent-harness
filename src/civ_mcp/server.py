@@ -14,7 +14,7 @@ from uuid import uuid4
 from mcp.server.fastmcp import Context, FastMCP
 from pydantic import Field
 from civ_mcp import knowledge, lua as lq, narrate as nr
-from civ_mcp._runtime_helpers import is_hex32
+from civ_mcp._runtime_helpers import is_hex32, loads_strict
 from civ_mcp.actions import bind_live_action
 from civ_mcp.connection import GameConnection, LuaError
 from civ_mcp.crash_effects import confirm_original_effect
@@ -23,9 +23,9 @@ from civ_mcp.gate import Gate
 from civ_mcp.logger import GameLogger
 from civ_mcp.lua import religion_defense
 from civ_mcp.native_action_recovery import NativePurchaseWitness, ScopeConflict, confirm_original_purchase
-from civ_mcp.operations import operation, parse_ballot_json, parse_policy_assignments, parse_trade_resources, tool_annotations, validate_arguments
-from civ_mcp.results import JournaledText, ResultText, query_result, result_tool
-from civ_mcp.runtime_journal import RuntimeJournal, runtime_directory, unresolved_without_owner
+from civ_mcp.operations import operation, parse_ballot_json, parse_policy_assignments, trade_items as _trade_items, tool_annotations, validate_arguments
+from civ_mcp.results import JournaledText, ResultText, government_started, query_result, result_tool
+from civ_mcp.runtime_journal import RuntimeJournal, decode_witness, runtime_directory, unresolved_without_owner
 from civ_mcp.snapshot import pending_facts, pending_requests, read_snapshot
 from civ_mcp.submission import SubmissionTracker, audited_observation, track_submission
 
@@ -94,7 +94,7 @@ def _uncertain_result(result: str) -> bool:
     outcome = result.outcome
     if outcome["kind"] == "action" and outcome["data"].get("submitted") is False: return False
     conf = outcome["data"].get("action_confirmation")
-    if (isinstance(conf, dict) and conf.get("status") == "confirmed" and conf.get("data", {}).get("request_id")
+    if (isinstance(conf, dict) and (conf.get("status") == "confirmed" or government_started(conf)) and conf.get("data", {}).get("request_id")
             and (conf["data"].get("submitted") is True or conf["data"].get("noop") is True)):
         return False
     return outcome["status"] in {"pending", "unknown"} or (outcome["status"] == "error" and outcome["data"].get("submitted") is None)
@@ -116,7 +116,7 @@ def _pending_purchase_record(app: AppContext, records: list[dict], tool_name: st
 
 def _zero_submission(tracker: SubmissionTracker, before: int | None, conn) -> bool:
     if tracker.external: return False
-    if tracker.state == "not_entered" and tracker.audited: return True
+    if tracker.state == "not_entered" and (tracker.audited or tracker.observation_failed): return True
     return type(before) is int and conn.send_attempts == before
 
 
@@ -137,7 +137,7 @@ def _finish_request(app, tool: str, result: str, tracker: SubmissionTracker, bef
             if tracker.state == "not_entered": tracker.enter()
             journal.unknown(current)
         elif (tracker.state == "not_entered" and client_id is not None
-              and completed & tracker.continued and outcome.get("status") == "confirmed"):
+              and completed & tracker.continued and (outcome.get("status") == "confirmed" or government_started(outcome))):
             # One receipt binds both the original submission and this confirmation.
             # deliver() removes the unsent row atomically after copying its client ID.
             completed.add(current)
@@ -235,7 +235,8 @@ async def _logged(ctx: Context, tool_name: str, params: dict[str, Any], fn: Call
             with audited_observation(): blocked = await Gate(app.game).check(tool_name, params)
             return blocked or await execute_call()
 
-        tracker = SubmissionTracker(journal_id, journal.submitting if journal is not None else None)
+        tracker = SubmissionTracker(journal_id, journal.submitting if journal is not None else None,
+                                    on_skip=journal.checkpoint_skips if journal_id is not None and tool_name == "skip_remaining_units" else None)
         sends_before = getattr(app.game.conn, "send_attempts", None) if journal_id is not None else None
         try:
             with track_submission(tracker): result = await dispatch()
@@ -279,12 +280,39 @@ async def _logged(ctx: Context, tool_name: str, params: dict[str, Any], fn: Call
         return result
 
 
+def _probe_available(pending: dict[str, bool], records: list[dict]) -> bool:
+    # Check the entire journal. An unresolved replacement can change the
+    # meaning of an older witness even if the replacement has a live owner.
+    return not any(pending.values()) and not any(r["tool"] in _REPLACEMENT_TOOLS for r in records)
+
+
 def _can_probe_witness(witness: dict | None, orig: dict) -> bool:
     # An intent can survive a crash before its native evidence is registered.
     return (isinstance(witness, dict) and witness.get("scope_invalid", False) is False
             and witness.get("probe_open", False) is False
             and is_hex32(witness.get("request_id"))
             and witness.get("request_id") == orig.get("action_request_id"))
+
+
+def _enrich_pending(owners: list[dict], records: list[dict], session: str, epoch: int | None) -> None:
+    # The journal key comes from the live operation. A matching token on
+    # another row cannot transfer ownership, even inside the same session.
+    by_id = {r["journal_id"]: r for r in records}
+    for owner in owners:
+        row = by_id.get(owner.get("journal_id"))
+        if row is None or row["session_id"] != session or row["controller_epoch"] != epoch:
+            continue
+        if owner["owner"] == "action":
+            token = owner.get("request_id")
+            if not is_hex32(token) or row.get("action_request_id") != token:
+                continue
+            for field in ("client_request_id", "confirmation_client_request_ids"):
+                if field in row:
+                    owner[field] = row[field]
+        owner["state"] = row["state"]
+        if owner["owner"] == "handoff":
+            if row["tool"] == "begin_hotseat_turn": owner["next_command"] = "hotseat begin"
+            if row["tool"] == "end_hotseat_turn": owner["next_command"] = "hotseat end"
 
 
 @result_tool(mcp, annotations=tool_annotations("get_runtime_status"))
@@ -295,21 +323,21 @@ async def get_runtime_status(ctx: Context) -> str:
         conf, crash_recovery = getattr(game, "last_action_confirmation", None), None
         if app.journal is not None:
             try:
-                records = app.journal.requests()
-                for owner in owners:
-                    if owner["owner"] == "action" and owner.get("request_id"):
-                        if (row := next((r for r in records if r["session_id"] == app.session_id and r.get("action_request_id") == owner["request_id"]), None)) is not None:
-                            owner["journal_id"] = row["journal_id"]
-                            for f in ("client_request_id", "confirmation_client_request_ids"):
-                                if f in row: owner[f] = row[f]
-                    if (row := next((r for r in records if r["journal_id"] == owner.get("journal_id")), None)) is not None: owner["state"] = row["state"]
-                if detached := unresolved_without_owner(records, app.journal.epoch, _owner_ids(game)):
-                    cand = next((r for r in detached if (r["tool"] in {"purchase_tile", "purchase_item", "end_turn", "city_attack"}
-                                 or (r["tool"] == "unit_action" and str(r["arguments"].get("action")).lower() in {"move", "attack"}))
-                                 and _can_probe_witness(app.journal.native_action(r["journal_id"]), r)), None)
+                records, delivery, witnesses = app.journal.status_snapshot()
+                detached = unresolved_without_owner(records, app.journal.epoch, _owner_ids(game))
+                if delivery is not None:
+                    crash_recovery = {"status": "settled", "receipt": delivery, "requests": detached,
+                                      "next_command": f"pending --ack {delivery['journal_id']}"}
+                elif detached:
+                    cand = None
+                    if _probe_available(pending, records):
+                        cand = next((r for r in detached if r["controller_epoch"] != app.journal.epoch
+                                     and (r["tool"] in {"purchase_tile", "purchase_item", "end_turn", "city_attack"}
+                                          or (r["tool"] == "unit_action" and str(r["arguments"].get("action")).lower() in {"move", "attack"}))
+                                     and r["journal_id"] in witnesses
+                                     and _can_probe_witness(decode_witness(witnesses[r["journal_id"]]), r)), None)
                     crash_recovery = {"status": "pending", "requests": detached, "submitted": None, "next_command": f"pending --probe {cand['journal_id']}" if cand else "save list"}
-                if (delivery := app.journal.delivery()) is not None:
-                    crash_recovery = {"status": "settled", "receipt": delivery, "next_command": f"pending --ack {delivery['journal_id']}"}
+                _enrich_pending(owners, records, app.session_id, app.journal.epoch)
             except (OSError, sqlite3.Error, ValueError) as exc:
                 crash_recovery = {"status": "unavailable", "error": str(exc), "next_command": "pending"}
         return json.dumps({
@@ -342,7 +370,7 @@ async def probe_runtime_action(ctx: Context, journal_id: Annotated[int, Field(st
                 app.game.conn.controller_epoch = journal.claim()
                 records = journal.requests(); orig = next((r for r in records if r["journal_id"] == journal_id), None)
                 if (orig is not None and orig["controller_epoch"] != journal.epoch and journal.delivery() is None
-                        and not any(pending_facts(app.game).values()) and not any(r["tool"] in _REPLACEMENT_TOOLS for r in records)):
+                        and _probe_available(pending_facts(app.game), records)):
                     witness = journal.native_action(journal_id)
                     if _can_probe_witness(witness, orig):
                         journal.begin_probe(journal_id, witness)
@@ -663,14 +691,6 @@ async def get_notifications(ctx: Context) -> str:
     return await _logged(ctx, "get_notifications", {}, read)
 
 
-def _trade_items(gold: int, gpt: int, resources: str, favor: int, open_borders: bool) -> list[dict]:
-    items = ([{"type": "GOLD", "amount": gold, "duration": 0}] if gold > 0 else []) + ([{"type": "GOLD", "amount": gpt, "duration": 30}] if gpt > 0 else [])
-    items.extend({"type": "RESOURCE", "name": name, "amount": n} for name, n in parse_trade_resources(resources).items())
-    if favor > 0: items.append({"type": "FAVOR", "amount": favor})
-    if open_borders: items.append({"type": "AGREEMENT", "subtype": "OPEN_BORDERS"})
-    return items
-
-
 @_tool("propose_trade")
 async def propose_trade(ctx: Context, other_player_id: EntityId, offer_gold: int = 0, offer_gold_per_turn: int = 0,
                         offer_resources: str = "", offer_favor: int = 0, offer_open_borders: bool = False,
@@ -782,9 +802,102 @@ async def load_save_from_menu(ctx: Context, save_name: str | None = None) -> str
 async def _narrate(query_fn: Callable[[], Awaitable[Any]], narrate_fn: Callable[..., str]) -> str: return narrate_fn(await query_fn())
 
 
+def _same_json(left, right) -> bool:
+    # Python equality alone merges true, 1 and 1.0, and both signs of zero.
+    if type(left) is not type(right):
+        return False
+    if type(left) is dict:
+        return list(left) == list(right) and all(_same_json(left[k], right[k]) for k in left)
+    if type(left) is list:
+        return len(left) == len(right) and all(_same_json(a, b) for a, b in zip(left, right))
+    if type(left) is float:
+        return left.hex() == right.hex()
+    return left == right
+
+
+def _valid_call(frame, line: str) -> bool:
+    from mcp import types
+
+    if (frame.get("jsonrpc") != "2.0" or type(frame.get("id")) not in (int, str)
+            or "result" in frame or "error" in frame):
+        return False
+    params = frame.get("params")
+    if type(params) is not dict or type(params.get("name")) is not str or not params["name"]:
+        return False
+    args = params.get("arguments", {})
+    meta = params.get("_meta", {})
+    key = "civ6/requestId"
+    if type(args) is not dict or type(meta) is not dict or (key in meta and not is_hex32(meta[key])):
+        return False
+    if type(params.get("meta")) is dict and key in params["meta"]:
+        return False
+    # Mirror stdio_server and BaseSession before yielding the original line.
+    # In particular, exclude_none and the SDK's arguments-or-{} fallback must
+    # never turn a malformed write into a valid one.
+    try:
+        rpc = types.JSONRPCMessage.model_validate_json(line).root
+        if not isinstance(rpc, types.JSONRPCRequest):
+            return False
+        request = types.ClientRequest.model_validate(rpc.model_dump(by_alias=True, mode="json", exclude_none=True)).root
+        return (isinstance(request, types.CallToolRequest)
+                and _same_json(frame["id"], rpc.id)
+                and _same_json(params["name"], request.params.name)
+                and _same_json(args, request.params.arguments or {})
+                and _same_json(meta.get(key), getattr(request.params.meta, key, None)))
+    except (ValueError, RecursionError, OverflowError):
+        return False
+
+
+async def _checked_lines(source, output) -> AsyncIterator[str]:
+    async for raw in source:
+        try:
+            if not raw.endswith(b"\n"):
+                raise ValueError("Incomplete stdio frame")
+            line = raw.decode("utf-8")
+            frame = loads_strict(line)
+        except ValueError:
+            await output.write('{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}\n')
+            await output.flush()
+            continue
+        if type(frame) is dict and frame.get("method") == "tools/call" and not _valid_call(frame, line):
+            rid = frame.get("id")
+            error = {"jsonrpc": "2.0", "id": rid if type(rid) in (int, str) else None,
+                     "error": {"code": -32600, "message": "Invalid Request"}}
+            await output.write(json.dumps(error) + "\n")
+            await output.flush()
+            continue
+        yield line
+
+
+async def run_stdio() -> None:
+    import anyio
+    from mcp.server.stdio import stdio_server
+
+    # Bad frames and normal SDK replies share a single binary writer. Keep
+    # full UTF-8 frames together, regardless of the Windows console code page.
+    class Output:
+        def __init__(self):
+            self.stream = anyio.wrap_file(sys.stdout.buffer)
+            self.lock = asyncio.Lock()
+
+        async def write(self, text):
+            async with self.lock:
+                await self.stream.write(text.encode("utf-8"))
+
+        async def flush(self):
+            async with self.lock:
+                await self.stream.flush()
+
+    output = Output()
+    lines = _checked_lines(anyio.wrap_file(sys.stdin.buffer), output)
+    async with stdio_server(stdin=lines, stdout=output) as (reader, writer):
+        service = mcp._mcp_server
+        await service.run(reader, writer, service.create_initialization_options())
+
+
 def main():
     import signal
     logging.basicConfig(level=logging.INFO)
     if hasattr(signal, "SIGTERM"): signal.signal(signal.SIGTERM, lambda sig, frame: os.kill(os.getpid(), signal.SIGINT))
     if os.environ.get("CIV_MCP_DISABLE_LUA"): mcp._tool_manager.remove_tool("run_lua")
-    mcp.run(transport="stdio")
+    asyncio.run(run_stdio())

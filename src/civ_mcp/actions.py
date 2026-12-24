@@ -23,6 +23,9 @@ _FINAL_REFUSAL = "ERR:GAME_OVER|ACTION_REFUSED: game ended before submission"
 _UNKNOWN_REFUSAL = "ERR:GAME_OUTCOME_UNKNOWN|ACTION_REFUSED: outcome unavailable before submission"
 _SCOPE_REFUSAL = "ERR:ACTION_SCOPE_NO_SUBMIT|Native action scope changed or unavailable"
 
+_PLAYER_CHOICES = frozenset({"change_government", "choose_dedication", "set_research", "set_civic"})
+
+
 @dataclass(frozen=True)
 class _ActionEvidence:
     tool: str; entrypoint: str; accepted: tuple[str, ...]; refused: str | None
@@ -346,6 +349,13 @@ class ActionLifecycle:
     async def _confirm(self, pending: _PendingAction, *, wait: bool, timeout: float, interval: float) -> str:
         timing = ObserverTiming(timeout)
         probe = _scope_probe("ACTION_IDENTITY", bound_owner=pending.owner) if pending.identity is not None else ""
+        query = probe + pending.query
+        if probe and pending.kind in _PLAYER_CHOICES:
+            # All choice queries fall through to the end of the same Lua command.
+            # Check world/turn on both sides of the getters. The transport waits
+            # for the command END frame, independent of the legacy sentinel.
+            query += _scope_probe("CHOICE_IDENTITY", bound_owner=pending.owner)
+
         async def fetch(ctx: str, sql: str):
             out = await self._exec(ctx, sql)
             return (ret, None) if (ret := self._retired_result(pending)) is not None else (None, out)
@@ -355,14 +365,14 @@ class ActionLifecycle:
                     if (ret := self._retired_result(pending)) is not None: return ret
                     pending.scope_confirmable = False
                     with watch_scope(pending.invalidate_witness):
-                        ret, rows = await fetch(pending.context, probe + pending.query)
+                        ret, rows = await fetch(pending.context, query)
                         if ret is not None: return ret
                         pending.observed = rows
                         if pending.gamecore_query is not None:
                             self.observe_scope_rows(_identity_rows(pending.observed))
                             ret, core_rows = await fetch("read", pending.gamecore_query)
                             if ret is not None: return ret
-                            ret, rows = await fetch(pending.context, probe + pending.query)
+                            ret, rows = await fetch(pending.context, query)
                             if ret is not None: return ret
                             pending.observed = rows; self.observe_scope_rows(_identity_rows(pending.observed)); pending.observed += core_rows
                         confirmed = self._confirmed_action(pending)
@@ -373,7 +383,14 @@ class ActionLifecycle:
                             data["focus"] = pending.details["item"]
                         if pending.kind == "relationship" and isinstance(confirmed, ResultText):
                             data.update(confirmed.outcome["data"], diplomatic_action=pending.details["action"])
-                        pending.confirmed = confirmed = ResultText(confirmed, kind="action", status="confirmed", data=data)
+                        # Anarchy settles this submission so turns can advance. Only a
+                        # matching government outside anarchy settles the target effect.
+                        status = "confirmed"
+                        if pending.kind == "change_government":
+                            if not isinstance(confirmed, ResultText): return self.unknown()
+                            status = confirmed.outcome["status"]
+                            data.update(confirmed.outcome["data"])
+                        pending.confirmed = confirmed = ResultText(confirmed, kind="action", status=status, data=data)
                         if self.pending is pending: self.last_confirmation = confirmed
                         self._retire(pending, complete=pending.evidence is not None and pending.evidence.completes_journal_request)
                         return confirmed
@@ -390,11 +407,17 @@ class ActionLifecycle:
         if pending.evidence is not None and pending.evidence.invalidates_scope is not None and pending.evidence.invalidates_scope(pending.observed):
             pending.invalidate_scope()
         if pending.identity is not None:
-            pending.scope_confirmable = self.observe_scope_rows(_identity_rows(pending.observed)) and not pending.details.get("scope_invalid", False)
+            complete = self.observe_scope_rows(_identity_rows(pending.observed))
+            if pending.kind in _PLAYER_CHOICES:
+                # Read conflicts even when the first observation was incomplete.
+                after = self.observe_scope_rows(_identity_rows(pending.observed, "CHOICE_IDENTITY|"))
+                complete = complete and after
+            pending.scope_confirmable = complete and not pending.details.get("scope_invalid", False)
             if not pending.scope_confirmable: return None
         return pending.evidence.confirm(pending.observed, pending.success) if pending.evidence is not None else None
 
-def _identity_rows(lines: list[str]) -> list[list[str]]: return [l.split("|") for l in lines if l.startswith("ACTION_IDENTITY|")]
+def _identity_rows(lines: list[str], prefix: str = "ACTION_IDENTITY|") -> list[list[str]]:
+    return [line.split("|") for line in lines if line.startswith(prefix)]
 
 def _action_result(lines: list[str]) -> str:
     for line in lines:

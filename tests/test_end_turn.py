@@ -46,7 +46,7 @@ class FakeConn:
         self.read_error = None
         self.blocking = ["NONE"]
         self.handler = ["HANDLER_SET"]
-        self.congress_phase = ["WC_PHASE|false|NONE|50|NONE"]
+        self.congress_phase = None
         self.game_over_status = _game_active()
         self.ready = True
         self.readiness = None
@@ -88,6 +88,7 @@ class FakeConn:
         if "DIPLOMACY_PROBE" in lua:
             return self.diplomacy_probe(self) if callable(self.diplomacy_probe) else self.diplomacy_probe
         if "WC_PHASE|" in lua:
+            if self.congress_phase is None: return [f"WC_PHASE|false|NONE|{self.turn}|NONE"]
             return self.congress_phase(self) if callable(self.congress_phase) else self.congress_phase
         if "TURN_REOPENED|" in lua:
             return ["TURN_REOPENED|UNKNOWN"]
@@ -115,6 +116,7 @@ class FakeConn:
 
 class FakeGameState:
     save_pending = False
+    handoff_pending = False
     popup_pending = False
     _pending_end_turn = GameState._pending_end_turn
     _pending_end_turn_from = GameState._pending_end_turn_from
@@ -294,7 +296,8 @@ def test_game_over_returns_without_sending_request(clock):
 def test_ready_turn_requires_fresh_interaction_evidence(clock, probe, rows):
     gs = FakeGameState()
     clear = getattr(gs.conn, probe)
-    setattr(gs.conn, probe, lambda conn: rows if conn.turn > 50 else clear)
+    initial = ["WC_PHASE|false|NONE|50|NONE"] if probe == "congress_phase" else clear
+    setattr(gs.conn, probe, lambda conn: rows if conn.turn > 50 else initial)
     play(gs)
     assert gs.turn_pending and not gs.diff_baselines
     setattr(gs.conn, probe, clear)
@@ -356,6 +359,7 @@ def test_requested_congress_continuation_only_observes_original_turn_until_ready
     gs._turn_progress.world = ("CIVILIZATION_SUMERIA", 1, 0)
 
     def phase(conn):
+        if conn.turn == 68: return ["WC_PHASE|false|NONE|68|FINISHED"]
         conn.turn, conn.ready = 68, True
         return ["WC_PHASE|true|STAGE1|67|CONTINUE_REQUESTED"]
 
@@ -503,3 +507,74 @@ def test_idle_governor_blocker_points_to_assignments_without_sending_turn(clock)
     assert result.outcome["data"]["next_command"] == "governor list"
     assert "governor list" in result
     assert not gs.conn.requests
+
+
+@pytest.mark.parametrize("channel,rows", [
+    ("DIPLOMACY_PROBE", ["DIPLOMACY_NONE", "ERR:PARTIAL"]),
+    ("DIPLOMACY_PROBE", ["DIPLOMACY_NONE", "DIPLOMACY_NONE"]),
+    ("INFORMATION_POPUPS", ["INFORMATION_POPUPS|DONE", "ERR:PARTIAL"]),
+    ("INFORMATION_POPUPS", ["INFORMATION_POPUPS|VISIBLE", "INFORMATION_POPUPS|DONE"]),
+    ("INFORMATION_POPUPS", ["INFORMATION_POPUPS|DONE", "INFORMATION_POPUPS|DONE"]),
+    ("WC_PHASE|", ["WC_PHASE|false|NONE|50|NONE"]),
+    ("WC_PHASE|", ["WC_PHASE|false|NONE|51|FAILED"]),
+    ("WC_PHASE|", ["WC_PHASE|true|STAGE1|51|REGISTERED"]),
+    ("WC_PHASE|", ["WC_PHASE|false|NONE|51|REGISTERED"]),
+    ("WC_PHASE|", ["ERR:PARTIAL", "WC_PHASE|false|NONE|51|NONE"]),
+])
+def test_bad_clear_packet_keeps_original_turn(clock, channel, rows):
+    gs = FakeGameState()
+    original = gs.conn.execute_write
+
+    async def broken(lua):
+        if channel in lua and gs.conn.turn == 51:
+            return rows
+        return await original(lua)
+
+    gs.conn.execute_write = broken
+    result = play(gs)
+    assert gs.turn_pending and not gs.diff_baselines and result.outcome["status"] != "confirmed"
+    gs.conn.execute_write = original
+    assert "Turn 50 -> 51" in play(gs)
+    assert len(gs.conn.requests) == 1 and not gs.turn_pending
+
+
+@pytest.mark.parametrize("field,value", [("seed", 2), ("ui_processing", True), ("ready", None), ("turn", 49)])
+def test_interaction_callback_cannot_retire_stale_advance(clock, field, value):
+    gs = FakeGameState()
+    original = gs.conn.execute_write
+
+    async def late_change(lua):
+        rows = await original(lua)
+        if "INFORMATION_POPUPS" in lua and gs.conn.turn == 51:
+            setattr(gs.conn, field, value)
+        return rows
+
+    gs.conn.execute_write = late_change
+    result = play(gs)
+    assert gs.turn_pending and not gs.diff_baselines and result.outcome["status"] != "confirmed"
+    gs.conn.execute_write = original
+    gs.conn.seed, gs.conn.ui_processing, gs.conn.ready, gs.conn.turn = 1, False, True, 51
+    retried = play(gs)
+    if field in ("seed", "turn"):
+        assert "OUTCOME_UNKNOWN" in retried and gs.turn_pending
+    else:
+        assert "Turn 50 -> 51" in retried and not gs.turn_pending
+    assert len(gs.conn.requests) == 1
+
+
+@pytest.mark.parametrize("queued", ["nil", "0", "'no'"])
+def test_unknown_native_diplomacy_queue_cannot_clear(queued):
+    from lupa.lua51 import LuaRuntime
+    runtime = LuaRuntime()
+    runtime.execute("Game={GetLocalPlayer=function() return 0 end};Players={};"
+                    "DiplomacyManager={HasQueuedSession=function() return " + queued + " end}")
+
+    async def native(code):
+        rows = []
+        runtime.globals().print = rows.append
+        runtime.execute(code)
+        return [r for r in rows if r != lq.SENTINEL]
+
+    gs = SimpleNamespace(conn=SimpleNamespace(execute_write=native))
+    with pytest.raises((LuaError, ValueError)):
+        asyncio.run(et._check_mid_turn_diplomacy(gs, "", 50))

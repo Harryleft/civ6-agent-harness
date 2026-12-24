@@ -2,6 +2,8 @@ from __future__ import annotations
 from functools import wraps
 import json, re
 
+from mcp.server.fastmcp.utilities.func_metadata import FuncMetadata
+
 from civ_mcp._runtime_helpers import dumps_json, is_int
 
 _MOVE_ERRORS = {"NO_MOVES", "MOVE_DEFERRED", "NO_PATH", "PATH_UNKNOWN", "CANNOT_MOVE", "CANNOT_MOVE_TARGET", "STACKING_CONFLICT", "ATTACK_DEFERRED", "ZOC", "NO_ENEMY"}
@@ -31,10 +33,28 @@ class ResultText(str):
 class JournaledText(str): pass
 
 
+def government_started(outcome: dict) -> bool:
+    data = outcome.get("data")
+    return (outcome.get("kind") == "action" and outcome.get("status") == "started" and outcome.get("code") is None
+            and isinstance(data, dict) and data.get("action") == "change_government" and data.get("submitted") is True
+            and isinstance(data.get("target"), str) and is_int(data.get("anarchy_until"), 1) and is_int(data.get("remaining"), 1))
+
+
 def query_result(payload: dict) -> ResultText:
     status = payload.get("status", "observed")
     code = ("QUERY_UNCONFIRMED" if status == "unknown" else "TOOL_REPORTED_ERROR") if status in {"unknown", "error"} and payload.get("error") else None
     return ResultText(dumps_json(payload), kind="query", status=status, code=code, data=payload)
+
+
+class _WireMetadata(FuncMetadata):
+    # FastMCP otherwise parses strings as nested JSON, coerces scalars and
+    # discards extra keys. Validate once, then let the Python signature bind
+    # the original values and fill only omitted defaults. All wires are async.
+    async def call_fn_with_arg_validation(self, fn, fn_is_async, arguments_to_validate, arguments_to_pass_directly=None):
+        if extra := arguments_to_validate.keys() - self.arg_model.model_fields.keys():
+            raise ValueError(f"Unexpected tool argument: {min(extra)}")
+        self.arg_model.model_validate(arguments_to_validate, strict=True)
+        return await fn(**arguments_to_validate, **(arguments_to_pass_directly or {}))
 
 
 def result_tool(mcp, **options):
@@ -53,6 +73,11 @@ def result_tool(mcp, **options):
         if "description" not in options and not (fn.__doc__ or "").strip():
             options["description"] = fn.__name__.replace("_", " ")
         mcp.tool(**options)(wire)
+        tool = mcp._tool_manager.get_tool(options.get("name") or fn.__name__)
+        if tool.fn is not wire:
+            raise ValueError(f"Duplicate tool registration: {fn.__name__}")
+        tool.fn_metadata = _WireMetadata(**tool.fn_metadata.model_dump())
+        tool.parameters["additionalProperties"] = False
         return fn
     return decorate
 

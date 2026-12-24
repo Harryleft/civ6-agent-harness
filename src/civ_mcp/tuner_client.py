@@ -29,7 +29,11 @@ async def _recv_body(reader: asyncio.StreamReader, header: bytes) -> Message:
     if length > 16 * 1024 * 1024:
         raise ConnectionError("Invalid FireTuner frame length")
     data = await reader.readexactly(length)
-    return Message(tag=tag, payload=data.rstrip(b"\x00").decode("utf-8", errors="replace"))
+    try:
+        payload = data.removesuffix(b"\x00").decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ConnectionError("Invalid UTF-8 in FireTuner frame") from exc
+    return Message(tag=tag, payload=payload)
 
 
 async def recv_message_timeout(reader: asyncio.StreamReader, timeout: float = 2.0) -> Message | None:

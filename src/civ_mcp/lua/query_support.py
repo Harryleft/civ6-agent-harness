@@ -36,6 +36,14 @@ def parse_json_observation(rows: list[str], *, payload_key: str, payload_type: t
     return value
 
 
+def city_literal(city_id: int) -> str:
+    # Lua 5.1 parses literals as doubles. A rounded request can select
+    # another valid city even when both ownership checks succeed.
+    if type(city_id) is not int or not 0 <= city_id < 2**53:
+        raise ValueError("city_id must be a nonnegative full city ID below 2**53")
+    return str(city_id)
+
+
 def json_query_header(*, precise_numbers: bool = False) -> str:
     number = PRECISE_NUMBER if precise_numbers else "tostring(v)"
     encoder = lua_json_encoder(number=number, stop_at_first_hole=True)

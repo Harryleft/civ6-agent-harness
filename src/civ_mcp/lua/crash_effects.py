@@ -1,3 +1,4 @@
+from civ_mcp.lua._helpers import _LUA_ACTION_SCOPE
 from civ_mcp.lua._witness import W_CORE, j
 from civ_mcp.lua.notifications import LUA_TURN_WORLD
 
@@ -75,10 +76,31 @@ def siege_receipt(unit: int, x: int, y: int, token: str) -> str:
 
 def turn_receipt(token: str, world: tuple[str, int, int], before: int) -> str:
     key, next_key = "|".join(map(str, (*world, before))), "|".join(map(str, (*world, before + 1)))
-    return LUA_TURN_WORLD + f'''
+    return _LUA_ACTION_SCOPE + LUA_TURN_WORLD + f'''
+local original,nextTurn={j(key)},{j(next_key)}
+local expected={{owner={world[2]},turn={before},civ={j(world[0])},seed={world[1]}}}
 local r=__civmcpAdvance
-if r and r.token=={j(token)} and r.original=={j(key)} and r.entered==true and r.returned==true and r.armed==true
- and r.ended==true and r.began==true and not r.invalid and turnWorld()=={j(next_key)} then
- local p=Players[{world[2]}]
- if p:IsTurnActive()==true and p:IsTurnActiveComplete()==true and UI.IsProcessingMessages()==false and UI.HasSentTurnComplete()==false then print("DETACHED_TURN|{token}|{before}|{before+1}") end
-end'''
+local function current()
+ local location=turnWorld()
+ -- A probe may start on the original turn. Once it sees the next
+ -- turn, a return to the original one within this read is a conflict.
+ if location==nextTurn then expected.turn={before+1} end
+ local here=sameScope(expected,expected.turn=={before})
+ if expected.invalid or (location and location~=original and location~=nextTurn) then
+  print("DETACHED_ACTION_SCOPE_CONFLICT")
+  return false
+ end
+ return here and location==nextTurn and type(r)=="table" and rawequal(__civmcpAdvance,r)
+  and r.token=={j(token)} and r.original==original and r.entered==true and r.returned==true and r.armed==true
+  and r.ended==true and r.began==true and not r.invalid
+end
+if current() then
+ local ok,ready=pcall(function()
+  local p=Players[{world[2]}]
+  return p:IsTurnActive()==true and p:IsTurnActiveComplete()==true and UI.IsProcessingMessages()==false and UI.HasSentTurnComplete()==false
+ end)
+ -- Native UI queries may dispatch turn events. Check again even on
+ -- failure so the journal can retain a newly observed scope conflict.
+ if current() and ok and ready then print("DETACHED_TURN|{token}|{before}|{before+1}") end
+end
+'''

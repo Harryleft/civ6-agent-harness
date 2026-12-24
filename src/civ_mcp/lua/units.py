@@ -82,6 +82,17 @@ _LUA_ATTACK_VISIBILITY = (
     'if ok and type(v)=="boolean" then return v end; return nil end\n'
 )
 
+# Encode only typed observations. tostring would allow strings and tables
+# with __tostring to masquerade as a Boolean confirmation.
+_LUA_CORE_BUSY = """
+local function coreBusyText()
+ local ok,v=pcall(function() return UI.IsGameCoreBusy() end)
+ if ok and type(v)=="boolean" then return v and "true" or "false" end
+ return "unknown"
+end
+"""
+
+
 _LUA_UNIT_READINESS = (
     'local function unitReady(unit) local ok,v=pcall(function() return unit:IsReadyToMove() end); '
     'if ok and type(v)=="boolean" then return v end; return nil end\n'
@@ -378,7 +389,7 @@ def build_unit_position_query(unit_index: int, move_target_x: int | None = None,
  end
 end)"""
         path_probe = f"""pcall(function()
- if not u or UI.IsGameCoreBusy() then return end
+ if not u or UI.IsGameCoreBusy()~=false then return end
  local dest=Map.GetPlot({move_target_x},{move_target_y}); if not dest then return end
  local path=UnitManager.GetMoveToPathEx(u,dest:GetIndex())
  if type(path)~="table" or type(path.plots)~="table" or type(path.turns)~="table" or #path.plots<2 or #path.plots~=#path.turns then return end
@@ -425,14 +436,13 @@ end)"""
                 if witness_token is not None and unit_index < 65536 else "")
     sc_guard = (f'local original=__civmcpMoveSegment; if original and original.token=="{witness_token}" then sameScope(original); if original.invalid then print("MOVE_SCOPE_INVALID|{witness_token}"); print("{SENTINEL}"); return end end'
                 if witness_token is not None else "")
-    return end_lua(f"""{_LUA_ACTION_SCOPE}
+    return end_lua(_LUA_CORE_BUSY + f"""{_LUA_ACTION_SCOPE}
 local moveImpassable,me=false,Game.GetLocalPlayer()
 local u=Players[me]:GetUnits():FindID({unit_index}); if u and {unit_index}>=65536 and u:GetID()~={unit_index} then u=nil end
 {id_guard}
 {sc_guard}
 if u then
- local busy,mm,zoc="unknown","",""
- pcall(function() busy=tostring(UI.IsGameCoreBusy()) end)
+ local busy,mm,zoc=coreBusyText(),"",""
  pcall(function() local v=u:GetMovementMovesRemaining(); if type(v)=="number" then mm="|movement_moves:"..v end end)
  pcall(function() local v=u:HasMovedIntoZOC(); if type(v)=="boolean" then zoc="|zoc:"..tostring(v) end end)
  print("POS|"..u:GetX().."|"..u:GetY().."|moves:"..u:GetMovesRemaining()..mm..zoc.."|busy:"..busy.."|owner:"..me.."|id:"..u:GetID())
@@ -505,12 +515,12 @@ def build_attack_followup_query(target_x: int, target_y: int, attacker_index: in
     if attacker_index is not None:
         attacker_probe = f"""local me=Game.GetLocalPlayer(); local attacker=Players[me]:GetUnits():FindID({attacker_index})
 if attacker and {attacker_index}>=65536 and attacker:GetID()~={attacker_index} then attacker=nil end
-if attacker then local busy="unknown"; pcall(function() busy=tostring(UI.IsGameCoreBusy()) end)
+if attacker then local busy=coreBusyText()
  print("ATTACKER|hp:"..(attacker:GetMaxDamage()-attacker:GetDamage()).."|moves:"..attacker:GetMovesRemaining().."|attacks:"..attacker:GetAttacksRemaining().."|busy:"..busy.."|x:"..attacker:GetX().."|y:"..attacker:GetY())
 else print("ATTACKER|gone") end"""
-    return end_lua(f"""{LUA_CITY_CENTER}{LUA_COMBAT_VISIBILITY}{siege_probe}
+    return end_lua(_LUA_CORE_BUSY + f"""{LUA_CITY_CENTER}{LUA_COMBAT_VISIBILITY}{siege_probe}
 {attacker_probe}
-local coreBusy="unknown"; pcall(function() coreBusy=tostring(UI.IsGameCoreBusy()) end); print("CORE_BUSY|"..coreBusy)
+print("CORE_BUSY|"..coreBusyText())
 local found,visible=false,false
 pcall(function() local vis,p=PlayersVisibility[Game.GetLocalPlayer()],Map.GetPlot({target_x},{target_y}); visible=vis and p and vis:IsVisible(p:GetIndex()) end)
 if visible then for i=0,63 do if Players[i] and Players[i]:IsAlive() then
@@ -652,8 +662,8 @@ def build_fortify_unit(unit_index: int, witness_token: str = "") -> str:
     return _build_readiness_action(unit_index, "fortify", witness_token)
 
 
-def build_skip_unit(unit_index: int, witness_token: str = "") -> str:
-    return _build_readiness_action(unit_index, "skip", witness_token)
+def build_skip_unit(unit_index: int, witness_token: str = "", *, exact_id: bool = False) -> str:
+    return _build_readiness_action(unit_index, "skip", witness_token, exact_id=exact_id)
 
 
 def build_cancel_unit_move(unit_index: int, witness_token: str) -> str:
@@ -686,13 +696,13 @@ __civmcpCancelMoveRequest.returned=UnitManager.RequestCommand(unit,cmd.Hash)~=fa
 
 
 def build_cancel_unit_move_query(unit_index: int, witness_token: str) -> str:
-    return end_lua(f'''local me=Game.GetLocalPlayer(); local r=__civmcpCancelMoveRequest; local u=UnitManager.GetUnit(me,{unit_index})
+    return end_lua(_LUA_CORE_BUSY + f'''local me=Game.GetLocalPlayer(); local r=__civmcpCancelMoveRequest; local u=UnitManager.GetUnit(me,{unit_index})
 if r and r.token=="{witness_token}" and r.entered==true and r.returned==true and r.owner==me and r.turn==Game.GetCurrentGameTurn()
  and r.civ==PlayerConfigurations[me]:GetCivilizationTypeName() and r.seed==GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED") and u and r.id==u:GetID() then
- local busy=nil; pcall(function() busy=UI.IsGameCoreBusy() end)
+ local busy=coreBusyText()
  local known,tgt=pcall(function() return UnitManager.GetQueuedDestination(u) end)
  print("CANCEL_MOVE|"..r.token.."|"..me.."|"..r.id.."|from:"..r.x..","..r.y.."|now:"..u:GetX()..","..u:GetY()
-  .."|queue:"..(known and tgt==nil and "none" or "unknown").."|busy:"..tostring(busy).."|entered:true")
+  .."|queue:"..(known and tgt==nil and "none" or "unknown").."|busy:"..busy.."|entered:true")
 end''')
 
 
@@ -704,7 +714,7 @@ for _,unit in Players[me]:GetUnits():Members() do if unit:GetX()~=-9999 then
  local ready=unitReady(unit); if ready==nil then print("ERR:READINESS_UNKNOWN|Cannot determine unit readiness"); print("{SENTINEL}"); return end
  if ready then
   local id=unit:GetID()
-  if type(id)~="number" or id<0 or id%1~=0 then {_bail("ERR:READINESS_UNKNOWN|Invalid unit identity; no units submitted")} end
+  if type(id)~="number" or id<0 or id>4294967295 or id%1~=0 or unit:GetOwner()~=me then {_bail("ERR:READINESS_UNKNOWN|Invalid unit identity; no units submitted")} end
   local ok,allowed=pcall(function() return UnitManager.CanStartOperation(unit,op.Hash,nil,true) end)
   if not ok or type(allowed)~="boolean" then {_bail("ERR:READINESS_UNKNOWN|Cannot verify skip eligibility; no units submitted")} end
   if not allowed then blocked[#blocked+1]=id else candidates[#candidates+1]=id end
@@ -720,10 +730,13 @@ for _,id in ipairs(candidates) do print("READY_UNIT|"..id) end
 print("OK:READY_UNITS|"..table.concat(candidates,","))""")
 
 
-def _build_readiness_action(unit_index: int, kind: str, witness_token: str) -> str:
+def _build_readiness_action(unit_index: int, kind: str, witness_token: str, *, exact_id: bool = False) -> str:
+    # The roster comes from GetID(), including generation zero. A public
+    # short id denotes a slot only when supplied directly by the caller.
+    identity = f"unit:GetID()~={unit_index}" if exact_id else f"unit:GetID()%65536~={unit_index % 65536}"
     op, res = ("SKIP_TURN", "SKIPPED") if kind == "skip" else ("FORTIFY", "FORTIFIED")
     return end_lua(f'''{_lua_get_unit(unit_index)}
-if {unit_index}>=65536 and unit:GetID()~={unit_index} then {_bail("ERR:UNIT_ID_CHANGED|Runtime unit identity no longer matches")} end
+if unit:GetOwner()~=me or {identity} then {_bail("ERR:UNIT_ID_CHANGED|Runtime unit identity no longer matches")} end
 {_LUA_UNIT_READINESS}
 local ready=unitReady(unit); if ready==nil then {_bail("ERR:READINESS_UNKNOWN|Cannot determine current unit readiness")} end
 if not ready then
@@ -748,12 +761,20 @@ __civmcpReadinessRequest.returned=UnitManager.RequestOperation(unit,op.Hash,{{}}
 
 
 def build_unit_readiness_query(unit_index: int, kind: str, witness_token: str) -> str:
-    return end_lua(f'''{_LUA_UNIT_READINESS}
+    return end_lua(_LUA_CORE_BUSY + f'''{_LUA_UNIT_READINESS}
 local me=Game.GetLocalPlayer(); local r,u=__civmcpReadinessRequest,UnitManager.GetUnit(me,{unit_index})
 if r and r.token=="{witness_token}" and r.kind=="{kind}" and r.returned==true and r.owner==me and r.turn==Game.GetCurrentGameTurn()
  and r.civ==PlayerConfigurations[me]:GetCivilizationTypeName() and r.seed==GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED") and u and r.id==u:GetID() then
- local busy=nil; pcall(function() busy=UI.IsGameCoreBusy() end)
- print("READINESS|"..r.token.."|"..r.owner.."|"..r.id.."|ready:"..tostring(unitReady(u)).."|busy:"..tostring(busy).."|result:"..r.label)
+ local busy=coreBusyText()
+ local matched,observed=pcall(function()
+  local expected
+  if r.kind=="skip" then expected=ActivityTypes.ACTIVITY_HOLD
+  elseif r.kind=="fortify" then expected=ActivityTypes.ACTIVITY_SLEEP end
+  return type(expected)=="number" and expected%1==0 and UnitManager.GetActivityType(u)==expected
+ end)
+ if matched and observed==true then
+  print("READINESS|"..r.token.."|"..r.owner.."|"..r.id.."|ready:"..tostring(unitReady(u)).."|busy:"..busy.."|result:"..r.label)
+ end
 end''')
 
 

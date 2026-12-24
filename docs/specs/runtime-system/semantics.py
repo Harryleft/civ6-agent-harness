@@ -59,6 +59,7 @@ def boolean(expr):
             "isinstance(witness, dict)": "isDict", "witness.get('scope_invalid', False) is False": "(!bad)",
             "witness.get('probe_open', False) is False": "(!inFlight)",
             "witness.get('request_id') == orig.get('action_request_id')": "sameId",
+            "row['tool'] == 'skip_remaining_units'": "batch",
             "row['controller_epoch'] != epoch": "old", "row['journal_id'] not in owners": "(!owned)",
             "journal.delivery() is not None": "receipt", "detached": "detached",
             "cap.readonly": "readOnly"}[ast.unparse(expr)]
@@ -103,22 +104,27 @@ def acknowledgement(src):
     assert not delivery.decorator_list and [ast.unparse(x) for x in delivery.body] == [
         "return self._inspect(self._read_delivery, None)"]
     decode, = [n for n in journal.body if isinstance(n, ast.FunctionDef) and n.name == "_read_delivery"]
-    query, absent, load, validate, result = decode.body
+    links, query, absent, load, validate, batch, progress, result = decode.body
+    assert ast.unparse(progress) == "check_skip_delivery(receipt)"
+    assert ast.unparse(links) == "RuntimeJournal._check_links(db)"
+    assert ast.unparse(batch) == "RuntimeJournal._check_batch(db, receipt)"
     assert ast.unparse(query) == "row = db.execute('SELECT id, receipt FROM delivery ORDER BY id').fetchone()"
     assert ast.unparse(absent) == "if row is None:\n    return None"
-    assert ast.unparse(load) == "receipt = json.loads(row[1])"
+    assert ast.unparse(load) == "receipt = loads_strict(row[1])"
     assert isinstance(validate, ast.If) and not validate.orelse
     invalid, = validate.body
     assert isinstance(invalid, ast.Raise)
     assert ast.unparse(validate.test) == "not valid_delivery(receipt) or receipt['journal_id'] != row[0]"
     assert ast.unparse(result) == "return receipt"
-    block, = ack.body
+    import settlement
+    outer, block = ack.body
     assert not ack.decorator_list and isinstance(block, ast.With) and len(block.items) == 1
     assert ast.unparse(block.items[0]) == "self._db"
-    read, reject, delete, failed, native, pending, success = block.body
+    begin, read, reject, native_keys, archived_keys, counts, before, delete, failed, native, pending, changed, success = block.body
+    settlement.guards(outer, native_keys, archived_keys, counts, before, failed, changed)
+    assert ast.unparse(begin) == "self._db.execute('BEGIN IMMEDIATE')"
     assert ast.unparse(read) == "receipt = self.delivery()"
     assert ast.unparse(delete) == "removed = self._db.execute('DELETE FROM delivery WHERE id = ?', (receipt_id,))"
-    assert ast.unparse(failed) == "if removed.rowcount != 1:\n    return False"
     assert ast.unparse(success) == "return True"
     assert isinstance(reject, ast.If) and not reject.orelse and [ast.unparse(x) for x in reject.body] == ["return False"]
     assert ast.unparse(reject.test.values[0]) == "not is_int(receipt_id, 1)"
@@ -129,7 +135,8 @@ def acknowledgement(src):
         (native, "DELETE FROM native_action WHERE id IN (SELECT id FROM pending WHERE ", ")"),
         (pending, "DELETE FROM pending WHERE ", ""),
     ]:
-        assert isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)
+        assert isinstance(stmt, ast.Assign) and isinstance(stmt.value, ast.Call)
+        assert [ast.unparse(t) for t in stmt.targets] == ["native" if stmt is native else "pending"]
         sql, ids = stmt.value.args
         assert ast.unparse(stmt.value.func) == "self._db.execute" and not stmt.value.keywords
         assert ast.unparse(ids) == "(receipt_id,)"
@@ -169,7 +176,7 @@ inductive RowState where
   | recorded | submitting | unknown
   deriving DecidableEq
 
-def pythonOrphan (state : RowState) (old owned : Bool) : Bool :=
+def pythonOrphan (state : RowState) (old owned batch : Bool) : Bool :=
   {boolean(condition)}
 
 def pythonReject (readOnly receipt detached recovery : Bool) : Bool :=
@@ -235,7 +242,7 @@ def scope_guards(src=SRC, lua_source=_LUA_ACTION_SCOPE):
     assert isinstance(eligible, ast.Return)
     gate = boolean(eligible.value)
     status = function(src, "server.py", "get_runtime_status")
-    assert "_can_probe_witness(app.journal.native_action(r['journal_id']), r)" in ast.unparse(status)
+    assert "_can_probe_witness(decode_witness(witnesses[r['journal_id']]), r)" in ast.unparse(status)
     return f"""
 def pythonField (known bad parsed equalValue : Bool) : Bool × Bool :=
   if !parsed then ({known}, bad) else if {test} then (known, true) else (known, bad)
@@ -413,16 +420,33 @@ def inventory():
     stream = io.StringIO()
     writer = csv.writer(stream, lineterminator="\n")
     writer.writerow(("file", "sha256", "functions", "evidence", "full_semantics"))
-    partial = {"server.py": "dispatch, witness predicates and ACK wrapper", "runtime_journal.py": "ACK transaction and orphan comprehension",
-               "actions.py": "field branch and finite identity observations", "lua/_helpers.py": "field branch and finite sameScope observations",
-               "native_action_recovery.py": "finite read_scoped observations", "operations.py": "capability table"}
+    partial = {"server.py": "stdio LF, typed SDK projection, dispatch, cancellation, status, ordered probe selection, live owner binding, shared recovery guard, witness predicates ACK wrapper and post-callback settlement selection", "runtime_journal.py": "record and bind, state and discard predicates, delivery branch and row changes, controller migration, batch keys and archive checks, typed delivery validation, ACK key validation, cleanup counts, atomic transaction and queue, status snapshot transaction and witness join, SQL request reconstruction, skip prefix CAS, skip receipt checks and orphan comprehension",
+               "actions.py": "government phase propagation, player choice scope brackets and sticky invalidation", "lua/_helpers.py": "native integer and civilization parsing, field branch and finite sameScope observations",
+               "native_action_recovery.py": "finite read_scoped observations", "operations.py": "capability table, strict JSON schema and batch preflight"}
     partial.update({
-        "connection.py": "single-send collection loop, decoded frame projection",
+        "_runtime_helpers.py": "integer guards, nested duplicate keys, float finiteness and skip evidence",
+        "results.py": "government transition validation, strict wire arguments, structured ACK response and explicit outcome checks",
+        "devtools/debug.py": "batch validation, ACK acceptance, query binding, write ownership and save before ACK",
+        "connection.py": "Lua varargs, context separation, token matching and single-send collection loop",
+        "tuner_client.py": "little-endian body length, size limit, terminal NUL and UTF-8 decoding",
+        "submission.py": "observation restoration, skip callback and entry before opaque send",
+        "game_lifecycle.py": "developer script preflight, logical context, response formatting, popup clearance",
+        "snapshot.py": "handoff flag and pending request projection",
+        "scripts/hotseat_agent.py": "handoff guards, stdio filter, preflight, child call, record, stop and exception flow",
         "gate.py": "public Gate.check and _check_action over primitive tests",
-        "lua/turn_readiness.py": "Lua blocker priority",
+        "lua/turn_readiness.py": "Lua blocker priority and three-valued summaries",
         "lua/_witness.py": "one-row filter, debit guard",
         "lua/city_decisions.py": "decision confirmation predicates",
-        "lua/units.py": "unit identity check",
+        "lua/notifications.py": "two preflights, final turn submission guard and registered lifecycle callbacks",
+        "lua/crash_effects.py": "detached turn identity and two-sided UI read guard",
+        "civ6_knowledge/query.py": "search names, topic, alias fallback and result page",
+        "knowledge.py": "standard snapshot recomputation, canonical JSON equality and publication checks",
+        "lua/query_support.py": "owned-city integer range and second world comparison",
+        "city_growth.py": "owned city selection, double enumeration and report status",
+        "city_workforce.py": "matching city details, world check and report status",
+        "lua/public_reports.py": "world check and main report status",
+        "lua/choices.py": "player-choice ticket, research routing, dedication and government effective and transition readback",
+        "lua/units.py": "unit identity, protected core status, activity and queue readback",
         "lua/unit_effects.py": "mode/action pairing",
         "lua/religion_plan.py": "requested belief tuple",
     })
@@ -435,8 +459,12 @@ def inventory():
             label = "six-predicate receipt replay"
         if name in ("src/civ_mcp/game_state.py", "src/civ_mcp/end_turn.py", "src/civ_mcp/crash_effects.py"):
             label = "selected recovery traces"
+        if name == "src/civ_mcp/crash_effects.py":
+            label += "; detached turn receipt pair and intervening status/popup guard"
+        if name == "src/civ_mcp/game_state.py":
+            label += "; skip roster validation, per-unit continuation, checkpoint order, early stop and handoff flag"
         if name == "src/civ_mcp/end_turn.py":
-            label += "; Lua fact and Python phase/readiness/advance guards"
+            label += "; Lua fact and Python tactical/phase/readiness/advance guards, packet comparison and final readback"
         writer.writerow((name, hashlib.sha256(data).hexdigest(), count, label, "open"))
     print(len(files), "source files, including verification and tests")
     return stream.getvalue()

@@ -109,12 +109,17 @@ def test_failed_consideration_keeps_government_facts_but_never_replays(acknowled
     assert conn.lua.eval('#submissions')==(0 if already_selected else 1)
 
 
-def test_anarchy_start_is_confirmed_without_claiming_final_government_or_blocking_turns():
+def test_anarchy_start_is_distinct_from_effective_government_and_does_not_block_turns():
     conn = ChoiceConn(); state = GameState(conn); ctx = make_ctx(game=state)
     conn.lua.execute('anarchyTurns=3')
     result = asyncio.run(server.change_government(ctx,GOV))
     assert result.startswith('GOVERNMENT_CHANGE_STARTED|'), result
     assert 'target:GOVERNMENT_OLIGARCHY' in result and 'anarchy_until:44' in result
+    assert result.outcome["status"] == "started"
+    assert state.last_action_confirmation["status"] == "started"
+    facts = result.outcome["data"]
+    assert facts["submitted"] is True and facts["target"] == GOV
+    assert facts["anarchy_until"] == 44 and facts["remaining"] == 3
     assert conn.lua.eval('government') == -1
     assert state.pending_action_summary is None
     assert not state.pending_action_blocks_mutations
@@ -247,3 +252,179 @@ def test_unavailable_age_or_incomplete_dedications_cannot_be_presented_as_comple
     conn.lua.execute(setup)
     with pytest.raises((LuaError, ValueError)):
         asyncio.run(GameState(conn).get_dedications())
+
+@pytest.mark.parametrize("initial", [0, 2])
+def test_government_confirmed_requires_effective_target(initial):
+    conn = ChoiceConn()
+    conn.lua.globals().government = initial
+    result = asyncio.run(GameState(conn).change_government(GOV))
+    assert result.outcome["status"] == "confirmed"
+    assert result.outcome["data"]["target"] == GOV
+    assert result.outcome["data"]["submitted"] is True
+    assert conn.lua.eval("government == 2 and not anarchy and considered")
+
+
+@pytest.mark.parametrize("mode", ["immediate", "repeat", "query"])
+def test_government_started_survives_delivery_and_lost_reply(tmp_path, mode):
+    from contextlib import closing
+    from types import SimpleNamespace
+    from civ_api import RuntimeJournal, devtools_debug as debug
+
+    conn = ChoiceConn()
+    state = GameState(conn)
+    conn.lua.execute("anarchyTurns=3")
+    conn.lua.globals().deferred = mode != "immediate"
+    tool = server.mcp._tool_manager.get_tool("change_government")
+    args = {"government_type": GOV}
+    token = "a" * 32
+    with closing(RuntimeJournal(tmp_path)) as journal:
+        ctx = make_ctx(game=state, journal=journal)
+        ctx.request_context.meta = SimpleNamespace(**{"civ6/requestId": token})
+        reply = asyncio.run(tool.run(args, context=ctx))
+        if mode != "immediate":
+            assert reply.structuredContent["outcome"]["status"] == "unknown"
+            conn.lua.execute("applyGovernment()")
+            if mode == "repeat":
+                token = "b" * 32
+                setattr(ctx.request_context.meta, "civ6/requestId", token)
+                reply = asyncio.run(tool.run(args, context=ctx))
+            else:
+                reply = asyncio.run(server.mcp._tool_manager.get_tool("get_units").run({}, context=ctx))
+        receipt = journal.delivery()
+        assert receipt["outcome"] == reply.structuredContent["outcome"]
+        phase = receipt["outcome"]
+        if mode == "query":
+            phase = phase["data"]["action_confirmation"]
+            assert debug._matches_action_confirmation(phase, receipt["requests"][0]["action_request_id"])
+        assert phase["status"] == "started" and phase["data"]["target"] == GOV
+        assert conn.lua.eval("#submissions == 1 and government == -1")
+        unknown = {"client_request_id": token, "arguments": args, "tool": "change_government"}
+        session = ctx.request_context.lifespan_context.session_id
+        assert debug._matches_write_delivery(receipt, unknown, session, tool.parameters)
+        phase["data"]["target"] = "GOVERNMENT_WRONG"
+        assert not debug._matches_write_delivery(receipt, unknown, session, tool.parameters)
+        assert journal.acknowledge(receipt["journal_id"]) and not journal.requests()
+
+
+@pytest.mark.parametrize("damage", ["GovernmentType='OTHER'", "Index=-1", "Hash=403"])
+def test_government_mapping_change_cannot_certify_original_action(damage):
+    conn = ChoiceConn()
+    state = GameState(conn)
+    conn.lua.execute("deferred=true")
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.change_government(GOV))
+    conn.lua.execute("applyGovernment();GameInfo.Governments[2]." + damage)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.change_government(GOV))
+    assert conn.lua.eval("#submissions") == 1
+
+
+def test_non_ascii_government_cannot_change_a_different_literal_id():
+    conn = ChoiceConn()
+    env = conn.lua.globals()
+    target = "GOVERNMENT_政"
+    row = env.GameInfo.Governments[2]
+    # In Lua 5.1 a JSON Unicode escape can become plain text beginning with u.
+    alias = "GOVERNMENT_u653f"
+    env.GameInfo.Governments[alias] = row
+    row.GovernmentType = alias
+    result = asyncio.run(GameState(conn).change_government(target))
+    assert len(env.submissions) == 0 and "CHOICE_REFUSED" in result
+    row.GovernmentType = target
+    env.GameInfo.Governments[target] = row
+    assert asyncio.run(GameState(conn).change_government(target)) == "GOVERNMENT_CHANGED|" + target
+    assert len(env.submissions) == 1
+
+
+@pytest.mark.parametrize("target", ["GOVERNMENT_X|Y", "GOVERNMENT_X\nY", "GOVERNMENT_X\x00Y"])
+def test_government_unrepresentable_receipt_is_refused_before_submission(target):
+    conn = ChoiceConn()
+    env = conn.lua.globals()
+    row = env.GameInfo.Governments[2]
+    row.GovernmentType = target
+    env.GameInfo.Governments[target] = row
+    result = asyncio.run(GameState(conn).change_government(target))
+    assert result.outcome["data"]["submitted"] is False and len(env.submissions) == 0
+
+
+def test_dedication_index_must_survive_lua_numeric_conversion():
+    conn = ChoiceConn()
+    # 2**53 + 1 rounds to 2**53 in the native Lua number type.
+    conn.lua.execute("""
+local alias=9007199254740992
+choices={alias}
+GameInfo.CommemorationTypes[alias]={Index=alias,CommemorationType='COMMEMORATION_OTHER'}
+""")
+    result = asyncio.run(GameState(conn).choose_dedication(2**53 + 1))
+    assert result.outcome["data"]["submitted"] is False
+    assert conn.lua.eval("#submissions") == 0
+
+
+@pytest.mark.parametrize("inside", [
+    "turn=turn+1", "seed=seed+1", "Game.GetLocalPlayer=function() return 1 end",
+    "PlayerConfigurations[0].GetCivilizationTypeName=function()return 'CIVILIZATION_OTHER' end",
+])
+def test_government_read_must_not_cross_request_scope(inside):
+    conn = ChoiceConn()
+    state = GameState(conn)
+    conn.lua.execute("""
+    local original = culture.GetCurrentGovernment
+    culture.GetCurrentGovernment = function()
+     if considered then %s end
+     return original()
+    end
+    """ % inside)
+    result = asyncio.run(state.change_government(GOV))
+    assert "OUTCOME_UNKNOWN" in result and state.pending_action_blocks_mutations
+    assert conn.lua.eval("#submissions==1 and considerationCalls==1")
+
+
+def test_government_missing_final_scope_is_retryable_but_known_conflict_is_sticky():
+    class Withheld(ChoiceConn):
+        mode = "missing"
+
+        async def execute_write(self, code):
+            lines = await super().execute_write(code)
+            if self.mode == "missing":
+                return [v for v in lines if not v.startswith("CHOICE_IDENTITY|")]
+            if self.mode == "conflict":
+                return [v.replace("719665280", "719665281") if v.startswith("CHOICE_IDENTITY|") else v for v in lines]
+            return lines
+
+    for mode in ("missing", "conflict"):
+        conn = Withheld()
+        conn.mode = mode
+        state = GameState(conn)
+        assert "OUTCOME_UNKNOWN" in asyncio.run(state.change_government(GOV))
+        conn.mode = "restored"
+        repeated = asyncio.run(state.change_government(GOV))
+        if mode == "conflict":
+            assert "OUTCOME_UNKNOWN" in repeated and state.pending_action_blocks_mutations
+        else:
+            assert repeated.outcome["status"] == "confirmed"
+        assert conn.lua.eval("#submissions==1 and considerationCalls==1")
+
+
+def test_government_interval_uses_exact_decimal_and_rejects_inexact_sum():
+    conn = ChoiceConn()
+    conn.lua.execute("anarchyTurns=100000000000000")
+    result = asyncio.run(GameState(conn).change_government(GOV))
+    assert result.outcome["status"] == "started"
+    assert result.outcome["data"]["anarchy_until"] == 100000000000041
+    assert result.outcome["data"]["remaining"] == 100000000000000
+
+    conn = ChoiceConn()
+    conn.lua.execute("anarchyTurns=9007199254740991")
+    result = asyncio.run(GameState(conn).change_government(GOV))
+    assert "CHOICE_REFUSED" in result
+    assert conn.lua.eval("#submissions==0 and considerationCalls==0")
+
+
+@pytest.mark.parametrize("initial", [0, 2])
+def test_changed_world_during_government_preflight_sends_nothing(initial):
+    conn = ChoiceConn()
+    conn.lua.globals().government = initial
+    conn.lua.execute("Game.IsAllowStrategicCommands=function() seed=seed+1; return true end")
+    state = GameState(conn)
+    result = asyncio.run(state.change_government(GOV))
+    assert result.outcome["status"] == "not_submitted"
+    assert conn.lua.eval("#submissions==0 and considerationCalls==0")
+    assert not state.pending_action_blocks_mutations

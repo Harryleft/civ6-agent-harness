@@ -237,18 +237,23 @@ async def visible_information_popups(conn: GameConnection) -> list[str] | None:
     names = ", ".join(json.dumps(n) for n in INFORMATION_POPUPS)
     lines = await conn.execute_write(
         f'-- INFORMATION_POPUPS\nlocal known = true\n'
-        f'for _, name in ipairs({{{names}}}) do local ok, vis = pcall(function() local c = ContextPtr:LookUpControl("/InGame/" .. name); return c ~= nil and not c:IsHidden() end); '
+        f'for _, name in ipairs({{{names}}}) do local ok, vis = pcall(function() local c = ContextPtr:LookUpControl("/InGame/" .. name); if c == nil then return false end; local hidden = c:IsHidden(); assert(type(hidden)=="boolean"); return not hidden end); '
         f'if not ok then known = false elseif vis then print("INFORMATION_POPUPS|VISIBLE|" .. name) end end\n'
         f'print(known and "INFORMATION_POPUPS|DONE" or "INFORMATION_POPUPS|UNKNOWN"); print("{lq.SENTINEL}")'
     )
+    if lines and lines[-1] == lq.SENTINEL:
+        lines = lines[:-1]
+    if not lines or lines[-1] != "INFORMATION_POPUPS|DONE":
+        return None
     visible = []
-    for line in lines:
-        if line.startswith("INFORMATION_POPUPS|VISIBLE|"):
-            name = line.split("|", 2)[2]
-            if name not in INFORMATION_POPUPS or name in visible:
-                return None
-            visible.append(name)
-    return visible if "INFORMATION_POPUPS|DONE" in lines and "INFORMATION_POPUPS|UNKNOWN" not in lines else None
+    for line in lines[:-1]:
+        if not line.startswith("INFORMATION_POPUPS|VISIBLE|"):
+            return None
+        name = line.split("|", 2)[2]
+        if name not in INFORMATION_POPUPS or name in visible:
+            return None
+        visible.append(name)
+    return visible
 
 
 def _native_popup_close(name: str, token: str) -> str:
@@ -750,8 +755,15 @@ async def load_game_save(conn: GameConnection, save_name: str) -> str:
 
 
 async def execute_lua(conn: GameConnection, code: str, context: str = "gamecore") -> str:
-    if context not in {"ingame", "gamecore", "mainmenu"} and not context.isdecimal():
-        return "Error: Unknown Lua context; no command submitted."
+    if "\x00" in code:
+        return "Error: Embedded NUL in Lua command; no command submitted."
+    if context not in {"ingame", "gamecore", "mainmenu"}:
+        if not context.isdecimal():
+            return "Error: Unknown Lua context; no command submitted."
+        try:
+            index = int(context)
+        except ValueError:
+            return "Error: Invalid Lua context index; no command submitted."
     enter_submission()
     if context == "gamecore":
         lines = await conn.execute_read(code)
@@ -760,5 +772,5 @@ async def execute_lua(conn: GameConnection, code: str, context: str = "gamecore"
     elif context == "mainmenu":
         lines = await conn.execute_in_named_state("MainMenu", code)
     else:
-        lines = await conn.execute_in_state(int(context), code)
+        lines = await conn.execute_in_state(index, code)
     return "\n".join(lines) if lines else "(no output)"

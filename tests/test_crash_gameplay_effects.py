@@ -30,7 +30,7 @@ def runtime(directory, conn):
     return ctx, app
 
 
-def run_restarted(directory, connection, action, native_count, change=None, *, expected="confirmed"):
+def run_restarted(directory, connection, action, native_count, change=None, *, expected="confirmed", invalidated=False):
     execute = connection.execute_write
 
     async def lose_reply(code):
@@ -65,6 +65,8 @@ def run_restarted(directory, connection, action, native_count, change=None, *, e
                 assert new.journal.requests() == []
             else:
                 assert new.journal.requests() == [original]
+                if invalidated:
+                    assert new.journal.native_action(original["journal_id"])["scope_invalid"] is True
             return result
         finally:
             new.journal.close()
@@ -215,3 +217,40 @@ def test_detached_turn_requires_native_end_and_next_begin_and_available_ui(tmp_p
                            expected="confirmed" if fault is None else "unknown")
     if fault is None:
         assert result.outcome["data"]["to_turn"] == 79
+
+
+@pytest.mark.parametrize("late,conflict", [
+    ("Events.LocalPlayerTurnUnready.Fire()", False),
+    ("seed=2", True), ("turn=80", True), ("turn=78", True),
+    ("seed=2; civ=nil", True), ("seed=2; error('read failed')", True),
+    ("__civmcpAdvance=nil", False),
+    ("local r={}; for k,v in pairs(__civmcpAdvance) do r[k]=v end; __civmcpAdvance=r", False),
+    ("__civmcpAdvance.token='other'", False),
+    ("__civmcpAdvance.returned=false", False),
+])
+def test_detached_turn_checks_evidence_after_last_callback(tmp_path, monkeypatch, late, conflict):
+    conn = turn_connection()
+
+    async def no_blockers(*args):
+        return None
+
+    monkeypatch.setattr(end_turn, "_check_blockers", no_blockers)
+
+    async def action(ctx):
+        game = app_of(ctx).game
+        return await server._logged(ctx, "end_turn", {}, lambda: game._turn_progress.execute(game))
+
+    # The final receipt read follows the popup probe. Both earlier reads
+    # succeeded before this callback changed the evidence.
+    change = """
+local lookup=ContextPtr.LookUpControl
+ContextPtr.LookUpControl=function(...)
+    UI.HasSentTurnComplete=function()
+        """ + late + """
+        return false
+    end
+    return lookup(...)
+end
+"""
+    run_restarted(tmp_path, conn, action, lambda: conn.lua.eval("requests"), change,
+                  expected="unknown", invalidated=conflict)

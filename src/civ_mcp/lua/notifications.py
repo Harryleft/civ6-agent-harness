@@ -110,14 +110,14 @@ local function scopeReason()
     end
 end
 local me = Game.GetLocalPlayer()
-local p = Players[me]
 local function stop(reason)
     print("END_TURN|NOT_SUBMITTED|" .. reason)
 end
-local ok, reason = pcall(function()
+local function preflight(final)
     local mismatch = scopeReason()
     if mismatch then return mismatch end
-    if not p or p:IsTurnActive() ~= true or p:IsTurnActiveComplete() ~= true then return "NOT_READY" end
+    local p=Players[me]
+    if not p or me~=Game.GetLocalPlayer() or p:IsTurnActive() ~= true or p:IsTurnActiveComplete() ~= true then return "NOT_READY" end
     local processing, sent, unready, allowed = UI.IsProcessingMessages(), UI.HasSentTurnComplete(), p:CanUnreadyTurn(), UI.CanEndTurn()
     if type(processing) ~= "boolean" or type(sent) ~= "boolean" or type(unready) ~= "boolean" or type(allowed) ~= "boolean" then return "UNKNOWN" end
     if sent or unready then return "ALREADY_SENT" end
@@ -133,8 +133,10 @@ local ok, reason = pcall(function()
     end
     local mode = UI.GetInterfaceMode()
     if type(mode) ~= "number" or type(InterfaceModeTypes.SELECTION) ~= "number" then return "UNKNOWN" end
+    if final and mode~=InterfaceModeTypes.SELECTION then return "UNKNOWN" end
     return nil
-end)
+end
+local ok, reason = pcall(preflight,false)
 if not ok then stop("UNKNOWN"); return end
 if reason then stop(reason); return end
 reason = scopeReason()
@@ -300,7 +302,11 @@ for name,handler in pairs({CityProductionCompleted=onProduction,UnitCaptured=onC
         end
     end)
 end
-reason=scopeReason()
+-- Changing modes and installing listeners can themselves run callbacks.
+-- Check the live guards again before entering either receipt.
+ok,reason=pcall(preflight,true)
+if not ok then reason="UNKNOWN" end
+reason=reason or scopeReason()
 if reason then retireAttempt(advance);retireAttempt(attempt);retireAttempt(production);stop(reason);return end
 attempt.entered=true
 advance.entered=true
@@ -373,16 +379,21 @@ local ok,id=pcall(function()
         and UI.HasSentTurnComplete()==false and p:CanUnreadyTurn()==false and UI.CanEndTurn()==true)
     assert(EndTurnBlockingTypes.ENDTURN_BLOCKING_UNITS==r.blocker
         and NotificationManager.GetFirstEndTurnBlocking(r.owner)==r.blocker)
-    local unit=UnitManager.GetUnit(r.owner,r.unit%65536)
+    local uid=r.unit
+    assert(type(uid)=="number" and uid>=0 and uid<=4294967295 and uid%1==0)
+    local unit=UnitManager.GetUnit(r.owner,uid%65536)
     local first=p:GetUnits():GetFirstReadyUnit()
-    assert(unit and first and unit:GetOwner()==r.owner and unit:GetID()==r.unit and unit:GetX()~=-9999
-        and first:GetOwner()==r.owner and first:GetID()==r.unit and unit:IsReadyToMove()==true)
+    assert(unit and first and unit:GetOwner()==r.owner and unit:GetID()==uid
+        and first:GetOwner()==r.owner and first:GetID()==uid and unit:IsReadyToMove()==true)
+    local x,y=unit:GetX(),unit:GetY()
+    assert(type(x)=="number" and x>=0 and x%1==0 and type(y)=="number" and y>=0 and y%1==0)
     if r.spyHash then
         local info=GameInfo.Units[unit:GetType()]
         assert(info and info.UnitType=="UNIT_SPY" and unit:GetSpyOperation()==-1)
     end
-    assert(sameAttemptScope() and not r.uncertain)
-    return r.unit
+    assert(sameAttemptScope() and not r.uncertain and r==__civmcpTurnAttempt
+        and r.unit==uid and r.token=={json.dumps(token)} and r.stage=="SETTLED")
+    return uid
 end)
 if ok then
     print("TURN_REOPENED|{token}|{expected_turn}|ENDTURN_BLOCKING_UNITS|"..id)

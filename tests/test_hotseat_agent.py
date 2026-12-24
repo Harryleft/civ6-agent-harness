@@ -88,7 +88,7 @@ class Connection:
 
 def context(conn):
     game = SimpleNamespace(conn=conn, pending_action_summary=None, save_pending=False,
-                           replacement_pending=False, turn_pending=False, popup_pending=False,
+                           replacement_pending=False, turn_pending=False, popup_pending=False, handoff_pending=False,
                            pending_action_confirmation_entry=None, pending_recovery_facts={})
     return SimpleNamespace(request_context=SimpleNamespace(lifespan_context=SimpleNamespace(game=game)))
 
@@ -251,7 +251,8 @@ def test_group_stops_on_structured_unknown_or_undelivered_child(agent, monkeypat
         return CallToolResult(content=[], structuredContent=data)
 
     monkeypatch.setattr(agent.server.mcp._tool_manager, "call_tool", call)
-    commands = [{"tool": "unit_action"}, {"tool": "set_research"}]
+    commands = [{"tool": "unit_action", "arguments": {"unit_id": 10, "action": "fortify"}},
+                {"tool": "set_research", "arguments": {"tech_or_civic": "TECH_MINING"}}]
     result = asyncio.run(agent.hotseat_actions(json.dumps(commands), context(Connection())))
     assert calls == ["unit_action"]
     assert getattr(result, "runtime_receipt", None) == receipt
@@ -395,12 +396,47 @@ def test_real_journal_allows_only_original_handoff_observation(agent, tmp_path, 
         assert "OUTCOME_UNKNOWN" in asyncio.run(entry(ctx))
         original, = journal.requests()
         assert conn.sent == 1
+        conn.is_connected = False
+        status = json.loads(asyncio.run(server.get_runtime_status(ctx)))
+        assert status["has_pending"] and status["pending"]["handoff"]
+        pending, = status["pending_requests"]
+        assert pending["owner"] == "handoff" and pending["state"] == "unknown"
+        assert pending["journal_id"] == original["journal_id"]
+        assert pending["next_command"] == ("hotseat begin" if tool == "begin_hotseat_turn" else "hotseat end")
+        # Loss or replacement of the shared intent cannot authorize a second
+        # submit, including when PlayerChange has not visibly changed seats.
+        record = json.loads(agent.pending_path().read_text())
+        original_seat = conn.local
+        for alteration in ("missing", "registered", "bad_phase", "bool_id", "float_epoch", "bool_seat", "duplicate", "tool"):
+            name = tool
+            invalid = dict(record)
+            if alteration == "missing":
+                agent.pending_path().unlink()
+            elif alteration == "duplicate":
+                agent.pending_path().write_text('{"seat":1,' + json.dumps(record)[1:])
+            else:
+                if alteration == "tool":
+                    name = invalid["tool"] = "end_hotseat_turn" if tool == "begin_hotseat_turn" else "begin_hotseat_turn"
+                elif alteration == "bool_id": invalid["journal_id"] = True
+                elif alteration == "float_epoch": invalid["epoch"] = float(record["epoch"])
+                elif alteration == "bool_seat": invalid["seat"] = False
+                else: invalid["phase"] = alteration
+                agent.write_pending(invalid)
+            conn.local = 0
+            refused = asyncio.run(getattr(agent, name)(ctx))
+            assert not refused.startswith(("HS_READY|", "HS_HANDOFF|")), alteration
+            assert conn.sent == 1 and journal.requests() == [original], alteration
+            agent.write_pending(record)
+        conn.local = original_seat
         foreign = make_ctx(game=GameState(conn), journal=journal)
         assert "OUTCOME_UNKNOWN" in asyncio.run(entry(foreign))
         assert journal.requests() == [original] and conn.sent == 1
         confirmed = asyncio.run(entry(ctx))
         assert confirmed.startswith("HS_READY|" if tool == "begin_hotseat_turn" else "HS_HANDOFF|")
         assert conn.sent == 1 and journal.requests() == []
+        status = json.loads(asyncio.run(server.get_runtime_status(ctx)))
+        assert not status["has_pending"] and not status["pending_requests"]
+        assert status["crash_recovery"]["status"] == "settled"
         receipt = journal.delivery()
         assert receipt["journal_id"] == original["journal_id"]
         acknowledged = asyncio.run(server.ack_runtime_result(ctx, confirmed.runtime_receipt))
@@ -424,7 +460,122 @@ def test_batch_stops_before_new_write_without_clean_confirmation(agent, monkeypa
         return reply
 
     monkeypatch.setattr(agent.server.mcp._tool_manager, "call_tool", call)
-    commands = [{"tool": "unit_action"}, {"tool": "set_research"}]
+    commands = [{"tool": "unit_action", "arguments": {"unit_id": 10, "action": "fortify"}},
+                {"tool": "set_research", "arguments": {"tech_or_civic": "TECH_MINING"}}]
     result = asyncio.run(agent.hotseat_actions(json.dumps(commands), context(Connection())))
     assert calls == ["unit_action"]
     assert len(json.loads(result)) == 1
+
+
+@pytest.mark.parametrize("raw", [
+    '{"tool":"get_units","tool":"unit_action"}',
+    '{"tool":"unit_action","arguments":{"unit_id":1,"unit_id":2}}',
+    '{"tool":"unit_action","arguments":{"unit_id":NaN}}',
+    '{"tool":"unit_action","arguments":{"unit_id":1e999}}',
+])
+def test_ambiguous_batch_rejected_before_first_call(agent, monkeypatch, raw):
+    async def call(*args, **kwargs):
+        pytest.fail("invalid second command allowed a first submission")
+
+    monkeypatch.setattr(agent.server.mcp._tool_manager, "call_tool", call)
+    assert asyncio.run(agent.hotseat_actions('[{"tool":"get_units"},' + raw + ']', context(Connection()))).startswith("REFUSED|")
+
+
+@pytest.mark.parametrize("reply", [
+    '{"status":"unknown","error":"missing native row"}',
+    '{"status":"pending"}', '{"has_pending":true}',
+    '{"has_pending":false,"crash_recovery":{"status":"settled"}}',
+    '{"status":"error"}', 'FAILED: unavailable', 'UNKNOWN|read failed', '{"status":',
+])
+def test_unresolved_text_read_stops_batch(agent, monkeypatch, reply):
+    async def call(name, arguments, context):
+        assert name == "get_runtime_status"
+        return reply
+
+    monkeypatch.setattr(agent.server.mcp._tool_manager, "call_tool", call)
+    commands = [{"tool": "get_runtime_status"}, {"tool": "set_research", "arguments": {"tech_or_civic": "TECH_MINING"}}]
+    result = asyncio.run(agent.hotseat_actions(json.dumps(commands), context(Connection())))
+    assert json.loads(result) == [{"tool": "get_runtime_status", "result": reply}]
+
+
+@pytest.mark.parametrize("halt", ["exception", "cancel", "receipt", "unknown", "complete"])
+def test_group_exact_prefix_at_every_position(agent, monkeypatch, halt):
+    from mcp.types import CallToolResult
+
+    commands = [{"tool": "get_unit_promotions", "arguments": {"unit_id": i}} for i in range(20)]
+    for position in range(len(commands)):
+        calls = []
+
+        async def call(name, arguments, context):
+            calls.append({"tool": name, "arguments": arguments})
+            if arguments["unit_id"] == position:
+                if halt == "exception":
+                    raise ValueError("bad read")
+                if halt == "cancel":
+                    raise asyncio.CancelledError()
+                if halt == "receipt":
+                    return CallToolResult(content=[], structuredContent={"runtime_receipt": 42})
+                if halt == "unknown":
+                    return '{"status":"unknown"}'
+            return str(arguments["unit_id"])
+
+        monkeypatch.setattr(agent.server.mcp._tool_manager, "call_tool", call)
+        batch = agent.hotseat_actions(json.dumps(commands), context(Connection()))
+        if halt == "cancel":
+            with pytest.raises(asyncio.CancelledError):
+                asyncio.run(batch)
+        else:
+            result = asyncio.run(batch)
+            rows = json.loads(result)
+            assert len(rows) == len(calls)
+            assert [row["result"] for row in rows[:position]] == [str(i) for i in range(position)]
+            if halt == "receipt":
+                assert result.runtime_receipt == 42
+            if halt == "exception":
+                assert rows[-1]["error"] == "bad read"
+        assert calls == (commands if halt == "complete" else commands[:position+1])
+
+
+@pytest.mark.parametrize("invalid", [
+    {"tool": "skip_remaining_units", "args": {"unit_id": 7}},
+    {"tool": "get_units", "arguments": {"unknown": 0}},
+    {"tool": "unit_action", "arguments": {"unit_id": 7, "action": "move"}},
+    {"tool": "set_research"},
+    {"tool": "unit_action", "arguments": {"unit_id": 7, "action": "move", "target_x": True, "target_y": 2}},
+    {"tool": "get_decision_context", "arguments": {"city_ids": [1.0]}},
+    {"tool": "respond_to_trade", "arguments": {"other_player_id": 1, "accept": "yes"}},
+    {"tool": "propose_trade", "arguments": {"other_player_id": 2, "offer_gold": -1}},
+    {"tool": "get_policies", "arguments": {"policy_type": "POLICY_TEST\n"}},
+])
+def test_invalid_tail_cannot_start_a_batch(agent, monkeypatch, invalid):
+    calls = []
+
+    async def observe(name, arguments, context):
+        calls.append(name)
+        return "offline"
+
+    monkeypatch.setattr(agent.server.mcp._tool_manager, "call_tool", observe)
+    commands = [{"tool": "skip_remaining_units"}, invalid]
+    result = asyncio.run(agent.hotseat_actions(json.dumps(commands), context(Connection())))
+    assert not calls
+    assert result.startswith("REFUSED|")
+
+
+def test_cli_checks_nested_calls_before_preview(agent):
+    from civ_api import DebugSession, CommandError
+    tools = {t.name: t for t in asyncio.run(agent.server.mcp.list_tools())}
+    tools["hotseat_actions"] = SimpleNamespace(inputSchema={
+        "type": "object", "properties": {"actions_json": {"type": "string"}}, "required": ["actions_json"]})
+    session = SimpleNamespace(tools=tools)
+
+    def preview(name, args):
+        batch = json.dumps([{"tool": "get_units"}, {"tool": name, "arguments": args}])
+        DebugSession._validate_call(session, "hotseat_actions", {"actions_json": batch}, "hotseat actions")
+
+    preview("get_decision_context", {"city_ids": [1, 2]})
+    for name, args in [("get_decision_context", {"city_ids": [1.0]}),
+                       ("get_units", {"unused": 0}), ("ack_runtime_result", {"receipt_id": 1}),
+                       ("hotseat_actions", {"actions_json": "[]"})]:
+        with pytest.raises(CommandError) as failure:
+            preview(name, args)
+        assert failure.value.code == "INVALID_TOOL_ARGUMENT"

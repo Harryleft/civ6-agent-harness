@@ -78,10 +78,10 @@ local function localTurnReadiness(me,inspectUnit)
  local queueUnknown,queueIdUnknown=false,false
  local function queuedUnit(u)
   local x,y=u:GetX(),u:GetY()
-  if x==-9999 or y==-9999 then return end
+  if x==-9999 and y==-9999 then return end
   if type(x)~="number" or type(y)~="number" or x<0 or y<0 or x%1~=0 or y%1~=0 then error("unit position unknown") end
   local moves=u:GetMovesRemaining()
-  if type(moves)~="number" or moves~=moves or moves<0 then error("unit moves unknown") end
+  if type(moves)~="number" or moves~=moves or moves==math.huge or moves<0 then error("unit moves unknown") end
   if moves<=0 and not inspectUnit then return end
   local target=UnitManager.GetQueuedDestination(u)
   if target==nil then return end

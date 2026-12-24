@@ -125,10 +125,15 @@ theorem traceExact (receipt : Option Nat) (xs : List Attempt) :
 structure Row where
   state : RowState
   old : Bool
-  owned : Bool
+  live : Bool
+  batch : Bool
+
+-- A live child owns one native call. It cannot discharge the enclosing
+-- batch at the next dispatch, including after a late confirmation.
+def Row.owned (r : Row) := r.live && !r.batch
 
 def Row.phase (r : Row) : Phase := if r.old then .detached else .unknown
-def Row.orphan (r : Row) := pythonOrphan r.state r.old r.owned
+def Row.orphan (r : Row) := pythonOrphan r.state r.old r.live r.batch
 
 -- Dispatch boundary: only the projection of open rows and the delivery
 -- indicator are used. No size bound, ordering or uniqueness assumption.
@@ -140,8 +145,8 @@ structure Represents (rs : List Row) (receipt : Bool) (s : Ledger) (own : Nat �
 
 theorem rowExact (r : Row) :
     (¬ r.orphan = true) ↔ r.phase ≠ .detached ∧ (r.phase = .unknown → r.owned = true) := by
-  rcases r with ⟨st, old, owned⟩
-  cases st <;> cases old <;> cases owned <;> decide
+  rcases r with ⟨st, old, live, batch⟩
+  cases st <;> cases old <;> cases live <;> cases batch <;> decide
 
 theorem dispatchExact (rs : List Row) (receipt recovery : Bool) (s : Ledger) (own : Nat → Bool)
     (h : Represents rs receipt s own) :

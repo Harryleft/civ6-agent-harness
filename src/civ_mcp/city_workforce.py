@@ -1,12 +1,11 @@
 from civ_mcp.lua._helpers import SENTINEL
-from civ_mcp.lua.query_support import json_query_header, read_city_report
+from civ_mcp.lua.query_support import city_literal, json_query_header, read_city_report
 
 
 def build_query(city_id, *, evidence=False):
-    if type(city_id) is not int or city_id < 0:
-        raise ValueError('city_id must be a nonnegative full city ID')
+    wanted = city_literal(city_id)
     header=json_query_header(precise_numbers=True)
-    return header+f'\nlocal wanted={city_id}\nlocal evidence={str(evidence).lower()}\n'+r'''
+    return header+f'\nlocal wanted={wanted}\nlocal evidence={str(evidence).lower()}\n'+r'''
 local cityData=NULL;local plots=NULL;local scanComplete=false
 local purchasedKnown=false;local purchasedIDs=A();local manageKeys=A()
 local manageDiagnostics=NULL

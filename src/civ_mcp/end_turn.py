@@ -45,6 +45,16 @@ _TURN_REFUSAL_REASONS = LOCAL_ACTION_REASONS | {
 _BOOL = {"1": True, "0": False}
 _LUA_FACT = 'local function fact(fn) local ok,v=pcall(fn); return (ok and type(v)=="boolean") and (v and "1" or "0") or "?" end\n'
 
+def _reopened_unit(rows: list[str], token: str, turn: int) -> int | None:
+    if len(rows) != 1:
+        return None
+    fields = rows[0].split("|")
+    if len(fields) != 5 or fields[:4] != ["TURN_REOPENED", token, str(turn), "ENDTURN_BLOCKING_UNITS"]:
+        return None
+    uid = native_integer(fields[4], minimum=0, maximum=2**32 - 1)
+    return uid if str(uid) == fields[4] else None
+
+
 def _native_turn_refusal(rows: list[str]) -> str | None:
     replies = [r for r in rows if not r.startswith("END_TURN_DETAIL|")]
     if len(replies) == 1 and replies[0].startswith("END_TURN|NOT_SUBMITTED|"):
@@ -63,6 +73,13 @@ def _local_reason(blocker: bool | None, queued: bool | None, moves: bool | None,
     if attack is True: return "CITY_RANGE_ATTACK"
     if None in (blocker, queued, moves, attack): return "READINESS_UNKNOWN"
     return "NONE"
+
+
+def _turn_all(a: bool | None, b: bool | None, c: bool | None) -> bool | None:
+    # Lua turnBoth treats a known negative as decisive despite any missing reads.
+    if False in (a, b, c): return False
+    if None in (a, b, c): return None
+    return True
 
 
 async def read_local_readiness(gs: TurnContext, expected_turn: int, *, world: WorldIdentity | None = None,
@@ -101,6 +118,9 @@ if not localScope() then return end
     if set(values) != set(LOCAL_READINESS_FACTS) or len(fields) != len(values) or any(v not in {"0", "1", "?"} for v in values.values()):
         raise ValueError("Malformed native local-turn readiness")
     facts = {k: _BOOL.get(v) for k, v in values.items()}
+    if (facts["units_have_moves"] is not _turn_all(facts["auto_end_turn"], facts["allow_tactical_commands"], facts["first_ready_unit_present"])
+            or facts["city_range_attack"] is not _turn_all(facts["city_range_turn_blocking"], facts["allow_tactical_commands"], facts["city_range_notification"])):
+        raise ValueError("Local readiness summary conflicts with native observations")
     if reason != _local_reason(facts["native_blocker"], facts["queued_move_current"], facts["units_have_moves"], facts["city_range_attack"]):
         raise ValueError("Local readiness reason conflicts with native fields")
     return LocalTurnReadiness(reason, facts, tagged_values(rows, "TURN_LOCAL_DETAIL|"))
@@ -233,35 +253,53 @@ async def _check_mid_turn_diplomacy(gs: TurnContext, lua: str, turn_before: int 
     observed = await gs.conn.execute_write(f"""
 -- DIPLOMACY_PROBE
 local me = Game.GetLocalPlayer()
-local found = false
-for i = 0, 62 do
-    if i ~= me and Players[i] and Players[i]:IsAlive() then
-        local sid = DiplomacyManager.FindOpenSessionID(me, i)
-        if sid and sid >= 0 then
-            print("DIPLOMACY|" .. i)
-            found = true
+local found, known = false, true
+for i = 0, 63 do
+    if i ~= me and Players[i] then
+        local alive = Players[i]:IsAlive()
+        if type(alive)~="boolean" then known=false
+        elseif alive then
+            local sid = DiplomacyManager.FindOpenSessionID(me, i)
+            if sid~=nil and sid~=-1 then
+                if type(sid)=="number" and sid>=0 and sid%1==0 then
+                    print("DIPLOMACY|" .. i)
+                    found = true
+                else known=false end
+            end
         end
     end
 end
-if not found then
-    print(DiplomacyManager.HasQueuedSession(me) and "DIPLOMACY_QUEUED" or "DIPLOMACY_NONE")
+if not known then print("DIPLOMACY_UNKNOWN")
+elseif not found then
+    local q=DiplomacyManager.HasQueuedSession(me)
+    print(q==true and "DIPLOMACY_QUEUED" or q==false and "DIPLOMACY_NONE" or "DIPLOMACY_UNKNOWN")
 end
 print("{lq.SENTINEL}")
 """)
-    players, queued = [int(p) for p in tagged_values(observed, "DIPLOMACY|")], "DIPLOMACY_QUEUED" in observed
-    if not players and not queued:
-        if "DIPLOMACY_NONE" not in observed: raise LuaError("Diplomacy probe returned no valid status")
+    if observed == ["DIPLOMACY_NONE"]:
         return None, False
+    queued = observed == ["DIPLOMACY_QUEUED"]
+    players = [native_integer(p, minimum=0, maximum=63) for p in tagged_values(observed, "DIPLOMACY|")]
+    if not queued and (not players or len(players) != len(observed) or len(set(players)) != len(players)):
+        raise LuaError("Diplomacy probe returned no valid status")
     lines = ["Turn paused — diplomacy response required:", *[f"  - player_id={p}" for p in players]]
     if queued: lines.append("  - A diplomacy session is queued; inspect pending diplomacy.")
     lines.append("Run diplomacy pending for a dialogue or trade pending for an offer, then choose an explicit response. After the interaction closes, run turn end to confirm the existing request.")
     return "\n".join(lines), False
 
-async def _check_congress_phase(gs: TurnContext, *, pending: bool) -> str | None:
-    session, stage, turn, receipt = parse_congress_phase(await gs.conn.execute_write(build_congress_phase_query()))
-    if not session and stage == "NONE": return None
+async def _check_congress_phase(gs: TurnContext, *, pending: bool, expected_turn: int | None) -> str | None:
+    rows = await gs.conn.execute_write(build_congress_phase_query())
+    if any(not row.startswith(("WC_PHASE|", "WC_ALLOCATION|")) for row in rows):
+        raise ValueError("Unexpected World Congress phase result")
+    session, stage, turn, receipt = parse_congress_phase(rows)
+    if expected_turn is not None and turn != expected_turn:
+        raise ValueError("World Congress phase belongs to another turn")
+    # A deferred voter must be allowed to start the turn transition that
+    # triggers it. Registration alone cannot confirm a completed transition.
+    if not session and stage == "NONE" and (receipt in ("NONE", "FINISHED") or (receipt == "REGISTERED" and not pending)):
+        return None
     prefix = "Turn paused —" if pending else "Cannot end turn:"
-    if stage == "UNKNOWN" or (not session and stage != "NONE") or receipt in ("VOTES_REQUESTED", "SUBMIT_REQUESTED", "FAILED", "STALE"):
+    if stage == "UNKNOWN" or not session or receipt in ("REGISTERED", "VOTES_REQUESTED", "SUBMIT_REQUESTED", "FAILED", "STALE"):
         return f"{prefix} World Congress phase/result unknown (turn {turn}, {stage}, {receipt}). Run congress show to inspect the current stage. Keep the original vote and turn requests."
     if stage in ("STAGE1", "STAGE2") and receipt == "NONE":
         return (f"{prefix} World Congress voting stage active (turn {turn}, {stage}); no local tool request recorded. Start with congress show. "
@@ -279,7 +317,7 @@ async def _check_blockers(gs: TurnContext, turn: int) -> ResultText | None:
                              "TURN_DIPLOMACY_BLOCKED", "trade pending" if sessions.status == "INCOMING" else "diplomacy pending")
     if (deals := await gs.get_pending_deals()).status != "NONE":
         return _turn_blocked("Cannot end turn: " + nr.narrate_pending_deals(deals), "TURN_TRADE_BLOCKED", "trade pending")
-    if congress := await _check_congress_phase(gs, pending=False): return _turn_blocked(congress, "TURN_CONGRESS_BLOCKED", "congress show")
+    if congress := await _check_congress_phase(gs, pending=False, expected_turn=turn): return _turn_blocked(congress, "TURN_CONGRESS_BLOCKED", "congress show")
     blockers = observe_end_turn_blocking(await gs.conn.execute_write(lq.build_end_turn_blocking_query()))
     entries = [{"type": k, "message": m, "next_command": lq.BLOCKING_TOOL_MAP.get(k, "notifications show")} for k, m in blockers.value]
     if not blockers.complete:
@@ -395,7 +433,7 @@ class TurnProgress:
                 interactions.append(f"Native turn events: {events} | request returned nonfalse: {history['request_returned_nonfalse']}"
                                     f" | listening: {history['listening']}")
         for name, probe in (("diplomacy", lambda: _check_mid_turn_diplomacy(gs, "", self.from_turn)),
-                            ("congress", lambda: _check_congress_phase(gs, pending=self.pending)),
+                            ("congress", lambda: _check_congress_phase(gs, pending=self.pending, expected_turn=status.observed_turn)),
                             ("information", lambda: visible_information_popups(gs.conn))):
             try:
                 value = await probe()
@@ -566,10 +604,10 @@ class TurnProgress:
                         if confirming and self.attempt_token is not None:
                             try:
                                 rows = await gs.conn.execute_write(build_turn_reopened_query(self.attempt_token, turn_before, self.world))
-                                ev = tagged_parts(rows, "TURN_REOPENED|")
-                                if len(ev) == 1 and len(ev[0]) == 5 and ev[0][:4] == ["TURN_REOPENED", self.attempt_token, str(turn_before), "ENDTURN_BLOCKING_UNITS"] and ev[0][4].isdigit():
+                                unit = _reopened_unit(rows, self.attempt_token, turn_before)
+                                if unit is not None:
                                     complete_submission(self.journal_id); self.reset()
-                                    return ResultText(f"REOPENED_LOCAL|Turn {turn_before} remains active; no turn advanced. ENDTURN_BLOCKING_UNITS: unit {ev[0][4]} is ready. This attempt is confirmed and retired; choose a unit action, then request end_turn separately.",
+                                    return ResultText(f"REOPENED_LOCAL|Turn {turn_before} remains active; no turn advanced. ENDTURN_BLOCKING_UNITS: unit {unit} is ready. This attempt is confirmed and retired; choose a unit action, then request end_turn separately.",
                                                       kind="action", status="confirmed", data={"reopened": True, "from_turn": turn_before, "to_turn": turn_before, "submitted": True, "next_command": "unit list"})
                             except (OSError, TimeoutError, LuaError, ValueError): self.read_failures += 1
                         return self._outcome("Turn paused — local action required while native turn completion remains unconfirmed. " + self.describe(status) + "\nThe existing request is preserved and was not resent. Run turn status; use explicit recovery if completion cannot be confirmed.", status="pending")
@@ -577,7 +615,7 @@ class TurnProgress:
                     # probe from the previous turn cannot authorize completion.
                     if advance_ready or timing.due("congress", CONGRESS_PROBE_SECONDS):
                         try:
-                            if congress := await _check_congress_phase(gs, pending=True): return self._outcome(congress, status="pending", blocked_by="congress", next_command="congress show")
+                            if congress := await _check_congress_phase(gs, pending=True, expected_turn=turn_after): return self._outcome(congress, status="pending", blocked_by="congress", next_command="congress show")
                         except ValueError: return self._outcome("End-turn result unknown: World Congress phase unavailable. Run congress show; the original request is preserved and was not resent.", status="unknown")
                         except (OSError, TimeoutError, LuaError):
                             fail()
@@ -598,7 +636,17 @@ class TurnProgress:
                             if popups:
                                 return self._outcome(f"Turn paused — information popup visible: {', '.join(popups)} (requested from turn {turn_before}, last observed turn {turn_after}). Run popup dismiss to close it, then turn end to confirm the existing request.", status="pending", blocked_by="popup", next_command="popup dismiss")
                             if popups is None: fail()
-                            elif advance_ready and not dialogue: advance_confirmed = True; break
+                            elif advance_ready and not dialogue:
+                                # Interaction callbacks may have changed the world, turn or
+                                # readiness since the observation that started this round.
+                                with watch_scope(self._invalidate_witness):
+                                    final = await read_turn_status(gs, row_observer=self._observe_rows)
+                                    self.observe(final)
+                                if self._scope_invalid: return self._scope_error()
+                                if final.world == self.world and final.observed_turn == turn_after and final.ready is True:
+                                    advance_confirmed = True
+                                    break
+                                fail()
                         except (OSError, TimeoutError, LuaError, ValueError): fail()
                     if dialogue:
                         return self._outcome(dialogue, status="pending", blocked_by="diplomacy", next_command="diplomacy pending")

@@ -19,7 +19,7 @@ def facts(turn=20):
                          "    Buildings: LIBRARY, UNIVERSITY", "    Districts: CAMPUS(1,2)",
                          '[131073,"Second",5]', "    Buildings: GRANARY"] * 5)
     return {"schema_version": 1, "status": "ready", "pending": dict.fromkeys(
-        ("action", "turn", "diplomacy", "congress", "save", "replacement", "popup"), False),
+        ("action", "turn", "diplomacy", "congress", "save", "replacement", "popup", "handoff"), False),
         "scope": "current public facts; not atomic", "identity": {
             "civilization": "sumeria", "seed": 42, "player_id": 0, "turn": turn},
         "checks": dict.fromkeys(("stable_world_turn", "overview_scope", "unit_scope", "city_scope", "victory_scope"), True),

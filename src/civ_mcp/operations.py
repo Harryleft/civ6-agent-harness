@@ -3,7 +3,10 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from functools import cache
 from types import MappingProxyType
+
+from civ_mcp._runtime_helpers import loads_strict
 
 
 @dataclass(frozen=True)
@@ -45,6 +48,8 @@ _CONFIRMING_READERS = _w("get_units get_cities probe_runtime_action")
 _RECOVER = _w("restart_and_load restart_run")
 _RECOVER_POPUP = _RECOVER | {"dismiss_popup"}
 _ALLOWED_PENDING = {
+    # The hotseat broker checks exact seat, session, epoch and tool before Gate.
+    "handoff": _w("begin_hotseat_turn end_hotseat_turn"),
     "congress": _RECOVER_POPUP | _w("open_world_congress queue_wc_votes end_turn"),
     "popup": _RECOVER_POPUP, "replacement": _RECOVER, "save": _RECOVER, "action": _RECOVER_POPUP,
     "diplomacy": _RECOVER_POPUP | _w("end_turn test_trade propose_trade negotiate_incoming_trade respond_to_trade respond_to_diplomacy"),
@@ -57,6 +62,10 @@ OPERATIONS = MappingProxyType({
                  frozenset(d for d, ns in _ALLOWED_PENDING.items() if n in ns), n in _DESTRUCTIVE, n in _IDEMPOTENT)
     for n in _READERS | _MUTATIONS | _HOTSEAT
 })
+HOTSEAT_EXCLUDED = {"run_lua", "end_turn", "save_game", "list_saves", "load_save",
+            "load_game_save", "reload_game_save", "kill_game", "launch_game",
+            "load_save_from_menu", "restart_and_load", "restart_run", "return_to_main_menu"}
+BATCH_TOOLS = OPERATIONS.keys() - HOTSEAT_EXCLUDED - _HOTSEAT - {"ack_runtime_result", "probe_runtime_action"}
 _UNKNOWN = Operation()
 
 
@@ -103,6 +112,14 @@ def parse_trade_resources(value: str) -> dict[str, int]:
             raise ValueError("Invalid or repeated resource")
         result[match[1]] = int(match[2] or 1)
     return result
+
+
+def trade_items(gold: int, gpt: int, resources: str, favor: int, open_borders: bool) -> list[dict]:
+    items = ([{"type": "GOLD", "amount": gold, "duration": 0}] if gold > 0 else []) + ([{"type": "GOLD", "amount": gpt, "duration": 30}] if gpt > 0 else [])
+    items.extend({"type": "RESOURCE", "name": name, "amount": n} for name, n in parse_trade_resources(resources).items())
+    if favor > 0: items.append({"type": "FAVOR", "amount": favor})
+    if open_borders: items.append({"type": "AGREEMENT", "subtype": "OPEN_BORDERS"})
+    return items
 
 
 def parse_policy_assignments(value: str) -> dict[int, str]:
@@ -224,3 +241,42 @@ def validate_arguments(tool: str, arguments: dict) -> list[dict]:
     if spec.optional_coordinates and ((arguments.get("target_x") is None) != (arguments.get("target_y") is None)):
         return _issue("target_x" if arguments.get("target_x") is None else "target_y", "dependentRequired", "Target coordinates must include both target_x and target_y")
     return []
+
+
+@cache
+def _argument_validator():
+    # JSON Schema considers 1.0 an integer. Runtime requires an integer token
+    # (including inside arrays), so preview must reject floats as well.
+    from jsonschema import Draft202012Validator, validators
+    types = Draft202012Validator.TYPE_CHECKER.redefine("integer", lambda _, x: type(x) is int)
+    def pattern(validator, regex, value, schema):
+        # The registered patterns are anchored. Python's $ also matches
+        # before a trailing newline, which the Runtime rejects.
+        if regex.startswith("^") and regex.endswith("$") and isinstance(value, str) and value.endswith("\n"):
+            from jsonschema.exceptions import ValidationError
+            yield ValidationError(f"Unexpected trailing newline for {regex!r}")
+        else:
+            yield from Draft202012Validator.VALIDATORS["pattern"](validator, regex, value, schema)
+    return validators.extend(Draft202012Validator, {"pattern": pattern}, type_checker=types)
+
+
+def wire_issues(tool: str, arguments: dict, schema: dict) -> list[dict]:
+    from referencing import Registry
+    errors = _argument_validator()(schema, registry=Registry()).iter_errors(arguments)
+    return [{"path": list(e.absolute_path), "rule": e.validator, "message": e.message} for e in errors] or validate_arguments(tool, arguments)
+
+
+def checked_batch(value: str, schemas: dict[str, dict]) -> list[dict]:
+    """Validate every static field before even the first child can run."""
+    commands = loads_strict(value)
+    if not isinstance(commands, list) or not 1 <= len(commands) <= 20:
+        raise ValueError("Expected 1..20 explicit tool calls")
+    for index, command in enumerate(commands, 1):
+        if not isinstance(command, dict) or command.keys() - {"tool", "arguments"}:
+            raise ValueError(f"Invalid command fields at step {index}")
+        name, args = command.get("tool"), command.get("arguments", {})
+        if not isinstance(name, str) or name not in BATCH_TOOLS or name not in schemas or not isinstance(args, dict):
+            raise ValueError(f"Unavailable tool or invalid arguments at step {index}")
+        if issues := wire_issues(name, args, schemas[name]):
+            raise ValueError(f"Invalid arguments at step {index} ({name}): {issues[0]['message']}")
+    return commands

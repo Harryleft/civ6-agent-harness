@@ -9,6 +9,7 @@ from civ_api import server
 
 
 class PendingGame:
+    handoff_pending = False
     popup_pending = False
     congress_pending = False
     pending_action_confirmation_entry = None
@@ -68,7 +69,7 @@ def test_resolved_unit_action_allows_next_mcp_command():
     assert game.actions == [("fortify", 65536 + 7)]
 
 
-@pytest.mark.parametrize("pending_flag", ["replacement_pending", "save_pending", "diplomacy_pending", "turn_pending"])
+@pytest.mark.parametrize("pending_flag", ["handoff_pending", "replacement_pending", "save_pending", "diplomacy_pending", "turn_pending"])
 def test_pending_operation_still_allows_read_only_unit_query(pending_flag):
     game = PendingGame("CONFIRMED|unused")
     setattr(game, pending_flag, True)
@@ -81,4 +82,13 @@ def test_separate_upgrade_tool_cannot_bypass_pending_unit():
     game = PendingGame("ERR:OUTCOME_UNKNOWN|move unit 7 is unconfirmed")
     result = asyncio.run(server.upgrade_unit(context(game), 65536 + 7))
     assert "OUTCOME_UNKNOWN" in result
+    assert game.actions == []
+
+
+def test_pending_handoff_blocks_unrelated_write_before_action_confirmation():
+    game = PendingGame("CONFIRMED|prior action")
+    game.handoff_pending = True
+    result = asyncio.run(server.upgrade_unit(context(game), 65536 + 7))
+    assert result.outcome["data"]["blocked_by"] == "handoff"
+    assert game.pending_action_entity == ("unit", 7)
     assert game.actions == []

@@ -83,6 +83,112 @@ def lua(source, fields):
     return expr(ast.parse(source, mode="eval").body, "lua", fields)
 
 
+def tactical():
+    # Only the primitive Boolean/nil fragment of Lua's "==" is admitted.
+    # Returning no values supplies nil at these single-value use sites.
+    def one(pattern):
+        (match,) = re.findall(pattern, LUA_TURN_READINESS, re.MULTILINE)
+        return match
+
+    assert one(r"^ local function turnRead\(fn,kind\) (.*) end$") == (
+        "local ok,v=pcall(fn); if ok and type(v)==kind then return v end"
+    )
+    negative, positive = one(
+        r"^ local function turnBoth\(a,b\) if (.+?) then return false end; if (.+?) then return true end end$"
+    )
+    env = {"a": "a", "b": "b", "true": "(.flag true)", "false": "(.flag false)"}
+    fields = (
+        "auto_end_turn",
+        "city_range_turn_blocking",
+        "allow_tactical_commands",
+        "first_ready_unit_present",
+        "city_range_notification",
+    )
+
+    def summary(name):
+        raw = one(r"^ r\." + name + r"=(.*)$")
+
+        def visit(term):
+            if isinstance(term, ast.Attribute):
+                assert ast.unparse(term.value) == "r" and term.attr in fields
+                return "(tri f." + term.attr + ")"
+            assert (
+                isinstance(term, ast.Call)
+                and ast.unparse(term.func) == "turnBoth"
+                and not term.keywords
+            )
+            left, right = term.args
+            return f"(turnBoth {visit(left)} {visit(right)})"
+
+        return visit(ast.parse(raw, mode="eval").body)
+
+    py = pyblock(pybody(turn._turn_all), {k: f"(tri {k})" for k in "abc"})
+    body = pybody(turn.read_local_readiness)
+    (check, reason, done) = body[-3:]
+    assert (
+        ast.unparse(body[-4]) == "facts = {k: _BOOL.get(v) for k, v in values.items()}"
+    )
+    assert ast.unparse(reason.test) == (
+        "reason != _local_reason(facts['native_blocker'], facts['queued_move_current'], facts['units_have_moves'], facts['city_range_attack'])"
+    )
+    for branch in [check, reason]:
+        assert (
+            not branch.orelse
+            and len(branch.body) == 1
+            and isinstance(branch.body[0], ast.Raise)
+        )
+        assert ast.unparse(branch.body[0].exc.func) == "ValueError"
+    assert (
+        ast.unparse(done)
+        == "return LocalTurnReadiness(reason, facts, tagged_values(rows, 'TURN_LOCAL_DETAIL|'))"
+    )
+    assert isinstance(check.test, ast.BoolOp) and isinstance(check.test.op, ast.Or)
+
+    def key(t):
+        assert isinstance(t, ast.Subscript) and ast.unparse(t.value) == "facts"
+        return ast.literal_eval(t.slice)
+
+    def test(cmp):
+        assert (
+            isinstance(cmp, ast.Compare)
+            and len(cmp.ops) == 1
+            and isinstance(cmp.ops[0], ast.IsNot)
+        )
+        (call,) = cmp.comparators
+        assert ast.unparse(call.func) == "_turn_all" and not call.keywords
+        dest = {"units_have_moves": "moves", "city_range_attack": "attack"}[
+            key(cmp.left)
+        ]
+        args = [key(t) for t in call.args]
+        assert len(args) == 3 and set(args) <= set(fields)
+        return f"(tri {dest} != pyAll " + " ".join(f"f.{k}" for k in args) + ")"
+
+    rejects = " || ".join(map(test, check.test.values))
+    decl = "\n".join(f"  {k} : Option Bool" for k in fields)
+    return f"""
+def readBoolean (values : Option (List V)) : V :=
+  let r := match values with
+    | none => (V.flag false, V.text "error")
+    | some xs => (V.flag true, xs.headD .absent)
+  choose .lua (both .lua r.1 (flagType r.2)) r.2 .absent
+
+def turnBoth (a b : V) : V :=
+  choose .lua {lua(negative, env)} (.flag false)
+    (choose .lua {lua(positive, env)} (.flag true) .absent)
+
+def pyAll (a b c : Option Bool) : V :=
+  {py}
+
+structure Tactical where
+{decl}
+
+def luaMoves (f : Tactical) := {summary("units_have_moves")}
+def luaAttack (f : Tactical) := {summary("city_range_attack")}
+def summariesOK (f : Tactical) (moves attack : Option Bool) :=
+  !({rejects})
+"""
+
+
 def extraction():
     (fact,) = re.findall(
         r"^local function fact\(fn\) local ok,v=pcall\(fn\); return (.*) end\n?$",
@@ -201,7 +307,7 @@ def later (before : Nat) : Option Nat → V
 
 def pyAdvance (before : Nat) (after : Option Nat) (ready : V) (sameWorld : Bool) : V :=
   {advance_code}
-
+{tactical()}
 end Runtime.Lang
 """
 
@@ -236,7 +342,15 @@ def replay():
         assert classify(vm.table_from(dict(zip(names, values)))) == turn._local_reason(
             *values
         )
-    print("10 Lua protected-call cases and 81 local readiness vectors")
+    conjunction = vm.execute(
+        LUA_TURN_READINESS
+        + "\nreturn function(a,b,c) return (turnBoth(turnBoth(a,b),c)) end"
+    )
+    for values in product((True, False, None), repeat=3):
+        assert conjunction(*values) is turn._turn_all(*values)
+    print(
+        "10 Lua protected-call cases, 81 local readiness vectors, 27 tactical triples"
+    )
 
 
 def mutations(work, lean):
@@ -247,7 +361,35 @@ def mutations(work, lean):
     from tempfile import TemporaryDirectory
 
     for module, proof, old, new, name in [
-        ("Terms", "Turn", "(flagType r.2)", "(.flag true)", "protectedFact"),
+        (
+            "Terms",
+            "Turn",
+            "xs.headD .absent",
+            "xs.getLast?.getD .absent",
+            "protectedReturns",
+        ),
+        (
+            "Terms",
+            "Turn",
+            "same b (.flag false)",
+            "same b (.flag true)",
+            "tacticalExact",
+        ),
+        (
+            "Terms",
+            "Turn",
+            "tri f.first_ready_unit_present",
+            "tri f.city_range_notification",
+            "luaTactical",
+        ),
+        ("Terms", "Turn", "tri moves != pyAll", "tri moves == pyAll", "summaryExact"),
+        (
+            "Terms",
+            "Turn",
+            "(flagType r.2)) (either",
+            "(.flag true)) (either",
+            "protectedFact",
+        ),
         (
             "Terms",
             "Turn",
@@ -308,3 +450,33 @@ def mutations(work, lean):
             ), (name, result.stdout[:500])
             assert "timeout" not in result.stdout.lower(), name
             print("Expected runtime rejection:", name)
+
+
+def programs(terms):
+    """Reify the extracted closed guards. Refuse unknown primitive reads."""
+    cases = {
+        "luaReason": ("lua", "(blocker queued moves attack : Option Bool)"),
+        "pyReason": ("py", "(blocker queued moves attack : Option Bool)"),
+        "pyReady": ("py", "(a c p : Option Bool) (errors : Bool) (reason : Local)"),
+        "pyPhase": ("py", "(a c p : Option Bool) (errors : Bool) (reason : Local)"),
+        "pyAdvance": ("py", "(before : Nat) (after : Option Nat) (ready : V) (sameWorld : Bool)"),
+    }
+    code = """-- Generated by language.py from the expressions in Terms.lean.
+import Machine
+namespace Runtime.Machine
+open Runtime.Lang
+
+"""
+    for name, (lang, signature) in cases.items():
+        marker = f"def {name} {signature} : V :=\n  "
+        if terms.count(marker) != 1:
+            raise ValueError(name)
+        line = terms.split(marker)[1].splitlines()[0]
+        for op in ("both", "either", "choose"):
+            line = line.replace(f"({op} .{lang} ", f"(.{op} ")
+        line = line.replace("(same ", "(.same ")
+        # Primitive operands are already projected to V by the guard extractor.
+        line = re.sub(r'\((?:tri|\.text|\.flag|\.collection|localValue|reasonValue|later) '
+                      r'(?:\([^()]+\)|[^()]+)\)|\.absent\b|\bready\b', r'(.lit \g<0>)', line)
+        code += f"def {name}Code {signature} : Expr :=\n  {line}\n\n"
+    return code + "end Runtime.Machine\n"

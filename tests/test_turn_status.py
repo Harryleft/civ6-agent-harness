@@ -338,3 +338,26 @@ def test_local_readiness_cannot_mix_worlds_at_the_same_turn(when):
     status = asyncio.run(et.read_turn_status(state, row_observer=progress._observe_rows))
     assert status.phase == "UNKNOWN" and status.ready is not True
     assert progress._scope_invalid
+
+
+@pytest.mark.parametrize(("setting", "signal"), [
+    ("auto_end_turn", "first_ready_unit_present"),
+    ("city_range_turn_blocking", "city_range_notification"),
+])
+@pytest.mark.parametrize("observed", ["1", "?"])
+def test_contradictory_local_clearance_never_releases_the_turn(clock, setting, signal, observed):
+    conn = GameStateConn()
+    original = conn.execute_write
+
+    async def changed(code):
+        rows = await original(code)
+        if "TURN_LOCAL|" in code:
+            rows[0] = rows[0].replace(setting + "=0", setting + "=1").replace(signal + "=0", signal + "=" + observed)
+        return rows
+
+    conn.execute_write = changed
+    state = GameState(conn)
+    status = asyncio.run(state.get_turn_status())
+    assert status.outcome["data"]["phase"] == "UNKNOWN"
+    asyncio.run(state.end_turn())
+    assert not conn.requests

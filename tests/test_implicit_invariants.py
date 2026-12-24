@@ -163,7 +163,7 @@ def test_i4_pending_retains_transport_unknown_when_evidence_write_fails(tmp_path
         "session_id": "sess1",
         "process_id": 12345,
         "connected": True,
-        "pending": {k: False for k in ("action", "turn", "diplomacy", "congress", "save", "replacement", "popup")},
+        "pending": {k: False for k in ("action", "turn", "diplomacy", "congress", "save", "replacement", "popup", "handoff")},
         "has_pending": False,
         "pending_requests": [],
         "supports_client_request_id": True,

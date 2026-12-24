@@ -195,3 +195,24 @@ def test_combat_death_receipt_binds_victim_owner_full_id_and_turn():
         game.rows.clear()
         game.lua.execute(build_interturn_receipts_query(token, world, 79))
         assert [r for r in game.rows if r.startswith("COMBAT_DEATH|")] == expected
+
+
+@pytest.mark.parametrize("change", [
+    "processing=true", "sent=true", "allowed=false", "blocker=2", "complete=false",
+    "range_block=true;range_notice={IsDismissed=function() return false end}",
+    "auto_end=true;first_ready=makeUnit(1,2,3,1)", "mode=4",
+])
+def test_mode_callback_cannot_bypass_submit_checks(change):
+    game = NativeTurn()
+    game.lua.execute("UI.SetInterfaceMode=function(m) mode=m; " + change + " end")
+    assert any(line.startswith("END_TURN|NOT_SUBMITTED|") for line in game.run())
+    assert game.lua.globals().requests == 0
+    assert game.lua.eval("not __civmcpAdvance or not __civmcpAdvance.entered")
+
+
+@pytest.mark.parametrize("x,y,moves", [("-9999","18","1"), ("21","-9999","1"), ("21","18","math.huge")])
+def test_inconsistent_queued_unit_cannot_prove_clear(x, y, moves):
+    game = NativeTurn()
+    game.lua.execute(f"units={{makeUnit(1,{x},{y},{moves})}}")
+    assert "END_TURN|NOT_SUBMITTED|READINESS_UNKNOWN" in game.run()
+    assert game.lua.globals().requests == 0

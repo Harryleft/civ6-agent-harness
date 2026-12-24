@@ -259,3 +259,132 @@ def test_stdio_write_metadata_reaches_the_original_durable_receipt(tmp_path):
             assert result["runtime_receipt"] == delivery["journal_id"] == original["journal_id"]
 
     asyncio.run(scenario())
+
+
+def test_raw_stdio_rejects_ambiguous_envelopes_before_claim(tmp_path):
+    """Send JSON before dict construction, which would erase the duplicate keys."""
+    directory = tmp_path / "runtime-journal"
+    journal = RuntimeJournal(directory)
+    try:
+        epoch = journal.claim()
+        n = journal.record("old", "unit_action", {})
+        journal.submitting(n)
+        journal.deliver("unit_action", "complete", {n})
+    finally:
+        journal.close()
+
+    async def exercise():
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable, "-B", str(Path(__file__).with_name("fake_debug_server.py")),
+            "--receipt", str(tmp_path / "engine.json"),
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        async def exchange(line):
+            proc.stdin.write(line + b"\n")
+            await proc.stdin.drain()
+            return json.loads(await asyncio.wait_for(proc.stdout.readline(), 10))
+        try:
+            init = await exchange(b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}')
+            assert "result" in init
+            proc.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+            request = b'{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"ack_runtime_result","arguments":{"receipt_id":1}}}'
+            for malformed in [
+                request.replace(b'"receipt_id":1', b'"receipt_id":2,"receipt_id":1'),
+                request.replace(b'"receipt_id":1', br'"receipt_id":2,"receipt_\u0069d":1'),
+                request.replace(b'"arguments":', b'"arguments":{"receipt_id":2},"arguments":'),
+                request.replace(b'"name":', b'"name":"get_runtime_status","name":'),
+                request.replace(b'"params":', b'"params":{},"params":'),
+                request.replace(b'"id":2', b'"id":3,"id":2'),
+                request.replace(b'"params":', b'"extra":{"a":1,"a":1},"params":'),
+                request.replace(b'"params":', b'"extra":NaN,"params":'),
+                request.replace(b'"params":', b'"extra":1e400,"params":'),
+                request.replace(b'"params":', br'"extra":"\ud800","params":'),
+                request.replace(b'"params":', b'"extra":"\xff","params":'),
+                b'{"jsonrpc":',
+            ]:
+                bad = await exchange(malformed)
+                assert journal.delivery() is not None, (malformed, bad)
+                assert bad["id"] is None and bad["error"]["code"] == -32700
+            for invalid in [
+                request.replace(b'"params":', b'"result":{},"params":'),
+                request.replace(b'"params":', b'"error":{"code":1,"message":"failed"},"params":'),
+                request.replace(b'"name":', b'"_meta":{"civ6/requestId":"bad"},"name":'),
+                request.replace(b'"name":', b'"meta":{"civ6/requestId":"bad"},"name":'),
+                request.replace(b'"arguments":{"receipt_id":1}', b'"arguments":null'),
+                request.replace(b'"id":2', b'"id":true'),
+                request.replace(b'"id":2', b'"id":1.0'),
+                request.replace(b'"id":2,', b''),
+            ]:
+                bad = await exchange(invalid)
+                assert journal.delivery() is not None, (invalid, bad)
+                assert bad["error"]["code"] == -32600
+            for args in [b'"receipt_id":true', b'"receipt_id":1.0', b'"receipt_id":"1"',
+                         b'"receipt_id":1,"journal_id":2']:
+                refused = await exchange(request.replace(b'"receipt_id":1', args))
+                assert journal.delivery() is not None, (args, refused)
+                assert refused["id"] == 2 and refused["result"]["isError"] is True
+            from contextlib import closing
+            with closing(sqlite3.connect(journal.path)) as db:
+                assert db.execute("SELECT seq FROM sqlite_sequence WHERE name='epochs'").fetchone() == (epoch,)
+            ok = await exchange(request)
+            assert ok["result"]["structuredContent"]["outcome"]["data"]["acknowledged"] == 1
+            assert journal.delivery() is None
+        finally:
+            proc.stdin.close()
+            await asyncio.wait_for(proc.wait(), 10)
+
+    asyncio.run(exercise())
+
+
+def test_stdio_requires_complete_typed_calls():
+    class Sink:
+        def __init__(self):
+            self.errors = []
+
+        async def write(self, text):
+            self.errors.append(json.loads(text)["error"]["code"])
+
+        async def flush(self):
+            pass
+
+    async def exercise():
+        base = b'{"jsonrpc":"2.0","id":"7","method":"tools/call","params":{"name":"end_turn"}}'
+        args = b'"arguments":{"k":[null,1,true,-0.0,{"x":"\\u4e2d"}]},'
+        meta = b'"_meta":{"civ6/requestId":"' + b'a' * 32 + b'","progressToken":1},'
+        valid = base.replace(b'"name":', meta + args + b'"name":') + b"\r\n"
+        bad = [base.replace(b'"name":', value + b',"name":') + b"\n" for value in (
+            b'"arguments":null', b'"arguments":false', b'"arguments":[]',
+            b'"_meta":null', b'"_meta":{"civ6/requestId":null}',
+        )]
+
+        async def lines():
+            for line in [*bad, valid, base + b"\n", base]:
+                yield line
+
+        sink = Sink()
+        accepted = [line async for line in server._checked_lines(lines(), sink)]
+        assert accepted == [valid.decode(), base.decode() + "\n"]
+        assert sink.errors == [-32600] * len(bad) + [-32700]
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("field, changed", [
+    ("id", "1"), ("name", "end_turn"), ("arguments", {"x": [True, -0.0]}),
+    ("arguments", {"x": [1.0, -0.0]}), ("arguments", {"x": [1, 0.0]}),
+    ("arguments", {"x": [1]}), ("arguments", {"y": [1, -0.0]}), ("meta", None),
+])
+def test_call_rejects_sdk_projection_drift(monkeypatch, field, changed):
+    from mcp import types
+
+    frame = {"jsonrpc": "2.0", "method": "tools/call", "id": 1,
+             "params": {"name": "unit_action", "arguments": {"x": [1, -0.0]},
+                        "_meta": {"civ6/requestId": "a" * 32}}}
+    line = json.dumps(frame)
+    assert server._valid_call(frame, line)
+    packet = types.JSONRPCMessage.model_validate_json(line)
+    if field == "id":
+        packet.root.id = changed
+    else:
+        packet.root.params["_meta" if field == "meta" else field] = changed
+    monkeypatch.setattr(types.JSONRPCMessage, "model_validate_json", lambda _: packet)
+    assert not server._valid_call(frame, line)

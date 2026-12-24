@@ -294,3 +294,27 @@ Events.GameCoreEventPlaybackComplete.Fire()
     assert ("REOPENED_LOCAL" in asyncio.run(state.end_turn())) is expected
     assert state.turn_pending is not expected
     assert conn.native.lua.eval("requests") == 1
+
+
+@pytest.mark.parametrize("damage", ["error", "unicode", "too_large", "negative_y", "no_x", "partial_owner"])
+def test_corrupt_reopen_cannot_retire_attempt(clock, damage):
+    conn = ReopenedConn()
+    gs = GameState(conn)
+    asyncio.run(gs.end_turn())
+    original = conn.execute_write
+    if damage == "negative_y": conn.native.lua.execute("unit.GetY=function() return -9999 end")
+    if damage == "no_x": conn.native.lua.execute("unit.GetX=function() return nil end")
+
+    async def broken(code):
+        if "TURN_REOPENED|" in code and damage == "partial_owner":
+            conn.native.lua.execute("unit.IsReadyToMove=function() __civmcpTurnAttempt=nil; return true end")
+        rows = await original(code)
+        if "TURN_REOPENED|" not in code: return rows
+        if damage == "error": return rows + ["ERR:PARTIAL"]
+        if damage == "unicode": return [rows[0].replace("262146", "２６２１４６")]
+        if damage == "too_large": return [rows[0].replace("262146", "4294967296")]
+        return rows
+
+    conn.execute_write = broken
+    assert "REOPENED_LOCAL" not in asyncio.run(gs.end_turn())
+    assert gs.turn_pending and conn.native.lua.eval("requests")==1

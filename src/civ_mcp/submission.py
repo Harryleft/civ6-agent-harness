@@ -10,8 +10,10 @@ from typing import Literal
 class SubmissionTracker:
     journal_id: int | None
     on_enter: Callable[[int], None] | None = None
+    on_skip: Callable[[int, list[int], list[dict]], None] | None = None
     state: Literal["not_entered", "entered"] = field(default="not_entered", init=False)
     audited: bool = field(default=False, init=False)
+    observation_failed: bool = field(default=False, init=False)
     external: bool = field(default=False, init=False)
     completed: set[int] = field(default_factory=set, init=False)
     continued: set[int] = field(default_factory=set, init=False)
@@ -40,8 +42,15 @@ def audited_observation() -> Iterator[None]:
     tracker = _current.get()
     if tracker is None: yield; return
     before, tracker.audited = tracker.audited, True
-    yield
-    tracker.audited = before
+    try:
+        yield
+    except BaseException:
+        # Retain evidence for cancellation during a read, without exempting
+        # a later opaque send if the caller catches this exception.
+        tracker.observation_failed = True
+        raise
+    finally:
+        tracker.audited = before
 
 
 def begin_preparation() -> None:
@@ -64,6 +73,12 @@ def continue_submission(journal_id: int | None) -> None:
 def observe_submission(journal_id: int | None) -> None:
     if (t := _current.get()) is not None and journal_id is not None and t.journal_id != journal_id:
         t.continued.add(journal_id)
+
+def checkpoint_skips(units: list[int], completed: list[dict]) -> None:
+    t = _current.get()
+    if t is not None and t.journal_id is not None and t.on_skip is not None:
+        t.on_skip(t.journal_id, units, completed)
+
 
 def complete_submission(journal_id: int | None) -> None:
     if (t := _current.get()) is not None and journal_id is not None: t.completed.add(journal_id)

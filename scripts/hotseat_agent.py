@@ -17,17 +17,15 @@ import uuid
 from mcp.server.fastmcp import Context
 from mcp.types import CallToolResult
 from civ_mcp import server
+from civ_mcp._runtime_helpers import is_int, loads_strict
 from civ_mcp.file_lock import acquire
-from civ_mcp.operations import operation
+from civ_mcp.operations import BATCH_TOOLS, HOTSEAT_EXCLUDED, checked_batch, operation
 from civ_mcp.results import JournaledText, explicit_outcome
 from civ_mcp.end_turn import _check_blockers
 from civ_mcp.submission import begin_preparation, complete_submission, enter_submission, observe_submission
 
-EXCLUDED = {"run_lua", "end_turn", "save_game", "list_saves", "load_save",
-            "load_game_save", "reload_game_save", "kill_game", "launch_game",
-            "load_save_from_menu", "restart_and_load", "restart_run", "return_to_main_menu"}
-ALLOWED = {tool.name for tool in server.mcp._tool_manager.list_tools() if tool.name not in EXCLUDED}
-GROUP_TOOLS = ALLOWED - {"ack_runtime_result", "probe_runtime_action", "begin_hotseat_turn", "end_hotseat_turn", "hotseat_actions"}
+ALLOWED = {tool.name for tool in server.mcp._tool_manager.list_tools() if tool.name not in HOTSEAT_EXCLUDED}
+GROUP_TOOLS = ALLOWED & BATCH_TOOLS
 original_logged = server._logged
 seat = 0
 run = Path()
@@ -187,14 +185,30 @@ def permits_followup(old: dict, tool: str, game) -> bool:
 def owns_handoff(app, name: str, pending: dict) -> bool:
     journal = getattr(app, "journal", None)
     owner = getattr(app.game, "hotseat_handoff_journal_id", None)
-    return (name in {"begin_hotseat_turn", "end_hotseat_turn"} and owner is not None
-            and journal is not None and pending.get("epoch") == journal.epoch
-            and pending.get("journal_id") == owner and pending.get("tool") == name
-            and pending.get("session") == session_id and pending.get("seat") == seat
-            and pending.get("phase") == "submitted")
+    if journal is None or owner is None:
+        return False
+    # A shared file may be stale or replaced. Cross-check the original
+    # operation in the controller's journal before a read-only continuation.
+    return (name in {"begin_hotseat_turn", "end_hotseat_turn"}
+            and is_int(pending.get("epoch"), 1) and pending["epoch"] == journal.epoch
+            and is_int(pending.get("journal_id"), 1) and pending["journal_id"] == owner
+            and is_int(pending.get("seat"), 0, 1) and pending["seat"] == seat
+            and pending.get("tool") == name and pending.get("session") == session_id
+            and pending.get("phase") == "submitted"
+            and any(r["journal_id"] == owner and r["tool"] == name and r["session_id"] == app.session_id
+                    and r["controller_epoch"] == journal.epoch for r in journal.requests()))
+
+
+def read_pending() -> dict:
+    pending = loads_strict(pending_path().read_text(encoding="utf-8"))
+    if not isinstance(pending, dict):
+        raise ValueError("Expected a shared request")
+    return pending
 
 
 def submit_handoff(game, pending: dict) -> None:
+    if getattr(game, "hotseat_handoff_journal_id", None) is not None:
+        raise ValueError("Cannot submit over an unconfirmed handoff")
     owner = enter_submission(external=True)
     if owner is not None:
         game.hotseat_handoff_journal_id = owner
@@ -238,12 +252,12 @@ async def guarded_logged(ctx: Context, tool_name, params, fn, **dispatch_options
                 # this live controller's exact submitted intent may read that
                 # transition without satisfying a new action's seat checks.
                 observing_handoff = False
-                if tool_name in {"begin_hotseat_turn", "end_hotseat_turn"} and pending_path().exists():
-                    handoff = json.loads(pending_path().read_text(encoding="utf-8"))
-                    if handoff.get("tool") == tool_name and handoff.get("phase") == "submitted":
-                        observing_handoff = owns_handoff(app, tool_name, handoff)
-                        if getattr(app, "journal", None) is not None and not observing_handoff:
-                            return "ERR:OUTCOME_UNKNOWN|The original handoff has no matching live controller."
+                if tool_name in {"begin_hotseat_turn", "end_hotseat_turn"}:
+                    handoff = read_pending() if pending_path().exists() else {}
+                    observing_handoff = owns_handoff(app, tool_name, handoff)
+                    live = getattr(app.game, "hotseat_handoff_journal_id", None) is not None
+                    if (live or (getattr(app, "journal", None) is not None and handoff.get("phase") == "submitted")) and not observing_handoff:
+                        return "ERR:OUTCOME_UNKNOWN|The original handoff has no matching live controller."
                 if not read_only and not observing_handoff:
                     outcome = await match_status(app.game.conn)
                     if outcome["terminal"]:
@@ -258,7 +272,7 @@ async def guarded_logged(ctx: Context, tool_name, params, fn, **dispatch_options
                         return "WAIT|Native handoff is paused or seat is inactive"
                 if not read_only:
                     if pending_path().exists():
-                        old = json.loads(pending_path().read_text(encoding="utf-8"))
+                        old = read_pending()
                         if any(old.get(k) != record[k] for k in ("session", "seat")):
                             return "ERR:OUTCOME_UNKNOWN|An earlier shared request remains unresolved; no action sent"
                         if any(old.get(k) != record[k] for k in ("tool", "params")):
@@ -291,7 +305,7 @@ async def guarded_logged(ctx: Context, tool_name, params, fn, **dispatch_options
                     if not domains and not unknown:
                         pending_path().unlink(missing_ok=True)
                     else:
-                        active = json.loads(pending_path().read_text(encoding="utf-8"))
+                        active = read_pending()
                         if not unknown and "parent" in active:
                             active = active["parent"] | {"last_child_receipt": str(result)}
                         else:
@@ -315,7 +329,7 @@ async def begin_hotseat_turn(ctx: Context) -> str:
         begin_preparation()
         game = server._get_game(ctx)
         conn = game.conn
-        pending = json.loads(pending_path().read_text(encoding="utf-8"))
+        pending = read_pending()
         observe_submission(getattr(game, "hotseat_handoff_journal_id", None))
         if pending["phase"] == "registered":
             submit_handoff(game, pending)
@@ -359,7 +373,7 @@ async def end_hotseat_turn(ctx: Context) -> str:
         begin_preparation()
         game = server._get_game(ctx)
         conn = game.conn
-        pending = json.loads(pending_path().read_text(encoding="utf-8"))
+        pending = read_pending()
         observe_submission(getattr(game, "hotseat_handoff_journal_id", None))
         if pending["phase"] == "registered":
             f = await phase(conn)
@@ -393,6 +407,20 @@ print("HS_END_SENT")
     return await guarded_logged(ctx, "end_hotseat_turn", {}, action)
 
 
+def _unresolved_read(result: str) -> bool:
+    if not isinstance(result, str) or not result.strip():
+        return True
+    if not result.lstrip().startswith("{"):
+        return False
+    try:
+        data = loads_strict(result)
+    except (ValueError, RecursionError):
+        return True
+    return (data.get("status", "observed") not in ("ready", "observed", "confirmed")
+            or data.get("has_pending", False) is not False or data.get("crash_recovery") is not None
+            or data.get("error") is not None)
+
+
 async def hotseat_actions(actions_json: str, ctx: Context) -> str:
     """Execute an explicit JSON list of independent model-selected tool calls.
 
@@ -403,12 +431,10 @@ async def hotseat_actions(actions_json: str, ctx: Context) -> str:
     Only group actions whose IDs/coordinates and prerequisites are already known;
     inspect results before planning dependent actions.
     """
-    commands = json.loads(actions_json)
-    if not isinstance(commands, list) or not 1 <= len(commands) <= 20:
-        return "REFUSED|Expected 1..20 explicit tool calls"
-    if any(not isinstance(c, dict) or not isinstance(c.get("tool"), str) or c["tool"] not in GROUP_TOOLS
-           or not isinstance(c.get("arguments", {}), dict) for c in commands):
-        return "REFUSED|Batch contains an unavailable tool or invalid arguments"
+    try:
+        commands = checked_batch(actions_json, {t.name: t.parameters for t in server.mcp._tool_manager.list_tools()})
+    except ValueError as exc:
+        return f"REFUSED|{exc}"
     results = []
     for command in commands:
         name = command["tool"]
@@ -434,9 +460,9 @@ async def hotseat_actions(actions_json: str, ctx: Context) -> str:
         else:
             results.append({"tool": name, "result": result})
             # Plain text carries no positive acknowledgement for a mutation.
-            if not operation(name).readonly:
+            if not operation(name).readonly or _unresolved_read(result):
                 break
-        if any(tag in str(result) for tag in ("OUTCOME_UNKNOWN", "ERR:", "WAIT|", "BLOCKED|", "REFUSED|", "Error:", "FAILED|", "INVALID|")):
+        if any(tag in str(result) for tag in ("OUTCOME_UNKNOWN", "ERR:", "WAIT|", "BLOCKED|", "REFUSED|", "Error:", "FAILED|", "FAILED:", "UNKNOWN|", "INVALID|")):
             break
     return json.dumps(results, ensure_ascii=False)
 
@@ -460,7 +486,7 @@ def main():
     for tool in server.mcp._tool_manager.list_tools():
         if tool.name not in allowed:
             server.mcp._tool_manager.remove_tool(tool.name)
-    server.mcp.run(transport="stdio")
+    asyncio.run(server.run_stdio())
 
 
 if __name__ == "__main__":

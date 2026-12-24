@@ -144,3 +144,98 @@ def test_custom_cli_in_default_distribution_remains_a_subprocess(tmp_path, monke
     manifest.write_text(json.dumps(data))
     result = json.loads(asyncio.run(knowledge.search('writing')))
     assert result['status'] == 'error' and int(result['error']) != os.getpid()
+
+
+def test_external_search_cannot_reuse_a_result_for_another_query(monkeypatch, tmp_path):
+    root = build(tmp_path)
+    cached = cli(root, 'search', 'pottery', '--limit', '5')
+    (root / 'query.py').write_text('print(' + repr(json.dumps(cached)) + ')\n')
+    monkeypatch.setenv('CIV6_KNOWLEDGE_DIR', str(root))
+    correct = json.loads(asyncio.run(knowledge.search('pottery')))
+    assert correct['status'] == 'found' and correct['results'][0]['id'] == 'TECH_POTTERY'
+    wrong = json.loads(asyncio.run(knowledge.search('writing')))
+    assert wrong['status'] == 'error' and 'results' not in wrong
+
+
+@pytest.mark.parametrize("fault", ["duplicate", "topic", "content", "count"])
+def test_external_search_checks_distinct_matching_snapshot_rows(monkeypatch, tmp_path, fault):
+    root = build(tmp_path)
+    monkeypatch.setenv('CIV6_KNOWLEDGE_DIR', str(root))
+    cached = cli(root, 'search', 'tech_', '--limit', '5')
+    assert len(cached['results']) == 2
+    topic = None
+    if fault == "duplicate":
+        cached["results"][1] = cached["results"][0]
+    elif fault == "topic":
+        topic = "civics"
+    elif fault == "content":
+        cached["results"][0]["names"]["en_US"] = "Unrelated"
+    else:
+        cached.update(total=6, truncated=True, limit=2)
+    (root / 'query.py').write_text('print(' + repr(json.dumps(cached)) + ')\n')
+    result = json.loads(asyncio.run(knowledge.search('tech_', topic, cached["limit"])))
+    assert result["status"] == "error" and "results" not in result
+
+
+@pytest.mark.parametrize("fault", ["order", "omit", "coverage", "extra", "duplicate_key"])
+def test_external_page_must_equal_standard_search(monkeypatch, tmp_path, fault):
+    root = build(tmp_path)
+    monkeypatch.setenv('CIV6_KNOWLEDGE_DIR', str(root))
+    cached = cli(root, 'search', 'tech_', '--limit', '5')
+    if fault == "order":
+        cached["results"].reverse()
+    elif fault == "omit":
+        cached["results"].pop()
+        cached["total"] -= 1
+    elif fault == "coverage":
+        cached["coverage"] = "live"
+    elif fault == "extra":
+        cached["other"] = False
+    body = json.dumps(cached)
+    if fault == "duplicate_key":
+        body = '{"total":0,' + body[1:]
+    (root / 'query.py').write_text('print(' + repr(body) + ')\n')
+    result = json.loads(asyncio.run(knowledge.search("tech_")))
+    assert result["status"] == "error" and "results" not in result
+
+
+@pytest.mark.parametrize("level", ["summary", "brief", "rule", "evidence"])
+def test_external_entry_must_equal_standard_level(monkeypatch, tmp_path, level):
+    root = build(tmp_path)
+    monkeypatch.setenv('CIV6_KNOWLEDGE_DIR', str(root))
+    cached = cli(root, "show", "TECH_WRITING", "--level", level)
+    script = root / "query.py"
+    # JSON object key order and formatting may differ.
+    payload = dict(reversed(list(cached.items())))
+    script.write_text('print(' + repr(json.dumps(payload)) + ')\n')
+    correct = json.loads(asyncio.run(knowledge.get("TECH_WRITING", level)))
+    assert correct["status"] == "found"
+    payload["evidence" if level == "evidence" else "summary"] = {"incorrect": True}
+    script.write_text('print(' + repr(json.dumps(payload)) + ')\n')
+    bad = json.loads(asyncio.run(knowledge.get("TECH_WRITING", level)))
+    assert bad["status"] == "error" and "summary" not in bad
+
+
+def test_external_result_requires_json_numeric_types_to_match(monkeypatch, tmp_path):
+    root = build(tmp_path)
+    monkeypatch.setenv('CIV6_KNOWLEDGE_DIR', str(root))
+    cached = cli(root, 'show', 'TECH_WRITING', '--level', 'rule')
+    assert cached["rule"]["facts"]["Cost"] == 50
+    cached["rule"]["facts"]["Cost"] = 50.0
+    (root / 'query.py').write_text('print(' + repr(json.dumps(cached)) + ')\n')
+    result = json.loads(asyncio.run(knowledge.get("TECH_WRITING", "rule", "facts")))
+    assert result["status"] == "error" and "value" not in result
+
+
+def test_external_result_requires_rule_files_to_still_match(monkeypatch, tmp_path):
+    root = build(tmp_path)
+    monkeypatch.setenv('CIV6_KNOWLEDGE_DIR', str(root))
+    cached = cli(root, 'search', 'writing', '--limit', '5')
+    (root / 'query.py').write_text(
+        "from pathlib import Path\n"
+        "p = Path(__file__).parent / 'rules' / 'technologies.json'\n"
+        "p.write_bytes(p.read_bytes() + b' ')\n"
+        + 'print(' + repr(json.dumps(cached)) + ')\n'
+    )
+    result = json.loads(asyncio.run(knowledge.search("writing")))
+    assert result["status"] == "error" and "fingerprint" in result["error"]

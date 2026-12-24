@@ -1,22 +1,22 @@
 from __future__ import annotations
 
-import asyncio, json, math, os, re, shlex, signal, sys, threading, time
+import asyncio, json, os, re, shlex, signal, sys, threading, time
 from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 from typing import Callable, TextIO
 from uuid import uuid4
 
-from civ_mcp._runtime_helpers import dumps_json, is_hex32, is_int
+from civ_mcp._runtime_helpers import dumps_json, is_hex32, is_int, loads_strict
 from civ_mcp.devtools.commands import GROUPS, HelpRequested, domain_parser, parse_command
 from civ_mcp.devtools.evidence import CommandError, Evidence, now
 from civ_mcp.devtools.knowledge import check_interpreter
-from civ_mcp.operations import OFFLINE_TOOLS, OPERATIONS, operation, validate_arguments
-from civ_mcp.results import command_disposition, explicit_outcome, result_error as tool_error
-from civ_mcp.runtime_journal import valid_delivery
+from civ_mcp.operations import OFFLINE_TOOLS, OPERATIONS, checked_batch, operation, trade_items, wire_issues
+from civ_mcp.results import command_disposition, explicit_outcome, government_started, result_error as tool_error
+from civ_mcp.runtime_journal import valid_confirmations, valid_delivery
 
 STATES = {"overview": "get_game_overview", "units": "get_units", "cities": "get_cities", "turn": "get_turn_status", "snapshot": "get_game_snapshot", "decision": "get_decision_context"}
-_PENDING_OWNERS = {"action", "turn", "diplomacy", "congress", "save", "replacement", "popup"}
+_PENDING_OWNERS = {"action", "turn", "diplomacy", "congress", "save", "replacement", "popup", "handoff"}
 _HOTSEAT_TOOLS = {"begin_hotseat_turn", "end_hotseat_turn", "hotseat_actions"}
 HELP = {
     "overview": {"description": "Choose a named command topic; help TOPIC COMMAND or TOPIC COMMAND --help reads its local arguments/boundaries. tools/call are protocol diagnostics only.", "topics": ["tools", "pending", "state", *GROUPS, "verify", "timing", "call", "quit"], "usage": "help [TOPIC [COMMAND]]", "output": "One JSON object per line; prompts use stderr."},
@@ -70,18 +70,8 @@ async def readline(source: TextIO, interrupted: threading.Event | None = None) -
     threading.Thread(target=read, daemon=True, name="civ6-debug-input").start(); return await future
 
 def strict_json(value: str) -> dict:
-    def pairs(items):
-        out = {}
-        for k, v in items:
-            if k in out: raise ValueError(f"Duplicate key: {k}")
-            out[k] = v
-        return out
-    def reject(tok): raise ValueError(f"Non-JSON number: {tok}")
-    def number(tok):
-        if not math.isfinite(val := float(tok)): raise ValueError(f"Non-finite JSON number: {tok}")
-        return val
     try:
-        if not isinstance(result := json.loads(value, object_pairs_hook=pairs, parse_constant=reject, parse_float=number), dict):
+        if not isinstance(result := loads_strict(value), dict):
             raise ValueError("Arguments must be a JSON object")
         return result
     except ValueError as exc: raise CommandError("INVALID_JSON", str(exc)) from exc
@@ -96,36 +86,90 @@ def compact_result(result: dict) -> dict:
     return result
 
 def _matches_action_confirmation(receipt, request_id) -> bool:
-    if not request_id or not isinstance(receipt, dict): return False
+    if not isinstance(request_id, str) or not request_id or not isinstance(receipt, dict): return False
     facts = receipt.get("data")
-    return (receipt.get("kind") == "action" and receipt.get("status") == "confirmed" and isinstance(facts, dict)
+    return (receipt.get("kind") == "action" and (receipt.get("status") == "confirmed" or government_started(receipt)) and isinstance(facts, dict)
             and facts.get("request_id") == request_id and (facts.get("submitted") is True or (facts.get("submitted") is False and facts.get("noop") is True)))
+
+def _matches_query_delivery(stored, unknown: dict, session_id: str, confirmation: dict) -> bool:
+    if (not valid_delivery(stored) or stored["tool"] != unknown["tool"]
+            or stored.get("checkpoint_recovery") is not False or stored.get("retirement_reason") is not None):
+        return False
+    action_id, number = unknown["action_request_id"], unknown.get("journal_id")
+    rows = [row for row in stored["requests"] if row.get("action_request_id") == action_id]
+    if (not is_int(number, 1) or len(rows) != 1 or rows[0]["journal_id"] != number
+            or rows[0].get("session_id") != session_id):
+        return False
+    outcome = explicit_outcome({"structuredContent": stored})
+    if not outcome or outcome["kind"] != "query": return False
+    nested = outcome["data"].get("action_confirmation")
+    # Python equality would let True impersonate 1 in the stored evidence.
+    return dumps_json(nested, sort_keys=True) == dumps_json(confirmation, sort_keys=True)
+
 
 def _owns_client_request(row: dict, token: str) -> bool:
     confs = row.get("confirmation_client_request_ids", [])
     return row.get("client_request_id") == token or (isinstance(confs, list) and token in confs)
 
-def _matches_write_delivery(receipt, unknown: dict, session_id: str) -> bool:
+def _journal_intent(tool: str, supplied: dict, schema: dict) -> tuple[str, dict]:
+    # Compare the public request with the *logged* arguments. The business
+    # method can use different names, parsed values and implicit defaults.
+    args = {k: field["default"] for k, field in schema["properties"].items() if "default" in field}
+    args.update(supplied)
+    if tool == "unit_action":
+        args = {k: v for k, v in args.items() if v is not None and (k != "improvement" or v)}
+    elif tool == "city_action":
+        if args["action"] == "attack":
+            return "city_attack", {"city_id": args["city_id"], "x": args["target_x"], "y": args["target_y"]}
+        return "resolve_city_capture", {"city_id": args["city_id"], "action": args["action"]}
+    elif tool == "send_diplomatic_action" and args["action"].upper() == "OPEN_BORDERS":
+        return "propose_trade", args
+    elif tool == "propose_trade":
+        def items(side):
+            return trade_items(*(args[f"{side}_{key}"] for key in ("gold", "gold_per_turn", "resources", "favor", "open_borders")))
+        offer, request = items("offer"), items("request")
+        if args["joint_war_target"] is not None:
+            war = {"type": "WAR_AGREEMENT", "target": args["joint_war_target"]}
+            if args["joint_war_type"] is not None: war["war_type"] = args["joint_war_type"]
+            request.append(war)
+        return ("test_trade" if args["mode"] == "test" else tool,
+                {"other_player_id": args["other_player_id"], "offer_items": offer, "request_items": request})
+    elif tool in {"recruit_great_person", "reject_great_person", "patronize_great_person"}:
+        args = {"id": args["individual_id"], **({"yield": args["yield_type"]} if tool == "patronize_great_person" else {})}
+    elif tool == "load_game_save" or (tool == "set_city_production" and args["target_x"] is None and args["target_y"] is None):
+        args = {k: v for k, v in args.items() if v is not None}
+    elif tool == "run_lua":
+        # Arbitrary developer code is deliberately absent from the journal.
+        args = {"context": args["context"]}
+    return tool, args
+
+
+def _matches_write_delivery(receipt, unknown: dict, session_id: str, schema: dict) -> bool:
     token = unknown.get("client_request_id")
     if not is_hex32(token) or not valid_delivery(receipt): return False
     rows = receipt["requests"]
+    if not all(valid_confirmations(row) for row in rows): return False
     originals = [r for r in rows if _owns_client_request(r, token)]
     if len(originals) != 1 or originals[0].get("session_id") != session_id: return False
     orig = originals[0]
-    # OPEN_BORDERS enters the trade gate but keeps the diplomatic arguments.
-    # An ordinary offer to the same player must never stand in for that intent.
-    expected = unknown["tool"]
-    args, stored = unknown.get("arguments", {}), orig.get("arguments")
-    if expected == "send_diplomatic_action" and isinstance(args, dict) and str(args.get("action")).upper() == "OPEN_BORDERS":
-        if (orig.get("tool") != "propose_trade" or stored != args
-                or not is_int(stored.get("other_player_id"), 0)):
-            return False
-    elif orig.get("tool") == "propose_trade" and isinstance(stored, dict) and "action" in stored:
+    try:
+        route, args = _journal_intent(unknown["tool"], unknown["arguments"], schema)
+    except (AttributeError, KeyError, TypeError, ValueError):
         return False
-    elif not isinstance(orig.get("tool"), str) or operation(orig["tool"]) is not operation(expected):
+    stored = orig.get("arguments")
+    if route != orig.get("tool") or not isinstance(stored, dict): return False
+    if token != orig.get("client_request_id"):
+        if route not in {"purchase_item", "purchase_tile"}: return False
+        if route == "purchase_item":
+            # A repeat confirmation uses the original purchase's spelling.
+            args, stored = ({k: v.upper() if isinstance(v, str) else v for k, v in a.items()} for a in (args, stored))
+    if dumps_json(args, sort_keys=True) != dumps_json(stored, sort_keys=True): return False
+    if route not in {"restart_run", "restart_and_load"} and (
+            receipt.get("retirement_reason") is not None or receipt.get("checkpoint_recovery", False) is not False):
         return False
     if (outcome := explicit_outcome({"structuredContent": {"outcome": receipt.get("outcome")}})) is None: return False
     action_id = orig.get("action_request_id")
+    if action_id is not None and not is_hex32(action_id): return False
     if receipt.get("tool") == orig.get("tool") and receipt["journal_id"] == orig["journal_id"]:
         if outcome["kind"] != "action": return False
         if token != orig.get("client_request_id"): return outcome["code"] is None and _matches_action_confirmation(outcome, action_id)
@@ -140,8 +184,12 @@ def _matches_write_delivery(receipt, unknown: dict, session_id: str) -> bool:
                     or outcome["data"].get(flag) is not True):
                 return False
         if action_id and "request_id" in outcome["data"] and outcome["data"]["request_id"] != action_id: return False
+        if government_started(outcome):
+            return route == "change_government" and outcome["data"]["target"] == args.get("government_type")
         return outcome["status"] == "confirmed" and outcome["code"] is None
     conf = explicit_outcome({"structuredContent": {"outcome": outcome["data"].get("action_confirmation")}})
+    if conf and government_started(conf) and (route != "change_government" or conf["data"]["target"] != args.get("government_type")):
+        return False
     return receipt.get("tool") in {"get_units", "get_cities"} and receipt.get("checkpoint_recovery") is False and outcome["kind"] == "query" and conf is not None and conf["code"] is None and _matches_action_confirmation(conf, action_id)
 
 @contextmanager
@@ -158,7 +206,7 @@ class DebugSession:
         self.client, self.evidence, self.state, self.emit = client, evidence, state, emit
         self.offline, self.developer, self.compact, self.shared_pending_path = offline, developer, compact, shared_pending_path
         self.sequence, self.tools, self.identity = 0, {}, None
-        self.transport_unknown = self.saved_write_delivery = self.command_events = None
+        self.transport_unknown = self.saved_write_delivery = self.saved_query_delivery = self.command_events = None
         self.identity_lost = False
         from civ_mcp.devtools.decision_display import DecisionDisplay
         from civ_mcp.devtools.turn_timing import TurnTiming
@@ -177,7 +225,7 @@ class DebugSession:
     def _append_jsonl(self, filename: str, obj: dict) -> None:
         with (self.evidence.path / filename).open("a", encoding="utf-8") as stream: stream.write(dumps_json(obj) + "\n")
 
-    def _clear_transport_unknown(self) -> None: self.transport_unknown = self.saved_write_delivery = None; self.state.pop("transport_unknown", None)
+    def _clear_transport_unknown(self) -> None: self.transport_unknown = self.saved_write_delivery = self.saved_query_delivery = None; self.state.pop("transport_unknown", None)
     def _has_bound_transport(self) -> bool: return bool(self.transport_unknown and (self.transport_unknown.get("client_request_id") or self.transport_unknown.get("abandonment")))
 
     def event(self, event: str, **data) -> dict:
@@ -195,7 +243,7 @@ class DebugSession:
         value = strict_json("\n".join(item.text for item in result.content if item.type == "text"))
         def require(cond: bool, msg: str):
             if not cond: raise CommandError("RUNTIME_STATUS_INVALID", msg)
-        require(not result.isError and value.get("schema_version") == 1 and value.get("scope") == "server_memory", "Server did not return its Runtime status envelope")
+        require(not result.isError and is_int(value.get("schema_version"), 1, 1) and value.get("scope") == "server_memory", "Server did not return its Runtime status envelope")
         sid, pid = value.get("session_id"), value.get("process_id")
         known_sid, known_pid = isinstance(sid, str) and bool(sid.strip()), is_int(pid, 1)
         if self.identity is not None and ((known_sid and sid != self.identity[0]) or (known_pid and pid != self.identity[1])): self.identity_lost = True
@@ -242,7 +290,7 @@ class DebugSession:
             receipt = recovery.get("receipt")
             abandonment = self.transport_unknown.get("abandonment")
             original = abandonment or self.transport_unknown
-            if not _matches_write_delivery(receipt, original, runtime["session_id"]): return None
+            if not _matches_write_delivery(receipt, original, runtime["session_id"], self.tools[original["tool"]].inputSchema): return None
             proof = {"lost_write": dict(self.transport_unknown), "runtime_receipt": receipt}
             if abandonment and receipt["outcome"]["status"] == "not_submitted":
                 proof["restart_refused"] = True
@@ -256,13 +304,45 @@ class DebugSession:
         if recovery and recovery["status"] == "pending": return None
         self._clear_transport_unknown(); return proof
 
+    async def _recover_query(self, runtime: dict) -> tuple[dict | None, dict | None]:
+        unknown, confirmation = self.transport_unknown, runtime.get("last_action_confirmation")
+        action_id = unknown.get("action_request_id")
+        if (not is_hex32(action_id) or not _matches_action_confirmation(confirmation, action_id)
+                or explicit_outcome({"structuredContent": {"outcome": confirmation}}) is None
+                or confirmation["code"] is not None):
+            return None, None
+        proof = {"lost_query": unknown, "action_confirmation": confirmation}
+        recovery = runtime.get("crash_recovery")
+        if recovery is not None:
+            stored = recovery.get("receipt")
+            if (recovery["status"] != "settled" or unknown["tool"] not in {"get_units", "get_cities"}
+                    or not _matches_query_delivery(stored, unknown, runtime["session_id"], confirmation)):
+                return None, None
+            proof["runtime_receipt"] = stored
+        elif unknown.get("journal_id") is not None:
+            # ACK can commit before its reply is lost. Only a proof saved
+            # before that attempt allows a now empty queue to resolve it.
+            if self.saved_query_delivery is None: return None, None
+            proof = self.saved_query_delivery
+        if (error := self._record_receipt("transport-recovered", proof)) is not None:
+            return None, error
+        if recovery is not None:
+            self.saved_query_delivery = proof
+            await self.acknowledge_runtime_result(stored["journal_id"])
+        self._clear_transport_unknown()
+        return proof, None
+
     def _validate_call(self, tool: str, arguments: dict, help_command: str) -> None:
         if tool == "run_lua" and not self.developer: raise CommandError("DEVELOPER_MODE_REQUIRED", "Arbitrary Lua is unavailable in gameplay sessions", hint="Use named gameplay commands. Only an explicitly authorized diagnostic session starts with civ6 debug --developer.")
         if tool in _HOTSEAT_TOOLS and tool not in self.tools: raise CommandError("HOTSEAT_MODE_REQUIRED", "Native hotseat commands require the dedicated controller", hint="Use the authorized existing run with civ6 debug --hotseat-seat N --hotseat-run DIR; normal turn end cannot hand off a human seat.")
         if tool not in self.tools: raise CommandError("UNKNOWN_TOOL", f"Unknown tool: {tool}; use tools")
-        from jsonschema import Draft202012Validator; from referencing import Registry
-        errors = Draft202012Validator(self.tools[tool].inputSchema, registry=Registry()).iter_errors(arguments)
-        if issues := [{"path": list(e.absolute_path), "rule": e.validator, "message": e.message} for e in errors] or validate_arguments(tool, arguments):
+        issues = wire_issues(tool, arguments, self.tools[tool].inputSchema)
+        if not issues and tool == "hotseat_actions":
+            try:
+                checked_batch(arguments.get("actions_json"), {k: t.inputSchema for k, t in self.tools.items()})
+            except ValueError as exc:
+                issues = [{"path": ["actions_json"], "rule": "batch", "message": str(exc)}]
+        if issues:
             raise CommandError("INVALID_TOOL_ARGUMENT", f"{tool}: {issues[0]['message']}", details={"tool": tool, "issues": issues}, hint=f"No game action was submitted. Run {help_command}; correct the fields in details.issues and preview again.")
 
     def _record_unknown(self, tool: str, arguments: dict, request: dict, binding: dict, readonly: bool, cap, runtime: dict, exc: Exception) -> None:
@@ -275,7 +355,10 @@ class DebugSession:
         if readonly and (not cap.may_confirm_pending or pure_list):
             self.event("tool_outcome_unknown", request=request["sequence"], **unknown, status="query_unavailable", submitted=False, next_command="pending", hint="The query reply was lost. No game action was submitted or confirmed. Run pending in this session to check the same Runtime before continuing.")
             return
-        if readonly and (action_id := next((r for r in runtime.get("pending_requests", []) if r["owner"] == "action"), {}).get("request_id")): unknown["action_request_id"] = action_id
+        if readonly:
+            owner = next((r for r in runtime.get("pending_requests", []) if r["owner"] == "action"), {})
+            if action_id := owner.get("request_id"):
+                unknown.update(action_request_id=action_id, journal_id=owner.get("journal_id"))
         evidence_error = None
         if self.transport_unknown is None: self.transport_unknown = self.state["transport_unknown"] = unknown; evidence_error = self._record_receipt("transport-unknown", unknown)
         self.event("tool_outcome_unknown", request=request["sequence"], **unknown, status="confirmation_unknown" if readonly else "submission_unknown", submitted=False if readonly else None,
@@ -341,7 +424,7 @@ class DebugSession:
             elif is_int(receipt_id, 1) and evidence_error is None and "event_log_error" not in event:
                 await self.recover_write_delivery(await self.runtime())
             return result
-        if is_int(receipt_id, 1) and evidence_error is None and "event_log_error" not in event and not self._has_bound_transport():
+        if is_int(receipt_id, 1) and evidence_error is None and "event_log_error" not in event and not self.transport_unknown:
             await self.acknowledge_runtime_result(receipt_id)
         return result
 
@@ -397,6 +480,10 @@ class DebugSession:
                 recovered = await self.recover_write_delivery(runtime)
                 if recovered is None:
                     raise CommandError("RUNTIME_ACK_FAILED", "Receipt does not prove the outstanding write. Run pending.")
+            elif self.transport_unknown and self.transport_unknown.get("journal_id") is not None:
+                recovered, error = await self._recover_query(runtime)
+                if error: raise CommandError("EVIDENCE_UNAVAILABLE", "Could not save the recovered Runtime result. Run pending.")
+                if not recovered: raise CommandError("RUNTIME_ACK_FAILED", "Receipt does not prove the outstanding query. Run pending.")
             else:
                 recovered = None
                 if self._record_receipt(f"runtime-recovered-{receipt_id}", receipt) is not None:
@@ -415,20 +502,18 @@ class DebugSession:
                 cid = self.transport_unknown.get("client_request_id")
                 cmd = next((r["next_command"] for r in reqs if cid and _owns_client_request(r, cid) and r["next_command"] in {"unit list", "city list"}), "state overview")
         elif self.transport_unknown:
-            unknown, action_id, receipt = self.transport_unknown, self.transport_unknown.get("action_request_id"), runtime.get("last_action_confirmation")
+            unknown = self.transport_unknown
+            action_id = unknown.get("action_request_id")
             same_pending = action_id and any(r["owner"] == "action" and r.get("request_id") == action_id for r in reqs)
-            if not same_pending and _matches_action_confirmation(receipt, action_id):
-                recovered = {"lost_query": unknown, "action_confirmation": receipt}
-                if (evidence_error := self._record_receipt("transport-recovered", recovered)) is None:
-                    self._clear_transport_unknown()
-                    if (rec := runtime.get("crash_recovery")) and rec["status"] == "settled":
-                        stored = rec.get("receipt")
-                        outcome = explicit_outcome({"structuredContent": stored}) if valid_delivery(stored) else None
-                        if outcome and outcome["kind"] == "query" and _matches_action_confirmation(outcome["data"].get("action_confirmation"), action_id):
-                            await self.acknowledge_runtime_result(stored["journal_id"]); runtime, cmd = await self.runtime(), None
-                else: recovered = None
-            elif same_pending: cmd = "city list" if unknown["tool"] == "get_cities" else "unit list"
-            else: cmd = reqs[0].get("inspect_command", "turn status") if reqs else "state overview"
+            if same_pending:
+                cmd = "city list" if unknown["tool"] == "get_cities" else "unit list"
+            else:
+                recovered, evidence_error = await self._recover_query(runtime)
+                if recovered:
+                    runtime = await self.runtime()
+                    cmd = (runtime.get("crash_recovery") or next(iter(runtime["pending_requests"]), {})).get("next_command")
+                elif not runtime.get("crash_recovery"):
+                    cmd = reqs[0].get("inspect_command", "turn status") if reqs else "state overview"
         self.event("pending", runtime=runtime, transport_unknown=self.transport_unknown, next_command=cmd,
                    recovered_confirmation=recovered, **({"evidence_error": evidence_error} if evidence_error is not None else {}))
 

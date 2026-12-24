@@ -1,6 +1,7 @@
 import json
 import re
 
+from civ_mcp.results import ResultText
 from civ_mcp.lua._witness import confirmed_effect, one_row
 from civ_mcp.lua._helpers import SENTINEL
 from civ_mcp.lua._query_lib import LUA_DENSE_LEN
@@ -39,9 +40,11 @@ def _research(operation: str) -> tuple[str, str]:
         ('Technologies', 'GetTechs', 'HasTech', 'GetResearchingTech', 'CanResearch', 'RESEARCH', 'PARAM_TECH_TYPE')
         if tech else ('Civics', 'GetCulture', 'HasCivic', 'GetProgressingCivic', 'CanProgress', 'PROGRESS_CIVIC', 'PARAM_CIVIC_TYPE')
     )
+    type_field = 'TechnologyType' if tech else 'CivicType'
     prepare = f'''
- local row=GameInfo.{table}[r.target];assert(row,"TARGET_NOT_FOUND")
+ local row=GameInfo.{table}[r.target];assert(row and row.{type_field}==r.target,"TARGET_NOT_FOUND")
  r.index=integer(row.Index);r.hash=integer(row.Hash)
+ assert(r.index>=0,"TARGET_NOT_FOUND")
  local domain=Players[r.owner]:{getter}()
  assert(row.Repeatable==true or not readBool(function() return domain:{has}(r.index) end),"ALREADY_COMPLETED")
  local current=readInt(function() return domain:{current}() end);assert(current>=-1,"ELIGIBILITY_UNKNOWN")
@@ -54,6 +57,8 @@ def _research(operation: str) -> tuple[str, str]:
  end
 '''
     confirm = f'''
+ local row=GameInfo.{table}[r.target]
+ assert(row and row.{type_field}==r.target and row.Index==r.index and row.Hash==r.hash and r.index>=0,"TARGET_IDENTITY_CHANGED")
  assert(Players[r.owner]:{getter}():{current}()==r.index,"TARGET_UNCONFIRMED")
  return r.noop and "ALREADY_SELECTED" or "{'RESEARCHING' if tech else 'PROGRESSING'}",r.target
 '''
@@ -63,8 +68,9 @@ def _research(operation: str) -> tuple[str, str]:
 def _government() -> tuple[str, str]:
     return LUA_GOVERNMENT_CONDITIONS + '''
  local culture=Players[r.owner]:GetCulture()
- local row=GameInfo.Governments[r.target];assert(row,"GOVERNMENT_NOT_FOUND")
+ local row=GameInfo.Governments[r.target];assert(row and row.GovernmentType==r.target,"GOVERNMENT_NOT_FOUND")
  r.index=integer(row.Index);r.hash=integer(row.Hash)
+ assert(r.index>=0,"GOVERNMENT_NOT_FOUND")
  local current=readInt(function() return culture:GetCurrentGovernment() end)
  r.noop=current==r.index
  assert(type(culture.SetGovernmentChangeConsidered)=="function"
@@ -81,12 +87,15 @@ def _government() -> tuple[str, str]:
   assert(not readBool(function() return culture:IsInAnarchy() end),"ANARCHY_ALREADY_ACTIVE")
   r.anarchyTurns=readInt(function() return culture:GetAnarchyTurns(r.index) end)
   assert(r.anarchyTurns>=0,"ANARCHY_DURATION_UNAVAILABLE")
-  r.turn=Game.GetCurrentGameTurn()
+  r.turn=readInt(function() return Game.GetCurrentGameTurn() end)
+  assert(r.turn>=0 and r.anarchyTurns<=9007199254740991-r.turn,"ANARCHY_INTERVAL_UNAVAILABLE")
   if r.anarchyTurns>0 then r.previousAnarchyEnd=readInt(function() return culture:GetAnarchyEndTurn() end) end
   assert(type(culture.RequestChangeGovernment)=="function","OPERATION_UNAVAILABLE")
  end
 ''', '''
  local culture=Players[r.owner]:GetCulture()
+ local row=GameInfo.Governments[r.target]
+ assert(row and row.GovernmentType==r.target and row.Index==r.index and row.Hash==r.hash and r.index>=0,"GOVERNMENT_CHANGED_MAPPING")
  local function confirmConsideration(fact)
   assert(r.considerationEntered==true and r.considerationReturned==true,fact.."_CONSIDERATION_NOT_RETURNED")
   local ok,considered=pcall(function() return culture:GovernmentChangeConsidered() end)
@@ -102,7 +111,7 @@ def _government() -> tuple[str, str]:
   local ending=integer(culture:GetAnarchyEndTurn())
   assert(ending==r.turn+r.anarchyTurns and ending>r.turn and ending~=r.previousAnarchyEnd,"ANARCHY_INTERVAL_UNCONFIRMED")
   confirmConsideration("GOVERNMENT_CHANGE_STARTED")
-  return "GOVERNMENT_CHANGE_STARTED","target:"..r.target..",anarchy_until:"..ending..",remaining:"..r.anarchyTurns
+  return "GOVERNMENT_CHANGE_STARTED","target:"..r.target..",anarchy_until:"..string.format("%.0f",ending)..",remaining:"..string.format("%.0f",r.anarchyTurns)
  end
  error("GOVERNMENT_UNCONFIRMED")
 '''
@@ -143,7 +152,19 @@ def _parts(operation: str) -> tuple[str, str]:
     return _research(operation)
 
 
-def build_player_choice(operation: str, target: str | int, token: str) -> str:
+def _target_literal(target: str | int) -> str:
+    # Lua 5.1 removes the backslash from JSON Unicode escapes. Pass UTF-8
+    # verbatim and reject values that the pipe-delimited readback cannot echo.
+    if isinstance(target, str):
+        if re.search(r"[|\x00-\x1f\x85\u2028\u2029]", target):
+            raise ValueError("Unrepresentable player choice identifier")
+    elif type(target) is not int or not 0 <= target < 10**14:
+        # Native Lua tostring uses 14 significant digits before switching to e notation.
+        raise ValueError("Unrepresentable dedication index")
+    return json.dumps(target, ensure_ascii=False)
+
+
+def build_player_choice(operation: str, target: str | int, token: str, *, scope_guard: str = "") -> str:
     prepare, _ = _parts(operation)
     submit = ('r.accepted=Players[r.owner]:GetCulture():RequestChangeGovernment(r.hash)'
               if operation == 'change_government' else 'UI.RequestPlayerOperation(r.owner,r.op,r.params)')
@@ -153,11 +174,12 @@ def build_player_choice(operation: str, target: str | int, token: str) -> str:
 local token={json.dumps(token)}
 local ok,r=pcall(function()
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
- local r={{token=token,operation={json.dumps(operation)},target={json.dumps(target)},owner=Game.GetLocalPlayer()}}
+ local r={{token=token,operation={json.dumps(operation)},target={_target_literal(target)},owner=Game.GetLocalPlayer()}}
  {prepare}
  return r
 end)
 if not ok then print("ERR:CHOICE_REFUSED|"..tostring(r));print("{SENTINEL}");return end
+{scope_guard}
 if not (__civmcpPlayerChoice and __civmcpPlayerChoice.token==token) then
  __civmcpPlayerChoice=r
  if not r.noop then
@@ -178,7 +200,7 @@ def build_player_choice_confirmation(operation: str, target: str | int, token: s
 local r=__civmcpPlayerChoice
 local ok,label,detail=pcall(function()
  assert(type(r)=="table" and r.token=={json.dumps(token)} and r.operation=={json.dumps(operation)}
-  and r.target=={json.dumps(target)},"RECEIPT_MISSING_OR_MISMATCHED")
+  and r.target=={_target_literal(target)},"RECEIPT_MISSING_OR_MISMATCHED")
  assert(r.owner==Game.GetLocalPlayer(),"CHOICE_OWNER_CHANGED")
  assert((r.noop==true and not r.entered and not r.returned) or
   (r.noop==false and r.entered==true and r.returned==true),"REQUEST_NOT_RETURNED")
@@ -214,12 +236,15 @@ def parse_player_choice_confirmation(lines: list[str], operation: str, target: s
             return None
     elif operation == "change_government":
         if label == "GOVERNMENT_CHANGE_STARTED" and not noop:
-            if not re.fullmatch(rf"target:{re.escape(str(target))},anarchy_until:[1-9][0-9]*,remaining:[1-9][0-9]*", detail):
+            interval = re.fullmatch(rf"target:{re.escape(str(target))},anarchy_until:([1-9][0-9]*),remaining:([1-9][0-9]*)", detail)
+            if not interval:
                 return None
-        elif detail != target or label != ("GOVERNMENT_UNCHANGED" if noop else "GOVERNMENT_CHANGED"):
+            return ResultText(f"{label}|{detail}", kind="action", status="started",
+                              data={"target": target, "anarchy_until": int(interval[1]), "remaining": int(interval[2])})
+        if detail != target or label != ("GOVERNMENT_UNCHANGED" if noop else "GOVERNMENT_CHANGED"):
             return None
         # Even retaining the current government sends a consideration acknowledgement.
-        noop = False
+        return ResultText(f"{label}|{detail}", kind="action", status="confirmed", data={"target": target})
     else:
         return None
     return confirmed_effect(f'{label}|{detail}', noop=noop)

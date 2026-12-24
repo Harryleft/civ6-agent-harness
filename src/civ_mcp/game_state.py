@@ -11,6 +11,7 @@ from collections.abc import Callable
 from functools import wraps
 
 from civ_mcp import checkpoints, city_growth, city_workforce, city_yields, decision, game_launcher, game_lifecycle, lua as lq
+from civ_mcp._runtime_helpers import skip_completed
 from civ_mcp.actions import (
     ActionContinuation, ActionIntent, ActionLifecycle, ActionPlan, _ActionEvidence, _ActionScope,
     _PendingAction, _action_result, _scope_probe, preparation_refusal,
@@ -45,7 +46,7 @@ from civ_mcp.operations import validate_arguments
 from civ_mcp.results import ResultText
 from civ_mcp.snapshot import pending_facts
 from civ_mcp.runtime_journal import watch_scope
-from civ_mcp.submission import audited_observation, begin_preparation, complete_submission, current_journal_id, enter_submission
+from civ_mcp.submission import audited_observation, begin_preparation, checkpoint_skips, complete_submission, current_journal_id, enter_submission
 
 log = logging.getLogger(__name__)
 LOAD_TIMEOUT, ACTION_CONFIRM_TIMEOUT, ACTION_CONFIRM_INTERVAL, VICTORY_REPORT_TIMEOUT = 180.0, 5.0, 0.15, 5.0
@@ -181,6 +182,7 @@ class GameState:
     popup_pending = property(lambda self: self._popup_unknown is not None)
     diplomacy_pending = property(lambda self: self._diplomacy_progress.pending or self._diplomacy_cleanup.pending)
     pending_action_kind = property(lambda self: self._actions.view.kind if self._actions.view else None)
+    handoff_pending = property(lambda self: self.hotseat_handoff_journal_id is not None)
     save_pending = property(lambda self: self._pending_save)
     replacement_pending = property(lambda self: self._pending_load)
 
@@ -238,6 +240,8 @@ class GameState:
     @property
     def pending_recovery_facts(self) -> dict:
         details = {"replacement": {"journal_id": self._replacement_journal_id}} if self.replacement_pending else {}
+        if self.hotseat_handoff_journal_id is not None:
+            details["handoff"] = {"journal_id": self.hotseat_handoff_journal_id}
         if self.popup_pending:
             can_read = self._popup_attempt.token is not None and not self._popup_attempt.scope_invalid
             details["popup"] = {"request_id": self._popup_attempt.token, "journal_id": self._popup_attempt.journal_id,
@@ -957,7 +961,8 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             accepted=("READINESS_REQUESTED|",), scoped=True, scope=scope, token_detail=True, completes_journal_request=scope is None,
             noops=("OK:NOT_READY", "OK:ALREADY_WAITING"), legacy_terminal=("OK:SKIPPED",) if kind == "skip" else ("OK:FORTIFIED", "OK:SLEEPING"),
             build_query=lambda _, t: lq.build_unit_readiness_query(unit_index, kind, t),
-            build_submit=lambda t: (lq.build_skip_unit if kind == "skip" else lq.build_fortify_unit)(unit_index, t),
+            build_submit=lambda t: (lq.build_skip_unit(unit_index, t, exact_id=scope is not None)
+                                    if kind == "skip" else lq.build_fortify_unit(unit_index, t)),
             confirm=lambda r, s, t: units.confirm_unit_readiness(r, kind, unit_index, s.owner, t),
         )
 
@@ -973,26 +978,30 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             return preparation_refusal(lines)
         candidates = []
         for line in lines[:-1]:
-            if not (match := re.fullmatch(r"READY_UNIT\|([0-9]{1,10})", line)):
+            if not (match := re.fullmatch(r"READY_UNIT\|(0|[1-9][0-9]{0,9})", line)):
                 return preparation_refusal(lines)
             candidates.append(int(match[1]))
-        if (len(candidates) != len(set(candidates))
+        if (any(uid > 0xFFFFFFFF for uid in candidates)
+                or len(candidates) != len({uid % 65536 for uid in candidates})
                 or lines[-1] != "OK:READY_UNITS|" + ",".join(map(str, candidates))):
             return preparation_refusal(["ERR:READINESS_UNKNOWN|Malformed candidate list; no units submitted"])
         results, outcomes, completed = [], [], []
-        for uid in sorted(candidates):
+        candidates.sort()
+        checkpoint_skips(candidates, outcomes)
+        for uid in candidates:
             result = await self._set_unit_readiness(uid, "skip", scope=scope)
             results.append(f"unit:{uid}|{result}")
             outcome = result.outcome if isinstance(result, ResultText) else None
             outcomes.append({"unit_id": uid, "outcome": outcome})
-            complete = (outcome["kind"] == "action" and outcome["code"] is None
-                        and (outcome["status"] == "confirmed" or (outcome["status"] == "not_submitted" and outcome["data"].get("noop") is True))
-                        if outcome is not None else result.startswith(("SKIPPED", "NOT_READY", "ALREADY_WAITING")))
+            complete = skip_completed(uid, outcome)
             if self._actions.view is not None or not complete:
+                uncertain = self._actions.view is not None or (outcome is not None and outcome.get("status") != "not_submitted")
                 return ResultText("SKIP_BATCH_STOPPED|" + "\n".join(results), kind="action",
-                                  status="unknown" if self._actions.view is not None else "stopped",
+                                  status="unknown" if uncertain else "stopped",
                                   data={"action": "skip_remaining_units", "completed_units": completed, "stopped_unit": uid, "results": outcomes})
             completed.append(uid)
+            # No later child may enter until the preceding prefix is durable.
+            checkpoint_skips(candidates, outcomes)
         complete_submission(current_journal_id())
         return ResultText(f"SKIPPED|{len(candidates)} candidates checked" + ("\n" + "\n".join(results) if results else ""),
                           kind="action", status="confirmed", data={"action": "skip_remaining_units", "completed_units": completed, "results": outcomes})
@@ -1181,13 +1190,18 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
     # ── Player Choices, Policies, Governors, Envoys, Religion ─────────────────
 
     async def _player_choice(self, operation: str, target: str | int) -> str:
-        return await self._submit_witness(
-            operation, None, tag="CHOICE", tool="set_research" if operation == "set_civic" else operation, entrypoint=operation, intent=(target,),
-            details={"target": target}, build_query=lambda t: lq.build_player_choice_confirmation(operation, target, t),
-            build_submit=lambda t: lq.build_player_choice(operation, target, t),
-            confirm=lambda r, t: lq.parse_player_choice_confirmation(r, operation, target, t),
-            guidance=f"Repeat {operation} with the original target to confirm only. ",
-        )
+        def prepare(scope, token):
+            plan = _plan(
+                operation, ("player", scope.owner), lq.build_player_choice_confirmation(operation, target, token),
+                lambda rows, _: lq.parse_player_choice_confirmation(rows, operation, target, token),
+                tag="CHOICE", tool="set_research" if operation == "set_civic" else operation,
+                entrypoint=operation, intent=(target,), details={"target": target},
+                guidance=f"Repeat {operation} with the original target to confirm only. ",
+            )
+            submit = lq.build_player_choice(operation, target, token, scope_guard=scope.guard(""))
+            return plan, submit
+
+        return await self._submit_witness(operation, None, setup=prepare, intent=(target,))
 
     @_guard_pending_mutation
     async def set_research(self, tech_name: str) -> str: return await self._player_choice("set_research", tech_name)

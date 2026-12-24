@@ -673,10 +673,9 @@ def test_save_whose_digest_changes_stays_unconfirmed(monkeypatch):
 
 @pytest.mark.parametrize("states", [{}, {4: "NaturalDisasterPopup", 5: "NaturalDisasterPopup"}])
 def test_missing_or_ambiguous_popup_state_never_guesses_indexes(states):
-    conn = FakeConn(lua_states=states, on_write=lambda lua: [
-        "EXCL_VISIBLE", "STILL_VISIBLE|NaturalDisasterPopup",
-        "INFORMATION_POPUPS|VISIBLE|NaturalDisasterPopup", "INFORMATION_POPUPS|DONE",
-    ] if "EXCL_VISIBLE" in lua or "STILL_VISIBLE" in lua or "INFORMATION_POPUPS" in lua else [])
+    conn = FakeConn(lua_states=states, on_write=dismiss_router(
+        phase1=["EXCL_VISIBLE", "STILL_VISIBLE|NaturalDisasterPopup"],
+        precheck=["INFORMATION_POPUPS|VISIBLE|NaturalDisasterPopup"]))
     result = run(gl.dismiss_popup(conn))
     assert "outcome unknown" in result
     assert "NaturalDisasterPopup" in result
@@ -750,4 +749,15 @@ def test_developer_frontend_uses_only_the_requested_native_context(monkeypatch):
     assert asyncio.run(gl.execute_lua(conn, "print(1)", "mainmenu")) == "frontend"
     assert calls == [("MainMenu", "print(1)")]
     assert asyncio.run(gl.execute_lua(conn, "print(2)", "misspelled")).startswith("Error:")
+    assert not conn.writes and not conn.reads and not conn.state_calls
+
+
+@pytest.mark.parametrize("context, code", [("7"*5000, "print(1)"), ("ingame", "print(1)\x00print(2)")], ids=["decimal-limit", "embedded-nul"])
+def test_invalid_developer_command_stops_before_submission(monkeypatch, context, code):
+    conn = FakeConn()
+    if context.isdecimal():
+        if sys.get_int_max_str_digits() == 0 or sys.get_int_max_str_digits() >= len(context):
+            pytest.skip("Interpreter accepts this decimal length")
+    monkeypatch.setattr(gl, "enter_submission", lambda: pytest.fail("crossed submission boundary"))
+    assert run(gl.execute_lua(conn, code, context)).startswith("Error:")
     assert not conn.writes and not conn.reads and not conn.state_calls
