@@ -1,0 +1,30 @@
+{
+  "time": "2026-12-24T02:23:08.844",
+  "turn_request": {
+    "journal_id": 28631,
+    "from_turn": 304
+  },
+  "tool": "end_turn",
+  "content": [
+    {
+      "type": "text",
+      "text": "GAME OVER — VICTORY! You won a Diplomatic victory!",
+      "annotations": null,
+      "meta": null
+    }
+  ],
+  "structuredContent": {
+    "outcome": {
+      "version": 1,
+      "kind": "action",
+      "status": "confirmed",
+      "code": null,
+      "data": {
+        "terminal": true,
+        "is_defeat": false,
+        "victory_type": "VICTORY_DIPLOMATIC"
+      }
+    },
+    "runtime_receipt": 28634
+  }
+}

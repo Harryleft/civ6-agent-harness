@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 · 2026-12-24
+
+- [绝境挑战第一季](绝境挑战/第一季/README.md)提供九个远古开局和一个 T267 残局，附规则、地图、核验记录与[十关存档包](https://github.com/Harryleft/civ6-agent-harness/releases/download/v1.3.0/season-1-saves.zip)。
+- [孤岛求生首挑战报](games/2026-12-24-qin-island/runs/2026-12-24-first/reports/首挑战报.md)附逐回合数据、隐藏成就判定和终局证据。比赛使用了带临时修正的工具副本，具体干预见[技术记录](games/2026-12-24-qin-island/runs/2026-12-24-first/reports/技术记录.md)。
+
 ## 1.2.0 · 2026-12-24
 
 - 运行时严格解析 JSON，并使用随包提供的查询逻辑逐项核对外部知识库结果。

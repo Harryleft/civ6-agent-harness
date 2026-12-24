@@ -1,0 +1,56 @@
+settle	32	22
+
+SAILING	true
+ASTROLOGY	true
+CELESTIAL_NAVIGATION	true
+SHIPBUILDING	true
+test gold	1010	function
+
+worked	32	22	0	2	1
+city food	2	gold	1010
+
+buy	30	22	-1	true	1010
+submit
+
+buy	29	22	-1	true	950
+submit
+
+worked	32	22	0	2	1
+worked	29	22	0	3	1
+city food	5	gold	860
+
+buy	34	22	-1	true	860
+submit
+
+buy	34	21	-1	true	800
+submit
+
+buy	35	22	-1	true	710
+submit
+
+city	32	22	1	false
+harbor	1663	35	22	true	table
+harbor	1588	34	21	true	nil
+
+start harbor
+
+production	DISTRICT_HARBOR
+
+district	4	true
+
+purchase	UNIT_GALLEY
+
+unit	UNIT_WARRIOR	32	22
+unit	UNIT_GALLEY	34	21
+
+sail	34	21	0	true
+units	1	1	360
+UNIT_WARRIOR	32	22	2	2
+UNIT_GALLEY	34	21	0	3
+units	2	1	365
+UNIT_WARRIOR	32	22	2	2
+UNIT_GALLEY	34	21	3	3
+sail	34	21	3	true
+units	2	1	365
+UNIT_WARRIOR	32	22	2	2
+UNIT_GALLEY	36	21	1	3

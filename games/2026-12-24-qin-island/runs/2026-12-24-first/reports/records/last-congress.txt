@@ -1,0 +1,17 @@
+World Congress: GAME OVER
+Favor: 20
+Native stage: NONE | local request: FINISHED
+Native vote review STAGE1 resolution -1699105862: RECORDED; requested votes=7; allocated option=1, votes=7; observed option=1, votes=7
+Native vote review STAGE1 resolution 1181986504: RECORDED; requested votes=8; allocated option=1, votes=8; observed option=1, votes=8
+Native vote review STAGE1 resolution 334823573: RECORDED; requested votes=6; allocated option=2, votes=6; observed option=2, votes=6
+Native vote review STAGE1 proposal WC_EMERGENCY_CLIMATE_ACCORDS_-1_-1: RECORDED; requested votes=1; allocated option=1, votes=1; observed option=1, votes=1
+Native Congress favor balance debit STAGE1 : UNKNOWN (planned=640, before=648, after=UNKNOWN, observed_debit=UNKNOWN)
+Native Congress individual target STAGE1 -1699105862: MATCH (expected=P:4, observed=P:4)
+Native Congress final active rule STAGE1 -1699105862: ACTIVE (option=1, target=P:4, turns=30)
+Native Congress individual target STAGE1 1181986504: MATCH (expected=P:0, observed=P:0)
+Native Congress final active rule STAGE1 1181986504: ACTIVE (option=1, target=P:0, turns=30)
+Native Congress individual target STAGE1 334823573: MATCH (expected=P:3, observed=P:3)
+Native Congress final active rule STAGE1 334823573: ACTIVE (option=2, target=P:3, turns=30)
+  移民条约 — recorded outcome: A 英国
+  军备控制 — recorded outcome: A 中国
+  外交胜利 — recorded outcome: B 葡萄牙

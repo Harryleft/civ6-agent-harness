@@ -1,0 +1,36 @@
+gold	10
+0	CIVILIZATION_ROME	LEADER_TRAJAN	1543611863	false
+1	CIVILIZATION_SUMERIA	LEADER_GILGAMESH	1543611863	false
+2	CIVILIZATION_SCYTHIA	LEADER_TOMYRIS	1543611863	false
+3	CIVILIZATION_NUBIA	LEADER_AMANITORE	1543611863	false
+4	CIVILIZATION_CREE	LEADER_POUNDMAKER	1543611863	false
+5	CIVILIZATION_GREECE	LEADER_PERICLES	1543611863	false
+view	31	20	false
+view	32	20	false
+view	33	20	false
+view	34	20	true
+view	35	20	true
+view	30	21	true
+view	31	21	true
+view	32	21	true
+view	33	21	true
+view	34	21	true
+view	35	21	true
+view	30	22	false
+view	31	22	true
+view	32	22	true
+view	33	22	true
+view	34	22	false
+view	35	22	false
+view	30	23	false
+view	31	23	true
+view	32	23	true
+view	33	23	true
+view	34	23	false
+view	35	23	false
+view	32	24	true
+view	33	24	true
+view	34	24	false
+view	31	25	true
+view	32	25	true
+view	33	25	false

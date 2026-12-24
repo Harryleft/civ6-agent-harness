@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Mod id="23f94a63-f209-4420-96a8-2b62b3f6a641" version="1">
+ <Properties>
+  <Name>S01 03-10 | Arena</Name><Description>Six fixed starting positions, Small, Gathering Storm.</Description>
+  <Authors>Civ6 Arena</Authors><AffectsSavedGames>0</AffectsSavedGames><CompatibleVersions>2.0</CompatibleVersions>
+ </Properties>
+ <FrontEndActions><UpdateDatabase id="S1CastSetup"><File>S1Cast.xml</File></UpdateDatabase></FrontEndActions>
+ <InGameActions><ImportFiles id="S1CastScript"><File>S1Cast.lua</File></ImportFiles></InGameActions>
+ <Files><File>S1Cast.xml</File><File>S1Cast.lua</File></Files>
+</Mod>

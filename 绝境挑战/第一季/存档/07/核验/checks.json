@@ -1,0 +1,32 @@
+{
+  "name": "ai_challenge_07_qin_siege_deity_t1.Civ6Save",
+  "sha256": "98b8609d9da6b0a49f34a39591567ffeedc5e06357e892847331b655e9bddac7",
+  "bytes": 625664,
+  "map_seed": 20260307,
+  "game_seed": 20260407,
+  "checks": {
+    "settings": {
+      "before_save": "3e142f11364c02afe3473462ba8935d28c596b8d38c395a626c77df1642deb95",
+      "after_reload": "3e142f11364c02afe3473462ba8935d28c596b8d38c395a626c77df1642deb95",
+      "rows": 21
+    },
+    "audit": {
+      "before_save": "9065c0ab416da815931e1700402837d5ac712a469dd5f26320ad0e37dd22be29",
+      "after_reload": "9065c0ab416da815931e1700402837d5ac712a469dd5f26320ad0e37dd22be29",
+      "rows": 103
+    },
+    "tiles": {
+      "before_save": "aede0dd2e501cfd5c9864cc38a383d42a743163abf648e8cfa70101f34953582",
+      "after_reload": "aede0dd2e501cfd5c9864cc38a383d42a743163abf648e8cfa70101f34953582",
+      "rows": 3404
+    }
+  },
+  "opening": {
+    "name": "ai_challenge_07_qin_siege_deity_t1",
+    "sha256": "98b8609d9da6b0a49f34a39591567ffeedc5e06357e892847331b655e9bddac7",
+    "civilization": "china",
+    "seed": 20260407,
+    "turn": 1,
+    "run_started": false
+  }
+}

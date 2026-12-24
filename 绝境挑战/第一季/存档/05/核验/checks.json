@@ -1,0 +1,32 @@
+{
+  "name": "ai_challenge_05_mali_gold_deity_t1.Civ6Save",
+  "sha256": "5a42254bc9d836b936a55b854378c140bfd5a283f58f7bab31b5a5dd3162b177",
+  "bytes": 627188,
+  "map_seed": 20260305,
+  "game_seed": 20260405,
+  "checks": {
+    "settings": {
+      "before_save": "d032a55c106fb2f8ea469393c9916bbf6a8a512b3cc60c39e309b5006c95d0ed",
+      "after_reload": "d032a55c106fb2f8ea469393c9916bbf6a8a512b3cc60c39e309b5006c95d0ed",
+      "rows": 21
+    },
+    "audit": {
+      "before_save": "aae4388a92125ff986aebb4323e2afa39871012320149af609c978270b804e06",
+      "after_reload": "aae4388a92125ff986aebb4323e2afa39871012320149af609c978270b804e06",
+      "rows": 103
+    },
+    "tiles": {
+      "before_save": "ed3129c5fa3e5e0ebd0d4baa183a7c2d9b4a4ec9bd6ac18acc6beb87ca64819b",
+      "after_reload": "ed3129c5fa3e5e0ebd0d4baa183a7c2d9b4a4ec9bd6ac18acc6beb87ca64819b",
+      "rows": 3404
+    }
+  },
+  "opening": {
+    "name": "ai_challenge_05_mali_gold_deity_t1",
+    "sha256": "5a42254bc9d836b936a55b854378c140bfd5a283f58f7bab31b5a5dd3162b177",
+    "civilization": "mali",
+    "seed": 20260405,
+    "turn": 1,
+    "run_started": false
+  }
+}

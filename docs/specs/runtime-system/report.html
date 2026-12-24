@@ -381,7 +381,7 @@ figure{margin:1.3em 0}.flow td:nth-child(2){font-variant-numeric:tabular-nums}.f
 <tr><td>全局组合</td><td><code>forwardSimulation</code> 证明增加冲突位的账本模型投影到原事件模型保持阶段轨迹。<code>refinedAtMostOnce</code> 保留每个日志编号最多一次进入提交。<code>conflictedBlocksDispatch</code> 证明有冲突且无所有者的未决请求在没有验证恢复时，经历任意多次崩溃、其他请求和签收后，仍阻止普通写入。领域证据、事件分类与数据库映射为前提。</td></tr>
 <tr><td>故障注入</td><td>197 项源码、观测值或生成表达式变异均在预期定理处失败。包括政体身份、开窗、重复令牌、城市编号范围、回合核对、二次枚举、劳动力人口检查、知识库别名、分页、外部结果比较及快照复核。另注入一个与标准公理同名的自定义公理，验证器按全名拒绝。权限检查覆盖 106 个操作和 8 类未决状态的 848 种组合。</td></tr>
 </table>
-<p><a href="sources.csv">源码清单</a>记录 503 个 Python 文件的散列和函数数，含 <code>src</code> 下 123 个文件、脚本、知识库、测试及本机验证工具。Lua 片段嵌在 Python 中。286 个 Lua 模块导出包括类型、构造器与解析器。接口一致性检查没有证明每个导出的功能。清单中 <code>open</code> 表示文件整体语义仍待证。</p>
+<p><a href="sources.csv">源码清单</a>记录 504 个 Python 文件与 42 个 Lua 文件的散列，另列 Python 函数数，含 <code>src</code> 下 123 个文件、脚本、知识库、测试及本机验证工具。运行时的 Lua 片段嵌在 Python 中。第一季独立制图与核验脚本仅列入清单，未计入业务证明。286 个 Lua 模块导出包括类型、构造器与解析器。接口一致性检查没有证明每个导出的功能。清单中 <code>open</code> 表示文件整体语义仍待证。</p>
 
 <h2>此前修复的两条 CLI 故障路径</h2>
 <ol>

@@ -1,0 +1,32 @@
+{
+  "name": "ai_challenge_06_qin_valley_deity_t1.Civ6Save",
+  "sha256": "8128151e74a7fae6a2add1e1201e7e5437a474b28a8c5da0318126b96f9d5cc3",
+  "bytes": 630776,
+  "map_seed": 20260306,
+  "game_seed": 20260406,
+  "checks": {
+    "settings": {
+      "before_save": "0da761bcd4679a54cf4286d10f3fd8503f460664663a19af54b9be65131cb833",
+      "after_reload": "0da761bcd4679a54cf4286d10f3fd8503f460664663a19af54b9be65131cb833",
+      "rows": 21
+    },
+    "audit": {
+      "before_save": "9ee8fae87779f95f67b3c5b135b3fd5fe4122e6d7dbe3e8a4583fa4c08ed124d",
+      "after_reload": "9ee8fae87779f95f67b3c5b135b3fd5fe4122e6d7dbe3e8a4583fa4c08ed124d",
+      "rows": 103
+    },
+    "tiles": {
+      "before_save": "209ea87652a8a72cb10094888e49a0a5ebdd47271bfe9258846c89c06f482c03",
+      "after_reload": "209ea87652a8a72cb10094888e49a0a5ebdd47271bfe9258846c89c06f482c03",
+      "rows": 3404
+    }
+  },
+  "opening": {
+    "name": "ai_challenge_06_qin_valley_deity_t1",
+    "sha256": "8128151e74a7fae6a2add1e1201e7e5437a474b28a8c5da0318126b96f9d5cc3",
+    "civilization": "china",
+    "seed": 20260406,
+    "turn": 1,
+    "run_started": false
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "ai_challenge_03_rome_raids_v3_deity_t1.Civ6Save",
+  "sha256": "0876e37dd55861baed6f37c8de73125770154f0ca66d73ded9f8c305d154cc76",
+  "bytes": 636190,
+  "map_seed": 20260303,
+  "game_seed": 20260403,
+  "checks": {
+    "settings": {
+      "before_save": "9c35c2e50835134316dad38caf23309ae62cdd9bff8ca704ab70ebd91519b694",
+      "after_reload": "9c35c2e50835134316dad38caf23309ae62cdd9bff8ca704ab70ebd91519b694",
+      "rows": 21
+    },
+    "audit": {
+      "before_save": "b72f63e7102a9240398face03507dc9b2d751a6dfea4e5ca63c938d55126132e",
+      "after_reload": "b72f63e7102a9240398face03507dc9b2d751a6dfea4e5ca63c938d55126132e",
+      "rows": 112
+    },
+    "tiles": {
+      "before_save": "a5f5245cf0b95ff77f71e89844b9eedbd3550a2c60f37234612b75387334a548",
+      "after_reload": "a5f5245cf0b95ff77f71e89844b9eedbd3550a2c60f37234612b75387334a548",
+      "rows": 3404
+    }
+  },
+  "opening": {
+    "name": "ai_challenge_03_rome_raids_v3_deity_t1",
+    "sha256": "0876e37dd55861baed6f37c8de73125770154f0ca66d73ded9f8c305d154cc76",
+    "civilization": "rome",
+    "seed": 20260403,
+    "turn": 1,
+    "run_started": false
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "ai_challenge_09_qin_prison_deity_t1.Civ6Save",
+  "sha256": "384a86c424be75e6c0e901ff869b8bdd70bd49d531b9e8f7ed4eaf3841cfd5e0",
+  "bytes": 626580,
+  "map_seed": 20260309,
+  "game_seed": 20260409,
+  "checks": {
+    "settings": {
+      "before_save": "375904a1657adfa3d23f3a57336a1cacad44c9c1b6702b0c41a3f797cce6160b",
+      "after_reload": "375904a1657adfa3d23f3a57336a1cacad44c9c1b6702b0c41a3f797cce6160b",
+      "rows": 21
+    },
+    "audit": {
+      "before_save": "6f4c849c72ade4366ef5b18befad86bcd2cec572ae4d70a70bdef487fe3e3bab",
+      "after_reload": "6f4c849c72ade4366ef5b18befad86bcd2cec572ae4d70a70bdef487fe3e3bab",
+      "rows": 103
+    },
+    "tiles": {
+      "before_save": "8617e898bdf8f7e23682c21e4089296d68ed9bd6f73c6ff1f7fc51ab1c6a44c4",
+      "after_reload": "8617e898bdf8f7e23682c21e4089296d68ed9bd6f73c6ff1f7fc51ab1c6a44c4",
+      "rows": 3404
+    }
+  },
+  "opening": {
+    "name": "ai_challenge_09_qin_prison_deity_t1",
+    "sha256": "384a86c424be75e6c0e901ff869b8bdd70bd49d531b9e8f7ed4eaf3841cfd5e0",
+    "civilization": "china",
+    "seed": 20260409,
+    "turn": 1,
+    "run_started": false
+  }
+}

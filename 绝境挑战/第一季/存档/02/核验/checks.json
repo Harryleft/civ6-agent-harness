@@ -1,0 +1,32 @@
+{
+  "opening": {
+    "name": "ai_challenge_02_qin_island_deity_t1",
+    "sha256": "af3d3889560d05766f590eee55da6350879cb016ad23e7f2d8a9ac88ff9fa8e4",
+    "civilization": "china",
+    "seed": 20260223,
+    "turn": 1,
+    "run_started": false
+  },
+  "bytes": 611856,
+  "platform": "macOS Steam",
+  "map_seed": 20260274,
+  "game_seed": 20260223,
+  "map_script_active_on_reload": false,
+  "matches": {
+    "audit.tsv": {
+      "before_save": "ceaefacffffbf11700c9d3626af11e7e13e0e2f476082a95e914eecc9279540f",
+      "after_reload": "ceaefacffffbf11700c9d3626af11e7e13e0e2f476082a95e914eecc9279540f",
+      "rows": 103
+    },
+    "settings.tsv": {
+      "before_save": "d2c536d39eb5fbc7cc9d0a665f0ecc66bd763ddccda94fc1ba7de84dc4e3860c",
+      "after_reload": "d2c536d39eb5fbc7cc9d0a665f0ecc66bd763ddccda94fc1ba7de84dc4e3860c",
+      "rows": 21
+    },
+    "tiles.tsv": {
+      "before_save": "7752ed7845fb8d806fcf3d4cb247addaf7a17aeebdf5a4e60d36fd7fb3c53a12",
+      "after_reload": "7752ed7845fb8d806fcf3d4cb247addaf7a17aeebdf5a4e60d36fd7fb3c53a12",
+      "rows": 3404
+    }
+  }
+}

@@ -1,0 +1,6 @@
+gold	1010
+WARRIOR	160	true	nil
+BUILDER	200	true	nil
+SLINGER	140	true	nil
+SETTLER	320	false	table
+TRADER	170	false	table

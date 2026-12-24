@@ -1,0 +1,32 @@
+{
+  "name": "ai_challenge_04_greece_pass_deity_t1.Civ6Save",
+  "sha256": "81a45070bc8f2499a6451d7a0db7a27282992a734eadb834ffb0296392ee9778",
+  "bytes": 623190,
+  "map_seed": 20260304,
+  "game_seed": 20260404,
+  "checks": {
+    "settings": {
+      "before_save": "4be6b091fa2aa0279e49fbf36d16e899fdc86b8386d71658f366c1716b5bfad9",
+      "after_reload": "4be6b091fa2aa0279e49fbf36d16e899fdc86b8386d71658f366c1716b5bfad9",
+      "rows": 21
+    },
+    "audit": {
+      "before_save": "6c0a1cf361ab2539f0d4e43184fee112fe5081972a77969997dbac5c913ff1c8",
+      "after_reload": "6c0a1cf361ab2539f0d4e43184fee112fe5081972a77969997dbac5c913ff1c8",
+      "rows": 103
+    },
+    "tiles": {
+      "before_save": "7649096dfac2c51a33525e97cf081b57d1d24211278e77ed9b7ac7766e3f6c47",
+      "after_reload": "7649096dfac2c51a33525e97cf081b57d1d24211278e77ed9b7ac7766e3f6c47",
+      "rows": 3404
+    }
+  },
+  "opening": {
+    "name": "ai_challenge_04_greece_pass_deity_t1",
+    "sha256": "81a45070bc8f2499a6451d7a0db7a27282992a734eadb834ffb0296392ee9778",
+    "civilization": "greece",
+    "seed": 20260404,
+    "turn": 1,
+    "run_started": false
+  }
+}

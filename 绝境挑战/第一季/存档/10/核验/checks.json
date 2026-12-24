@@ -1,0 +1,38 @@
+{
+  "name": "ai_challenge_10_rome_crisis_deity_start.Civ6Save",
+  "sha256": "8ca14c0aaf01b937abe5bfb247f45b70e17c304c22cc75b179070b7d8af3e0ff",
+  "bytes": 1272946,
+  "map_seed": 20260310,
+  "game_seed": 20260410,
+  "checks": {
+    "settings": {
+      "before_save": "60aa7fa9987b52e7a921d65631a084af00a6e16e8dcf3f9724f35639afe78915",
+      "after_reload": "60aa7fa9987b52e7a921d65631a084af00a6e16e8dcf3f9724f35639afe78915",
+      "rows": 34
+    },
+    "audit": {
+      "before_save": "f24466d9d1045e2098535772dcc1a61b02c23ebef94eba67b3d3718eee9ac7c8",
+      "after_reload": "f24466d9d1045e2098535772dcc1a61b02c23ebef94eba67b3d3718eee9ac7c8",
+      "rows": 169
+    },
+    "tiles": {
+      "before_save": "c4d2daaa341ed55d09c088f2aaf170dcf137130973be830949a620b36683d4e9",
+      "after_reload": "c4d2daaa341ed55d09c088f2aaf170dcf137130973be830949a620b36683d4e9",
+      "rows": 3404
+    },
+    "status10": {
+      "before_save": "add3cd3cb70f0780fe27e0bd05f1e61c6188f8ef2e45ff5bea728e9095b02ea5",
+      "after_reload": "79df8c9623b7c167358c26bb9fc2926f934649e15001feb7f2ce85d67b5baba6",
+      "rows": 41
+    }
+  },
+  "income_adjustment_on_reload": -1.5,
+  "opening": {
+    "name": "ai_challenge_10_rome_crisis_deity_start",
+    "sha256": "8ca14c0aaf01b937abe5bfb247f45b70e17c304c22cc75b179070b7d8af3e0ff",
+    "civilization": "rome",
+    "seed": 20260410,
+    "turn": 267,
+    "run_started": false
+  }
+}

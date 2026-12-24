@@ -1,0 +1,9 @@
+[2026-12-24 02:22:26]	Game Turn Ended: 303
+[2026-12-24 02:22:27]	Game Turn: 304
+[2026-12-24 02:22:28]	Player 0 set TurnActive 1, TurnActiveCount: 1
+[2026-12-24 02:22:39]	Player 0 set TurnActive 0, TurnActiveCount: 0
+[2026-12-24 02:22:50]	Player 0 set TurnActive 1, TurnActiveCount: 1
+[2026-12-24 02:23:03]	Player 0 set TurnActive 0, TurnActiveCount: 0
+[2026-12-24 02:23:03]	Game Turn Ended: 304
+[2026-12-24 02:23:04]	Game Turn: 305
+[2026-12-24 02:23:04]	Player 0 set TurnActive 1, TurnActiveCount: 1

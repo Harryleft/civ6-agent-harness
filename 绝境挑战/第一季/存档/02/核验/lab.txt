@@ -1,0 +1,124 @@
+[found]
+settle	34	23
+
+[founded]
+units	1	1	10
+UNIT_WARRIOR	34	23	2	2
+
+[tech]
+SAILING	true
+ASTROLOGY	true
+CELESTIAL_NAVIGATION	true
+SHIPBUILDING	true
+test gold	1010	function
+
+[port]
+city	34	23	1	true
+harbor	1737	35	23	true	table
+harbor	1663	35	22	true	nil
+harbor	1662	34	22	true	nil
+harbor	1810	34	24	true	nil
+
+[galley]
+purchase	UNIT_GALLEY
+
+[launched]
+units	1	1	750
+UNIT_WARRIOR	34	23	2	2
+UNIT_GALLEY	34	23	0	3
+
+[sea]
+units	1	1	750
+UNIT_WARRIOR	34	23	2	2
+UNIT_GALLEY	33	23	2	3
+
+[settler]
+purchase	UNIT_SETTLER
+
+[roster]
+units	1	1	430
+UNIT_WARRIOR	34	23	2	2
+UNIT_GALLEY	33	23	2	3
+UNIT_SETTLER	34	23	0	2
+
+[cartography]
+before	false
+after	true
+
+[cross]
+state 34 23 2 false false
+move	34	35
+state 35 23 1 true false
+move	35	36
+state 36 23 0 true false
+state 36 23 2 true false
+move	36	37
+state 37 23 1 true false
+move	37	38
+state 38 23 0 true false
+state 38 23 2 true false
+move	38	39
+state 39 23 2 true false
+move	39	40
+[observation timed out; checked actual unit position before continuing]
+
+[cross2]
+state 40 23 2 true false
+move	40	41
+state 41 23 1 true false
+move	41	42
+state 42 23 0 true false
+state 42 23 2 true false
+move	42	43
+state 43 23 1 true false
+move	43	44
+state 44 23 0 true false
+state 44 23 2 true false
+move	44	45
+state 45 23 1 true false
+move	45	46
+[observation timed out; checked actual unit position before continuing]
+
+[landing]
+UNIT_WARRIOR	34	23	2	2	false
+UNIT_GALLEY	33	23	2	3	false
+UNIT_SETTLER	45	23	1	2	false
+1.0.12.54 (951533)
+
+[landing2]
+UNIT_WARRIOR	34	23	2	2	false
+UNIT_GALLEY	33	23	2	3	false
+UNIT_SETTLER	46	23	0	2	false
+1.0.12.54 (951533)
+
+[landing3]
+UNIT_WARRIOR	34	23	2	2	false
+UNIT_GALLEY	33	23	2	3	false
+UNIT_SETTLER	46	23	2	2	true
+1.0.12.54 (951533)
+
+[found_other]
+settle	46	23
+
+[cities]
+test only	1
+LOC_CITY_NAME_XIAN	34	23
+LOC_CITY_NAME_TAIYUAN	46	23
+
+[lab.log]
+001, Adding, 0, UNIT_SETTLER (65536), UNITOPERATION_FOUND_CITY (14)
+001, Adding, 0, UNIT_GALLEY (196610), UNITOPERATION_MOVE_TO (19)
+001, Adding, 0, UNIT_SETTLER (262147), UNITOPERATION_MOVE_TO (19)
+001, Adding, 0, UNIT_SETTLER (262147), UNITOPERATION_MOVE_TO (19)
+001, Adding, 0, UNIT_SETTLER (262147), UNITOPERATION_MOVE_TO (19)
+001, Adding, 0, UNIT_SETTLER (262147), UNITOPERATION_MOVE_TO (19)
+001, Adding, 0, UNIT_SETTLER (262147), UNITOPERATION_MOVE_TO (19)
+001, Adding, 0, UNIT_SETTLER (262147), UNITOPERATION_MOVE_TO (19)
+001, Adding, 0, UNIT_SETTLER (262147), UNITOPERATION_MOVE_TO (19)
+001, Adding, 0, UNIT_SETTLER (262147), UNITOPERATION_MOVE_TO (19)
+001, Adding, 0, UNIT_SETTLER (262147), UNITOPERATION_MOVE_TO (19)
+001, Adding, 0, UNIT_SETTLER (262147), UNITOPERATION_MOVE_TO (19)
+001, Adding, 0, UNIT_SETTLER (262147), UNITOPERATION_MOVE_TO (19)
+001, Adding, 0, UNIT_SETTLER (262147), UNITOPERATION_MOVE_TO (19)
+001, Adding, 0, UNIT_SETTLER (262147), UNITOPERATION_MOVE_TO (19)
+001, Adding, 0, UNIT_SETTLER (262147), UNITOPERATION_FOUND_CITY (14)

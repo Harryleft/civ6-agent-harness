@@ -1,0 +1,5 @@
+assert(MapConfiguration.GetScript()=="Island02.lua")
+assert(GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")==20260223)
+assert(PlayerConfigurations[0]:GetLeaderTypeName()=="LEADER_QIN")
+assert(GameInfo.Maps[MapConfiguration.GetMapSize()].MapSizeType=="MAPSIZE_SMALL")
+print("S02: host",Network.HostGame(ServerType.SERVER_TYPE_NONE))

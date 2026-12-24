@@ -1,0 +1,9 @@
+place	0	ARCHER	33	16	2
+place	0	ARCHER	34	16	2
+place	63	WARRIOR	33	17	2
+place	63	WARRIOR	33	18	2
+
+firing	33	16	33	17	true
+firing	33	16	33	18	true
+firing	34	16	33	17	true
+firing	34	16	33	18	true

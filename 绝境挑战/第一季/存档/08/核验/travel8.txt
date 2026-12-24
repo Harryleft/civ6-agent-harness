@@ -1,0 +1,24 @@
+settler	1	32	38	2	false	true
+move	37
+
+settler	1	32	37	1	false	true
+move	36
+
+settler	1	32	36	0	false	false
+
+end	1
+
+settler	2	32	36	2	false	true
+move	35
+
+settler	2	32	35	1	false	true
+move	34
+
+settler	2	32	34	0	false	false
+
+end	2
+
+settler	3	32	34	2	false	true
+move	33
+
+settler	3	32	33	1	true	true

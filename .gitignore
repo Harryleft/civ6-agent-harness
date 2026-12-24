@@ -89,3 +89,10 @@ docs/analysis/
 
 # Independent Git repositories keep their own history and working trees.
 /civ6-mcp/
+
+# Season 1 release assets and private prototype. The ten playable starts are tracked.
+/绝境挑战/第一季/存档/第一季-十关原档.zip
+/绝境挑战/第一季/存档/03/首版/
+/games/2026-12-24-qin-island/runs/2026-12-24-first/回放.html
+/games/2026-12-24-qin-island/runs/2026-12-24-first/决胜前-T304.Civ6Save
+/games/2026-12-24-qin-island/runs/2026-12-24-first/终局-T305.Civ6Save

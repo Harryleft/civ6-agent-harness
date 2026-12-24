@@ -1,0 +1,114 @@
+=== VICTORY PROGRESS ===
+Enabled: Domination, Culture, VICTORY_DEFAULT, Diplomatic, Religious, Score, Science
+
+SCIENCE
+  中国: 0/50 VP | 38 techs | 0 spaceports | native progress/turn 0
+  挪威: 0/50 VP | 69 techs | 4 spaceports | native progress/turn 0
+  印度尼西亚: 0/50 VP | 54 techs | 0 spaceports | native progress/turn 0
+  葡萄牙: 0/50 VP | 61 techs | 2 spaceports | native progress/turn 0
+  英国: 0/50 VP | 75 techs | 4 spaceports | native progress/turn 0
+  朝鲜: 0/50 VP | 72 techs | 3 spaceports | native progress/turn 0
+  发射地球卫星: locked | prerequisite TECH_ROCKETRY (researched=False)
+  启动登月计划: locked | prerequisite TECH_SATELLITES (researched=False)
+  启动火星殖民: locked | prerequisite TECH_NANOTECHNOLOGY (researched=False)
+  启动系外行星探索: locked | prerequisite TECH_SMART_MATERIALS (researched=False)
+
+DOMINATION (original capitals)
+  中国: original capital held
+  挪威: original capital held
+  印度尼西亚: original capital held
+  葡萄牙: original capital held
+  英国: original capital held
+  朝鲜: original capital held
+
+CULTURE
+  中国: tourism 7 | domestic tourists 3 | visiting tourists 2/563
+  挪威: tourism 460 | domestic tourists 462 | visiting tourists 84/563
+  印度尼西亚: tourism 396 | domestic tourists 390 | visiting tourists 147/563
+  葡萄牙: tourism 626 | domestic tourists 452 | visiting tourists 174/563
+  英国: tourism 392 | domestic tourists 554 | visiting tourists 94/563
+  朝鲜: tourism 625 | domestic tourists 562 | visiting tourists 119/555
+  Our tourists from 挪威: 1 | their domestic tourists: 462
+  Our tourists from 印度尼西亚: 0 | their domestic tourists: 390
+  Our tourists from 葡萄牙: 1 | their domestic tourists: 452
+  Our tourists from 英国: 0 | their domestic tourists: 554
+  Our tourists from 朝鲜: 0 | their domestic tourists: 562
+Native culture observations: met alive civilizations only; same known teams omitted from dominance. Unknown team/API remains unknown; forecasts are not victory confirmation.
+  中国: native turns until victory -1 (no positive forecast reported)
+  挪威: native turns until victory -1 (no positive forecast reported)
+  印度尼西亚: native turns until victory -1 (no positive forecast reported)
+  葡萄牙: native turns until victory -1 (no positive forecast reported)
+  英国: native turns until victory -1 (no positive forecast reported)
+  朝鲜: native turns until victory -1 (no positive forecast reported)
+  中国 -> 挪威: native cultural dominance false
+  中国 -> 印度尼西亚: native cultural dominance false
+  中国 -> 葡萄牙: native cultural dominance false
+  中国 -> 英国: native cultural dominance false
+  中国 -> 朝鲜: native cultural dominance false
+  挪威 -> 中国: native cultural dominance true
+  挪威 -> 印度尼西亚: native cultural dominance false
+  挪威 -> 葡萄牙: native cultural dominance false
+  挪威 -> 英国: native cultural dominance false
+  挪威 -> 朝鲜: native cultural dominance false
+  印度尼西亚 -> 中国: native cultural dominance true
+  印度尼西亚 -> 挪威: native cultural dominance false
+  印度尼西亚 -> 葡萄牙: native cultural dominance false
+  印度尼西亚 -> 英国: native cultural dominance false
+  印度尼西亚 -> 朝鲜: native cultural dominance false
+  葡萄牙 -> 中国: native cultural dominance true
+  葡萄牙 -> 挪威: native cultural dominance false
+  葡萄牙 -> 印度尼西亚: native cultural dominance false
+  葡萄牙 -> 英国: native cultural dominance false
+  葡萄牙 -> 朝鲜: native cultural dominance false
+  英国 -> 中国: native cultural dominance true
+  英国 -> 挪威: native cultural dominance false
+  英国 -> 印度尼西亚: native cultural dominance false
+  英国 -> 葡萄牙: native cultural dominance false
+  英国 -> 朝鲜: native cultural dominance false
+  朝鲜 -> 中国: native cultural dominance true
+  朝鲜 -> 挪威: native cultural dominance false
+  朝鲜 -> 印度尼西亚: native cultural dominance false
+  朝鲜 -> 葡萄牙: native cultural dominance false
+  朝鲜 -> 英国: native cultural dominance false
+
+RELIGION (founded 4/4)
+  中国: majority=none | native religion cities 0 (engine statistic; not owned-city count) | founded religion=False
+  挪威: majority=RELIGION_PROTESTANTISM | native religion cities 25 (engine statistic; not owned-city count) | founded religion=True (新教)
+  印度尼西亚: majority=RELIGION_HINDUISM | native religion cities 24 (engine statistic; not owned-city count) | founded religion=True (印度教)
+  葡萄牙: majority=RELIGION_CATHOLICISM | native religion cities 16 (engine statistic; not owned-city count) | founded religion=True (天主教)
+  英国: majority=RELIGION_ORTHODOXY | native religion cities 13 (engine statistic; not owned-city count) | founded religion=True (东正教)
+  朝鲜: majority=RELIGION_HINDUISM | native religion cities 0 (engine statistic; not owned-city count) | founded religion=False
+
+DIPLOMATIC
+  葡萄牙: 18/20 VP
+  中国: 17/20 VP
+  朝鲜: 13/20 VP
+  英国: 10/20 VP
+  印度尼西亚: 7/20 VP
+  挪威: 6/20 VP
+
+SCORE AND CIVILIZATION DATA
+  英国: score 1556 | 16 cities | science 797.6 | culture 477.2 | gold +1089.8 | military 1197 | civics 51
+  朝鲜: score 1406 | 17 cities | science 626.8 | culture 655.6 | gold +853.7 | military 1850 | civics 48
+  葡萄牙: score 1363 | 14 cities | science 292.7 | culture 388.9 | gold +360 | military 1012 | civics 41
+  挪威: score 1274 | 16 cities | science 569.4 | culture 527 | gold +463.3 | military 1492 | civics 49
+  印度尼西亚: score 980 | 9 cities | science 205.1 | culture 424.4 | gold +385.8 | military 885 | civics 42
+  中国: score 350 | 2 cities | science 62.3 | culture 51.2 | gold +197.2 | military 306 | civics 31
+
+DEMOGRAPHICS
+  Population: rank 6 | ours 29 | best 197 | average 130.3 | worst 29
+  Soldiers: rank 6 | ours 306 | best 1850 | average 1123.7 | worst 306
+  CropYield: rank 6 | ours 86 | best 517 | average 329.2 | worst 86
+  GNP: rank 6 | ours 197.2 | best 1089.8 | average 558.3 | worst 197.2
+  Land: rank 6 | ours 54 | best 388 | average 281.7 | worst 54
+  Goods: rank 6 | ours 90 | best 1292.1 | average 787.4 | worst 90
+
+Victory risk (heuristic; not a terminal result):
+  挪威: space race observed | 4 completed spaceport(s) | 0/50 VP | completed milestones 2
+  葡萄牙: space race observed | 2 completed spaceport(s) | 0/50 VP | completed milestones 1
+  葡萄牙: diplomatic 18/20 VP (>=50%)
+  英国: space race observed | 4 completed spaceport(s) | 0/50 VP | completed milestones 3
+  英国: diplomatic 10/20 VP (>=50%)
+  朝鲜: space race observed | 3 completed spaceport(s) | 0/50 VP | completed milestones 3
+  朝鲜: diplomatic 13/20 VP (>=50%)
+Inspect get_victory_progress and reassess the victory route; no exact remaining-turn estimate.

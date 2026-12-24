@@ -1,0 +1,32 @@
+{
+  "name": "ai_challenge_08_egypt_ice_deity_t1.Civ6Save",
+  "sha256": "889b5d9c60ea0afb9e26c15a6dff0e00d3818bc21b4f53d258ba5b58cf4c778a",
+  "bytes": 634127,
+  "map_seed": 20260308,
+  "game_seed": 20260408,
+  "checks": {
+    "settings": {
+      "before_save": "dfa15ff8be65aed819e85929f0da39348c4004d61a66d2bcbfc0091ec6160c51",
+      "after_reload": "dfa15ff8be65aed819e85929f0da39348c4004d61a66d2bcbfc0091ec6160c51",
+      "rows": 21
+    },
+    "audit": {
+      "before_save": "666e3d0bddc36d4555b4bd730c7792465c333673ebbabbc049f65f61a2fb0f09",
+      "after_reload": "666e3d0bddc36d4555b4bd730c7792465c333673ebbabbc049f65f61a2fb0f09",
+      "rows": 103
+    },
+    "tiles": {
+      "before_save": "50948a53a608c20c521d0d35e3448b66c980afdf8b0b6802f74dec2ca3ef6262",
+      "after_reload": "50948a53a608c20c521d0d35e3448b66c980afdf8b0b6802f74dec2ca3ef6262",
+      "rows": 3404
+    }
+  },
+  "opening": {
+    "name": "ai_challenge_08_egypt_ice_deity_t1",
+    "sha256": "889b5d9c60ea0afb9e26c15a6dff0e00d3818bc21b4f53d258ba5b58cf4c778a",
+    "civilization": "egypt",
+    "seed": 20260408,
+    "turn": 1,
+    "run_started": false
+  }
+}

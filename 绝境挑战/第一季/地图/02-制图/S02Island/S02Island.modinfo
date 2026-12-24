@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Mod id="63936292-38b1-4eb4-af41-00153d14e402" version="1">
+ <Properties>
+  <Name>S01 02 | Castaway</Name><Description>Six fixed starting positions, Small, Gathering Storm.</Description>
+  <Authors>Civ6 Arena</Authors><AffectsSavedGames>0</AffectsSavedGames><CompatibleVersions>2.0</CompatibleVersions>
+ </Properties>
+ <FrontEndActions><UpdateDatabase id="Island02Setup"><File>Island02.xml</File></UpdateDatabase></FrontEndActions>
+ <InGameActions><ImportFiles id="Island02Script"><File>Island02.lua</File></ImportFiles></InGameActions>
+ <Files><File>Island02.xml</File><File>Island02.lua</File></Files>
+</Mod>

@@ -15,3 +15,10 @@ audit/context/*.txt text eol=lf
 docs/**/*.md text eol=lf
 .codex/skills/verify-civ6/scripts/verify_knowledge.py text eol=lf
 audit/agent_text/**/*.jsonl text eol=lf
+
+# Preserve saves, screenshots, scenario verification data and game reports.
+*.Civ6Save binary
+/绝境挑战/第一季/** text=auto eol=lf
+/绝境挑战/第一季/**/*.Civ6Save binary
+/games/2026-12-24-qin-island/** text=auto eol=lf
+/games/2026-12-24-qin-island/**/*.jpg binary

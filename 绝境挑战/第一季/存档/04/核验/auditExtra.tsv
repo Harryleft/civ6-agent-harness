@@ -1,0 +1,40 @@
+gold	10
+0	CIVILIZATION_GREECE	LEADER_GORGO	1543611863	false
+1	CIVILIZATION_MACEDON	LEADER_ALEXANDER	1543611863	false
+2	CIVILIZATION_PERSIA	LEADER_CYRUS	1543611863	false
+3	CIVILIZATION_OTTOMAN	LEADER_SULEIMAN	1543611863	false
+4	CIVILIZATION_PHOENICIA	LEADER_DIDO	1543611863	false
+5	CIVILIZATION_SCOTLAND	LEADER_ROBERT_THE_BRUCE	1543611863	false
+view	31	9	false
+view	32	9	true
+view	33	9	true
+view	34	9	false
+view	31	10	true
+view	32	10	true
+view	33	10	true
+view	34	10	false
+view	35	10	false
+view	30	11	true
+view	31	11	true
+view	32	11	true
+view	33	11	true
+view	34	11	false
+view	35	11	false
+view	30	12	false
+view	31	12	true
+view	32	12	true
+view	33	12	true
+view	34	12	false
+view	35	12	false
+view	36	12	false
+view	30	13	false
+view	31	13	true
+view	32	13	true
+view	33	13	true
+view	34	13	false
+view	35	13	false
+view	31	14	true
+view	32	14	true
+view	33	14	true
+view	34	14	true
+view	35	14	true

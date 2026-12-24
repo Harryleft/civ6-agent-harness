@@ -1,0 +1,7 @@
+trader	32	22
+
+path	12	LOC_CITY_NAME_NIANI	LOC_CITY_NAME_RA_KEDET
+can_trade	true	gold per turn	6
+
+gold per turn	11
+route	0	2	65536	65536
