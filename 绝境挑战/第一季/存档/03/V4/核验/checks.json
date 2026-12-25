@@ -1,0 +1,29 @@
+{
+  "SHA256": {
+    "ai_challenge_03_rome_raids_v3_deity_t1.Civ6Save": "0876e37dd55861baed6f37c8de73125770154f0ca66d73ded9f8c305d154cc76",
+    "ai_challenge_03_rome_raids_v4_hell_deity_t1.Civ6Save": "a0d95437c9d361acb1fcb65d065a408b4ef7923f7209250dfa216b32b5b355d0"
+  },
+  "八环内不穿营地": {
+    "V3": {
+      "可达陆格含起点": 191,
+      "其中距起点至少四格": 154
+    },
+    "V4": {
+      "可达陆格含起点": 23,
+      "其中距起点至少四格": 0
+    }
+  },
+  "拥有进攻型军事特性的对手数": {
+    "V3": 0,
+    "V4": 5
+  },
+  "直线格距": {
+    "LEADER_TRAJAN": 0,
+    "LEADER_MONTEZUMA": 10,
+    "LEADER_GENGHIS_KHAN": 12,
+    "LEADER_ALEXANDER": 13,
+    "LEADER_SHAKA": 12,
+    "LEADER_HARDRADA": 15
+  },
+  "最近城邦格距": 18
+}

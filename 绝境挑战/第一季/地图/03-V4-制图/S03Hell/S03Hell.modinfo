@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Mod id="27fdfb6e-99c0-44b6-b420-7e32a68d0403" version="4">
+ <Properties>
+  <Name>S03 Rome Hell V4</Name>
+  <Description>第三关地狱版制图工具，封存后移除。</Description>
+  <Authors>Civ6 Arena</Authors><AffectsSavedGames>0</AffectsSavedGames><CompatibleVersions>2.0</CompatibleVersions>
+ </Properties>
+ <FrontEndActions><UpdateDatabase id="S03HellSetup"><File>S03Hell.xml</File></UpdateDatabase></FrontEndActions>
+ <InGameActions><ImportFiles id="S03HellScript"><File>S03Hell.lua</File></ImportFiles></InGameActions>
+ <Files><File>S03Hell.xml</File><File>S03Hell.lua</File></Files>
+</Mod>
