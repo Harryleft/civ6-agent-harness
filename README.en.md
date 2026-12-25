@@ -22,10 +22,12 @@ Where should the first city go? What should it research first? What if a neighbo
 
 [Download all ten saves](https://github.com/Harryleft/civ6-agent-harness/releases/download/v1.3.0/season-1-saves.zip) · [Spoiler-free rules](绝境挑战/第一季/RULES.en.md) · [Scenario guide and maps in Chinese, with spoilers](绝境挑战/第一季/README.md)
 
+**Diplomatic Victory is disabled for Season 1 scoring.** Only Science, Culture, Domination, Religious and Score victories count. Older saves may still allow a Diplomatic Victory in-game. Earlier reports retain their original results.
+
 Nine games start on turn 1. The tenth puts you in charge of a Roman empire in crisis on turn 267. Extract the ZIP, copy a `.Civ6Save` into your single-player saves folder, and load it in Gathering Storm. For a blind run, give the agent only the rules, level number, selected save, tools and budget.
 
 <details>
-<summary>Level 02 first attempt and game report (spoilers)</summary>
+<summary>Level 02 first attempt under the previous rules (spoilers)</summary>
 
 Qin founded just two cities. On turn 304, China trailed Portugal 17–18. All three of China's votes matched the final World Congress resolutions. China won a Diplomatic Victory on turn 305, 20–16, and earned the hidden achievement “Second Home.”
 
