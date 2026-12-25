@@ -7,6 +7,7 @@ import re
 from civ_mcp.lua._helpers import (_LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE, _LUA_VISIBLE_UNIT,
                                   SENTINEL, _bail, _bail_lua, _lua_get_unit)
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
+from civ_mcp.lua._witness import W_CORE
 from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_COMBAT_VISIBILITY, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_INT,
                                     LUA_PROMOTION_AVAILABLE, LUA_READ_SAFE, end_lua)
 from civ_mcp.lua.models import (BuilderInfo, BuilderTask, BuilderTaskReport, CombatEstimate,
@@ -735,7 +736,7 @@ def _build_readiness_action(unit_index: int, kind: str, witness_token: str, *, e
     # short id denotes a slot only when supplied directly by the caller.
     identity = f"unit:GetID()~={unit_index}" if exact_id else f"unit:GetID()%65536~={unit_index % 65536}"
     op, res = ("SKIP_TURN", "SKIPPED") if kind == "skip" else ("FORTIFY", "FORTIFIED")
-    return end_lua(f'''{_lua_get_unit(unit_index)}
+    return end_lua(W_CORE + f'''{_lua_get_unit(unit_index)}
 if unit:GetOwner()~=me or {identity} then {_bail("ERR:UNIT_ID_CHANGED|Runtime unit identity no longer matches")} end
 {_LUA_UNIT_READINESS}
 local ready=unitReady(unit); if ready==nil then {_bail("ERR:READINESS_UNKNOWN|Cannot determine current unit readiness")} end
@@ -755,25 +756,46 @@ end
 if not op then {_bail("ERR:OPERATION_UNAVAILABLE|Native unit operation missing")} end
 if not ok or type(allowed)~="boolean" then {_bail("ERR:ELIGIBILITY_UNKNOWN|Native operation eligibility unavailable")} end
 if not allowed then {_bail("ERR:CANNOT_OPERATE|Native unit operation rejected")} end
-__civmcpReadinessRequest={{token="{witness_token}",kind="{kind}",owner=me,id=unit:GetID(),turn=Game.GetCurrentGameTurn(),
- civ=PlayerConfigurations[me]:GetCivilizationTypeName(),seed=GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),label=label}}
-__civmcpReadinessRequest.returned=UnitManager.RequestOperation(unit,op.Hash,{{}})~=false; print("OK:READINESS_REQUESTED|"..label)''')
+wRetire(__civmcpReadinessRequest)
+local r=wScope(me,{{token="{witness_token}",kind="{kind}",id=unit:GetID(),label=label,handlers={{}}}})
+__civmcpReadinessRequest=r
+local function observe(owner,id,matched)
+ if matched and wEvent(r,__civmcpReadinessRequest,owner,id) then r.started=true end
+end
+if Events and Events.UnitOperationStarted and Events.UnitOperationStarted.Remove then
+ r.handlers.UnitOperationStarted=function(o,id,hash) observe(o,id,hash==op.Hash) end
+end
+if Events and Events.UnitOperationAdded and Events.UnitOperationAdded.Remove and scopeIndex(op.Index) then
+ r.handlers.UnitOperationAdded=function(o,id,_,idx) observe(o,id,idx==op.Index) end
+end
+if not wArm(r) then wRetire(r);r.handlers={{}} end
+r.entered=true
+r.returned=UnitManager.RequestOperation(unit,op.Hash,{{}})~=false; print("OK:READINESS_REQUESTED|"..label)''')
 
 
 def build_unit_readiness_query(unit_index: int, kind: str, witness_token: str) -> str:
-    return end_lua(_LUA_CORE_BUSY + f'''{_LUA_UNIT_READINESS}
-local me=Game.GetLocalPlayer(); local r,u=__civmcpReadinessRequest,UnitManager.GetUnit(me,{unit_index})
-if r and r.token=="{witness_token}" and r.kind=="{kind}" and r.returned==true and r.owner==me and r.turn==Game.GetCurrentGameTurn()
- and r.civ==PlayerConfigurations[me]:GetCivilizationTypeName() and r.seed==GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED") and u and r.id==u:GetID() then
+    return end_lua(W_CORE + _LUA_CORE_BUSY + f'''{_LUA_UNIT_READINESS}
+local me=Game.GetLocalPlayer(); local r,u=__civmcpReadinessRequest,UnitManager.GetUnit(me,{unit_index % 65536})
+if r and r.token=="{witness_token}" and r.kind=="{kind}" and r.returned==true and sameScope(r)
+ and u and u:GetOwner()==me and r.id==u:GetID() then
  local busy=coreBusyText()
  local matched,observed=pcall(function()
   local expected
   if r.kind=="skip" then expected=ActivityTypes.ACTIVITY_HOLD
   elseif r.kind=="fortify" then expected=ActivityTypes.ACTIVITY_SLEEP end
-  return type(expected)=="number" and expected%1==0 and UnitManager.GetActivityType(u)==expected
+  local actual=UnitManager.GetActivityType(u)
+  if scopeInteger(expected) and actual==expected then return true end
+  -- 驻防可能仍在执行，也可能转入警戒。额外状态必须匹配本次指令的原生事件。
+  if r.started~=true or not scopeInteger(actual) then return false end
+  return actual==ActivityTypes.ACTIVITY_OPERATION or actual==ActivityTypes.ACTIVITY_HOLD
+   or (r.label=="FORTIFIED" and actual==ActivityTypes.ACTIVITY_SENTRY)
  end)
  if matched and observed==true then
+  if busy=="false" and unitReady(u)==false then wRetire(r) end
   print("READINESS|"..r.token.."|"..r.owner.."|"..r.id.."|ready:"..tostring(unitReady(u)).."|busy:"..busy.."|result:"..r.label)
+ else
+  local ok,act=pcall(function() return UnitManager.GetActivityType(u) end)
+  print("READINESS_OBSERVED|activity:"..tostring(ok and act).."|started:"..tostring(r.started==true).."|ready:"..tostring(unitReady(u)))
  end
 end''')
 

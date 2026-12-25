@@ -1,6 +1,7 @@
 """GameState plus real Lua 5.1, with only the native engine simulated."""
 import asyncio
 
+import pytest
 from lupa.lua51 import LuaRuntime, LuaError as NativeLuaError
 
 from civ_api import GameState
@@ -58,6 +59,44 @@ addUnit(196608,true,0,0)
 
     async def execute_read(self, code):
         raise AssertionError('native unit readiness belongs to InGame')
+
+
+@pytest.mark.parametrize("activity", ["ACTIVITY_OPERATION", "ACTIVITY_SENTRY"])
+def test_fortify_confirms_operation_event_with_slot_only_lookup(activity):
+    conn = ReadyConn()
+    conn.lua.globals().observed_activity = activity
+    conn.lua.execute("""
+ActivityTypes.ACTIVITY_SENTRY=-793848223
+UnitManager.GetUnit=function(owner,idx) if idx==0 then return units[196608] end end
+Events={UnitOperationStarted={Add=function(f) started=f end,Remove=function(f) if started==f then started=nil end end}}
+UnitManager.RequestOperation=function(u,op)
+    table.insert(submissions,{id=u.id,op=op})
+    u.ready=false; u.activity=ActivityTypes[observed_activity]
+    started(0,u.id,op)
+end
+""")
+    result = asyncio.run(GameState(conn).fortify_unit(196608))
+    assert result.startswith("FORTIFIED|unit:196608|ready:false")
+    assert conn.lua.eval("#submissions==1 and started==nil")
+
+
+def test_fortify_operation_requires_matching_unit_and_operation():
+    from civ_mcp.lua.units import build_fortify_unit, build_unit_readiness_query
+
+    conn = ReadyConn()
+    conn.lua.execute("""
+deferred=true
+GameInfo.UnitOperations.UNITOPERATION_FORTIFY.Index=9
+Events={UnitOperationAdded={Add=function(f) added=f end,Remove=function() end}}
+""")
+    asyncio.run(conn.execute_write(build_fortify_unit(196608, "tok")))
+    query = build_unit_readiness_query(196608, "fortify", "tok")
+    conn.lua.execute("ActivityTypes.ACTIVITY_SENTRY=-793848223;units[196608].activity=ActivityTypes.ACTIVITY_SENTRY;units[196608].ready=false")
+    for args in ("0,0,0,9", "1,196608,0,9", "0,196608,0,8"):
+        conn.lua.execute(f"added({args})")
+        assert not any(r.startswith("READINESS|") for r in asyncio.run(conn.execute_write(query)))
+    conn.lua.execute("added(0,196608,0,9)")
+    assert "READINESS|tok|0|196608|ready:false|busy:false|result:FORTIFIED" in asyncio.run(conn.execute_write(query))
 
 
 def test_fortify_uses_native_sleep_when_fortify_is_explicitly_ineligible():
