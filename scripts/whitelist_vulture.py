@@ -154,6 +154,7 @@ verify_victory_bounds
 
 # Explicit civ_mcp.lua re-exports, including dynamically generated DTOs.
 AgendaInfo
+AirDefenseResult
 AppointedGovernor
 BLOCKING_TOOL_MAP
 BeliefInfo
@@ -733,6 +734,7 @@ scenario  # tests/test_scenario_actions.py::scenario
 quick_confirmation  # tests/test_scope_observation_recovery.py::quick_confirmation
 log_tool_call  # tests/test_server.py::FakeLogger.log_tool_call
 isolated_server  # tests/test_server.py::isolated_server
+tower_pair  # tests/test_siege_tower.py::tower_pair
 raid  # tests/test_sinbad.py::raid
 slinger  # tests/test_slinger_kill.py::slinger
 quick  # tests/test_soothsayer.py::quick
