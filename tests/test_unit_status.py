@@ -106,8 +106,11 @@ def test_scout_active_operation_is_read_each_turn_independently_of_request_and_p
     conn.lua.execute("u.GetX=function() return 22 end;u.moves=0")
     conn.core.lua.execute("x=22;op=-1676983098;pending=true")
     assert active() is True
-    conn.lua.execute("turn=42")
-    conn.core.lua.execute("turn=42;GameInfo.UnitOperations.UNITOPERATION_AUTOMATE_EXPLORE.Hash=27;op=27")
+    conn.lua.execute("turn=42;u.moves=6")
+    conn.core.lua.execute("turn=42;moves=6")
+    next_turn = asyncio.run(state.get_unit_status(196608))["data"]
+    assert (next_turn["turn"], next_turn["x"], next_turn["moves"], next_turn["auto_exploring"]) == (42, 22, 6, True)
+    conn.core.lua.execute("GameInfo.UnitOperations.UNITOPERATION_AUTOMATE_EXPLORE.Hash=27;op=27")
     assert active() is True
     conn.core.lua.execute("op=10;GameInfo.UnitOperations[10]={Hash=10,OperationType='UNITOPERATION_MOVE_TO'}")
     assert active() is False
