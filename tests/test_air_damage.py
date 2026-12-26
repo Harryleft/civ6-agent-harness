@@ -87,6 +87,9 @@ def test_actual_anti_air_and_interceptor_are_separate(city, fast_action_confirma
     report = air_strike("", city)
     assert "|anti_air_damage:17|interceptor_damage:6" in report
     assert "|interceptor:observed" in report
+    assert "|anti_air_source:2:65548:UNIT_ANTIAIR_GUN" in report
+    assert "|interceptor_source:2:65549:UNIT_FIGHTER" in report
+    assert ("|defender_source:unknown" if city else "|defender_source:2:5111813:UNIT_SWEDEN_CAROLEAN") in report
 
 
 def test_cruiser_as_defender_not_anti_air_role(fast_action_confirmation):
@@ -97,6 +100,8 @@ result[13][15].player=-1;result[13][15].id=-1;result[13][16]=1024
 result[14][15].player=-1;result[14][15].id=-1;result[14][16]=9999
 """, setup="enemyInfo.UnitType='UNIT_MISSILE_CRUISER'")
     assert "|defender_damage:23|anti_air_damage:unknown|interceptor_damage:unknown" in report
+    assert "|defender_source:2:5111813:UNIT_MISSILE_CRUISER" in report
+    assert "|anti_air_source:unknown|interceptor_source:unknown" in report
 
 
 @pytest.mark.parametrize("change", [
@@ -120,6 +125,7 @@ result[14][15].player=-1;result[14][15].id=-1;result[14][16]=9999
 def test_untrusted_damage_does_not_replace_unknown(change, fast_action_confirmation):
     report = air_strike(change)
     assert "|anti_air_damage:unknown" in report, report
+    assert "|anti_air_source:unknown" in report and "UNIT_ANTIAIR_GUN" not in report
 
 
 def test_unavailable_combat_event_leaves_confirmed_attack_intact(fast_action_confirmation):
@@ -162,8 +168,10 @@ def test_invalid_interceptor_slot_cannot_hide_valid_ground_defense(fast_action_c
 strike[2]={playerID=-1,componentID=-1,componentType=0}
 result[14]=role(strike[2],8943)
 result[13][16]=23
-""")
+""", setup="GameInfo.Units[3].UnitType='UNIT_MOBILE_SAM';GameInfo.Units[4].UnitType='UNIT_JET_FIGHTER'")
     assert "|anti_air_damage:23|interceptor_damage:unknown" in report
+    assert "|anti_air_source:2:65548:UNIT_MOBILE_SAM|interceptor_source:unknown" in report
+    assert "UNIT_JET_FIGHTER" not in report
 
 
 def test_interturn_interleaved_combat_does_not_claim_the_wrong_source(clock):
@@ -184,3 +192,56 @@ UnitManager.GetUnit=function(owner,index)
 end
 """)
     assert "anti_air_damage:21, interceptor_damage:15" in report
+
+
+@pytest.mark.parametrize("change", [
+    "gun.GetOwner=function() return 3 end",
+    "gun.GetID=function() return 131084 end",
+    "GameInfo.Units[3].UnitType='UNIT_MOBILE_SAM'",
+    "GameInfo.Units[3].UnitType='invalid|name'",
+    "PlayersVisibility[0].IsUnitVisible=function(_,u) return u~=gun end",
+    "gun.GetX=function() return 18 end;PlayersVisibility[0].IsVisible=function(_,x) return x~=18 end",
+    "strike[3].componentID=131084",
+])
+def test_source_change_during_playback_preserves_independent_interceptor(change, fast_action_confirmation):
+    setup = "local fire=resolve;resolve=function() fire(); " + change + " end"
+    report = air_strike("", setup=setup)
+    assert "|anti_air_source:unknown|interceptor_source:2:65549:UNIT_FIGHTER" in report
+    assert "UNIT_ANTIAIR_GUN" not in report and "UNIT_MOBILE_SAM" not in report
+
+
+def test_newly_visible_fighter_cannot_supply_an_earlier_source(fast_action_confirmation):
+    report = air_strike("", setup='''
+PlayersVisibility[0].IsUnitVisible=function(_,u) return u~=jet or revealed==true end
+local fire=resolve
+resolve=function() fire(); revealed=true end
+''')
+    assert "|anti_air_source:2:65548:UNIT_ANTIAIR_GUN|interceptor_source:unknown" in report
+    assert "UNIT_FIGHTER" not in report
+
+
+def test_visibility_lost_while_reading_type_hides_identity(fast_action_confirmation):
+    report = air_strike("", setup="""
+PlayersVisibility[0].IsUnitVisible=function(_,u) return u~=gun or not hidden end
+gun.GetType=function() if attacks==0 and actual==nil then hidden=true end;return 3 end
+""")
+    assert "|anti_air_source:unknown" in report and "UNIT_ANTIAIR_GUN" not in report
+
+
+def test_broken_fighter_lookup_cannot_erase_visible_battery(fast_action_confirmation):
+    report = air_strike("jet.GetType=function() error('unreadable') end")
+    assert "|anti_air_damage:17|interceptor_damage:unknown" in report
+    assert "|anti_air_source:2:65548:UNIT_ANTIAIR_GUN|interceptor_source:unknown" in report
+
+
+def test_legacy_air_receipt_retains_damage_without_adding_identities(fast_action_confirmation):
+    report = air_strike("", setup="""
+local send=UnitManager.RequestOperation
+UnitManager.RequestOperation=function(...)
+ send(...)
+ local r=__civmcpUnitAttack
+ r.airDamage="AIR_DAMAGE|"..r.token.."|23|0|17|6"
+end
+""")
+    assert "|defender_damage:0|anti_air_damage:17|interceptor_damage:6" in report
+    assert "|defender_source:unknown|anti_air_source:unknown|interceptor_source:unknown" in report
