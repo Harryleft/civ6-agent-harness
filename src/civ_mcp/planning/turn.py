@@ -232,7 +232,9 @@ def turn_model(frame, config, *, focus=None):
         limits[key] = positive_amount(overview[key]) - positive_amount(reserve.get(key, 0))
         require(limits[key] >= 0, "Reserve exceeds balance")
     cities = {c["city_id"]: c for c in data["cities"]["cities"]}
-    unknown_queue = any(c["currently_building"] == "QUEUE_CURRENT_ITEM_UNKNOWN" for c in cities.values())
+    queued = {c["currently_building"] for c in cities.values()}
+    unknown_queue = "QUEUE_CURRENT_ITEM_UNKNOWN" in queued
+    milestones = {p["project_type"]: p for p in victory.get("space_projects", [])}
     for k in data:
         if k.startswith("production_"):
             require(k in {f"production_{i}" for i in cities}, "Foreign production section")
@@ -287,6 +289,20 @@ def turn_model(frame, config, *, focus=None):
                     return omit(action, "missing_resource_cost_or_stock")
                 costs[resource] = integer(amount)
 
+        if item in milestones:
+            project = milestones[item]
+            if project["status"] == "completed" or (project.get("completed_count") or 0) > 0:
+                return omit(action, "project_completed")
+            if not action.startswith("keep:"):
+                if item in queued or project["status"] == "building":
+                    return omit(action, "project_already_queued")
+                if unknown_queue:
+                    if "production_queues" not in missing:
+                        missing.append("production_queues")
+                    return omit(action, "unknown_project_queue")
+            budget = "limit:" + item
+            limits[budget] = min(limits.get(budget, 1), 1)
+            costs[budget] = 1
         if item in ("UNIT_TRADER", "UNIT_SPY") and not action.startswith("keep:"):
             roster, budget = ("trade", "new_traders") if item == "UNIT_TRADER" else ("spies", "new_spies")
             needed = []
@@ -409,6 +425,10 @@ def turn_model(frame, config, *, focus=None):
                             "Inconsistent purchase quote")
                     add(options, name, f"buy:{currency}:{action}", 0,
                         {currency: positive_amount(quote["cost"])}, material=item.get("strategic_cost"))
+        if (city.get("queue_size") or 0) > 1 and any(o["name"].startswith("produce:") for o in options):
+            warnings.append(f"City {city_id} has {city['queue_size']} orders. Before changing production, read "
+                            f"city queue {city_id} and check later orders. To replace only the first, use "
+                            f"city queue-replace {city_id} 1 <item> [--x X --y Y] --expect <revision>.")
     if buy:
         for unit in data["units"]:
             if unit["can_upgrade"] is True and unit["upgrade_target"] in values:
