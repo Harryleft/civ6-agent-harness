@@ -77,6 +77,15 @@ local function cruiserCombat(data)
     end
     return hit
 end
+local function cruiserAircraftDefender(r,damage)
+    local target=r.result.target
+    if target.player~=me or target.type~=ComponentType.UNIT or target.id==r.battery then return end
+    local u=airSourceUnit(target,me)
+    local info=u and GameInfo.Units[u:GetType()]
+    if info and info.Domain=="DOMAIN_AIR" and info.UnitType:match("^UNIT_[A-Z0-9_]+$") then
+        r.airDefender=table.concat({target.id,info.UnitType,damage},"|")
+    end
+end
 local function visibleDamage(plane)
     local value=plane:GetDamage()
     if integer(value) and value>=0 and value<=plane:GetMaxDamage() then return value end

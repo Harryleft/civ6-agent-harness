@@ -411,3 +411,66 @@ def test_end_only_playback_with_the_same_cruiser_in_conflicting_roles_cannot_cre
     conn = visible_raid("combat({[0]=plane,[1]=carrier,[2]=aa,[3]=aa})")
     report = asyncio.run(GameState(conn).end_turn())
     assert "It covered" not in report and "also the defender" not in report
+
+
+def deck_raids(tail, setup=""):
+    conn = visible_raid("""
+cover()
+result[12][16]=33
+result[13][16]=21
+attacker[17]=54;attacker[20]=54
+hpLoss=0
+strike();start(carrier,aa)
+damage(0,ship.id,34,0);damage(1,plane.componentID,54,0);hpLoss=54
+nextPlane={componentID=196613,playerID=1,componentType=1}
+result[11]={[15]={player=1,type=1,id=nextPlane.componentID},[17]=49,[20]=49,[19]=100}
+result[12][16]=26;result[13][16]=23
+strike()
+playback(carrier,aa)
+plane=nextPlane
+start(carrier,aa)
+damage(0,ship.id,68,34);damage(1,plane.componentID,49,0)
+""" + tail)
+    conn.escort_target = "UNIT_JET_FIGHTER"
+    conn.native.lua.execute("""
+GameInfo.Units[9]={UnitType="UNIT_JET_FIGHTER",Domain="DOMAIN_AIR",FormationClass="FORMATION_CLASS_AIR"}
+local nextUnit=setmetatable({GetID=function() return 196613 end},{__index=aircraft})
+local lookup=UnitManager.GetUnit
+UnitManager.GetUnit=function(owner,id)
+ if owner==1 and id==5 then return nextUnit end
+ return lookup(owner,id)
+end
+PlayersVisibility[0].IsUnitVisible=function(_,u) return u==aircraft or u==nextUnit and nextVisible end
+""" + setup)
+    return conn
+
+
+def test_next_combat_before_first_end_keeps_visible_raid_and_hides_unseen_aircraft(clock):
+    report = asyncio.run(GameState(deck_raids("")).end_turn())
+    assert "id:131073) took 54 damage" in report and "anti_air_damage:21" in report, report
+    assert "defender_damage:33" in report and "UNIT_JET_FIGHTER (id:327683)" in report
+    assert "It covered UNIT_AIRCRAFT_CARRIER" not in report and "引擎未提供独立证据" not in report
+    assert "196613" not in report and "anti_air_damage:23" not in report
+
+
+def test_two_visible_overlapping_air_results_bind_to_their_own_playback(clock):
+    report = asyncio.run(GameState(deck_raids("playback(carrier,aa)", "nextVisible=true")).end_turn())
+    assert report.count("Incoming aircraft") == 2, report
+    first, second = report.split("Incoming aircraft")[1:]
+    assert "id:131073" in first and "anti_air_damage:21" in first and "defender_damage:33" in first
+    assert "id:196613" in second and "anti_air_damage:23" in second and "defender_damage:26" in second
+
+
+def test_deck_raid_no_longer_visible_at_turn_readback_cannot_expose_enemy(clock):
+    conn = deck_raids("playback(carrier,aa);nextVisible=false", "nextVisible=true")
+    report = asyncio.run(GameState(conn).end_turn())
+    assert "anti_air_damage:21" in report and "defender_damage:33" in report
+    assert "196613" not in report and "anti_air_damage:23" not in report
+
+
+def test_deck_defender_requires_same_type_as_own_roster(clock):
+    conn = deck_raids("")
+    conn.escort_target = "UNIT_AIRCRAFT_CARRIER"
+    report = asyncio.run(GameState(conn).end_turn())
+    assert "anti_air_damage:21" in report
+    assert "defender_damage:33" not in report and "It covered" not in report

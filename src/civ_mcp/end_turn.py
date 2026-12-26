@@ -62,7 +62,7 @@ def _air_defense_results(rows: list[str], token: str, me: int, before: lq.TurnSn
     results: dict[int, list[lq.AirDefenseResult]] = {}
     for row in dict.fromkeys(r for r in rows if r.startswith(f"AIR_RESULT|{token}|")):
         fields = row.split("|")
-        if len(fields) != 11 or fields[8] not in {"0", "1"}:
+        if len(fields) not in (11, 14) or fields[8] not in {"0", "1"}:
             continue
         try:
             uid, owner, plane = (native_integer(fields[i], minimum=0, maximum=2**32 - 1) for i in (2, 4, 5))
@@ -81,6 +81,12 @@ def _air_defense_results(rows: list[str], token: str, me: int, before: lq.TurnSn
                     aa = None if fields[9] == "?" else native_integer(fields[9], minimum=0, maximum=new - old)
                     fighter = None if fields[10] == "?" else native_integer(fields[10], minimum=0, maximum=new - old - (aa or 0))
                     result.anti_air_damage, result.interceptor_damage = aa, fighter
+                    if len(fields) == 14 and fields[3] == "UNIT_MISSILE_CRUISER":
+                        target = native_integer(fields[11], minimum=0, maximum=2**32 - 1)
+                        defender = before.units.get(target)
+                        if target != uid and defender and defender.unit_type == fields[12]:
+                            damage = native_integer(fields[13], minimum=0, maximum=new - old - (aa or 0) - (fighter or 0))
+                            result.defender_id, result.defender_damage = target, damage
                 except ValueError:
                     pass
             results.setdefault(uid, []).append(result)

@@ -348,6 +348,7 @@ local function visibleAircraft(owner,id)
     if u and vis:IsUnitVisible(u)==true and vis:IsVisible(u:GetX(),u:GetY())==true and u:GetID()==id
         and u:GetOwner()==owner and GameInfo.Units[u:GetType()].Domain=="DOMAIN_AIR" then return u end
 end
+production.visibleAircraft=visibleAircraft
 local raid,aircraft=nil,{}
 local function aircraftHistory(owner,id)
     local key=owner..":"..id
@@ -355,18 +356,33 @@ local function aircraftHistory(owner,id)
     return aircraft[key]
 end
 """ + LUA_CRUISER_DEFENSE + """
-local pendingAir,pendingCruiser
 local function onCombatResult(data)
     if not inDefenseWindow() then return end
-    if raid then raid.hit=nil;raid.initial=nil;raid.cruiser=nil;return end
-    if hasCruiser then
-        local ok,contact=pcall(cruiserCombat,data)
-        pendingCruiser=pendingAir==nil and ok and contact or nil
+    local ok,result=pcall(airResult,data)
+    if not ok then result=nil end
+    if raid and (not result or result.actor.player==raid.owner and result.actor.id==raid.id) then
+        raid.hit=nil;raid.initial=nil;raid.cruiser=nil;return
     end
-    local ok,e=pcall(airResult,data)
-    if pendingAir~=nil or not ok or not e or e.actor.player==me then
-        pendingAir=false
-    else pendingAir=e end
+    local direct
+    if hasCruiser then
+        local valid,contact=pcall(cruiserCombat,data)
+        if valid then direct=contact end
+    end
+    if not result and not direct then return end
+    local owner=result and result.actor.player or direct.owner
+    local id=result and result.actor.id or direct.aircraft
+    if owner==me then return end
+    local history=aircraftHistory(owner,id)
+    history.pending=history.pending==nil and {result=result,direct=direct} or false
+end
+local function takeAirResult(data)
+    local side=data[CombatVisType.ATTACKER]
+    if type(side)~="table" or side.componentType~=ComponentType.UNIT
+        or not integer(side.playerID) or not integer(side.componentID) then return end
+    local history=aircraftHistory(side.playerID,side.componentID)
+    local pending=history.pending
+    history.pending=nil
+    return pending
 end
 local function playbackDefender(data)
     local target=data[CombatVisType.DEFENDER]
@@ -401,12 +417,11 @@ local function startRaid(data,result,direct)
     end
 end
 local function onCombatBegin(data)
-    local result,direct=pendingAir,pendingCruiser
-    pendingAir,pendingCruiser=nil,nil
     if not inDefenseWindow() then return end
     local overlap=raid~=nil
     raid=false
-    if not overlap and type(data)=="table" then pcall(startRaid,data,result,direct) end
+    local ok,pending=pcall(takeAirResult,data)
+    if not overlap and ok then pcall(startRaid,data,pending and pending.result,pending and pending.direct) end
 end
 local function onAircraftDamage(owner,id,new,old)
     if not raid or not raid.history or owner~=raid.owner or id~=raid.id or not inDefenseWindow() then return end
@@ -445,8 +460,9 @@ local function navalDefender(data,id,kind)
 end
 local function onAirDefense(data)
     local r=raid
-    raid,pendingAir,pendingCruiser=nil,nil,nil
+    raid=nil
     if not inDefenseWindow() or type(data)~="table" then return end
+    if not r then pcall(takeAirResult,data) end
     pcall(participant,data,"INTERCEPTOR",production.interceptors)
     local ok,battery,kind,domain=pcall(participant,data,"ANTI_AIR",production.airDefense)
     if r==false then return end
@@ -467,6 +483,9 @@ local function onAirDefense(data)
             if valid and hit and hit.aa==r.hit.aa then
                 r.aa=hit.aa
                 if hit.interceptor==r.hit.interceptor then r.interceptor=hit.interceptor end
+                if kind=="UNIT_MISSILE_CRUISER" and hit.defender~=nil and hit.defender==r.hit.defender then
+                    pcall(cruiserAircraftDefender,r,hit.defender)
+                end
             end
         end
         production.airResults[#production.airResults+1]=r
@@ -591,8 +610,14 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
                     killed=ok and unit==nil
                 end
                 local damage=raid.old and not raid.ambiguous
+                if damage and raid.result and raid.kind=="UNIT_MISSILE_CRUISER" and not killed then
+                    local ok,plane=pcall(r.visibleAircraft,raid.owner,raid.id)
+                    damage=ok and plane~=nil
+                end
                 if killed or damage then
-                    print(table.concat({{"AIR_RESULT",r.token,raid.battery,raid.kind,raid.owner,raid.id,damage and raid.old or "?",damage and raid.new or "?",killed and "1" or "0",raid.aa or "?",raid.interceptor or "?"}},"|"))
+                    local row={{"AIR_RESULT",r.token,raid.battery,raid.kind,raid.owner,raid.id,damage and raid.old or "?",damage and raid.new or "?",killed and "1" or "0",raid.aa or "?",raid.interceptor or "?"}}
+                    if raid.airDefender then row[#row+1]=raid.airDefender end
+                    print(table.concat(row,"|"))
                 end
             end
         end

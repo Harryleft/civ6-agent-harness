@@ -2107,6 +2107,9 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                             aa = raid.anti_air_damage if raid.anti_air_damage is not None else "unknown"
                             fighter = raid.interceptor_damage if raid.interceptor_damage is not None else "unknown"
                             source = f"anti_air_damage:{aa}, interceptor_damage:{fighter}"
+                        if raid.defender_id is not None:
+                            defender = before.units[raid.defender_id]
+                            source += f", defender_damage:{raid.defender_damage} by {defender.unit_type} (id:{raid.defender_id})"
                         damage = f"took {delta} damage during playback ({raid.old_damage} to {raid.new_damage}, {source})"
                     kill = "shot down by this unit" if raid.shot_down else "kill unconfirmed"
                     details.append(f"Incoming aircraft (player {raid.owner}, id:{raid.aircraft_id}) {damage}, {kill}.")

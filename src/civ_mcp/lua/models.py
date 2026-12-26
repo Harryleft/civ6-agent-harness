@@ -166,7 +166,7 @@ CitySnapshot = _dto('CitySnapshot', (
     'pillaged_buildings: list[str] | None = None; project_conversion: tuple[str, str] | None = None; growth_multiplier: float | None = None; '
     'damaged_district_sites: list[str] | None = None'
 ))
-AirDefenseResult = _dto('AirDefenseResult', 'owner: int; aircraft_id: int; old_damage: int | None; new_damage: int | None; shot_down: bool; anti_air_damage: int | None = None; interceptor_damage: int | None = None')
+AirDefenseResult = _dto('AirDefenseResult', 'owner: int; aircraft_id: int; old_damage: int | None; new_damage: int | None; shot_down: bool; anti_air_damage: int | None = None; interceptor_damage: int | None = None; defender_id: int | None = None; defender_damage: int | None = None')
 TurnSnapshot = _dto('TurnSnapshot', (
     'turn: int; units: dict[int, UnitInfo]; cities: dict[int, CitySnapshot]; current_research: str; current_civic: str; '
     'stockpiles: list[ResourceStockpile] = []; '
