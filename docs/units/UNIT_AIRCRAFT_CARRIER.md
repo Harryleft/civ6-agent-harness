@@ -4,16 +4,19 @@
 
 首批单位　·　海军　·　`UNIT_AIRCRAFT_CARRIER`
 
-按机主与完整机号确认登舰。原舰消失后，按上一回合的甲板名单逐架核对存活、转场和战损。
+按机主与完整机号确认登舰。航母主动近战战沉时，逐架核对战前甲板名单、战斗内移除顺序和战后存活情况。
 
 **确认边界**
 
-- 原舰缺席且有同一玩家、完整舰号的独立战死回执，才报告战死。相邻回合按原甲板名单逐架核对机主、完整机号和当前驻地。
+- 实机 T186（`phaseA/debug.jsonl` #208–250、#288）同格生成的飞机未上舰，转场出去再飞回后，`GetAirUnits()` 才列出两机。航母为标准编队，`GetMilitaryFormation()` 与护航数量分开读取。舰队和无敌舰队的界面后缀不能代替完整舰号。
+- 主动近战只认原请求的交战双方、目标格与战斗起止事件。`Combat` 致命伤害、舰体伤害封顶、移除、由原守方击杀及战后缺席一致时，失去敌方视野仍可确认 `carrier_sunk`。不据此报告敌舰战果。
+- T186 两次满载出击（#291–306、#324–360），航母 6029339 和 6225949 各有两架原甲板机在致命伤后、舰体移除前连续移除，战后均缺席，记作 `removed_with_carrier`。同格同目标的空载舰 6422560 仅自身移除（#378–393）。三次均无飞机独立战死或转场回执。
+- 缺名册、移除不连续、另有飞机动作或身份冲突时不认定随舰移除。跨回合仅在原舰缺席且独立战死回执匹配舰主和完整舰号时确认战沉，按原甲板名单另查飞机去向。
 - 仅当通知目标有效、机主和机号匹配、回合与名册一致，才标出被迫转场或基地失守损毁。两条战死回执不能证明飞机因舰沉而毁。
 - 历史对局 T216→217 中，航母 5701647 移至 (36,21) 后消失，通知称航母被击杀。四架轰炸机仍在，旧日志缺甲板名册，无法认定它们曾在舰上。
 - 原生转场只接受坐标，城市与航母同格时无法指定降落对象。
 
-实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。上述三次实机事件已离线回放，新回执尚未在游戏中复测。
 
 ```mermaid
 flowchart TD
@@ -32,8 +35,12 @@ flowchart TD
     s12["逐架核对原甲板名单"]
     s13["原机仍在，核对驻地"]
     s14["原机战死或损毁通报"]
-    s15["连带损失待核"]
+    s15["逐机损失原因待核"]
     s16["舰机各有损失回执"]
+    s17["主动近战受致命伤"]
+    s18["出击航母战沉"]
+    s19["原机随舰移除"]
+    s20["空载，仅舰体损失"]
     s0 -.->|"单位进入己方名单"| s1
     s1 -->|"按完整 ID 读取原舰"| s2
     s2 -.->|"飞行甲板等晋升被动扩容"| s2
@@ -47,6 +54,14 @@ flowchart TD
     s9 -->|"同回合补齐原请求证据，<br/>不重发"| s5
     s5 -->|"飞机获准执行空袭"| s6
     s1 -->|"舰艇获准近战"| s6
+    s6 -->|"原舰与守方匹配，舰伤封顶"| s17
+    s17 -->|"原守方击杀，原舰移除<br/>且战后缺席"| s18
+    s17 -->|"战斗冲突或未结束"| s9
+    s9 -->|"原攻击回执补齐，不重发"| s18
+    s18 -->|"原甲板机紧邻舰体先移除<br/>且战后缺席"| s19
+    s18 -->|"战前甲板确认为空"| s20
+    s18 -->|"原机仍在或移除证据不足"| s15
+    s19 ==>|"无逐机击杀或转场事件"| s15
     s1 -->|"原生路径和目标获准"| s7
     s7 -->|"原舰到达目标格"| s1
     s7 -->|"原舰消失，移动结果未明"| s9
@@ -64,6 +79,6 @@ flowchart TD
     s16 ==>|"同回合战损不能证明因果"| s15
 ```
 
-游戏规则与界面　`Units.xml` · `UnitFlagManager.lua` · `WorldInput.lua` · `Notifications.xml` · `NotificationPanel.lua`
+游戏规则与界面　`Units.xml` · `UnitFlagManager.lua` · `UnitPanel.lua` · `WorldInput.lua` · `Notifications.xml` · `NotificationPanel.lua`
 
-仓库实现与验证　[carrier.py](../../src/civ_mcp/lua/carrier.py) · [units.py](../../src/civ_mcp/lua/units.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [test_aircraft_carrier.py](../../tests/test_aircraft_carrier.py) · [test_carrier_interturn.py](../../tests/test_carrier_interturn.py)
+仓库实现与验证　[carrier.py](../../src/civ_mcp/lua/carrier.py) · [units.py](../../src/civ_mcp/lua/units.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [test_aircraft_carrier.py](../../tests/test_aircraft_carrier.py) · [test_carrier_interturn.py](../../tests/test_carrier_interturn.py) · [combat_evidence.py](../../src/civ_mcp/lua/combat_evidence.py) · [战斗监听](../../src/civ_mcp/lua/crash_effects.py) · [回复恢复](../../src/civ_mcp/crash_effects.py) · [test_carrier_attack.py](../../tests/test_carrier_attack.py)

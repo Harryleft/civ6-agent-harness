@@ -9,6 +9,7 @@ from civ_mcp.lua.air_damage import air_damage_fields
 from civ_mcp.lua.siege import parse_city_attack
 from civ_mcp.lua.prize_ships import observed_prize
 from civ_mcp.lua.slinger import slinger_kill
+from civ_mcp.lua.carrier import carrier_loss
 
 
 @dataclass(frozen=True)
@@ -88,12 +89,21 @@ class CombatEvidence:
                 and not target_line and (not receipt or (receipt.startswith("RANGE_ATTACK|") and consumed))):
             victim = (metadata_before.get("target_owner"), metadata_before.get("target_id")) if receipt else None
             kill = slinger_kill(rows, self.siege_token, self.owner, self.entity[1], self.target, victim)
-        if (damaged or consumed or city_started or kill) and core_status == "false":
+        loss = None
+        if (self.entity[0] == "unit" and self.siege_token and core_rows == ["CORE_BUSY|false"]
+                and [line for line in rows if line.startswith("ATTACKER|")] == ["ATTACKER|gone"]
+                and (not receipt or receipt.startswith("MELEE_ATTACK|"))):
+            victim = (metadata_before.get("target_owner"), metadata_before.get("target_id")) if receipt else None
+            loss = carrier_loss(rows, self.siege_token, self.owner, self.entity[1], self.target, victim)
+        if (damaged or consumed or city_started or kill or loss) and core_status == "false":
             damage = ""
             if pre_hp is not None and post_hp is not None and 0 <= post_hp <= pre_hp:
                 damage = f"|damage dealt:{pre_hp-post_hp}"
             health = ""
-            if self.entity[0] == "unit":
+            if loss:
+                receipt = receipt or "MELEE_ATTACK|UNIT_AIRCRAFT_CARRIER"
+                health = "|" + loss
+            elif self.entity[0] == "unit":
                 before = re.search(r"\|(?:your|aircraft) HP:(\d+)(?:\|| CS:)", receipt)
                 hp = metadata.get("hp", "")
                 health = "|attacker_hp:unknown"

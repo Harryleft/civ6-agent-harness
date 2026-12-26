@@ -968,6 +968,10 @@ if original.hussar and original.combat then pcall(function()
   record("UNIT|"..e.UnitType.."|"..(u:GetMaxDamage()-u:GetDamage()).."/"..u:GetMaxDamage().."|owner:"..u:GetOwner().."|id:"..u:GetID().."|now_at:"..px..","..py)
  end
 end) end
+if original.carrierLoss and not attacker then
+ local ok,hit=pcall(original.carrierLoss)
+ if ok and hit then record(hit) end
+end
 if original.slingerKill then
  local ok,hit=pcall(original.slingerKill,attacker)
  if ok and hit then record(hit) end
