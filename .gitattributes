@@ -1,3 +1,6 @@
+/.githooks/* text eol=lf
+/tests/commit-msg.sh text eol=lf
+
 # 知识快照及配套文件按原始字节校验，Windows 检出也必须保持 LF。
 civ6_knowledge/** text eol=lf
 # 胜利复现的原生截图必须按二进制保存，避免全目录文本规则转换换行。

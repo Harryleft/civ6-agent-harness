@@ -1,0 +1,67 @@
+#!/bin/sh
+set -eu
+
+for candidate in .venv/bin/python .venv/Scripts/python.exe python3 python; do
+    if "$candidate" --version >/dev/null 2>&1; then
+        python=$candidate
+        break
+    fi
+done
+: "${python:?提交检查需要 Python 3，请先创建项目虚拟环境。}"
+
+exec "$python" -X utf8 - "$1" <<'PY'
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+types = "功能、修复、重构、文档、测试、构建、维护、回退"
+common_traditional = set(
+    "檔讀寫誤錯復優維護測試構體簡載輸變動態驗證實現數據庫開關閉戰鬥擊敗軍機艦"
+    "隊單個問題條連線錄儲設計調級別刪併發執處顯訊還報碼標準應檢傳遞導過濾緩衝"
+    "資產無視擴點選擇項統類補齊確請長編號與遊戲閃轉時劃圖規總網區間階邏輯員運"
+    "對異狀隱啟漢語輔將僅隨權頁種細聲聯鍵進參預彈藥陸領觸覺風險臺為換範讓務從"
+    "喚鐘蹤續廣經寬結畫節雙亂當適註義絡層賽屬塊歷複製"
+)
+example = "例如「修复：校验 CLI 回合编号」。"
+message = Path(sys.argv[1]).read_bytes()
+if os.environ.get("GIT_EDITOR") != ":":
+    message = re.split(rb"(?m)^\S+ ------------------------ >8 ------------------------\r?$", message, 1)[0]
+    message = subprocess.check_output(["git", "stripspace", "--strip-comments"], input=message)
+try:
+    lines = message.decode("utf-8-sig").strip("\r\n").splitlines()
+except UnicodeDecodeError:
+    sys.exit("提交信息须使用 UTF-8。")
+
+def check_chinese(text, location):
+    prose = re.sub(r"`[^`]+`|https?://\S+|[\w.-]+(?:/[\w.-]+)+", "", text, flags=re.ASCII)
+    han = re.findall(r"[\u3400-\u9fff]", prose)
+    words = re.findall(r"\b[A-Za-z][a-z]+\b", prose)
+    if not han or len(words) > max(3, len(han)):
+        sys.exit(f"{location}须用简体中文说明具体改动，技术标识可保留原文。{example}")
+    traditional = common_traditional.intersection(prose)
+    if traditional:
+        sys.exit(f"{location}含繁体字“{''.join(sorted(traditional))}”，请用简体中文。原样引用的技术标识可用反引号包裹。")
+
+def is_reference(text):
+    if re.fullmatch(r"\(cherry picked from commit [0-9a-f]+\)", text):
+        return True
+    if re.fullmatch(r"(?:Co-authored|Signed-off|Reviewed|Tested|Acked|Reported)-by: .+ <[^<>]+>", text, re.I):
+        return True
+    if re.fullmatch(r"Change-Id: I[0-9a-f]+|(?:Refs|Fixes|Closes):?\s+(?:[\w./-]*#\d+|[A-Z]+-\d+|https?://\S+)", text, re.I):
+        return True
+    item = re.sub(r"^[-*+]\s+", "", text)
+    if re.fullmatch(r"`[^`]+`|https?://\S+|[A-Za-z0-9.-]+[/_][\w./-]+", item, re.ASCII):
+        return True
+    return re.match(r"(?:python3?|uv|pytest|git|civ6)\s+(?:-|run\b|[\w.-]+/)", item)
+
+kind, _, change = (lines[0] if lines else "").partition("：")
+if kind not in types.split("、") or not change.strip():
+    sys.exit(f"提交标题须为“中文类型：具体改动”。可用类型为{types}。{example}")
+check_chinese(change, "标题")
+for number, line in enumerate(lines[1:], 2):
+    text = line.strip()
+    if text and not is_reference(text):
+        check_chinese(text, f"正文第 {number} 行")
+PY
