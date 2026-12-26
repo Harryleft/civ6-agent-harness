@@ -1,6 +1,7 @@
 import re
 
 from civ_mcp.lua._query_lib import LUA_AIR_INTERCEPTOR
+from civ_mcp.lua.vampire import LUA_VAMPIRE_STATE, valid_vampire_state
 from civ_mcp.lua._witness import SENTINEL, W_CORE, j, one_row
 
 # UnitFlagManager.Refresh excludes both dead and pending-removal units.
@@ -95,6 +96,7 @@ __CONTEXT__
   local prior=__civmcpSiege;assert(not prior or prior.closed,"PRIOR_SIEGE_UNRESOLVED")
   local r=wScope(me,{token=__TOKEN__,x=__X__,y=__Y__,handlers={},melee=not isRanged and not isAir,range=attackRange})
   r.actor=siegeActor(unit);assert(r.actor.id%65536==__UNIT__%65536 and (__UNIT__<65536 or r.actor.id==__UNIT__),"ACTOR_CHANGED");r.city=siegeCity(r.x,r.y)
+  if unitInfo.UnitType=="UNIT_VAMPIRE" then r.vampire=r.actor end
   if gdrCityCapture(unitInfo.UnitType,r.city.wall,r.city.garrison,dist) then r.melee=true end
   assert(r.melee or r.city.wall>0 or r.city.garrison>0,"CITY_ALREADY_DEFEATED")
   if r.melee then r.operation=UnitOperationTypes.MOVE_TO
@@ -143,8 +145,9 @@ __CONTEXT__
   local actor=UnitManager.GetUnit(r.owner,r.actor.id%65536)
   if actor then siegeActorIdentity(r,actor) end;siegeCityIdentity(r);if r.conquest then pcall(siegeConquest,r) end;assert(not r.invalid,"COMBAT_ID_CHANGED")
   local s,a=siegeCity(r.x,r.y),actor and siegeActor(actor)
-  if a then assert(a.owner==r.owner and a.id==r.actor.id and a.unitType==r.actor.unitType and siegeSame(a.component,r.actor.component) and not r.removed,"ACTOR_CHANGED")
-  else assert(r.removed,"ACTOR_UNKNOWN") end
+  local vampire,returned=vampireState(r,actor)
+  if a then assert(a.owner==r.owner and a.id==r.actor.id and a.unitType==r.actor.unitType and siegeSame(a.component,r.actor.component) and (not r.removed or returned),"ACTOR_CHANGED")
+  else assert(r.removed and not r.vampire,"ACTOR_UNKNOWN") end
   local captured,terminalCaptured=r.melee and a and s.owner==r.owner and a.x==r.x and a.y==r.y,false
   if not captured and r.activeBefore and r.melee and a and s.owner==r.owner and Map.GetPlotDistance(a.x,a.y,r.x,r.y)==1 then
    local known,conquest=pcall(siegeConquest,r);siegeActorIdentity(r,actor);siegeCityIdentity(r);assert(not r.invalid,"CAPTURE_ID_CHANGED")
@@ -161,7 +164,7 @@ __CONTEXT__
   end
   assert(captured or terminalCaptured or s.wall<r.city.wall or s.garrison<r.city.garrison or a and a.hp<r.actor.hp or r.removed,"CITY_EFFECT_UNCONFIRMED")
   assert(sameScope(r),"FINAL_SCOPE_CHANGED")
-  return "target:"..r.city.owner..":"..r.city.id.."|wall:"..r.city.wall.."->"..s.wall.."|garrison:"..r.city.garrison.."->"..s.garrison.."|owner:"..r.city.owner.."->"..s.owner.."|attacker_hp:"..r.actor.hp.."->"..(a and a.hp or 0)..(terminalCaptured and "|completion:terminal_conquest" or "")
+  return "target:"..r.city.owner..":"..r.city.id.."|wall:"..r.city.wall.."->"..s.wall.."|garrison:"..r.city.garrison.."->"..s.garrison.."|owner:"..r.city.owner.."->"..s.owner.."|attacker_hp:"..r.actor.hp.."->"..(a and a.hp or 0)..vampire..(terminalCaptured and "|completion:terminal_conquest" or "")
  end)
  if ok then
   if r.air then detail=detail..(r.interceptor and "|interceptor:observed" or "|interceptor:unknown") end
@@ -169,15 +172,20 @@ __CONTEXT__
  else print("UNIT_CITY_ATTACK_OBSERVED|"..r.token.."|"..tostring(detail)) end
  print("__END__");return
 end
-'''.replace('__CONTEXT__', _CONTEXT).replace('__TOKEN__', j(token)).replace('__UNIT__', str(unit_id)).replace('__END__', SENTINEL))
+'''.replace('__CONTEXT__', _CONTEXT + LUA_VAMPIRE_STATE).replace('__TOKEN__', j(token)).replace('__UNIT__', str(unit_id)).replace('__END__', SENTINEL))
 
 
 def parse_city_attack(lines: list[str], unit_id: int, token: str) -> str | None:
-    row = one_row(lines, 'UNIT_CITY_ATTACK_CONFIRMED|', (8, 9), forbidden=("UNIT_CITY_ATTACK_OBSERVED|",))
+    row = one_row(lines, 'UNIT_CITY_ATTACK_CONFIRMED|', (8, 9, 10), forbidden=("UNIT_CITY_ATTACK_OBSERVED|",))
     if not row or row[1:3] != [token, str(unit_id)]:
         return None
     if not (re.fullmatch(r'target:\d+:\d+', row[3]) and all(re.fullmatch(l + r':\d+->\d+', v) for l, v in zip(('wall', 'garrison', 'owner', 'attacker_hp'), row[4:8]))):
         return None
-    if len(row) == 9 and row[8] not in {'completion:terminal_conquest', 'interceptor:observed', 'interceptor:unknown'}:
+    extra = row[8:]
+    if extra and extra[-1] == "completion:terminal_conquest":
+        extra.pop()
+    elif extra in (["interceptor:observed"], ["interceptor:unknown"]):
+        extra.clear()
+    if extra and (len(extra) != 1 or not valid_vampire_state(extra[0], unit_id)):
         return None
     return f"UNIT_CITY_ATTACK_CONFIRMED|unit:{unit_id}|" + '|'.join(row[3:])

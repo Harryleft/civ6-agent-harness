@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import shlex
 
 from civ_mcp.devtools.evidence import CommandError
-from civ_mcp.operations import AIR_ACTIONS, CITY_ACTIONS, UNIT_ACTIONS, WMD_TYPES, operation, parse_policy_assignments, validate_arguments
+from civ_mcp.operations import AIR_ACTIONS, CITY_ACTIONS, MODE_ACTIONS, UNIT_ACTIONS, WMD_TYPES, operation, parse_policy_assignments, validate_arguments
 
 GROUPS = {
     "unit": "List units or explicitly issue one unit command.", "city": "Inspect owned cities, per-city religion, workforce and production.",
@@ -115,6 +115,8 @@ _SPECS: dict[str, tuple] = {
              _ua("deploy", "Deploy an aircraft and confirm interception on the target plot."),
              _ua("air-patrol", "Deploy an aircraft on intercept patrol. Uses the same native operation as deploy."),
              _ua("return-to-base", "Return a patrolling aircraft to the selected eligible base and confirm stationing."),
+             *(_ua(key.replace("_", "-"), "Sacrifice an adjacent owned combat unit during Appease the Gods." if key == "soothsayer_sacrifice" else None)
+               for key in MODE_ACTIONS),
              ("action", "unit_action", "Issue one explicit native unit action; prefer a specific unit subcommand when available.",
               (_EU, _A("action", help="Native action name; specific unit subcommands cover the common supported actions"), _COORDS, _A("--improvement", default=S, help="Improvement ID for construction"))),
              ("wmd-status", "get_wmd_status", "Read owned device counts, supported units and silo plots. Target permission is checked on submission."),
@@ -144,10 +146,12 @@ _SPECS: dict[str, tuple] = {
              _ua("concert", "Perform here with a Rock Band. The band can disband."),
              ("artifact-choices", "get_artifact_choices", "Read the next choice, archaeologists, home museum capacity, current excavation eligibility and revealed highlights. No submission or confirmation."),
              ("choose-artifact", "choose_artifact", "Choose a player for the pending artifact or heroic symbol. Checks the new museum or monument slot.", (_EU, _A("artifact_index", type=int), _A("player_id", type=int))),
+             ("mode-actions", "get_mode_actions", "Read native special commands and targets for this unit. Submission rechecks the actor, target and mode conditions.", (_EU,)),
              ("formations", "get_unit_formations", "Read escort/military formation state and native eligible target IDs.", (_EU,)),
              *((n, "set_unit_formation", "Merge two eligible units into a corps/army; consumes one unit." if n in {"corps", "army"} else "Link or unlink an escort formation; preserves the units.",
                 (_EU, *(() if n == "unlink" else (_E("target_unit_id"),))), {"action": n}) for n in ("link", "unlink", "corps", "army"))),
     "city": (("list", "get_cities", "Read owned city IDs/status and each city's native majority religion; pressure is separate."),
+             ("heroes", "get_heroes", "Read discovered Heroes, devotion projects and origin-city faith recalls. Use city set-production for PROJECT and city buy for UNIT with --yield YIELD_FAITH.", (_ECID,)),
              ("workforce", "get_city_workforce", "Read native working/locked citizens, plot capacity and yields for one city; no assignments.", (_ECID, _A("--view", choices=_VIEW3, default=S))),
              *((n, t, d, (_A("city_id", nargs="?", type=int), _A("--view", choices=_VIEW3, default=S))) for n, t, d in (
                  ("growth", "get_city_growth", "Explain native growth turns, housing/amenities and modifier units; no city ID reads all owned cities."),

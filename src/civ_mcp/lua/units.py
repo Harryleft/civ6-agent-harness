@@ -18,6 +18,7 @@ from civ_mcp.lua.models import (BuilderInfo, BuilderTask, BuilderTaskReport, Com
                                 PathingEstimate, ThreatInfo, UnitInfo)
 from civ_mcp.lua.resource_facts import parse_resource_cost
 from civ_mcp.lua.siege import LUA_SIEGE_LIVING
+from civ_mcp.lua.vampire import LUA_VAMPIRE_STATE
 from civ_mcp.lua.turn_readiness import LUA_TURN_READINESS
 from civ_mcp.observation import Observation
 
@@ -36,9 +37,11 @@ local function classifyUnitAttack(unit)
  local function valid(v) return type(v)=="number" and v==v and v>=0 and v<math.huge end
  local function strength(method,field)
   local base=info[field]; local ok,nat=pcall(function() return unit[method](unit) end)
-  if ok and valid(nat) then return valid(base) and math.max(base,nat) or nat end; if valid(base) then return base end
+  if ok and valid(nat) then return valid(base) and math.max(base,nat) or nat,nat end; if valid(base) then return base end
  end
- local combat,ranged,bombard=strength("GetCombat","Combat"),strength("GetRangedCombat","RangedCombat"),strength("GetBombardCombat","Bombard")
+ -- Rules can establish capability, but only GetCombat reflects a hero's current era.
+ local combat,nativeCombat=strength("GetCombat","Combat")
+ local ranged,bombard=strength("GetRangedCombat","RangedCombat"),strength("GetBombardCombat","Bombard")
  -- Current native range includes support and modifiers; a base value is not its upper bound.
  local rangeOK,range=pcall(function() return unit:GetRange() end)
  if not rangeOK or not valid(range) then range=nil end
@@ -46,7 +49,7 @@ local function classifyUnitAttack(unit)
  elseif ranged~=nil and bombard~=nil then
   if bombard>ranged and bombard>0 then return "BOMBARD",info,range end
   if ranged>0 or bombard>0 then return "RANGED",info,range end
-  if combat and combat>0 then return "MELEE",info,range end
+  if combat and combat>0 then return "MELEE",info,range,nativeCombat end
  end
  return nil
 end
@@ -158,6 +161,12 @@ local function raiderPassives(u)
 end
 
 local rows,emit=rowSink(); local id=Game.GetLocalPlayer()
+local function heroStatus(u,ut)
+ if ut~="UNIT_QUESTING_KNIGHT" and not ut:match("^UNIT_HERO_") then return end
+ local life=observed(function() return u:GetProperty(UnitPropertyKeys.LifespanRemaining) end)
+ if not integer(life) or life<0 then life=nil end
+ return {life=life or NULL,fortify=unitStat(u,"GetFortifyTurns") or NULL}
+end
 local improvementActors={}
 if GameInfo.Improvement_ValidBuildUnits then
  for link in GameInfo.Improvement_ValidBuildUnits() do
@@ -170,8 +179,8 @@ for _,u in Players[id]:GetUnits():Members() do
   local uid,entry=u:GetID(),GameInfo.Units[u:GetType()]
   local ut=(entry and entry.UnitType or "UNKNOWN")
   local charges
-  -- An unreadable builder is incomplete evidence, not a spent builder.
-  if ut=="UNIT_BUILDER" or ut=="UNIT_MILITARY_ENGINEER" then charges=unitStat(u,"GetBuildCharges")
+  -- Unknown build charges must not look like an exhausted builder or castle quota.
+  if ut=="UNIT_BUILDER" or ut=="UNIT_VAMPIRE" or ut=="UNIT_MILITARY_ENGINEER" then charges=unitStat(u,"GetBuildCharges")
   else charges=u:GetBuildCharges() or 0 end
   local cs,rs=unitStat(u,"GetCombat"),unitStat(u,"GetRangedCombat")
   -- Rule strength is not an effective interception result or a native attack action.
@@ -326,6 +335,7 @@ for _,u in Players[id]:GetUnits():Members() do
   end)
   local validImps=A()
   local actionCharges=unitStat(u,parkActorType(ut) and "GetParkCharges" or "GetActionCharges")
+  if ut=="UNIT_SOOTHSAYER" then actionCharges=unitStat(u,"GetDisasterCharges") end
   if u:GetMovesRemaining()>0 then
    if ut=="UNIT_MILITARY_ENGINEER" then pcall(function()
     local op=GameInfo.UnitOperations["UNITOPERATION_BUILD_ROUTE"]
@@ -364,7 +374,7 @@ for _,u in Players[id]:GetUnits():Members() do
   end
   emit("UNIT",uid,uid%65536,nm,ut,x,y,u:GetMovesRemaining(),u:GetMaxMoves(),u:GetMaxDamage()-u:GetDamage(),u:GetMaxDamage(),
    cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u),actionCharges,upResource,unitStat(u,"GetReligiousHealCharges"),baseAA,spreads,canSpread)
-  local extra={}
+  local extra={hero=heroStatus(u,ut)}
   if entry and entry.PromotionClass=="PROMOTION_CLASS_NAVAL_RAIDER" then
    extra.raider=observed(function() return raiderPassives(u) end) or {stealth=NULL,see_hidden=NULL,ignore_zoc=NULL}
   end
@@ -670,7 +680,7 @@ def build_attack_unit(unit_index: int, target_x: int, target_y: int, *, siege_to
 local targetVisible=attackTargetVisibility(me,{target_x},{target_y})
 if targetVisible==nil then {_bail("ERR:TARGET_VISIBILITY_UNKNOWN|Current target visibility unavailable; no attack submitted.")} end
 if not targetVisible then {_bail("ERR:TARGET_NOT_VISIBLE|Target is no longer visible; no attack submitted.")} end
-local mode,unitInfo,attackRange=classifyUnitAttack(unit)
+local mode,unitInfo,attackRange,nativeCombat=classifyUnitAttack(unit)
 if not mode then {_bail("ERR:ATTACK_CAPABILITY_UNKNOWN|Unit has no known attack capability")} end
 local isRanged,isAir,ux,uy=(mode=="RANGED" or mode=="BOMBARD"),(mode=="AIR"),unit:GetX(),unit:GetY()
 local dist=Map.GetPlotDistance(ux,uy,{target_x},{target_y})
@@ -715,7 +725,7 @@ elseif isAir then
  if not eligible then {_bail("ERR:AIR_ATTACK_BLOCKED|Native air target unavailable")} end
  {send("AIR_ATTACK")}; print("OK:AIR_ATTACK|target:"..enemyName.." at ({target_x},{target_y})|pre_hp:"..enemyHP.."/"..enemyMaxHP.."|aircraft HP:"..myHP.."|range:"..rng.." dist:"..dist..beforeTag)
 else
- local myCS=unitInfo and unitInfo.Combat or 0; params[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK
+ local myCS=nativeCombat or "unknown"; params[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK
  local code,reason=meleeAttackEligibility(unit,params); if code then {_bail_lua('"ERR:"..code.."|"..reason')} end
  {send("MOVE_TO")}; print("OK:MELEE_ATTACK|target:"..enemyName.." at ({target_x},{target_y})|pre_hp:"..enemyHP.."/"..enemyMaxHP.."|your HP:"..myHP.." CS:"..myCS..beforeTag)
 end""")
@@ -729,7 +739,7 @@ def build_attack_followup_query(target_x: int, target_y: int, attacker_index: in
         # A short slot is only a selector; evidence belongs to the submitted full ID.
         identity_guard = ""
         if siege_token is not None:
-            identity_guard = _LUA_ACTION_SCOPE + f"""
+            identity_guard = _LUA_ACTION_SCOPE + LUA_VAMPIRE_STATE + f"""
 local original=__civmcpUnitAttack
 if not original or original.token~="{siege_token}" or original.entered~=true or original.returned~=true
  or original.x~={target_x} or original.y~={target_y} or not sameScope(original)
@@ -737,13 +747,16 @@ if not original or original.token~="{siege_token}" or original.entered~=true or 
  print("ATTACK_WITNESS_UNAVAILABLE");print("{SENTINEL}");return
 end
 if original.interceptor then print("AIR_INTERCEPTOR|{siege_token}") end
-if attacker and (attacker:GetOwner()~=me or attacker:GetID()~=original.actor) then attacker=nil end"""
+if attacker and (attacker:GetOwner()~=me or attacker:GetID()~=original.actor) then attacker=nil end
+if original.vampire and attacker and attacker:GetType()~=original.vampire.unitType then attacker=nil end
+vampire=vampireState(original,attacker)"""
         attacker_probe = f"""local me=Game.GetLocalPlayer(); local attacker=Players[me]:GetUnits():FindID({attacker_index})
 if attacker and {attacker_index}>=65536 and attacker:GetID()~={attacker_index} then attacker=nil end
+local vampire=""
 {identity_guard}
 if attacker then local busy=coreBusyText()
- print("ATTACKER|hp:"..(attacker:GetMaxDamage()-attacker:GetDamage()).."|moves:"..attacker:GetMovesRemaining().."|attacks:"..attacker:GetAttacksRemaining().."|busy:"..busy.."|x:"..attacker:GetX().."|y:"..attacker:GetY())
-else print("ATTACKER|gone") end"""
+ print("ATTACKER|hp:"..(attacker:GetMaxDamage()-attacker:GetDamage()).."|moves:"..attacker:GetMovesRemaining().."|attacks:"..attacker:GetAttacksRemaining().."|busy:"..busy.."|x:"..attacker:GetX().."|y:"..attacker:GetY()..vampire)
+else print("ATTACKER|gone"..vampire) end"""
     return end_lua(_LUA_CORE_BUSY + f"""{LUA_CITY_CENTER}{LUA_COMBAT_VISIBILITY}{siege_probe}
 {attacker_probe}
 print("CORE_BUSY|"..coreBusyText())
@@ -1101,9 +1114,9 @@ def _json_unit(row: list) -> UnitInfo:
     extra = {}
     if len(row) == len(_UNIT_SCHEMA) + 8:
         extra, row = row[-1], row[:-1]
-        if not isinstance(extra, dict) or extra.keys() - {"park", "air", "bases", "raider", "priority"}:
+        if not isinstance(extra, dict) or extra.keys() - {"park", "air", "bases", "raider", "priority", "hero"}:
             raise ValueError("Malformed unit observation")
-    resource = heal_charges = base_anti_air_strength = spread_charges = None
+    resource = heal_charges = base_anti_air_strength = spread_charges = lifespan = fortify_turns = None
     native_can_spread = None
     if len(row) == len(_UNIT_SCHEMA) + 7:
         spread_charges = _wire_value(row[-2], "int?")
@@ -1111,6 +1124,14 @@ def _json_unit(row: list) -> UnitInfo:
         if spread_charges is not None and spread_charges < 0:
             raise ValueError("Invalid spread charges")
         row = row[:-2]
+    if "hero" in extra:
+        hero = extra["hero"]
+        if (not isinstance(hero, dict) or hero.keys() != {"life", "fortify"} or not isinstance(row[4], str)
+                or not (row[4].startswith("UNIT_HERO_") or row[4] == "UNIT_QUESTING_KNIGHT")):
+            raise ValueError("Invalid hero status")
+        lifespan, fortify_turns = (_wire_value(hero[k], "int?") for k in ("life", "fortify"))
+        if any(v is not None and v < 0 for v in (lifespan, fortify_turns)):
+            raise ValueError("Invalid remaining lifespan or fortification")
     if len(row) == len(_UNIT_SCHEMA) + 5:
         heal_charges = _wire_value(row[-2], "int?")
         base_anti_air_strength = _wire_value(row[-1], "int?")
@@ -1140,6 +1161,7 @@ def _json_unit(row: list) -> UnitInfo:
     unit.religious_heal_charges = heal_charges
     unit.upgrade_resource = resource
     unit.base_anti_air_strength = base_anti_air_strength
+    unit.lifespan_remaining, unit.fortify_turns = lifespan, fortify_turns
     if unit.unit_id < 0 or unit.unit_index != unit.unit_id % 65536:
         raise ValueError("Invalid unit identity or slot")
     if min(unit.x, unit.y, unit.moves_remaining, unit.max_moves, unit.build_charges) < 0:

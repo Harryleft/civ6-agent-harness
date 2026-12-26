@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import re
 
 from civ_mcp.lua._witness import finite_num
+from civ_mcp.lua.vampire import valid_vampire_state
 from civ_mcp.lua.siege import parse_city_attack
 
 
@@ -82,6 +83,9 @@ class CombatEvidence:
                 health = "|attacker_hp:unknown"
                 if before and hp.isdecimal() and metadata.get("busy") == "false":
                     health = f"|attacker_hp:{before[1]}->{hp}"
+                if "vampire" in metadata:
+                    state = "vampire:" + metadata["vampire"]
+                    health += "|" + (state if valid_vampire_state(state, self.entity[1]) else "vampire:unknown")
             interception = ""
             if receipt.startswith("AIR_ATTACK|"):
                 events = [line for line in rows if line.startswith("AIR_INTERCEPTOR|")]

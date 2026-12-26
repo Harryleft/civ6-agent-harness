@@ -111,7 +111,9 @@
     "get_gp_advisor",
     "get_great_people",
     "get_great_people_report",
+    "get_heroes",
     "get_map_area",
+    "get_mode_actions",
     "get_notifications",
     "get_pantheon_status",
     "get_pathing_estimate",
@@ -150,6 +152,7 @@
     "load_game_save",
     "load_save",
     "make_trade_route",
+    "mode_action",
     "move_unit",
     "name_rock_band",
     "negotiate_incoming_trade",
@@ -535,6 +538,8 @@
     "get_district_advisor": "get_district_advisor",
     "get_governors": "get_governors",
     "get_great_people": "get_great_people_report",
+    "get_heroes": "get_heroes",
+    "get_mode_actions": "get_mode_actions",
     "get_pantheon_beliefs": "get_pantheon_status",
     "get_pathing_estimate": "get_pathing_estimate",
     "get_pending_diplomacy": "get_diplomacy_sessions",
@@ -631,8 +636,10 @@
     "get_governors",
     "get_gp_advisor",
     "get_great_people",
+    "get_heroes",
     "get_knowledge",
     "get_map_area",
+    "get_mode_actions",
     "get_notifications",
     "get_pantheon_beliefs",
     "get_pathing_estimate",
@@ -803,6 +810,11 @@
       "name": "quick",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_alliance_eligibility.py::quick"
+    },
+    {
+      "name": "quick",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_anansi.py::quick"
     },
     {
       "name": "drain",
@@ -980,6 +992,16 @@
       "symbol": "tests/test_great_work_creation.py::confirmation_budget"
     },
     {
+      "name": "hero",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_hercules.py::hero"
+    },
+    {
+      "name": "hero",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_himiko.py::hero"
+    },
+    {
       "name": "agent",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_hotseat_agent.py::agent"
@@ -1140,6 +1162,16 @@
       "symbol": "tests/test_server.py::isolated_server"
     },
     {
+      "name": "raid",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_sinbad.py::raid"
+    },
+    {
+      "name": "quick",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_soothsayer.py::quick"
+    },
+    {
       "name": "quick",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_spread_core_followers.py::quick"
@@ -1243,6 +1275,16 @@
       "name": "conn",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_wmd_actions.py::conn"
+    },
+    {
+      "name": "wukong",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_wukong_lifecycle.py::wukong"
+    },
+    {
+      "name": "levy",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_zombie_levy.py::levy"
     }
   ],
   "python_exports": {

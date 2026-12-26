@@ -1,3 +1,4 @@
+from civ_mcp.lua.vampire import LUA_CASTLE_COST
 from civ_mcp.lua.units import _matches_unit_id
 from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, one_row
 
@@ -124,6 +125,11 @@ local ok,r=pcall(function()
   noop=before==-1
   target={{Index=-1}}
  end
+ local castle=target.ImprovementType=="IMPROVEMENT_VAMPIRE_CASTLE" and GameInfo.Units[unit:GetType()].UnitType=="UNIT_VAMPIRE"
+ if castle then
+  assert(plot:GetOwner()==owner or plot:GetOwner()==-1,"CASTLE_FOREIGN_TERRITORY")
+  if noop or "{kind}"=="repair" then assert(plot:GetImprovementOwner()==owner,"CASTLE_NOT_OWNED");cost=0 end
+ end
  if target.Hash then params[UnitOperationTypes.PARAM_IMPROVEMENT_TYPE]=target.Hash end
  if not noop then
   local allowed
@@ -151,8 +157,12 @@ local ok,r=pcall(function()
   assert(info,"UNIT_TYPE_UNAVAILABLE")
   for row in GameInfo.Improvement_ValidBuildUnits() do
    if row.ImprovementType==target.ImprovementType and row.UnitType==info.UnitType then
-    assert(type(row.ConsumesCharge)=="boolean" and row.ValidRepairOnly==false,"BUILD_COST_UNAVAILABLE")
-    cost=row.ConsumesCharge and 1 or 0
+    if castle and row.ValidRepairOnly==true and row.ConsumesCharge==false then
+     cost=castleCost()
+    else
+     assert(type(row.ConsumesCharge)=="boolean" and row.ValidRepairOnly==false,"BUILD_COST_UNAVAILABLE")
+     cost=row.ConsumesCharge and 1 or 0
+    end
    end
   end
   assert(cost~=nil and charges>=cost,"BUILD_COST_UNAVAILABLE_OR_INSUFFICIENT_CHARGES")
@@ -161,7 +171,7 @@ local ok,r=pcall(function()
  wCheckEv({{"UnitOperationStarted","UnitOperationAdded","UnitOperationDeactivated","UnitChargesChanged","UnitRemovedFromMap"}},"OPERATION_OBSERVER_UNAVAILABLE")
  local r={{token={j(token)},requested={unit_id},kind={j(kind)},improvement={j(improvement)},label={j(label)},
   owner=owner,id=unit:GetID(),noop=noop,actorX=actorX,actorY=actorY,x=x,y=y,plot=integer(plot:GetIndex()),plotOwner=plot:GetOwner(),
-  before=before,target=target.Index,charges=charges,cost=cost,routes=routes,op=op.Hash,opIndex=op.Index,params=params,handlers={{}}}}
+  before=before,target=target.Index,castle=castle,charges=charges,cost=cost,routes=routes,op=op.Hash,opIndex=op.Index,params=params,handlers={{}}}}
  wScope(owner,r)
  return r
 end)
@@ -189,7 +199,7 @@ if r.params then
  r.returned=true
 else r.returned=UnitManager.RequestOperation(unitFor(r.owner,r.id),r.op)~=false end
 print("OK:TILE_ACTION_REQUESTED|"..r.id)
-''', _CONTEXT)
+''', _CONTEXT, LUA_CASTLE_COST)
 
 
 def build_tile_action_query(
@@ -226,6 +236,10 @@ local ok,after=pcall(function()
  elseif r.kind=="remove_improvement" then assert(plot:GetImprovementType()==-1)
  else assert(plot:GetImprovementType()==r.target and plot:IsImprovementPillaged()==false) end
  local unit=UnitManager.GetUnit(r.owner,r.id%65536)
+ if r.castle then
+  assert(not r.removed and unit and unit:GetID()==r.id and GameInfo.Units[unit:GetType()].UnitType=="UNIT_VAMPIRE")
+  assert(plot:GetImprovementOwner()==r.owner)
+ end
  if unit and unit:GetID()==r.id then
   assert(unit:GetOwner()==r.owner and unit:GetX()==r.actorX and unit:GetY()==r.actorY)
   local remaining=integer(unit:GetBuildCharges())

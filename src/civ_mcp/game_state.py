@@ -27,7 +27,7 @@ from civ_mcp.gate import Gate
 from civ_mcp.game_lifecycle import DiplomacyViewCleanup, PopupAttempt
 from civ_mcp.lua import (
     air_actions, archaeology, cities, city_decisions, coastal_raid, combat_preview, contribution, convert_barbarians, diplomacy_close, espionage,
-    great_people, inquisition, map as map_queries, national_parks, notifications, pillage, priority_target, public_reports, rebase,
+    great_people, inquisition, map as map_queries, mode_actions, mode_reports, national_parks, notifications, pillage, priority_target, public_reports, rebase,
     guru, relationships, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, rock_band_name, spread_followers,
     military_engineer, spy_assignments, tile_actions, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
 )
@@ -61,7 +61,7 @@ _AUDITED_GAME_METHODS = frozenset({
     "choose_pantheon", "city_attack", "close_diplomacy_session", "coastal_raid_unit", "concert", "condemn_heretic", "convert_barbarians", "delete_unit", "designate_park", "diplomacy_respond",
     "evangelize_belief", "excavate_unit", "execute_lua", "form_alliance", "fortify_unit", "found_city", "found_religion", "heal_unit",
     "improve_tile", "kill_game", "launch_game", "launch_inquisition", "load_game_save", "load_save", "make_trade_route",
-    "move_unit", "name_rock_band", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_unit", "priority_target",
+    "mode_action", "move_unit", "name_rock_band", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_unit", "priority_target",
     "promote_governor", "promote_unit", "propose_peace", "propose_trade", "purchase_item", "purchase_tile",
     "queue_wc_votes", "rebase_unit", "recruit_great_person", "reject_great_person", "religious_attack", "religious_heal", "review_governor_idle",
     "reload_game_save", "remove_feature", "remove_heresy", "remove_improvement", "repair_improvement",
@@ -611,6 +611,14 @@ end
         return await self._guarded_report(lambda: coastal_raid.build_targets(unit_id),
                                           lambda rows: coastal_raid.parse_targets(rows, unit_id))
 
+    async def get_heroes(self, city_id: int) -> dict:
+        return await self._guarded_report(lambda: mode_reports.build_heroes(city_id),
+                                          lambda rows: mode_reports.parse_heroes(rows, city_id))
+
+    async def get_mode_actions(self, unit_id: int) -> dict:
+        return await self._guarded_report(lambda: mode_reports.build_options(unit_id),
+                                          lambda rows: mode_reports.parse_options(rows, unit_id))
+
     async def get_unit_formations(self, unit_id: int) -> dict: return await self._guarded_report(lambda: unit_formations.build_options(unit_id), unit_formations.parse_options)
 
     async def get_empire_resources(self) -> tuple[list[lq.ResourceStockpile], list[lq.OwnedResource], list[lq.NearbyResource], dict[str, int], bool | None]:
@@ -920,6 +928,25 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             confirm=lambda rows, scope, t: air_pillage.confirm(rows, scope.owner, unit_id, *target, t),
             guidance="Repeat the original air_pillage request to confirm only. ",
         )
+
+    @_guard_pending_mutation
+    async def mode_action(self, unit_id: int, action: str, target_x: int | None = None, target_y: int | None = None) -> str:
+        if (not isinstance(action, str) or action not in mode_actions.HANDLERS or _bad_ints(unit_id, hi=2147483647)
+                or validate_arguments("unit_action", locals())):
+            return "Error: INVALID_MODE_ACTION|Expected the original unit ID, mode action and matching target."
+        handler, tag = mode_actions.HANDLERS[action]
+        target = None if target_x is None else (target_x, target_y)
+
+        def prepare(scope, token):
+            request = mode_actions.Request(unit_id, action, target, scope.owner, token)
+            return _plan(
+                action, ("unit", unit_id), handler.build_query(request), lambda rows, _: handler.confirm(rows, request),
+                tag=tag, tool="unit_action", entrypoint="mode_action", intent=target or (),
+                details={"witness_token": token, "target": target}, explicit_confirmation=True, tool_action=action,
+                guidance=f"Repeat {action} with the original unit and target to confirm only. ",
+            ), handler.build_submit(request)
+
+        return await self._submit_witness(action, ("unit", unit_id), intent=target or (), setup=prepare)
 
     @_guard_pending_mutation
     async def rebase_unit(self, unit_id: int, target_x: int, target_y: int) -> str:
@@ -1786,7 +1813,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             details={"target": (x, y)}, token_detail=True, scoped=True, build_query=lambda s, t: lq.build_trader_action_query(kind, unit_id, x, y, t),
             build_submit=lambda t: lq.build_trader_action(kind, unit_id, x, y, t),
             confirm=lambda r, s, t: lq.parse_trader_confirmation(r, t, kind, unit_id, x, y, owner_id=s.owner),
-            guidance="Repeat the original trader action and destination to confirm only; inspect get_trade_routes. ",
+            guidance=("Repeat the original action and destination to confirm only. Inspect " + ("get_units." if kind == "teleport" else "get_trade_routes.")),
         )
 
     @_guard_pending_mutation

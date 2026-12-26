@@ -23,7 +23,7 @@ from civ_mcp.gate import Gate
 from civ_mcp.logger import GameLogger
 from civ_mcp.lua import religion_defense
 from civ_mcp.native_action_recovery import NativePurchaseWitness, ScopeConflict, confirm_original_purchase
-from civ_mcp.operations import AIR_ACTIONS, UNIT_ACTIONS, WMD_TYPES, operation, parse_ballot_json, parse_policy_assignments, trade_items as _trade_items, tool_annotations, validate_arguments
+from civ_mcp.operations import AIR_ACTIONS, MODE_ACTIONS, UNIT_ACTIONS, WMD_TYPES, operation, parse_ballot_json, parse_policy_assignments, trade_items as _trade_items, tool_annotations, validate_arguments
 from civ_mcp.results import JournaledText, ResultText, government_started, query_result, result_tool
 from civ_mcp.runtime_journal import RuntimeJournal, decode_witness, runtime_directory, unresolved_without_owner
 from civ_mcp.snapshot import pending_facts, pending_requests, read_snapshot
@@ -500,6 +500,8 @@ _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
     ("get_wmd_status", "", {"json_read": True}),
     ("silo_strike", 'city_id: EntityId, source_x: int, source_y: int, action: Literal["nuclear_strike", "thermonuclear_strike"], target_x: int, target_y: int', {"validate": "Error: "}),
     ("get_coastal_raid_targets", "unit_id: EntityId", {"json_dump": True}),
+    ("get_heroes", "city_id: EntityId", {"json_dump": True}),
+    ("get_mode_actions", "unit_id: EntityId", {"json_dump": True}),
     ("get_unit_formations", "unit_id: EntityId", {"json_dump": True}),
     ("set_unit_formation", "unit_id: EntityId, action: str, target_unit_id: EntityId | None = None", {"method": "change_unit_formation", "kw_only": "*"}),
     ("get_pathing_estimate", "unit_id: EntityId, target_x: int, target_y: int", {"narrator": nr.narrate_pathing_estimate}),
@@ -766,7 +768,8 @@ _UNIT_XY_ACTIONS = {"move": "move_unit", "rebase": "rebase_unit", "coastal_raid"
 async def unit_action(ctx: Context, unit_id: EntityId, action: str, target_x: Optional[int] = None,
                       target_y: Optional[int] = None, improvement: Optional[str] = None) -> str:
     """Unit action (remove_heresy, religious_attack, concert, evangelize_belief, convert_barbarians for Apostles with Heathen Conversion, designate_park on the current tile, priority_target for Spec Ops against visible support). Use get_air_targets before airlift, paradrop,
-    move_jump, deploy, air_patrol, return_to_base or rebase. Supply the full unit ID and both target coordinates. Explicit nuclear_strike and thermonuclear_strike require a visible target and consume a device. religious_heal spends one Guru charge on self and adjacent friendly religious units. heal orders rest. For coastal_raid use x/y from get_coastal_raid_targets."""
+    move_jump, deploy, air_patrol, return_to_base or rebase. Supply the full unit ID and both target coordinates. Explicit nuclear_strike and thermonuclear_strike require a visible target and consume a device. religious_heal spends one Guru charge on self and adjacent friendly religious units. heal orders rest. For coastal_raid use x/y from get_coastal_raid_targets. For optional modes inspect get_mode_actions.
+    soothsayer_sacrifice consumes the eligible friendly combat unit on the adjacent target tile."""
     gs = _get_game(ctx)
     params = {"unit_id": unit_id, "action": action, **({"target_x": target_x} if target_x is not None else {}),
               **({"target_y": target_y} if target_y is not None else {}), **({"improvement": improvement} if improvement else {})}
@@ -774,6 +777,7 @@ async def unit_action(ctx: Context, unit_id: EntityId, action: str, target_x: Op
     async def _run():
         uid, act = unit_id % 65536, action.lower()
         if act in AIR_ACTIONS: return await gs.air_action(unit_id, act, target_x, target_y)
+        if act in MODE_ACTIONS: return await gs.mode_action(unit_id, act, target_x, target_y)
         if (getattr(gs, "pending_action_tool", None) != "unit_action"
                 and act not in {"move", "rebase", "coastal_raid", "air_pillage", "attack", "priority_target", "found_city", "cancel_move", "pillage", "sacrifice_charges", "delete"}
                 and (getattr(gs, "pending_action_entity", None) == ("unit", uid) or getattr(gs, "pending_action_kind", None) in ("pillage", "contribution"))):

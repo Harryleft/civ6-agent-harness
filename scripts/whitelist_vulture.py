@@ -57,8 +57,10 @@ get_global_settle_advisor
 get_governors
 get_gp_advisor
 get_great_people
+get_heroes
 get_knowledge
 get_map_area
+get_mode_actions
 get_notifications
 get_pantheon_beliefs
 get_pathing_estimate
@@ -511,7 +513,9 @@ _GameState.get_governors
 _GameState.get_gp_advisor
 _GameState.get_great_people
 _GameState.get_great_people_report
+_GameState.get_heroes
 _GameState.get_map_area
+_GameState.get_mode_actions
 _GameState.get_notifications
 _GameState.get_pantheon_status
 _GameState.get_pathing_estimate
@@ -550,6 +554,7 @@ _GameState.list_saves
 _GameState.load_game_save
 _GameState.load_save
 _GameState.make_trade_route
+_GameState.mode_action
 _GameState.move_unit
 _GameState.name_rock_band
 _GameState.negotiate_incoming_trade
@@ -631,6 +636,7 @@ is_closing  # tests/fake_tuner.py::FakeWriter.is_closing
 wait_closed  # tests/fake_tuner.py::FakeWriter.wait_closed
 no_crash_dialogs  # tests/test_action_lua_execution.py::no_crash_dialogs
 quick  # tests/test_alliance_eligibility.py::quick
+quick  # tests/test_anansi.py::quick
 drain  # tests/test_anomaly_regressions.py::Writer.drain
 is_closing  # tests/test_anomaly_regressions.py::Writer.is_closing
 wait_closed  # tests/test_anomaly_regressions.py::Writer.wait_closed
@@ -666,6 +672,8 @@ quick_confirmation  # tests/test_governor_confirmation.py::quick_confirmation
 quick  # tests/test_governor_target_owner.py::quick
 quick_confirmation  # tests/test_great_person_pool_confirmation.py::quick_confirmation
 confirmation_budget  # tests/test_great_work_creation.py::confirmation_budget
+hero  # tests/test_hercules.py::hero
+hero  # tests/test_himiko.py::hero
 agent  # tests/test_hotseat_agent.py::agent
 endurance  # tests/test_hotseat_endurance.py::endurance
 agent  # tests/test_hotseat_terminal.py::agent
@@ -698,6 +706,8 @@ quick_confirmation  # tests/test_royal_contribution.py::quick_confirmation
 quick_confirmation  # tests/test_scope_observation_recovery.py::quick_confirmation
 log_tool_call  # tests/test_server.py::FakeLogger.log_tool_call
 isolated_server  # tests/test_server.py::isolated_server
+raid  # tests/test_sinbad.py::raid
+quick  # tests/test_soothsayer.py::quick
 quick  # tests/test_spread_core_followers.py::quick
 quick  # tests/test_spread_pressure.py::quick
 quick  # tests/test_spread_target_binding.py::quick
@@ -719,3 +729,5 @@ quick  # tests/test_unit_transforms.py::quick
 quick  # tests/test_upgrade_commit.py::quick
 quick  # tests/test_upgrade_replacement.py::quick
 conn  # tests/test_wmd_actions.py::conn
+wukong  # tests/test_wukong_lifecycle.py::wukong
+levy  # tests/test_zombie_levy.py::levy

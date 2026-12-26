@@ -8,6 +8,9 @@ UNIT_ATTACK_WITNESS = W_CORE + LUA_AIR_INTERCEPTOR + r'''
 local function trackedAttack(token,owner,actor,defender,x,y,operation,params)
  wRetire(__civmcpUnitAttack)
  local r=wScope(owner,{token=token,actor=actor:GetID(),defender=defender:GetID(),targetOwner=defender:GetOwner(),x=x,y=y,preHP=defender:GetMaxDamage()-defender:GetDamage(),handlers={}})
+ if GameInfo.Units[actor:GetType()].UnitType=="UNIT_VAMPIRE" then
+  r.vampire={id=r.actor,unitType=actor:GetType(),x=actor:GetX(),y=actor:GetY()}
+ end
  __civmcpUnitAttack=r
  local armed=pcall(function()
   wCheckEv({"CombatVisEnd"},"ATTACK_OBSERVER_UNAVAILABLE")

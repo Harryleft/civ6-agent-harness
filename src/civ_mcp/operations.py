@@ -28,7 +28,7 @@ _w = lambda s: frozenset(s.split())
 _READERS = _w(
     "probe_runtime_action get_runtime_status get_game_snapshot get_decision_context get_city_yields get_city_growth get_city_workforce "
     "search_knowledge search_research get_knowledge get_public_report get_game_overview get_combat_preview get_units get_artifact_choices "
-    "get_unit_status get_air_targets get_wmd_status get_unit_formations get_rock_band_status get_coastal_raid_targets get_spies get_cities get_city_production get_map_area get_settle_advisor get_pathing_estimate get_global_settle_advisor "
+    "get_unit_status get_air_targets get_wmd_status get_heroes get_mode_actions get_unit_formations get_rock_band_status get_coastal_raid_targets get_spies get_cities get_city_production get_map_area get_settle_advisor get_pathing_estimate get_global_settle_advisor "
     "get_builder_tasks get_empire_resources get_strategic_map get_diplomacy get_tech_civics get_pending_trades get_policies get_notifications "
     "get_pending_diplomacy get_governors get_unit_promotions get_city_states get_pantheon_beliefs get_religion_beliefs get_dedications "
     "get_trade_options get_turn_status get_trade_routes get_trade_destinations get_district_advisor get_wonder_advisor get_purchasable_tiles "
@@ -91,6 +91,14 @@ AIR_ACTIONS = MappingProxyType({
     "deploy": "DEPLOY", "air_patrol": "DEPLOY", "return_to_base": "REBASE",
 })
 WMD_TYPES = MappingProxyType({"nuclear_strike": "WMD_NUCLEAR_DEVICE", "thermonuclear_strike": "WMD_THERMONUCLEAR_DEVICE"})
+# Native commands without a plot must never silently ignore a caller's target.
+MODE_ACTIONS = MappingProxyType({
+    "resource_inspire": _NONE, "transform_unit": _XY, "beowulf_challenge": _XY,
+    "complete_district": _NONE, "destroy_development": _NONE, "restore_unit_moves": _XY,
+    "create_random_resource": _NONE, "oya_storm": _NONE, "naval_gold_raid": _XY,
+    "grant_envoy": _NONE, "force_levy_military": _NONE, "recruit_followers": ActionArguments(optional_coordinates=True),
+    "cause_disaster": _NONE, "soothsayer_sacrifice": _XY, "release_levy": _NONE,
+})
 _UNIT_OVERRIDES = {
     "move": _XY, "rebase": _XY, "coastal_raid": _XY, "air_pillage": _XY, "attack": _XY, "priority_target": _XY, "religious_attack": _XY, "spread_religion": ActionArguments(optional_coordinates=True),
     "improve": ActionArguments(("improvement",), True, "improve requires improvement name (e.g. IMPROVEMENT_FARM). To repair a pillaged improvement, use action='repair' instead."),
@@ -100,7 +108,7 @@ _UNIT_OVERRIDES = {
 UNIT_ACTIONS = MappingProxyType({n: _UNIT_OVERRIDES.get(n, _NONE) for n in (
     "move rebase coastal_raid air_pillage cancel_move pillage attack priority_target fortify skip found_city improve repair remove_improvement remove_feature build_route repair_route clear_contamination district_production building_production "
     "automate heal alert sleep wake delete trade_route excavate concert activate sacrifice_charges teleport spread_religion evangelize_belief launch_inquisition "
-    "condemn_heretic remove_heresy religious_attack convert_barbarians religious_heal designate_park").split()} | dict.fromkeys((*AIR_ACTIONS, *WMD_TYPES), _XY))
+    "condemn_heretic remove_heresy religious_attack convert_barbarians religious_heal designate_park").split()} | dict.fromkeys((*AIR_ACTIONS, *WMD_TYPES), _XY) | MODE_ACTIONS)
 CITY_ACTIONS = MappingProxyType({"attack": _XY, **{n: _NONE for n in ("keep", "reject", "raze", "liberate_founder", "liberate_previous")}})
 SPY_ESCAPE_DISTRICTS = ("DISTRICT_AERODROME", "DISTRICT_HARBOR", "DISTRICT_COMMERCIAL_HUB", "DISTRICT_CITY_CENTER")
 _NONNEG_INT_FIELDS = ("unit_id", "city_id", "target_unit_id", "individual_id", "other_player_id", "player_id", "unit_index", "dedication_index", "artifact_index", "save_index", "target_owner", "joint_war_target")
@@ -288,6 +296,15 @@ def validate_arguments(tool: str, arguments: dict) -> list[dict]:
     if action in AIR_ACTIONS:
         for key in spec.required:
             if type(arguments[key]) is not int or not 0 <= arguments[key] <= 2147483647:
+                return _issue(key, "range", f"{key} must be a nonnegative integer coordinate.")
+    if action in MODE_ACTIONS:
+        if arguments.get("improvement") is not None:
+            return _issue("improvement", "conflict", f"{action} does not accept an improvement.")
+        for key in ("target_x", "target_y"):
+            value = arguments.get(key)
+            if value is not None and spec == _NONE:
+                return _issue(key, "conflict", f"{action} takes no target coordinates.")
+            if value is not None and (type(value) is not int or not 0 <= value <= 2147483647):
                 return _issue(key, "range", f"{key} must be a nonnegative integer coordinate.")
     if spec.optional_coordinates and ((arguments.get("target_x") is None) != (arguments.get("target_y") is None)):
         return _issue("target_x" if arguments.get("target_x") is None else "target_y", "dependentRequired", "Target coordinates must include both target_x and target_y")

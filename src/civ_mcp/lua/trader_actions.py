@@ -6,18 +6,25 @@ from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, fmt_num, j,
 
 _CTX = W_CORE + LUA_GAME_TERMINAL + LUA_TRADER_ROUTES + LUA_TRADE_PATH + '''
 local function integer(v) return wInt(v,0,"IDENTITY_OR_COUNT_UNAVAILABLE") end
--- Admirals need no trade-route capability for transfer. Keep native
--- CanStartOperation as the authority for current city-target eligibility.
-local function actionUnitType(row,kind)
- return row and (row.MakeTradeRoute==true or kind=="teleport" and row.UnitType=="UNIT_GREAT_ADMIRAL")
+-- Transfer is also available to non-traders. Recheck the hero class on
+-- readback, leaving current city-target eligibility to CanStartOperation.
+local function actionUnitType(row,kind,u)
+ if not row then return false end
+ if row.MakeTradeRoute==true then return true end
+ if kind~="teleport" then return false end
+ if row.UnitType and row.UnitType:match("^UNIT_HERO_") then
+  local hero=GameInfo.HeroClasses[integer(u:GetHeroClassType())]
+  return hero and hero.UnitType==row.UnitType
+ end
+ return row.UnitType=="UNIT_GREAT_ADMIRAL"
 end
-local function traderFor(owner,id,kind) local u=wUnit(owner,id,"TRADER_ID_CHANGED",true);assert(actionUnitType(GameInfo.Units[u:GetType()],kind),"NOT_A_TRADER");return u end
+local function traderFor(owner,id,kind) local u=wUnit(owner,id,"TRADER_ID_CHANGED",true);assert(actionUnitType(GameInfo.Units[u:GetType()],kind,u),"NOT_A_TRADER");return u end
 local function cityAt(x,y) local c=CityManager.GetCityAt(x,y);assert(c and c:GetX()==x and c:GetY()==y,"CITY_UNAVAILABLE");return {id=integer(c:GetID()),owner=integer(c:GetOwner()),x=x,y=y} end
 local function sameCity(c) local now=cityAt(c.x,c.y);return now.id==c.id and now.owner==c.owner end
 local function traderIdentity(u,kind)
  assert(u,"SELECTED_TRADER_UNAVAILABLE")
  local s={owner=integer(u:GetOwner()),id=integer(u:GetID()),unitType=integer(u:GetType()),x=integer(u:GetX()),y=integer(u:GetY())}
- assert(scopePlayer(s.owner),"SELECTED_OWNER_UNAVAILABLE");local row=GameInfo.Units[s.unitType];assert(actionUnitType(row,kind),"SELECTED_NOT_A_TRADER")
+ assert(scopePlayer(s.owner),"SELECTED_OWNER_UNAVAILABLE");local row=GameInfo.Units[s.unitType];assert(actionUnitType(row,kind,u),"SELECTED_NOT_A_TRADER")
  if row.UnitType=="UNIT_GREAT_ADMIRAL" then
   local gp=u:GetGreatPerson();s.individual=integer(gp:GetIndividual());s.class=integer(gp:GetClass())
  end
@@ -56,7 +63,7 @@ local function originalRouteEntities(r)
  local unit=obs(function() return UnitManager.GetUnit(r.owner,r.unit%65536) end,{id=r.unit,owner=r.owner,unitType=r.unitType},uSpec)
  for _,c in ipairs({r.origin,r.destination}) do obs(function() return CityManager.GetCityAt(c.x,c.y) end,c,cSpec) end
  assert(known and not r.invalid,"ORIGINAL_IDENTITY_CHANGED_OR_UNAVAILABLE")
- assert(actionUnitType(GameInfo.Units[r.unitType],r.kind),"NOT_A_TRADER")
+ assert(actionUnitType(GameInfo.Units[r.unitType],r.kind,unit),"NOT_A_TRADER")
  if r.individual~=nil then
   local gp=unit:GetGreatPerson();assert(integer(gp:GetIndividual())==r.individual and integer(gp:GetClass())==r.class,"GREAT_PERSON_ID_CHANGED")
  end

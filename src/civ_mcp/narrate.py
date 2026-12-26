@@ -207,6 +207,12 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
             charge_text += f" spread charges:{u.spread_charges if u.spread_charges is not None else 'unknown'}"
             allowed = "unknown" if u.native_can_spread is None else str(u.native_can_spread).lower()
             charge_text += f" native spread:{allowed}"
+        if u.unit_type == "UNIT_SOOTHSAYER":
+            charge_text = f" disaster charges:{number(u.action_charges)}"
+        elif u.unit_type == "UNIT_HERO_SINBAD":
+            charge_text = f" raid charges:{number(u.action_charges)}"
+        elif u.unit_type.startswith("UNIT_HERO_"):
+            charge_text = f" action charges:{number(u.action_charges)}" if u.action_charges is not None else ""
         heal_charges = ""
         if u.unit_type == "UNIT_GURU":
             remaining = u.religious_heal_charges
@@ -227,6 +233,8 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
             f"{_w(u.base_anti_air_strength, f' base AA:{number(u.base_anti_air_strength)}')}"
             f"{_w(u.build_charges > 0 or u.unit_type == 'UNIT_MILITARY_ENGINEER', f' charges:{u.build_charges}')}"
             f"{charge_text}{heal_charges}{raider}"
+            f"{_w(u.unit_type.startswith('UNIT_HERO_') or u.unit_type == 'UNIT_QUESTING_KNIGHT', f' lifespan:{number(u.lifespan_remaining)}')}"
+            f"{_w(u.unit_type == 'UNIT_HERO_MULAN', f' fortify turns:{number(u.fortify_turns)}')}"
             f"{_w(u.religion, f' [{rel}]')}"
             f"{_w(u.health < u.max_health, f' [HP: {u.health}/{u.max_health}]')}{_w(u.moves_remaining == 0, ' (no moves)')}"
             f"{_w(not compact, f' [ready:{ready}]')}{route}{_w(u.needs_promotion, ' **NEEDS PROMOTION**')}{upgrade}"
