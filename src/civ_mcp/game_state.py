@@ -2065,7 +2065,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                                f"Same name and location in {notice.type_name} ({identity}): {notice.summary}")
                 elif (not evidence and ub.air_status is not None and before.turn + 1 == after.turn
                       and before.local_player_id is not None and before.local_player_id == after.local_player_id
-                      and aircraft_notice(uid, after.turn, notices) == "NOTIFICATION_AIRCRAFT_BASE_OVERRUN"):
+                      and aircraft_notice(before.local_player_id, uid, after.turn, notices) == "NOTIFICATION_AIRCRAFT_BASE_OVERRUN"):
                     message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) is absent. Base overrun notice reports destruction."
                 elif evidence != 1:
                     message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) no longer appears in the unit snapshot; cause unknown."

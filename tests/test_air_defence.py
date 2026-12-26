@@ -268,8 +268,12 @@ def test_unbound_air_events_prove_only_participation(event, clock):
     assert "Incoming aircraft" not in report and "shot down" not in report
 
 
-def test_later_conflicting_kill_receipt_withholds_credit_but_preserves_damage(clock):
-    conn = raid("begin(strike);hit();down();combat(strike);killed(2,589832,0,327689)")
+@pytest.mark.parametrize("event", [
+    "begin(strike);hit();down();combat(strike);killed(2,589832,0,327689)",
+    "killed(2,589832,0,327689);begin(strike);hit();down();combat(strike)",
+])
+def test_conflicting_kill_receipt_withholds_credit_but_preserves_damage(clock, event):
+    conn = raid(event)
     report = asyncio.run(GameState(conn).end_turn())
     assert "took 36 damage" in report and "shot down" not in report
 

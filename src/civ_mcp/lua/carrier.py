@@ -130,8 +130,9 @@ def read_carrier(value: dict) -> tuple[int | None, list[tuple[int, int]] | None]
     return slots, sorted(((owner, uid) for owner, uid in aircraft), key=lambda pair: (pair[0], pair[1] % 65536))
 
 
-def aircraft_notice(uid, turn, notices):
-    matches = {n.type_name for n in notices if n.turn == turn and getattr(n, "aircraft_unit_id", None) == uid}
+def aircraft_notice(owner, uid, turn, notices):
+    matches = {n.type_name for n in notices if n.turn == turn and getattr(n, "aircraft_unit_id", None) == uid
+               and getattr(n, "aircraft_owner", None) == owner}
     return next(iter(matches)) if len(matches) == 1 else None
 
 
@@ -150,7 +151,7 @@ def carrier_deck_history(ship, before, after, notices) -> str:
         killed = uid in before.combat_deaths_after
         if uid in before.captured_after or uid in before.plundered_after:
             return "outcome unknown"
-        notice = aircraft_notice(uid, after.turn, notices)
+        notice = aircraft_notice(owner, uid, after.turn, notices)
         if current is None:
             if not killed and notice == "NOTIFICATION_AIRCRAFT_BASE_OVERRUN":
                 return "absent, base overrun notice reports destruction"

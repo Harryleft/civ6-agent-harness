@@ -339,15 +339,18 @@ local function visibleAircraft(owner,id)
         and u:GetOwner()==owner and GameInfo.Units[u:GetType()].Domain=="DOMAIN_AIR" then return u end
 end
 local raid,aircraft=nil,{}
+local function aircraftHistory(owner,id)
+    local key=owner..":"..id
+    aircraft[key]=aircraft[key] or {}
+    return aircraft[key]
+end
 local function startRaid(data)
     local battery,kind=participant(data,"ANTI_AIR")
     if not battery then return end
     local owner,id=incoming(data,battery)
     local plane=owner and visibleAircraft(owner,id)
     if not plane then return end
-    local key=owner..":"..id
-    aircraft[key]=aircraft[key] or {}
-    raid={battery=battery,kind=kind,owner=owner,id=id,history=aircraft[key]}
+    raid={battery=battery,kind=kind,owner=owner,id=id,history=aircraftHistory(owner,id)}
 end
 local function onCombatBegin(data)
     if raid then raid=nil; return end
@@ -366,8 +369,8 @@ end
 local function onCombatDeath(owner,id,killer,source)
     if __civmcpProduction~=production or not advance.entered or not integer(id) or id<0 then return end
     if owner~=me then
-        local history=integer(owner) and aircraft[owner..":"..id]
-        if not history or not inDefenseWindow() then return end
+        if not integer(owner) or owner<0 or owner>63 or not inDefenseWindow() then return end
+        local history=aircraftHistory(owner,id)
         if killer~=me or not integer(source) or (history.source~=nil and history.source~=source) then
             history.source=false
         else history.source=source end
@@ -498,12 +501,13 @@ def build_interturn_receipts_query(token: str, world: tuple[str, int, int], turn
     return LUA_TURN_WORLD + f'''local r=__civmcpProduction
 if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.scope then
     for name,handler in pairs(r.handlers) do pcall(function() Events[name].Remove(handler) end) end
+    local advance=__civmcpAdvance
+    if not advance or advance.token~=r.token or advance.invalid then print("{SENTINEL}");return end
     for id,captor in pairs(r.captures or {{}}) do
         if captor~=false then print("CAPTURED|"..r.token.."|"..id.."|"..captor) end
     end
     for id in pairs(r.combatDeaths or {{}}) do print("COMBAT_DEATH|"..r.token.."|"..id) end
-    local advance=__civmcpAdvance
-    if advance and advance.token==r.token and advance.began and not advance.invalid then
+    if advance.began then
         for id,kind in pairs(r.airDefense or {{}}) do if kind then print("AIR_DEFENSE|"..r.token.."|"..id.."|"..kind) end end
         for pair in pairs(r.navalDefense or {{}}) do print("NAVAL_DEFENSE|"..r.token.."|"..pair) end
         for _,raid in ipairs(r.airResults or {{}}) do
@@ -723,7 +727,9 @@ if complete then
                             return target
                         end
                     end)
-                    if ok and id then emit("NOTIF", typeName, msg, turn, x, y, summary, blocking, id)
+                    if ok and id and typeName:match("^NOTIFICATION_AIRCRAFT_") then
+                        emit("NOTIF", typeName, msg, turn, x, y, summary, blocking, id, me)
+                    elseif ok and id then emit("NOTIF", typeName, msg, turn, x, y, summary, blocking, id)
                     else emit("NOTIF", typeName, msg, turn, x, y, summary, blocking) end
                 else
                     emit("NOTIF", typeName, msg, turn, x, y, summary, blocking)
@@ -750,6 +756,7 @@ class _SpyNotification(GameNotification):
 @dataclass(kw_only=True)
 class _AircraftNotification(GameNotification):
     aircraft_unit_id: int
+    aircraft_owner: int
 
 
 def _notification(parts: list) -> GameNotification:
@@ -781,13 +788,13 @@ def _notification(parts: list) -> GameNotification:
                 raise ValueError("invalid production observation")
             if unknown_head:
                 hint = f"city production {target}"
-        elif len(parts) == 9 and type(parts[8]) is int and 0 <= parts[8] <= 0xFFFFFFFF:
-            if type_name.startswith("NOTIFICATION_SPY_") and not type_name.startswith("NOTIFICATION_SPY_ENEMY_"):
-                model, target_fields = _SpyNotification, {"spy_unit_id": parts[8]}
-            elif type_name in {"NOTIFICATION_AIRCRAFT_BASE_OVERRUN", "NOTIFICATION_AIRCRAFT_FORCED_REBASE"}:
-                model, target_fields = _AircraftNotification, {"aircraft_unit_id": parts[8]}
-            else:
-                raise ValueError("unexpected notification observation")
+        elif (len(parts) == 9 and type(parts[8]) is int and 0 <= parts[8] <= 0xFFFFFFFF
+              and type_name.startswith("NOTIFICATION_SPY_") and not type_name.startswith("NOTIFICATION_SPY_ENEMY_")):
+            model, target_fields = _SpyNotification, {"spy_unit_id": parts[8]}
+        elif (len(parts) == 10 and type(parts[8]) is int and 0 <= parts[8] <= 0xFFFFFFFF
+              and type(parts[9]) is int and 0 <= parts[9] <= 62
+              and type_name in {"NOTIFICATION_AIRCRAFT_BASE_OVERRUN", "NOTIFICATION_AIRCRAFT_FORCED_REBASE"}):
+            model, target_fields = _AircraftNotification, {"aircraft_unit_id": parts[8], "aircraft_owner": parts[9]}
         else:
             raise ValueError("unexpected notification observation")
     return model(

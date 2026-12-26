@@ -55,6 +55,16 @@ def test_reused_slot_or_unbound_death_does_not_prove_carrier_casualty(clock, eve
     assert "0:851974 killed" not in report
 
 
+@pytest.mark.parametrize("event", [
+    "Events.LocalPlayerChanged.Fire();killed(0,131073);killed(0,851974)",
+    "killed(0,131073);killed(0,851974);Events.LocalPlayerChanged.Fire()",
+])
+def test_invalidated_turn_cannot_identify_carrier_or_deck_casualties(clock, event):
+    report = asyncio.run(GameState(CarrierTurn(event, "roster={}")).end_turn())
+    assert "killed in combat" not in report
+    assert "0:851974 absent, cause unknown" in report
+
+
 def test_surviving_plane_needs_base_evidence_and_local_owner(clock):
     conn = CarrierTurn("killed(1,131073)", "roster={fighter,other};Units.GetUnitsInPlot=function() return {} end",
                        "unit.GetAirUnits=function() return true,{fighter,plane(196615,1)} end")
@@ -84,12 +94,13 @@ def test_aircraft_notices_require_original_deck_identity_and_matching_outcome(cl
     assert expected in report, report
 
 
-def air_notice(kind, after, target="0,851974,1", turn=58, valid="true"):
+def air_notice(kind, after, target="0,851974,1", turn=58, valid="true", player=0):
     from test_notification_details import NotificationConn
 
     notice = NotificationConn()
     notice.lua.execute(f"""
 PlayerComponentTypes={{UNIT=1}}
+Game.GetLocalPlayer=function() return {player} end
 entry.GetTypeName=function() return 'NOTIFICATION_AIRCRAFT_{kind}' end
 entry.GetAddedTurn=function() return {turn} end
 entry.IsTargetValid=function() return {valid} end
@@ -108,6 +119,7 @@ entry.GetSummary=function() return 'Fighter' end
 
 
 @pytest.mark.parametrize("options", [
+    {"target": "1,851974,1", "player": 1},
     {"target": "1,851974,1"}, {"target": "0,917510,1"}, {"target": "0,851974,2"},
     {"valid": "false"}, {"turn": 57}, {"target": "error('missing')"},
 ])
