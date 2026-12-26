@@ -230,7 +230,7 @@ local function museumPeers(r)
  end
  local peers={}
  local units=Players[r.owner]:GetUnits()
- for _,unit in units:Members() do
+ local function inspect(unit)
   local id=unit:GetID()
   if id~=r.id and unit:GetType()==r.unitType then
    local live=actor(r.owner,id)
@@ -242,6 +242,7 @@ local function museumPeers(r)
    end
   end
  end
+ for _,unit in units:Members() do pcall(inspect,unit) end
  return peers
 end
 local function removedPeers(r,city)

@@ -963,3 +963,48 @@ def test_unverified_peer_never_gets_removal_from_someone_elses_deposit(change):
     assert 'unit_state:removed' in result and 'removed_peers:' not in result
     data = asyncio.run(state.get_unit_status(196609))['data']
     assert data is None or data.get('unit_state') != 'removed'
+
+
+@pytest.mark.parametrize('other_first', [True, False])
+def test_broken_other_museum_member_cannot_erase_or_join_verified_peer_removal(other_first):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    setup_last_slot_peer(conn)
+    conn.lua.globals().otherFirst = other_first
+    conn.lua.execute('''
+local otherCity=setmetatable({id=65540,x=22},{__index=city})
+local b=city:GetBuildings()
+b.GetGreatWorkInSlot=function()return -1 end
+otherCity.GetBuildings=function()return b end
+Players[0].GetCities=function()return {
+ Members=function()return ipairs({city,otherCity})end,
+ FindID=function(_,id)if id==city.id then return city elseif id==otherCity.id then return otherCity end end
+} end
+local other=setmetatable({id=196610},{__index=peer})
+other.GetArchaeologyHomeCity=function()return otherCity.id end
+other.GetArchaeology=function(self)
+ local a=peer.GetArchaeology(self)
+ a.GetHomeCityID=function()return 128 end
+ a.GetHomeBuilding=function()return 128 end
+ a.GetArtifactIndex=function()return -999 end
+ return a
+end
+units[other.id]=other
+local roster=Players[0].GetUnits
+Players[0].GetUnits=function()
+ local t=roster()
+ t.Members=function()return ipairs(otherFirst and {u,other,peer} or {u,peer,other}) end
+ return t
+end
+local apply=applyChoice
+function applyChoice()
+ apply()
+ units[other.id]=nil
+ Events.UnitRemovedFromMap.Fire(0,other.id)
+end
+''')
+    result = asyncio.run(state.choose_artifact(196608, 8, 1))
+    assert '|removed_peers:196609|' in result
+    assert asyncio.run(state.get_unit_status(196609))['data']['unit_state'] == 'removed'
+    assert asyncio.run(state.get_unit_status(196610))['data'] is None
+    assert conn.lua.eval('#submissions') == 1
