@@ -114,7 +114,11 @@ local function selection(owner)
  local expected={id=id,owner=owner,unitType=live:GetType(),x=live:GetX(),y=live:GetY()}
  assert(wEntity(expected,u,expected,actorSpec)
   and wEntity(expected,Players[owner]:GetUnits():FindID(id),expected,actorSpec),"EXTRACTOR_CHANGED")
- local index=component(u):GetArtifactIndex();assert(scopeIndex(index),"ARTIFACT_INDEX_UNKNOWN")
+ local archaeology=component(u)
+ local museum=GameInfo.Buildings.BUILDING_MUSEUM_ARTIFACT
+ if archaeology.GetHomeCityID then assert(archaeology:GetHomeCityID()==u:GetArchaeologyHomeCity(),"HOME_CITY_CHANGED") end
+ if museum and archaeology.GetHomeBuilding then assert(archaeology:GetHomeBuilding()==museum.Index,"HOME_BUILDING_CHANGED") end
+ local index=archaeology:GetArtifactIndex();assert(scopeIndex(index),"ARTIFACT_INDEX_UNKNOWN")
  local a=Game.GetArtifactByIndex(index);assert(a and scopePlayer(a.ActingPlayerID) and scopeIndex(a.Type) and scopeIndex(a.ActingPlayerEra),"ARTIFACT_UNKNOWN")
  local single=a.Type==1 or a.Type==2 or a.Type==5;assert(single or scopePlayer(a.TargetPlayerID),"ARTIFACT_TARGET_UNKNOWN")
  return {id=id,index=index,acting=a.ActingPlayerID,target=single and -1 or a.TargetPlayerID,era=a.ActingPlayerEra,kind=a.Type,x=u:GetX(),y=u:GetY()}
@@ -122,19 +126,21 @@ end
 '''
 
 LUA_ARCHAEOLOGY_STATUS = '''
-local function observedHome(owner,u)
+local function observedHome(owner,u,idle)
  local ok,id,building=pcall(assignment,u)
  if ok then return id,building,building and "component" or "unit" end
  local a=component(u)
  local native=wInt(u:GetArchaeologyHomeCity(),1)
  local other=wInt(a:GetHomeCityID(),0)
  local museum=GameInfo.Buildings.BUILDING_MUSEUM_ARTIFACT.Index
- assert(a:GetUnit() and wInt(a:GetArtifactIndex()) < -1 and u:GetGreatWorkIndex()==-1)
+ local index=wInt(a:GetArtifactIndex())
+ assert(a:GetUnit() and u:GetGreatWorkIndex()==-1)
+ assert(index < -1 or (idle and index>=0 and scopeIndex(a:GetGreatWorkIndex())))
  assert(other~=native and Players[owner]:GetCities():FindID(other)==nil)
  assert(wInt(a:GetHomeBuilding())~=museum and ownedCity(owner,native):GetBuildings():HasBuilding(museum)==true)
  return native,museum,"unit_city_museum"
 end
-local function archaeologyHomes(owner)
+local function archaeologyHomes(owner,idle)
  local homes,seen={},{}
  local ok=pcall(function()
   for _,unit in Players[owner]:GetUnits():Members() do
@@ -142,7 +148,7 @@ local function archaeologyHomes(owner)
    assert(kind and unit:GetOwner()==owner)
    if kind=="UNIT_ARCHAEOLOGIST" then
     local id=wInt(unit:GetID(),0)
-    local home=observedHome(owner,unit)
+    local home=observedHome(owner,unit,idle)
     assert(not seen[id])
     seen[id]=true
     homes[home]=homes[home] or {}
@@ -158,15 +164,18 @@ end
 local function museumReservation(owner,id,d,pending)
  local reserve=0
  for _,member in ipairs(d.home_archaeologists) do
-  local work,index=d.carried_work,d.artifact_index
+  local work,index,source=d.carried_work,d.artifact_index,d.home_source
   if member~=id then
    local peer=actor(owner,member)
-   local home,building=assignment(peer)
+   local home,building,origin=observedHome(owner,peer,pending==nil)
    if home~=d.home_city or building~=d.home_building then return nil end
-   work,index=carriedWork(peer),component(peer):GetArtifactIndex()
+   source=origin
+   if source~="unit_city_museum" then work,index=carriedWork(peer),component(peer):GetArtifactIndex() end
   end
-  if work==nil then return nil end
-  if pending and pending.id==member then
+  if source=="unit_city_museum" then
+   if pending then return nil end
+  elseif work==nil then return nil
+  elseif pending and pending.id==member then
    if pending.kind>=5 or pending.index~=index or d.museum_free==0 then return nil end
    reserve=1
   elseif index~=-1 or work~=-1 then return nil end
@@ -176,7 +185,7 @@ end
 local function archaeologyFacts(owner,u,homes,known,pending)
  local d={}
  pcall(function()
-  local home,building,source=observedHome(owner,u)
+  local home,building,source=observedHome(owner,u,known and pending==nil)
   local city=ownedCity(owner,home)
   d.home_city,d.home_building,d.home_source=home,building,source
   local ids=homes and homes[d.home_city]
@@ -186,7 +195,10 @@ local function archaeologyFacts(owner,u,homes,known,pending)
   d.museum_free,d.museum_slots=museumSpace(city)
  end)
  pcall(function() d.carried_work=carriedWork(u) end)
- pcall(function() d.artifact_index=wInt(component(u):GetArtifactIndex(),-1) end)
+ pcall(function()
+  local index=wInt(component(u):GetArtifactIndex(),-1)
+  if index==-1 or (known and pending and pending.id==u:GetID() and pending.index==index) then d.artifact_index=index end
+ end)
  if not known or UI.IsGameCoreBusy()~=false then return d end
  pcall(function()
   d.can_excavate_here=pending==nil and canExcavate(u,GameInfo.UnitOperations.UNITOPERATION_EXCAVATE.Hash)
@@ -199,7 +211,7 @@ local function archaeologyFacts(owner,u,homes,known,pending)
  if not ok or reserve==nil then return d end
  d.pending_reserved=reserve
  d.museum_unreserved=d.museum_free-reserve
- if not shared then
+ if not shared and d.home_source~="unit_city_museum" then
   d.conditional_digs=d.museum_unreserved
   d.dig_capacity_basis="solo_ordinary_no_other_museum_changes"
  end
@@ -286,7 +298,7 @@ local function highlights(u)
  end
  return #visible==0 and "none" or table.concat(visible,";")
 end
-local homes=archaeologyHomes(owner)
+local homes=archaeologyHomes(owner,ok and s==nil)
 local function report(u)
  local id=wInt(u:GetID(),0)
  assert(u:GetOwner()==owner)

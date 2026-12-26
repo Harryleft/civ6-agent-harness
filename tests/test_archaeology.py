@@ -816,18 +816,23 @@ end
     assert conn.lua.eval('#submissions') == 0
 
 
-def test_invalid_new_component_keeps_direct_owned_home_until_first_extraction_repairs_it():
+@pytest.mark.parametrize('invalid_index', [-920, 72100817, 14])
+def test_invalid_new_component_keeps_direct_owned_home_until_first_extraction_repairs_it(invalid_index):
     conn = ArchaeologyConn()
     state = GameState(conn)
+    conn.lua.globals().invalidIndex = invalid_index
     conn.lua.execute('''
 local native=u.GetArchaeology
+local lookup=Game.GetArtifactByIndex
+lookups=0
+Game.GetArtifactByIndex=function(i)lookups=lookups+1;return lookup(i)end
 units[196609]=setmetatable({id=196609,GetArchaeology=native},{__index=u})
 u.GetArchaeology=function(self)
  local a=native(self)
  if not extracting and storedWork==-1 then
   a.GetHomeCityID=function()return 82 end
   a.GetHomeBuilding=function()return 73 end
-  a.GetArtifactIndex=function()return -920 end
+  a.GetArtifactIndex=function()return invalidIndex end
   a.GetGreatWorkIndex=function()return 700 end
  end
  return a
@@ -840,7 +845,10 @@ end
     assert data['home_city'] == 65539 and data['home_building'] == 20
     assert data['home_source'] == 'unit_city_museum' and data['can_excavate_here'] is True
     assert data['carried_work'] is None and data['artifact_index'] is None
-    assert data['conditional_digs'] is None and data['museum_unreserved'] is None
+    assert data['conditional_digs'] is None and data['museum_unreserved'] == 1
+    assert choices.count('|pending_reserved:0|museum_unreserved:1|') == 2
+    assert f'|artifact_index:{invalid_index}|' not in choices
+    assert conn.lua.eval('lookups') == 0
     assert 'EXCAVATED|' in asyncio.run(state.excavate_unit(196608))
     data = asyncio.run(state.get_unit_status(196608))['data']
     assert data['home_source'] == 'component' and data['artifact_index'] == 8
@@ -1008,3 +1016,33 @@ end
     assert asyncio.run(state.get_unit_status(196609))['data']['unit_state'] == 'removed'
     assert asyncio.run(state.get_unit_status(196610))['data'] is None
     assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('change', [
+    'extracting=true', 'extracting=true;a.GetHomeBuilding=function()return 20 end',
+    'extracting=true;a.GetHomeCityID=function()return city.id end',
+    'u.GetGreatWorkIndex=function()return 70 end',
+    'a.GetGreatWorkIndex=function()return -1 end', 'a.GetHomeBuilding=function()return 20 end',
+    'local roster=Players[0].GetUnits;Players[0].GetUnits=function()local t=roster();'
+    't.GetNextExtractingArchaeologist=nil;return t end',
+])
+def test_positive_garbage_index_never_reaches_lookup_or_authorizes_a_choice(change):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('''
+a=u:GetArchaeology()
+u.GetArchaeology=function()return a end
+a.GetHomeCityID=function()return 6000002 end
+a.GetHomeBuilding=function()return 1 end
+a.GetArtifactIndex=function()return 20199200 end
+a.GetGreatWorkIndex=function()return 70 end
+lookups=0
+Game.GetArtifactByIndex=function()lookups=lookups+1;return artifact end
+''' + change)
+    choices = asyncio.run(state.get_artifact_choices())
+    data = asyncio.run(state.get_unit_status(196608))['data']
+    assert data['home_city'] is None and data['artifact_index'] is None
+    assert data['museum_unreserved'] is None and '20199200' not in choices
+    result = asyncio.run(state.choose_artifact(196608, 20199200, 1))
+    assert result.outcome['status'] == 'not_submitted'
+    assert conn.lua.eval('lookups') == conn.lua.eval('#submissions') == 0

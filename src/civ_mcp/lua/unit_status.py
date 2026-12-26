@@ -74,7 +74,7 @@ local ok,data=pcall(function()
  end)
  if d.unit_type=="UNIT_ARCHAEOLOGIST" then
   local known,pending=pcall(selection,d.owner)
-  local facts=archaeologyFacts(d.owner,u,archaeologyHomes(d.owner),known,pending)
+  local facts=archaeologyFacts(d.owner,u,archaeologyHomes(d.owner,known and pending==nil),known,pending)
   d.home_city,d.home_building=facts.home_city or NULL,facts.home_building or NULL
   d.home_source=facts.home_source or NULL
   d.home_archaeologists=facts.home_archaeologists and A(facts.home_archaeologists) or NULL
