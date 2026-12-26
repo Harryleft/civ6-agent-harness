@@ -32,6 +32,7 @@ ComponentType={UNIT=1,CITY=2}
 u=units[196608]
 u.GetComponentID=function()return {type=1,player=0,id=u.id}end
 u.GetType=function()return 15 end
+GameInfo.Units={[15]={UnitType="UNIT_NUCLEAR_SUBMARINE"}}
 city={id=131075,GetOwner=function()return 0 end,GetID=u.GetID,GetX=function()return 4 end,GetY=function()return 3 end,
       GetComponentID=function()return {type=2,player=0,id=city.id}end}
 Players[0].GetCities=function()return {Members=function() return ipairs({city}) end}end
@@ -44,7 +45,7 @@ end
 target=tile(9,8,50,-1);silo=tile(4,5,38,3)
 Map={GetPlot=function(x,y)if x==4 and y==5 then return silo elseif x==9 and y==8 then return target end end,
  GetCityPlots=function()return {GetPurchasedPlots=function()return {38}end}end,
- GetPlotByIndex=function(i) if i==38 then return silo end end}
+ GetPlotByIndex=function(i) if i==38 then return silo elseif i==50 then return target elseif i==54 then return tile(13,8,54,-1) end end}
 Cities={GetPlotPurchaseCity=function(p)if p==silo then return city end end}
 fallout=0
 Game.GetFalloutManager=function()return {GetFalloutTurnsRemaining=function(_,i) assert(i==50);return fallout end}end
@@ -55,7 +56,7 @@ UnitOperationResults={PLOTS="plots"}; CityCommandResults={PLOTS="plots"}
 plots={50,54}
 UnitManager.CanStartOperation=function(a,op,n,p)
  assert(a==u and op==88 and n==nil)
- return p==true or (p.weapon~=nil and ((not p.x and not p.y) or (p.x==9 and p.y==8)))
+ return p==true or (p.weapon~=nil and ((not p.x and not p.y) or (p.x==9 and p.y==8))),{}
 end
 UnitManager.GetOperationTargets=function(a,op,p)
  assert(a==u and op==88 and stock[p.weapon] and not p.x and not p.y);return {plots=plots}
@@ -265,3 +266,45 @@ def test_query_does_not_confirm_pending_or_resend(conn):
     assert conn.game.pending_action_summary
     assert "WMD_CONFIRMED" in conn.strike()
     assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("kind", ["UNIT_NUCLEAR_SUBMARINE", "UNIT_BOMBER", "UNIT_JET_BOMBER"])
+def test_wmd_status_lists_only_visible_permitted_unit_targets_without_new_war(conn, kind):
+    conn.lua.globals().GameInfo.Units[15].UnitType = kind
+    conn.lua.execute("""
+local lookup=Map.GetPlotByIndex
+Map.GetPlotByIndex=function(i) return lookup(i) or tile(i,8,i,-1) end
+UnitManager.GetOperationTargets=function(a,op,p)
+ return {plots=p.weapon==0 and {54,50,51,52} or {51,52}}
+end
+PlayersVisibility[0].IsVisible=function(_,x,y)return x~=51 end
+UnitManager.CanStartOperation=function(a,op,n,p)
+ if p==true then return true end
+ assert(p.x~=51)
+ return p.x~=13,{}
+end
+CombatManager.IsAttackChangeWarState=function(c,x,y,k)
+ assert(x~=51)
+ return x==52 and {3} or {}
+end
+""")
+    report = json.loads(asyncio.run(server.get_wmd_status(conn.ctx)))
+    actor, = report["units"]
+    assert report["status"] == "observed" and actor["unit_type"] == kind
+    assert actor["can_start"] == {"nuclear_strike": True, "thermonuclear_strike": True}
+    assert actor["visible_targets"] == {"nuclear_strike": [[9, 8]], "thermonuclear_strike": []}
+    assert conn.lua.eval("#submissions") == 0
+
+
+def test_unreadable_target_list_preserves_the_other_device_and_eligibility(conn):
+    conn.lua.execute("""
+UnitManager.GetOperationTargets=function(a,op,p)
+ if p.weapon==0 then error("list unavailable") end
+ return {plots=plots}
+end
+""")
+    report = json.loads(asyncio.run(server.get_wmd_status(conn.ctx)))
+    actor, = report["units"]
+    assert report["status"] == "partial" and actor["can_start"]["nuclear_strike"] is True
+    assert actor["visible_targets"] == {"nuclear_strike": None, "thermonuclear_strike": [[9, 8]]}
+    assert "unit:196608.visible_targets.nuclear_strike" in report["unknown_fields"]

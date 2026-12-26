@@ -27,6 +27,11 @@ local function checkSilo(p,o,id)
  assert(p:GetOwner()==o and p:GetImprovementOwner()==o and c:GetOwner()==o and c:GetID()==id,"SILO_CITY_CHANGED")
  return wBool(p:IsImprovementPillaged(),"SILO_STATE_UNKNOWN")
 end
+local function avoidsWar(component,x,y,k)
+ local changes=CombatManager.IsAttackChangeWarState(component,x,y,k)
+ assert(changes==nil or type(changes)=="table","WAR_STATE_UNKNOWN")
+ return changes==nil or next(changes)==nil
+end
 local function targets(actor,k,sx,sy)
  local plots
  if sx==nil then
@@ -62,9 +67,28 @@ end
 local function options(label,check)
  local values={}
  for action,name in pairs(names)do
-  values[action]=read(label.."."..action,function()return wBool(check(device(name))) end)
+  values[action]=read(label.."."..action,function()
+   local allowed=check(device(name))
+   return wBool(allowed)
+  end)
  end
  return values
+end
+local function visibleTargets(u,k)
+ local t,component=UnitOperationTypes,u:GetComponentID()
+ local visible=A()
+ for i in pairs(targets(u,k))do
+  local p=Map.GetPlotByIndex(i)
+  assert(p and p:GetIndex()==i,"PLOT_UNKNOWN")
+  local x,y=wInt(p:GetX(),0),wInt(p:GetY(),0)
+  if wBool(PlayersVisibility[o]:IsVisible(x,y)) then
+   local params={[t.PARAM_WMD_TYPE]=k,[t.PARAM_X]=x,[t.PARAM_Y]=y}
+   local allowed=UnitManager.CanStartOperation(u,t.WMD_STRIKE,nil,params)
+   if wBool(allowed) and avoidsWar(component,x,y,k) then visible[#visible+1]=A({x,y}) end
+  end
+ end
+ table.sort(visible,function(a,b)return a[1]<b[1] or a[1]==b[1] and a[2]<b[2] end)
+ return visible
 end
 read("units",function()
  local t=UnitOperationTypes
@@ -72,11 +96,25 @@ read("units",function()
   local id=wInt(u:GetID(),0)
   read("unit:"..id,function()
    assert(u:GetOwner()==o and scopeInteger(t.WMD_STRIKE))
-   if wBool(UnitManager.CanStartOperation(u,t.WMD_STRIKE,nil,true)) then
+   local eligible=UnitManager.CanStartOperation(u,t.WMD_STRIKE,nil,true)
+   if wBool(eligible) then
     local flags=options("unit:"..id,function(k)
      return UnitManager.CanStartOperation(u,t.WMD_STRIKE,nil,{[t.PARAM_WMD_TYPE]=k},true)
     end)
-    table.insert(report.units,{unit_id=id,x=wInt(u:GetX(),0),y=wInt(u:GetY(),0),can_start=flags})
+    local lists={}
+    for action,name in pairs(names)do
+     local stock=report.inventory[action].count
+     if flags[action]==NULL or stock==NULL then lists[action]=NULL
+     elseif not flags[action] or stock==0 then lists[action]=A()
+     else
+      lists[action]=read("unit:"..id..".visible_targets."..action,function()
+       return visibleTargets(u,device(name))
+      end)
+     end
+    end
+    local kind=GameInfo.Units[u:GetType()].UnitType
+    assert(u:GetID()==id and u:GetOwner()==o and type(kind)=="string")
+    table.insert(report.units,{unit_id=id,unit_type=kind,x=wInt(u:GetX(),0),y=wInt(u:GetY(),0),can_start=flags,visible_targets=lists})
    end
   end)
  end
@@ -266,8 +304,7 @@ local ok,request,source,params=pcall(function()
   assert(UnitManager.CanStartOperation(a,r.op,nil,{[t.PARAM_WMD_TYPE]=r.k},true)==true,"TYPE_INELIGIBLE")
  end
  assert(targets(a,r.k,r.sx,r.sy)[r.plot],"TARGET_INELIGIBLE")
- local wars=CombatManager.IsAttackChangeWarState(c,r.x,r.y,r.k)
- assert(wars==nil or type(wars)=="table" and next(wars)==nil,"WAR_STATE_CHANGE_OR_UNKNOWN")
+ assert(avoidsWar(c,r.x,r.y,r.k),"WAR_STATE_CHANGE_OR_UNKNOWN")
  if r.sx then assert(CityManager.CanStartCommand(a,r.op,p)==true,"COMMAND_REFUSED")
  else assert(UnitManager.CanStartOperation(a,r.op,nil,p)==true,"OPERATION_REFUSED") end
  assert(device(r.name)==r.k and count(r.owner,r.k)==r.before,"INVENTORY_CHANGED")
