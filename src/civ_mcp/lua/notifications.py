@@ -586,7 +586,7 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
         if r.carrierReceipts then pcall(r.carrierReceipts) end
         if r.icbmNotice then print("ICBM_NOTICE|"..r.token) end
         if r.icbm and r.handlers.WMDDetonated then pcall(r.icbm,function(v)
-            print(table.concat({{"SAM_ICBM",r.token,v.id,v.x,v.y,v.device,v.delivery}},"|"))
+            print(table.concat({{"SAM_ICBM",r.token,v.id,v.x,v.y,v.device,v.delivery,v.damage,v.fighterDamage}},"|"))
         end) end
         for plot in pairs(r.detonations or {{}}) do print("VISIBLE_WMD|"..r.token.."|"..plot) end
         if r.reportEngineers then pcall(r.reportEngineers) end

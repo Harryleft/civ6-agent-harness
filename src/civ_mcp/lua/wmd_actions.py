@@ -186,7 +186,7 @@ class Strike:
         return emit(self._expected(token) + _QUERY, _CONTEXT, _SOURCE)
 
     def confirm(self, lines: list[str], token: str) -> str | None:
-        row = one_row(lines, ("WMD_CONFIRMED|", "WMD_INTERCEPTED|"), (11, 15), forbidden=("WMD_OBSERVED|",))
+        row = one_row(lines, ("WMD_CONFIRMED|", "WMD_INTERCEPTED|"), (11, 16), forbidden=("WMD_OBSERVED|",))
         sx, sy = self.silo or ("nil", "nil")
         if not row or row[1:8] != [token, str(self.actor_id), WMD_TYPES[self.action], str(self.x), str(self.y), str(sx), str(sy)]:
             return None
@@ -197,18 +197,24 @@ class Strike:
         if before - after != 1 or after < 0:
             return None
         source = f"city:{self.actor_id}|silo:{sx},{sy}" if self.silo else f"unit:{self.actor_id}"
-        if row[0] == "WMD_INTERCEPTED" and len(row) == 15:
-            delivery, damage, fate = row[12:]
+        if row[0] == "WMD_INTERCEPTED" and len(row) == 16:
+            delivery, damage, fate, fighter = row[12:]
             if (not all(s.isascii() and s.isdecimal() and len(s) <= 10 for s in row[10:12])
                     or int(row[10]) > 63 or int(row[11]) > 2**31 - 1
                     or delivery not in ({"SILO"} if self.silo else {"UNIT_ICBM", "AIR"})
                     or (finite_num(damage) or 0) <= 0
+                    or fighter != "?" and not (fighter.isascii() and fighter.isdecimal() and len(fighter) <= 10)
                     or fate not in ({"destroyed", "survived"} if delivery == "AIR" else {"-"})):
                 return None
             aircraft = f"|aircraft:{fate}" if delivery == "AIR" else ""
+            role, detail = "interceptor", ""
+            if fighter != "0":
+                role = "anti_air_source"
+                attribution = "unknown" if fighter == "?" else "multiple_sources"
+                detail = f"|attribution:{attribution}|interceptor_damage:{'unknown' if fighter == '?' else fighter}"
             return (f"WMD_INTERCEPTED|{self.action}|{source}|at:{self.x},{self.y}|stock:{before}->{after}"
-                    f"|interceptor:UNIT_MOBILE_SAM|player:{row[10]}|id:{row[11]}"
-                    f"|delivery:{delivery}|anti_air_damage:{damage}{aircraft}")
+                    f"|{role}:UNIT_MOBILE_SAM|player:{row[10]}|id:{row[11]}"
+                    f"|delivery:{delivery}|anti_air_damage:{damage}{detail}{aircraft}")
         if row[0] != "WMD_CONFIRMED" or len(row) != 11 or row[10] not in ("WMDDetonated", "fallout_increased"):
             return None
         return f"WMD_CONFIRMED|{self.action}|{source}|at:{self.x},{self.y}|stock:{before}->{after}|effect:{row[10]}"
@@ -375,7 +381,7 @@ local ok,observation=pcall(function()
    local fate=sam.delivery=="AIR" and (absent and "destroyed" or "survived") or "-"
    assert(sameScope(r) and UI.IsGameCoreBusy()==false,"SCOPE_OR_CORE_CHANGED")
    return table.concat({"WMD_INTERCEPTED",r.token,r.id,r.name,r.x,r.y,tostring(r.sx),tostring(r.sy),r.before,now,
-    sam.owner,sam.id,sam.delivery,sam.damage,fate},"|")
+    sam.owner,sam.id,sam.delivery,sam.damage,fate,sam.fighterDamage},"|")
   end
  end
  assert(effect,"EFFECT_UNCONFIRMED:stock="..balance)

@@ -570,16 +570,18 @@ class TurnProgress:
                 previous.icbm_notice_after = f"ICBM_NOTICE|{token}" in rows
                 interceptions = set()
                 for row in tagged_parts(rows, "SAM_ICBM|"):
-                    if (len(row) != 7 or row[1] != token or row[5] not in WMD_TYPES.values()
+                    if (len(row) != 9 or row[1] != token or row[5] not in WMD_TYPES.values()
                             or row[6] not in {"SILO", "UNIT_ICBM", "AIR"}):
                         continue
                     try:
                         uid, x, y = (native_integer(field, minimum=0, maximum=2**31 - 1) for field in row[2:5])
+                        damage = native_integer(row[7], minimum=1, maximum=2**31 - 1)
+                        fighter = None if row[8] == "?" else native_integer(row[8], minimum=0, maximum=2**31 - 1)
                     except ValueError:
                         continue
                     if uid in previous.units and previous.units[uid].unit_type == "UNIT_MOBILE_SAM":
-                        interceptions.add((uid, x, y, row[5], row[6]))
-                previous.sam_interceptions = sorted(interceptions)
+                        interceptions.add((uid, x, y, row[5], row[6], damage, fighter))
+                previous.sam_interceptions = sorted(interceptions, key=lambda r: (r[:-1], r[-1] is not None, r[-1]))
                 detonations = set()
                 for row in tagged_parts(rows, "VISIBLE_WMD|"):
                     if len(row) != 4 or row[1] != token:

@@ -2072,9 +2072,16 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
     def _diff_snapshots(before: lq.TurnSnapshot, after: lq.TurnSnapshot, notices=()) -> list[lq.TurnEvent]:
         events: list[lq.TurnEvent] = []
         add = lambda p, cat, msg: events.append(lq.TurnEvent(priority=p, category=cat, message=msg))
-        for uid, x, y, device, delivery in before.sam_interceptions:
-            outcome = "stopped an air-delivered WMD" if delivery == "AIR" else "intercepted an ICBM"
-            add(1, "combat", f"Your {before.units[uid].name} (UNIT_MOBILE_SAM, id:{uid}) {outcome} at ({x},{y}) ({device}, {delivery}).")
+        for uid, x, y, device, delivery, damage, fighter in before.sam_interceptions:
+            battery = f"Your {before.units[uid].name} (UNIT_MOBILE_SAM, id:{uid})"
+            location = f"at ({x},{y}) ({device}, {delivery})"
+            if fighter == 0:
+                outcome = "stopped an air-delivered WMD" if delivery == "AIR" else "intercepted an ICBM"
+                add(1, "combat", f"{battery} {outcome} {location}.")
+            else:
+                other = fighter if fighter is not None else "unknown"
+                add(1, "combat", f"WMD delivery failed {location}. {battery} participated in defense "
+                                  f"(anti_air_damage:{damage}, interceptor_damage:{other}).")
         if before.icbm_notice_after:
             detail = "No unit ID in message." if before.sam_interceptions else "Intercepting unit unknown."
             add(2, "combat", f"Combat message: ICBM intercepted and destroyed. {detail}")

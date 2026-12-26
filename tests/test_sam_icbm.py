@@ -13,7 +13,7 @@ CombatTypes={ICBM=83,AIR=28}
 ComponentType.DISTRICT=3
 CombatVisType={ATTACKER=0,DEFENDER=1,INTERCEPTOR=2,ANTI_AIR=3}
 CombatResultParameters={COMBAT_TYPE=11,WMD_TYPE=12,ATTACKER=13,ANTI_AIR=14,ID=15,
- DAMAGE_FROM=16,LOCATION=17,ALT_SOURCE_LOCATION=18,WMD_STATUS=19}
+ DAMAGE_FROM=16,LOCATION=17,ALT_SOURCE_LOCATION=18,WMD_STATUS=19,INTERCEPTOR=20}
 WMDStatus={WMD_FAIL_ATTACKER_LOW_HEALTH=-9,WMD_OK=34,WMD_FAIL_NOT_CAPABLE=41}
 GlobalParameters={COMBAT_MAX_HIT_POINTS=100}
 function listen()
@@ -27,11 +27,19 @@ Events.CombatVisEnd=listen()
 function missile(attacker,battery,id,x,y)
  shot={[11]=83,[12]=0,[13]={[15]={player=attacker,id=65546,type=3}},
  [14]={[15]={player=battery,id=id,type=ComponentType.UNIT},[16]=100},
- [17]={x=x,y=y},[18]={x=4,y=5},[19]=WMDStatus.WMD_FAIL_ATTACKER_LOW_HEALTH}
+ [17]={x=x,y=y},[18]={x=4,y=5},[19]=WMDStatus.WMD_FAIL_ATTACKER_LOW_HEALTH,
+ [20]={[15]={player=-1,id=-1,type=0},[16]=0}}
  start={combatType=83,wmdType=0,x=x,y=y,
  [0]={playerID=attacker,componentID=65546,componentType=3},
+ [2]={playerID=-1,componentID=-1,componentType=0},
  [3]={playerID=battery,componentID=id,componentType=ComponentType.UNIT}}
- stop={combatType=0,wmdType=-1,x=-9999,y=-9999,[0]=start[0],[3]=start[3]}
+ stop={combatType=0,wmdType=-1,x=-9999,y=-9999,[0]=start[0],[2]=start[2],[3]=start[3]}
+end
+function mixed()
+ local o=start[3].playerID
+ shot[20]={[15]={player=o,id=458764,type=ComponentType.UNIT},[16]=9}
+ start[2]={playerID=o,componentID=458764,componentType=ComponentType.UNIT}
+ stop[2]=start[2]
 end
 """
 
@@ -107,6 +115,7 @@ if unitLaunch then
  stop[0]=start[0]
 end
 function finish()
+ if beforeCombat then beforeCombat() end
  if unitLaunch and not noAdd then Events.UnitOperationAdded.fire(0,u.id,0,addedIndex or 15) end
  Events.Combat.fire(shot)
  Events.CombatVisBegin.fire(start)
@@ -122,6 +131,7 @@ function finish()
  if not unitLaunch then Events.CityCommandStarted.fire(0,131075,0,district,99,0)
  elseif not noEnd then Events.UnitOperationDeactivated.fire(0,endID or u.id,endHash or 88,1) end
  if not delayed then Events.CombatVisEnd.fire(stop) end
+ if afterCombat then afterCombat() end
 end
 """ + change)
     return conn.strike("unit" if unit else "silo", action)
@@ -141,7 +151,7 @@ def test_silo_interception_binds_district_not_city_and_reconciles_once(conn, act
 @pytest.mark.parametrize("change", [
     "delayed=true", "unspent=true", "district=131075", "shot[18].x=6", "shot[17].y=7", "shot[12]=5;start.wmdType=5",
     "shot[19]=WMDStatus.WMD_OK", "shot[19]=nil", "shot[11]=CombatTypes.AIR",
-    "shot[14][16]=0", "shot[14][15].id=327682", "fallout=12",
+    "shot[14][16]=0", "shot[14][15].id=327682", "afterCombat=function()fallout=12 end",
     "PlayersVisibility[0].IsUnitVisible=function()return false end", "GameInfo.Units[19].UnitType='UNIT_ANTIAIR_GUN'",
 ])
 def test_consumption_alone_does_not_confirm_interception(conn, change):
@@ -183,12 +193,13 @@ def test_matched_queue_receipt_works_when_started_listener_is_unavailable(conn):
     assert conn.lua.eval("#submissions") == 1
 
 
-def test_jet_bomber_damaged_by_sam_can_still_detonate_without_started(conn):
+@pytest.mark.parametrize("defense", ["", "mixed()"])
+def test_jet_bomber_damaged_by_sam_can_still_detonate_without_started(conn, defense):
     report = launch(conn, """
 GameInfo.Units[15].UnitType='UNIT_JET_BOMBER'
 shot[11]=CombatTypes.AIR;start.combatType=CombatTypes.AIR
 shot[19]=WMDStatus.WMD_OK;shot[14][16]=42;exploded=true
-""", unit=True)
+""" + defense, unit=True)
     assert report.startswith("WMD_CONFIRMED|nuclear_strike|unit:196608") and "effect:WMDDetonated" in report
     assert "INTERCEPTED" not in report
 
@@ -250,3 +261,76 @@ shot[14][16]=41;intercept()
 """)
     assert "stopped an air-delivered WMD" in report
     assert "ICBM" not in report and "shot down" not in report
+
+
+@pytest.mark.parametrize("change,unit,fate", [
+    ("shot[14][16]=91", False, ""),
+    ("", True, ""),
+    (BOMBER + "shotDown=false;shot[14][16]=32", True, "aircraft:survived"),
+    (BOMBER + "shot[14][16]=52", True, "aircraft:destroyed"),
+    (BOMBER + "shot[14][16]=52;killer=458764", True, "aircraft:destroyed"),
+])
+def test_shared_defense_preserves_outcome_and_sources_without_sole_credit(conn, change, unit, fate):
+    report = launch(conn, "mixed();" + change, unit=unit)
+    assert report.startswith("WMD_INTERCEPTED|") and fate in report
+    assert "anti_air_source:UNIT_MOBILE_SAM|player:2|id:262146" in report
+    assert "interceptor:UNIT_MOBILE_SAM" not in report and "458764" not in report
+    assert "attribution:multiple_sources" in report and "interceptor_damage:9" in report
+    assert conn.game.pending_action_summary is None and conn.lua.eval("#submissions==1")
+
+
+@pytest.mark.parametrize("change", [
+    "shot[20]=nil", "shot[20][16]=11", "mixed();stop[2]=nil", "mixed();start[2]={}",
+    "mixed();shot[20][15].id=262146", "mixed();shot[20][16]=0/0", "mixed();shot[20][16]=101",
+])
+def test_uncertain_fighter_does_not_erase_delivery_failure_or_credit_a_single_sam(conn, change):
+    report = launch(conn, BOMBER + "shotDown=false;" + change, unit=True)
+    assert report.startswith("WMD_INTERCEPTED|") and "aircraft:survived" in report
+    assert "interceptor:UNIT_MOBILE_SAM" not in report and "anti_air_damage:61" in report
+    assert "attribution:unknown" in report and "interceptor_damage:unknown" in report
+
+
+def test_fighter_kill_requires_matching_end_role(conn):
+    result = launch(conn, BOMBER + "mixed();killer=458764;stop[2]=nil", unit=True)
+    assert "OUTCOME_UNKNOWN" in result
+
+
+@pytest.mark.parametrize("change,damage", [("mixed()", "9"), ("mixed();stop[2]=nil", "unknown")])
+def test_defender_reports_air_delivery_failure_without_sole_credit(clock, change, damage):
+    report = defend("""
+shot[13][15].type=ComponentType.UNIT;start[0].componentType=ComponentType.UNIT
+shot[11]=CombatTypes.AIR;start.combatType=CombatTypes.AIR;shot[14][16]=32
+""" + change + ";intercept()")
+    assert "WMD delivery failed" in report and "UNIT_MOBILE_SAM, id:262146" in report
+    assert f"anti_air_damage:32, interceptor_damage:{damage}" in report
+    assert "stopped an air-delivered WMD" not in report and "458764" not in report
+
+
+def test_submarine_interception_on_visible_existing_fallout_rechecks_original_plot(conn):
+    report = launch(conn, "fallout=10;shot[14][16]=65", unit=True)
+    assert report.startswith("WMD_INTERCEPTED|nuclear_strike|unit:196608")
+    assert "anti_air_damage:65" in report and conn.game.pending_action_summary is None
+    assert conn.lua.eval("#submissions==1")
+
+
+@pytest.mark.parametrize("change", [
+    "fallout=-1", "fallout=0/0", "fallout=math.huge", "fallout=1.5", "fallout=nil",
+    "beforeCombat=function()fallout=9 end", "afterCombat=function()fallout=11 end",
+    "afterCombat=function()fallout=9 end", "afterCombat=function()fallout=nil end",
+    "afterCombat=function()target=tile(9,8,55,-1) end",
+    "afterCombat=function()PlayersVisibility[0].IsVisible=function()return false end end",
+    "afterCombat=function()Events.WMDDetonated.fire(9,8,2,0) end",
+    "shot[19]=WMDStatus.WMD_OK", "shot[14][16]=0", "delayed=true",
+])
+def test_existing_fallout_does_not_replace_result_identity_or_blast_checks(conn, change):
+    assert "OUTCOME_UNKNOWN" in launch(conn, "fallout=10;" + change, unit=True)
+
+
+def test_existing_fallout_can_remain_unchanged_despite_confirmed_detonation(conn):
+    report = launch(conn, "fallout=10;shot[19]=WMDStatus.WMD_OK;exploded=true", unit=True)
+    assert report.startswith("WMD_CONFIRMED|") and "effect:WMDDetonated" in report
+
+
+def test_defender_preserves_existing_fallout_only_if_unchanged(clock):
+    assert "intercepted an ICBM" in defend("fallout=10;intercept()")
+    assert "intercepted an ICBM" not in defend("fallout=10;intercept();fallout=9")
