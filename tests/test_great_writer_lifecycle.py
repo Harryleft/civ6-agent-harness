@@ -290,3 +290,47 @@ def test_writer_invalid_native_creation_turn_never_becomes_proof(value):
     report = asyncio.run(server.get_gp_advisor(ctx, 196608))
     assert "created count unknown" in report and "GREATWORK_TEST_1 #98" not in report
     assert conn.lua.eval('#submissions') == 0
+
+
+@pytest.mark.parametrize("rewind", [True, False])
+def test_writer_current_slot_revalidates_reused_instance_before_history(rewind):
+    conn = writer_with_catalog()
+    state, ctx = public_state(conn)
+    assert 'GREAT_WORK_CREATED|' in asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert asyncio.run(state.get_gp_advisor(196608)).writer_works['GREATWORK_TEST_1'] == (98, 41)
+    if rewind:
+        conn.lua.execute("turn=40;slots[0]=-1;workData[98]=nil")
+        assert asyncio.run(state.get_gp_advisor(196608)).writer_works['GREATWORK_TEST_1'] is None
+    conn.lua.execute("""
+turn=42;slots[0]=98
+workData[98]={GreatWorkType=38,CreatorName='LOC_CREATOR',TurnCreated=42}
+""")
+    assert asyncio.run(state.get_gp_advisor(196608)).writer_works['GREATWORK_TEST_1'] == (98, 42)
+    conn.lua.execute("turn=43;slots[0]=-1")
+    assert 'GREATWORK_TEST_1 #98 T42' in asyncio.run(server.get_gp_advisor(ctx, 196608))
+    assert conn.lua.eval('#submissions') == 1
+
+
+def test_writer_rewind_cannot_revive_prior_timeline_from_an_absent_slot():
+    conn = writer_with_catalog()
+    state, ctx = public_state(conn)
+    assert 'GREAT_WORK_CREATED|' in asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    conn.lua.execute('turn=45')
+    assert asyncio.run(state.get_gp_advisor(196608)).writer_works['GREATWORK_TEST_1'] == (98, 41)
+    conn.lua.execute('turn=43;slots[0]=-1')
+    assert asyncio.run(state.get_gp_advisor(196608)).writer_works['GREATWORK_TEST_1'] is None
+    conn.lua.execute('turn=46')
+    assert asyncio.run(state.get_gp_advisor(196608)).writer_works['GREATWORK_TEST_1'] is None
+
+
+def test_writer_conflicting_current_instance_does_not_fall_back_to_stale_title():
+    conn = writer_with_catalog()
+    state, ctx = public_state(conn)
+    assert 'GREAT_WORK_CREATED|' in asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    conn.lua.execute("""
+turn=42;slots[0]=99
+workData[99]={GreatWorkType=38,CreatorName='OTHER',TurnCreated=42}
+""")
+    assert asyncio.run(state.get_gp_advisor(196608)).writer_works['GREATWORK_TEST_1'] is None
+    conn.lua.execute("slots[0]=-1")
+    assert asyncio.run(state.get_gp_advisor(196608)).writer_works['GREATWORK_TEST_1'] is None

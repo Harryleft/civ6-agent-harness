@@ -14,8 +14,11 @@ local function individualWorks(ind)
  end
  return works
 end
-local function writerHistory(owner,id,individual,creator,seed,civ)
- __civmcpWriterWorks=__civmcpWriterWorks or {}
+local function writerHistory(owner,id,individual,creator,seed,civ,turn)
+ if not __civmcpWriterWorks or not __civmcpWriterWorks.turn or turn<__civmcpWriterWorks.turn then
+  __civmcpWriterWorks={}
+ end
+ __civmcpWriterWorks.turn=turn
  local history=__civmcpWriterWorks[id]
  if not history or history.owner~=owner or history.individual~=individual or history.creator~=creator
     or history.seed~=seed or history.civ~=civ then
@@ -38,7 +41,7 @@ local function writerEvidence(me,unit,individual,stored)
  local civ=PlayerConfigurations[me]:GetCivilizationTypeName()
  assert(type(seed)=="number" and seed%1==0 and type(civ)=="string" and civ~="")
  assert(type(turn)=="number" and turn>=0 and turn%1==0)
- local history=writerHistory(me,unit:GetID(),individual,author,seed,civ)
+ local history=writerHistory(me,unit:GetID(),individual,author,seed,civ,turn)
  local catalog,observed={},{}
  for _,work in pairs(individualWorks(ind)) do
   local key,wt=work.GreatWorkType,work.Index
@@ -56,12 +59,15 @@ local function writerEvidence(me,unit,individual,stored)
   if type(created)~="number" or created<0 or created>turn or created%1~=0 or expectedTurn and created~=expectedTurn then return end
   observed[wt]={index=index,turn=created}
  end
- for wt,prior in pairs(history) do
-  if prior.turn<=turn and stored[prior.index]==nil then pcall(observe,prior.index,wt,prior.turn) end
- end
  for index,wt in pairs(stored) do
-  local prior=history[wt]
-  pcall(observe,index,wt,prior and prior.index==index and prior.turn or nil)
+  if catalog[wt] then
+   history[wt]=nil
+   pcall(observe,index,wt)
+  end
+ end
+ for wt,prior in pairs(history) do
+  if stored[prior.index]~=nil then history[wt]=nil
+  elseif prior.turn<=turn then pcall(observe,prior.index,wt,prior.turn) end
  end
  local works=A()
  for wt,key in pairs(catalog) do
@@ -156,7 +162,7 @@ local function confirmGreatWork(r)
  local actorState=observeGreatWorkActor(r)
  assert(sameEffectEntity(r,city,before) and sameScope(r),"GREAT_WORK_SCOPE_OR_CITY_CHANGED")
  if GameInfo.Units[r.unitType].UnitType=="UNIT_GREAT_WRITER" then
-  local history=writerHistory(r.owner,r.id,r.individual,r.individualType,r.seed,r.civ)
+  local history=writerHistory(r.owner,r.id,r.individual,r.individualType,r.seed,r.civ,r.turn)
   history[wt]={index=w.index,turn=r.turn}
  end
  return "work:"..exp.." index:"..w.index,"city:"..before.id.." building:"..w.building.." slot:"..slotFound.." unit_state:"..actorState
