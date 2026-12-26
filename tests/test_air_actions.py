@@ -326,3 +326,61 @@ def test_invalid_coordinates_stop_before_native_execution(arg):
     args = {"unit_id": 851974, "action": "paradrop", "target_x": arg, "target_y": 4}
     assert validate_arguments("unit_action", args)[0]["path"] == ["target_x"]
     assert "INVALID_AIR_ACTION" in asyncio.run(GameState(object()).air_action(851974, "paradrop", arg, 4))
+
+
+def test_stationed_jet_healing_can_list_and_submit_patrol():
+    ctx, state, conn = route("air_patrol", """
+GameInfo.Units[1].UnitType="UNIT_JET_FIGHTER"
+ActivityTypes.ACTIVITY_HEAL=-1298237662
+ActivityTypes.NO_ACTIVITY=-1
+activity=ActivityTypes.ACTIVITY_HEAL
+targets={}
+for i=1,185 do targets[i]=18000+i end
+local check=UnitManager.CanStartOperation
+UnitManager.CanStartOperation=function(u,op,extra,params)
+ if params[2]~=18 then return false end
+ return check(u,op,extra,params)
+end
+""")
+    report = read(ctx, "air_patrol")
+    assert report["status"] == "ready", report
+    assert report["data"]["intercepting"] is False
+    assert len(report["data"]["targets"]) == 185
+    assert report["data"]["targets"][17] == {"x": 18, "y": 18, "allowed": True}
+    assert conn.lua.eval("submissions") == 0
+    assert "effect:INTERCEPT" in send(ctx, "air_patrol")
+    assert state.pending_action_summary is None and conn.lua.eval("submissions") == 1
+
+
+@pytest.mark.parametrize("action", ["deploy", "air_patrol", "return_to_base"])
+def test_signed_activity_hashes_confirm_only_after_readback(action):
+    ctx, state, conn = route(action, """
+ActivityTypes.ACTIVITY_INTERCEPT=-7001
+ActivityTypes.ACTIVITY_HEAL=-1298237662
+activity=action=="return_to_base" and ActivityTypes.ACTIVITY_INTERCEPT or ActivityTypes.ACTIVITY_HEAL
+deferred=true
+""")
+    assert "OUTCOME_UNKNOWN" in send(ctx, action)
+    conn.lua.execute("""
+apply()
+activity=action=="return_to_base" and ActivityTypes.ACTIVITY_HEAL or ActivityTypes.ACTIVITY_INTERCEPT
+""")
+    expected = "STATIONED" if action == "return_to_base" else "INTERCEPT"
+    assert f"effect:{expected}" in send(ctx, action)
+    assert state.pending_action_summary is None and conn.lua.eval("submissions") == 1
+
+
+@pytest.mark.parametrize("bad", ["-1", "-98765", "9922", "nil", "false", "'1'", "1.5", "0/0"])
+def test_unrecognized_air_activity_cannot_authorize_patrol_or_prove_return(bad):
+    ctx, state, conn = route("air_patrol", "ActivityTypes.NO_ACTIVITY=-1;activity=" + bad)
+    assert read(ctx, "air_patrol")["status"] == "unknown"
+    assert "AIR_ACTION_REFUSED" in send(ctx, "air_patrol")
+    assert state.pending_action_summary is None and conn.lua.eval("submissions") == 0
+
+    ctx, state, conn = route("return_to_base", "ActivityTypes.NO_ACTIVITY=-1;deferred=true")
+    assert "OUTCOME_UNKNOWN" in send(ctx, "return_to_base")
+    conn.lua.execute("apply();activity=" + bad)
+    assert "OUTCOME_UNKNOWN" in send(ctx, "return_to_base")
+    conn.lua.execute("ActivityTypes.ACTIVITY_HEAL=-1298237662;activity=ActivityTypes.ACTIVITY_HEAL")
+    assert "effect:STATIONED" in send(ctx, "return_to_base")
+    assert state.pending_action_summary is None and conn.lua.eval("submissions") == 1

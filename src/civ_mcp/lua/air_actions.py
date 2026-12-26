@@ -7,13 +7,32 @@ from civ_mcp.lua.carrier import LUA_AIR_BASE, LUA_LANDING, LUA_REBASE_CARRIER
 from civ_mcp.operations import AIR_ACTIONS
 
 
+_AIR_ACTIVITY = """
+local function airActivity(u)
+ local types=ActivityTypes
+ local function valid(code)
+  return scopeInteger(code) and code~=-1 and code~=types.NO_ACTIVITY
+ end
+ assert(types and valid(types.ACTIVITY_INTERCEPT),"INTERCEPT_UNKNOWN")
+ local current=UnitManager.GetActivityType(u)
+ assert(valid(current),"ACTIVITY_UNKNOWN")
+ for key,code in pairs(types) do
+  if code==current and type(key)=="string" and key:match("^ACTIVITY_") then
+   return current,types.ACTIVITY_INTERCEPT
+  end
+ end
+ error("ACTIVITY_UNKNOWN")
+end
+"""
+
+
 # Expansion WorldInput reads CityCommandResults for both jumps, and passes
 # params as argument three. Base AIRLIFT uses UnitCommandResults and argument four.
 def _context(unit_id: int, action: str) -> str:
     if type(unit_id) is not int or not 0 <= unit_id <= 2147483647 or action not in (*AIR_ACTIONS, "rebase"):
         raise ValueError("Invalid full unit ID or air action")
     name = "REBASE" if action == "rebase" else AIR_ACTIONS[action]
-    return W_CORE + LUA_DENSE_LEN + f'''
+    return W_CORE + LUA_DENSE_LEN + _AIR_ACTIVITY + f'''
 local id,action,name={unit_id},{j(action)},{j(name)}
 ''' + '''
 local flying=name=="DEPLOY" or name=="REBASE"
@@ -21,7 +40,10 @@ local function active(r)
  local u=wUnit(r.owner,id,"UNIT_ID_CHANGED",true)
  assert(u:GetType()==r.unitType and u:GetX()==r.fx and u:GetY()==r.fy
   and u:GetMovesRemaining()==r.moves,"ACTOR_CHANGED")
- if flying then assert(UnitManager.GetActivityType(u)==r.activity,"ACTIVITY_CHANGED") end
+ if flying then
+  local current,intercept=airActivity(u)
+  assert(current==r.activity and intercept==r.intercept,"ACTIVITY_CHANGED")
+ end
  assert(sameScope(r) and UI.IsGameCoreBusy()==false,"SCOPE_CHANGED")
  return u
 end
@@ -37,8 +59,7 @@ local function options()
  r.ignore=flying and (row.IgnoreMoves==true or row.IgnoreMoves==1)
  r.intercepting=false
  if flying then
-  r.intercept=wInt(ActivityTypes.ACTIVITY_INTERCEPT,0,"INTERCEPT_UNKNOWN")
-  r.activity=wInt(UnitManager.GetActivityType(u),0,"ACTIVITY_UNKNOWN")
+  r.activity,r.intercept=airActivity(u)
   r.intercepting=r.activity==r.intercept
  end
  local t,plots
@@ -175,7 +196,8 @@ local ok,left=pcall(function()
  local mv=wNonneg(u:GetMovesRemaining())
  assert(mv<r.moves or (r.ignore and mv==r.moves))
  if r.intercept~=nil then
-  local current=wInt(UnitManager.GetActivityType(u),0)
+  local current,intercept=airActivity(u)
+  assert(intercept==r.intercept)
   if r.action=="return_to_base" then
    assert(current~=r.intercept)
    if r.carrier then assert(aboardBoundCarrier(r)) else assert(airBase(r.owner,r.id,r.x,r.y)) end
@@ -187,7 +209,7 @@ end)
 if ok then
  r.closed=true;wRetire(r)
  print("AIR_ACTION_CONFIRMED|"..r.token.."|"..r.id.."|"..r.action.."|"..r.fx.."|"..r.fy.."|"..r.x.."|"..r.y.."|"..r.moves.."|"..left.."|"..tostring(r.ignore).."|"..tostring(r.intercepting).."|"..(r.intercept==nil and "LANDED" or r.action=="return_to_base" and "STATIONED" or "INTERCEPT"))
-else print("AIR_ACTION_OBSERVED|{token}|UNKNOWN") end''', W_CORE, LUA_DENSE_LEN, LUA_READ_SAFE + LUA_LANDING + LUA_AIR_BASE if action == "return_to_base" else "")
+else print("AIR_ACTION_OBSERVED|{token}|UNKNOWN") end''', W_CORE, LUA_DENSE_LEN, _AIR_ACTIVITY, LUA_READ_SAFE + LUA_LANDING + LUA_AIR_BASE if action == "return_to_base" else "")
 
 
 def parse_confirmation(lines: list[str], unit_id: int, action: str, x: int, y: int, token: str) -> str | None:
