@@ -1109,7 +1109,7 @@ local function preview()
  if city and not siegeLiving(unit,attHP) then return "ESTIMATE_UNKNOWN|city attacker unavailable" end
  if not fin(attCS) or not fin(defCS) or not fin(attDmg) or not fin(defDmg) or not fin(attHP) or not fin(defenderHP) or attDmg<0 or defDmg<0 then return "ESTIMATE_UNKNOWN|native preview values malformed" end
  local ui=GameInfo.Units[unit:GetType()]
- return ({"previewFinish(mode,att,def) .. '\\n'" if strict else "''"}).."NATIVE_ESTIMATE|"..(ui and ui.UnitType or "UNKNOWN").."|"..defenderType.."|"..attCS.."|"..defCS.."|"..(isRanged and "1" or "0").."|"..attHP.."|"..defenderHP.."|"..attDmg.."|"..defDmg
+ return ({"previewFinish(mode,att,def,result) .. '\\n'" if strict else "''"}).."NATIVE_ESTIMATE|"..(ui and ui.UnitType or "UNKNOWN").."|"..defenderType.."|"..attCS.."|"..defCS.."|"..(isRanged and "1" or "0").."|"..attHP.."|"..defenderHP.."|"..attDmg.."|"..defDmg
 end
 local ok,result=pcall(preview)
 {sc_chk}

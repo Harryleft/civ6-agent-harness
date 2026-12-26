@@ -4,16 +4,19 @@
 
 首批单位　·　支援与末日机甲　·　`UNIT_ANTIAIR_GUN`
 
-防空炮被动掩护附近单位。战报分开记录防空角色造成的伤害、来袭飞机的总损伤和有来源证据的击落。
+防空炮被动掩护附近单位。覆盖重叠时，空袭预览区分可见候选和预计防空角色，战后按实际角色核对伤害。
 
 **确认边界**
 
 - 轮换防守方复测时，同一架轰炸机先后受到 37 点和 22 点防空伤害。主动空袭回执分别给出防空导弹车 10354691、防空炮 10289157，均与当场角色一致。
-- 苏美尔第 186 回合实测，轰炸机攻击与防空炮同格的步兵。预览估计防空伤害 28，实际防空角色造成 27，飞机生命值从 100 降至 73。相邻格加入防空导弹车后，再次空袭仍由该炮担任防空角色，记录 29。两次交战不能用于推算支援加成。
+- 苏美尔第 186 回合，轰炸机攻击与防空炮同格的步兵。预览防空伤害 28，实际 27，飞机生命值从 100 降至 73。邻格加入防空导弹车后，仍由该炮担任防空角色，实际造成 29。炮移开后，车掩护邻格机械化步兵，造成 33。三场防空角色的强度与总修正依次为 90 与 +3、90 与 +8、100 与 +3。
+- `get_combat_preview` 的 `air_defense.estimated_anti_air` 给出模拟选中的可见单位。`damage_from` 是预估伤害，`strength_modifier` 是总修正，`modifier_text` 保留该角色的原生分组文字。游戏有防空支援加成文案 `LOC_COMBAT_PREVIEW_ANTI_AIR_SUPPORT_BONUS_DESC`。第 97 号预览中防空炮只列难度修正，进攻方的防空受损提示不能用作支援加成。重叠时的支援文字尚缺实机预览样本。
+- `air_defense.visible_candidates` 和战后 `visible_anti_air_candidates` 只列目标同格或邻格、同属防守方、当前防空值为正且前后可见的其他单位，排除直接守军和已核实的防空角色。身份、位置或防空值变化时剔除该候选。候选缺失不能排除其他防空力量，预览未选定角色时也不据此指派。
 - 实机记录 `phaseA/debug.jsonl` 第 70、97、106、109、112、130、133 号回执显示，`Events.Combat` 先于播放开始。核对双方身份、可见性和损伤后，按 `DAMAGE_FROM` 区分直接守军、防空单位和拦截机。无效角色保留未知。只有 `UnitDamageChanged` 时仅报飞机受损。
 - 主动空袭在伤害字段后追加 `defender_source`、`anti_air_source`、`interceptor_source`，格式为 `玩家编号:完整单位ID:单位类型`。战斗和播放结束时都需核实单位、地块可见性及身份。身份有冲突时该来源为 `unknown`。
 - 第 675、678、693、696 号回执中，机场同格的喷气战斗机未部署巡逻。防空导弹车掩护邻格步兵，飞机损失 46 点生命。离线回放确认 `anti_air_source:2:10813472:UNIT_MOBILE_SAM`，拦截机角色无效，未归功给驻场战机。
-- 己方防空炮跨回合战报与击落分支已离线验证。击落需 `UnitKilledInCombat` 的双方玩家和完整单位 ID 匹配、来源无冲突且来袭飞机原槽为空。未实测该炮击落、升级后的护卫关系或多单位的伤害分摊。
+- 离线回放第 109、133、151 号战斗事件，按主动空袭目标坐标和模拟视野核对 `anti_air_combat_strength` 与 `anti_air_strength_modifier`。第 133 号记录中，炮是实际来源，车仅列为候选。对各支援单位的伤害份额，**引擎未提供独立证据**。该次 `DAMAGE_MEMBER_COUNT` 为 0，只有防空角色的总修正和输出，不能把修正差或两次随机伤害之差分给导弹车。
+- 己方防空炮跨回合战报与击落分支已离线验证。击落需 `UnitKilledInCombat` 的双方玩家和完整单位 ID 匹配、来源无冲突且来袭飞机原槽为空。该炮击落、升级后的护卫关系仍缺实机样本。
 
 实线为离线验证或实机对照，虚线为静态规则或引擎结算，粗线为证据不足。实机证据限上列场景。
 
@@ -24,7 +27,7 @@ flowchart TD
     s2["列有防空掩护"]
     s3["邻近空袭由引擎结算"]
     s4["回读到己方防空参与"]
-    s5["多单位支援份额待证"]
+    s5["各支援单位伤害份额未知"]
     s6["护卫编队已提交"]
     s7["同格护卫已确认"]
     s8["升级请求已提交"]
@@ -38,6 +41,9 @@ flowchart TD
     s16["己机空袭遇敌方防空炮"]
     s17["防空伤害来源未知"]
     s18["核实可见防空单位"]
+    s19["同格及邻格可见防空候选"]
+    s20["预览角色与原生修正"]
+    s21["实战角色总修正与其他候选"]
     s0 -->|"完整 ID、<br/>位置及类型可读"| s1
     s1 -->|"无主动攻击或原生拒绝合编"| s1
     s1 -->|"能力表含空袭掩护"| s2
@@ -53,11 +59,16 @@ flowchart TD
     s13 -->|"战斗角色与伤害变化吻合"| s15
     s13 -->|"角色缺失，仅报飞机受损"| s1
     s0 -->|"敌炮身份与可见性已核"| s16
+    s16 -->|"预览前后同属守方且防空值为正"| s19
+    s19 -->|"原生防空角色匹配完整 ID"| s20
+    s19 -->|"角色无效，保留可见候选"| s16
+    s20 -->|"实际交战另核，不沿用预估"| s16
     s16 -->|"战斗与播放匹配，机损吻合"| s15
     s16 -->|"战斗记录缺失或冲突"| s17
     s15 -->|"主动空袭，身份与视野均吻合"| s18
     s15 -->|"身份冲突或失去视野"| s17
-    s18 ==>|"未提供各支援单位份额"| s5
+    s18 -->|"角色强度与总修正可读"| s21
+    s21 ==>|"引擎未提供独立证据"| s5
     s4 -->|"参与后离册，另查消失原因"| s11
     s1 -->|"同格候选通过原生资格"| s6
     s6 -->|"双方事件与编队人数吻合"| s7
@@ -71,6 +82,6 @@ flowchart TD
     s1 -->|"名单缺席，按事件核对<br/>死因或被俘"| s11
 ```
 
-游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitPanel.lua` · `UnitFlagManager.lua` 第 1558、1728、1740 行
+游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `GlobalParameters.xml` 第 124 行 · `Vanilla_zh_Hans_CN.xml` 第 47813、50654 行 · `UnitPanel.lua` 第 1882、1965–1974、3193–3199 行 · `UnitFlagManager.lua` 第 1558、1728、1740 行
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [air_damage.py](../../src/civ_mcp/lua/air_damage.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_damage.py](../../tests/test_air_damage.py) · [test_air_defence.py](../../tests/test_air_defence.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [air_damage.py](../../src/civ_mcp/lua/air_damage.py) · [combat_preview.py](../../src/civ_mcp/lua/combat_preview.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_damage.py](../../tests/test_air_damage.py) · [test_air_defence.py](../../tests/test_air_defence.py)

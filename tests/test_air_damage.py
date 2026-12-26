@@ -245,3 +245,157 @@ end
 """)
     assert "|defender_damage:0|anti_air_damage:17|interceptor_damage:6" in report
     assert "|defender_source:unknown|anti_air_source:unknown|interceptor_source:unknown" in report
+
+
+COVER = """
+local function battery(id,kind,px,aa)
+ return setmetatable({
+  GetID=function() return id end,GetX=function() return px end,
+  GetComponentID=function() return {id=id,player=2,type=ComponentType.UNIT} end,
+  GetType=function() return kind end,GetAntiAirCombat=function() return aa end,
+ },{__index=enemy})
+end
+GameInfo.Units[3]={UnitType='UNIT_ANTIAIR_GUN',Domain='DOMAIN_LAND',Combat=0}
+GameInfo.Units[5]={UnitType='UNIT_MOBILE_SAM',Domain='DOMAIN_LAND',Combat=0}
+gun=battery(65548,3,19,90)
+sam=battery(131086,5,18,100)
+neighbor={sam}
+Map.GetAdjacentPlot=function(x,y,d)
+ if d==0 then return Map.GetPlot(18,16) end
+ if d==1 then return Map.GetPlot(19,17) end
+end
+PlayersVisibility[0].IsVisible=function(_,x,y) return y~=17 end
+Map.GetUnitsAt=function(x,y)
+ if y==17 then fogRead=true;return end
+ local stack=x==18 and neighbor or {enemy,gun}
+ return {Units=function()
+  local i=0;return function() i=i+1;return stack[i] end
+ end}
+end
+local p=CombatResultParameters
+p.ANTI_AIR=p.ANTI_AIR or 'anti_air';p.DAMAGE_FROM=p.DAMAGE_FROM or 'out'
+p.PREVIEW_TEXT_ASSIST='support';p.PREVIEW_TEXT_MODIFIER='bonus';p.PREVIEW_TEXT_ANTI_AIR='aaPenalty'
+"""
+
+
+def cover_preview(change="", city=False, setup=""):
+    from test_jet_bomber_air_pillage import jet_preview
+
+    result, calls = jet_preview(COVER + setup + """
+local simulate=CombatManager.SimulateAttackInto
+CombatManager.SimulateAttackInto=function(...)
+ assert(not fogRead)
+ local r=simulate(...)
+ r.attacker.aaPenalty={'incoming damage'}
+ r.anti_air={id=gun:GetComponentID(),strength=90,modifier=8,out=11,
+             bonus={'difficulty'},support={'support|bonus'}}
+ """ + change + """
+ return r
+end
+""", city)
+    assert calls == ["plot"] and result["status"] == "estimated", result
+    return result
+
+
+@pytest.mark.parametrize("city", [False, True])
+def test_overlap_preview_separates_visible_candidates_and_native_role(city):
+    result = cover_preview(city=city)
+    air = result["air_defense"]
+    assert result["attacker"]["modifier_text"] == {"anti_air": ["incoming damage"]}
+    assert air["estimated_anti_air"] == {
+        "owner": 2, "id": 65548, "type": "UNIT_ANTIAIR_GUN", "x": 19, "y": 16,
+        "anti_air_strength": 90, "combat_strength": 90, "strength_modifier": 8, "damage_from": 11,
+        "modifier_text": {"modifier": ["difficulty"], "assist": ["support|bonus"]},
+    }
+    assert air["visible_candidates"] == [
+        {"owner": 2, "id": 131086, "type": "UNIT_MOBILE_SAM", "x": 18, "y": 16, "anti_air_strength": 100}
+    ]
+    assert "damage share" in air["limitations"]
+
+
+@pytest.mark.parametrize("change", [
+    "sam.GetID=function() return 196622 end",
+    "sam.GetOwner=function() return 3 end",
+    "sam.GetAntiAirCombat=function() return 0 end",
+    "sam.GetX=function() return 17 end",
+    "sam.GetAntiAirCombat=function() error('missing') end",
+    "PlayersVisibility[0].IsUnitVisible=function(_,u) return u~=sam end",
+    "PlayersVisibility[0].IsVisible=function(_,x) return x~=18 end",
+    "neighbor={}",
+])
+def test_lost_or_changed_neighbor_cannot_supply_a_share(change):
+    air = cover_preview(change)["air_defense"]
+    assert air["estimated_anti_air"]["damage_from"] == 11
+    assert "UNIT_MOBILE_SAM" not in str(air)
+
+
+@pytest.mark.parametrize("change", [
+    "r.anti_air.id.player=-1;r.anti_air.id.id=-1;r.anti_air.modifier=32696",
+    "r.anti_air.id.id=131084",
+    "r.anti_air.id.type=2",
+    "r.anti_air.id.player=3",
+    "r.anti_air=nil",
+])
+def test_visible_candidates_never_replace_missing_or_invalid_role(change):
+    air = cover_preview(change)["air_defense"]
+    assert "estimated_anti_air" not in air
+    assert {c["id"] for c in air["visible_candidates"]} == {65548, 131086}
+    assert "support|bonus" not in str(air)
+
+
+def test_role_modifiers_are_optional_and_never_inferred_from_total():
+    role = cover_preview("r.anti_air.support=nil;r.anti_air.bonus=nil;r.anti_air.out=nil")["air_defense"]["estimated_anti_air"]
+    assert role["strength_modifier"] == 8 and "modifier_text" not in role and "damage_from" not in role
+
+
+def test_adjacent_role_can_be_selected_over_a_stacked_gun():
+    air = cover_preview("r.anti_air.id=sam:GetComponentID();r.anti_air.strength=100")["air_defense"]
+    assert air["estimated_anti_air"]["id"] == 131086
+    assert [u["id"] for u in air["visible_candidates"]] == [65548]
+
+
+def test_newly_visible_source_cannot_reveal_role_or_labels():
+    result = cover_preview("assert(not hiddenRead);revealed=true;r.anti_air.id=sam:GetComponentID()", setup="""
+PlayersVisibility[0].IsUnitVisible=function(_,u) return u~=sam or revealed==true end
+sam.GetAntiAirCombat=function() if not revealed then hiddenRead=true end;return 100 end
+""")
+    assert "UNIT_MOBILE_SAM" not in str(result) and "support|bonus" not in str(result)
+    assert "estimated_anti_air" not in result["air_defense"]
+
+
+def test_candidate_is_not_revealed_when_role_loses_visibility_during_localization():
+    result = cover_preview("""
+r.anti_air.id=sam:GetComponentID()
+PlayersVisibility[0].IsUnitVisible=function(_,u) return u~=sam or not hidden end
+Locale.Lookup=function(label) if label=='difficulty' then hidden=true end;return label end
+""")
+    assert "UNIT_MOBILE_SAM" not in str(result) and "support|bonus" not in str(result)
+    assert "estimated_anti_air" not in result["air_defense"]
+
+
+@pytest.mark.parametrize("city", [False, True, "district"])
+def test_actual_cover_keeps_total_modifier_distinct_from_support_damage(city, fast_action_confirmation):
+    report = air_strike("result[13].strength=90;result[13].modifier=8", city, COVER)
+    assert "|anti_air_damage:17|interceptor_damage:6" in report
+    assert "|anti_air_source:2:65548:UNIT_ANTIAIR_GUN" in report
+    assert "|anti_air_combat_strength:90|anti_air_strength_modifier:8" in report
+    assert "|visible_anti_air_candidates:2:131086:UNIT_MOBILE_SAM" in report
+    assert report.count("UNIT_ANTIAIR_GUN") == 1 and "support_damage" not in report
+
+
+@pytest.mark.parametrize("change", [
+    "neighbor={}",
+    "sam.GetType=function() return 3 end",
+    "PlayersVisibility[0].IsVisible=function(_,x) return x~=18 end",
+    "PlayersVisibility[0].IsUnitVisible=function(_,u) return u~=sam end",
+])
+def test_actual_role_survives_lost_support_evidence(change, fast_action_confirmation):
+    report = air_strike("result[13].strength=90;result[13].modifier=-2;" + change, setup=COVER)
+    assert "|anti_air_damage:17" in report and "|anti_air_strength_modifier:-2" in report
+    assert "visible_anti_air_candidates" not in report and "UNIT_MOBILE_SAM" not in report
+
+
+def test_actual_role_conflict_drops_modifier_and_candidate_attribution(fast_action_confirmation):
+    report = air_strike("result[13].strength=90;result[13].modifier=8;strike[3]=nil", setup=COVER)
+    assert "|anti_air_damage:unknown" in report and "|interceptor_damage:6" in report
+    assert "anti_air_strength_modifier" not in report and "visible_anti_air_candidates" not in report

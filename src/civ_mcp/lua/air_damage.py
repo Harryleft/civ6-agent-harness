@@ -60,7 +60,45 @@ local function matchAirResult(e,data,me)
 end
 """
 
-LUA_ATTACK_AIR_DAMAGE = LUA_AIR_DAMAGE + """
+LUA_AIR_COVER = """
+local function airInteger(v) return type(v)=="number" and v%1==0 end
+local function airCover(me,owner,x,y,defender,prior)
+ local vis,found=PlayersVisibility and PlayersVisibility[me],{}
+ if not vis or (prior and not next(prior)) then return found end
+ local function observe(u,px,py)
+  if vis:IsUnitVisible(u)~=true or u:GetOwner()~=owner then return end
+  local id=u:GetID()
+  if not airInteger(id) or id<0 or id>=4294967296 or id==defender then return end
+  local old=prior and prior[id]
+  if prior and not old then return end
+  local aa=u:GetAntiAirCombat()
+  if not airInteger(aa) or aa<=0 then return end
+  local kind=GameInfo.Units[u:GetType()].UnitType
+  if type(kind)~="string" or not kind:match("^UNIT_[A-Z0-9_]+$") then return end
+  if old and (old.type~=kind or old.x~=px or old.y~=py or old.anti_air_strength~=aa) then return end
+  local c=u:GetComponentID()
+  if not airInteger(c.type) or c.type~=ComponentType.UNIT or c.id~=id or c.player~=owner or u:GetX()~=px or u:GetY()~=py then return end
+  if vis:IsVisible(px,py)~=true or vis:IsUnitVisible(u)~=true then return end
+  if found[id]~=nil then found[id]=false;return end
+  found[id]={owner=owner,id=id,type=kind,x=px,y=py,anti_air_strength=aa}
+ end
+ local function scan(px,py)
+  if not airInteger(px) or not airInteger(py) or px<0 or py<0 or vis:IsVisible(px,py)~=true then return end
+  local stack=Map.GetUnitsAt(px,py)
+  if stack then for u in stack:Units() do pcall(observe,u,px,py) end end
+ end
+ pcall(scan,x,y)
+ for dir=0,5 do
+  pcall(function()
+   local plot=Map.GetAdjacentPlot(x,y,dir)
+   if plot then scan(plot:GetX(),plot:GetY()) end
+  end)
+ end
+ return found
+end
+"""
+
+LUA_ATTACK_AIR_DAMAGE = LUA_AIR_DAMAGE + LUA_AIR_COVER + """
 local function visibleAirSource(c,me)
  if not c or c.type~=ComponentType.UNIT or c.player==me or not c.damage then return end
  local ok,kind=pcall(function()
@@ -75,6 +113,8 @@ local function watchAirDamage(r,actor,active)
  local event=Events.Combat
  if not event or type(event.Remove)~="function" then return end
  local id,old=actor:GetID(),actor:GetDamage()
+ local owner=r.targetOwner or (r.city and r.city.owner)
+ r.cover=airCover(r.owner,owner,r.x,r.y,r.defender)
  local function collect(data)
   if not r.entered or r.closed or not active() then return end
   local ok,e=pcall(airResult,data)
@@ -84,6 +124,11 @@ local function watchAirDamage(r,actor,active)
   for _,role in ipairs({"target","aa","fighter"}) do
    local c=e[role]
    if c then c.kind=visibleAirSource(c,r.owner) end
+  end
+  if e.aa and e.aa.kind then
+   local p=CombatResultParameters
+   local aa=data[p.ANTI_AIR]
+   e.aa.strength,e.aa.modifier=aa[p.COMBAT_STRENGTH],aa[p.STRENGTH_MODIFIER]
   end
  end
  r.handlers.Combat=collect
@@ -101,28 +146,67 @@ local function finishAirDamage(r,data)
    return table.concat({c.player,c.id,c.kind},":")
   end
   local e=r.airResult
+  local aa=source(e.aa,hit.aa)
   r.airDamage=table.concat({"AIR_DAMAGE",r.token,hit.total,hit.defender or "?",hit.aa or "?",hit.interceptor or "?",
-    source(e.target,hit.defender),source(e.aa,hit.aa),source(e.fighter,hit.interceptor)},"|")
+    source(e.target,hit.defender),aa,source(e.fighter,hit.interceptor)},"|")
+  if aa~="?" then
+   local strength,modifier=e.aa.strength,e.aa.modifier
+   local others={}
+   for id,u in pairs(airCover(r.owner,e.target.player,r.x,r.y,r.defender,r.cover)) do
+    if u and id~=e.aa.id and (not e.fighter or id~=e.fighter.id) then
+     others[#others+1]=table.concat({u.owner,id,u.type},":")
+    end
+   end
+   table.sort(others)
+   r.airDamage=r.airDamage.."|"..table.concat({airInteger(strength) and strength>=0 and strength or "?",
+    airInteger(modifier) and modifier or "?",#others>0 and table.concat(others,",") or "?"},"|")
+  end
  end
 end
 """
 
 
+def _air_source(source: str) -> tuple[int, int] | None:
+    match = re.fullmatch(r"([0-9]{1,2}):([0-9]{1,10}):UNIT_[A-Z0-9_]+", source)
+    if match and int(match[1]) <= 63 and int(match[2]) < 2**32:
+        return int(match[1]), int(match[2])
+    return None
+
+
+def _air_cover_fields(extras: list[str], sources: list[str]) -> str:
+    if len(extras) != 3 or not (role := _air_source(sources[1])):
+        return ""
+    strength, modifier, candidates = extras
+    text = ""
+    if re.fullmatch(r"[0-9]+", strength):
+        text += f"|anti_air_combat_strength:{strength}"
+    if re.fullmatch(r"-?[0-9]+", modifier):
+        text += f"|anti_air_strength_modifier:{modifier}"
+    seen = {_air_source(source) for source in sources}
+    for name in candidates.split(","):
+        key = _air_source(name)
+        if not key or key[0] != role[0] or key in seen:
+            return text
+        seen.add(key)
+    return text + f"|visible_anti_air_candidates:{candidates}"
+
+
 def air_damage_fields(rows: list[str], token: str | None, before: int | None, after: int | None) -> str:
     fields = ["unknown"] * 3
     sources = ["unknown"] * 3
+    cover = ""
     events = [r.split("|") for r in rows if r.startswith("AIR_DAMAGE|")]
-    if token and len(events) == 1 and len(events[0]) in (6, 9) and events[0][1] == token and before is not None and after is not None:
+    if token and len(events) == 1 and len(events[0]) in (6, 9, 12) and events[0][1] == token and before is not None and after is not None:
         try:
             total = native_integer(events[0][2], minimum=0, maximum=before)
             amounts = [None if v == "?" else native_integer(v, minimum=0, maximum=total) for v in events[0][3:6]]
             if total == before - after and sum(v or 0 for v in amounts) <= total:
                 fields = [str(v) if v is not None else "unknown" for v in amounts]
-                for i, source in enumerate(events[0][6:]):
-                    match = re.fullmatch(r"([0-9]{1,2}):([0-9]{1,10}):UNIT_[A-Z0-9_]+", source)
-                    if amounts[i] is not None and match and int(match[1]) <= 63 and int(match[2]) < 2**32:
+                for i, source in enumerate(events[0][6:9]):
+                    if amounts[i] is not None and _air_source(source):
                         sources[i] = source
+                cover = _air_cover_fields(events[0][9:], sources)
         except ValueError:
             pass
     return (f"|defender_damage:{fields[0]}|anti_air_damage:{fields[1]}|interceptor_damage:{fields[2]}"
-            f"|defender_source:{sources[0]}|anti_air_source:{sources[1]}|interceptor_source:{sources[2]}")
+            f"|defender_source:{sources[0]}|anti_air_source:{sources[1]}|interceptor_source:{sources[2]}{cover}")

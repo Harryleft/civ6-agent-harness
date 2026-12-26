@@ -6,6 +6,7 @@ from civ_mcp.lua._json_wire import LUA_JSON, loads
 from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 from civ_mcp.lua._witness import W_CORE, finite_num, j, one_row
 from civ_mcp.lua.admiral_effects import read_unit_modifiers
+from civ_mcp.lua.air_damage import LUA_AIR_COVER
 
 
 # UnitPanel.GetCombatModifierList reads these optional labels per combatant.
@@ -37,6 +38,37 @@ local function previewLabels(side)
  return groups
 end
 """.replace("__GROUPS__", "{" + ",".join(map(j, _MODIFIER_GROUPS)) + "}")
+
+
+_AIR_PREVIEW = LUA_AIR_COVER + """
+local coverBefore
+local function previewDefense(me,t,defender,result)
+ local p=CombatResultParameters
+ local aa,ic=result[p.ANTI_AIR],result[p.INTERCEPTOR]
+ local c=type(aa)=="table" and aa[p.ID]
+ local fighter=type(ic)=="table" and ic[p.ID]
+ local selected,labels
+ if type(c)=="table" and c.type==ComponentType.UNIT and c.player==t[1] and coverBefore[c.id]
+  and not (type(fighter)=="table" and c.player==fighter.player and c.id==fighter.id and c.type==fighter.type) then
+  selected,labels=c.id,previewLabels(aa)
+ end
+ local current=airCover(me,t[1],t[3],t[4],defender,coverBefore)
+ local role,rows=current[selected],A()
+ for id,u in pairs(current) do
+  if u and id~=selected then rows[#rows+1]=u end
+ end
+ if not role and #rows==0 then return end
+ table.sort(rows,function(a,b) return a.id<b.id end)
+ if role then
+  local strength,modifier,damage=aa[p.COMBAT_STRENGTH],aa[p.STRENGTH_MODIFIER],aa[p.DAMAGE_FROM]
+  if scopeIndex(strength) then role.combat_strength=strength end
+  if scopeInteger(modifier) then role.strength_modifier=modifier end
+  if scopeIndex(damage) and damage<=result[p.ATTACKER][p.DAMAGE_TO] then role.damage_from=damage end
+  if next(labels) then role.modifier_text=labels end
+ end
+ return {estimated_anti_air=role or nil,visible_candidates=#rows>0 and rows or nil}
+end
+"""
 
 
 # Keep siege observations in the same actor/target binding as the native simulation.
@@ -128,7 +160,7 @@ end
 def binding_context(unit_id: int, x: int, y: int, scope: tuple, token: str) -> str:
     civ, seed, turn, owner = scope
     tok = j(token)
-    return W_CORE + LUA_SIEGE_FACTS + _MODIFIER_LUA + f'''
+    return W_CORE + LUA_SIEGE_FACTS + _MODIFIER_LUA + _AIR_PREVIEW + f'''
 local previewScope={{civ={j(civ)},seed={seed},turn={turn},owner={owner}}}
 local previewActorFacts,previewTargetFacts,previewTargetKind,previewEnemy,previewCity,previewDistrict,previewMode
 local function previewFinite(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
@@ -199,6 +231,7 @@ local function previewAir(unit,range,params)
  local allowed=UnitManager.CanStartOperation(unit,op,nil,params)
  if type(allowed)~="boolean" then return "ESTIMATE_UNKNOWN|native air eligibility unavailable" end
  if not allowed then return previewRefusal("AIR_TARGET_UNAVAILABLE") end
+ coverBefore=airCover({owner},previewTargetFacts[1],{x},{y},previewEnemy and previewTargetFacts[2])
 end
 local function previewBind(enemy,city,district,defHP)
 
@@ -206,12 +239,17 @@ local function previewBind(enemy,city,district,defHP)
  local facts,kind=previewFacts(enemy,city,district);assert(kind==previewTargetKind,"target kind changed")
  previewSame(facts,previewTargetFacts);assert(defHP==previewTargetFacts[6],"target HP changed before simulation")
 end
-local function previewFinish(mode,att,def)
+local function previewFinish(mode,att,def,result)
  local labels
  if att and def then
   local actor,target=previewLabels(att),previewLabels(def)
-  if next(actor) or next(target) then
-   labels=encode({{attacker=actor,target=target}}):gsub("|","\\\\u007c")
+  local defense
+  if mode=="AIR" and coverBefore and next(coverBefore) then
+   local ok,value=pcall(previewDefense,{owner},previewTargetFacts,previewEnemy and previewTargetFacts[2],result)
+   if ok then defense=value end
+  end
+  if next(actor) or next(target) or defense then
+   labels=encode({{attacker=actor,target=target,air_defense=defense}}):gsub("|","\\\\u007c")
   end
  end
  assert(sameScope(previewScope),"world or turn changed or unavailable");assert(UI.IsGameCoreBusy()==false,"core state changed or unavailable")
@@ -231,6 +269,49 @@ local function previewFinish(mode,att,def)
  return table.concat({{"COMBAT_PREVIEW_BINDING",{tok},mode,a[1],a[2],a[3],a[4],a[7],a[8],a[9],previewTargetKind,t[1],t[2],t[3],t[4],t[7],t[8],t[9],a[6],t[6],labels}},"|")..extra
 end
 '''
+
+
+def _valid_labels(groups) -> bool:
+    return isinstance(groups, dict) and all(
+        name in _MODIFIER_GROUPS and isinstance(values, list)
+        and all(isinstance(text, str) and text.strip() for text in values)
+        for name, values in groups.items()
+    )
+
+
+def _bind_air_defense(binding: dict, defense) -> bool:
+    if (binding["mode"] != "AIR" or not isinstance(defense, dict) or not defense
+            or defense.keys() - {"visible_candidates", "estimated_anti_air"}):
+        return False
+    candidates = defense.get("visible_candidates", [])
+    if not isinstance(candidates, list) or ("visible_candidates" in defense and not candidates):
+        return False
+    target = binding["target"]
+    seen = {target["id"]} if target["kind"] == "unit" else set()
+    fields = {"owner", "id", "x", "y", "type", "anti_air_strength"}
+    for unit in candidates + ([defense["estimated_anti_air"]] if "estimated_anti_air" in defense else []):
+        if not isinstance(unit, dict) or not fields <= unit.keys():
+            return False
+        if (any(type(unit[k]) is not int or unit[k] < 0 for k in fields - {"type"})
+                or unit["owner"] != target["owner"] or unit["id"] in seen or unit["id"] >= 2**32
+                or not unit["anti_air_strength"] or not isinstance(unit["type"], str)
+                or not re.fullmatch(r"UNIT_[A-Z0-9_]+", unit["type"])):
+            return False
+        seen.add(unit["id"])
+        extra = unit.keys() - fields
+        if not extra:
+            continue
+        if (unit is not defense.get("estimated_anti_air")
+                or extra - {"combat_strength", "strength_modifier", "damage_from", "modifier_text"}
+                or not _valid_labels(unit.get("modifier_text", {}))
+                or any(type(unit[k]) is not int or (unit[k] < 0 and k != "strength_modifier")
+                       for k in extra - {"modifier_text"})):
+            return False
+    binding["air_defense"] = defense | {
+        "limitations": "Other visible, same-owner units with positive anti-air strength on or adjacent to the target "
+                       "are candidates only. The estimated role and total modifiers do not establish a support unit's damage share.",
+    }
+    return True
 
 
 def parse_binding(lines: list[str], token: str, unit_id: int, x: int, y: int, owner: int) -> dict | None:
@@ -255,14 +336,14 @@ def parse_binding(lines: list[str], token: str, unit_id: int, x: int, y: int, ow
             labels = loads(p[20])
         except ValueError:
             return None
-        if not isinstance(labels, dict) or set(labels) != {"attacker", "target"}:
+        if not isinstance(labels, dict):
+            return None
+        if "air_defense" in labels and not _bind_air_defense(binding, labels.pop("air_defense")):
+            return None
+        if set(labels) != {"attacker", "target"}:
             return None
         for side, groups in labels.items():
-            if not isinstance(groups, dict) or any(
-                name not in _MODIFIER_GROUPS or not isinstance(values, list)
-                or any(not isinstance(text, str) or not text.strip() for text in values)
-                for name, values in groups.items()
-            ):
+            if not _valid_labels(groups):
                 return None
             if groups:
                 binding[side]["modifier_text"] = groups
