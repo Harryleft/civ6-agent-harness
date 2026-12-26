@@ -4,13 +4,13 @@
 
 首批单位　·　伟人　·　`UNIT_GREAT_GENERAL`
 
-大将军可随军、转城或退役。编制、新兵、使者与孙子创作另查证据，光环实际贡献未知。
+大将军可随军、转城或退役。另查部队编制、经验、晋升、能力、城市忠诚度速率、新兵、使者与孙子创作。
 
 **确认边界**
 
-- 能力列表不能证明光环来源或叠加值。晋升、忠诚度和延迟出现的编制变化需另行核实。
+- 经验增加不表示已经晋升。忠诚度速率、持有晋升数和能力计数的变化无法唯一归因。被动光环叠加和延迟奖励仍未知。
 
-实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
 
 ```mermaid
 flowchart TD
@@ -26,7 +26,7 @@ flowchart TD
     s9["激活及次数消耗已证实"]
     s10["同格部队变为军团或军队"]
     s11["孙子巨作已入槽"]
-    s12["晋升或忠诚度未核实"]
+    s12["观察到部队或忠诚度变化"]
     s13["观察到新兵或使者"]
     s0 -->|"选定个体并提交招募"| s1
     s1 -->|"仅扣点或出现别的个体"| s1
@@ -43,7 +43,7 @@ flowchart TD
     s6 -->|"激活事件和次数减少或<br/>末次移除"| s9
     s7 -->|"同回合补齐原激活及消<br/>耗证据"| s9
     s9 -->|"同一陆军从普通编制变更"| s10
-    s9 ==>|"晋升和忠诚度缺独立证据"| s12
+    s9 -->|"匹配同格部队或原城，<br/>分别核对增量"| s12
     s6 -->|"创作事件、作者、回合与<br/>新槽位匹配"| s11
     s2 -->|"转往获准的己方城市，<br/>核对本人到位"| s2
     s9 -->|"人物奖励匹配，<br/>比较激活前后读数"| s13
@@ -51,4 +51,4 @@ flowchart TD
 
 游戏规则与界面　`GreatPeople_Generals.xml` · `SelectedUnit.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[great_person_pool.py](../../src/civ_mcp/lua/great_person_pool.py) · [great_people.py](../../src/civ_mcp/lua/great_people.py) · [test_great_general_lifecycle.py](../../tests/test_great_general_lifecycle.py)
+仓库实现与验证　[great_person_rewards.py](../../src/civ_mcp/lua/great_person_rewards.py) · [great_person_pool.py](../../src/civ_mcp/lua/great_person_pool.py) · [test_master_actions.py](../../tests/test_master_actions.py)

@@ -8,7 +8,7 @@
 
 **确认边界**
 
-- 私掠交船若在备用地块生成，无法仅凭同型船确定归属，保持结果未知。
+- 赞助国在备用格接船时，新船没有可与原船关联的标识。后来驶入目标格或收到金币均不足以确认交付。
 
 实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。图中结论未经实机验证。
 
@@ -26,6 +26,7 @@ flowchart TD
     s9["所属阵营技能"]
     s10["证据不足，暂停重发"]
     s11["原船退出或被移除"]
+    s12["赞助国在原格接船"]
     s0 -->|"可见且运金标记、<br/>舰队编号齐全"| s1
     s0 -->|"可见且有海盗编号与<br/>恶名分值"| s2
     s0 -->|"己方完整编号、位置与<br/>行动状态可读"| s3
@@ -45,8 +46,9 @@ flowchart TD
     s3 -->|"冷却就绪，毁船、交船、<br/>锁船或加速"| s9
     s9 ==>|"赞助国改在异格接船，<br/>归属难核"| s10
     s3 -.->|"破产叛变选中该船，<br/>原身份终止"| s11
+    s9 -->|"原船移除，新船出生格与<br/>现位置吻合"| s12
 ```
 
 游戏规则与界面　`PiratesScenario_Units.xml` · `PiratesScenario_PropKeys.lua` · `PiratesScenario_StartScript.lua`
 
-仓库实现与验证　[scenario_actions.py](../../src/civ_mcp/lua/scenario_actions.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_galleon.py](../../tests/test_galleon.py)
+仓库实现与验证　[scenario_actions.py](../../src/civ_mcp/lua/scenario_actions.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_scenario_actions.py](../../tests/test_scenario_actions.py)
