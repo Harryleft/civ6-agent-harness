@@ -216,5 +216,6 @@ async def replay(examples):
     async with stdio_server(stdin=_checked_lines(source(), output), stdout=output) as (reader, writer):
         with patch("mcp.server.lowlevel.server.logger.info"):
             await service.run(reader, writer, service.create_initialization_options())
-    assert len(entries) == 149 and len(calls) == len(cases) and replies.empty()
+    from check import reviewed_entries
+    assert entries == reviewed_entries() and len(calls) == len(cases) and replies.empty()
     print("SDK dispatch replay:", len(entries), "entries,", len(calls), "accepted,", len(cases), "rejected")

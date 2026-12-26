@@ -134,13 +134,13 @@ theorem noRazeRebellion (v : CityView) (uniqueFive matchHeader : Bool) :
     (luaCity .raze v && pythonCity .raze uniqueFive matchHeader false true) = false := by
   simp [pythonCity]
 
--- expected is always supplied at both GameState call sites. The three
--- arguments are ordered, so swapping the two beliefs does not suffice.
+-- A custom religion carries a fourth field for its encoded name.
+-- Both forms preserve the requested order of the two beliefs.
 theorem religionExact (requested reported : List String)
     (uniqueRow sameHeader validStatus pantheon : Bool) :
     pythonReligion requested reported uniqueRow sameHeader validStatus pantheon = true ↔
       uniqueRow ∧ sameHeader ∧ validStatus ∧ reported = requested ∧
-      reported.length = (if pantheon then 1 else 3) := by
+      reported.length = (if pantheon then 1 else if requested.length = 4 then 4 else 3) := by
   by_cases h : reported = requested
   · subst requested
     cases uniqueRow <;> cases sameHeader <;> cases validStatus <;> simp [pythonReligion]

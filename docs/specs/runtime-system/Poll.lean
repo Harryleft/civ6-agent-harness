@@ -89,7 +89,8 @@ theorem emptyPopup (rows : List String) :
   · rintro (rfl|rfl) <;> rfl
 
 def ValidSuffix (signed : String → Option Int) (missions : List String) (xs : List String) : Prop :=
-  xs = [] ∨ ∃ op due raw, xs = ["SPY",op,due,raw] ∧ op ≠ "TRAVEL" ∧ op ∈ missions ∧
+  xs = [] ∨ xs = ["AUTOMATE_EXPLORE"] ∨
+    ∃ op due raw, xs = ["SPY",op,due,raw] ∧ op ≠ "TRAVEL" ∧ op ∈ missions ∧
     (due = "?" ∨ ∃ i, signed due = some i ∧ 0 ≤ i ∧ i ≤ 2147483647) ∧
     (raw = "?" ∨ ∃ i, signed raw = some i ∧ -2147483648 ≤ i ∧ i ≤ 2147483647)
 
@@ -102,11 +103,7 @@ theorem reopenExact (number : String → Option Nat) (signed : String → Option
       number (toString unit) = some unit ∧ unit ≤ 4294967295 := by
   have valid (xs : List String) : reopenSuffix signed missions xs = true ↔ ValidSuffix signed missions xs := by
     unfold reopenSuffix
-    split
-    · simp [ValidSuffix]
-    · simp [ValidSuffix,Option.any_eq_true,and_assoc]
-    · simp [ValidSuffix]
-      grind
+    split <;> simp [ValidSuffix,Option.any_eq_true,and_assoc] <;> grind
   constructor
   · unfold reopened
     split

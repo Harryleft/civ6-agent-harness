@@ -9,7 +9,9 @@ def contract : Project.Contract := ⟨"change_government", .write, false, true, 
 
 theorem governmentMember : contract ∈ Project.entries := by
   unfold contract Project.entries
-  exact .tail _ (.tail _ (.tail _ (.head _)))
+  -- The catalog can gain entries before change_government. Match the
+  -- entire contract, independently of its position in the list.
+  repeat (first | exact List.Mem.head _ | apply List.Mem.tail)
 
 structure Invocation where
   input : Choices.Input

@@ -134,10 +134,18 @@ def replaces (tool : String) : Prop :=
   tool = "kill_game" ∨ tool = "return_to_main_menu" ∨ tool = "launch_game" ∨
   tool = "load_save_from_menu" ∨ tool = "restart_and_load" ∨ tool = "restart_run"
 
+-- Reviewed separately from the action set extracted into Control.lean.
+def recoverableUnitActions : List String :=
+  ["attack", "bury_treasure", "capture_boat", "careening", "crippled_gdr_melee",
+   "dread_pirate_active", "hoarder_active", "holy_fervor", "immortal_melee",
+   "minister", "move", "pacify", "place_trap", "privateer_active", "purge",
+   "sacrifice_to_gdr", "shore_party", "shore_party_embark", "study",
+   "swashbuckler_active", "unit_cloak", "unit_rad_spread", "unit_shield", "visit_tavern"]
+
 def eligible (c : Candidate) : Prop :=
   c.row.old = true ∧
   (c.tool = "purchase_tile" ∨ c.tool = "purchase_item" ∨ c.tool = "end_turn" ∨
-    c.tool = "city_attack" ∨ (c.tool = "unit_action" ∧ (c.action = "move" ∨ c.action = "attack"))) ∧
+    c.tool = "city_attack" ∨ (c.tool = "unit_action" ∧ c.action ∈ recoverableUnitActions)) ∧
   c.object = true ∧ c.conflict = false ∧ c.interrupted = false ∧ c.token = true ∧ c.same = true
 
 theorem availableExact (p : List Bool) (xs : List Candidate) :
@@ -152,7 +160,8 @@ theorem candidateExact (c : Candidate) :
   have orphan : c.row.old = true → c.row.orphan = true := by
     intro h
     simp [Row.orphan,pythonOrphan,h]
-  simp [candidate,eligible,Candidate.witness,probeGuardExact]
+  have reviewed : unitEffectIntents = recoverableUnitActions := by rfl
+  simp [candidate,eligible,Candidate.witness,probeGuardExact,reviewed]
   grind
 
 -- No successful advice can skip an earlier eligible row. Replacement

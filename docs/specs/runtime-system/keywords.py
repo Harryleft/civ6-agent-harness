@@ -122,6 +122,7 @@ def shape(field):
             rule = ".choice " + json.dumps(f.pop("enum"))
         elif "pattern" in f:
             rule = {
+                r"^UNIT_[A-Z0-9_]+$": '.symbol "UNIT_"',
                 r"^POLICY_[A-Z0-9_]+$": '.symbol "POLICY_"',
                 r"^GREAT_PERSON_CLASS_[A-Z0-9_]+$": '.symbol "GREAT_PERSON_CLASS_"',
                 r"^[0-9a-f]{32}$": ".hex 32",

@@ -74,10 +74,12 @@ def replacements : List String := ["kill_game", "launch_game", "load_game_save",
 def available (pending : List Bool) (rows : List Candidate) :=
   !(pending.any id) && !(rows.any fun c => replacements.contains c.tool)
 
+def unitEffectIntents : List String := ["attack", "bury_treasure", "capture_boat", "careening", "crippled_gdr_melee", "dread_pirate_active", "hoarder_active", "holy_fervor", "immortal_melee", "minister", "move", "pacify", "place_trap", "privateer_active", "purge", "sacrifice_to_gdr", "shore_party", "shore_party_embark", "study", "swashbuckler_active", "unit_cloak", "unit_rad_spread", "unit_shield", "visit_tavern"]
+
 def candidate (c : Candidate) :=
   c.row.old &&
   (["purchase_tile","purchase_item","end_turn","city_attack"].contains c.tool ||
-    (c.tool == "unit_action" && ["move","attack"].contains c.action)) && c.witness
+    (c.tool == "unit_action" && unitEffectIntents.contains c.action)) && c.witness
 
 def suggest (pending : List Bool) (receipt : Option Nat) (rows : List Candidate) :=
   if receipt.isSome || !available pending rows then none

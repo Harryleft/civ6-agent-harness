@@ -67,6 +67,7 @@ def noPopup (rows : List String) :=
 -- integers. The signed event payload has no documented causal meaning.
 def reopenSuffix (signed : String → Option Int) (missions : List String) : List String → Bool
   | [] => true
+  | [op] => op == "AUTOMATE_EXPLORE"
   | [tag,op,due,raw] =>
     tag == "SPY" && op != "TRAVEL" && missions.contains op &&
       (due == "?" || (signed due).any fun i => decide (0 ≤ i ∧ i ≤ 2147483647)) &&

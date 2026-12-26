@@ -82,6 +82,6 @@ def pythonReligion (requested reported : List String)
     (uniqueRow sameHeader validStatus pantheon : Bool) : Bool :=
   if (true && ((!uniqueRow) || (reported != requested))) then false else
   if ((!uniqueRow) || (!sameHeader) || (!validStatus)) then false else
-  reported.length == (if pantheon then 1 else 3)
+  reported.length == (if pantheon then 1 else if requested.length = 4 then 4 else 3)
 
 end Runtime.Business

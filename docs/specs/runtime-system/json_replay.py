@@ -113,6 +113,8 @@ def entry_replay(work, lean, examples):
     for frame, want, got in zip(packets, expected, run.stdout.splitlines(), strict=True):
         if want != got:
             raise AssertionError((frame, want, got))
-    assert len(set(expected) - {"-"}) == 149
-    print("Lean public route replay: 149 entries,", len(expected) - expected.count("-"), "selected,",
+    from check import reviewed_entries
+    entries = set(expected) - {"-"}
+    assert entries == reviewed_entries()
+    print("Lean public route replay:", len(entries), "entries,", len(expected) - expected.count("-"), "selected,",
           expected.count("-"), "rejected")

@@ -200,6 +200,14 @@ app.game.conn.controller_epoch = journal.claim()
 records = journal.requests()
 orig = next((r for r in records if r["journal_id"] == journal_id), None)
 """)
+    from check import SCENARIO_HERE, SCENARIO_XY
+    from civ_mcp import server
+
+    # The generated predicate uses the actual registered actions. Check
+    # membership against the reviewed request branches before extraction.
+    assert server.UNIT_EFFECT_INTENTS == SCENARIO_HERE | SCENARIO_XY | {
+        "move", "attack", "immortal_melee", "crippled_gdr_melee", "sacrifice_to_gdr",
+    }
     witness, check = guard.body
     match([witness], "witness = journal.native_action(journal_id)")
     assert ast.unparse(check.test) == "_can_probe_witness(witness, orig)"
@@ -224,10 +232,12 @@ def replacements : List String := """ + json.dumps(sorted(tools)) + """
 def available (pending : List Bool) (rows : List Candidate) :=
   !(pending.any id) && !(rows.any fun c => replacements.contains c.tool)
 
+def unitEffectIntents : List String := """ + json.dumps(sorted(server.UNIT_EFFECT_INTENTS)) + """
+
 def candidate (c : Candidate) :=
   c.row.old &&
   (["purchase_tile","purchase_item","end_turn","city_attack"].contains c.tool ||
-    (c.tool == "unit_action" && ["move","attack"].contains c.action)) && c.witness
+    (c.tool == "unit_action" && unitEffectIntents.contains c.action)) && c.witness
 
 def suggest (pending : List Bool) (receipt : Option Nat) (rows : List Candidate) :=
   if receipt.isSome || !available pending rows then none
@@ -296,7 +306,7 @@ cand = None
 if _probe_available(pending, records):
     cand = next((r for r in detached if r["controller_epoch"] != app.journal.epoch
                  and (r["tool"] in {"purchase_tile", "purchase_item", "end_turn", "city_attack"}
-                      or (r["tool"] == "unit_action" and str(r["arguments"].get("action")).lower() in {"move", "attack"}))
+                      or (r["tool"] == "unit_action" and str(r["arguments"].get("action")).lower() in UNIT_EFFECT_INTENTS))
                  and r["journal_id"] in witnesses
                  and _can_probe_witness(decode_witness(witnesses[r["journal_id"]]), r)), None)
 """)

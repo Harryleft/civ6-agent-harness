@@ -116,7 +116,7 @@ def project (v : View) (m : Memory) (r : Record) : Candidate :=
 
 def supported (c : Candidate) :=
   ["purchase_tile","purchase_item","end_turn","city_attack"].contains c.tool ||
-    (c.tool == "unit_action" && ["move","attack"].contains c.action)
+    (c.tool == "unit_action" && recoverableUnitActions.contains c.action)
 
 inductive Choice where | skip | fault | found (c : Candidate)
 

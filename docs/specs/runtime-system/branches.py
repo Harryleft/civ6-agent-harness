@@ -14,7 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import patch
 
-from check import SPECIAL, catalog
+from check import AIR, COORDS, MODE_HERE, MODE_XY, SCENARIO_HERE, SCENARIO_XY, SPECIAL, STRIKES, catalog
 
 from civ_mcp import knowledge, server
 from civ_mcp.game_state import (
@@ -35,6 +35,18 @@ UNITS = dict(
         strict=True,
     )
 )
+MODE = MODE_HERE | MODE_XY | {"recruit_followers"}
+SCENARIO = SCENARIO_HERE | SCENARIO_XY
+SIMPLE_IDS = {
+    "concert", "pillage_route", "evangelize_belief", "convert_barbarians", "religious_heal", "designate_park",
+    "repair_route", "clear_contamination", "harvest_resource", "plant_forest", "wonder_production",
+    "district_production", "building_production", "sacrifice_to_gdr", "crippled_gdr_melee", "air_pillage",
+    "priority_target",
+}
+UNITS.update({**{name: name for name in SIMPLE_IDS}, "immortal_melee": "immortal_melee",
+              "coastal_raid": "coastal_raid_unit", **dict.fromkeys(AIR, "air_action"),
+              **dict.fromkeys(STRIKES, "wmd_strike"), **dict.fromkeys(MODE, "mode_action"),
+              **dict.fromkeys(SCENARIO, "scenario_unit_action")})
 ALIASES = {
     "get_game_snapshot": "snapshot.read_snapshot",
     "get_game_overview": "get_game_overview",
@@ -228,21 +240,14 @@ def expected_args(name, variant, args, tool):
     fields = dict(supplied.arguments)
     fields.pop("ctx")
     if name == "unit_action":
-        out = {
-            "unit_id"
-            if variant in {"rebase", "religious_attack", "pillage", "excavate", "sacrifice_charges"}
-            else "unit_index": fields["unit_id"]
-        }
-        if variant in {
-            "move",
-            "attack",
-            "religious_attack",
-            "rebase",
-            "improve",
-            "trade_route",
-            "teleport",
-            "spread_religion",
-        }:
+        if variant in SCENARIO:
+            return dict(unit_id=fields["unit_id"], action=variant, x=fields["target_x"], y=fields["target_y"])
+        if variant in MODE or variant in AIR or variant in STRIKES:
+            return dict(unit_id=fields["unit_id"], action=variant,
+                        target_x=fields["target_x"], target_y=fields["target_y"])
+        by_id = SIMPLE_IDS | {"rebase", "religious_attack", "pillage", "excavate", "sacrifice_charges", "coastal_raid"}
+        out = {"unit_id" if variant in by_id else "unit_index": fields["unit_id"]}
+        if variant in COORDS or variant in {"spread_religion", "improve"}:
             out.update(target_x=fields["target_x"], target_y=fields["target_y"])
         if variant == "improve":
             out.update(improvement_name=fields["improvement"])
@@ -319,6 +324,8 @@ def scenarios(name, variant, tool, arguments):
         for offset in (0, 1):
             args = seed.copy()
             for k, v in {
+                "source_x": 3,
+                "source_y": 7,
                 "target_x": 11,
                 "target_y": 19,
                 "unit_id": 131081,
@@ -341,6 +348,8 @@ def scenarios(name, variant, tool, arguments):
                 args.update(offer_gold=17 + offset, request_gold_per_turn=3 + offset)
             if name == "form_alliance":
                 args["alliance_type"] = "military"
+            if name == "get_combat_preview" and offset:
+                args["immortal_melee"] = True
             if name == "get_map_area":
                 args["radius"] = 9 if offset else 0
             if name == "get_global_settle_advisor" and offset:
@@ -349,7 +358,7 @@ def scenarios(name, variant, tool, arguments):
                 args["section"] = "map-search" if args.get("view") == "brief" else "encountered"
             if name == "unit_action" and offset:
                 args["action"] = variant.upper()
-                if variant in ("spread_religion", "improve"):
+                if variant in ("spread_religion", "improve", "recruit_followers"):
                     args.pop("target_x")
                     args.pop("target_y")
             if name == "get_city_production" and offset:
@@ -406,10 +415,16 @@ def dependencies(fn):
         if not module.startswith("civ_mcp."):
             continue
         source = inspect.getsource(f)
-        nodes = ast.walk(ast.parse(("if True:\n" if source[0].isspace() else "") + source))
+        tree = ast.parse(("if True:\n" if source[0].isspace() else "") + source)
+        local_lua = {item.asname or item.name: item.name for stmt in ast.walk(tree)
+                     if isinstance(stmt, ast.ImportFrom) and stmt.module == "civ_mcp.lua" for item in stmt.names}
+        nodes = ast.walk(tree)
         for n in nodes:
             if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name):
                 name = n.value.id
+                if name in local_lua:
+                    names.add(f"lua.{local_lua[name]}.{n.attr}")
+                    continue
                 ref = GameState if name == "self" and module == "civ_mcp.game_state" else f.__globals__.get(name)
                 if name == "self" and n.attr in {
                     "_query",
@@ -442,6 +457,8 @@ def dependencies(fn):
                 continue
             if inspect.isfunction(obj):
                 todo.append(obj)
+            elif inspect.isclass(obj) and obj.__module__.startswith("civ_mcp.lua."):
+                names.add(obj.__module__.removeprefix("civ_mcp.") + "." + obj.__qualname__)
     return sorted(names)
 
 
@@ -526,7 +543,7 @@ class Variable:
     operation: str = "input"
 
     def __bool__(self):
-        if self.name not in {"include", "city_ids", "include_ineligible"}:
+        if self.name not in {"include", "city_ids", "include_ineligible", "immortal_melee"}:
             raise ValueError("Unmodelled truth test on " + self.name)
         return True
 
@@ -565,7 +582,7 @@ async def generic_forwarders():
         for k in fields if opts.get("drop_none_call") else opts.get("drop_none", ()):
             present[k].append(None)
         for k in opts.get("drop_false", ()):
-            assert k == "include_ineligible"
+            assert (name, k) in {("get_governors", "include_ineligible"), ("get_combat_preview", "immortal_melee")}
             present[k].append(False)
         for k in opts.get("or_empty", ()):
             assert k in {"include", "city_ids"}

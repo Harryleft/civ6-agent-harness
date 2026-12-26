@@ -55,6 +55,7 @@ def fields : Value → Args
 def validArgs (ps : List Param) (v : Value) := v.isObject && accepted ps (fields v)
 
 def spec_ack_runtime_result : List Param := [⟨"receipt_id", .integer (some (1)) (some (9223372036854775807)), none⟩]
+def spec_add_belief : List Param := [⟨"belief_type", .text 0, none⟩]
 def spec_appoint_governor : List Param := [⟨"governor_type", .text 0, none⟩]
 def spec_assign_governor : List Param := [⟨"governor_type", .text 0, none⟩, ⟨"city_id", .integer (some (0)) none, none⟩, ⟨"target_owner", .nullable (.integer (some (0)) (some (63))), some (.null)⟩]
 def spec_begin_hotseat_turn : List Param := []
@@ -68,7 +69,8 @@ def spec_dismiss_popup : List Param := []
 def spec_end_hotseat_turn : List Param := []
 def spec_end_turn : List Param := []
 def spec_form_alliance : List Param := [⟨"other_player_id", .integer (some (0)) none, none⟩, ⟨"alliance_type", .text 0, some (.text "MILITARY")⟩]
-def spec_found_religion : List Param := [⟨"religion_type", .text 0, none⟩, ⟨"follower_belief", .text 0, none⟩, ⟨"founder_belief", .text 0, none⟩]
+def spec_found_religion : List Param := [⟨"religion_type", .text 0, none⟩, ⟨"follower_belief", .text 0, none⟩, ⟨"founder_belief", .text 0, none⟩, ⟨"custom_name", .nullable (.text 0), some (.null)⟩]
+def spec_get_air_targets : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩, ⟨"action", .text 0, none⟩]
 def spec_get_artifact_choices : List Param := []
 def spec_get_builder_tasks : List Param := []
 def spec_get_cities : List Param := []
@@ -77,20 +79,24 @@ def spec_get_city_production : List Param := [⟨"city_id", .integer (some (0)) 
 def spec_get_city_states : List Param := []
 def spec_get_city_workforce : List Param := [⟨"city_id", .integer (some (0)) none, none⟩, ⟨"view", .choice ["brief", "structured", "evidence"], some (.text "brief")⟩]
 def spec_get_city_yields : List Param := [⟨"city_id", .nullable (.integer (some (0)) none), some (.null)⟩, ⟨"view", .choice ["brief", "structured", "evidence"], some (.text "brief")⟩]
-def spec_get_combat_preview : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩, ⟨"target_x", .integer none none, none⟩, ⟨"target_y", .integer none none, none⟩]
+def spec_get_coastal_raid_targets : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
+def spec_get_combat_preview : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩, ⟨"target_x", .integer none none, none⟩, ⟨"target_y", .integer none none, none⟩, ⟨"immortal_melee", .flag, some (.flag false)⟩]
 def spec_get_decision_context : List Param := [⟨"include", .nullable (.array (.choice ["research", "diplomacy", "trade", "spies", "envoys", "congress"])), some (.null)⟩, ⟨"city_ids", .nullable (.array (.integer (some (0)) none)), some (.null)⟩, ⟨"view", .choice ["brief", "compact", "structured"], some (.text "brief")⟩]
 def spec_get_dedications : List Param := []
 def spec_get_diplomacy : List Param := []
 def spec_get_district_advisor : List Param := [⟨"city_id", .integer (some (0)) none, none⟩, ⟨"district_type", .text 0, none⟩]
 def spec_get_empire_resources : List Param := []
+def spec_get_formation_production : List Param := [⟨"city_id", .integer (some (0)) none, none⟩, ⟨"unit_type", .symbol "UNIT_", none⟩]
 def spec_get_game_overview : List Param := []
 def spec_get_game_snapshot : List Param := []
 def spec_get_global_settle_advisor : List Param := [⟨"limit", .integer (some (1)) (some (200)), some (.integer (20))⟩, ⟨"offset", .integer (some (0)) none, some (.integer (0))⟩, ⟨"center_x", .nullable (.integer none none), some (.null)⟩, ⟨"center_y", .nullable (.integer none none), some (.null)⟩, ⟨"radius", .nullable (.integer (some (0)) (some (20))), some (.null)⟩]
 def spec_get_governors : List Param := [⟨"include_ineligible", .flag, some (.flag false)⟩]
 def spec_get_gp_advisor : List Param := [⟨"unit_index", .integer (some (0)) none, none⟩]
 def spec_get_great_people : List Param := [⟨"individual_id", .nullable (.integer (some (0)) none), some (.null)⟩, ⟨"class_type", .nullable (.symbol "GREAT_PERSON_CLASS_"), some (.null)⟩]
+def spec_get_heroes : List Param := [⟨"city_id", .integer (some (0)) none, none⟩]
 def spec_get_knowledge : List Param := [⟨"entry_id", .text 1, none⟩, ⟨"level", .choice ["summary", "brief", "rule", "evidence"], some (.text "summary")⟩, ⟨"section", .nullable (.text 0), some (.null)⟩]
 def spec_get_map_area : List Param := [⟨"center_x", .integer none none, none⟩, ⟨"center_y", .integer none none, none⟩, ⟨"radius", .integer none none, some (.integer (2))⟩]
+def spec_get_mode_actions : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
 def spec_get_notifications : List Param := []
 def spec_get_pantheon_beliefs : List Param := []
 def spec_get_pathing_estimate : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩, ⟨"target_x", .integer none none, none⟩, ⟨"target_y", .integer none none, none⟩]
@@ -102,19 +108,24 @@ def spec_get_purchasable_tiles : List Param := [⟨"city_id", .integer (some (0)
 def spec_get_religion_beliefs : List Param := []
 def spec_get_religion_defense : List Param := []
 def spec_get_religion_spread : List Param := []
+def spec_get_rock_band_status : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
 def spec_get_runtime_status : List Param := []
+def spec_get_scenario_unit_actions : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
 def spec_get_settle_advisor : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
 def spec_get_spies : List Param := []
 def spec_get_strategic_map : List Param := []
 def spec_get_tech_civics : List Param := []
 def spec_get_trade_destinations : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
 def spec_get_trade_options : List Param := [⟨"other_player_id", .integer (some (0)) none, none⟩]
+def spec_get_trade_origins : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
 def spec_get_trade_routes : List Param := []
 def spec_get_turn_status : List Param := []
 def spec_get_unit_formations : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
 def spec_get_unit_promotions : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
+def spec_get_unit_status : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
 def spec_get_units : List Param := []
 def spec_get_victory_progress : List Param := []
+def spec_get_wmd_status : List Param := []
 def spec_get_wonder_advisor : List Param := [⟨"city_id", .integer (some (0)) none, none⟩, ⟨"wonder_name", .text 0, none⟩]
 def spec_get_world_congress : List Param := []
 def spec_hotseat_actions : List Param := [⟨"actions_json", .text 0, none⟩]
@@ -125,6 +136,7 @@ def spec_list_saves : List Param := []
 def spec_load_game_save : List Param := [⟨"save_name", .text 0, none⟩, ⟨"source_run_id", .nullable (.hex 32), some (.null)⟩, ⟨"expected_sha256", .nullable (.hex 64), some (.null)⟩]
 def spec_load_save : List Param := [⟨"save_index", .integer (some (0)) none, none⟩]
 def spec_load_save_from_menu : List Param := [⟨"save_name", .nullable (.text 0), some (.null)⟩]
+def spec_name_rock_band : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩, ⟨"band_name", .text 0, none⟩]
 def spec_negotiate_incoming_trade : List Param := [⟨"other_player_id", .integer (some (0)) none, none⟩, ⟨"expected_fingerprint", .text 0, none⟩, ⟨"our_gold", .nullable (.integer none none), some (.null)⟩, ⟨"their_gold", .nullable (.integer none none), some (.null)⟩, ⟨"our_gpt", .nullable (.integer none none), some (.null)⟩, ⟨"their_gpt", .nullable (.integer none none), some (.null)⟩, ⟨"mode", .text 0, some (.text "inspect")⟩]
 def spec_open_world_congress : List Param := []
 def spec_patronize_great_person : List Param := [⟨"individual_id", .integer (some (0)) none, none⟩, ⟨"yield_type", .text 0, some (.text "YIELD_GOLD")⟩]
@@ -156,13 +168,16 @@ def spec_set_city_production : List Param := [⟨"city_id", .integer (some (0)) 
 def spec_set_policies : List Param := [⟨"assignments", .text 0, none⟩]
 def spec_set_research : List Param := [⟨"tech_or_civic", .text 0, none⟩, ⟨"category", .text 0, some (.text "tech")⟩]
 def spec_set_unit_formation : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩, ⟨"action", .text 0, none⟩, ⟨"target_unit_id", .nullable (.integer (some (0)) none), some (.null)⟩]
+def spec_silo_strike : List Param := [⟨"city_id", .integer (some (0)) none, none⟩, ⟨"source_x", .integer none none, none⟩, ⟨"source_y", .integer none none, none⟩, ⟨"action", .choice ["nuclear_strike", "thermonuclear_strike"], none⟩, ⟨"target_x", .integer none none, none⟩, ⟨"target_y", .integer none none, none⟩]
 def spec_skip_remaining_units : List Param := []
 def spec_spy_action : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩, ⟨"action", .text 0, none⟩, ⟨"target_x", .integer none none, none⟩, ⟨"target_y", .integer none none, none⟩]
+def spec_train_formation : List Param := [⟨"city_id", .integer (some (0)) none, none⟩, ⟨"unit_type", .symbol "UNIT_", none⟩, ⟨"formation", .choice ["corps", "army", "fleet", "armada"], none⟩, ⟨"method", .choice ["production", "gold", "faith"], none⟩]
 def spec_unit_action : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩, ⟨"action", .text 0, none⟩, ⟨"target_x", .nullable (.integer none none), some (.null)⟩, ⟨"target_y", .nullable (.integer none none), some (.null)⟩, ⟨"improvement", .nullable (.text 0), some (.null)⟩]
 def spec_upgrade_unit : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
 
 def signatures : List (String × List Param) := [
   ("ack_runtime_result", spec_ack_runtime_result),
+  ("add_belief", spec_add_belief),
   ("appoint_governor", spec_appoint_governor),
   ("assign_governor", spec_assign_governor),
   ("begin_hotseat_turn", spec_begin_hotseat_turn),
@@ -177,6 +192,7 @@ def signatures : List (String × List Param) := [
   ("end_turn", spec_end_turn),
   ("form_alliance", spec_form_alliance),
   ("found_religion", spec_found_religion),
+  ("get_air_targets", spec_get_air_targets),
   ("get_artifact_choices", spec_get_artifact_choices),
   ("get_builder_tasks", spec_get_builder_tasks),
   ("get_cities", spec_get_cities),
@@ -185,20 +201,24 @@ def signatures : List (String × List Param) := [
   ("get_city_states", spec_get_city_states),
   ("get_city_workforce", spec_get_city_workforce),
   ("get_city_yields", spec_get_city_yields),
+  ("get_coastal_raid_targets", spec_get_coastal_raid_targets),
   ("get_combat_preview", spec_get_combat_preview),
   ("get_decision_context", spec_get_decision_context),
   ("get_dedications", spec_get_dedications),
   ("get_diplomacy", spec_get_diplomacy),
   ("get_district_advisor", spec_get_district_advisor),
   ("get_empire_resources", spec_get_empire_resources),
+  ("get_formation_production", spec_get_formation_production),
   ("get_game_overview", spec_get_game_overview),
   ("get_game_snapshot", spec_get_game_snapshot),
   ("get_global_settle_advisor", spec_get_global_settle_advisor),
   ("get_governors", spec_get_governors),
   ("get_gp_advisor", spec_get_gp_advisor),
   ("get_great_people", spec_get_great_people),
+  ("get_heroes", spec_get_heroes),
   ("get_knowledge", spec_get_knowledge),
   ("get_map_area", spec_get_map_area),
+  ("get_mode_actions", spec_get_mode_actions),
   ("get_notifications", spec_get_notifications),
   ("get_pantheon_beliefs", spec_get_pantheon_beliefs),
   ("get_pathing_estimate", spec_get_pathing_estimate),
@@ -210,19 +230,24 @@ def signatures : List (String × List Param) := [
   ("get_religion_beliefs", spec_get_religion_beliefs),
   ("get_religion_defense", spec_get_religion_defense),
   ("get_religion_spread", spec_get_religion_spread),
+  ("get_rock_band_status", spec_get_rock_band_status),
   ("get_runtime_status", spec_get_runtime_status),
+  ("get_scenario_unit_actions", spec_get_scenario_unit_actions),
   ("get_settle_advisor", spec_get_settle_advisor),
   ("get_spies", spec_get_spies),
   ("get_strategic_map", spec_get_strategic_map),
   ("get_tech_civics", spec_get_tech_civics),
   ("get_trade_destinations", spec_get_trade_destinations),
   ("get_trade_options", spec_get_trade_options),
+  ("get_trade_origins", spec_get_trade_origins),
   ("get_trade_routes", spec_get_trade_routes),
   ("get_turn_status", spec_get_turn_status),
   ("get_unit_formations", spec_get_unit_formations),
   ("get_unit_promotions", spec_get_unit_promotions),
+  ("get_unit_status", spec_get_unit_status),
   ("get_units", spec_get_units),
   ("get_victory_progress", spec_get_victory_progress),
+  ("get_wmd_status", spec_get_wmd_status),
   ("get_wonder_advisor", spec_get_wonder_advisor),
   ("get_world_congress", spec_get_world_congress),
   ("hotseat_actions", spec_hotseat_actions),
@@ -233,6 +258,7 @@ def signatures : List (String × List Param) := [
   ("load_game_save", spec_load_game_save),
   ("load_save", spec_load_save),
   ("load_save_from_menu", spec_load_save_from_menu),
+  ("name_rock_band", spec_name_rock_band),
   ("negotiate_incoming_trade", spec_negotiate_incoming_trade),
   ("open_world_congress", spec_open_world_congress),
   ("patronize_great_person", spec_patronize_great_person),
@@ -264,31 +290,37 @@ def signatures : List (String × List Param) := [
   ("set_policies", spec_set_policies),
   ("set_research", spec_set_research),
   ("set_unit_formation", spec_set_unit_formation),
+  ("silo_strike", spec_silo_strike),
   ("skip_remaining_units", spec_skip_remaining_units),
   ("spy_action", spec_spy_action),
+  ("train_formation", spec_train_formation),
   ("unit_action", spec_unit_action),
   ("upgrade_unit", spec_upgrade_unit)
 ]
 
 def formalsByEntry : List (String × List Param) := [
   ("ack_runtime_result", spec_ack_runtime_result),
+  ("add_belief", spec_add_belief),
   ("appoint_governor", spec_appoint_governor),
   ("assign_governor", spec_assign_governor),
+  ("begin_hotseat_turn", spec_begin_hotseat_turn),
   ("change_government", spec_change_government),
   ("choose_artifact", spec_choose_artifact),
   ("choose_dedication", spec_choose_dedication),
   ("choose_pantheon", spec_choose_pantheon),
   ("city_action/attack", spec_city_action),
   ("city_action/keep", spec_city_action),
-  ("city_action/reject", spec_city_action),
-  ("city_action/raze", spec_city_action),
   ("city_action/liberate_founder", spec_city_action),
   ("city_action/liberate_previous", spec_city_action),
+  ("city_action/raze", spec_city_action),
+  ("city_action/reject", spec_city_action),
   ("close_diplomacy_session", spec_close_diplomacy_session),
   ("dismiss_popup", spec_dismiss_popup),
+  ("end_hotseat_turn", spec_end_hotseat_turn),
   ("end_turn", spec_end_turn),
   ("form_alliance", spec_form_alliance),
   ("found_religion", spec_found_religion),
+  ("get_air_targets", spec_get_air_targets),
   ("get_artifact_choices", spec_get_artifact_choices),
   ("get_builder_tasks", spec_get_builder_tasks),
   ("get_cities", spec_get_cities),
@@ -297,20 +329,24 @@ def formalsByEntry : List (String × List Param) := [
   ("get_city_states", spec_get_city_states),
   ("get_city_workforce", spec_get_city_workforce),
   ("get_city_yields", spec_get_city_yields),
+  ("get_coastal_raid_targets", spec_get_coastal_raid_targets),
   ("get_combat_preview", spec_get_combat_preview),
   ("get_decision_context", spec_get_decision_context),
   ("get_dedications", spec_get_dedications),
   ("get_diplomacy", spec_get_diplomacy),
   ("get_district_advisor", spec_get_district_advisor),
   ("get_empire_resources", spec_get_empire_resources),
+  ("get_formation_production", spec_get_formation_production),
   ("get_game_overview", spec_get_game_overview),
   ("get_game_snapshot", spec_get_game_snapshot),
   ("get_global_settle_advisor", spec_get_global_settle_advisor),
   ("get_governors", spec_get_governors),
   ("get_gp_advisor", spec_get_gp_advisor),
   ("get_great_people", spec_get_great_people),
+  ("get_heroes", spec_get_heroes),
   ("get_knowledge", spec_get_knowledge),
   ("get_map_area", spec_get_map_area),
+  ("get_mode_actions", spec_get_mode_actions),
   ("get_notifications", spec_get_notifications),
   ("get_pantheon_beliefs", spec_get_pantheon_beliefs),
   ("get_pathing_estimate", spec_get_pathing_estimate),
@@ -322,21 +358,27 @@ def formalsByEntry : List (String × List Param) := [
   ("get_religion_beliefs", spec_get_religion_beliefs),
   ("get_religion_defense", spec_get_religion_defense),
   ("get_religion_spread", spec_get_religion_spread),
+  ("get_rock_band_status", spec_get_rock_band_status),
   ("get_runtime_status", spec_get_runtime_status),
+  ("get_scenario_unit_actions", spec_get_scenario_unit_actions),
   ("get_settle_advisor", spec_get_settle_advisor),
   ("get_spies", spec_get_spies),
   ("get_strategic_map", spec_get_strategic_map),
   ("get_tech_civics", spec_get_tech_civics),
   ("get_trade_destinations", spec_get_trade_destinations),
   ("get_trade_options", spec_get_trade_options),
+  ("get_trade_origins", spec_get_trade_origins),
   ("get_trade_routes", spec_get_trade_routes),
   ("get_turn_status", spec_get_turn_status),
   ("get_unit_formations", spec_get_unit_formations),
   ("get_unit_promotions", spec_get_unit_promotions),
+  ("get_unit_status", spec_get_unit_status),
   ("get_units", spec_get_units),
   ("get_victory_progress", spec_get_victory_progress),
+  ("get_wmd_status", spec_get_wmd_status),
   ("get_wonder_advisor", spec_get_wonder_advisor),
   ("get_world_congress", spec_get_world_congress),
+  ("hotseat_actions", spec_hotseat_actions),
   ("keep_envoys", spec_keep_envoys),
   ("kill_game", spec_kill_game),
   ("launch_game", spec_launch_game),
@@ -344,6 +386,7 @@ def formalsByEntry : List (String × List Param) := [
   ("load_game_save", spec_load_game_save),
   ("load_save", spec_load_save),
   ("load_save_from_menu", spec_load_save_from_menu),
+  ("name_rock_band", spec_name_rock_band),
   ("negotiate_incoming_trade", spec_negotiate_incoming_trade),
   ("open_world_congress", spec_open_world_congress),
   ("patronize_great_person", spec_patronize_great_person),
@@ -351,10 +394,10 @@ def formalsByEntry : List (String × List Param) := [
   ("promote_governor", spec_promote_governor),
   ("promote_unit", spec_promote_unit),
   ("propose_peace", spec_propose_peace),
-  ("propose_trade/test", spec_propose_trade),
   ("propose_trade/send", spec_propose_trade),
-  ("purchase_item/UNIT", spec_purchase_item),
+  ("propose_trade/test", spec_propose_trade),
   ("purchase_item/BUILDING", spec_purchase_item),
+  ("purchase_item/UNIT", spec_purchase_item),
   ("purchase_tile", spec_purchase_tile),
   ("queue_wc_votes", spec_queue_wc_votes),
   ("recruit_great_person", spec_recruit_great_person),
@@ -371,58 +414,118 @@ def formalsByEntry : List (String × List Param) := [
   ("save_game", spec_save_game),
   ("search_knowledge", spec_search_knowledge),
   ("search_research", spec_search_research),
-  ("send_diplomatic_action/direct", spec_send_diplomatic_action),
   ("send_diplomatic_action/OPEN_BORDERS", spec_send_diplomatic_action),
+  ("send_diplomatic_action/direct", spec_send_diplomatic_action),
   ("send_envoy", spec_send_envoy),
   ("set_city_focus", spec_set_city_focus),
-  ("set_city_production/UNIT", spec_set_city_production),
   ("set_city_production/BUILDING", spec_set_city_production),
   ("set_city_production/DISTRICT", spec_set_city_production),
   ("set_city_production/PROJECT", spec_set_city_production),
+  ("set_city_production/UNIT", spec_set_city_production),
   ("set_policies", spec_set_policies),
-  ("set_research/tech", spec_set_research),
   ("set_research/civic", spec_set_research),
+  ("set_research/tech", spec_set_research),
   ("set_unit_formation", spec_set_unit_formation),
+  ("silo_strike", spec_silo_strike),
   ("skip_remaining_units", spec_skip_remaining_units),
   ("spy_action/escape", spec_spy_action),
-  ("spy_action/travel", spec_spy_action),
   ("spy_action/mission", spec_spy_action),
+  ("spy_action/travel", spec_spy_action),
+  ("train_formation", spec_train_formation),
   ("unit_action/activate", spec_unit_action),
+  ("unit_action/air_patrol", spec_unit_action),
+  ("unit_action/air_pillage", spec_unit_action),
+  ("unit_action/airlift", spec_unit_action),
   ("unit_action/alert", spec_unit_action),
   ("unit_action/attack", spec_unit_action),
   ("unit_action/automate", spec_unit_action),
+  ("unit_action/beowulf_challenge", spec_unit_action),
   ("unit_action/build_route", spec_unit_action),
+  ("unit_action/building_production", spec_unit_action),
+  ("unit_action/bury_treasure", spec_unit_action),
   ("unit_action/cancel_move", spec_unit_action),
+  ("unit_action/capture_boat", spec_unit_action),
+  ("unit_action/careening", spec_unit_action),
+  ("unit_action/cause_disaster", spec_unit_action),
+  ("unit_action/clear_contamination", spec_unit_action),
+  ("unit_action/coastal_raid", spec_unit_action),
+  ("unit_action/complete_district", spec_unit_action),
+  ("unit_action/concert", spec_unit_action),
   ("unit_action/condemn_heretic", spec_unit_action),
+  ("unit_action/convert_barbarians", spec_unit_action),
+  ("unit_action/create_random_resource", spec_unit_action),
+  ("unit_action/crippled_gdr_melee", spec_unit_action),
   ("unit_action/delete", spec_unit_action),
+  ("unit_action/deploy", spec_unit_action),
+  ("unit_action/designate_park", spec_unit_action),
+  ("unit_action/destroy_development", spec_unit_action),
+  ("unit_action/district_production", spec_unit_action),
+  ("unit_action/dread_pirate_active", spec_unit_action),
+  ("unit_action/evangelize_belief", spec_unit_action),
   ("unit_action/excavate", spec_unit_action),
+  ("unit_action/force_levy_military", spec_unit_action),
   ("unit_action/fortify", spec_unit_action),
   ("unit_action/found_city", spec_unit_action),
+  ("unit_action/grant_envoy", spec_unit_action),
+  ("unit_action/harvest_resource", spec_unit_action),
   ("unit_action/heal", spec_unit_action),
+  ("unit_action/hoarder_active", spec_unit_action),
+  ("unit_action/holy_fervor", spec_unit_action),
+  ("unit_action/immortal_melee", spec_unit_action),
   ("unit_action/improve", spec_unit_action),
   ("unit_action/launch_inquisition", spec_unit_action),
+  ("unit_action/minister", spec_unit_action),
   ("unit_action/move", spec_unit_action),
+  ("unit_action/move_jump", spec_unit_action),
+  ("unit_action/naval_gold_raid", spec_unit_action),
+  ("unit_action/nuclear_strike", spec_unit_action),
+  ("unit_action/oya_storm", spec_unit_action),
+  ("unit_action/pacify", spec_unit_action),
+  ("unit_action/paradrop", spec_unit_action),
   ("unit_action/pillage", spec_unit_action),
+  ("unit_action/pillage_route", spec_unit_action),
+  ("unit_action/place_trap", spec_unit_action),
+  ("unit_action/plant_forest", spec_unit_action),
+  ("unit_action/priority_target", spec_unit_action),
+  ("unit_action/privateer_active", spec_unit_action),
+  ("unit_action/purge", spec_unit_action),
   ("unit_action/rebase", spec_unit_action),
+  ("unit_action/recruit_followers", spec_unit_action),
+  ("unit_action/release_levy", spec_unit_action),
   ("unit_action/religious_attack", spec_unit_action),
+  ("unit_action/religious_heal", spec_unit_action),
   ("unit_action/remove_feature", spec_unit_action),
   ("unit_action/remove_heresy", spec_unit_action),
   ("unit_action/remove_improvement", spec_unit_action),
   ("unit_action/repair", spec_unit_action),
+  ("unit_action/repair_route", spec_unit_action),
+  ("unit_action/resource_inspire", spec_unit_action),
+  ("unit_action/restore_unit_moves", spec_unit_action),
+  ("unit_action/return_to_base", spec_unit_action),
   ("unit_action/sacrifice_charges", spec_unit_action),
+  ("unit_action/sacrifice_to_gdr", spec_unit_action),
+  ("unit_action/shore_party", spec_unit_action),
+  ("unit_action/shore_party_embark", spec_unit_action),
   ("unit_action/skip", spec_unit_action),
   ("unit_action/sleep", spec_unit_action),
+  ("unit_action/soothsayer_sacrifice", spec_unit_action),
   ("unit_action/spread_religion", spec_unit_action),
+  ("unit_action/study", spec_unit_action),
+  ("unit_action/swashbuckler_active", spec_unit_action),
   ("unit_action/teleport", spec_unit_action),
+  ("unit_action/thermonuclear_strike", spec_unit_action),
   ("unit_action/trade_route", spec_unit_action),
+  ("unit_action/transform_unit", spec_unit_action),
+  ("unit_action/unit_cloak", spec_unit_action),
+  ("unit_action/unit_rad_spread", spec_unit_action),
+  ("unit_action/unit_shield", spec_unit_action),
+  ("unit_action/visit_tavern", spec_unit_action),
   ("unit_action/wake", spec_unit_action),
-  ("upgrade_unit", spec_upgrade_unit),
-  ("begin_hotseat_turn", spec_begin_hotseat_turn),
-  ("end_hotseat_turn", spec_end_hotseat_turn),
-  ("hotseat_actions", spec_hotseat_actions)
+  ("unit_action/wonder_production", spec_unit_action),
+  ("upgrade_unit", spec_upgrade_unit)
 ]
 
-def permittedChildren : List String := ["appoint_governor", "assign_governor", "change_government", "choose_artifact", "choose_dedication", "choose_pantheon", "city_action", "close_diplomacy_session", "dismiss_popup", "form_alliance", "found_religion", "get_artifact_choices", "get_builder_tasks", "get_cities", "get_city_growth", "get_city_production", "get_city_states", "get_city_workforce", "get_city_yields", "get_combat_preview", "get_decision_context", "get_dedications", "get_diplomacy", "get_district_advisor", "get_empire_resources", "get_game_overview", "get_game_snapshot", "get_global_settle_advisor", "get_governors", "get_gp_advisor", "get_great_people", "get_knowledge", "get_map_area", "get_notifications", "get_pantheon_beliefs", "get_pathing_estimate", "get_pending_diplomacy", "get_pending_trades", "get_policies", "get_public_report", "get_purchasable_tiles", "get_religion_beliefs", "get_religion_defense", "get_religion_spread", "get_runtime_status", "get_settle_advisor", "get_spies", "get_strategic_map", "get_tech_civics", "get_trade_destinations", "get_trade_options", "get_trade_routes", "get_turn_status", "get_unit_formations", "get_unit_promotions", "get_units", "get_victory_progress", "get_wonder_advisor", "get_world_congress", "keep_envoys", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "promote_governor", "promote_unit", "propose_peace", "propose_trade", "purchase_item", "purchase_tile", "queue_wc_votes", "recruit_great_person", "reject_great_person", "respond_to_diplomacy", "respond_to_trade", "review_governor_idle", "search_knowledge", "search_research", "send_diplomatic_action", "send_envoy", "set_city_focus", "set_city_production", "set_policies", "set_research", "set_unit_formation", "skip_remaining_units", "spy_action", "unit_action", "upgrade_unit"]
+def permittedChildren : List String := ["add_belief", "appoint_governor", "assign_governor", "change_government", "choose_artifact", "choose_dedication", "choose_pantheon", "city_action", "close_diplomacy_session", "dismiss_popup", "form_alliance", "found_religion", "get_air_targets", "get_artifact_choices", "get_builder_tasks", "get_cities", "get_city_growth", "get_city_production", "get_city_states", "get_city_workforce", "get_city_yields", "get_coastal_raid_targets", "get_combat_preview", "get_decision_context", "get_dedications", "get_diplomacy", "get_district_advisor", "get_empire_resources", "get_formation_production", "get_game_overview", "get_game_snapshot", "get_global_settle_advisor", "get_governors", "get_gp_advisor", "get_great_people", "get_heroes", "get_knowledge", "get_map_area", "get_mode_actions", "get_notifications", "get_pantheon_beliefs", "get_pathing_estimate", "get_pending_diplomacy", "get_pending_trades", "get_policies", "get_public_report", "get_purchasable_tiles", "get_religion_beliefs", "get_religion_defense", "get_religion_spread", "get_rock_band_status", "get_runtime_status", "get_scenario_unit_actions", "get_settle_advisor", "get_spies", "get_strategic_map", "get_tech_civics", "get_trade_destinations", "get_trade_options", "get_trade_origins", "get_trade_routes", "get_turn_status", "get_unit_formations", "get_unit_promotions", "get_unit_status", "get_units", "get_victory_progress", "get_wmd_status", "get_wonder_advisor", "get_world_congress", "keep_envoys", "name_rock_band", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "promote_governor", "promote_unit", "propose_peace", "propose_trade", "purchase_item", "purchase_tile", "queue_wc_votes", "recruit_great_person", "reject_great_person", "respond_to_diplomacy", "respond_to_trade", "review_governor_idle", "search_knowledge", "search_research", "send_diplomatic_action", "send_envoy", "set_city_focus", "set_city_production", "set_policies", "set_research", "set_unit_formation", "silo_strike", "skip_remaining_units", "spy_action", "train_formation", "unit_action", "upgrade_unit"]
 
 -- The tool list is filtered by the active server. Domain validation may
 -- reject a well-typed command. Neither can authorize a schema violation.

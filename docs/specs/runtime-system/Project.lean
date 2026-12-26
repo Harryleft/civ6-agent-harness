@@ -76,6 +76,9 @@ def expectedArgs (a : Arg) (x y imp : Bool) : Bool :=
   | .coords => x && y
   | .improve => imp && (x == y)
   | .spread => x == y
+  | .noTarget => !x && !y && !imp
+  | .coordsOnly => x && y && !imp
+  | .optionalPair => (x == y) && !imp
   | .free => true
 
 theorem argumentExact (a : Arg) (x y imp : Bool) :

@@ -1,6 +1,7 @@
 """Offline conformance between public entry points, dispatch, SQLite and Lean."""
 import argparse
 import asyncio
+import csv
 from contextlib import closing
 from itertools import product
 import json
@@ -42,6 +43,13 @@ SPECIAL = {"probe_runtime_action", "ack_runtime_result", "get_runtime_status"}
 CONTEXT = {"get_game_snapshot", "get_decision_context"}
 
 
+def reviewed_entries():
+    with (HERE / "contracts.tsv").open() as stream:
+        entries = [r["entry"] for r in csv.DictReader(stream, delimiter="\t")]
+    assert len(entries) == len(set(entries)) == 224
+    return set(entries)
+
+
 def catalog():
     base = json.loads((HERE.parent / "2026-11-26-formal-verification/domain-coverage.json").read_text())
     for group, readonly in [("observations", True), ("mutations", False)]:
@@ -63,6 +71,25 @@ def catalog():
     return tools
 
 
+# Independently reviewed action families. The validation table in project.py
+# explores all eight presence combinations for each selector, including
+# optional-pair commands and legacy calls that tolerate extra fields.
+AIR = ("airlift", "paradrop", "move_jump", "deploy", "air_patrol", "return_to_base")
+STRIKES = ("nuclear_strike", "thermonuclear_strike")
+MODE_HERE = {"resource_inspire", "complete_district", "destroy_development", "create_random_resource",
+             "oya_storm", "grant_envoy", "force_levy_military", "cause_disaster", "release_levy"}
+MODE_XY = {"transform_unit", "beowulf_challenge", "restore_unit_moves", "naval_gold_raid", "soothsayer_sacrifice"}
+SCENARIO_HERE = {"study", "minister", "pacify", "purge", "holy_fervor", "visit_tavern", "careening",
+                 "bury_treasure", "swashbuckler_active", "unit_shield", "place_trap", "unit_cloak", "unit_rad_spread"}
+SCENARIO_XY = {"capture_boat", "shore_party", "shore_party_embark", "dread_pirate_active",
+               "privateer_active", "hoarder_active"}
+HERE_ONLY = MODE_HERE | SCENARIO_HERE | {"concert", "evangelize_belief", "convert_barbarians",
+                                         "religious_heal", "designate_park"}
+STRICT_XY = MODE_XY | SCENARIO_XY | set(STRIKES)
+COORDS = set(AIR) | {"move", "attack", "rebase", "religious_attack", "teleport", "trade_route", "coastal_raid",
+                     "air_pillage", "priority_target", "immortal_melee", "sacrifice_to_gdr", "crippled_gdr_melee"}
+
+
 def samples(name, schema):
     values = {"integer": 1, "string": "TEST", "boolean": True}
     args = {k: values[schema["properties"][k]["type"]] for k in schema.get("required", [])}
@@ -74,8 +101,24 @@ def samples(name, schema):
         args["save_name"] = "TEST"
     if name in {"unit_action", "city_action"}:
         for action in UNIT_ACTIONS if name == "unit_action" else CITY_ACTIONS:
-            yield dict(args, action=action, target_x=1, target_y=1,
+            coords = {} if action in HERE_ONLY else {"target_x": 1, "target_y": 2}
+            yield dict(args, action=action, **coords,
                        **({"improvement": "IMPROVEMENT_MINE"} if action == "improve" else {}))
+    elif name == "get_air_targets":
+        for action in (*AIR, "rebase"):
+            yield dict(args, action=action)
+    elif name == "silo_strike":
+        for action in STRIKES:
+            yield dict(args, action=action, source_x=3, source_y=7, target_x=11, target_y=19)
+    elif name == "train_formation":
+        for formation, method in product(("corps", "army", "fleet", "armada"), ("production", "gold", "faith")):
+            unit_type = "UNIT_WARRIOR" if formation in {"corps", "army"} else "UNIT_GALLEY"
+            yield dict(args, unit_type=unit_type, formation=formation, method=method)
+    elif name == "get_formation_production":
+        yield dict(args, unit_type="UNIT_WARRIOR")
+    elif name == "found_religion":
+        yield args
+        yield dict(args, custom_name="Test Faith")
     elif name == "propose_trade":
         for mode in ("test", "send"):
             yield dict(args, mode=mode, offer_gold=1)

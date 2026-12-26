@@ -328,7 +328,13 @@ def religion_guard():
     from civ_mcp.game_state import GameState
     from civ_mcp.lua import religion_plan
 
-    read, args, header, suffix, kind, last = body(religion_plan.parse_religion_confirmation)
+    read, custom, args, header, suffix, kind, last = body(religion_plan.parse_religion_confirmation)
+    # The receipt uses UTF-8 hex for the optional fourth field so a name
+    # containing a separator cannot be confused with an extra belief.
+    assert ast.unparse(custom.test) == "kind == 'found_religion' and expected is not None and (len(expected) == 4)"
+    assert not custom.orelse and [ast.unparse(stmt) for stmt in custom.body] == [
+        "expected = (*expected[:3], expected[3].encode('utf-8').hex())"
+    ]
     assert (
         ast.unparse(read)
         == "row = one_row(lines, 'RELIGION_PLAN_CONFIRMED|', forbidden=('RELIGION_PLAN_READY|', 'RELIGION_PLAN_OBSERVED|'))"
@@ -338,7 +344,9 @@ def religion_guard():
         for branch in [args, header]
     )
     assert ast.unparse(kind.test) == "kind == 'choose_pantheon' and len(row) == 5"
-    assert ast.unparse(kind.orelse[0].test) == "kind == 'found_religion' and len(row) == 7"
+    assert ast.unparse(kind.orelse[0].test) == (
+        "kind == 'found_religion' and (len(row) == 7 or (len(row) == 8 and expected is not None))"
+    )
     assert ast.unparse(kind.orelse[0].orelse[0]) == "return None" and isinstance(last, ast.Return)
     for entry, expected in [("choose_pantheon", "(belief_type,)"), ("found_religion", "intent")]:
         fn = ast.parse(textwrap.dedent(inspect.getsource(getattr(GameState, entry)))).body[0]
@@ -351,7 +359,12 @@ def religion_guard():
             f"lq.parse_religion_confirmation(r, '{entry}', t, expected={expected})"
         ]
         if entry == "found_religion":
-            assert ast.unparse(fn.body[0]) == "intent = (religion_type, follower_belief, founder_belief)"
+            validation, choices, intent, submit = fn.body
+            assert isinstance(validation, ast.If) and not validation.orelse
+            assert len(validation.body) == 1 and isinstance(validation.body[0], ast.Return)
+            assert ast.unparse(choices) == "choices = (religion_type, follower_belief, founder_belief)"
+            assert ast.unparse(intent) == "intent = choices if custom_name is None else (*choices, custom_name)"
+            assert isinstance(submit, ast.Return)
     arguments = translate(
         args.test,
         {
@@ -373,7 +386,7 @@ def pythonReligion (requested reported : List String)
     (uniqueRow sameHeader validStatus pantheon : Bool) : Bool :=
   if {arguments} then false else
   if {status} then false else
-  reported.length == (if pantheon then 1 else 3)
+  reported.length == (if pantheon then 1 else if requested.length = 4 then 4 else 3)
 """
 
 

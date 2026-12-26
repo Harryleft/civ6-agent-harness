@@ -243,6 +243,7 @@ def noPopup (rows : List String) :=
 -- integers. The signed event payload has no documented causal meaning.
 def reopenSuffix (signed : String → Option Int) (missions : List String) : List String → Bool
   | [] => true
+  | [op] => op == "AUTOMATE_EXPLORE"
   | [tag,op,due,raw] =>
     tag == "SPY" && op != "TRAVEL" && missions.contains op &&
       (due == "?" || (signed due).any fun i => decide (0 ≤ i ∧ i ≤ 2147483647)) &&
@@ -380,10 +381,11 @@ if observed == ["DIPLOMACY_NONE"]:
         """
 if len(rows)!=1:return None
 fields=rows[0].split("|")
-if len(fields) not in (5,9) or fields[:4]!=["TURN_REOPENED",token,str(turn),"ENDTURN_BLOCKING_UNITS"]:return None
+if len(fields) not in (5,6,9) or fields[:4]!=["TURN_REOPENED",token,str(turn),"ENDTURN_BLOCKING_UNITS"]:return None
 uid=native_integer(fields[4],minimum=0,maximum=2**32-1)
 if str(uid)!=fields[4]:return None
 if len(fields)==5:return uid,None,None,None
+if len(fields)==6:return (uid,fields[5],None,None) if fields[5]=="AUTOMATE_EXPLORE" else None
 tag,mission,finish,data1=fields[5:]
 if tag!="SPY" or mission=="TRAVEL" or mission not in SPY_OPERATIONS:return None
 due=None if finish=="?" else native_integer(finish,minimum=0,maximum=2**31-1)
@@ -635,6 +637,7 @@ def mutations(work, lean, generated):
             ),
             ("packet.dropLast.isEmpty", "true", "emptyPopup"),
             ("i ≤ 4294967295", "i ≤ 4294967296", "reopenExact"),
+            ('op == "AUTOMATE_EXPLORE"', 'op != "AUTOMATE_EXPLORE"', "reopenExact"),
             ('op != "TRAVEL"', 'op == "TRAVEL"', "reopenExact"),
             ("-2147483648 ≤ i", "-2147483649 ≤ i", "reopenExact"),
             (

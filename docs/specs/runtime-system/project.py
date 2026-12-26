@@ -46,7 +46,7 @@ import government_replay
 import player_choices
 import city_reads
 import knowledge_reads
-from check import POLICY, SPECIAL, catalog, samples
+from check import COORDS, HERE_ONLY, STRICT_XY, POLICY, SPECIAL, catalog, samples
 from civ_mcp import server
 from civ_mcp.actions import ActionLifecycle, _ActionScope, _PendingAction, _scope_probe
 from civ_mcp.lua._helpers import _LUA_ACTION_SCOPE, native_integer
@@ -75,6 +75,9 @@ SPECIAL_CLASS = {"probe_runtime_action": "probe", "ack_runtime_result": "ack", "
 
 
 def arguments(name, variant, schema):
+    if name in {"get_air_targets", "silo_strike", "train_formation", "found_religion"}:
+        yield from samples(name, schema)
+        return
     args = next(samples(name, schema))
     if name in {"unit_action", "city_action"}:
         args = next(x for x in samples(name, schema) if x["action"] == variant)
@@ -315,14 +318,15 @@ def argument_cases():
     count = 0
     for name, actions in VARIANTS_ARGS.items():
         for action in actions:
-            kind = "coords" if action in {"move", "attack", "rebase", "religious_attack", "teleport", "trade_route"} else (
-                "improve" if action == "improve" else "spread" if action == "spread_religion" else "free")
+            kind = ("coords" if action in COORDS else "coordsOnly" if action in STRICT_XY else
+                    "noTarget" if action in HERE_ONLY else "optionalPair" if action == "recruit_followers" else
+                    "improve" if action == "improve" else "spread" if action == "spread_religion" else "free")
             for present in product([False, True], repeat=3):
                 params = {k:v for k, v, yes in zip(("target_x", "target_y", "improvement"), (0, 0, "IMPROVEMENT_FARM"), present) if yes}
                 ok = not validate_arguments(name, {"action":action, **params})
                 cases.add((kind, *present, ok))
                 count += 1
-    assert len(cases) == 32
+    assert len(cases) == 7 * 8
     print(count, "action argument presence cases")
     return "\n".join("  | ." + k + ", " + ", ".join(str(x).lower() for x in flags) + " => " + str(ok).lower()
                      for k,*flags,ok in sorted(cases))
@@ -512,7 +516,7 @@ structure Contract where
 def entries : List Contract := [
 {entries.replace('.local,', '.localQuery,')}]
 
-inductive Arg where | free | spread | coords | improve deriving DecidableEq
+inductive Arg where | free | spread | coords | improve | noTarget | coordsOnly | optionalPair deriving DecidableEq
 def observedArgs : Arg → Bool → Bool → Bool → Bool
 {args}
 
