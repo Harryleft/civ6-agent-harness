@@ -1609,14 +1609,19 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         )
 
     @_guard_pending_mutation
-    async def found_religion(self, religion_type: str, follower_belief: str, founder_belief: str) -> str:
-        intent = (religion_type, follower_belief, founder_belief)
+    async def found_religion(self, religion_type: str, follower_belief: str, founder_belief: str, custom_name: str | None = None) -> str:
+        # ReligionScreen.xml limits the religion name edit box to 32 characters.
+        if custom_name is not None and (not isinstance(custom_name, str) or not custom_name.strip()
+                                        or not custom_name.isprintable() or len(custom_name) > 32):
+            return "Error: INVALID_RELIGION_NAME|Use a nonblank name of up to 32 printable characters."
+        choices = (religion_type, follower_belief, founder_belief)
+        intent = choices if custom_name is None else (*choices, custom_name)
         return await self._submit_witness(
             "found_religion", None, tag="RELIGION_PLAN", intent=intent, ack_proves_submission=False,
             details={"religion": intent}, token_detail=True, build_query=lq.build_religion_confirmation,
-            build_submit=lambda t: lq.build_religion_plan(*intent, t), confirm=lambda r, t: lq.parse_religion_confirmation(r, "found_religion", t, expected=intent),
+            build_submit=lambda t: lq.build_religion_plan(*choices, t, custom_name=custom_name), confirm=lambda r, t: lq.parse_religion_confirmation(r, "found_religion", t, expected=intent),
             continuation=lambda t: ActionContinuation(ready=lambda rows: lq.religion_plan_ready(rows, t), code=lq.build_religion_continuation(t), steps=2, label="religion"),
-            guidance="Repeat found_religion with the original religion and both beliefs to confirm or continue only its unstarted stage. ",
+            guidance="Repeat found_religion with the original religion, name if supplied, and both beliefs to confirm or continue only its unstarted stage. ",
         )
 
     # ── Diplomacy & Trade ─────────────────────────────────────────────────────
@@ -1916,7 +1921,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         )
 
     async def _trader_action(self, kind: str, entrypoint: str, unit_id: int, x: int, y: int) -> str:
-        if _bad_ints(unit_id, x, y): return "Error: INVALID_TRADER_INTENT|Expected a full trader ID and nonnegative integer city coordinates."
+        if _bad_ints(unit_id, x, y): return "Error: INVALID_TRADER_INTENT|Expected a full unit ID and nonnegative integer target coordinates."
         return await self._submit_witness(
             kind, ("unit", unit_id), tag="TRADER", tool="unit_action", entrypoint=entrypoint, intent=(x, y),
             details={"target": (x, y)}, token_detail=True, scoped=True, build_query=lambda s, t: lq.build_trader_action_query(kind, unit_id, x, y, t),

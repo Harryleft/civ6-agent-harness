@@ -1,13 +1,31 @@
-LUA_GREAT_WORK = '''
+LUA_INDIVIDUAL_WORKS = '''
 local culturalUnits={UNIT_GREAT_WRITER="GREAT_PERSON_CLASS_WRITER",UNIT_GREAT_ARTIST="GREAT_PERSON_CLASS_ARTIST",UNIT_GREAT_MUSICIAN="GREAT_PERSON_CLASS_MUSICIAN"}
-local function prepareGreatWork(r)
- local ind,cls,exp=GameInfo.GreatPersonIndividuals[r.individual],GameInfo.GreatPersonClasses[r.class],culturalUnits[GameInfo.Units[r.unitType].UnitType]
+-- The Civilopedia also exposes the association via the base GreatWorks table.
+local function individualWorks(ind)
+ if ind.GreatWorkCollection~=nil then
+  assert(type(ind.GreatWorkCollection)=="table","GREAT_WORK_COLLECTION_UNKNOWN")
+  return ind.GreatWorkCollection
+ end
+ local creator=ind.GreatPersonIndividualType
+ assert(type(creator)=="string" and creator~="","GREAT_WORK_CREATOR_UNKNOWN")
+ local works={}
+ for work in GameInfo.GreatWorks() do
+  if work.GreatPersonIndividualType==creator then works[#works+1]=work end
+ end
+ return works
+end
+'''
+
+LUA_GREAT_WORK = LUA_INDIVIDUAL_WORKS + '''
+local function prepareGreatWork(r,exp,works)
+ local ind,cls=GameInfo.GreatPersonIndividuals[r.individual],GameInfo.GreatPersonClasses[r.class]
  assert(ind and cls and cls.GreatPersonClassType==exp and ind.GreatPersonClassType==exp,"GREAT_WORK_CREATOR_UNKNOWN")
- assert(type(ind.GreatWorkCollection)=="table","GREAT_WORK_COLLECTION_UNKNOWN")
+ works=works or individualWorks(ind)
+ assert(type(works)=="table","GREAT_WORK_COLLECTION_UNKNOWN")
  assert(type(Game.GetGreatWorkDataFromIndex)=="function","GREAT_WORK_DATA_UNAVAILABLE")
  r.workTypes,r.individualType,r.creatorName={},ind.GreatPersonIndividualType,ind.Name
  assert(type(r.individualType)=="string" and type(r.creatorName)=="string","GREAT_WORK_CREATOR_UNKNOWN")
- for _,w in pairs(ind.GreatWorkCollection) do
+ for _,w in pairs(works) do
   assert(scopeIndex(w.Index) and type(w.GreatWorkType)=="string" and w.GreatPersonIndividualType==r.individualType and not r.workTypes[w.Index],"GREAT_WORK_COLLECTION_UNKNOWN")
   r.workTypes[w.Index]=w.GreatWorkType
  end
@@ -45,7 +63,9 @@ local function observeGreatWorkActor(r)
   end
  end
  assert(known and not r.invalid,"GREAT_WORK_ACTOR_CHANGED_OR_UNKNOWN")
- assert((unit and owned) or (unit==nil and owned==nil and r.removed==true),"GREAT_WORK_ACTOR_UNKNOWN")
+ -- A removal event can precede the roster refresh. Keep the original witness
+ -- until both lookups agree with it, rather than reporting a stale survivor.
+ assert((unit and owned and not r.removed) or (unit==nil and owned==nil and r.removed==true),"GREAT_WORK_ACTOR_UNKNOWN")
  return unit~=nil and "present" or "removed"
 end
 local function observeGreatWorkCity(r)

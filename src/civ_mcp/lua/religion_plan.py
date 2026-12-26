@@ -58,18 +58,38 @@ if not r.noop then r.entered=true;UI.RequestPlayerOperation(r.owner,PlayerOperat
 print("OK:RELIGION_PLAN_REQUESTED|"..r.token)''', _FACTS)
 
 
-def build_religion_plan(religion_type: str, follower_belief: str, founder_belief: str, token: str) -> str:
+def build_religion_plan(religion_type: str, follower_belief: str, founder_belief: str, token: str, *, custom_name: str | None = None) -> str:
     return emit(f'''
 local ok,r=pcall(function()
  assert(__civmcpReligionPlan==nil or type(__civmcpReligionPlan)=="table","RECEIPT_STORAGE_UNAVAILABLE");assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  local owner=Game.GetLocalPlayer();local pr,gr=Players[owner]:GetReligion(),Game.GetReligion()
  local current,pantheon,earned=integer(pr:GetReligionTypeCreated()),integer(pr:GetPantheon()),integer(pr:GetNumBeliefsEarned())
  local rel,follower,founder=GameInfo.Religions[{j(religion_type)}],GameInfo.Beliefs[{j(follower_belief)}],GameInfo.Beliefs[{j(founder_belief)}]
- assert(rel and rel.Pantheon==false and rel.RequiresCustomName~=true,"INVALID_RELIGION")
+ assert(rel and rel.Pantheon==false and type(rel.RequiresCustomName)=="boolean","INVALID_RELIGION")
+ local requestedName={j(custom_name, ensure_ascii=False) if custom_name is not None else 'nil'}
+ local name=requestedName
+ if rel.RequiresCustomName then
+  if current<0 then
+   local rename=GameCapabilities.HasCapability("CAPABILITY_RENAME")
+   if rename==true then
+    assert(name and Locale.ToUpper(name)~=Locale.ToUpper(Locale.Lookup("LOC_UI_RELIGION_CHOOSE_RELIGION_NAME")),"CUSTOM_NAME_REQUIRED")
+   else
+    assert(rename==false and not name,"RENAME_UNAVAILABLE")
+    name=Locale.Lookup(rel.Name)
+   end
+   assert(type(name)=="string" and name~="" and type(gr.GetName)=="function"
+    and PlayerOperations.PARAM_RELIGION_CUSTOM_NAME~=nil,"CUSTOM_NAME_UNAVAILABLE")
+  elseif name then assert(gr:GetName(current)==name,"RELIGION_NAME_MISMATCH") end
+ else assert(not name,"UNEXPECTED_CUSTOM_NAME") end
  assert(follower and follower.BeliefClassType=="BELIEF_CLASS_FOLLOWER","INVALID_FOLLOWER_BELIEF")
- assert(founder and founder.BeliefClassType=="BELIEF_CLASS_FOUNDER","INVALID_FOUNDER_BELIEF");assert(follower.Index~=founder.Index,"DUPLICATE_BELIEF")
+ -- Keep the public founder_belief argument. ReligionScreen allows any unused
+ -- non-pantheon class after the mandatory follower belief.
+ local secondClass=founder and founder.BeliefClassType
+ assert(secondClass=="BELIEF_CLASS_FOUNDER" or secondClass=="BELIEF_CLASS_WORSHIP"
+  or secondClass=="BELIEF_CLASS_ENHANCER","INVALID_SECOND_BELIEF")
+ assert(follower.Index~=founder.Index,"DUPLICATE_BELIEF")
  local r=wScope(owner,{{token={j(token)},kind="found_religion",religion=integer(rel.Index),religionType={j(religion_type)},
-  followerType={j(follower_belief)},founderType={j(founder_belief)},pantheon=pantheon,earned=earned,baseline={{}},confirmed=0}})
+  followerType={j(follower_belief)},founderType={j(founder_belief)},pantheon=pantheon,earned=earned,name=name,requestedName=requestedName,baseline={{}},confirmed=0}})
  if current>=0 then
   assert(current==r.religion,"RELIGION_ALREADY_CREATED");r.baseline=beliefSet(owner,current)
   assert(r.baseline[follower.Index] and r.baseline[founder.Index],"RELIGION_ALREADY_CREATED_WITH_OTHER_BELIEFS");r.noop=true;return r
@@ -80,6 +100,7 @@ local ok,r=pcall(function()
  available(follower.Index,current);available(founder.Index,current)
  assert(PlayerOperations.FOUND_RELIGION~=nil and PlayerOperations.ADD_BELIEF~=nil,"OPERATION_UNAVAILABLE")
  local p1,p2,p3=parameters(),parameters(),parameters();p1[PlayerOperations.PARAM_RELIGION_TYPE]=integer(rel.Hash)
+ if name then p1[PlayerOperations.PARAM_RELIGION_CUSTOM_NAME]=name end
  p2[PlayerOperations.PARAM_BELIEF_TYPE],p3[PlayerOperations.PARAM_BELIEF_TYPE]=integer(follower.Hash),integer(founder.Hash)
  r.phases={{{{op=PlayerOperations.FOUND_RELIGION,params=p1}},{{op=PlayerOperations.ADD_BELIEF,params=p2,belief=integer(follower.Index)}},{{op=PlayerOperations.ADD_BELIEF,params=p3,belief=integer(founder.Index)}}}}
  return r
@@ -96,6 +117,9 @@ local function observe(r,token)
  local pr=Players[r.owner]:GetReligion()
  if r.kind=="choose_pantheon" then assert(r.noop or r.entered==true and r.returned==true,"REQUEST_NOT_RETURNED");assert(pr:GetPantheon()==r.belief,"PANTHEON_UNCONFIRMED");return r.noop and "UNCHANGED" or "CONFIRMED" end
  assert(pr:GetPantheon()==r.pantheon,"PANTHEON_CHANGED")
+ if r.name then
+  assert(pr:GetReligionTypeCreated()==r.religion and Game.GetReligion():GetName(r.religion)==r.name,"RELIGION_NAME_UNCONFIRMED")
+ end
  if r.noop then assert(pr:GetReligionTypeCreated()==r.religion,"RELIGION_CHANGED");exactSet(beliefSet(r.owner,r.religion),r.baseline);return "UNCHANGED" end
  assert(r.phases[1].entered==true and r.phases[1].returned==true,"FOUNDING_REQUEST_NOT_RETURNED");assert(pr:GetReligionTypeCreated()==r.religion,"RELIGION_UNCONFIRMED")
  local actual,expected=beliefSet(r.owner,r.religion),{};for id in pairs(r.baseline) do expected[id]=true end;r.confirmed=1
@@ -121,7 +145,11 @@ if type(r)=="table" and r.token=={j(token)} and r.phases then
 end
 if ok and status=="READY" then print("RELIGION_PLAN_READY|"..r.token.."|"..nextPhase)
 elseif ok and r.kind=="choose_pantheon" then print("RELIGION_PLAN_CONFIRMED|"..r.token.."|"..r.kind.."|"..r.beliefType.."|"..status)
-elseif ok then print("RELIGION_PLAN_CONFIRMED|"..r.token.."|"..r.kind.."|"..r.religionType.."|"..r.followerType.."|"..r.founderType.."|"..status)
+elseif ok then
+ -- Preserve UTF-8 and separator characters in the existing pipe-delimited receipt.
+ local suffix=""
+ if r.requestedName then suffix="|"..r.requestedName:gsub(".",function(c) return string.format("%02x",string.byte(c)) end) end
+ print("RELIGION_PLAN_CONFIRMED|"..r.token.."|"..r.kind.."|"..r.religionType.."|"..r.followerType.."|"..r.founderType..suffix.."|"..status)
 else print("RELIGION_PLAN_OBSERVED|{token}|"..tostring(status)) end''', _OBSERVE)
 
 
@@ -138,6 +166,8 @@ def religion_plan_ready(lines: list[str], token: str) -> bool:
 
 def parse_religion_confirmation(lines: list[str], kind: str, token: str, *, expected: tuple[str, ...] | None = None) -> str | None:
     row = one_row(lines, "RELIGION_PLAN_CONFIRMED|", forbidden=("RELIGION_PLAN_READY|", "RELIGION_PLAN_OBSERVED|"))
+    if kind == "found_religion" and expected is not None and len(expected) == 4:
+        expected = (*expected[:3], expected[3].encode("utf-8").hex())
     if expected is not None and (not row or tuple(row[3:-1]) != expected):
         return None
     if not row or row[1:3] != [token, kind] or row[-1] not in {"CONFIRMED", "UNCHANGED"}:
@@ -145,7 +175,7 @@ def parse_religion_confirmation(lines: list[str], kind: str, token: str, *, expe
     suffix = "UNCHANGED" if row[-1] == "UNCHANGED" else "FOUNDED"
     if kind == "choose_pantheon" and len(row) == 5:
         message = f"PANTHEON_{suffix}|{row[3]}"
-    elif kind == "found_religion" and len(row) == 7:
+    elif kind == "found_religion" and (len(row) == 7 or (len(row) == 8 and expected is not None)):
         message = f"RELIGION_{suffix}|{row[3]}|{row[4]}|{row[5]}"
     else:
         return None

@@ -346,12 +346,22 @@ GreatPeopleReport = _dto('GreatPeopleReport', (
 ), methods={"no_current_match": property(_no_current_match)})
 GPAdvisorCity = _dto('GPAdvisorCity', (
     'city_name: str; city_id: int; district_x: int; district_y: int; can_activate: bool | None; distance: int; '
-    'city_yield: float | None = None; slots_free: int = -1; slots_total: int = -1'
+    'city_yield: float | None = None; slots_free: int = -1; slots_total: int = -1; city_center_reference: bool = False; same_artist_slots_free: int = -1'
+))
+GeneralAdvice = _dto("GeneralAdvice", (
+    "unit_id: int; individual_id: int | None; individual_type: str | None; passive: str | None; "
+    "can_retire: bool | None; action: str | None; failure: str | None; highlights: bool | None; "
+    "creates_work: bool; required_district: str | None; area: list[tuple[int, int]] | None; abilities: list[tuple[int, bool | None, bool | None]] | None"
 ))
 GPAdvisorResult = _dto('GPAdvisorResult', (
     'gp_name: str; gp_class: str; target_district: str; gp_x: int; gp_y: int; charges: int; cities: list[GPAdvisorCity]; '
     'cities_known: bool | None = None; activation_plots: list[tuple[int, int]] | None = None; '
-    'can_retire: bool | None = None; passive_effect: str | None = None; retirement_effect: str | None = None'
+    'individual_id: int | None = None; action_usage: str | None = None; action_effect: str | None = None; '
+    'has_passive: bool | None = None; passive_effect: str | None = None; can_activate_here: bool | None = None; '
+    'activation_site: str | None = None; general: GeneralAdvice | None = None; '
+    'admiral_individual: int | None = None; admiral_passive: str | None = None; admiral_can_retire: bool | None = None; '
+    'admiral_area: list[tuple[int, int]] | None = None; transfer_plots: list[tuple[int, int]] | None = None; '
+    'can_retire: bool | None = None; retirement_effect: str | None = None; can_create_now: bool | None = None'
 ))
 TradeDestination = _dto('TradeDestination', (
     'city_name: str; owner_name: str; x: int; y: int; is_domestic: bool; is_city_state: bool | None = False; has_quest: bool | None = False; '
@@ -393,7 +403,8 @@ GameOverStatus = _dto('GameOverStatus', (
 ReligionBeliefOption = _dto('ReligionBeliefOption', 'belief_class: str; belief_type: str; name: str; description: str')
 ReligionFoundingStatus = _dto('ReligionFoundingStatus', (
     'has_religion: bool; religion_type: str | None; religion_name: str | None; pantheon_index: int; faith_balance: float; '
-    'available_religions: list[tuple[str, str]] = []; beliefs_by_class: dict[str, list[ReligionBeliefOption]] = {}; unspent_slots: int | None = None'
+    'available_religions: list[tuple[str, str]] = []; beliefs_by_class: dict[str, list[ReligionBeliefOption]] = {}; '
+    'unspent_slots: int | None = None; beliefs_earned: int | None = None; has_founding_unit: bool | None = None; custom_name_required: list[str] = []'
 ))
 CityReligionInfo = _dto('CityReligionInfo', (
     'player_id: int; civ_name: str; city_name: str; majority_religion: str; population: int; followers: dict[str, int]'

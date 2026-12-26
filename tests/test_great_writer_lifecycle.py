@@ -139,3 +139,55 @@ def test_writer_city_changing_owner_during_read_cannot_publish_capacity():
     conn.lua.execute('city.GetYield=function()cityOwner=1;return 4.5 end')
     result = advisor(conn)
     assert result.cities == [] and result.cities_known is False
+
+
+@pytest.mark.parametrize("highlight,expected", [("{8}", True), ("{}", False)])
+def test_writer_palace_without_theater_reports_storage_and_native_highlight(highlight, expected):
+    conn = advisor_connection()
+    conn.lua.execute("""
+campus=false
+city.GetX=function()return 5 end
+city.GetY=function()return 9 end
+slotTypes={5,6};storedWorks={-1,-1}
+unit:GetGreatPerson().GetActivationHighlightPlots=function()return """ + highlight + " end")
+    result = advisor(conn)
+    city, = result.cities
+    assert result.cities_known and (city.slots_free, city.slots_total) == (1, 1)
+    assert (city.district_x, city.district_y) == (5, 9)
+    assert city.can_activate is expected
+    assert "city center" in narrate_gp_advisor(result)
+
+
+def test_writer_slot_advice_accepts_civilopedia_author_relation_without_cache():
+    conn = advisor_connection()
+    conn.lua.execute("""
+local author=GameInfo.GreatPersonIndividuals[42]
+author.GreatPersonIndividualType='GREAT_PERSON_INDIVIDUAL_HOMER'
+author.GreatWorkCollection=nil
+GameInfo.GreatWorks=rows({
+ {GreatPersonIndividualType=author.GreatPersonIndividualType,GreatWorkObjectType='GREATWORKOBJECT_WRITING'},
+ {GreatPersonIndividualType='OTHER',GreatWorkObjectType='GREATWORKOBJECT_MUSIC'}})
+""")
+    city, = advisor(conn).cities
+    assert (city.slots_free, city.slots_total) == (1, 2)
+
+
+@pytest.mark.parametrize("answer,expected", [
+    ("true", "yes"), ("false", "no"), ("nil", "unknown"), ("1", "unknown"),
+])
+def test_writer_current_native_permission_is_distinct_from_highlight_and_charges(answer, expected):
+    conn = advisor_connection()
+    conn.lua.execute("""
+GameInfo.Units[20].UnitType='UNIT_GREAT_WRITER'
+unit.GetOwner=function()return 0 end
+GameInfo.UnitCommands={UNITCOMMAND_ACTIVATE_GREAT_PERSON={Hash=30}}
+UnitManager.CanStartCommand=function(actor,cmd,visible,details)
+ assert(actor==unit and cmd==30 and visible==false and details==true)
+ return """ + answer + """
+end
+unit:GetGreatPerson().GetActivationHighlightPlots=function()return {}end
+""")
+    result = advisor(conn)
+    assert result.charges == 0 and result.cities[0].can_activate is False
+    assert f"Native creation eligibility here (6,9): {expected}" in narrate_gp_advisor(result)
+    assert "remaining creations unknown" in narrate_gp_advisor(result)

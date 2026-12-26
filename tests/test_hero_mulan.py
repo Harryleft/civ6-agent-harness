@@ -56,6 +56,8 @@ def test_mulan_transfers_without_trade_and_rechecks_original_unit(expired):
     conn.lua.execute("GameInfo.Units[5]={UnitType='UNIT_HERO_MULAN'};deferred=true")
     conn.lua.execute("""
 GameInfo.HeroClasses={[7]=GameInfo.Units[5]}
+Players[0].GetTrade=nil
+origin.GetTrade=nil
 units[196608].GetHeroClassType=function() return 7 end""")
     state = GameState(conn)
     assert "NOT_A_TRADER" in asyncio.run(state.make_trade_route(196608, 30, 30))
@@ -71,4 +73,6 @@ units[196608].GetHeroClassType=function() return 7 end""")
         conn.lua.execute("applyTrader(submissions[1].op,submissions[1].params)")
     result = asyncio.run(state.teleport_to_city(196608, 20, 20))
     assert ("OUTCOME_UNKNOWN" if expired else "TELEPORTED|unit:196608|0:65537->0:65538|at:20,20") in result
+    if not expired:
+        assert "hero:UNIT_HERO_MULAN" in result and "route_eligibility" not in result
     assert conn.lua.eval("#submissions==1 and submissions[1].op==20 and activeCount()==0")

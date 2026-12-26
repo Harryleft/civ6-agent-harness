@@ -118,3 +118,107 @@ def test_missing_or_conflicting_creation_proof_keeps_original_pending(change):
     assert 'OUTCOME_UNKNOWN' in asyncio.run(server.unit_action(ctx, 196608, 'activate'))
     assert conn.lua.eval('#submissions') == 1
     assert state.pending_action_summary is not None
+
+
+@pytest.mark.parametrize("kind", ["WRITER", "ARTIST", "MUSICIAN"])
+@pytest.mark.parametrize("other_author", [False, True])
+def test_activation_uses_only_works_bound_to_author_without_cache(kind, other_author):
+    conn = CulturalConn(kind)
+    conn.lua.execute("""
+GameInfo.GreatPersonIndividuals[42].GreatWorkCollection=nil
+setmetatable(GameInfo.GreatWorks,{__call=function(t)
+ local i=0
+ local list={t[38],{Index=39,GreatWorkType='GREATWORK_OTHER',GreatPersonIndividualType='OTHER'}}
+ return function()i=i+1;return list[i]end
+end})
+""")
+    if other_author:
+        conn.lua.execute("GameInfo.GreatWorks[38].GreatPersonIndividualType='OTHER'")
+    state, ctx = public_state(conn)
+    result = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    if other_author:
+        assert result.outcome['status'] == 'not_submitted'
+        assert conn.lua.eval('#submissions') == 0
+    else:
+        assert result.startswith('GREAT_WORK_CREATED|') and 'unit_state:present' in result
+        assert conn.lua.eval('#submissions') == 1
+    assert state.pending_action_summary is None
+
+
+@pytest.mark.parametrize("kind", ["WRITER", "ARTIST", "MUSICIAN"])
+@pytest.mark.parametrize('damage', [
+    'Events.UnitRemovedFromMap.Fire=function()end',
+    'Events.GreatWorkCreated.Fire=function()end',
+    'turn=turn+1',
+])
+def test_missing_or_stale_final_evidence_never_replays(kind, damage):
+    conn = CulturalConn(kind, final=True)
+    conn.lua.execute('deferred=true')
+    state, ctx = public_state(conn)
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    conn.lua.execute(damage + ';applyCulturalEffect()')
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert conn.lua.eval('#submissions') == 1 and state.pending_action_summary is not None
+
+
+@pytest.mark.parametrize("kind", ["WRITER", "ARTIST", "MUSICIAN"])
+def test_deferred_final_work_recovers_from_original_request_only(kind):
+    conn = CulturalConn(kind, final=True)
+    conn.lua.execute('u.allowed=false')
+    state, ctx = public_state(conn)
+    refusal = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert refusal.outcome['status'] == 'not_submitted' and conn.lua.eval('#submissions') == 0
+    conn.lua.execute('turn=turn+1;u.allowed=true;deferred=true')
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    conn.lua.execute('applyCulturalEffect()')
+    result = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert result.startswith('GREAT_WORK_CREATED|') and 'unit_state:removed' in result
+    assert conn.lua.eval('#submissions') == 1 and state.pending_action_summary is None
+    assert asyncio.run(server.unit_action(ctx, 196608, 'activate')).outcome['status'] == 'not_submitted'
+    assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize("kind", ["WRITER", "ARTIST", "MUSICIAN"])
+def test_lost_creation_reply_is_reconciled_without_a_second_creation(kind):
+    conn = CulturalConn(kind, final=True)
+    conn.lose_reply = True
+    state, ctx = public_state(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(server.unit_action(ctx, 196608, "activate"))
+    result = asyncio.run(server.unit_action(ctx, 196608, "activate"))
+    assert result.startswith("GREAT_WORK_CREATED|") and "unit_state:removed" in result
+    assert conn.lua.eval("#submissions") == 1 and state.pending_action_summary is None
+
+
+@pytest.mark.parametrize("damage", [
+    ("individual", "unknown"), ("work", "charges_remaining:0"),
+    ("target", "city:65539 building:14 slot:0"), ("target", "city:65539 building:14 slot:-1 unit_state:removed"),
+])
+def test_damaged_creation_receipt_cannot_confirm_a_work(damage):
+    from civ_api import lua
+
+    key, value = damage
+    fields = dict(individual="42", work="work:GREATWORK_TEST_1 index:98",
+                  target="city:65539 building:14 slot:0 unit_state:present")
+    fields[key] = value
+    row = "UNIT_EFFECT_CONFIRMED|token|activate_great_person|196608|great_work|" + "|".join(fields.values())
+    assert lua.parse_unit_effect_confirmation([row], "activate_great_person", 196608, "token") is None
+
+
+@pytest.mark.parametrize("kind", ["WRITER", "ARTIST", "MUSICIAN"])
+def test_removal_event_before_roster_refresh_waits_for_both_unit_lookups(kind):
+    conn = CulturalConn(kind)
+    conn.lua.execute('''
+local create=applyCulturalEffect
+function applyCulturalEffect()
+ create()
+ Events.UnitRemovedFromMap.Fire(0,196608)
+end
+''')
+    state, ctx = public_state(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(server.unit_action(ctx, 196608, "activate"))
+    conn.lua.execute("UnitManager.GetUnit=function()return nil end")
+    assert "OUTCOME_UNKNOWN" in asyncio.run(server.unit_action(ctx, 196608, "activate"))
+    conn.lua.execute("units[196608]=nil")
+    result = asyncio.run(server.unit_action(ctx, 196608, "activate"))
+    assert result.startswith("GREAT_WORK_CREATED|") and "unit_state:removed" in result
+    assert conn.lua.eval("#submissions") == 1 and state.pending_action_summary is None

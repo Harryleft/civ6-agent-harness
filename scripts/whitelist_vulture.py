@@ -190,6 +190,7 @@ GPAdvisorResult
 GameNotification
 GameOverStatus
 GameOverview
+GeneralAdvice
 GovernmentStatus
 GovernorInfo
 GovernorPromotion

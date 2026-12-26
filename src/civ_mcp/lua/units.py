@@ -17,6 +17,7 @@ from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_COMB
 from civ_mcp.lua.military_engineer import CONSTRUCTION_ADVICE
 from civ_mcp.lua.district_target import LUA_DISTRICT_TARGET
 from civ_mcp.lua.immortal import LUA_IMMORTAL, LUA_IMMORTAL_ADVICE
+from civ_mcp.lua.great_person_sites import LUA_PERSON_UNITS
 from civ_mcp.lua.models import (BuilderInfo, BuilderTask, BuilderTaskReport, CombatEstimate,
                                 PathingEstimate, ThreatInfo, UnitInfo)
 from civ_mcp.lua.resource_facts import LUA_BUILDER_TYPES, LUA_BASE_UNIT_UPKEEP, parse_resource_cost
@@ -189,7 +190,7 @@ end
 
 def build_units_query() -> str:
     from civ_mcp.lua.air_pillage import LUA_AIR_PILLAGE
-    return end_lua(LUA_JSON + LUA_BUILDER_TYPES + LUA_AIR_PILLAGE + LUA_PRIORITY_ADVICE + CONSTRUCTION_ADVICE + LUA_CITY_CENTER + LUA_SIEGE_LIVING + LUA_DISTRICT_TARGET + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + _LUA_ACTIVITIES + LUA_BASE_UNIT_UPKEEP + LUA_REBASE_ADVICE + LUA_CARRIER + LUA_AIR_BASE + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + LUA_IMMORTAL_ADVICE + _LUA_UNIT_READINESS + LUA_COMBAT_VISIBILITY + _LUA_ATTACK_VISIBILITY + r"""
+    return end_lua(LUA_JSON + LUA_PERSON_UNITS + LUA_BUILDER_TYPES + LUA_AIR_PILLAGE + LUA_PRIORITY_ADVICE + CONSTRUCTION_ADVICE + LUA_CITY_CENTER + LUA_SIEGE_LIVING + LUA_DISTRICT_TARGET + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + _LUA_ACTIVITIES + LUA_BASE_UNIT_UPKEEP + LUA_REBASE_ADVICE + LUA_CARRIER + LUA_AIR_BASE + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + LUA_IMMORTAL_ADVICE + _LUA_UNIT_READINESS + LUA_COMBAT_VISIBILITY + _LUA_ATTACK_VISIBILITY + r"""
 -- Possessing a passive does not establish whether a terrain bonus was applied.
 local function passives(u)
  local ids=u:GetAbility():GetAbilities()
@@ -308,7 +309,9 @@ for _,u in Players[id]:GetUnits():Members() do
   end
   local nm = Locale.Lookup(u:GetName())
   local gp=u:GetGreatPerson()
-  if gp then
+  -- Great Person uses are independent of build charges (e.g. Corporations).
+  local person=personUnits[ut]
+  if gp and not person then
    local gpc=observed(function() return gp:GetActionCharges() end); if gpc and gpc>0 then charges=gpc end
   end
   local relName,rIdx="",observed(function() return u:GetReligionType() end)
@@ -323,7 +326,7 @@ for _,u in Players[id]:GetUnits():Members() do
     local allowed=UnitManager.CanStartOperation(u,op.Hash,nil,false,OperationResultsTypes.NO_TARGETS)
     if type(allowed)=="boolean" then return allowed end
    end)
-  elseif charges==0 then local sp=observed(function() return u:GetSpreadCharges() end); if sp and sp>0 then charges=sp end end
+  elseif not person and charges==0 then local sp=observed(function() return u:GetSpreadCharges() end); if sp and sp>0 then charges=sp end end
   if integer(rIdx) and rIdx>=0 then for row in GameInfo.Religions() do if row.Index==rIdx then relName=row.ReligionType; break end end end
   local targets=A()
   local mode,_,attackRange,_,nativeBombard=classifyUnitAttack(u)
@@ -481,6 +484,7 @@ for _,u in Players[id]:GetUnits():Members() do
     if integer(used) and integer(cap) and cap>0 and used>=0 and used<=cap then return cap-used end
    end)
   end
+  if person then actionCharges=unitStat(gp,"GetActionCharges") end
   if u:GetMovesRemaining()>0 then
    if buildCharges~=nil and (buildCharges>0 or improvementActors[ut]) and GameInfo.Improvements then
     -- Expansion improvements such as solar farms can have Buildable=false.

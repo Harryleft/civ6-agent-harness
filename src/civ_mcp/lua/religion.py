@@ -67,7 +67,14 @@ if relCreated >= 0 then
         emit("MYRELIGION", rRow.ReligionType, foundedReligionName(relCreated))
     end
 end
-emit("STATUS", relCreated, pantheon, faith)
+local ok,earned=pcall(function() return pRel:GetNumBeliefsEarned() end)
+if not ok or type(earned)~="number" or earned<0 or earned%1~=0 then earned=nil end
+local held
+if relCreated<0 and earned==0 then
+    local known,value=pcall(function() return pRel:HasReligiousFoundingUnit() end)
+    if known and type(value)=="boolean" then held=value end
+end
+emit("STATUS", relCreated, pantheon, faith, earned, held)
 
 local gameReligion = Game.GetReligion()
 local function beliefAvailable(index)
@@ -79,8 +86,15 @@ local function beliefAvailable(index)
 end
 
 for row in GameInfo.Religions() do
-    if row.Pantheon==false and row.RequiresCustomName==false and gameReligion:HasBeenFounded(row.Index)==false then
-        emit("RELIGION", row.ReligionType, Locale.Lookup(row.Name))
+    if row.Pantheon==false and gameReligion:HasBeenFounded(row.Index)==false then
+        if row.RequiresCustomName==false then
+            emit("RELIGION", row.ReligionType, Locale.Lookup(row.Name))
+        elseif row.RequiresCustomName==true then
+            local known,rename=pcall(function() return GameCapabilities.HasCapability("CAPABILITY_RENAME") end)
+            if known and type(rename)=="boolean" then
+                emit("RELIGION", row.ReligionType, Locale.Lookup(row.Name), rename)
+            end
+        end
     end
 end
 
@@ -118,8 +132,14 @@ def parse_religion_beliefs_response(lines: list[str]) -> ReligionFoundingStatus:
                 status.has_religion = int(parts[1]) >= 0
                 status.pantheon_index = int(parts[2])
                 status.faith_balance = float(parts[3])
+                if len(parts) > 4 and type(parts[4]) is int and parts[4] >= 0:
+                    status.beliefs_earned = parts[4]
+                if len(parts) > 5 and type(parts[5]) is bool:
+                    status.has_founding_unit = parts[5]
         elif tag == "RELIGION" and len(parts) >= 3:
             status.available_religions.append((parts[1], parts[2]))
+            if len(parts) > 3 and parts[3] is True:
+                status.custom_name_required.append(parts[1])
         elif tag == "BELIEF" and len(parts) >= 5:
             cls = parts[1]
             opt = ReligionBeliefOption(

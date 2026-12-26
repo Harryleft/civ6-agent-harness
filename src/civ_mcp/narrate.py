@@ -6,6 +6,7 @@ import math
 
 from civ_mcp import lua as lq
 from civ_mcp.lua.unit_support import CHANNELS as SUPPORT_CHANNELS
+from civ_mcp.lua.great_person_sites import PERSON_UNITS
 from civ_mcp.render import (
     append_rows, append_section, belief_row, boost_suffix, fields, fragment, list_report, match,
     number, render_lines, research_option_row, research_turns, section, trade_suffix, yes_no_unknown,
@@ -261,6 +262,12 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
         raid_cost = (f" coastal raid base move cost:{number(u.advanced_coastal_raid_cost)}"
                      if u.unit_type == "UNIT_OTTOMAN_BARBARY_CORSAIR" else "")
         levies = (f" adjacent levied units:{number(u.adjacent_levied_units)}" if u.unit_type == "UNIT_HUNGARY_BLACK_ARMY" else "")
+        build_text = _w(u.build_charges > 0 or u.unit_type == "UNIT_MILITARY_ENGINEER", f" charges:{u.build_charges}")
+        if u.unit_type in PERSON_UNITS:
+            if u.unit_type == "UNIT_GREAT_MERCHANT":
+                build_text = f" build charges:{u.build_charges}"
+            label = "action" if u.unit_type in {"UNIT_GREAT_GENERAL", "UNIT_GREAT_PROPHET"} else "activation"
+            charge_text = f" {label} charges:{u.action_charges if u.action_charges is not None else 'unknown'}"
         if u.embarked or u.unit_type == "UNIT_HELICOPTER":
             charge_text += " embarked:" + ("unknown" if u.embarked is None else str(u.embarked).lower())
         heal_charges = ""
@@ -309,7 +316,7 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
         details = (
             f"{air}{condition}{siege}"
             f"{air_defense(u)}"
-            f"{_w(u.build_charges > 0 or u.unit_type == 'UNIT_MILITARY_ENGINEER', f' charges:{u.build_charges}')}"
+            f"{build_text}"
             f"{charge_text}{heal_charges}{raider}{raid_cost}{levies}{_support_text(u)}"
             f"{_w(u.unit_type.startswith('UNIT_HERO_') or u.unit_type == 'UNIT_QUESTING_KNIGHT', f' lifespan:{number(u.lifespan_remaining)}')}"
 
@@ -1067,9 +1074,13 @@ def narrate_religion_founding_status(status: lq.ReligionFoundingStatus) -> str:
     return render_lines(
         f"No religion founded. Faith: {number(status.faith_balance)}",
         f"Pantheon: index {status.pantheon_index}" if status.pantheon_index >= 0 else "No pantheon selected.",
-        section(f"\nAvailable religions ({len(rels)}):", rels, lambda r: f"  {r[1]} ({r[0]})", when=bool(rels)),
+        f"Earned belief slots: {number(status.beliefs_earned)}",
+        fragment(f"Founding unit held: {yes_no_unknown(status.has_founding_unit)}", status.beliefs_earned == 0),
+        section(f"\nAvailable religions ({len(rels)}):", rels, lambda r: (
+            f"  {r[1]} ({r[0]})" + (" requires --custom-name" if r[0] in status.custom_name_required else "")
+        ), when=bool(rels)),
         section(None, status.beliefs_by_class.items(), lambda g: section(f"\n{g[0].replace('BELIEF_CLASS_', '').title()} beliefs ({len(g[1])}):", g[1], belief_row)),
-        fragment("\nUse found_religion(religion_type, follower_belief, founder_belief) after confirmed Great Prophet activation on a Holy Site or Stonehenge.", bool(rels and status.beliefs_by_class)),
+        fragment("\nUse found_religion(religion_type, follower_belief, founder_belief) after confirmed Great Prophet activation on a Holy Site or Stonehenge. For founder_belief choose a Founder, Enhancer or Worship belief.", bool(rels and status.beliefs_by_class)),
     )
 
 
@@ -1185,11 +1196,11 @@ def narrate_great_people(gp: list[lq.GreatPersonInfo], *, report=None) -> str:
 
 
 def narrate_gp_advisor(result: lq.GPAdvisorResult) -> str:
+    artist = result.gp_class == "GREAT_PERSON_CLASS_ARTIST"
     artistic = result.gp_class in {"GREAT_PERSON_CLASS_WRITER", "GREAT_PERSON_CLASS_ARTIST", "GREAT_PERSON_CLASS_MUSICIAN"}
-    writer = result.gp_class == "GREAT_PERSON_CLASS_WRITER"
     charges = "charges unknown" if result.charges < 0 else f"{result.charges} charge(s)"
     charge_note = (f" [action charges:{result.charges if result.charges >= 0 else 'unknown'}; remaining creations unknown]"
-                   if writer else f" [{charges}]")
+                   if artistic or result.general and result.general.creates_work else f" [{charges}]")
     if result.gp_class == "GREAT_PERSON_CLASS_COMANDANTE_GENERAL":
         return render_lines(
             f"Comandante General {result.gp_name} at ({result.gp_x},{result.gp_y}){charge_note}",
@@ -1198,19 +1209,91 @@ def narrate_gp_advisor(result: lq.GPAdvisorResult) -> str:
             f"Passive effect: {result.passive_effect or 'unknown'}",
             "Retirement consumes this individual. Nearby Llaneros can heal when the Comandante retires.",
         )
-    slot_label = "writing-compatible great work slots" if writer else "great work slots"
+    slot_label = {
+        "GREAT_PERSON_CLASS_WRITER": "writing-compatible great work slots",
+        "GREAT_PERSON_CLASS_MUSICIAN": "music-compatible great work slots",
+        "GREAT_PERSON_CLASS_ARTIST": "art-compatible great work slots",
+    }.get(result.gp_class, "great work slots")
+
+    def repeat_slots(city):
+        if not artist:
+            return ""
+        count = city.same_artist_slots_free
+        return f", free slots in buildings already displaying this artist: {count if count >= 0 else 'unknown'}"
+
+    def plots(points):
+        return "unknown" if points is None else ", ".join(f"({x},{y})" for x, y in points) or "none"
+
+    transfers = None if artistic else f"Revealed teleport targets: {plots(result.transfer_plots)}"
+    if general := result.general:
+        return render_lines(
+            f"Great General {result.gp_name} unit:{general.unit_id} at ({result.gp_x},{result.gp_y}){charge_note}",
+            f"Individual {number(general.individual_id)} {general.individual_type or 'unknown'}",
+            transfers,
+            f"Passive aura: {general.passive or 'unknown'}",
+            f"Revealed aura area: {plots(general.area)}",
+            "Own units in area, observed general abilities (source and stacking unverified):",
+            "  " + ("unknown" if general.abilities is None else "none") if not general.abilities else None,
+            section(None, general.abilities or [], lambda a:
+                    f"  unit:{a[0]} strength {yes_no_unknown(a[1])}, movement {yes_no_unknown(a[2])}"),
+            f"Retire here: {yes_no_unknown(general.can_retire)}. Effect: {general.action or 'unknown'}",
+            fragment(f"  {general.failure}", bool(general.failure)),
+            "Retirement tile highlights disabled" if general.highlights is False else
+            f"Revealed retirement highlights: {plots(result.activation_plots)}",
+            fragment(f"Required district: {general.required_district}", bool(general.required_district)),
+            fragment("City scan: unknown or incomplete.", bool(general.required_district) and result.cities_known is not True),
+            section(None, result.cities, lambda city:
+                    f"  {city.city_name} ({city.district_x},{city.district_y}) native highlight {yes_no_unknown(city.can_activate)}",
+                    when=bool(general.required_district)),
+        )
+    admiral = []
+    if result.gp_class == "GREAT_PERSON_CLASS_ADMIRAL":
+        passive = result.admiral_passive
+        admiral = [
+            f"individual_id: {result.admiral_individual if result.admiral_individual is not None else 'unknown'}",
+            f"Passive: {'unknown' if passive is None else passive or 'none'}",
+            f"Revealed passive area (ship bonuses unverified): {plots(result.admiral_area)}",
+            f"Retire here: {yes_no_unknown(result.admiral_can_retire)}. Retirement rewards require separate evidence.",
+        ]
+    if result.gp_class == "GREAT_PERSON_CLASS_MERCHANT":
+        individual = result.individual_id if result.individual_id is not None else "unknown"
+        merchant = (f"Merchant individual_id:{individual} at ({result.gp_x},{result.gp_y}), "
+                    f"activate here: {yes_no_unknown(result.can_activate_here)}")
+    else:
+        merchant = ""
+    profile = None
+    if result.gp_class in {"GREAT_PERSON_CLASS_SCIENTIST", "GREAT_PERSON_CLASS_ENGINEER",
+                           "GREAT_PERSON_CLASS_MERCHANT", "GREAT_PERSON_CLASS_PROPHET"}:
+        passive = ("none" if result.has_passive is False else
+                   result.passive_effect or ("present, details unknown" if result.has_passive else "unknown"))
+        profile = render_lines(
+            merchant or f"individual:{number(result.individual_id)} | Native permission to activate here now: {yes_no_unknown(result.can_activate_here)}",
+            f"Activation requirements: {result.action_usage or 'unknown'}",
+            f"Activation effect (description): {result.action_effect or 'unknown'}",
+            f"Passive: {passive}",
+        )
     return render_lines(
+        f"Activation site for {result.gp_name}: {result.activation_site}{charge_note}" if result.activation_site else
         f"Activation city observations for {result.gp_name} ({_label(result.gp_class, 'GREAT_PERSON_CLASS_')} -> {_label(result.target_district, 'DISTRICT_')}):{charge_note}",
-        "Revealed native activation highlights: " + ("unknown" if result.activation_plots is None else
-            ", ".join(f"({x},{y})" for x,y in result.activation_plots) or "none"),
-        "City observations use the individual's required district when available, otherwise the class district. Check readiness and effects separately.",
+        fragment(f"Native creation eligibility here ({result.gp_x},{result.gp_y}): {yes_no_unknown(result.can_create_now)}", artistic),
+        profile,
+        transfers,
+        *admiral,
+        "Revealed native activation highlights: " + plots(result.activation_plots),
+        fragment(("Check native activation eligibility on an owned unfinished wonder tile. Highlights alone do not confirm readiness."
+         if result.gp_class == "GREAT_PERSON_CLASS_ENGINEER" and result.target_district == "DISTRICT_WONDER" else
+         "City observations use the individual's required district when available, otherwise the class district. Check readiness and effects separately."), not result.activation_site),
+        fragment("A city center marks the city location only. Check native highlights for activation sites.",
+                 any(city.city_center_reference for city in result.cities)),
         fragment("Great work slots count compatibility with this individual's full collection; they do not measure remaining creations or current activation eligibility.", artistic),
+        fragment("For art museum themes, check for different artists and the same art type. Placement and bonuses are unconfirmed.", artist),
         fragment("City scan: unknown or incomplete.", result.cities_known is not True),
-        fragment("  No matching city confirmed in this observation.", not result.cities),
+        fragment("  No matching city confirmed in this observation.", not result.cities and not result.activation_site),
         section(None, enumerate(result.cities or [], 1), lambda ic: (
-            f"  {ic[0]}. {ic[1].city_name} ({ic[1].district_x},{ic[1].district_y}) — native highlight {yes_no_unknown(ic[1].can_activate)}; "
+            f"  {ic[0]}. {ic[1].city_name}{_w(ic[1].city_center_reference, ' [city center]')} ({ic[1].district_x},{ic[1].district_y}) — native highlight {yes_no_unknown(ic[1].can_activate)}; "
             f"distance {ic[1].distance}, current city yield {number(ic[1].city_yield)}"
             f"{f', {ic[1].slots_free}/{ic[1].slots_total} {slot_label} free' if ic[1].slots_free >= 0 else _w(artistic, ', great work slots unknown')}"
+            f"{repeat_slots(ic[1])}"
         )),
     )
 

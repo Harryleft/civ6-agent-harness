@@ -5,6 +5,11 @@ import re
 
 from civ_mcp.lua._helpers import SENTINEL, _bail, _lua_get_unit
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
+from civ_mcp.lua.great_works import LUA_INDIVIDUAL_WORKS
+from civ_mcp.lua.admiral import LUA_ADMIRAL_ADVICE
+from civ_mcp.lua.great_engineer import LUA_ENGINEER_RULE
+from civ_mcp.lua.great_general import LUA_GENERAL_ADVISOR, parse_general
+from civ_mcp.lua.great_person_sites import LUA_PERSON_SITES, PERSON_UNITS
 from civ_mcp.lua.models import GPAdvisorCity, GPAdvisorResult, GreatPersonInfo, GreatPeopleReport
 
 
@@ -232,9 +237,55 @@ def parse_great_people_report(lines: list[str]) -> GreatPeopleReport:
     return result
 
 
+_PERSON_ADVICE = '''
+local prophet=gpClass=="GREAT_PERSON_CLASS_PROPHET"
+if prophet or merchant or gpClass=="GREAT_PERSON_CLASS_SCIENTIST" or gpClass=="GREAT_PERSON_CLASS_ENGINEER" then
+    local function read(fn)
+        local ok,value=pcall(fn)
+        if ok then return value end
+    end
+    local function text(v)
+        if type(v)=="string" and v:find("%S") then return v end
+    end
+    local individual=individualId
+    -- The recruitment list no longer contains this unit. Only use its own
+    -- matching past entry, not the next candidate of the same class.
+    local entry=individual and read(function()
+        local found
+        for _,e in ipairs(Game.GetGreatPeople():GetPastTimeline()) do
+            if e.Claimant==me and e.Individual==individual and e.Class==gp:GetClass() then
+                assert(not found)
+                found=e
+            end
+        end
+        return found
+    end)
+    local passive=read(function() return gp:HasPassiveEffect() end)
+    if type(passive)~="boolean" then passive=nil end
+    local description
+    if passive then description=text(read(function() return gp:GetPassiveEffectText() end)) end
+    local allowed=read(function()
+        if prophet then
+            local operation=GameInfo.UnitOperations.UNITOPERATION_FOUND_RELIGION
+            assert(operation.InterfaceMode==nil and type(operation.Hash)=="number")
+            local mode=assert(OperationResultsTypes.NO_TARGETS)
+            return unit:GetMovesRemaining()>0 and UnitManager.CanStartOperation(unit,operation.Hash,nil,false,mode)
+        end
+        local hash=GameInfo.UnitCommands.UNITCOMMAND_ACTIVATE_GREAT_PERSON.Hash
+        assert(type(hash)=="number")
+        return UnitManager.CanStartCommand(unit,hash,false,true)
+    end)
+    if not prophet and charges==0 then allowed=false
+    elseif type(allowed)~="boolean" or (allowed and (not prophet and charges<0 or not individual)) then allowed=nil end
+    emit("GP_PROFILE",gpClass,individual,entry and text(entry.ActionUsageText),entry and text(entry.ActionEffectText),
+         passive,description,allowed,site)
+end
+'''
+
+
 def build_gp_advisor_query(unit_index: int) -> str:
     sentinel = SENTINEL
-    return LUA_JSON + f"""
+    return LUA_JSON + LUA_ENGINEER_RULE + LUA_INDIVIDUAL_WORKS + f"""
 local rows,emit=rowSink()
 {_lua_get_unit(unit_index)}
 local uInfo = GameInfo.Units[unit:GetType()]
@@ -260,16 +311,33 @@ local facts = classFacts[gpClass]
 if not facts then {_bail("ERR:UNKNOWN_GP_CLASS")} end
 local targetDist,yieldType = facts[1],facts[2]
 -- Some individuals require a different district from their class default.
-local ok,required = pcall(function()
-    return GameInfo.GreatPersonIndividuals[gp:GetIndividual()].ActionRequiresCompletedDistrictType
+local individualId,site,wonder,requiresDistrict
+local merchant=gpClass=="GREAT_PERSON_CLASS_MERCHANT"
+pcall(function()
+    local id=gp:GetIndividual()
+    if type(id)~="number" or id<0 or id%1~=0 then return end
+    individualId=id
+    local person=GameInfo.GreatPersonIndividuals[id]
+    if person.GreatPersonClassType and person.GreatPersonClassType~=gpClass then return end
+    local required=person.ActionRequiresCompletedDistrictType
+    wonder=gpClass=="GREAT_PERSON_CLASS_ENGINEER" and needsWonder(person)
+    requiresDistrict=type(required)=="string" and required~=""
+    if requiresDistrict then targetDist=required
+    elseif wonder then targetDist="DISTRICT_WONDER"
+    elseif merchant then
+        local function enabled(v) return v==true or v==1 end
+        if enabled(person.ActionRequiresVisibleLuxury) then site="visible luxury"
+        elseif enabled(person.ActionRequiresUnownedTile) and enabled(person.ActionRequiresAdjacentOwnedTile) then
+            site="unowned tile adjacent to owned territory"
+        end
+    end
 end)
-if ok and type(required)=="string" and required~="" then targetDist=required end
 local charges = -1
 pcall(function()
     local value=gp:GetActionCharges()
     if type(value)=="number" and value>=0 and value<math.huge and value%1==0 then charges=value end
 end)
-emit("GP_INFO",Locale.Lookup(unit:GetName()),gpClass,targetDist,unit:GetX(),unit:GetY(),charges)
+emit("GP_INFO",Locale.Lookup(unit:GetName()),gpClass,site and "" or targetDist,unit:GetX(),unit:GetY(),charges)
 if gpClass=="GREAT_PERSON_CLASS_COMANDANTE_GENERAL" then
     if uInfo.UnitType~="UNIT_COMANDANTE_GENERAL" then {_bail("ERR:INVALID_COMANDANTE")} end
     local permission,passive
@@ -304,8 +372,12 @@ if gpClass=="GREAT_PERSON_CLASS_COMANDANTE_GENERAL" then
     print("{sentinel}")
     return
 end
+{LUA_PERSON_SITES}
+{LUA_ADMIRAL_ADVICE}
+{LUA_GENERAL_ADVISOR}
+{_PERSON_ADVICE}
 local validPlotSet = {{}}
-local highlightKnown = pcall(function()
+local highlightKnown = highlightEnabled and not generalHighlightsDisabled and pcall(function()
     local plots = gp:GetActivationHighlightPlots()
     assert(type(plots)=="table")
     local count=0
@@ -331,20 +403,40 @@ local coordsKnown=highlightKnown and pcall(function()
     table.sort(coords,function(a,b)return a[2]==b[2] and a[1]<b[1] or a[2]<b[2] end)
 end)
 emit("GP_ACTIVATION_PLOTS",coordsKnown and coords or nil)
+if site then
+    emit("GP_SCAN",true)
+    print("GP_ADVISOR_JSON|"..encode({{schema_version=1,rows=rows}}))
+    print("{sentinel}")
+    return
+end
 local citiesKnown=true
 local yieldIdx = -1
 if yieldType then pcall(function() yieldIdx = GameInfo.Yields[yieldType].Index end) end
 local isCultural = gpClass == "GREAT_PERSON_CLASS_WRITER" or gpClass == "GREAT_PERSON_CLASS_ARTIST" or gpClass == "GREAT_PERSON_CLASS_MUSICIAN"
 -- Capacity is compatibility with this individual's collection, not readiness
 -- or a remaining-work count. Native highlights remain separate evidence.
+local isArtist=gpClass=="GREAT_PERSON_CLASS_ARTIST"
+local artistName
 local compatibleSlotsKnown,compatibleSlots=false,{{}}
 if isCultural then
+    local canCreate
+    pcall(function()
+        assert(culturalUnits[uInfo.UnitType]==gpClass and unit:GetOwner()==me)
+        local command=GameInfo.UnitCommands["UNITCOMMAND_ACTIVATE_GREAT_PERSON"]
+        assert(type(command.Hash)=="number")
+        local allowed=UnitManager.CanStartCommand(unit,command.Hash,false,true)
+        if type(allowed)=="boolean" then canCreate=allowed end
+    end)
+    emit("GP_CREATE_NOW",canCreate)
     compatibleSlotsKnown,compatibleSlots=pcall(function()
         local individual=GameInfo.GreatPersonIndividuals[gp:GetIndividual()]
         assert(individual and individual.GreatPersonClassType==gpClass)
-        assert(type(individual.GreatWorkCollection)=="table")
+        if isArtist then artistName=individual.Name end
         local objects,matched,allowed={{}},{{}},{{}}
-        for _,work in pairs(individual.GreatWorkCollection) do
+        for _,work in pairs(individualWorks(individual)) do
+            if work.GreatPersonIndividualType and individual.GreatPersonIndividualType then
+                assert(work.GreatPersonIndividualType==individual.GreatPersonIndividualType)
+            end
             assert(type(work.GreatWorkObjectType)=="string" and work.GreatWorkObjectType~="")
             objects[work.GreatWorkObjectType]=true
         end
@@ -359,65 +451,112 @@ if isCultural then
         return allowed
     end)
 end
+-- A work elsewhere in the city does not affect this building's theme.
+local function displaysArtist(bldgs,works)
+    if #works==0 then return false end
+    assert(type(artistName)=="string" and artistName~="")
+    local known=true
+    for _,index in ipairs(works) do
+        local ok,creator=pcall(function() return bldgs:GetCreatorNameFromIndex(index) end)
+        if ok and creator==artistName then return true end
+        if not ok or type(creator)~="string" or creator=="" then known=false end
+    end
+    assert(known)
+    return false
+end
 local targetDistInfo = GameInfo.Districts[targetDist]
 if not targetDistInfo then {_bail("ERR:DISTRICT_NOT_FOUND")} end
 for i, city in Players[me]:GetCities():Members() do
     local cityOK = pcall(function()
         assert(city:GetOwner()==me, "CITY_OWNER_CHANGED")
+        local sites={{}}
         -- HasDistrict(base) is false for a replacement such as Mali's Suguba.
         -- Resolve the actual site and keep the native highlight independent.
         for _,dObj in city:GetDistricts():Members() do
             local kind=GameInfo.Districts[dObj:GetType()].DistrictType
             local replacement=GameInfo.DistrictReplaces[kind]
             if kind==targetDist or (replacement and replacement.ReplacesDistrictType==targetDist) then
-                local complete=dObj:IsComplete()
-                assert(type(complete)=="boolean")
-                if complete then
-                    local dx, dy = dObj:GetX(), dObj:GetY()
-                    local pPlot = Map.GetPlot(dx, dy)
-                    local plotIdx = pPlot:GetIndex()
-                    local canAct = nil
-                    if highlightKnown then canAct = validPlotSet[plotIdx] == true end
-                    local dist = Map.GetPlotDistance(unit:GetX(), unit:GetY(), dx, dy)
-                    local cityYield = nil
-                    if yieldIdx >= 0 then
-                        pcall(function() local v=city:GetYield(yieldIdx);if type(v)=="number" and v==v and math.abs(v)<math.huge then cityYield=v end end)
-                    end
-                    local slotsFree = -1
-                    local slotsTotal = -1
-                    if isCultural then
-                        pcall(function()
-                            assert(compatibleSlotsKnown, "GREAT_WORK_COMPATIBILITY_UNKNOWN")
-                            local bldgs = city:GetBuildings()
-                            local free = 0
-                            local total = 0
-                            for bld in GameInfo.Buildings() do
-                                local has=bldgs:HasBuilding(bld.Index)
-                                assert(type(has)=="boolean", "BUILDING_PRESENCE_UNKNOWN")
-                                if has then
-                                    local count=bldgs:GetNumGreatWorkSlots(bld.Index)
-                                    assert(type(count)=="number" and count>=0 and count<math.huge and count==math.floor(count), "GREAT_WORK_SLOT_COUNT_UNKNOWN")
-                                    for slot=0,count-1 do
-                                        local typ=bldgs:GetGreatWorkSlotType(bld.Index,slot)
-                                        local work=bldgs:GetGreatWorkInSlot(bld.Index,slot)
-                                        assert(type(typ)=="number" and typ>=0 and typ<math.huge and typ==math.floor(typ), "GREAT_WORK_SLOT_TYPE_UNKNOWN")
-                                        assert(type(work)=="number" and work>=-1 and work<math.huge and work==math.floor(work), "GREAT_WORK_SLOT_UNKNOWN")
-                                        local slotInfo=GameInfo.GreatWorkSlotTypes[typ]
-                                        assert(slotInfo and type(slotInfo.GreatWorkSlotType)=="string", "GREAT_WORK_SLOT_TYPE_UNKNOWN")
-                                        if compatibleSlots[slotInfo.GreatWorkSlotType] then
-                                            total=total+1
-                                            if work==-1 then free=free+1 end
-                                        end
-                                    end
+                local suitable
+                if wonder then
+                    local finished=Map.GetPlot(dObj:GetX(),dObj:GetY()):IsWonderComplete()
+                    assert(type(finished)=="boolean")
+                    suitable=not finished
+                else
+                    suitable=dObj:IsComplete()
+                    assert(type(suitable)=="boolean")
+                end
+                if suitable then
+                    sites[#sites+1]=dObj
+                    if not wonder then break end
+                end
+            end
+        end
+        -- Use the center as a reference for palace and wonder capacity without a required district.
+        if #sites==0 and isCultural and not requiresDistrict then sites[1]=city end
+        for _,site in ipairs(sites) do
+            local district=site~=city
+            local dx,dy=site:GetX(),site:GetY()
+            local pPlot = Map.GetPlot(dx, dy)
+            local plotIdx = pPlot:GetIndex()
+            local canAct = nil
+            if highlightKnown then canAct = validPlotSet[plotIdx] == true end
+            local dist = Map.GetPlotDistance(unit:GetX(), unit:GetY(), dx, dy)
+            local cityYield = nil
+            if yieldIdx >= 0 then
+                pcall(function() local v=city:GetYield(yieldIdx);if type(v)=="number" and v==v and math.abs(v)<math.huge then cityYield=v end end)
+            end
+            local slotsFree = -1
+            local slotsTotal = -1
+            local sameArtistFree = -1
+            if isCultural then
+                pcall(function()
+                    assert(compatibleSlotsKnown, "GREAT_WORK_COMPATIBILITY_UNKNOWN")
+                    local bldgs = city:GetBuildings()
+                    local free = 0
+                    local total = 0
+                    local repeatFree = 0
+                    for bld in GameInfo.Buildings() do
+                        local has=bldgs:HasBuilding(bld.Index)
+                        assert(type(has)=="boolean", "BUILDING_PRESENCE_UNKNOWN")
+                        if has then
+                            local priorFree,stored=free,{{}}
+                            local count=bldgs:GetNumGreatWorkSlots(bld.Index)
+                            assert(type(count)=="number" and count>=0 and count<math.huge and count==math.floor(count), "GREAT_WORK_SLOT_COUNT_UNKNOWN")
+                            for slot=0,count-1 do
+                                local typ=bldgs:GetGreatWorkSlotType(bld.Index,slot)
+                                local work=bldgs:GetGreatWorkInSlot(bld.Index,slot)
+                                assert(type(typ)=="number" and typ>=0 and typ<math.huge and typ==math.floor(typ), "GREAT_WORK_SLOT_TYPE_UNKNOWN")
+                                assert(type(work)=="number" and work>=-1 and work<math.huge and work==math.floor(work), "GREAT_WORK_SLOT_UNKNOWN")
+                                if isArtist and work>=0 then stored[#stored+1]=work end
+                                local slotInfo=GameInfo.GreatWorkSlotTypes[typ]
+                                assert(slotInfo and type(slotInfo.GreatWorkSlotType)=="string", "GREAT_WORK_SLOT_TYPE_UNKNOWN")
+                                if compatibleSlots[slotInfo.GreatWorkSlotType] then
+                                    total=total+1
+                                    if work==-1 then free=free+1 end
                                 end
                             end
-                            slotsFree = free
-                            slotsTotal = total
-                        end)
+                            if isArtist and free>priorFree and repeatFree>=0 then
+                                local known,same=pcall(displaysArtist,bldgs,stored)
+                                if not known then repeatFree=-1
+                                elseif same then repeatFree=repeatFree+(free-priorFree) end
+                            end
+                        end
                     end
-                    assert(city:GetOwner()==me, "CITY_OWNER_CHANGED")
-                    emit("GP_CITY",Locale.Lookup(city:GetName()),city:GetID(),dx,dy,canAct,dist,cityYield,slotsFree,slotsTotal)
+                    if isArtist then sameArtistFree=repeatFree end
+                    slotsFree = free
+                    slotsTotal = total
+                end)
+            end
+            assert(city:GetOwner()==me, "CITY_OWNER_CHANGED")
+            if district or slotsTotal>0 or canAct==true then
+                local tag=district and "GP_CITY" or "GP_CITY_CENTER"
+                if isArtist then
+                    emit(tag,Locale.Lookup(city:GetName()),city:GetID(),dx,dy,canAct,dist,cityYield,slotsFree,slotsTotal,sameArtistFree)
+                else
+                    emit(tag,Locale.Lookup(city:GetName()),city:GetID(),dx,dy,canAct,dist,cityYield,slotsFree,slotsTotal)
                 end
+            elseif slotsTotal<0 then
+                citiesKnown=false
             end
         end
     end)
@@ -429,25 +568,40 @@ print("{sentinel}")
 """
 
 
+def _advisor_plots(value):
+    if value is None:
+        return None
+    if type(value) is not list or any(type(xy) is not list or not valid_cells(xy, "ii") for xy in value):
+        raise ValueError("Malformed native great person highlights")
+    plots = [tuple(xy) for xy in value]
+    if len(set(plots)) != len(plots) or any(min(xy) < 0 for xy in plots):
+        raise ValueError("Invalid or repeated activation plot")
+    return plots
+
+
 def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
     gp_name = gp_class = target_district = ""
     gp_x = gp_y = 0
     charges = -1
     cities: list[GPAdvisorCity] = []
     cities_known = None
-    activation_plots = None
+    activation_plots = transfer_plots = general = None
+    admiral = {}
+    profile = {}
+    profile_class = site_hint = None
     can_retire = passive_effect = retirement_effect = None
+    can_create_now = None
     seen, city_ids, sites = set(), set(), set()
     for row in decode_rows(lines, "GP_ADVISOR_JSON"):
         tag = row[0]
-        if tag != "GP_CITY":
-            if tag in seen or tag not in {"GP_INFO", "GP_ACTIVATION_PLOTS", "GP_SCAN", "GP_RETIREMENT"}:
+        if tag not in {"GP_CITY", "GP_CITY_CENTER"}:
+            if tag in seen or tag not in {"GP_INFO", "GP_ACTIVATION_PLOTS", "GP_SCAN", "GP_PROFILE", "GP_TRANSFERS", "GP_GENERAL", "GP_ADMIRAL", "GP_RETIREMENT", "GP_CREATE_NOW"}:
                 raise ValueError("Unexpected or repeated GP advisor evidence")
             seen.add(tag)
         if tag == "GP_INFO":
             if len(row) != 7 or not valid_cells(row[1:], "sssiii"):
                 raise ValueError('Malformed GP advisor identity')
-            if not all(row[1:4]) or min(row[4:6]) < 0 or row[6] < -1:
+            if not all(row[1:3]) or min(row[4:6]) < 0 or row[6] < -1:
                 raise ValueError("Invalid GP advisor identity")
             gp_name, gp_class, target_district = row[1:4]
             gp_x, gp_y, charges = int(row[4]), int(row[5]), int(row[6])
@@ -455,40 +609,87 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
             if len(row) != 4 or not valid_cells(row[1:], "BSS"):
                 raise ValueError("Malformed Comandante retirement observation")
             can_retire, passive_effect, retirement_effect = row[1:]
+        elif tag == "GP_GENERAL":
+            general = parse_general(row)
+        elif tag == "GP_PROFILE":
+            if (len(row) != 9 or not valid_cells(row[3:], "SSBSBS")
+                    or row[1] not in ("GREAT_PERSON_CLASS_MERCHANT", "GREAT_PERSON_CLASS_SCIENTIST",
+                                      "GREAT_PERSON_CLASS_ENGINEER", "GREAT_PERSON_CLASS_PROPHET")
+                    or row[2] is not None and (type(row[2]) is not int or row[2] < 0)
+                    or (row[5] is not True and row[6] is not None)
+                    or row[8] not in (None, "visible luxury", "unowned tile adjacent to owned territory")
+                    or row[8] and row[1] != "GREAT_PERSON_CLASS_MERCHANT"):
+                raise ValueError("Invalid Great Person observations")
+            profile_class, site_hint = row[1], row[8]
+            profile = dict(individual_id=row[2], action_usage=row[3], action_effect=row[4],
+                           has_passive=row[5], passive_effect=row[6], can_activate_here=row[7])
         elif tag == "GP_ACTIVATION_PLOTS":
-            if len(row)!=2 or row[1] is not None and (type(row[1]) is not list or any(
-                type(xy) is not list or not valid_cells(xy, "ii") for xy in row[1])):
+            if len(row) != 2:
                 raise ValueError("Malformed native great person highlights")
-            if row[1] is not None:
-                activation_plots = [tuple(xy) for xy in row[1]]
-                if len(set(activation_plots)) != len(activation_plots) or any(min(xy) < 0 for xy in activation_plots):
-                    raise ValueError("Invalid or repeated activation plot")
+            activation_plots = _advisor_plots(row[1])
+        elif tag == "GP_TRANSFERS":
+            if len(row) != 2:
+                raise ValueError("Malformed Great Person transfer sites")
+            transfer_plots = _advisor_plots(row[1])
+        elif tag == "GP_ADMIRAL":
+            if (len(row) != 5 or not valid_cells(row[2:4], "SB")
+                    or row[1] is not None and (type(row[1]) is not int or row[1] < 0)):
+                raise ValueError("Malformed Admiral observations")
+            admiral = dict(admiral_individual=row[1], admiral_passive=row[2], admiral_can_retire=row[3],
+                           admiral_area=_advisor_plots(row[4]))
         elif tag == "GP_SCAN":
             if len(row) != 2 or type(row[1]) is not bool:
                 raise ValueError('Malformed GP advisor scan marker')
             cities_known = row[1]
-        elif tag == "GP_CITY":
-            if len(row) != 10 or not valid_cells(row[1:], "siiiBiNii"):
+        elif tag == "GP_CREATE_NOW":
+            if len(row) != 2 or row[1] is not None and type(row[1]) is not bool:
+                raise ValueError("Malformed great work eligibility")
+            can_create_now = row[1]
+        elif tag in {"GP_CITY", "GP_CITY_CENTER"}:
+            if (len(row) not in (10, 11) or len(row) == 11 and gp_class != "GREAT_PERSON_CLASS_ARTIST"
+                    or not valid_cells(row[1:10], "siiiBiNii")):
                 raise ValueError('malformed advisor city')
             site = tuple(row[3:5])
-            if min(row[2], *site, row[6]) < 0 or row[2] in city_ids or site in sites:
+            # A city can have multiple wonder sites, each with its own highlight.
+            wonder = gp_class == "GREAT_PERSON_CLASS_ENGINEER" and target_district == "DISTRICT_WONDER"
+            if min(row[2], *site, row[6]) < 0 or (row[2] in city_ids and not wonder) or site in sites:
                 raise ValueError("Invalid or repeated GP advisor city or site")
             city_ids.add(row[2])
             sites.add(site)
             if row[8:10] != [-1, -1] and not 0 <= row[8] <= row[9]:
                 raise ValueError("Inconsistent GP advisor slot counts")
+            same_artist_free = row[10] if len(row) == 11 else -1
+            if type(same_artist_free) is not int or not -1 <= same_artist_free <= row[8]:
+                raise ValueError("Inconsistent same-artist slot count")
             cities.append(GPAdvisorCity(
                 city_name=row[1], city_id=int(row[2]), district_x=int(row[3]), district_y=int(row[4]),
                 can_activate=row[5], distance=int(row[6]), city_yield=row[7],
-                slots_free=int(row[8]), slots_total=int(row[9]),
+                slots_free=int(row[8]), slots_total=int(row[9]), city_center_reference=tag == "GP_CITY_CENTER",
+                same_artist_slots_free=same_artist_free,
             ))
-    required = {"GP_INFO", "GP_ACTIVATION_PLOTS", "GP_SCAN"}
+    if profile_class and gp_class != profile_class:
+        raise ValueError("Great Person evidence for a different class")
+    if bool(target_district) == bool(site_hint) or (site_hint and cities):
+        raise ValueError("Conflicting or missing activation site")
+    expected = {"GP_INFO", "GP_ACTIVATION_PLOTS", "GP_SCAN"}
+    if gp_class in ("GREAT_PERSON_CLASS_GENERAL", "GREAT_PERSON_CLASS_ADMIRAL"):
+        expected.add("GP_" + gp_class.removeprefix("GREAT_PERSON_CLASS_"))
     if gp_class == "GREAT_PERSON_CLASS_COMANDANTE_GENERAL":
-        required.add("GP_RETIREMENT")
-    if seen != required:
+        expected.add("GP_RETIREMENT")
+        profile["passive_effect"] = passive_effect
+    if gp_class in {"GREAT_PERSON_CLASS_WRITER", "GREAT_PERSON_CLASS_ARTIST", "GREAT_PERSON_CLASS_MUSICIAN"}:
+        expected.add("GP_CREATE_NOW")
+    elif any(city.city_center_reference for city in cities):
+        raise ValueError("Only a cultural advisor can use a city-center reference")
+    if "GP_TRANSFERS" in seen and gp_class.replace("GREAT_PERSON_CLASS_", "UNIT_GREAT_", 1) not in PERSON_UNITS:
+        raise ValueError("Unexpected transfer evidence for this Great Person class")
+    if seen - {"GP_PROFILE", "GP_TRANSFERS"} != expected:
         raise ValueError("Incomplete GP advisor report")
     return GPAdvisorResult(
-        gp_name=gp_name, gp_class=gp_class, target_district=target_district,
-        can_retire=can_retire, passive_effect=passive_effect, retirement_effect=retirement_effect,
+        gp_name=gp_name, gp_class=gp_class, target_district=target_district, can_create_now=can_create_now,
+        can_retire=can_retire, retirement_effect=retirement_effect,
+        activation_site=site_hint, general=general, transfer_plots=transfer_plots,
+        **profile,
         gp_x=gp_x, gp_y=gp_y, charges=charges, cities=cities, cities_known=cities_known, activation_plots=activation_plots,
+        **admiral,
     )

@@ -2,12 +2,32 @@ import re
 
 from civ_mcp.lua._witness import SENTINEL, W_CORE, W_NUM_RE, W_PRESSURES, emit, finite_num, j, one_row
 from civ_mcp.lua.comandante import LUA_COMANDANTE
+from civ_mcp.lua.admiral import LUA_ADMIRAL_RETIREMENT
+from civ_mcp.lua.great_engineer import LUA_ENGINEER_WITNESS, engineer_observation
+from civ_mcp.lua.great_general import LUA_GENERAL_FORMATION, LUA_GENERAL_WORK, formation_receipt
+from civ_mcp.lua.great_person_rewards import LUA_GRANTS, grant_note
+from civ_mcp.lua.great_scientist import SCIENTIST_CHANGES, SCIENTIST_RESEARCH, research_note
 from civ_mcp.lua.great_works import LUA_GREAT_WORK
 
 
 _CONTEXT = W_CORE + W_PRESSURES + '''
 local function count(v) return wInt(v,0,"COUNT_UNAVAILABLE") end
 local function effectUnit(owner,id) return wUnit(owner,id,"UNIT_ID_CHANGED",true) end
+-- These player totals may also change for unrelated reasons. Keep each
+-- observation optional and separate from the activation witness.
+local function merchantTotals(owner)
+ local function read(fn)
+  local ok,value=pcall(fn)
+  if ok and type(value)=="number" and math.abs(value)<math.huge then return string.format("%.17g",value) end
+  return "unknown"
+ end
+ local player=Players[owner]
+ return {
+  read(function() return count(player:GetTrade():GetOutgoingRouteCapacity()) end),
+  read(function() return player:GetCulture():GetExtraTradeRouteTourismModifier() end),
+  read(function() return player:GetTreasury():GetGoldBalance() end)
+ }
+end
 local function pressure(city,religion)
  local values,followers=wPressures(city,religion)
  return values[religion] or 0,followers
@@ -115,6 +135,8 @@ local function inquisitionFacts(r)
  return known and nativeOK and ownedOK and not r.invalid,native,owned
 end
 ''' + LUA_GREAT_WORK
+
+_GP_CONTEXT = LUA_GRANTS + LUA_GENERAL_WORK + LUA_GENERAL_FORMATION + LUA_ENGINEER_WITNESS + LUA_ADMIRAL_RETIREMENT
 
 
 _SPREAD_TARGET_CONTEXT = '''
@@ -252,7 +274,13 @@ local ok,r=pcall(function()
   local gp=unit:GetGreatPerson()
   r.individual=count(gp:GetIndividual());r.class=count(gp:GetClass())
   -- Cultural creation uses work evidence; ActionCharges is not a creation count.
-  if not culturalUnits[GameInfo.Units[r.unitType].UnitType] then r.charges=count(gp:GetActionCharges()) end
+  local unitType=GameInfo.Units[r.unitType].UnitType
+  local workClass,works=culturalUnits[unitType],nil
+  if unitType=="UNIT_GREAT_GENERAL" and GameInfo.GreatPersonIndividuals then
+   works=generalWorks(GameInfo.GreatPersonIndividuals[r.individual])
+   if works then workClass="GREAT_PERSON_CLASS_GENERAL" end
+  end
+  if not workClass then r.charges=count(gp:GetActionCharges()) end
   r.mode="great_person"
   if GameInfo.Units[r.unitType].UnitType=="UNIT_GREAT_PROPHET" then
    r.mode="prophet"
@@ -261,12 +289,11 @@ local ok,r=pcall(function()
    r.created=religion:GetReligionTypeCreated()
    assert(type(r.created)=="number" and r.created<0,"FOUNDING_NOT_AVAILABLE")
    local op=GameInfo.UnitOperations["UNITOPERATION_FOUND_RELIGION"]
-   assert(op and type(op.Hash)=="number","OPERATION_UNAVAILABLE")
-   r.operation=op.Hash;r.params={{}}
-   r.params[UnitOperationTypes.PARAM_X],r.params[UnitOperationTypes.PARAM_Y]=r.x,r.y
+   assert(op and scopeInteger(op.Hash) and op.InterfaceMode==nil,"OPERATION_UNAVAILABLE")
+   r.operation=op.Hash
   else
-   if culturalUnits[GameInfo.Units[r.unitType].UnitType] then
-    r.mode="great_work";prepareGreatWork(r)
+   if workClass then
+    r.mode="great_work";prepareGreatWork(r,workClass,works)
    else assert(r.charges>0,"NO_CHARGES") end
    local command=GameInfo.UnitCommands["UNITCOMMAND_ACTIVATE_GREAT_PERSON"]
    assert(command and type(command.Hash)=="number" and type(UnitManager.RequestCommand)=="function","COMMAND_UNAVAILABLE")
@@ -281,11 +308,10 @@ local ok,r=pcall(function()
   assert(type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
   if r.mode=="inquisition" then
    assert(UnitManager.CanStartOperation(unit,r.operation,nil,r.params)==true,"CANNOT_LAUNCH_INQUISITION")
-  elseif r.mode=="spread" then
+  else
+   -- UnitPanel checks both spreading and founding as untargeted operations.
    assert(OperationResultsTypes and scopeInteger(OperationResultsTypes.NO_TARGETS),"OPERATION_RESULTS_UNAVAILABLE")
    assert(unit:GetMovesRemaining()>0 and UnitManager.CanStartOperation(unit,r.operation,nil,false,OperationResultsTypes.NO_TARGETS)==true,"CANNOT_OPERATE")
-  else
-   assert(unit:GetMovesRemaining()>0 and UnitManager.CanStartOperation(unit,r.operation,nil,r.params,true)==true,"CANNOT_OPERATE")
   end
  end
  local eventNames={{r.event,"UnitRemovedFromMap"}}
@@ -363,10 +389,31 @@ if r.mode=="condemn" or r.mode=="spread" or r.mode=="inquisition" or r.mode=="gr
    assert(gp:GetIndividual()==r.individual and gp:GetClass()==r.class,"GREAT_WORK_ACTOR_CHANGED")
    assert(UnitManager.CanStartCommand(actor,r.command,false,true)==true,"CANNOT_ACTIVATE")
   elseif r.mode=="great_person" then
-   if GameInfo.Units[r.unitType].UnitType=="UNIT_COMANDANTE_GENERAL" then prepareComandante(r) end
+   if GameInfo.Units[r.unitType].UnitType=="UNIT_COMANDANTE_GENERAL" then prepareComandante(r)
+   else
+    if GameInfo.Units[r.unitType].UnitType=="UNIT_GREAT_ADMIRAL" then
+     local known,ship=pcall(shipBeforeRetirement,r)
+     if known then r.admiralShip=ship end
+    end
+    if GameInfo.Units[r.unitType].UnitType=="UNIT_GREAT_MERCHANT" then r.merchantBefore=merchantTotals(r.owner) end
+    r.scientist=GameInfo.Units[r.unitType].UnitType=="UNIT_GREAT_SCIENTIST"
+    local readable,grants=pcall(grantBaseline,r)
+    if readable then r.grants=grants end
+    r.observeResearch=r.scientist or (r.grants and r.grants.tech)
+    if r.observeResearch then
+     local known,before=pcall(scientistResearch,r.owner)
+     if known then r.research=before end
+    end
+   end
    -- Observer registration and permission reads can outlive the initial facts.
    -- Bind the submitted command to the same individual and unspent charges.
+   if GameInfo.Units[r.unitType].UnitType=="UNIT_GREAT_GENERAL" then
+    local known,target=pcall(generalFormationTarget,r)
+    if known then r.generalTarget=target end
+   end
    assert(UnitManager.CanStartCommand(actor,r.command,false,true)==true,"CANNOT_ACTIVATE")
+   -- Missing production data must not prevent a legal activation.
+   pcall(prepareEngineer,r)
    actor=effectUnit(r.owner,r.id)
    assert(sameEffectEntity(r,actor,r))
    local gp=actor:GetGreatPerson()
@@ -377,7 +424,9 @@ if r.mode=="condemn" or r.mode=="spread" or r.mode=="inquisition" or r.mode=="gr
   if r.mode=="prophet" then
    -- Founding uses the current plot, including native alternatives to a Holy Site.
    -- Recheck after observers are installed; the preflight actor may have changed.
-   assert(actor:GetMovesRemaining()>0 and UnitManager.CanStartOperation(actor,r.operation,nil,r.params,true)==true,"CANNOT_OPERATE")
+   assert(UnitManager.CanStartOperation(actor,r.operation,nil,false,OperationResultsTypes.NO_TARGETS)==true,"CANNOT_OPERATE")
+   actor=effectUnit(r.owner,r.id)
+   assert(actor:GetMovesRemaining()>0 and UI.IsGameCoreBusy()==false,"CANNOT_OPERATE")
    local gp=actor:GetGreatPerson()
    assert(sameEffectEntity(r,actor,r) and gp:GetIndividual()==r.individual
     and gp:GetClass()==r.class and gp:GetActionCharges()==r.charges,"PROPHET_IDENTITY_CHANGED")
@@ -418,11 +467,15 @@ if r.command then
  if UnitManager.RequestCommand(resolvedUnit or effectUnit(r.owner,r.id),r.command)==false then
   print("ERR:OUTCOME_UNKNOWN|Unit command returned false");print("{SENTINEL}");return
  end
-elseif r.mode=="spread" then UnitManager.RequestOperation(resolvedUnit,r.operation)
+elseif r.mode=="spread" or r.mode=="prophet" then
+ if UnitManager.RequestOperation(resolvedUnit,r.operation)==false then
+  print("ERR:OUTCOME_UNKNOWN|Unit operation returned false");print("{SENTINEL}");return
+ end
 else UnitManager.RequestOperation(resolvedUnit or effectUnit(r.owner,r.id),r.operation,r.params) end
 r.returned=true
 print("OK:UNIT_EFFECT_REQUESTED|"..r.kind.."|unit:{unit_id}")
-''', _CONTEXT, LUA_COMANDANTE if kind == 'activate_great_person' else '', _SPREAD_TARGET_CONTEXT if kind == 'spread_religion' else '')
+''', _CONTEXT, _SPREAD_TARGET_CONTEXT if kind == 'spread_religion' else '',
+        LUA_COMANDANTE + _GP_CONTEXT + SCIENTIST_RESEARCH if kind == 'activate_great_person' else '')
 
 
 def build_unit_effect_query(kind: str, unit_id: int, token: str) -> str:
@@ -476,7 +529,7 @@ local ok,detail,target=pcall(function()
   reason="CITY_ID_CHANGED"
   local city=CityManager.GetCityAt(r.city.x,r.city.y)
   assert(city and sameEffectEntity(r,city,r.city))
- elseif r.mode=="great_person" then
+ elseif r.mode=="great_person" or r.mode=="prophet" then
   reason="GREAT_PERSON_ACTOR_UNKNOWN"
   local actor=UnitManager.GetUnit(r.owner,r.id%65536)
   if actor then
@@ -527,14 +580,51 @@ local ok,detail,target=pcall(function()
   reason="COMANDANTE_REMOVAL_UNCONFIRMED";assert(unit==nil)
   reason="COMANDANTE_REWARD_UNCONFIRMED";return confirmComandante(r)
  end
- if r.mode=="great_person" then return "charges_remaining:"..remaining,"at:"..r.x..","..r.y end
+ if r.mode=="great_person" then
+  local site="at:"..r.x..","..r.y
+  if r.merchantBefore then
+   local after=merchantTotals(r.owner)
+   reason="SCOPE_CHANGED";assert(sameScope(r) and UI.IsGameCoreBusy()==false)
+   print("MERCHANT_TOTALS|"..r.token.."|"..r.id.."|"..r.individual.."|"..(unit and "present" or "removed")
+    .."|"..table.concat(r.merchantBefore,"|").."|"..table.concat(after,"|"))
+  end
+  if r.observeResearch then
+   local known,changes=pcall(scientistChanges,r)
+   reason="SCOPE_CHANGED";assert(sameScope(r))
+   print((r.scientist and "SCIENTIST_TECH|" or "GP_TECH|")..r.token.."|"..r.id.."|"..r.individual.."|"..
+    (unit==nil and "removed" or "present").."|"..(known and changes or "null"))
+  end
+  if r.admiralShip and unit==nil then
+   local known,change=pcall(shipChange,r)
+   if known and change then site=site..change end
+   assert(sameScope(r) and UI.IsGameCoreBusy()==false)
+  end
+  if r.wonderAction then
+   local observed,evidence=pcall(engineerResult,r)
+   reason="SCOPE_CHANGED";assert(sameScope(r))
+   site=site..(observed and evidence or " wonder_effect:unknown")
+  end
+  if r.generalTarget then
+   local known,change=pcall(generalFormationChange,r)
+   if known and change then site=site..change end
+   reason="SCOPE_CHANGED";assert(sameScope(r))
+  end
+  if r.grants then
+   local known,facts=pcall(grantChanges,r)
+   reason="SCOPE_CHANGED";assert(sameScope(r) and UI.IsGameCoreBusy()==false)
+   if known and facts then print("GP_GRANTS|"..r.token.."|"..r.id.."|"..r.individual.."|"..facts) end
+  end
+  return "charges_remaining:"..remaining,site
+ end
  if r.mode=="prophet" then
   reason="PROPHET_CONSUMPTION_UNCONFIRMED"
   assert(unit==nil)
   reason="FOUNDING_READINESS_UNCONFIRMED"
   local religion=Players[r.owner]:GetReligion()
   local earned=count(religion:GetNumBeliefsEarned())
-  assert(earned>=2 and earned>r.beliefs and religion:GetReligionTypeCreated()==r.created and religion:HasReligiousFoundingUnit()==true)
+  -- ReligionScreen uses possession only before activation. The consumed unit
+  -- need not still be held when the earned belief slots become observable.
+  assert(earned>=2 and earned>r.beliefs and religion:GetReligionTypeCreated()==r.created)
   assert(sameScope(r))
   return "beliefs_earned:"..r.beliefs.."->"..earned.." prophet:removed","at:"..r.x..","..r.y
  end
@@ -567,7 +657,7 @@ if ok then
  print("UNIT_EFFECT_CONFIRMED|"..r.token.."|"..r.kind.."|"..r.id.."|"..r.mode.."|"..subject
   .."|"..detail.."|"..target)
 else print("UNIT_EFFECT_OBSERVED|{token}|"..reason) end
-''', _CONTEXT, LUA_COMANDANTE if kind == 'activate_great_person' else '')
+''', _CONTEXT, LUA_COMANDANTE + _GP_CONTEXT + SCIENTIST_CHANGES if kind == 'activate_great_person' else '')
 
 
 def parse_unit_effect_confirmation(lines: list[str], kind: str, unit_id: int, token: str) -> str | None:
@@ -660,7 +750,45 @@ def parse_unit_effect_confirmation(lines: list[str], kind: str, unit_id: int, to
                             or not row[5].isdecimal() or not re.fullmatch(r"at:[0-9]+,[0-9]+", row[7])):
                         return None
                     return f"GP_ACTIVATED|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}|Retirement confirmed. Only observed changes listed."
-                return f"GP_ACTIVATED|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}|Activation confirmed; rewards not measured."
+                if not re.fullmatch(r"[0-9]+", row[5]) or not re.fullmatch(r"charges_remaining:[0-9]+", row[6]):
+                    return None
+                grants = grant_note(lines, token, unit_id, row[5])
+                tech = one_row(lines, "GP_TECH|", 6)
+                if (tech and tech[1:4] == [token, str(unit_id), row[5]]
+                        and (tech[4] == "present" or tech[4] == "removed" and row[6] == "charges_remaining:0")):
+                    grants += f"|{research_note(tech[5])}"
+                activated = f"GP_ACTIVATED|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}"
+                if re.fullmatch(r"at:[0-9]+,[0-9]+", row[7]):
+                    totals = one_row(lines, "MERCHANT_TOTALS|", 11)
+                    if (totals and totals[1:4] == [token, str(unit_id), row[5]]
+                            and (totals[4] == "present" or totals[4] == "removed" and row[6] == "charges_remaining:0")
+                            and all(v == "unknown" or re.fullmatch(W_NUM_RE, v) and finite_num(v) is not None for v in totals[5:])):
+                        return (f"{activated}|merchant:{totals[4]}|route_capacity:{totals[5]}->{totals[8]}"
+                                f"|extra_trade_tourism_pct:{totals[6]}->{totals[9]}|gold_balance:{totals[7]}->{totals[10]}"
+                                f"|Observed player totals, attribution unverified.{grants}")
+                    science = one_row(lines, "SCIENTIST_TECH|", 6)
+                    if (science and science[1:4] == [token, str(unit_id), row[5]]
+                            and (science[4] == "present" or (science[4] == "removed" and row[6] == "charges_remaining:0"))):
+                        return f"{activated}|Activation confirmed|scientist:{science[4]}|{research_note(science[5])}{grants}"
+                    summary = "Activation confirmed." if grants else "Activation confirmed; rewards not measured."
+                elif re.fullmatch(r"at:[0-9]+,[0-9]+ wonder_effect:unknown", row[7]):
+                    summary = "Activation confirmed; rewards not measured."
+                elif " ship:" in row[7]:
+                    location = re.fullmatch(
+                        r"at:[0-9]+,[0-9]+ ship:([0-9]+) (?:formation:standard->(?:fleet|armada)|xp:([0-9]+)->([0-9]+))",
+                        row[7],
+                    )
+                    if (not location or row[6] != "charges_remaining:0" or int(location[1]) == unit_id
+                            or location[2] and int(location[3]) <= int(location[2])):
+                        return None
+                    summary = "Retirement and ship change observed. Other rewards unmeasured."
+                elif not (summary := formation_receipt(row[7], unit_id) or engineer_observation(row[7])):
+                    return None
+                return f"{activated}|{summary}{grants}"
             if row[4] == "great_work" and kind == "activate_great_person":
+                if (not re.fullmatch(r"[0-9]+", row[5])
+                        or not re.fullmatch(r"work:[A-Za-z0-9_]+ index:[0-9]+", row[6])
+                        or not re.fullmatch(r"city:[0-9]+ building:[0-9]+ slot:[0-9]+ unit_state:(present|removed)", row[7])):
+                    return None
                 return f"GREAT_WORK_CREATED|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}|Creation confirmed; yields not measured."
     return None

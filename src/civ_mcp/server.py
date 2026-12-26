@@ -463,7 +463,7 @@ _PLAIN_TOOLS = [
     ("get_settle_advisor", "unit_id: EntityId"),
     ("review_governor_idle", "expected_titles: EntityId | None = None"), ("appoint_governor", "governor_type: str"), ("promote_governor", "governor_type: str, promotion_type: str"),
     ("promote_unit", "unit_id: EntityId, promotion_type: str"), ("send_envoy", "player_id: EntityId"), ("keep_envoys", "expected_tokens: EntityId"),
-    ("choose_pantheon", "belief_type: str"), ("add_belief", "belief_type: str"), ("found_religion", "religion_type: str, follower_belief: str, founder_belief: str"),
+    ("choose_pantheon", "belief_type: str"), ("add_belief", "belief_type: str"), ("found_religion", "religion_type: str, follower_belief: str, founder_belief: str, custom_name: str | None = None"),
     ("name_rock_band", "unit_id: EntityId, band_name: str"),
     ("upgrade_unit", "unit_id: EntityId"), ("choose_dedication", "dedication_index: EntityId"), ("propose_peace", "other_player_id: EntityId"),
     ("close_diplomacy_session", "other_player_id: EntityId"), ("get_rock_band_status", "unit_id: EntityId"), ("get_scenario_unit_actions", "unit_id: EntityId"), ("get_artifact_choices", ""), ("skip_remaining_units", ""),

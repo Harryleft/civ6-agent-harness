@@ -62,3 +62,34 @@ def test_advisor_rejects_invalid_or_repeated_highlight_coordinates(plots):
     rows[1][1] = plots
     with pytest.raises(ValueError):
         great_people.parse_gp_advisor_response(_frame("GP_ADVISOR_JSON", *rows))
+
+
+@pytest.mark.parametrize("person,missing,wrong", [
+    ("WRITER", ["GP_CREATE_NOW", False], ["GP_RETIREMENT", True, "passive", "retire"]),
+    ("ARTIST", ["GP_CREATE_NOW", None], ["GP_RETIREMENT", False, None, None]),
+    ("MUSICIAN", ["GP_CREATE_NOW", True], ["GP_RETIREMENT", None, "a", "b"]),
+    ("COMANDANTE_GENERAL", ["GP_RETIREMENT", False, "passive", "retire"], ["GP_CREATE_NOW", True]),
+])
+def test_retirement_and_creation_must_match_the_observed_person(person, missing, wrong):
+    info = ["GP_INFO", "Individual", "GREAT_PERSON_CLASS_" + person, "NONE", 4, 5, 1]
+    rows = [info, ["GP_ACTIVATION_PLOTS", None], ["GP_SCAN", True]]
+    for extra in ([], [wrong], [missing, wrong]):
+        with pytest.raises(ValueError):
+            great_people.parse_gp_advisor_response(_frame("GP_ADVISOR_JSON", *rows, *extra))
+    advisor = great_people.parse_gp_advisor_response(_frame("GP_ADVISOR_JSON", *rows, missing))
+    assert advisor.can_create_now is (None if person == "COMANDANTE_GENERAL" else missing[1])
+    assert advisor.can_retire is (missing[1] if person == "COMANDANTE_GENERAL" else None)
+
+
+@pytest.mark.parametrize("person,extra,unexpected", [
+    ("ENGINEER", [], ["GP_CITY_CENTER", "Capital", 7, 4, 5, True, 0, 3, 1, 1]),
+    ("WRITER", [["GP_CREATE_NOW", False]], ["GP_TRANSFERS", [[4, 5]]]),
+    ("COMANDANTE_GENERAL", [["GP_RETIREMENT", True, None, None]], ["GP_TRANSFERS", []]),
+])
+def test_advisor_rejects_site_evidence_from_other_classes(person, extra, unexpected):
+    rows = [
+        ["GP_INFO", "Person", "GREAT_PERSON_CLASS_" + person, "NONE", 4, 5, 1],
+        ["GP_ACTIVATION_PLOTS", None], ["GP_SCAN", True], *extra, unexpected,
+    ]
+    with pytest.raises(ValueError):
+        great_people.parse_gp_advisor_response(_frame("GP_ADVISOR_JSON", *rows))

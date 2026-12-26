@@ -155,7 +155,9 @@ def _refusal_details(receipt: str, code: str | None) -> tuple[str, dict]:
             if code == "TILE_PURCHASE_REFUSED":
                 return f"ERR:{code}|{reason[1]}", {"reason": reason[1]}
             if code == "TRADER_REFUSED":
-                return f"ERR:{code}|{reason[1]}", {"reason": reason[1], "next_command": "trade routes"}
+                person = re.search(r"\|great_person:([0-9]+)$", receipt)
+                command = f"great-person advisor {person[1]}" if person else "trade routes"
+                return f"ERR:{code}|{reason[1]}", {"reason": reason[1], "next_command": command}
             return (f"ERR:{code}|{reason[1]}" if envoy else receipt), {"reason": reason[1]}
     return receipt, {}
 

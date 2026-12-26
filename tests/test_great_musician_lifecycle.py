@@ -27,6 +27,9 @@ def musician_advisor(slot_types, occupied=()):
     conn.lua.globals().slot_types = conn.lua.table_from(slot_types)
     conn.lua.globals().occupied = conn.lua.table_from({i: True for i in occupied})
     conn.lua.execute('''
+GameInfo.Units[20]={UnitType='UNIT_GREAT_MUSICIAN'}
+unit.GetName=function() return 'Test musician' end
+unit.GetOwner=function() return 0 end
 GameInfo.GreatPersonClasses[3].GreatPersonClassType='GREAT_PERSON_CLASS_MUSICIAN'
 unit:GetGreatPerson().GetIndividual=function() return 42 end
 music_rules.work.Index=38
@@ -115,3 +118,74 @@ end
     assert conn.lua.eval('slots[0]==98 and slots[1]==99 and units[196608]==nil')
     assert conn.lua.eval('#submissions') == 2
     assert state.pending_action_summary is None
+
+
+def palace_without_theater():
+    conn = musician_advisor(['GREATWORKSLOT_PALACE'])
+    conn.lua.execute('''
+campus=false
+GameInfo.Buildings[1].BuildingType='BUILDING_PALACE'
+GameInfo.Buildings[1].PrereqDistrict='DISTRICT_CITY_CENTER'
+city.GetX=function()return 8 end
+city.GetY=function()return 9 end
+unit:GetGreatPerson().GetActionCharges=function()return 0 end
+PlayersVisibility={[0]={IsRevealed=function()return true end}}
+Map.GetPlotByIndex=function()return {GetIndex=function()return 8 end,GetX=city.GetX,GetY=city.GetY}end
+''')
+    return conn
+
+
+def test_palace_music_capacity_survives_absent_theater_and_follows_occupancy():
+    conn = palace_without_theater()
+    result = read(conn)
+    assert result.activation_plots == [(8, 9)]
+    city, = result.cities
+    assert (city.city_id, city.district_x, city.district_y) == (65536, 8, 9)
+    assert (city.slots_free, city.slots_total, city.can_activate) == (1, 1, True)
+    assert 'city center' in narrate_gp_advisor(result)
+    conn.lua.execute('occupied[0]=true;unit:GetGreatPerson().GetActivationHighlightPlots=function()return {} end')
+    city, = read(conn).cities
+    assert (city.slots_free, city.slots_total, city.can_activate) == (0, 1, False)
+    conn.lua.execute('cityOwner=1')
+    result = read(conn)
+    assert not result.cities and not result.cities_known
+
+
+@pytest.mark.parametrize('eligibility,expected', [('true', 'yes'), ('false', 'no'), ('nil', 'unknown')])
+def test_current_music_creation_uses_native_command_not_charges_or_highlights(eligibility, expected):
+    conn = musician_advisor(['GREATWORKSLOT_MUSIC'])
+    conn.lua.execute('''
+unit:GetGreatPerson().GetActionCharges=function()return 0 end
+GameInfo.UnitCommands={UNITCOMMAND_ACTIVATE_GREAT_PERSON={Hash=30}}
+UnitManager.CanStartCommand=function(actor,op,visible,results)
+ assert(actor==unit and op==30 and visible==false and results==true)
+ return ''' + eligibility + '''
+end
+''')
+    result = read(conn)
+    assert result.cities[0].can_activate is True
+    report = narrate_gp_advisor(result)
+    assert f'Native creation eligibility here (6,9): {expected}' in report
+    assert 'action charges:0; remaining creations unknown' in report
+    assert '1/1 music-compatible great work slots free' in report
+
+
+def test_unreadable_palace_capacity_does_not_imply_complete_empty_scan():
+    conn = palace_without_theater()
+    conn.lua.execute('''
+GameInfo.GreatWork_ValidSubTypes=nil
+unit:GetGreatPerson().GetActivationHighlightPlots=function() return {} end
+''')
+    result = read(conn)
+    assert not result.cities and result.cities_known is False
+    assert 'City scan: unknown or incomplete' in narrate_gp_advisor(result)
+
+
+@pytest.mark.parametrize('change', ['u.id=262144', 'u.individual=43', 'u.class=7'])
+def test_recycled_or_unidentified_musician_cannot_activate(change):
+    conn = CulturalConn('MUSICIAN')
+    conn.lua.execute(change)
+    state, ctx = public_state(conn)
+    result = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert result.outcome['status'] == 'not_submitted'
+    assert conn.lua.eval('#submissions') == 0 and state.pending_action_summary is None
