@@ -5,6 +5,7 @@ import re
 from civ_mcp.lua._json_wire import LUA_JSON, loads
 from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 from civ_mcp.lua._witness import W_CORE, finite_num, j, one_row
+from civ_mcp.lua.admiral_effects import read_unit_modifiers
 
 
 # UnitPanel.GetCombatModifierList reads these optional labels per combatant.
@@ -268,6 +269,37 @@ def parse_binding(lines: list[str], token: str, unit_id: int, x: int, y: int, ow
     if len(p) in (29, 30) and (p[10] != "city" or not bind_siege(binding, *p[-9:])):
         return None
     return binding
+
+
+async def observe_ram_modifiers(game, report: dict) -> None:
+    unit = report["data"]
+    ability = "ABILITY_ENABLE_WALL_ATTACK_PROMOTION_CLASS"
+    keys = {"ENABLE_WALL_ATTACK_ANTI_CAVALRY", "ENABLE_WALL_ATTACK_MELEE"}
+    instances = {}
+    if ability in (unit["abilities"] or []):
+        identity = dict(player_id=unit["owner"], civilization=unit["civ"], seed=unit["seed"], turn=unit["turn"])
+        instances = await read_unit_modifiers(game, identity, keys)
+    matches = []
+    for key in sorted(keys):
+        for row in instances.get(key, []):
+            owner = row.get("owner_unit")
+            if not isinstance(owner, dict) or owner.get("ability") != ability:
+                continue
+            if any(owner.get(k) != unit[k] for k in ("unit_id", "unit_type", "x", "y")):
+                continue
+            subjects, obj = row["local_subjects"], row.get("owner_object_id")
+            bound = None
+            if type(obj) is int and subjects is not None and len(subjects) == row["subject_count"]:
+                target = next((s for s in subjects if s["object_id"] == obj), None)
+                if target is None:
+                    bound = False
+                elif target.get("unit") == owner:
+                    bound = True
+            matches.append(dict(modifier_id=key, instance_id=row["id"], active=row["active"], owner_is_subject=bound))
+    unit["wall_attack_modifiers"] = matches or None
+    if {m["modifier_id"] for m in matches} != keys or any(m["owner_is_subject"] is None for m in matches):
+        report["unknown_fields"].append("wall_attack_modifiers")
+        report["status"] = "partial"
 
 
 def bind_siege(binding: dict, hp: str, cap: str, building: str, ancient: str,

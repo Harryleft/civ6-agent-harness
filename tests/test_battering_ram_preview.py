@@ -508,3 +508,66 @@ Players[7].GetInfluence=function()return {GetSuzerain=function()return 0 end,
     result = wall_attack(setup=setup)
     assert f"akkad_unique_bonus_disabled_at_submit:{disabled if disabled != 'nil' else 'unknown'}|" in result
     assert f"ram_context_at_submit:{expected}|" in result
+
+
+def ram_status(change=""):
+    from test_unit_promotion_candidates import PromotionReadConn
+
+    class RamStatusConn(PromotionReadConn):
+        async def execute_in_named_state(self, context, source):
+            self.lua.globals().core = context == "GameCore_Tuner"
+            if context == "GameCore_Tuner":
+                self.lua.execute(change)
+                self.rows.clear()
+                self.lua.execute(source)
+                return list(self.rows)
+            return await super().execute_in_named_state(context, source)
+
+    conn = RamStatusConn("""
+GameInfo.Units[7].UnitType='UNIT_BATTERING_RAM'
+GameInfo.UnitAbilities={[4]={Hash=-111,UnitAbilityType='ABILITY_ENABLE_WALL_ATTACK_PROMOTION_CLASS'}}
+unit.GetType=unit.GetUnitType
+unit.GetAbility=function()return {GetAbilities=function()return core and {{Ability=4,Count=1}} or {4} end}end
+Players={[0]={GetUnits=function()return {Members=function()return ipairs({unit})end}end}}
+GameEffects={
+ GetModifiers=function()assert(core);return {17,18,19} end,
+ GetModifierDefinition=function(i)return {Id=i==18 and "ENABLE_WALL_ATTACK_ANTI_CAVALRY" or "ENABLE_WALL_ATTACK_MELEE"}end,
+ GetModifierOwner=function(i)return i==19 and 11 or 10 end,
+ GetModifierActive=function(i)return i~=18 end,
+ GetObjectsPlayerId=function(o)return o==11 and 1 or 0 end,
+ GetObjectType=function()return "LOC_MODIFIER_OBJECT_UNIT" end,
+ GetObjectString=function(o)assert(o==10);return "Unit: 1441796, Owner: 0, SubType: 1, SubValue: -111, Type: 7 Position: 40x26" end,
+ GetModifierSubjectCount=function(i)return i==17 and 1 or 0 end,
+ GetModifierSubjects=function(i)if i==17 then return {10} end end}
+""")
+    result = asyncio.run(GameState(conn).get_unit_status(1441796))
+    assert conn.lua.eval("writes") == 0
+    return result
+
+
+def test_ram_status_reports_own_active_and_inactive_wall_attack_instances_without_damage_claims():
+    data = ram_status()["data"]
+    assert data["wall_attack_modifiers"] == [
+        {"modifier_id": "ENABLE_WALL_ATTACK_ANTI_CAVALRY", "instance_id": 18, "active": False, "owner_is_subject": False},
+        {"modifier_id": "ENABLE_WALL_ATTACK_MELEE", "instance_id": 17, "active": True, "owner_is_subject": True},
+    ]
+
+
+@pytest.mark.parametrize("change", [
+    "turn=73", "x=41", "GameEffects=nil", "GameInfo.UnitAbilities[4].Hash=2",
+    "GameEffects.GetModifiers=function()return {}end",
+    "GameEffects.GetModifierActive=function()return nil end",
+])
+def test_unknown_native_modifiers_do_not_erase_verified_ram_identity_or_mean_inactive(change):
+    report = ram_status(change)
+    assert report["data"]["unit_id"] == 1441796
+    assert report["data"]["wall_attack_modifiers"] is None
+    assert "wall_attack_modifiers" in report["unknown_fields"]
+
+
+def test_lost_modifier_subjects_preserve_the_verified_instance_and_active_flag():
+    report = ram_status("GameEffects.GetModifierSubjects=function()return {}end")
+    modifier = report["data"]["wall_attack_modifiers"][1]
+    assert modifier["instance_id"] == 17 and modifier["active"] is True
+    assert modifier["owner_is_subject"] is None
+    assert "wall_attack_modifiers" in report["unknown_fields"]

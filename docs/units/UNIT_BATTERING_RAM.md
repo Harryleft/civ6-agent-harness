@@ -9,6 +9,7 @@
 **确认边界**
 
 - 破城槌须与目标城相邻、具备破墙能力，进攻者为近战或抗骑兵，目标为远古墙。编队并非判据。城市防御会使支援失效，仅凭墙体容量不符不能认定已启用城市防御。
+- `unit status <破城槌完整编号>` 的 `wall_attack_modifiers` 按单位身份、位置与能力匹配 `GameEffects` 的近战和抗骑兵修正，分列实例编号、活动状态与持有者是否为作用对象。该修正作用于持有者（`COLLECTION_OWNER`），实例活动不能证明某次进攻获得增伤。缺少主体记录时仍保留已核实的实例。此查询仅离线验证。
 - 预览的 `battering_ram.candidate_unit_ids` 与战报的 `ram_candidates_at_submit` 只列已核实的己方候选。名册须包含进攻者且人数吻合，待移除的槌不列入候选。最终模拟期间支援变化时，撤下候选和估计值，保留能独立核对的墙伤事件。
 - `candidate_context` 和 `ram_context_at_submit` 区分单台、多台、其他支援、不适用和未知。单台须排除其他相邻己方槌、攻城塔与阿卡德全额破墙奖励。己方为阿卡德宗主时另查奖励是否禁用，未读到开关不当作已禁用。多台只列编号，不分摊墙伤。
 - 未易主时，`wall_damage_estimate` 来自最终模拟。城心外防变化与 `DistrictDamageChanged` 一致才记 `wall_damage_event`。另用 `Combat` 核对双方身份、外防上限、本次与累计伤害，吻合才记 `combat_wall_damage`。两条事件独立核对，缺失或冲突不作零伤处理。
@@ -43,7 +44,12 @@ flowchart TD
     s18["本次单台对照墙伤 +23"]
     s19["仅一台已核实候选"]
     s20["多台候选或其他支援"]
+    s21["破墙修正实例与活动状态"]
+    s22["修正或作用对象待核"]
     s0 -->|"名册核对完整编号、<br/>类型与行动状态"| s1
+    s1 -->|"能力、单位编号与位置吻合"| s21
+    s1 -->|"实例缺失或跨回合"| s22
+    s21 -->|"主体缺失，保留实例活动状态"| s22
     s1 -->|"同格合法护卫，事件与<br/>人数吻合"| s2
     s2 -->|"解编事件与人数回读一致"| s1
     s2 -->|"下回合重查编队人数"| s2
@@ -77,6 +83,6 @@ flowchart TD
     s1 -->|"删除事件与原编号消失吻合"| s11
 ```
 
-游戏规则与界面　`Units.xml` · `Expansion2_UnitAbilities.xml` · `Expansion2_Leaders.xml` · `WorldTracker.lua` · `ReportScreen.lua` · `CityStates_Expansion2.lua` · `UnitPanel.lua` · `CityBannerManager.lua` · `UnitFlagManager.lua`
+游戏规则与界面　`Units.xml` · `Expansion2_UnitAbilities.xml` · `Expansion2_Modifiers.xml` · `Expansion2_Leaders.xml` · `WorldTracker.lua` · `ReportScreen.lua` · `CityStates_Expansion2.lua` · `UnitPanel.lua` · `CityBannerManager.lua` · `UnitFlagManager.lua`
 
-仓库实现与验证　[combat_preview.py](../../src/civ_mcp/lua/combat_preview.py) · [siege.py](../../src/civ_mcp/lua/siege.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_battering_ram_preview.py](../../tests/test_battering_ram_preview.py)
+仓库实现与验证　[combat_preview.py](../../src/civ_mcp/lua/combat_preview.py) · [siege.py](../../src/civ_mcp/lua/siege.py) · [units.py](../../src/civ_mcp/lua/units.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [admiral_effects.py](../../src/civ_mcp/lua/admiral_effects.py) · [test_battering_ram_preview.py](../../tests/test_battering_ram_preview.py)

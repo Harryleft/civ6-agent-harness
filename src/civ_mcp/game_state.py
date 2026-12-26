@@ -712,6 +712,8 @@ end
         report = await self._guarded_report(lambda: unit_status.build(unit_id),
                                             lambda rows: unit_status.parse(rows, unit_id), state="InGame")
         data = report["data"]
+        if data and data.get("unit_type") == "UNIT_BATTERING_RAM":
+            await combat_preview.observe_ram_modifiers(self, report)
         if data and data.get("unit_type") == "UNIT_SCOUT":
             operation = await self._guarded_report(lambda: unit_status.build_scout_operation(data),
                                                    lambda rows: unit_status.parse_scout_operation(rows, data),

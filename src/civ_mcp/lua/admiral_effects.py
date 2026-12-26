@@ -353,6 +353,11 @@ def _active_ships(child, ability, ships):
     return sorted(active)
 
 
+async def read_unit_modifiers(game, identity, keys):
+    return await game._guarded_report(lambda: _engine_query(keys), lambda lines: _instances(lines, identity, keys),
+                                      state="GameCore_Tuner")
+
+
 async def observe(game, report):
     identity, data = report["identity"], report["data"]
     entries = []
@@ -373,8 +378,7 @@ async def observe(game, report):
     keys = {effect["modifier_id"] for _, effect in entries}
     for _, effect in entries:
         keys.update(child["modifier_id"] for child in effect.get("ability_modifiers") or [])
-    response = await game._guarded_report(lambda: _engine_query(keys), lambda lines: _instances(lines, identity, keys),
-                                          state="GameCore_Tuner")
+    response = await read_unit_modifiers(game, identity, keys)
     if response.get("status") in ("unknown", "error"):
         report["status"] = "partial"
         report["unknown_fields"].append("admiral.instances")
