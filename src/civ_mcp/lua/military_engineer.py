@@ -111,7 +111,25 @@ end
 '''
 
 
-CONSTRUCTION_ADVICE = BUILDER_FIELD + ENGINEER_SITE + '''
+TILE_PERMISSION = '''
+local function buildsAdjacent(improvement)
+ local expansion=GameInfo.Improvements_XP2 and GameInfo.Improvements_XP2[improvement.ImprovementType]
+ return expansion~=nil and expansion.BuildOnAdjacentPlot==true
+end
+local function canStart(unit,op,params,adjacent)
+ if params==nil then return UnitManager.CanStartOperation(unit,op,nil,false,OperationResultsTypes.NO_TARGETS) end
+ if adjacent then return UnitManager.CanStartOperation(unit,op,nil,params) end
+ return UnitManager.CanStartOperation(unit,op,nil,params,true)
+end
+'''
+
+
+CONSTRUCTION_ADVICE = BUILDER_FIELD + ENGINEER_SITE + TILE_PERMISSION + '''
+local function improvementAllowed(unit,info,x,y,adjacent)
+ local op=UnitOperationTypes
+ local hash=adjacent and GameInfo.UnitOperations.UNITOPERATION_BUILD_IMPROVEMENT_ADJACENT.Hash or op.BUILD_IMPROVEMENT
+ return canStart(unit,hash,{[op.PARAM_X]=x,[op.PARAM_Y]=y,[op.PARAM_IMPROVEMENT_TYPE]=info.Hash},adjacent)
+end
 local function constructionOptions(unit,owner,actor,charges,add)
  local x,y=unit:GetX(),unit:GetY()
  local builder=actor=="UNIT_BUILDER"

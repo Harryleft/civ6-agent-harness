@@ -399,7 +399,17 @@ def narrate_builder_tasks(report: lq.BuilderTaskReport) -> str:
             target = f" {t.resource}" if t.resource else ""
             city = f" city:{t.city_name}" if t.city_name else ""
             return f"  ({t.x},{t.y}): {t.improvement.lower()}{target}{city} [builder id:{t.nearest_builder_id}] {t.eligibility_note}"
-        act = f"repair {t.resource}" if t.resource_class == "pillaged" else f"{_w(t.resource, f'{t.resource} — ')}build {t.improvement.removeprefix('IMPROVEMENT_')}"
+        if t.eligibility_note == "NATIVE_ADJACENT_TILE_ELIGIBLE":
+            return f"  ({t.x},{t.y}): from adjacent tile, unit improve {t.nearest_builder_id} {t.improvement} --x {t.x} --y {t.y} {t.eligibility_note}"
+        if t.resource_class == "pillaged":
+            act = f"repair {t.resource}"
+        elif t.resource_class == "damaged_route":
+            act = "repair_route"
+        elif t.improvement == "UNKNOWN":
+            act = f"{t.resource} — improvement unknown"
+        else:
+            verb = "replace existing improvement with" if t.resource_class == "replacement" else "build"
+            act = f"{_w(t.resource, f'{t.resource} — ')}{verb} {t.improvement.removeprefix('IMPROVEMENT_')}"
         nearest = f" — nearest builder id:{t.nearest_builder_id}, hex distance {t.distance} (reachability unknown)" if t.nearest_builder_id >= 0 else ""
         return f"  ({t.x},{t.y}): {act} [city: {t.city_name}]{nearest}; {t.eligibility_note}"
     return render_lines(header, "Terrain/resource mapping is advisory; no remote operation checks. Distances are geometric, not path or reachability.", section(None, tasks, task_row), "", builders_sec)

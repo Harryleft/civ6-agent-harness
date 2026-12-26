@@ -494,7 +494,7 @@ for _,u in Players[id]:GetUnits():Members() do
        local link=improvementActors[ut] and improvementActors[ut][imp.ImprovementType]
        if (link and buildCharges==0 and link.ConsumesCharge~=false) or (not link and improvementActors[ut] and next(improvementActors[ut])) then return end
       end
-      if UnitManager.CanStartOperation(u,UnitOperationTypes.BUILD_IMPROVEMENT,nil,{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y,[UnitOperationTypes.PARAM_IMPROVEMENT_TYPE]=imp.Hash})==true then
+      if not buildsAdjacent(imp) and improvementAllowed(u,imp,x,y,false)==true then
        validImps[#validImps+1]=imp.ImprovementType
       end
      end)
@@ -1760,13 +1760,13 @@ local function emitTask(pri,px,py,imp,res,cls,city,note,repairHash)
  for _,b in ipairs(builders) do
   if b.kind=="UNIT_BUILDER" or (actors and actors[b.kind]) then
    local d=Map.GetPlotDistance(b.x,b.y,px,py)
+   if imp=="REPAIR_ROUTE" and b.x==px and b.y==py and b.ready==true and b.moves>0 then return end
    if d<nd then nid,nd=b.id,d end
    if repairHash and b.x==px and b.y==py and b.ready==true and b.moves>0 then
     local allowed=observed(function()
      local op=GameInfo.UnitOperations.UNITOPERATION_REPAIR
      local p=UnitOperationTypes
-     return UnitManager.CanStartOperation(b.unit,op.Hash,nil,
-      {[p.PARAM_X]=px,[p.PARAM_Y]=py,[p.PARAM_IMPROVEMENT_TYPE]=repairHash},true)
+     return canStart(b.unit,op.Hash,{[p.PARAM_X]=px,[p.PARAM_Y]=py,[p.PARAM_IMPROVEMENT_TYPE]=repairHash},false)
     end)
     if type(allowed)=="boolean" then
      note=allowed and "NATIVE_CURRENT_TILE_ELIGIBLE" or "NATIVE_CURRENT_TILE_DENIED"
@@ -1786,9 +1786,30 @@ for link in GameInfo.Improvement_ValidResources() do
   options[#options+1]=info; resourceImprovements[key]=options
  end
 end
-local allBuilderOptions={}
+local allBuilderOptions,adjacentOptions={},{}
 for imp in GameInfo.Improvements() do
- if buildable[imp.ImprovementType] then allBuilderOptions[#allBuilderOptions+1]=imp end
+ if buildable[imp.ImprovementType] then
+  local options=buildsAdjacent(imp) and adjacentOptions or allBuilderOptions
+  options[#options+1]=imp
+ end
+end
+local function adjacentImprovements(b)
+ if #adjacentOptions==0 then return end
+ for d=0,5 do
+  local plot=Map.GetAdjacentPlot(b.x,b.y,d)
+  if plot then
+   local x,y=plot:GetX(),plot:GetY()
+   if observed(function() return PlayersVisibility[me]:IsVisible(x,y) end)==true
+      and plot:IsImprovementPillaged()==false and not visibleHostile(me,x,y) then
+    for _,info in ipairs(adjacentOptions) do
+     if buildable[info.ImprovementType][b.kind] and info.Index~=plot:GetImprovementType()
+        and observed(function() return improvementAllowed(b.unit,info,x,y,true) end)==true then
+      emit("TASK","normal",x,y,info.ImprovementType,"","adjacent","",b.id,1,"NATIVE_ADJACENT_TILE_ELIGIBLE")
+     end
+    end
+   end
+  end
+ end
 end
 local function currentImprovements(plot,resource,installed,cityName,priority,resourceClass)
  local px,py=plot:GetX(),plot:GetY()
@@ -1797,18 +1818,16 @@ local function currentImprovements(plot,resource,installed,cityName,priority,res
   if builder.x==px and builder.y==py and builder.ready==true and builder.moves>0 then candidates[#candidates+1]=builder end
  end
  if #candidates==0 then return false end
+ local denied={}
  -- Native eligibility can allow a land-domain Industry on marine luxuries.
  local found,complete=false,#allBuilderOptions>0
  for _,info in ipairs(allBuilderOptions) do
   if info.Index~=installed then
    for _,builder in ipairs(candidates) do
     if buildable[info.ImprovementType][builder.kind] then
-     local allowed=observed(function()
-      local op=UnitOperationTypes
-      return UnitManager.CanStartOperation(builder.unit,op.BUILD_IMPROVEMENT,nil,
-       {[op.PARAM_X]=px,[op.PARAM_Y]=py,[op.PARAM_IMPROVEMENT_TYPE]=info.Hash})
-     end)
+     local allowed=observed(function() return improvementAllowed(builder.unit,info,px,py,false) end)
      if type(allowed)~="boolean" then complete=false end
+     if allowed==false then denied[info.ImprovementType]=true end
      if allowed==true then
       emit("TASK",priority or "normal",px,py,info.ImprovementType,resource and resource.ResourceType:gsub("^RESOURCE_","") or "",
        resourceClass or (installed>=0 and "replacement" or "none"),cityName,builder.id,0,"NATIVE_CURRENT_TILE_ELIGIBLE")
@@ -1820,7 +1839,7 @@ local function currentImprovements(plot,resource,installed,cityName,priority,res
   end
  end
  -- An exhaustive negative check must not fall back to static suggestions.
- return found or complete
+ return found or complete,denied
 end
 local resourceVisibilityKnown=true
 for _,city in Players[me]:GetCities():Members() do
@@ -1829,6 +1848,9 @@ for _,city in Players[me]:GetCities():Members() do
  if not complete then resourceVisibilityKnown=false end
  for _,plot in ipairs(territory) do
    local px,py=plot:GetX(),plot:GetY()
+   if observed(function() return plot:GetRouteType()>=0 and plot:IsRoutePillaged() end)==true then
+    emitTask("normal",px,py,"REPAIR_ROUTE","","damaged_route",cityName)
+   end
    if not plot:IsMountain() then
     local distIdx,impIdx,resIdx=plot:GetDistrictType(),plot:GetImprovementType(),knownResourceIndex(me,plot)
     if resIdx==nil then resourceVisibilityKnown=false end
@@ -1839,8 +1861,8 @@ for _,city in Players[me]:GetCities():Members() do
        local ii=GameInfo.Improvements[impIdx]
        emitTask("urgent",px,py,"REPAIR",(ii and ii.ImprovementType or "UNKNOWN"):gsub("IMPROVEMENT_",""),
         "pillaged",cityName,nil,ii and ii.Hash)
-      elseif pillaged==false and resIdx and resIdx>=0 and GameInfo.Resources[resIdx] then
-       currentImprovements(plot,GameInfo.Resources[resIdx],impIdx,cityName)
+      elseif pillaged==false and resIdx~=nil then
+       currentImprovements(plot,resIdx>=0 and GameInfo.Resources[resIdx] or nil,impIdx,cityName)
       end
      elseif resIdx and resIdx>=0 and impIdx<0 then
       local ri=GameInfo.Resources[resIdx]
@@ -1849,24 +1871,28 @@ for _,city in Players[me]:GetCities():Members() do
        local pri=({RESOURCECLASS_STRATEGIC="urgent",RESOURCECLASS_LUXURY="high",RESOURCECLASS_BONUS="high"})[rc] or "normal"
        local options=resourceImprovements[ri.ResourceType..":"..(plot:IsWater() and "DOMAIN_SEA" or "DOMAIN_LAND")] or {}
        local class=({RESOURCECLASS_STRATEGIC="strategic",RESOURCECLASS_LUXURY="luxury",RESOURCECLASS_BONUS="bonus"})[rc] or "unknown"
-       if currentImprovements(plot,ri,impIdx,cityName,pri,class) then
+       local current,denied=currentImprovements(plot,ri,impIdx,cityName,pri,class)
+       if current then
         options={}
        elseif #options==0 and rc~="RESOURCECLASS_LEY_LINE" then
         emitTask(pri,px,py,"UNKNOWN",rn,class,cityName,"RESOURCE_IMPROVEMENT_UNKNOWN")
        end
        for _,info in ipairs(options) do
-        emitTask(pri,px,py,info.ImprovementType,rn,class,cityName)
+        if not denied or not denied[info.ImprovementType] then
+         emitTask(pri,px,py,info.ImprovementType,rn,class,cityName)
+        end
        end
       end
      elseif impIdx<0 and (resIdx==nil or resIdx<0) then
-      local current=resIdx~=nil and currentImprovements(plot,nil,impIdx,cityName)
+      local current,denied
+      if resIdx~=nil then current,denied=currentImprovements(plot,nil,impIdx,cityName) end
       if not current and not plot:IsWater() then
        local fi,ti=plot:GetFeatureType(),plot:GetTerrainType()
        local tn,bestImp=(ti>=0 and GameInfo.Terrains[ti] and GameInfo.Terrains[ti].TerrainType or ""),nil
        if plot:IsHills() then bestImp="IMPROVEMENT_MINE"
        elseif fi>=0 then local f=GameInfo.Features[fi]; if (f and f.FeatureType or "")=="FEATURE_FOREST" then bestImp="IMPROVEMENT_LUMBER_MILL" end
        elseif tn~="TERRAIN_DESERT" and tn~="TERRAIN_SNOW" and tn~="TERRAIN_TUNDRA" then bestImp="IMPROVEMENT_FARM" end
-       if bestImp then emitTask("normal",px,py,bestImp,"","none",cityName) end
+       if bestImp and not (denied and denied[bestImp]) then emitTask("normal",px,py,bestImp,"","none",cityName) end
       end
      end
     end
@@ -1877,6 +1903,7 @@ emit("RESOURCE_VISIBILITY",resourceVisibilityKnown)
 for _,b in ipairs(builders) do
  emit("BUILDER",b.id,b.idx,b.x,b.y,b.charges,b.moves,b.ready)
  if b.kind=="UNIT_BUILDER" and b.ready==true and b.moves>0 then
+  adjacentImprovements(b)
   constructionOptions(b.unit,me,"UNIT_BUILDER",b.charges,function(kind,target,city)
    emit("TASK","normal",b.x,b.y,kind,target or "","builder_action",city and tostring(city) or "",
     b.id,0,"NATIVE_CURRENT_TILE_ELIGIBLE")
@@ -1909,6 +1936,9 @@ def parse_builder_tasks(lines: list[str]) -> BuilderTaskReport:
         if task.eligibility_note in {"NATIVE_CURRENT_TILE_ELIGIBLE", "NATIVE_CURRENT_TILE_DENIED"}:
             return (builder is not None and builder.ready is True and builder.moves > 0
                     and (task.x, task.y, task.distance) == (builder.x, builder.y, 0))
+        if task.eligibility_note == "NATIVE_ADJACENT_TILE_ELIGIBLE":
+            return (builder is not None and builder.ready is True and builder.moves > 0
+                    and task.distance == 1 and (task.x, task.y) != (builder.x, builder.y))
         if task.eligibility_note == "VISIBLE_HOSTILE_OCCUPANT":
             return task.nearest_builder_id == -1
         return task.nearest_builder_id == -1 or builder is not None

@@ -1,7 +1,7 @@
 from civ_mcp.lua.vampire import LUA_CASTLE_COST
 import re
 
-from civ_mcp.lua.military_engineer import BUILDER_FIELD
+from civ_mcp.lua.military_engineer import BUILDER_FIELD, TILE_PERMISSION
 from civ_mcp.lua.units import _matches_unit_id
 from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, one_row
 
@@ -14,22 +14,13 @@ _OPERATIONS = {'improve': ('BUILD_IMPROVEMENT', 'IMPROVED'), 'repair': ('REPAIR'
     'repair_route': ('REPAIR_ROUTE', 'ROUTE_REPAIRED'),
     'clear_contamination': ('CLEAR_CONTAMINATION', 'CONTAMINATION_CLEARED'),
     'build_route': ('BUILD_ROUTE', 'ROUTE_BUILT')}
-_CONTEXT = W_CORE + BUILDER_FIELD + '''
+_CONTEXT = W_CORE + BUILDER_FIELD + TILE_PERMISSION + '''
 local function integer(v) return wInt(v,0) end
 local function unitFor(owner,id)
  local unit=wUnit(owner,id,"UNIT_ID_CHANGED")
  local fullId=integer(unit:GetID())
  assert(id<65536 or fullId==id,"UNIT_ID_CHANGED")
  return unit
-end
-local function buildsAdjacent(improvement)
- local expansion=GameInfo.Improvements_XP2 and GameInfo.Improvements_XP2[improvement.ImprovementType]
- return expansion~=nil and expansion.BuildOnAdjacentPlot==true
-end
-local function canStart(unit,op,params,adjacent)
- if params==nil then return UnitManager.CanStartOperation(unit,op,nil,false,OperationResultsTypes.NO_TARGETS) end
- if adjacent then return UnitManager.CanStartOperation(unit,op,nil,params) end
- return UnitManager.CanStartOperation(unit,op,nil,params,true)
 end
 local function routeCosts(owner,unit)
  local info=GameInfo.Units[unit:GetType()]
