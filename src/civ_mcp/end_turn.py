@@ -12,6 +12,7 @@ from civ_mcp.game_lifecycle import visible_information_popups
 from civ_mcp.lua._helpers import native_integer
 from civ_mcp.lua.congress import build_congress_phase_query, parse_congress_phase
 from civ_mcp.lua.espionage import SPY_OPERATIONS
+from civ_mcp.lua.great_engineer import engineer_relocations
 from civ_mcp.lua.notifications import LUA_TURN_WORLD, build_interturn_receipts_query, build_turn_reopened_query, observe_end_turn_blocking, turn_event_history_lua
 from civ_mcp.lua.turn_readiness import build_turn_readiness_query
 from civ_mcp.pending import ObserverTiming, WorldIdentity, latch_scope_invalidation, scope_conflicts, world_conflict, world_identity
@@ -550,6 +551,7 @@ class TurnProgress:
         if self._scope_invalid: return self._scope_error()
         previous, token, world = self.baseline, self.attempt_token, self.world
         complete_submission(self.journal_id); self.reset()
+        relocations = []
         if (previous and token and world and after == before + 1 and previous.turn == before
                 and (previous.units or any(c.currently_building.startswith(("UNIT_", "PROJECT_")) for c in previous.cities.values()))):
             try:
@@ -611,6 +613,7 @@ class TurnProgress:
                     city = previous.cities.get(int(cid))
                     if city and city.owner_id == world[2] and city.currently_building == item:
                         previous.completed_after[city.city_id] = item
+                relocations = engineer_relocations(rows, token, previous)
             except (OSError, TimeoutError, LuaError, ValueError):
                 previous.completed_after.clear()
                 previous.captured_after.clear()
@@ -623,6 +626,8 @@ class TurnProgress:
                 previous.interceptors_after.clear()
         try: message = await gs.report_turn_advance(before, after, previous)
         except (OSError, TimeoutError, LuaError, ValueError): message = f"Turn {before} -> {after}\nPost-turn report unavailable; read game state to confirm changes."
+        if relocations:
+            message = "\n".join([message, *relocations])
         facts = {"from_turn": before, "to_turn": after, "submitted": True}
         try:
             rows = await gs.conn.execute_read(_scoped_outcome_query())

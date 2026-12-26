@@ -4,12 +4,14 @@
 
 首批单位　·　伟人　·　`UNIT_GREAT_ENGINEER`
 
-按人物选址与转城。每次激活核对消耗，奇观和航天项目按原城、原目标单独查进度或完工。
+按人物选址与转城。跨回合换位后核对本人、坐标和剩余次数。奇观和航天项目按原城、原目标单独查进度或完工。
 
 **确认边界**
 
 - 奇观和项目缺基线或更新延迟时，实际进度和溢出未知。长期修正不能单独归因。
-- 被俘撤退后仍缺把原单位和新位置关联起来的证据。
+- 相邻回合的同一请求中，己方名册和单位查询均匹配完整单位 ID、所有者、类别与个人编号，才关联新位置。次数重读，零与未知分开。换号、消失或身份冲突时不以同类新单位替代。
+- 只有指向本人的当次占领撤退通知才标注撤退。传送事件与新坐标相符可核对落点，另查己方市中心和原格可见敌军。单凭俘获、传送或位置变化不能确认原因。
+- 历史对局 T209→210 中，沙贾汉 2883584 从 (56,22) 移至波哥大 (56,20)，希腊线列步兵 5308428 同时移入原格。未见定向撤退通知，旧记录也无法单独核实伟人组件次数。
 
 实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。图中结论未经实机验证。
 
@@ -29,12 +31,23 @@ flowchart TD
     s11["末次使用后单位移除"]
     s12["遭捕获时可撤退"]
     s13["核对航天、建筑或科技"]
+    s14["同一工程师换位"]
+    s15["重读位置与激活次数"]
+    s16["落点与传送事件相符"]
+    s17["本人占领撤退通知"]
+    s18["只见换位，原因未知"]
     s0 -->|"招募后找到对应个人与<br/>新单位"| s1
     s1 -->|"个人要求在建奇观，<br/>逐地块查高亮"| s2
     s1 -.->|"其他个人按市中心、<br/>工业区等选址"| s3
     s1 -->|"次数为零或完整单位<br/>ID 已变"| s4
-    s1 -.->|"引擎允许被俘时撤退"| s12
-    s12 ==>|"撤退后重新定位与核对次数"| s1
+    s1 -.->|"敌军入格时可退往附近城市"| s12
+    s12 ==>|"实局定向通知仍缺样本"| s17
+    s1 -->|"相邻回合双查身份一致，<br/>坐标改变"| s14
+    s14 -->|"重新读取组件，零与未知分开"| s15
+    s14 -->|"通知目标、回合和文本相符"| s17
+    s14 -->|"仅见俘获、回城或原格敌军"| s18
+    s15 -->|"传送事件匹配完整 ID 和坐标"| s16
+    s15 -->|"仍有次数，按新位置重查"| s1
     s2 -->|"原生资格检查未通过"| s4
     s2 -->|"资格通过，尝试记录奇<br/>观基线"| s5
     s3 -->|"原生允许使用个人能力"| s5
@@ -51,6 +64,6 @@ flowchart TD
     s7 -->|"项目绑定原城与队列，<br/>其他奖励逐项查"| s13
 ```
 
-游戏规则与界面　`GreatPeople_Engineers.xml` · `SelectedUnit.lua` · `GreatPeoplePopup.lua`
+游戏规则与界面　`GreatPeople_Engineers.xml` · `Units.xml` · `Vanilla_zh_Hans_CN.xml` · `UnitPanel.lua` · `NotificationPanel.lua` · `UnitFlagManager.lua` · `SelectedUnit.lua` · `GreatPeoplePopup.lua`
 
-仓库实现与验证　[great_person_pool.py](../../src/civ_mcp/lua/great_person_pool.py) · [great_people.py](../../src/civ_mcp/lua/great_people.py) · [test_great_engineer_lifecycle.py](../../tests/test_great_engineer_lifecycle.py)
+仓库实现与验证　[great_person_pool.py](../../src/civ_mcp/lua/great_person_pool.py) · [great_people.py](../../src/civ_mcp/lua/great_people.py) · [test_great_engineer_lifecycle.py](../../tests/test_great_engineer_lifecycle.py) · [great_engineer.py](../../src/civ_mcp/lua/great_engineer.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [test_engineer_relocation.py](../../tests/test_engineer_relocation.py)

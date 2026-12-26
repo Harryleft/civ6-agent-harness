@@ -7,6 +7,7 @@ import uuid
 from civ_mcp.observation import Observation
 from civ_mcp.lua._helpers import SENTINEL
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
+from civ_mcp.lua.great_engineer import LUA_ENGINEER_TURN
 from civ_mcp.lua.models import GameNotification
 from civ_mcp.lua.espionage import SPY_OPERATIONS
 from civ_mcp.lua._query_lib import LUA_NOTIFICATION_IDS, LUA_PROMOTION_AVAILABLE
@@ -198,12 +199,14 @@ local readable=pcall(function()
     assert(integer(attempt.op) and integer(attempt.none) and integer(attempt.blocker) and attempt.none~=attempt.blocker)
 end)
 attempt.capable=readable
+ENGINEER_TURN_WATCH
 -- A mission can be cancelled by the engine during activation. Travel uses
 -- an off-map roster and is not evidence that the original unit has returned.
 local missions,spyOps={KNOWN_SPY_MISSIONS},{}
 pcall(function()
     for _,u in Players[me]:GetUnits():Members() do
         local info=GameInfo.Units[u:GetType()]
+        if info and info.UnitType=="UNIT_GREAT_ENGINEER" then pcall(trackEngineer,u) end
         if info and info.UnitType=="UNIT_SPY" and u:GetOwner()==me then
             local index=u:GetSpyOperation()
             local op=integer(index) and index>=0 and GameInfo.UnitOperations[index]
@@ -272,6 +275,7 @@ if not attempt.capable then retireAttempt(attempt) end
 retireAttempt(__civmcpProduction)
 local production={token=REQUEST_TOKEN,scope=nextScope,byCity={},captures={},combatDeaths={},airDefense={},airResults={},interceptors={},noticeIds={},handlers={}}
 __civmcpProduction=production
+watchEngineers(production)
 local function onProduction(owner,city,order,item,canceled)
     if __civmcpProduction~=production or not advance.entered or owner~=me or canceled~=false then return end
     if turnWorld()~=nextScope or not integer(city) or not integer(item) then return end
@@ -450,11 +454,14 @@ end
 local function onNotice(owner,id)
     if __civmcpProduction~=production or not advance.entered or owner~=me or not integer(id) then return end
     local scope=turnWorld()
-    if scope==advance.original or scope==nextScope then production.noticeIds[id]=true end
+    if scope==advance.original or scope==nextScope then
+        production.noticeIds[id]=true
+        if production.engineerNotice then pcall(production.engineerNotice,owner,id) end
+    end
 end
 for name,handler in pairs({CityProductionCompleted=onProduction,UnitCaptured=onCapture,UnitKilledInCombat=onCombatDeath,
     CombatVisBegin=onCombatBegin,UnitDamageChanged=onAircraftDamage,CombatVisEnd=onAirDefense,
-    StatusMessage=onCombatMessage,WMDDetonated=onDetonation,NotificationAdded=onNotice}) do
+    StatusMessage=onCombatMessage,WMDDetonated=onDetonation,NotificationAdded=onNotice,UnitTeleported=production.engineerTeleport}) do
     pcall(function()
         local event=Events[name]
         if type(event.Remove)=="function" then
@@ -476,7 +483,7 @@ attempt.returned=advance.returned
 if not advance.returned then print("END_TURN|UNKNOWN");return end
 print("END_TURN|SUBMITTED")
 print("{SENTINEL}")
-""".replace("KNOWN_SPY_MISSIONS", missions).replace("EXPECTED_TURN", expected).replace("EXPECTED_WORLD", world).replace("REQUEST_TOKEN", token).replace("{SENTINEL}", SENTINEL)
+""".replace("ENGINEER_TURN_WATCH", LUA_ENGINEER_TURN).replace("KNOWN_SPY_MISSIONS", missions).replace("EXPECTED_TURN", expected).replace("EXPECTED_WORLD", world).replace("REQUEST_TOKEN", token).replace("{SENTINEL}", SENTINEL)
 
 
 def build_interturn_receipts_query(token: str, world: tuple[str, int, int], turn: int) -> str:
@@ -511,6 +518,7 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
     if turnAttempt and turnAttempt.token==r.token and turnAttempt.returned and turnAttempt.began and not turnAttempt.invalid then
         if r.icbmNotice then print("ICBM_NOTICE|"..r.token) end
         for plot in pairs(r.detonations or {{}}) do print("VISIBLE_WMD|"..r.token.."|"..plot) end
+        if r.reportEngineers then pcall(r.reportEngineers) end
         for id,kind in pairs(r.stopped or {{}}) do
             pcall(function()
                 local u=UnitManager.GetUnit({world[2]},id%65536)
