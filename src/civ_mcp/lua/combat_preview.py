@@ -42,22 +42,20 @@ end
 LUA_SIEGE_FACTS = LUA_DENSE_LEN + r'''
 local siegeBefore
 local function akkadSuzerain(owner)
- local ids=PlayerManager.GetAliveMinorIDs()
- assert(_denseLen(ids))
- local diplo,absent=Players[owner]:GetDiplomacy(),"false"
- for _,id in ipairs(ids) do
-  assert(scopePlayer(id) and id~=owner)
-  if diplo:HasMet(id)==true then
+ local minors=PlayerManager.GetAliveMinors()
+ assert(_denseLen(minors))
+ for _,minor in ipairs(minors) do
+  local suzerain=minor:GetInfluence():GetSuzerain()
+  assert(suzerain==-1 or scopePlayer(suzerain))
+  if suzerain==owner then
+   local id=minor:GetID()
+   assert(scopePlayer(id) and id~=owner and Players[owner]:GetDiplomacy():HasMet(id)==true)
    local leader=PlayerConfigurations[id]:GetLeaderTypeName()
    assert(type(leader)=="string" and leader:match("^LEADER_"))
-   if leader=="LEADER_MINOR_CIV_AKKAD" then
-    local suzerain=Players[id]:GetInfluence():GetSuzerain()
-    assert(suzerain==-1 or scopePlayer(suzerain) and suzerain~=id)
-    return tostring(suzerain==owner)
-   end
-  else absent="-" end
+   if leader=="LEADER_MINOR_CIV_AKKAD" then return "true" end
+  end
  end
- return absent
+ return "false"
 end
 local function siegeFacts(owner,actorID,actorType,city)
  local x,y=city:GetX(),city:GetY()

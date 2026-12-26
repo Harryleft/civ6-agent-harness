@@ -269,7 +269,7 @@ end
 
 
 def test_no_ram_control_retains_native_estimate_and_outer_event_without_a_bonus_claim():
-    result = wall_attack(setup="ram.GetX=function()return 17 end;outer=6;PlayerManager={GetAliveMinorIDs=function()return {}end}")
+    result = wall_attack(setup="ram.GetX=function()return 17 end;outer=6;PlayerManager={GetAliveMinors=function()return {}end}")
     assert 'adjacent_rams_at_submit:none' in result
     assert 'adjacent_siege_towers_at_submit:none' in result
     assert 'akkad_suzerain_at_submit:false' in result
@@ -282,11 +282,11 @@ GameInfo.Units[4]={UnitType='UNIT_SIEGE_TOWER'}
 local tower=setmetatable({GetID=function()return 65540 end,GetType=function()return 4 end},{__index=ram})
 local other=setmetatable({GetID=function()return 65539 end,GetAbility=function()return nil end},{__index=ram})
 roster={unit,ram,other,tower}
-PlayerManager={GetAliveMinorIDs=function()return {7}end}
+PlayerManager={GetAliveMinors=function()return {Players[7]}end}
 local diplo=Players[0]:GetDiplomacy()
 Players[0].GetDiplomacy=function()return diplo end
 diplo.HasMet=function()return true end
-Players[7]={GetInfluence=function()return {GetSuzerain=function()return 0 end}end}
+Players[7]={GetID=function()return 7 end,GetInfluence=function()return {GetSuzerain=function()return 0 end}end}
 PlayerConfigurations[7]={GetLeaderTypeName=function()return 'LEADER_MINOR_CIV_AKKAD' end}
 """
 
@@ -307,7 +307,7 @@ def test_preview_and_receipt_keep_other_possible_sources_separate_from_qualified
     assert 'ram_bonus:unknown|ram_contribution:unknown' in result
 
 
-def test_unmet_minor_is_not_inspected_and_incomplete_roster_is_not_a_no_ram_control():
+def test_unmet_minor_identity_stays_hidden_and_incomplete_roster_is_not_a_no_ram_control():
     conn = siege()
     setup = MIXED_SUPPORT + """
 diplo.HasMet=function()return false end
@@ -397,3 +397,69 @@ end
     assert 'wall_damage_estimate:0|wall_damage_event:unknown|combat_wall_damage:0' in result
     assert 'ram_contribution:unknown' in result
     assert len(conn.operations) == 1 and conn.lua.eval('combat') is None
+
+
+@pytest.mark.parametrize('suzerain,expected', [('-1', False), ('2', False), ('nil', None)])
+def test_unmet_minor_does_not_hide_known_local_suzerainty_or_expose_a_foreign_identity(suzerain, expected):
+    setup = MIXED_SUPPORT + """
+diplo.HasMet=function()return false end
+PlayerConfigurations[7].GetLeaderTypeName=function()leaked=true end
+Players[7].GetInfluence=function()return {GetSuzerain=function()return """ + suzerain + """ end}end
+"""
+    conn = siege()
+    conn.lua.execute(setup)
+    assert preview(conn)['battering_ram']['akkad_suzerain'] is expected
+    assert conn.lua.eval('leaked') is None
+    expected_text = "unknown" if expected is None else "false"
+    assert f"akkad_suzerain_at_submit:{expected_text}|" in wall_attack(setup=setup)
+
+
+def test_same_city_out_in_out_replay_separates_the_pair_difference_from_one_event():
+    def run(near, estimate, actual):
+        conn = siege()
+        conn.lua.globals().near = near
+        conn.lua.globals().outer = estimate
+        conn.lua.globals().wallHit = actual
+        conn.lua.execute("""
+unitInfo.UnitType='UNIT_WARRIOR'
+local simulate=CombatManager.SimulateAttackInto
+CombatManager.SimulateAttackInto=function(...)
+ local preview=simulate(...)
+ preview.attacker.damage=35;preview.defender.damage=1
+ return preview
+end
+ram.GetX=function()return near and 18 or 17 end
+PlayerManager={GetAliveMinors=function()return {} end}
+CombatResultParameters.DAMAGE_FROM='dealt'
+CombatResultParameters.FINAL_DEFENSE_DAMAGE_TO='final'
+CombatResultParameters.MAX_DEFENSE_HIT_POINTS='cap'
+Events.Combat={Add=function(h)combat=h end,Remove=function()combat=nil end}
+Events.DistrictDamageChanged={Add=function(h)district=h end,Remove=function()district=nil end}
+local request=UnitManager.RequestOperation
+UnitManager.RequestOperation=function(...)
+ combat({attacker={id=unit:GetComponentID(),dealt=0,damage=36},
+  defender={id=center:GetComponentID(),dealt=36,damage=1,outer=wallHit,final=wallHit,cap=100}})
+ district(2,7,1,wallHit,0);district(2,7,0,1,0)
+ request(...)
+ wallHP=100-wallHit;cityHP=199;unit.GetDamage=function()return 36 end
+end
+""")
+        result = preview(conn)
+        assert result['battering_ram']['adjacent_unit_ids'] == ([131073] if near else [])
+        assert result['battering_ram']['adjacent_siege_tower_ids'] == []
+        receipt = asyncio.run(state_for(conn).attack_unit(1245192, 19, 16))
+        assert len(conn.operations) == 1
+        fields = dict(item.split(':', 1) for item in receipt.splitlines()[-1].split('|')[1:])
+        assert fields['garrison'] == '200->199' and fields['attacker_hp'] == '100->64'
+        assert fields.get('ram_candidates_at_submit') == ('131073' if near else None)
+        if near:
+            assert fields['ram_bonus'] == fields['ram_contribution'] == 'unknown'
+        observed = 100 - int(fields['wall'].split('->')[1])
+        assert int(fields['combat_wall_damage']) == int(fields['wall_damage_event']) == observed
+        assert int(fields['wall_damage_estimate']) == result['damage_to_walls']
+        return result['damage_to_walls'], observed
+
+    outside = run(False, 3, 4)
+    inside = run(True, 26, 27)
+    assert run(False, 3, 4) == outside
+    assert inside[0] - outside[0] == inside[1] - outside[1] == 23
