@@ -232,12 +232,17 @@ def turn_model(frame, config, *, focus=None):
         limits[key] = positive_amount(overview[key]) - positive_amount(reserve.get(key, 0))
         require(limits[key] >= 0, "Reserve exceeds balance")
     cities = {c["city_id"]: c for c in data["cities"]["cities"]}
-    queued = {c["currently_building"] for c in cities.values()}
+    queued = {label(c["currently_building"]) for c in cities.values()}
     unknown_queue = "QUEUE_CURRENT_ITEM_UNKNOWN" in queued
     milestones = {p["project_type"]: p for p in victory.get("space_projects", [])}
+    unique_projects = set(milestones)
     for k in data:
         if k.startswith("production_"):
             require(k in {f"production_{i}" for i in cities}, "Foreign production section")
+            for row in data[k]:
+                limit = row.get("max_player_instances")
+                if row["category"] == "PROJECT" and limit is not None and integer(limit, 1) == 1:
+                    unique_projects.add(label(row["item_name"]))
     groups, warnings, missing = [], [], []
     candidates, sites, quotes = {}, {}, {}
     wonder_sites, placed_wonders = {}, {}
@@ -289,12 +294,12 @@ def turn_model(frame, config, *, focus=None):
                     return omit(action, "missing_resource_cost_or_stock")
                 costs[resource] = integer(amount)
 
-        if item in milestones:
-            project = milestones[item]
-            if project["status"] == "completed" or (project.get("completed_count") or 0) > 0:
+        if item in unique_projects:
+            project = milestones.get(item, {})
+            if project.get("status") == "completed" or (project.get("completed_count") or 0) > 0:
                 return omit(action, "project_completed")
             if not action.startswith("keep:"):
-                if item in queued or project["status"] == "building":
+                if item in queued or project.get("status") == "building":
                     return omit(action, "project_already_queued")
                 if unknown_queue:
                     if "production_queues" not in missing:
@@ -302,7 +307,6 @@ def turn_model(frame, config, *, focus=None):
                     return omit(action, "unknown_project_queue")
             budget = "limit:" + item
             limits[budget] = min(limits.get(budget, 1), 1)
-            costs[budget] = 1
         if item in ("UNIT_TRADER", "UNIT_SPY") and not action.startswith("keep:"):
             roster, budget = ("trade", "new_traders") if item == "UNIT_TRADER" else ("spies", "new_spies")
             needed = []
@@ -327,7 +331,7 @@ def turn_model(frame, config, *, focus=None):
                 limits[budget] = 1
                 warnings.append(f"{item}: plan one purchase at the current price, then recheck all cities before buying another")
             costs[budget] = 1
-        if item in caps:
+        if "limit:"+item in limits:
             costs["limit:"+item] = 1
         if (any(gain) if isinstance(gain, list) else gain > 0):
             options.append(dict(name=action, gain=gain, cost=costs))
@@ -341,7 +345,7 @@ def turn_model(frame, config, *, focus=None):
 
     for city_id, city in cities.items():
         key = f"production_{city_id}"
-        current = label(city["currently_building"])
+        current = city["currently_building"]
         if current == "QUEUE_CURRENT_ITEM_UNKNOWN":
             warnings.append(f"Unknown queue in city {city_id}; check city list")
             continue

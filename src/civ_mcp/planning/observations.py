@@ -190,7 +190,7 @@ def _order_changes(a, b):
         (x, left), (y, right) = old[name], new[name]
         entry = changed(x, y, ("cost", "production_progress", "turns", "can_produce",
                                "production_reasons", "building_placement", "resume_site", "strategic_cost", "resource_upkeep",
-                               "population_rule"))
+                               "population_rule", "max_player_instances"))
         # Balances are player-wide and already reported in the overview.
         for currency in sorted(left.keys() | right.keys()):
             if currency in left and currency in right:
@@ -255,7 +255,7 @@ def changes(previous, current):
     cities_changed = {}
     for cid in sorted(a.keys() & b.keys()):
         x, y = a[cid], b[cid]
-        delta = changed(x, y, ("currently_building", "production_turns_left", "production",
+        delta = changed(x, y, ("currently_building", "queue_size", "production_turns_left", "production",
                                "population", "science", "culture", "gold", "housing", "amenities",
                                "loyalty", "loyalty_per_turn", "religion_majority_id", "food", "food_surplus",
                                "food_stored", "growth_threshold", "turns_to_grow", "turns_to_starvation",
