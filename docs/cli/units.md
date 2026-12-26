@@ -20,12 +20,14 @@ unit paradrop 851974 18 18 --dry-run
 | [战斗机](../units/UNIT_FIGHTER.md)巡逻 | `unit air-targets ID air-patrol` | `unit air-patrol ID X Y` 和 `unit deploy ID X Y` 共用部署操作，须核对坐标与拦截活动 |
 | 返航或转场 | `unit air-targets ID return-to-base` 或 `unit air-targets ID rebase` | 核对基地及驻机信息。返航还需确认结束拦截。城市和航母重叠时，单凭坐标无法确认登舰 |
 
-跨回合报告分别列出有参与证据的防空单位和拦截机。没有收到事件时无法判断是否参战。即使身份匹配，也不能由此推算单架飞机或单门防空炮造成的伤害。
+跨回合报告分别列出防空单位和拦截机。可见敌机在同一场回放中的受损量单独报告。只有阵亡事件中的双方玩家与完整编号都吻合、来源无冲突且原机槽为空，才向防空单位记一次击落。即使确认击落，也不能把所有伤害算给它。洲际导弹拦截提示和可见核爆点都不提供拦截者编号。
+
+[导弹巡洋舰](../units/UNIT_MISSILE_CRUISER.md)可区分自卫和掩护友舰。[航母](../units/UNIT_AIRCRAFT_CARRIER.md)消失后，按上一回合的甲板名单核对各机的机主、完整编号、现驻地与损毁通知。舰机同回合消失不能证明连带损失。
 
 ## 演出、战斗和核武
 
 - [摇滚乐队](../units/UNIT_ROCK_BAND.md)先查 `unit rock-band ID`，确认当前场地允许演出。需要命名时用 `unit name-rock-band ID "乐队名"`。用 `unit concert ID` 演出后，核对旅游业绩及乐队存续或解散的证据。总旅游业绩不能按文明拆分。
-- `unit combat-preview ID X Y` 读取原生预估。攻城时分开显示城墙和目标伤害。波斯长生军近战预览加 `--immortal-melee`，实际近战使用 `unit immortal-melee ID X Y`。战后分别读取血量、移动力和剩余攻击次数。选择下一次行动时重新检查资格。
+- `unit combat-preview ID X Y` 读取原生预估。攻城时分开显示城墙和目标伤害。波斯长生军近战预览加 `--immortal-melee`，实际近战使用 `unit immortal-melee ID X Y`。战后分别读取血量、移动力和剩余攻击次数。近战攻城另列[破城槌](../units/UNIT_BATTERING_RAM.md)候选、预计墙伤和与实际变化吻合的外防事件。选择下一次行动时重新检查资格。
 - `unit wmd-status` 读取游戏内两类库存、投送单位和发射井。只有明确选择来源、类型和可见目标才会提交。普通攻击不会自动改用核武，可能引发新战争时拒绝。单位指令为 `unit nuclear-strike ID X Y` 或 `unit thermonuclear-strike ID X Y`。发射井指令为 `city silo-strike CITY SX SY ACTION X Y`，其中 `SX SY` 是井的位置，`ACTION` 用 `nuclear_strike` 或 `thermonuclear_strike`。核实同次启动、对应库存减少一件和目标效果。只看到库存减少时，仍保留结果未知。
 
 ## 其他常用入口
@@ -34,9 +36,10 @@ unit paradrop 851974 18 18 --dry-run
 | --- | --- |
 | `unit tasks` | 核对建造者位置和施工建议。收获、植树、加速奇观分别用 `unit harvest-resource ID`、`unit plant-forest ID`、`unit wonder-production ID` |
 | `trade origins ID` | 找到商人可转入的自有城市。商人已有路线时先核对在途状态 |
-| `great-person advisor ID` | 查看伟人身份、被动、激活与转移候选。激活成功与取得具体奖励分别核对 |
-| `unit artifact-choices` | 核对考古学家、所属博物馆空槽和待选文物 |
-| `unit formations ID` | 查询可合编或护卫的搭档 |
+| `great-person advisor ID` | 查看伟人身份、激活与转移候选。大作家另列已核实作品和待核标题 |
+| `great-person history` | 比较本方海军统帅的修正实例与持有能力的军舰。招募记录本身不能证明退役 |
+| `unit artifact-choices` | 核对待选文物、本会话出土数、入藏数和博物馆空槽。个人余量未知 |
+| `unit formations ID` | 查询候选搭档。若观察到成组事件且双人身份仍吻合，另列当前护卫和成组回合 |
 | `city formation-production CITY UNIT_INFANTRY` | 查询生产和购买报价。用 `city train-formation CITY UNIT_INFANTRY corps production` 指定生产军团。排队成功后仍需等待完工 |
 | `unit mode-actions ID`、`unit scenario-actions ID` | 读取当前模式或情景提供的原生命令、条件和目标 |
 | `city heroes CITY` | 读取已发现英雄、奉献项目和起源城市召回条件 |
