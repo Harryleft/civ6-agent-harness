@@ -12,8 +12,8 @@ class CruiserTurn(AirDefenseTurn):
         super().__init__(event)
         self.native.lua.execute("""
 CombatVisType.ATTACKER=0;CombatVisType.DEFENDER=1
-GameInfo.Units[8]={UnitType='UNIT_MISSILE_CRUISER',Domain='DOMAIN_SEA'}
-GameInfo.Units[9]={UnitType='UNIT_AIRCRAFT_CARRIER',Domain='DOMAIN_SEA'}
+GameInfo.Units[8]={UnitType='UNIT_MISSILE_CRUISER',Domain='DOMAIN_SEA',FormationClass='FORMATION_CLASS_NAVAL'}
+GameInfo.Units[9]={UnitType='UNIT_AIRCRAFT_CARRIER',Domain='DOMAIN_SEA',FormationClass='FORMATION_CLASS_NAVAL'}
 ship={id=327683,GetID=unit.GetID,GetOwner=unit.GetOwner,GetType=function()return 9 end}
 carrier={playerID=0,componentType=7,componentID=ship.id}
 fighter={playerID=0,componentType=7,componentID=262148}

@@ -2072,6 +2072,8 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         for x, y in before.visible_wmd_after:
             add(1, "combat", f"Visible WMD detonation at ({x},{y}).")
         for uid, ub in before.units.items():
+            for damage in sorted(before.cruiser_defense_after.get(uid, ())):
+                add(2, "unit", f"Your {ub.name} ({ub.unit_type}, id:{uid}) dealt {damage} damage in air self-defense.")
             if uid in before.air_defense_after:
                 message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) participated in anti-air defense."
                 for ship in sorted(before.naval_defenders_after.get(uid, ())):

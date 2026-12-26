@@ -4,15 +4,15 @@
 
 首批单位　·　海军　·　`UNIT_MISSILE_CRUISER`
 
-导弹巡洋舰可远攻和合编。回合报告区分本舰自卫与掩护另一艘己方舰艇，来袭飞机的受损量和本舰击落分别核实。
+导弹巡洋舰可远攻和合编。空袭本舰时读受击方的反击伤害，掩护友舰时读防空方。两种角色都要核对本舰完整 ID。
 
 **确认边界**
 
-- 同一条 `CombatVisEnd` 回放中，`ANTI_AIR` 标识防空舰，`DEFENDER` 标识受击方。双方均为己方舰艇且完整 ID 与类型匹配回合初名册时，可区分本舰自卫和掩护友舰。重复回放只报一次，缺少受击方时只报参战。没有回放也不能断定未参战。
-- `UnitDamageChanged` 提供受损单位和伤害变化。回放起止须匹配本舰和来袭飞机。若阵亡事件中的双方玩家与完整单位编号均吻合，来源无冲突且原机槽位为空，才报告本舰击落。即使证实击落，仍不能分摊本舰造成的伤害。
-- 历史对局秦始皇山地图 T299 和 T366 的 (42,26) 均见俄方巡洋舰，完整 ID 不同。这两次可见威胁记录无法证明同一艘舰持续在场或参与防空。
+- T186 实机记录 `phaseA/debug.jsonl` 第 166、169 条中，巡洋舰 10485776 受损 46。`ANTI_AIR` 为空，`Events.Combat` 的 `DEFENDER.DAMAGE_FROM` 为 21，来袭飞机生命从 100 降至 79。回合报告核对空战类型、双方单位身份、本舰类型和编制。只报本舰的正值输出，数值不得超过来袭方受损量。同舰同值去重，不推算次数和总伤害。
+- 第 190、193 条中，同舰掩护相邻装甲舰 10551302。`ANTI_AIR.DAMAGE_FROM` 为 71，受击舰反击为 0。装甲舰在 `CombatVisEnd` 前已移除。若原槽为空，须由回合初海军名册、同场受击方和阵亡事件共同确认。海军统帅虽属海域单位，编制为平民，不能认作军舰。
+- 第 300、354、390 条中，巡洋舰反击航母近战，均不计防空。`UnitDamageChanged` 只能证明受损量。缺少角色输出时不分摊伤害。击落另核阵亡双方、完整编号、回放起止和原机槽位。缺事件保留未知。
 
-实线为离线验证，粗线为证据不足。图中结论未经实机验证。
+实线为离线验证，粗线为证据不足。实机样本来自进攻方。己方防守的跨回合报告已离线重放，尚待实机验收。
 
 ```mermaid
 flowchart TD
@@ -35,16 +35,22 @@ flowchart TD
     s16["核对同次空袭"]
     s17["来袭飞机受损"]
     s18["本舰击落来袭飞机"]
+    s19["本舰自卫伤害已确认"]
+    s20["受掩护舰已沉没"]
     s0 -->|"核对新舰完整 ID<br/>和类型"| s1
     s1 -->|"读取基础防空值与<br/>当前防空值"| s2
-    s2 -->|"跨回合事件与<br/>本舰防空角色匹配"| s3
+    s2 -->|"空袭中本舰为受击方<br/>完整身份与反击值核实"| s13
+    s13 -->|"本舰正值输出<br/>不超过来袭方受损量"| s19
+    s2 -->|"同场防空角色为本舰"| s3
     s3 -->|"同场受击方是本舰"| s13
     s3 -->|"同场受击方是另一己舰"| s14
+    s3 -->|"同场受击舰已移除<br/>原槽为空且阵亡相符"| s20
+    s20 -->|"回合初舰种与完整编号匹配"| s14
     s3 -->|"受击方未核实，只报参战"| s1
     s3 -->|"起止双方完整身份吻合"| s16
     s16 -->|"可见敌机伤害值上升"| s17
     s16 -->|"阵亡来源匹配且原槽为空"| s18
-    s17 ==>|"缺少本舰单独造成的伤害值"| s15
+    s17 ==>|"缺少有效角色输出"| s15
     s1 -->|"超出当前射程、<br/>射程未知或资格不足"| s4
     s1 -->|"目标可见且敌对，<br/>有攻击次数并获原生许可"| s5
     s5 -->|"同一目标掉血或城墙受损"| s6
@@ -62,6 +68,6 @@ flowchart TD
     s11 -->|"跨回合迟到事件或<br/>槽位换代，禁止补认"| s12
 ```
 
-游戏规则与界面　`Units.xml` · `UnitFlagManager.lua:1558,1714–1745` · `UnitPanel.lua:3352,3575–3585` · `NotificationPanel.lua:1811`
+游戏规则与界面　`Units.xml:761,815,842` · `UnitFlagManager.lua:1072–1075,1714–1745` · `UnitPanel.lua:1726,3352,3575–3585` · `NotificationPanel.lua:1811`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_defence.py](../../tests/test_air_defence.py) · [test_naval_air_defence.py](../../tests/test_naval_air_defence.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [missile_cruiser.py](../../src/civ_mcp/lua/missile_cruiser.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_defence.py](../../tests/test_air_defence.py) · [test_naval_air_defence.py](../../tests/test_naval_air_defence.py) · [test_missile_cruiser.py](../../tests/test_missile_cruiser.py)

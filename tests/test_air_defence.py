@@ -300,6 +300,7 @@ def test_result_without_matching_participation_cannot_claim_a_kill(clock):
 def test_cruiser_self_defense_and_enemy_aircraft_with_same_full_id(victim, killer, credited, clock):
     conn = raid(f"""
 GameInfo.Units[8].Domain='DOMAIN_SEA'
+GameInfo.Units[8].FormationClass='FORMATION_CLASS_NAVAL'
 attacker.componentID=aa.componentID
 plane.GetID=function() return aa.componentID end
 local lookup=UnitManager.GetUnit

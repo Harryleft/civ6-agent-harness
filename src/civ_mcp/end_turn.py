@@ -13,6 +13,7 @@ from civ_mcp.lua._helpers import native_integer
 from civ_mcp.lua.congress import build_congress_phase_query, parse_congress_phase
 from civ_mcp.lua.espionage import SPY_OPERATIONS
 from civ_mcp.lua.great_engineer import engineer_relocations
+from civ_mcp.lua.missile_cruiser import cruiser_defenses
 from civ_mcp.lua.notifications import LUA_TURN_WORLD, build_interturn_receipts_query, build_turn_reopened_query, observe_end_turn_blocking, turn_event_history_lua
 from civ_mcp.lua.turn_readiness import build_turn_readiness_query
 from civ_mcp.pending import ObserverTiming, WorldIdentity, latch_scope_invalidation, scope_conflicts, world_conflict, world_identity
@@ -598,6 +599,7 @@ class TurnProgress:
                     uid for uid, actor in previous.units.items()
                     if f"AIR_DEFENSE|{token}|{uid}|{actor.unit_type}" in air_events
                 )
+                previous.cruiser_defense_after = cruiser_defenses(rows, token, previous)
                 naval_pairs = tagged_parts(rows, "NAVAL_DEFENSE|")
                 roster = {str(uid): actor for uid, actor in previous.units.items()} if naval_pairs else {}
                 for pair in naval_pairs:
@@ -631,6 +633,7 @@ class TurnProgress:
                 previous.exploration_after.clear()
                 previous.combat_deaths_after.clear()
                 previous.air_defense_after.clear()
+                previous.cruiser_defense_after.clear()
                 previous.naval_defenders_after.clear()
                 previous.air_defense_results.clear()
                 previous.interceptors_after.clear()

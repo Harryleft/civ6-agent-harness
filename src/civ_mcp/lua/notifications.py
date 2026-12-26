@@ -10,6 +10,7 @@ from civ_mcp.lua.air_damage import LUA_AIR_DAMAGE
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua.great_engineer import LUA_ENGINEER_TURN
 from civ_mcp.lua.models import GameNotification
+from civ_mcp.lua.missile_cruiser import LUA_CRUISER_DEFENSE, LUA_NAVAL_ROSTER
 from civ_mcp.lua.espionage import SPY_OPERATIONS
 from civ_mcp.lua._query_lib import LUA_NOTIFICATION_IDS, LUA_PROMOTION_AVAILABLE
 from civ_mcp.lua.turn_readiness import LUA_CITY_RANGE, LUA_TURN_READINESS
@@ -100,7 +101,7 @@ def build_end_turn(expected_turn: int | None = None, expected_world: tuple[str, 
     missions = ",".join(f"{op}={json.dumps(action)}" for action, op in SPY_OPERATIONS.items() if action != "TRAVEL")
     expected = "Game.GetCurrentGameTurn()" if expected_turn is None else str(int(expected_turn))
     world = "nil" if expected_world is None else repr("|".join(map(str, expected_world)))
-    return LUA_TURN_WORLD + LUA_TURN_READINESS + LUA_AIR_DAMAGE + """
+    return (LUA_TURN_WORLD + LUA_TURN_READINESS + LUA_AIR_DAMAGE + """
 local expected = EXPECTED_TURN
 local expectedWorld = EXPECTED_WORLD
 local function scopeReason()
@@ -150,6 +151,7 @@ end
 reason = scopeReason()
 if reason then stop(reason); return end
 local function retireAttempt(r)
+    if r and r.retireCruiser then pcall(r.retireCruiser);r.retireCruiser=nil end
     if r and r.handlers then
         for name,handler in pairs(r.handlers) do pcall(function() Events[name].Remove(handler) end) end
         r.handlers={}
@@ -201,12 +203,14 @@ local readable=pcall(function()
 end)
 attempt.capable=readable
 ENGINEER_TURN_WATCH
+""" + LUA_NAVAL_ROSTER + """
 -- A mission can be cancelled by the engine during activation. Travel uses
 -- an off-map roster and is not evidence that the original unit has returned.
 local missions,spyOps={KNOWN_SPY_MISSIONS},{}
 pcall(function()
     for _,u in Players[me]:GetUnits():Members() do
         local info=GameInfo.Units[u:GetType()]
+        if info and info.Domain=="DOMAIN_SEA" then pcall(trackShip,u,info) end
         if info and info.UnitType=="UNIT_GREAT_ENGINEER" then pcall(trackEngineer,u) end
         if info and info.UnitType=="UNIT_SPY" and u:GetOwner()==me then
             local index=u:GetSpyOperation()
@@ -394,19 +398,17 @@ local function onCombatDeath(owner,id,killer,source)
     local scope=turnWorld()
     if scope==advance.original or scope==nextScope then production.combatDeaths[id]=true end
 end
+""" + LUA_CRUISER_DEFENSE + """
 local function navalDefender(data,id,kind)
     local key=CombatVisType.DEFENDER
     if key==nil or key==CombatVisType.ATTACKER or key==CombatVisType.INTERCEPTOR then return end
     local side=data[key]
     if type(side)~="table" or side.playerID~=me or side.componentType~=ComponentType.UNIT then return end
     local target=side.componentID
-    if not integer(target) or target<0 then return end
-    local ship=UnitManager.GetUnit(me,target%65536)
-    if not ship or ship:GetOwner()~=me or ship:GetID()~=target then return end
-    local info=GameInfo.Units[ship:GetType()]
-    if not info or info.Domain~="DOMAIN_SEA" or type(info.UnitType)~="string" or not info.UnitType:match("^UNIT_[A-Z0-9_]+$") then return end
+    local targetType=shipType(target,true)
+    if not targetType or shipType(id)~=kind then return end
     production.navalDefense=production.navalDefense or {}
-    production.navalDefense[id.."|"..kind.."|"..target.."|"..info.UnitType]=true
+    production.navalDefense[id.."|"..kind.."|"..target.."|"..targetType]=true
 end
 local function onAirDefense(data)
     local r=raid
@@ -514,13 +516,14 @@ attempt.returned=advance.returned
 if not advance.returned then print("END_TURN|UNKNOWN");return end
 print("END_TURN|SUBMITTED")
 print("{SENTINEL}")
-""".replace("ENGINEER_TURN_WATCH", LUA_ENGINEER_TURN).replace("KNOWN_SPY_MISSIONS", missions).replace("EXPECTED_TURN", expected).replace("EXPECTED_WORLD", world).replace("REQUEST_TOKEN", token).replace("{SENTINEL}", SENTINEL)
+""").replace("ENGINEER_TURN_WATCH", LUA_ENGINEER_TURN).replace("KNOWN_SPY_MISSIONS", missions).replace("EXPECTED_TURN", expected).replace("EXPECTED_WORLD", world).replace("REQUEST_TOKEN", token).replace("{SENTINEL}", SENTINEL)
 
 
 def build_interturn_receipts_query(token: str, world: tuple[str, int, int], turn: int) -> str:
     scope = json.dumps("|".join(map(str, (*world, turn))))
     return LUA_TURN_WORLD + f'''local r=__civmcpProduction
 if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.scope then
+    if r.retireCruiser then pcall(r.retireCruiser);r.retireCruiser=nil end
     for name,handler in pairs(r.handlers) do pcall(function() Events[name].Remove(handler) end) end
     local advance=__civmcpAdvance
     if not advance or advance.token~=r.token or advance.invalid then print("{SENTINEL}");return end
@@ -530,6 +533,7 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
     for id in pairs(r.combatDeaths or {{}}) do print("COMBAT_DEATH|"..r.token.."|"..id) end
     if advance.began then
         for id,kind in pairs(r.airDefense or {{}}) do if kind then print("AIR_DEFENSE|"..r.token.."|"..id.."|"..kind) end end
+        for hit in pairs(r.cruiserDefense or {{}}) do print("CRUISER_DEFENSE|"..r.token.."|"..hit) end
         for pair in pairs(r.navalDefense or {{}}) do print("NAVAL_DEFENSE|"..r.token.."|"..pair) end
         for _,raid in ipairs(r.airResults or {{}}) do
             if r.airDefense[raid.battery]==raid.kind then
