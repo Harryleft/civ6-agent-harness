@@ -83,22 +83,30 @@ local function siegeCityIdentity(r)
   end
  end
 end
-local function siegeEligible(r,actor)
+local function siegeTargetReady(r,actor,a)
+ if not r.melee then
+  local reach=nativeAttackRange(actor)
+  assert(reach and reach>0,"ATTACK_RANGE_UNKNOWN")
+  assert(Map.GetPlotDistance(a.x,a.y,r.x,r.y)<=reach,"OUT_OF_RANGE")
+ end
+ local known,allowed=pcall(function() return UnitManager.CanStartOperation(actor,r.operation,nil,r.params) end)
+ assert(known and type(allowed)=="boolean","ATTACK_ELIGIBILITY_UNKNOWN")
+ assert(allowed,"NATIVE_TARGET_REFUSED")
+end
+local function siegeEligible(r,actor,final)
  assert(sameScope(r) and UI.IsGameCoreBusy()==false,"SCOPE_OR_CORE_UNKNOWN");assert(PlayersVisibility[r.owner]:IsVisible(r.x,r.y)==true,"TARGET_NOT_VISIBLE")
  local a=siegeActor(actor);eqFields(a,r.actor,{"owner","id","unitType","x","y","attacks","hp"},"ACTOR_CHANGED");assert(siegeSame(a.component,r.actor.component),"ACTOR_COMPONENT_CHANGED")
  local s=siegeCity(r.x,r.y);eqFields(s,r.city,{"owner","id","district","wall","garrison"},"CITY_CHANGED");assert(siegeSame(s.center,r.city.center),"CENTER_CHANGED")
  assert(s.owner~=r.owner and Players[r.owner]:GetDiplomacy():IsAtWarWith(s.owner)==true,"NOT_AT_WAR")
  assert(actor:GetAttacksRemaining()>0 and (r.operation==UnitOperationTypes.AIR_ATTACK or actor:GetMovesRemaining()>0),"NO_ATTACKS_OR_MOVES")
  local war=CombatManager.IsAttackChangeWarState(a.component,r.x,r.y);assert(war==nil or type(war)=="table" and next(war)==nil,"WAR_STATE_CHANGE")
- if r.melee then local code,reason=meleeAttackEligibility(actor,r.params);assert(code==nil,reason or code)
- else
-  assert(type(r.range)=="number" and r.range>0,"ATTACK_RANGE_UNKNOWN")
-  assert(Map.GetPlotDistance(a.x,a.y,r.x,r.y)<=r.range,"OUT_OF_RANGE")
- end
- assert(UnitManager.CanStartOperation(actor,r.operation,nil,r.params)==true,"NATIVE_TARGET_REFUSED")
+ if r.melee then local code,reason=meleeAttackEligibility(actor,r.params);assert(code==nil,reason or code) end
+ siegeTargetReady(r,actor,a)
  local pv=CombatManager.SimulateAttackInto(a.component,r.combatType,r.x,r.y);assert(type(pv)=="table","PREVIEW_UNKNOWN")
  local atk,def=pv[CombatResultParameters.ATTACKER],pv[CombatResultParameters.DEFENDER]
  assert(type(atk)=="table" and siegeSame(atk[CombatResultParameters.ID],a.component) and type(def)=="table" and siegeSame(def[CombatResultParameters.ID],s.center),"PREVIEW_TARGET_CHANGED")
+ -- Support or permission can change during observer installation or the last preview.
+ if final and not r.melee then siegeTargetReady(r,actor,a) end
  local after=siegeCity(r.x,r.y);eqFields(after,s,{"owner","id","district","wall","garrison"},"CITY_CHANGED")
  assert(siegeSame(after.center,s.center) and sameScope(r),"FINAL_IDENTITY_CHANGED")
  eqFields(siegeActor(actor),a,{"owner","id","unitType","x","y","attacks","hp"},"ACTOR_CHANGED")
@@ -116,7 +124,7 @@ if siegeTarget then
 __CONTEXT__
  local ok,r=pcall(function()
   local prior=__civmcpSiege;assert(not prior or prior.closed,"PRIOR_SIEGE_UNRESOLVED")
-  local r=wScope(me,{token=__TOKEN__,x=__X__,y=__Y__,handlers={},melee=not isRanged and not isAir,range=attackRange})
+  local r=wScope(me,{token=__TOKEN__,x=__X__,y=__Y__,handlers={},melee=not isRanged and not isAir})
   r.actor=siegeActor(unit);assert(r.actor.id%65536==__UNIT__%65536 and (__UNIT__<65536 or r.actor.id==__UNIT__),"ACTOR_CHANGED");r.city=siegeCity(r.x,r.y)
   local hulls={UNIT_SLOOP=true,UNIT_BRIGANTINE=true,UNIT_GALLEON=true}
   if hulls[unitInfo.UnitType] and r.civ:match("^CIVILIZATION_PIRATES_SCENARIO_") then
@@ -152,7 +160,7 @@ __CONTEXT__
   if id==r.actor.id and wOwnerEvent(r,__civmcpSiege,owner) then r.removed=true end
  end
  local armed=wArm(r)
- local final,reason=pcall(function() assert(armed,"OBSERVER_UNKNOWN");local known,w=pcall(function() return Game.GetWinningTeam() end);r.activeBefore=known and scopeInteger(w) and w==-1;siegeEligible(r,unit) end)
+ local final,reason=pcall(function() assert(armed,"OBSERVER_UNKNOWN");local known,w=pcall(function() return Game.GetWinningTeam() end);r.activeBefore=known and scopeInteger(w) and w==-1;siegeEligible(r,unit,true) end)
  if not final then r.closed=true;wRetire(r);print("ERR:UNIT_CITY_ATTACK_REFUSED|"..tostring(reason));print("__END__");return end
  r.entered=true;local requested,reason=pcall(function() return UnitManager.RequestOperation(unit,r.operation,r.params) end);r.returned=requested and reason~=false
  if r.returned then print("OK:UNIT_CITY_ATTACK_REQUESTED|"..r.token) else print("ERR:OUTCOME_UNKNOWN|CITY_ATTACK_ENTERED|"..tostring(reason)) end

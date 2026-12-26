@@ -35,6 +35,7 @@ def close_units(units):
         if unit.unit_type == "UNIT_MISSIONARY":
             unit.native_can_spread = False
         unit.targets, unit.valid_improvements = [], []
+        unit.attacks_remaining = unit.ranged_attack = None
         if unit.unit_type in ("UNIT_NATURALIST", "UNIT_CANADA_MOUNTIE"):
             unit.park_candidates, unit.can_designate_park = [], False
         if unit.priority_targets is not None:

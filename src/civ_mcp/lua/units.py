@@ -18,7 +18,7 @@ from civ_mcp.lua.district_target import LUA_DISTRICT_TARGET
 from civ_mcp.lua.immortal import LUA_IMMORTAL, LUA_IMMORTAL_ADVICE
 from civ_mcp.lua.models import (BuilderInfo, BuilderTask, BuilderTaskReport, CombatEstimate,
                                 PathingEstimate, ThreatInfo, UnitInfo)
-from civ_mcp.lua.resource_facts import LUA_BUILDER_TYPES, parse_resource_cost
+from civ_mcp.lua.resource_facts import LUA_BUILDER_TYPES, LUA_BASE_UNIT_UPKEEP, parse_resource_cost
 from civ_mcp.lua.siege import LUA_SIEGE_LIVING
 from civ_mcp.lua.vampire import LUA_VAMPIRE_STATE
 from civ_mcp.lua.turn_readiness import LUA_TURN_READINESS
@@ -32,6 +32,10 @@ local function unitAttacksRemaining(unit)
 end
 local function gdrCityCapture(unitType,wall,garrison,distance)
  return unitType=="UNIT_GIANT_DEATH_ROBOT" and wall==0 and garrison==0 and distance==1
+end
+local function nativeAttackRange(unit)
+ local ok,v=pcall(function() return unit:GetRange() end)
+ if ok and type(v)=="number" and v>=0 and v<math.huge and v==math.floor(v) then return v end
 end
 local function classifyUnitAttack(unit,immortalMelee,gdrMelee)
  local info=GameInfo and GameInfo.Units and GameInfo.Units[unit:GetType()]
@@ -47,7 +51,8 @@ local function classifyUnitAttack(unit,immortalMelee,gdrMelee)
  end
  -- Rules can establish capability, but only GetCombat reflects a hero's current era.
  local combat,nativeCombat=strength("GetCombat","Combat")
- local ranged,bombard=strength("GetRangedCombat","RangedCombat"),strength("GetBombardCombat","Bombard")
+ local ranged=strength("GetRangedCombat","RangedCombat")
+ local bombard,nativeBombard=strength("GetBombardCombat","Bombard")
  -- Red Death permits both modes. Never change a requested ranged attack
  -- to a melee charge just because the ranged target was refused.
  if gdrMelee then
@@ -55,15 +60,14 @@ local function classifyUnitAttack(unit,immortalMelee,gdrMelee)
   return nil
  end
  -- Current native range includes support and modifiers; a base value is not its upper bound.
- local rangeOK,range=pcall(function() return unit:GetRange() end)
- if not rangeOK or not valid(range) then range=nil end
+ local range=nativeAttackRange(unit)
  if isImmortal(info) then
   if ranged and ranged>0 then return "RANGED",info,range end
   return nil
  end
  if info.Domain=="DOMAIN_AIR" then if (combat and combat>0) or (ranged and ranged>0) or (bombard and bombard>0) then return "AIR",info,range end
  elseif ranged~=nil and bombard~=nil then
-  if bombard>ranged and bombard>0 then return "BOMBARD",info,range end
+  if bombard>ranged and bombard>0 then return "BOMBARD",info,range,nil,nativeBombard end
   if ranged>0 or bombard>0 then return "RANGED",info,range end
   if combat and combat>0 then return "MELEE",info,range,nativeCombat end
  end
@@ -157,23 +161,48 @@ end
 """
 
 
+_ACTIVITIES = ("AWAKE", "HOLD", "SLEEP", "HEAL", "SENTRY", "OPERATION", "INTERCEPT")
+_LUA_ACTIVITIES = """
+local activityNames={}
+for _,name in ipairs({""" + ",".join(map(repr, _ACTIVITIES)) + """}) do
+ local code=ActivityTypes and ActivityTypes["ACTIVITY_"..name]
+ if integer(code) then activityNames[code]=name end
+end
+"""
+
+
 def build_units_query() -> str:
     from civ_mcp.lua.air_pillage import LUA_AIR_PILLAGE
-    return end_lua(LUA_JSON + LUA_BUILDER_TYPES + LUA_AIR_PILLAGE + LUA_PRIORITY_ADVICE + ENGINEER_SITE + LUA_CITY_CENTER + LUA_SIEGE_LIVING + LUA_DISTRICT_TARGET + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + LUA_REBASE_ADVICE + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + LUA_IMMORTAL_ADVICE + _LUA_UNIT_READINESS + r"""
--- Follow UnitPanel's current ability list. These flags do not establish
--- detection by either player, or permission for any operation.
-local function raiderPassives(u)
+    return end_lua(LUA_JSON + LUA_BUILDER_TYPES + LUA_AIR_PILLAGE + LUA_PRIORITY_ADVICE + ENGINEER_SITE + LUA_CITY_CENTER + LUA_SIEGE_LIVING + LUA_DISTRICT_TARGET + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + _LUA_ACTIVITIES + LUA_BASE_UNIT_UPKEEP + LUA_REBASE_ADVICE + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + LUA_IMMORTAL_ADVICE + _LUA_UNIT_READINESS + r"""
+-- Possessing a passive does not establish whether a terrain bonus was applied.
+local function passives(u)
  local ids=u:GetAbility():GetAbilities()
- if not _denseLen(ids) then return nil end
  local present={}
- for _,id in ipairs(ids) do
-  if not integer(id) or id<0 then return nil end
-  local name=GameInfo.UnitAbilities[id].UnitAbilityType
-  if type(name)~="string" or name=="" then return nil end
+ for i=1,assert(_denseLen(ids)) do
+  local key=ids[i]
+  assert(integer(key))
+  local row=GameInfo.UnitAbilities[key]
+  assert((row.Index==nil and row.Hash==nil) or row.Index==key or row.Hash==key)
+  local name=row.UnitAbilityType
+  assert(type(name)=="string" and name~="" and not present[name])
   present[name]=true
  end
- return {stealth=present.ABILITY_STEALTH==true,see_hidden=present.ABILITY_SEE_HIDDEN==true,
-         ignore_zoc=present.ABILITY_IGNORE_ZOC==true}
+ return present
+end
+-- The type's base upkeep does not include formation modifiers or prove a shortfall.
+local function currentUpkeep(me,ut)
+ local row=GameInfo.Units_XP2 and GameInfo.Units_XP2[ut]
+ local upkeep=row and row.UnitType==ut and baseUnitUpkeep(row)
+ if not upkeep then return end
+ local stock=observed(function()
+  local resource=GameInfo.Resources[row.ResourceMaintenanceType]
+  local supplies=Players[me]:GetResources()
+  if resource.ResourceType==row.ResourceMaintenanceType and integer(resource.Index)
+     and resource.Index>=0 and supplies:IsResourceVisible(resource.Index)==true then
+   return supplies:GetResourceAmount(resource.Index)
+  end
+ end)
+ return upkeep..":"..(integer(stock) and stock>=0 and stock or "?")
 end
 
 local rows,emit=rowSink(); local id=Game.GetLocalPlayer()
@@ -181,7 +210,7 @@ local function heroStatus(u,ut)
  if ut~="UNIT_QUESTING_KNIGHT" and not ut:match("^UNIT_HERO_") then return end
  local life=observed(function() return u:GetProperty(UnitPropertyKeys.LifespanRemaining) end)
  if not integer(life) or life<0 then life=nil end
- return {life=life or NULL,fortify=unitStat(u,"GetFortifyTurns") or NULL}
+ return {life=life or NULL}
 end
 -- UnitFlagManager.GetLevyTurnsRemaining treats zero turns left as active.
 -- Report the current formation only. CombatManager owns all strength modifiers.
@@ -284,7 +313,7 @@ for _,u in Players[id]:GetUnits():Members() do
   elseif charges==0 then local sp=observed(function() return u:GetSpreadCharges() end); if sp and sp>0 then charges=sp end end
   if integer(rIdx) and rIdx>=0 then for row in GameInfo.Religions() do if row.Index==rIdx then relName=row.ReligionType; break end end end
   local targets=A()
-  local mode,_,attackRange=classifyUnitAttack(u)
+  local mode,_,attackRange,_,nativeBombard=classifyUnitAttack(u)
   local attacksRemaining=unitAttacksRemaining(u)
   local immortal=isImmortal(entry)
   local rng=mode=="MELEE" and 1 or attackRange
@@ -467,13 +496,40 @@ for _,u in Players[id]:GetUnits():Members() do
   end
   emit("UNIT",uid,uid%65536,nm,ut,x,y,u:GetMovesRemaining(),u:GetMaxMoves(),u:GetMaxDamage()-u:GetDamage(),u:GetMaxDamage(),
    cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u),actionCharges,upResource,unitStat(u,"GetReligiousHealCharges"),baseAA,spreads,canSpread)
+  if entry and entry.PromotionClass=="PROMOTION_CLASS_SIEGE" then
+   local function owned(name)
+    local value=observed(function()
+     local row=GameInfo.UnitPromotions[name]
+     if row and row.UnitPromotionType==name and integer(row.Index) and row.Index>=0 then
+      return u:GetExperience():HasPromotion(row.Index)
+     end
+    end)
+    if type(value)=="boolean" then return value end
+    return NULL
+   end
+   -- Support and promotions may change range. Only CanStartOperation authorizes a target.
+   extra.siege={bombard=integer(nativeBombard) and nativeBombard or NULL,attack_range=attackRange or NULL,
+    expert_crew=owned("PROMOTION_EXPERT_CREW"),forward_observers=owned("PROMOTION_FORWARD_OBSERVERS")}
+  end
   extra.hero=heroStatus(u,ut)
+  local activity=observed(function() return UnitManager.GetActivityType(u) end)
+  extra.condition={activity=activityNames[activity] or NULL,fortify_turns=unitStat(u,"GetFortifyTurns") or NULL,
+                          attacks_remaining=attacksRemaining or NULL}
+  if mode=="RANGED" or mode=="BOMBARD" then
+   local sight=entry.BaseSightRange
+   extra.ranged={range=attackRange or NULL,base_sight_range=integer(sight) and sight>=0 and sight or NULL}
+  end
+  extra.upkeep=observed(function() return currentUpkeep(id,ut) end)
+  local flags=observed(function() return passives(u) end)
+  if flags then
+   extra.movement={clear_terrain_start=flags.ABILITY_HEAVY_CHARIOT==true,ignore_zoc=flags.ABILITY_IGNORE_ZOC==true}
+  end
   if entry and entry.PromotionClass=="PROMOTION_CLASS_NAVAL_RAIDER" then
-   extra.raider=observed(function() return raiderPassives(u) end) or {stealth=NULL,see_hidden=NULL,ignore_zoc=NULL}
+   extra.raider=flags and {stealth=flags.ABILITY_STEALTH==true,see_hidden=flags.ABILITY_SEE_HIDDEN==true,
+                          ignore_zoc=flags.ABILITY_IGNORE_ZOC==true} or {stealth=NULL,see_hidden=NULL,ignore_zoc=NULL}
   end
   if entry and entry.Domain=="DOMAIN_AIR" then
    -- The current activity alone cannot predict a future interception.
-   local activity=observed(function() return UnitManager.GetActivityType(u) end)
    local intercept=ActivityTypes and ActivityTypes.ACTIVITY_INTERCEPT
    extra.air={attack_range=integer(attackRange) and attackRange or NULL,intercept_activity=NULL}
    if integer(activity) and integer(intercept) then extra.air.intercept_activity=activity==intercept end
@@ -1199,6 +1255,46 @@ _THREAT_SCHEMA = ("str", "int", "int", "int", "int", "int?", "int?", "int", "int
 
 
 def _read_tactical_options(unit: UnitInfo, extra: dict) -> None:
+    if "siege" in extra:
+        siege = extra["siege"]
+        if not isinstance(siege, dict) or siege.keys() != {"bombard", "attack_range", "expert_crew", "forward_observers"}:
+            raise ValueError("Malformed siege observation")
+        for key in ("bombard", "attack_range"):
+            value = _wire_value(siege[key], "int?")
+            if value is not None and value < 0:
+                raise ValueError("Invalid siege stat")
+        for key in ("expert_crew", "forward_observers"):
+            _wire_value(siege[key], "bool?")
+        unit.siege = siege
+
+    if "condition" in extra:
+        state = extra["condition"]
+        if not isinstance(state, dict) or state.keys() != {"activity", "fortify_turns", "attacks_remaining"}:
+            raise ValueError("Malformed unit condition")
+        unit.activity = _wire_value(state["activity"], "str?")
+        unit.fortify_turns = _wire_value(state["fortify_turns"], "int?")
+        unit.attacks_remaining = _wire_value(state["attacks_remaining"], "int?")
+        if unit.activity is not None and unit.activity not in _ACTIVITIES:
+            raise ValueError("Invalid unit activity")
+        if (unit.fortify_turns or 0) < 0 or (unit.attacks_remaining or 0) < 0:
+            raise ValueError("Invalid fortify or attack count")
+    if "ranged" in extra:
+        facts = extra["ranged"]
+        if not isinstance(facts, dict) or facts.keys() != {"range", "base_sight_range"}:
+            raise ValueError("Malformed ranged attack facts")
+        unit.ranged_attack = {key: _wire_value(v, "float?" if key == "range" else "int?") for key, v in facts.items()}
+        if any(v is not None and v < 0 for v in unit.ranged_attack.values()):
+            raise ValueError("Negative ranged attack fact")
+    if "upkeep" in extra:
+        upkeep = parse_resource_cost(_wire_value(extra["upkeep"], "str"))
+        if not upkeep or not upkeep["amount"]:
+            raise ValueError("Invalid base upkeep")
+        unit.base_resource_upkeep = upkeep
+    if "movement" in extra:
+        flags = extra["movement"]
+        if not isinstance(flags, dict) or flags.keys() != {"clear_terrain_start", "ignore_zoc"}:
+            raise ValueError("Malformed movement passives")
+        unit.movement_passives = {k: _wire_value(v, "bool") for k, v in flags.items()}
     if (air := extra.get("air")) is not None:
         if not isinstance(air, dict) or air.keys() != {"attack_range", "intercept_activity"}:
             raise ValueError("Invalid air status")
@@ -1238,9 +1334,9 @@ def _json_unit(row: list) -> UnitInfo:
     extra = {}
     if len(row) == len(_UNIT_SCHEMA) + 8:
         extra, row = row[-1], row[:-1]
-        if not isinstance(extra, dict) or extra.keys() - {"park", "air", "bases", "raider", "priority", "hero", "raid_cost", "levies"}:
+        if not isinstance(extra, dict) or extra.keys() - {"siege", "park", "air", "bases", "raider", "priority", "hero", "raid_cost", "levies", "condition", "ranged", "upkeep", "movement"}:
             raise ValueError("Malformed unit observation")
-    resource = heal_charges = base_anti_air_strength = spread_charges = lifespan = fortify_turns = raid_cost = levies = None
+    resource = heal_charges = base_anti_air_strength = spread_charges = lifespan = raid_cost = levies = None
     native_can_spread = None
     if len(row) == len(_UNIT_SCHEMA) + 7:
         spread_charges = _wire_value(row[-2], "int?")
@@ -1250,11 +1346,11 @@ def _json_unit(row: list) -> UnitInfo:
         row = row[:-2]
     if "hero" in extra:
         hero = extra["hero"]
-        if (not isinstance(hero, dict) or hero.keys() != {"life", "fortify"} or not isinstance(row[4], str)
+        if (not isinstance(hero, dict) or hero.keys() != {"life"} or not isinstance(row[4], str)
                 or not (row[4].startswith("UNIT_HERO_") or row[4] == "UNIT_QUESTING_KNIGHT")):
             raise ValueError("Invalid hero status")
-        lifespan, fortify_turns = (_wire_value(hero[k], "int?") for k in ("life", "fortify"))
-        if any(v is not None and v < 0 for v in (lifespan, fortify_turns)):
+        lifespan = _wire_value(hero["life"], "int?")
+        if lifespan is not None and lifespan < 0:
             raise ValueError("Invalid remaining lifespan or fortification")
     if extra:
         raid_cost = _wire_value(extra.get("raid_cost"), "int?")
@@ -1292,7 +1388,7 @@ def _json_unit(row: list) -> UnitInfo:
     unit.religious_heal_charges = heal_charges
     unit.upgrade_resource = resource
     unit.base_anti_air_strength = base_anti_air_strength
-    unit.lifespan_remaining, unit.fortify_turns = lifespan, fortify_turns
+    unit.lifespan_remaining = lifespan
     unit.advanced_coastal_raid_cost = raid_cost
     unit.adjacent_levied_units = levies
     if unit.unit_id < 0 or unit.unit_index != unit.unit_id % 65536:

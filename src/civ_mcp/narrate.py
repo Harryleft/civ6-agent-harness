@@ -220,6 +220,10 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
         if u.unit_type == "UNIT_GURU":
             remaining = u.religious_heal_charges
             heal_charges = f" religious heal charges:{remaining if remaining is not None else 'unknown'}"
+        siege = ""
+        if s := u.siege:
+            siege = (f" bombard:{number(s['bombard'])} range:{number(s['attack_range'])}"
+                     f" Expert Crew:{yes_no_unknown(s['expert_crew'])} Forward Observers:{yes_no_unknown(s['forward_observers'])}")
         air = ""
         if u.air_status is not None:
             reach, activity = u.air_status["attack_range"], u.air_status["intercept_activity"]
@@ -231,13 +235,27 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
             reported = ", ".join(name.upper() for name, active in flags.items() if active)
             status = "unknown" if None in flags.values() else reported or "none reported"
             raider = f" raider passives:{status}"
+        condition = _w(u.activity, f" activity:{u.activity}")
+        if u.unit_type == "UNIT_HERO_MULAN" or (u.fortify_turns is not None and (u.fortify_turns > 0 or u.ready_to_move is False)):
+            condition += f" fortify turns:{number(u.fortify_turns)}"
+        if u.ranged_attack:
+            condition += f" range:{number(u.ranged_attack['range'])} base sight:{number(u.ranged_attack['base_sight_range'])}"
+        if not u.game_over and (u.combat_strength or u.ranged_strength or u.ranged_attack or u.air_status):
+            condition += f" attacks left:{number(u.attacks_remaining)}"
+        if upkeep := u.base_resource_upkeep:
+            condition += f" base upkeep:{upkeep['amount']} {upkeep['resource']}/turn, stock:{number(upkeep['available'])}"
+        if u.movement_passives:
+            if u.movement_passives["clear_terrain_start"]:
+                condition += " clear-terrain start movement bonus"
+            if u.movement_passives["ignore_zoc"] and u.naval_raider_passives is None:
+                condition += " ignore ZOC"
         details = (
-            f"{air}"
+            f"{air}{condition}{siege}"
             f"{_w(u.base_anti_air_strength, f' base AA:{number(u.base_anti_air_strength)}')}"
             f"{_w(u.build_charges > 0 or u.unit_type == 'UNIT_MILITARY_ENGINEER', f' charges:{u.build_charges}')}"
             f"{charge_text}{heal_charges}{raider}{raid_cost}{levies}"
             f"{_w(u.unit_type.startswith('UNIT_HERO_') or u.unit_type == 'UNIT_QUESTING_KNIGHT', f' lifespan:{number(u.lifespan_remaining)}')}"
-            f"{_w(u.unit_type == 'UNIT_HERO_MULAN', f' fortify turns:{number(u.fortify_turns)}')}"
+
             f"{_w(u.religion, f' [{rel}]')}"
             f"{_w(u.health < u.max_health, f' [HP: {u.health}/{u.max_health}]')}{_w(u.moves_remaining == 0, ' (no moves)')}"
             f"{_w(not compact, f' [ready:{ready}]')}{route}{_w(u.needs_promotion, ' **NEEDS PROMOTION**')}{upgrade}"
@@ -443,7 +461,7 @@ def narrate_combat_estimate(est: lq.CombatEstimate) -> str:
         f"  Modifiers: {', '.join(est.modifiers) if est.modifiers else 'none'}",
         f"  Est damage to defender: ~{est.est_damage_to_defender}",
         fragment(f"  Est damage to attacker: ~{est.est_damage_to_attacker}", not est.is_ranged),
-        fragment("  -> LIKELY KILL", est.est_damage_to_defender >= est.defender_hp),
+        fragment("  -> LIKELY KILL", not est.defender_type.startswith("DISTRICT_") and est.est_damage_to_defender >= est.defender_hp),
         fragment("  -> WARNING: attacker likely dies!", est.est_damage_to_defender < est.defender_hp and not est.is_ranged and est.est_damage_to_attacker >= est.attacker_hp),
     )
 

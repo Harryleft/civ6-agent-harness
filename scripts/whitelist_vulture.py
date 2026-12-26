@@ -668,6 +668,7 @@ short_confirmation  # tests/test_envoy_receipts.py::short_confirmation
 apostle  # tests/test_evangelize_belief.py::apostle
 cannon  # tests/test_field_cannon.py::cannon
 sparse_timelines  # tests/test_formal_domains.py::sparse_timelines
+pair  # tests/test_formation_options.py::pair
 short_confirmation  # tests/test_friendship_confirmation_lua.py::short_confirmation
 fake_launch_seams  # tests/test_game_launcher.py::TestLaunch.fake_launch_seams
 isolated_launcher  # tests/test_game_launcher.py::isolated_launcher
@@ -736,6 +737,7 @@ quick_confirmation  # tests/test_trader_confirmation.py::quick_confirmation
 specialist  # tests/test_unique_construction.py::specialist
 quick_confirmation  # tests/test_unit_effect_confirmation.py::quick_confirmation
 quick  # tests/test_unit_formations.py::quick
+infantry  # tests/test_unit_observations.py::infantry
 quick_confirmation  # tests/test_unit_tasks.py::quick_confirmation
 quick  # tests/test_unit_transforms.py::quick
 quick  # tests/test_upgrade_commit.py::quick

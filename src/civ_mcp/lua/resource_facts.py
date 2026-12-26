@@ -12,14 +12,23 @@ def parse_resource_cost(text, *, upkeep=False):
     return dict(resource=fields[0], **{k: None if v == "?" else int(v) for k, v in zip(keys, fields[1:])})
 
 
-LUA_UNIT_MATERIALS = r"""
+LUA_BASE_UNIT_UPKEEP = r"""
+local function baseUnitUpkeep(row)
+ if not row then return nil end
+ local n,k=row.ResourceMaintenanceAmount,row.ResourceMaintenanceType
+ if integer(n) and n>0 and type(k)=="string" and k:match("^RESOURCE_[A-Z0-9_]+$") then
+  return k..":"..n
+ end
+end
+"""
+
+
+LUA_UNIT_MATERIALS = LUA_BASE_UNIT_UPKEEP + r"""
 local upkeepByUnit={}
 if GameInfo.Units_XP2 then
  for row in GameInfo.Units_XP2() do
-  local n,k=row.ResourceMaintenanceAmount,row.ResourceMaintenanceType
-  if integer(n) and n>0 and type(k)=="string" and k:match("^RESOURCE_[A-Z0-9_]+$") then
-   upkeepByUnit[row.UnitType]=k..":"..n
-  end
+  local upkeep=baseUnitUpkeep(row)
+  if upkeep then upkeepByUnit[row.UnitType]=upkeep end
  end
 end
 local function unitMaterials(item)

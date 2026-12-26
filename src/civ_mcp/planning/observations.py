@@ -53,8 +53,9 @@ def _units(before, after):
     for uid in sorted(old.keys() & new.keys()):
         a, b = old[uid], new[uid]
         entry = changed(a, b, (
-            "unit_type", "x", "y", "health", "max_health", "combat_strength", "ranged_strength",
+            "unit_type", "x", "y", "health", "max_health", "combat_strength", "ranged_strength", "siege",
             "moves_remaining", "max_moves", "ready_to_move", "needs_promotion", "build_charges",
+            "activity", "fortify_turns", "attacks_remaining", "ranged_attack", "movement_passives", "base_resource_upkeep",
             "action_charges", "religion", "can_upgrade", "upgrade_target", "upgrade_cost", "upgrade_resource"))
         for key in ("targets", "valid_improvements"):
             if isinstance(a.get(key), list) and isinstance(b.get(key), list):

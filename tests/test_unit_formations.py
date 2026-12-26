@@ -34,6 +34,8 @@ for _,u in pairs(units)do
  u.GetType=function(self)return self.kind end
  u.GetMilitaryFormation=function(self)return self.military end
  u.GetFormationUnitCount=function(self)return self.count end
+ u.GetFormationMovesRemaining=function(self)return self.moves end
+ u.GetFormationMaxMoves=function()return 3 end
 end
 nativeAllowed,emitEvents,keepTarget=true,true,false
 function candidateList(u)

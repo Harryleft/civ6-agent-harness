@@ -949,6 +949,11 @@
       "symbol": "tests/test_formal_domains.py::sparse_timelines"
     },
     {
+      "name": "pair",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_formation_options.py::pair"
+    },
+    {
       "name": "short_confirmation",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_friendship_confirmation_lua.py::short_confirmation"
@@ -1287,6 +1292,11 @@
       "name": "quick",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_unit_formations.py::quick"
+    },
+    {
+      "name": "infantry",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_unit_observations.py::infantry"
     },
     {
       "name": "quick_confirmation",
