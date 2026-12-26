@@ -556,6 +556,15 @@ class TurnProgress:
                     uid for uid, actor in previous.units.items()
                     if f"AIR_DEFENSE|{token}|{uid}|{actor.unit_type}" in air_events
                 )
+                naval_pairs = tagged_parts(rows, "NAVAL_DEFENSE|")
+                roster = {str(uid): actor for uid, actor in previous.units.items()} if naval_pairs else {}
+                for pair in naval_pairs:
+                    if len(pair) != 6 or pair[1] != token:
+                        continue
+                    battery, defender = roster.get(pair[2]), roster.get(pair[4])
+                    if (battery and defender and battery.unit_id in previous.air_defense_after
+                            and battery.unit_type == pair[3] and defender.unit_type == pair[5]):
+                        previous.naval_defenders_after.setdefault(battery.unit_id, set()).add(defender.unit_id)
                 previous.interceptors_after = sorted(
                     uid for uid, actor in previous.units.items()
                     if actor.air_status is not None and f"INTERCEPTOR|{token}|{uid}|{actor.unit_type}" in air_events
@@ -576,6 +585,7 @@ class TurnProgress:
                 previous.exploration_stopped_after.clear()
                 previous.combat_deaths_after.clear()
                 previous.air_defense_after.clear()
+                previous.naval_defenders_after.clear()
                 previous.interceptors_after.clear()
         try: message = await gs.report_turn_advance(before, after, previous)
         except (OSError, TimeoutError, LuaError, ValueError): message = f"Turn {before} -> {after}\nPost-turn report unavailable; read game state to confirm changes."

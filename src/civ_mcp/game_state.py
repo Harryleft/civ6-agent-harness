@@ -1985,7 +1985,13 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         add = lambda p, cat, msg: events.append(lq.TurnEvent(priority=p, category=cat, message=msg))
         for uid, ub in before.units.items():
             if uid in before.air_defense_after:
-                add(2, "unit", f"Your {ub.name} ({ub.unit_type}, id:{uid}) participated in anti-air defense. Resulting damage unknown.")
+                message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) participated in anti-air defense."
+                for ship in sorted(before.naval_defenders_after.get(uid, ())):
+                    if ship == uid:
+                        message += " This ship was also the defender."
+                    else:
+                        message += f" It covered {before.units[ship].unit_type} (id:{ship})."
+                add(2, "unit", message + " Resulting damage unknown.")
             if uid in before.interceptors_after:
                 add(2, "unit", f"Your {ub.name} ({ub.unit_type}, id:{uid}) participated in air interception.")
             if uid in before.exploration_stopped_after:

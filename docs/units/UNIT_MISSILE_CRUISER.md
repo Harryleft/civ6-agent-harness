@@ -4,11 +4,13 @@
 
 首批单位　·　海军　·　`UNIT_MISSILE_CRUISER`
 
-导弹巡洋舰可远攻和合编。基础防空、当前强度及跨回合参战证据分开，无法单独归因击落或伤害。
+导弹巡洋舰可远攻和合编。回合报告区分本舰自卫与掩护另一艘己方舰艇，单舰防空伤害与击落仍待确认。
 
 **确认边界**
 
-- 事件匹配可确认本舰参与防空，无法归因伤害或击落。没有事件也不能断定未参战。
+- 同一条 `CombatVisEnd` 回放中，`ANTI_AIR` 标识防空舰，`DEFENDER` 标识受击方。双方均为己方舰艇且完整 ID 与类型匹配回合初名册时，可区分本舰自卫和掩护友舰。重复回放只报一次，缺少受击方时只报参战。没有回放也不能断定未参战。
+- `UnitDamageChanged` 提供受损单位和伤害变化。已查到的阵亡回调无法绑定开火舰，战斗预演也不能证明实伤。即使同回合有舰艇掉血、战机拦截或敌机阵亡，也不据此分摊伤害或认定击落。
+- 历史对局秦始皇山地图 T299 和 T366 的 (42,26) 均见俄方巡洋舰，完整 ID 不同。这两次可见威胁记录无法证明同一艘舰持续在场或参与防空。
 
 实线为离线验证，粗线为证据不足。图中结论未经实机验证。
 
@@ -27,10 +29,17 @@ flowchart TD
     s10["确认存活舰与被消耗舰"]
     s11["原请求结果待核"]
     s12["原身份或回合已失效"]
+    s13["本舰自卫"]
+    s14["掩护己方其他舰艇"]
+    s15["单舰防空战果待核"]
     s0 -->|"核对新舰完整 ID<br/>和类型"| s1
     s1 -->|"读取基础防空值与<br/>当前防空值"| s2
     s2 -->|"跨回合事件与<br/>本舰防空角色匹配"| s3
-    s3 ==>|"单舰伤害与击落仍无法归因"| s1
+    s3 -->|"同场受击方是本舰"| s13
+    s3 -->|"同场受击方是另一己舰"| s14
+    s3 -->|"受击方未核实，只报参战"| s1
+    s13 ==>|"缺少本舰造成的伤害值"| s15
+    s14 ==>|"敌机阵亡未绑定开火舰"| s15
     s1 -->|"超出当前射程、<br/>射程未知或资格不足"| s4
     s1 -->|"目标可见且敌对，<br/>有攻击次数并获原生许可"| s5
     s5 -->|"同一目标掉血或城墙受损"| s6
@@ -48,6 +57,6 @@ flowchart TD
     s11 -->|"跨回合迟到事件或<br/>槽位换代，禁止补认"| s12
 ```
 
-游戏规则与界面　`Units.xml` · `UnitPanel.lua`
+游戏规则与界面　`Units.xml` · `UnitFlagManager.lua:1558,1714–1745` · `UnitPanel.lua:3352,3575–3585` · `NotificationPanel.lua:1811`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [test_air_defence.py](../../tests/test_air_defence.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_defence.py](../../tests/test_air_defence.py) · [test_naval_air_defence.py](../../tests/test_naval_air_defence.py)

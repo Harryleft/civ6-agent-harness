@@ -298,6 +298,20 @@ local function onCombatDeath(owner,id)
     local scope=turnWorld()
     if scope==advance.original or scope==nextScope then production.combatDeaths[id]=true end
 end
+local function navalDefender(data,id,kind)
+    local key=CombatVisType.DEFENDER
+    if key==nil or key==CombatVisType.ATTACKER or key==CombatVisType.INTERCEPTOR then return end
+    local side=data[key]
+    if type(side)~="table" or side.playerID~=me or side.componentType~=ComponentType.UNIT then return end
+    local target=side.componentID
+    if not integer(target) or target<0 then return end
+    local ship=UnitManager.GetUnit(me,target%65536)
+    if not ship or ship:GetOwner()~=me or ship:GetID()~=target then return end
+    local info=GameInfo.Units[ship:GetType()]
+    if not info or info.Domain~="DOMAIN_SEA" or type(info.UnitType)~="string" or not info.UnitType:match("^UNIT_[A-Z0-9_]+$") then return end
+    production.navalDefense=production.navalDefense or {}
+    production.navalDefense[id.."|"..kind.."|"..target.."|"..info.UnitType]=true
+end
 -- One combat playback can identify both a ground battery and an interceptor.
 -- Preserve the participants separately, without inferring kills, damage or counts.
 local function onAirDefense(data)
@@ -321,6 +335,7 @@ local function onAirDefense(data)
         if type(kind)=="string" and kind:match("^UNIT_[A-Z0-9_]+$") then
             if records[id]==nil then records[id]=kind
             elseif records[id]~=kind then records[id]=false end
+            if role=="ANTI_AIR" and info.Domain=="DOMAIN_SEA" then navalDefender(data,id,kind) end
         end
     end
     pcall(participant,"ANTI_AIR",production.airDefense)
@@ -398,6 +413,7 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
     local advance=__civmcpAdvance
     if advance and advance.token==r.token and advance.began and not advance.invalid then
         for id,kind in pairs(r.airDefense or {{}}) do if kind then print("AIR_DEFENSE|"..r.token.."|"..id.."|"..kind) end end
+        for pair in pairs(r.navalDefense or {{}}) do print("NAVAL_DEFENSE|"..r.token.."|"..pair) end
         for id,kind in pairs(r.interceptors or {{}}) do if kind then print("INTERCEPTOR|"..r.token.."|"..id.."|"..kind) end end
     end
     local turnAttempt=__civmcpAdvance
