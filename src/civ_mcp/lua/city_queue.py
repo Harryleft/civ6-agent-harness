@@ -38,6 +38,9 @@ def command(city, action, expected, name, pos, dest, x, y):
 
 
 _READ = W_CORE + LUA_JSON + f"\nlocal capacity={CAPACITY}\n" + r'''
+local function queueReason(err)
+ return tostring(err):match("([A-Z][A-Z_]+)[\r\n]") or tostring(err):match("([A-Z][A-Z_]+)$") or "QUEUE_UNAVAILABLE"
+end
 local dirs=CityProductionDirectives
 local specs={
  [dirs.TRAIN]={"UNIT","Units","UnitType"},
@@ -100,7 +103,14 @@ end
 def options(city):
     if not is_int(city, 0, 0xFFFFFFFF):
         raise ValueError("Provide the full city ID")
-    return emit(f'local r=wScope(nil,{{city_id={city}}})\nlocal view=stable(r)\nprint("CITY_QUEUE|"..encode(view))', _READ)
+    return emit(f'''
+local ok,result=pcall(function()
+ local view=stable(wScope(nil,{{city_id={city}}}))
+ return encode(view)
+end)
+if ok then print("CITY_QUEUE|"..result)
+else print("QUEUE_UNAVAILABLE|"..queueReason(result)) end
+''', _READ)
 
 
 def canonical(view):
@@ -108,6 +118,9 @@ def canonical(view):
 
 
 def parse(rows, city):
+    if any(row.startswith("QUEUE_UNAVAILABLE|") for row in rows):
+        reason = one_row(rows, "QUEUE_UNAVAILABLE|", 2, forbidden=("CITY_QUEUE|",))
+        raise ValueError(reason[1] if reason and re.fullmatch("[A-Z_]+", reason[1]) else "QUEUE_UNAVAILABLE")
     data = decode_frame(rows, "CITY_QUEUE")
     if (not isinstance(data, dict) or set(data) != {"city_id", "player_id", "turn", "seed", "civ", "x", "y", "items"}
             or not is_int(data["city_id"], 0, 0xFFFFFFFF) or data["city_id"] != city or not is_int(data["player_id"], 0, 63)
@@ -240,8 +253,7 @@ def submit(data, token, action, name, pos, dest, x, y):
 local r=wScope(nil,{{city_id={data["city_id"]},token={j(token)}}})
 local ok,city,op,p=pcall(prepare,r,{args})
 if not ok then
- local reason=tostring(city):match("([A-Z][A-Z_]+)[\\r\\n]") or tostring(city):match("([A-Z][A-Z_]+)$")
- print("ERR:QUEUE_EDIT_REFUSED|"..(reason or "QUEUE_UNAVAILABLE"))
+ print("ERR:QUEUE_EDIT_REFUSED|"..queueReason(city))
  print("{SENTINEL}");return
 end
 __civmcpQueueEdit=r

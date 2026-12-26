@@ -277,3 +277,15 @@ owned[2].GetBuildQueue=function()return {
     text = narrate.narrate_cities(cities)
     assert "3 orders (city queue 131073)" in text
     assert text.count("city queue ") == 1
+
+
+def test_finished_order_waiting_for_queue_refresh_does_not_break_the_next_read(queue):
+    c, game = queue
+    revision, _ = read(game)
+    c.lua.execute("orders={entry(105)};q.GetCurrentProductionTypeHash=function()return 0 end")
+    view = json.loads(call(game, " 65537"))
+    assert view["status"] == "unknown" and view["error"] == "QUEUE_HEAD_CHANGED"
+    assert edit(game, revision, "remove 1").outcome["status"] == "not_submitted"
+    assert c.lua.eval("#submissions") == 0
+    c.lua.execute("orders={}")
+    assert read(game)[1] == []
