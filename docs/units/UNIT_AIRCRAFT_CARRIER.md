@@ -8,7 +8,9 @@
 
 **确认边界**
 
-- 只能分别观察舰艇和飞机是否仍在，无法从名单消失认定沉没或归因舰载机损失。
+- 原舰缺席且有同一玩家、完整舰号的独立战死回执，才报告战死。相邻回合按原甲板名单逐架核对机主、完整机号和当前驻地。
+- 仅当通知目标有效、机主和机号匹配、回合与名册一致，才标出被迫转场或基地失守损毁。两条战死回执不能证明飞机因舰沉而毁。
+- 历史对局 T216→217 中，航母 5701647 移至 (36,21) 后消失，通知称航母被击杀。四架轰炸机仍在，旧日志缺甲板名册，无法认定它们曾在舰上。
 - 原生转场只接受坐标，城市与航母同格时无法指定降落对象。
 
 实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。图中结论未经实机验证。
@@ -26,11 +28,15 @@ flowchart TD
     s8["本回合舰艇行动耗尽"]
     s9["证据不足或身份失效"]
     s10["原舰不在名单"]
-    s11["沉没与飞机损失归因"]
+    s11["原舰战死"]
+    s12["逐架核对原甲板名单"]
+    s13["原机仍在，核对驻地"]
+    s14["原机战死或损毁通报"]
+    s15["舰沉导致载机损失"]
     s0 -.->|"单位进入己方名单"| s1
     s1 -->|"按完整 ID 读取原舰"| s2
     s2 -.->|"飞行甲板等晋升被动扩容"| s2
-    s2 -->|"刷新后仅见飞机，未见原舰"| s10
+    s2 -->|"刷新后未见原舰完整 ID"| s10
     s2 -->|"名单不可读，保留已知容量"| s9
     s2 -->|"飞机原生候选包含目标格"| s3
     s3 -->|"资格拒绝或换舰，零提交"| s2
@@ -45,9 +51,17 @@ flowchart TD
     s7 -->|"原舰消失，移动结果未明"| s9
     s2 -->|"剩余移动力耗尽"| s8
     s8 -->|"下一回合重新读取就绪状态"| s1
-    s10 ==>|"缺少击沉与连带损失事件"| s11
+    s10 -->|"原舰战死回执无冲突"| s11
+    s10 -->|"同玩家相邻回合，原名单可读"| s12
+    s12 -->|"原机号仍在，核对新基地"| s13
+    s12 -->|"原机缺席且有独立战死回执"| s14
+    s12 -->|"原机缺席且有定向失守通知"| s14
+    s12 -->|"缺证、重号或回执冲突"| s9
+    s13 -->|"同回合定向强制转场通知"| s13
+    s11 ==>|"缺少舰机因果事件"| s15
+    s14 ==>|"同回合不证明连带损失"| s15
 ```
 
-游戏规则与界面　`Units.xml` · `UnitFlagManager.lua` · `WorldInput.lua`
+游戏规则与界面　`Units.xml` · `UnitFlagManager.lua` · `WorldInput.lua` · `Notifications.xml` · `NotificationPanel.lua`
 
-仓库实现与验证　[carrier.py](../../src/civ_mcp/lua/carrier.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_aircraft_carrier.py](../../tests/test_aircraft_carrier.py)
+仓库实现与验证　[carrier.py](../../src/civ_mcp/lua/carrier.py) · [units.py](../../src/civ_mcp/lua/units.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [test_aircraft_carrier.py](../../tests/test_aircraft_carrier.py) · [test_carrier_interturn.py](../../tests/test_carrier_interturn.py)

@@ -33,6 +33,7 @@ from civ_mcp.lua import (
     military_engineer, spy_assignments, tile_actions, trade_origins, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
 )
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
+from civ_mcp.lua.carrier import aircraft_notice, carrier_deck_history
 from civ_mcp.lua.cities import observe_cities_response
 from civ_mcp.lua.combat_evidence import CombatEvidence
 from civ_mcp.lua.movement_evidence import MovementEvidence
@@ -1966,7 +1967,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             log.debug("Stockpile query failed", exc_info=True)
             stockpiles = []
         return lq.TurnSnapshot(
-            turn=overview.turn, units={u.unit_id: u for u in units_list},
+            turn=overview.turn, local_player_id=overview.player_id, units={u.unit_id: u for u in units_list},
             cities={c.city_id: lq.CitySnapshot(
                 city_id=c.city_id, name=c.name, population=c.population, currently_building=c.currently_building, x=c.x, y=c.y,
                 owner_id=c.owner_id, game_identity=c.game_identity,
@@ -1999,6 +2000,10 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                     identity = "unit ID verified" if hasattr(notice, "spy_unit_id") else "unit ID unverified"
                     message = (f"Your {ub.name} ({ub.unit_type}, id:{uid}) no longer appears in the unit snapshot. "
                                f"Same name and location in {notice.type_name} ({identity}): {notice.summary}")
+                elif (not evidence and ub.air_status is not None and before.turn + 1 == after.turn
+                      and before.local_player_id is not None and before.local_player_id == after.local_player_id
+                      and aircraft_notice(uid, after.turn, notices) == "NOTIFICATION_AIRCRAFT_BASE_OVERRUN"):
+                    message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) is absent. Base overrun notice reports destruction."
                 elif evidence != 1:
                     message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) no longer appears in the unit snapshot; cause unknown."
                 elif killed:
@@ -2009,7 +2014,8 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                     captor = before.captured_after[uid]
                     label = "Barbarians" if captor == 63 else f"Player {captor}"
                     message = f"{label} captured your {ub.name} ({ub.unit_type}, id:{uid})."
-                add(1, "unit", f"{message} Last seen at ({ub.x},{ub.y}).")
+                history = carrier_deck_history(ub, before, after, notices) if ub.unit_type == "UNIT_AIRCRAFT_CARRIER" else ""
+                add(1, "unit", f"{message} Last seen at ({ub.x},{ub.y}).{history}")
             elif (dmg := ub.health - ua.health) > 0:
                 add(2, "unit", f"Your {ua.name} ({ua.unit_type}) took {dmg} damage! HP: {ua.health}/{ua.max_health} at ({ua.x},{ua.y}).")
             elif dmg < 0:

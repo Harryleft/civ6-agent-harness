@@ -580,7 +580,8 @@ if complete then
                         if type(hash)=="number" and hash%1==0 then target,unknownHead=id,hash==0 end
                     end)
                     emit("NOTIF", typeName, msg, turn, x, y, summary, blocking, target, unknownHead)
-                elseif typeName:match("^NOTIFICATION_SPY_") and not typeName:match("^NOTIFICATION_SPY_ENEMY_") then
+                elseif typeName=="NOTIFICATION_AIRCRAFT_BASE_OVERRUN" or typeName=="NOTIFICATION_AIRCRAFT_FORCED_REBASE"
+                    or (typeName:match("^NOTIFICATION_SPY_") and not typeName:match("^NOTIFICATION_SPY_ENEMY_")) then
                     -- An agent may have left the map by delivery time. Preserve a valid
                     -- original local target, never reconstruct one from a reused unit slot.
                     local ok,id=pcall(function()
@@ -616,6 +617,11 @@ class _SpyNotification(GameNotification):
     spy_unit_id: int
 
 
+@dataclass(kw_only=True)
+class _AircraftNotification(GameNotification):
+    aircraft_unit_id: int
+
+
 def _notification(parts: list) -> GameNotification:
     if (len(parts) not in (7, 8, 9, 10) or not parts[1]
             or (len(parts) >= 8 and parts[7] is not None and type(parts[7]) is not bool)
@@ -625,7 +631,7 @@ def _notification(parts: list) -> GameNotification:
     type_name, message, turn, x, y, summary = parts[1:7]
     blocking = parts[7] if len(parts) >= 8 else None
     present = available = unknown_head = None
-    spy_target = {}
+    model, target_fields = GameNotification, {}
     hint = NOTIFICATION_TOOL_MAP.get(type_name)
     if type_name == "NOTIFICATION_CITY_RANGE_ATTACK":
         hint = "city list" if blocking else None
@@ -645,13 +651,15 @@ def _notification(parts: list) -> GameNotification:
                 raise ValueError("invalid production observation")
             if unknown_head:
                 hint = f"city production {target}"
-        elif len(parts) == 9 and type_name.startswith("NOTIFICATION_SPY_") and not type_name.startswith("NOTIFICATION_SPY_ENEMY_"):
-            if type(parts[8]) is not int or not 0 <= parts[8] <= 0xFFFFFFFF:
-                raise ValueError("invalid local spy target")
-            spy_target["spy_unit_id"] = parts[8]
+        elif len(parts) == 9 and type(parts[8]) is int and 0 <= parts[8] <= 0xFFFFFFFF:
+            if type_name.startswith("NOTIFICATION_SPY_") and not type_name.startswith("NOTIFICATION_SPY_ENEMY_"):
+                model, target_fields = _SpyNotification, {"spy_unit_id": parts[8]}
+            elif type_name in {"NOTIFICATION_AIRCRAFT_BASE_OVERRUN", "NOTIFICATION_AIRCRAFT_FORCED_REBASE"}:
+                model, target_fields = _AircraftNotification, {"aircraft_unit_id": parts[8]}
+            else:
+                raise ValueError("unexpected notification observation")
         else:
             raise ValueError("unexpected notification observation")
-    model = _SpyNotification if spy_target else GameNotification
     return model(
         type_name=type_name,
         message=message,
@@ -664,7 +672,7 @@ def _notification(parts: list) -> GameNotification:
         promotion_available=available,
         production_head_unknown=unknown_head,
         summary=summary,
-        **spy_target,
+        **target_fields,
     )
 
 

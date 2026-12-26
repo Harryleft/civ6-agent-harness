@@ -128,3 +128,44 @@ def read_carrier(value: dict) -> tuple[int | None, list[tuple[int, int]] | None]
         raise ValueError("Invalid carried aircraft identities")
     # A host may enumerate its deck in a different order on the next read.
     return slots, sorted(((owner, uid) for owner, uid in aircraft), key=lambda pair: (pair[0], pair[1] % 65536))
+
+
+def aircraft_notice(uid, turn, notices):
+    matches = {n.type_name for n in notices if n.turn == turn and getattr(n, "aircraft_unit_id", None) == uid}
+    return next(iter(matches)) if len(matches) == 1 else None
+
+
+def carrier_deck_history(ship, before, after, notices) -> str:
+    if (not ship.carried_aircraft or after.turn != before.turn + 1 or before.local_player_id is None
+            or before.local_player_id != after.local_player_id):
+        return ""
+
+    def outcome(owner, uid):
+        prior = before.units.get(uid)
+        if owner != before.local_player_id or not prior or prior.air_status is None:
+            return "outcome unknown"
+        if any(u is not ship and (owner, uid) in (u.carried_aircraft or ()) for u in before.units.values()):
+            return "outcome unknown"
+        current = after.units.get(uid)
+        killed = uid in before.combat_deaths_after
+        if uid in before.captured_after or uid in before.plundered_after:
+            return "outcome unknown"
+        notice = aircraft_notice(uid, after.turn, notices)
+        if current is None:
+            if not killed and notice == "NOTIFICATION_AIRCRAFT_BASE_OVERRUN":
+                return "absent, base overrun notice reports destruction"
+            return "killed in combat" if killed else "absent, cause unknown"
+        if killed or current.unit_type != prior.unit_type or current.air_status is None:
+            return "outcome unknown"
+        base = current.air_base
+        if base and base.startswith("carrier:"):
+            hosts = [u for u in after.units.values() if (owner, uid) in (u.carried_aircraft or ())]
+            if (len(hosts) != 1 or base != f"carrier:{hosts[0].unit_id}"
+                    or (hosts[0].x, hosts[0].y) != (current.x, current.y)):
+                base = None
+        forced = ", forced rebase reported" if notice == "NOTIFICATION_AIRCRAFT_FORCED_REBASE" else ""
+        return f"present at ({current.x},{current.y}), base {base or 'unknown'}{forced}"
+
+    entries = [f"{owner}:{uid} {outcome(owner, uid)}" for owner, uid in ship.carried_aircraft]
+    return (f" Deck at turn {before.turn} (owner:id), turn {after.turn} outcomes: "
+            + "; ".join(entries) + ". Ship disappearance and aircraft outcomes: causal link unknown.")
