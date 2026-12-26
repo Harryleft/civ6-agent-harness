@@ -81,7 +81,7 @@ unit paradrop 851974 18 18 --dry-run
 | --- | --- |
 | `unit status ID` | [侦察兵](../units/UNIT_SCOUT.md)的 `auto_exploring` 读取核心层当前探索指令。真值表示正在探索，假值表示已核实其他操作或空闲，未知时不能据此判定停用 |
 | `unit cancel-explore ID` | 定向取消无排队目的地的本方侦察兵自动探索。核对活动、原生取消事件和核心层停止状态，已停用或改做其他任务时拒绝提交 |
-| `unit tasks` | 核对建造者位置和施工建议。收获、植树、加速奇观分别用 `unit harvest-resource ID`、`unit plant-forest ID`、`unit wonder-production ID` |
+| `unit tasks` | 核对建造者位置、替换代价、邻格施工建议和受损道路。远处建议须就位复查。收获、植树、加速奇观分别用 `unit harvest-resource ID`、`unit plant-forest ID`、`unit wonder-production ID` |
 | `trade origins ID` | 找到商人可转入的自有城市。商人已有路线时先核对在途状态 |
 | `great-person advisor ID` | 查看伟人身份、激活与转移候选。[大作家](../units/UNIT_GREAT_WRITER.md)在可激活且原生作品明细无冲突时显示余次，多部时 `Native command preview` 列出整份清单，首项仅为候选，`next work` 为 `unknown`。仅余一部才确认下一件。`unit activate ID` 确认入槽后，用 `writer_preview`、`first_candidate` 或 `sole_title` 及 `actual_position` 对照本次结果 |
 | `great-person history` | 核对[海军统帅](../units/UNIT_GREAT_ADMIRAL.md)的本方修正和逐舰启用的能力。缺少招募记录时可查匹配的本方修正，不能据此推断招募或退役经过 |

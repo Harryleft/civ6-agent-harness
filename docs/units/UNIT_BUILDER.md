@@ -11,7 +11,7 @@
 - 收获可确认原资源消失及建造次数变化，尚不能将具体收益独立归因到接收城市。
 - 在建奇观类型不可读时无法锁定加速目标，拒绝提交。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线有离线或实机验证，虚线为静态规则或引擎结算。埃及第 243 回合的独立测试中，手工解锁卫星和职业体育并增加测试建造者。两座太阳能农场使实验室由缺电转为通电，见[城市状态图](../cli/cities.md)。另一个建造者留在 (16,8)，在 (15,9) 建成滑雪场，次数由 3 减至 2。其他路径按各自证据判断。
 
 ```mermaid
 flowchart TD
@@ -33,6 +33,12 @@ flowchart TD
     s1 -->|"原生次数缺失、异常或<br/>非整数"| s2
     s2 -->|"重新查询单位列表"| s1
     s1 -->|"本方就绪且移动点、<br/>余次为正"| s3
+    s13["远处地貌与道路建议<br/>路径和许可待查"]
+    s14["原地替换须权衡已有收益<br/>邻格施工须绑定目标坐标"]
+    s3 -->|"暂未就位"| s13
+    s13 -->|"就位后重查 unit tasks"| s3
+    s3 -->|"原生确认可替换或邻格施工"| s14
+    s14 -->|"核对地块、执行者和余次"| s4
     s3 -->|"检查可建项与受损设施"| s4
     s3 -->|"检查可见资源、地貌、<br/>受损道路和污染"| s5
     s3 -.->|"秦始皇奇观、<br/>阿兹特克区域或<br/>皇家学会项目"| s6
@@ -51,4 +57,4 @@ flowchart TD
 
 游戏规则与界面　`Units.xml` · `UnitOperations.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [tile_actions.py](../../src/civ_mcp/lua/tile_actions.py) · [test_builder_actions.py](../../tests/test_builder_actions.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [tile_actions.py](../../src/civ_mcp/lua/tile_actions.py) · [施工建议回归](../../tests/test_builder_advice_scope.py) · [test_builder_actions.py](../../tests/test_builder_actions.py)
