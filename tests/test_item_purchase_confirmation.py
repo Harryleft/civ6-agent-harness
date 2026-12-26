@@ -20,7 +20,7 @@ GameInfo.Units={UNIT_WARRIOR={Hash=1001,Index=11,UnitType='UNIT_WARRIOR',Purchas
  UNIT_ARCHER={Hash=1002,Index=12,UnitType='UNIT_ARCHER',PurchaseYield='YIELD_GOLD'}}
 GameInfo.Buildings={BUILDING_MONUMENT={Hash=2001,Index=21,BuildingType='BUILDING_MONUMENT',PurchaseYield='YIELD_GOLD'}}
 GameInfo.Yields={YIELD_GOLD={Index=0,YieldType='YIELD_GOLD'},YIELD_FAITH={Index=5,YieldType='YIELD_FAITH'}}
-MilitaryFormationTypes={STANDARD_MILITARY_FORMATION=0}
+MilitaryFormationTypes={STANDARD_MILITARY_FORMATION=0,STANDARD_FORMATION=0}
 CityCommandTypes={PURCHASE=7,PARAM_UNIT_TYPE='unit',PARAM_BUILDING_TYPE='building',
  PARAM_YIELD_TYPE='yield',PARAM_MILITARY_FORMATION_TYPE='formation'}
 city={id=65537,owner=0,x=10,y=10}
@@ -43,6 +43,7 @@ function newUnit(id,kind,x,y)
  local u={id=id,kind=kind,x=x,y=y,owner=0}
  u.GetID=function(self) return self.id end
  u.GetType=function(self) return self.kind end
+ u.GetMilitaryFormation=function() return 0 end
  u.GetX=function(self) return self.x end
  u.GetY=function(self) return self.y end
  u.GetOwner=function(self) return self.owner end
@@ -210,6 +211,7 @@ def refuse_before_entry(setup):
     "GameInfo.Units.UNIT_WARRIOR.Hash=1002",
     "GameInfo.Yields.YIELD_GOLD.Index=5",
     "MilitaryFormationTypes.STANDARD_MILITARY_FORMATION=2",
+    "MilitaryFormationTypes.STANDARD_FORMATION=2",
     "CityCommandTypes.PURCHASE=11",
     "CityCommandTypes.PARAM_UNIT_TYPE='different'",
     "allowed=false",
@@ -397,3 +399,23 @@ def test_positive_cost_that_cannot_change_balance_refused_before_submission(tile
                          state.purchase_item(65537, "UNIT", "UNIT_WARRIOR"))
     assert conn.lua.eval("#submissions") == 0, result
     assert "UNOBSERVABLE_DEBIT" in result
+
+
+@pytest.mark.parametrize("level", ["1", "2", "nil", "false"])
+def test_ordinary_purchase_waits_for_a_verified_standard_unit_without_rebuying(level):
+    conn = PurchaseConn()
+    conn.lua.execute("""
+local apply=applyPurchase
+level=""" + level + """
+applyPurchase=function(p)
+ apply(p)
+ units[262144].GetMilitaryFormation=function()return level end
+end
+""")
+    game = GameState(conn)
+    for _ in range(2):
+        reply = asyncio.run(game.purchase_item(65537, "UNIT", "UNIT_WARRIOR"))
+        assert reply.outcome["status"] == "unknown" and game.pending_action_summary
+    conn.lua.execute("level=0")
+    assert asyncio.run(game.purchase_item(65537, "UNIT", "UNIT_WARRIOR")).outcome["status"] == "confirmed"
+    assert conn.lua.eval("#submissions") == 1 and conn.lua.eval("gold") == 500.25

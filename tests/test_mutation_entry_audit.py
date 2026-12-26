@@ -34,10 +34,12 @@ GameConfiguration.IsPaused=function()return false end
 city={GetID=function() return city_id end,GetOwner=function() return 0 end}
 city.GetBuildQueue=function() return {CanProduce=function() return true end,
  GetSize=function()return 1 end, GetCurrentProductionTypeHash=function()return production=="UNIT_WARRIOR" and 10 or 5 end,
- GetAt=function(_,i)assert(i==0);return {Directive=1,UnitType=3} end,
+ GetAt=function(_,i)assert(i==0);return {Directive=1,UnitType=3,MilitaryFormationType=0} end,
+ GetCurrentProductionTypeModifier=function()return 0 end,
  GetTurnsLeft=function() return 3 end,CurrentlyBuilding=function() return production end} end
 Players[0].GetCities=function() return {FindID=function() return city end} end
 CityProductionDirectives={TRAIN=1}
+MilitaryFormationTypes={STANDARD_FORMATION=0,STANDARD_MILITARY_FORMATION=0}
 GameInfo.Units={UNIT_WARRIOR={Hash=10,Index=3,UnitType="UNIT_WARRIOR"}}
 CityOperationTypes={BUILD=1,PARAM_UNIT_TYPE='unit',PARAM_INSERT_MODE='insert',VALUE_EXCLUSIVE=1}
 CityManager={GetCity=function() return city end,CanStartOperation=function() return true end,

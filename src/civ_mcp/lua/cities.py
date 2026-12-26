@@ -129,8 +129,12 @@ for _,c in Players[me]:GetCities():Members() do
     end
    end
  end
- cityCoords[#cityCoords+1]={name=nm,x=cx2,y=cy2}; local cult=c:GetCulturalIdentity()
- local loy,loyMax,loyPT,loyFlip=(cult and cult:GetLoyalty() or 100),(cult and cult:GetMaxLoyalty() or 100),(cult and cult:GetLoyaltyPerTurn() or 0),(cult and cult:GetTurnsToConversion() or 0)
+ cityCoords[#cityCoords+1]={name=nm,x=cx2,y=cy2}
+ local cult=observed(function() return c:GetCulturalIdentity() end)
+ local loy=observed(function() return cult:GetLoyalty() end)
+ local loyMax=observed(function() return cult:GetMaxLoyalty() end)
+ local loyPT=observed(function() return cult:GetLoyaltyPerTurn() end)
+ local loyFlip=observed(function() return cult:GetTurnsToConversion() end)
  local garrisonUnit,garUnitsAt="",Map.GetUnitsAt(cx2,cy2)
  -- The report has one slot. Keep the land garrison when a ship shares the city.
  if garUnitsAt then for gu in garUnitsAt:Units() do if gu:GetOwner()==me then
@@ -263,7 +267,36 @@ end)
 ''' + build_attack_followup_query(target_x, target_y)
 
 
-LUA_PRODUCTION_ELIGIBILITY = r'''
+LUA_BUILD_PERMISSION = r'''
+local function buildPermission(city,key,hash,x,y)
+ local op=CityOperationTypes
+ local params={}
+ local function add(k,v)
+  assert(k~=nil and v~=nil and params[k]==nil)
+  params[k]=v
+ end
+ add(key,hash)
+ add(op.PARAM_INSERT_MODE,op.VALUE_EXCLUSIVE)
+ if x~=nil or y~=nil then add(op.PARAM_X,x);add(op.PARAM_Y,y) end
+ return CityManager.CanStartOperation(city,op.BUILD,params,true)
+end
+'''
+
+
+LUA_PRODUCTION_ELIGIBILITY = LUA_BUILD_PERMISSION + r'''
+local function productionReasons(details,escape)
+ local blocked={}
+ if escape and type(details)=="table" and CityOperationResults then
+  local reasons=details[CityOperationResults.FAILURE_REASONS]
+  if type(reasons)=="table" then for _,reason in ipairs(reasons) do
+   if type(reason)=="string" and reason~="" then
+    local localized,text=pcall(Locale.Lookup,reason)
+    blocked[#blocked+1]=escape(localized and text or reason)
+   end
+  end end
+ end
+ return blocked
+end
 local function productionEligibility(pCity,bq,kind,item,filtered,escape)
  local repair=false
  if kind=="BUILDING" then
@@ -280,17 +313,10 @@ local function productionEligibility(pCity,bq,kind,item,filtered,escape)
  local canProduce,blocked=nil,{}
  if prodOK and type(prodVisible)=="boolean" then canProduce=false
   if (prodVisible or repair) and item.MustPurchase~=1 and item.MustPurchase~=true then
-   local ok,val,details=pcall(CityManager.CanStartOperation,pCity,CityOperationTypes.BUILD,{[kind=="UNIT" and CityOperationTypes.PARAM_UNIT_TYPE or CityOperationTypes.PARAM_BUILDING_TYPE]=item.Hash},true)
+   local key=kind=="UNIT" and CityOperationTypes.PARAM_UNIT_TYPE or CityOperationTypes.PARAM_BUILDING_TYPE
+   local ok,val,details=pcall(buildPermission,pCity,key,item.Hash)
    if ok and type(val)=="boolean" then canProduce=val else canProduce=nil end
-   if escape and canProduce==false and type(details)=="table" and CityOperationResults then
-    local reasons=details[CityOperationResults.FAILURE_REASONS]
-    if type(reasons)=="table" then for _,reason in ipairs(reasons) do
-     if type(reason)=="string" and reason~="" then
-      local localized,text=pcall(Locale.Lookup,reason)
-      blocked[#blocked+1]=escape(localized and text or reason)
-     end
-    end end
-   end
+   if canProduce==false then blocked=productionReasons(details,escape) end
   end
  end
  local capacity
@@ -333,8 +359,7 @@ local function resumeSite(item)
    and site:GetOwner()==me and site:IsComplete()==false and site:IsPillaged()==false
    and site:GetX()==x and site:GetY()==y
  end
- if paused() and CityManager.CanStartOperation(pCity,op.BUILD,{{[op.PARAM_DISTRICT_TYPE]=item.Hash,
-    [op.PARAM_INSERT_MODE]=op.VALUE_EXCLUSIVE,[op.PARAM_X]=x,[op.PARAM_Y]=y}},true)==true and paused() then
+ if paused() and buildPermission(pCity,op.PARAM_DISTRICT_TYPE,item.Hash,x,y)==true and paused() then
   return "|RESUME@"..x..","..y
  end
 end
@@ -395,9 +420,11 @@ if not filterName then
   elseif di.DistrictType~="DISTRICT_CITY_CENTER" then
    if di.OnePerCity==true then uniqueRepair[di.Hash]=true end
    local x,y=d:GetX(),d:GetY()
-   local allowed=repairFlag(CityManager.CanStartOperation(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_DISTRICT_TYPE]=di.Hash,[CityOperationTypes.PARAM_X]=x,[CityOperationTypes.PARAM_Y]=y}},true))
+   local ok,allowed,details=pcall(buildPermission,pCity,CityOperationTypes.PARAM_DISTRICT_TYPE,di.Hash,x,y)
+   if not ok or type(allowed)~="boolean" then productionReadUnknown=true;allowed=nil end
+   local blocked=allowed==false and productionReasons(details,purchaseEscape) or {{}}
    printProduction('DISTRICT',di,allowed,-1,true,x,y)
-   print("PRODUCIBLE|DISTRICT|"..di.DistrictType.."|"..tostring(allowed))
+   print("PRODUCIBLE|DISTRICT|"..di.DistrictType.."|"..tostring(allowed)..(#blocked>0 and "|"..table.concat(blocked,";") or ""))
   end
  end end
  local function listOrders(kind,items)
@@ -455,6 +482,13 @@ end"""
  if slots.full==nil then {_bail("ERR:PREFLIGHT_UNAVAILABLE|UNIT_TRADER|not submitted|TRADER_CAPACITY_UNAVAILABLE")} end
  if slots.full then {_bail_lua('"ERR:TRADER_CAP|Cannot build Trader: you have "..slots.count.." Traders but only "..slots.limit.." trade route capacity. Build Markets or Lighthouses to increase capacity."')} end
 end"""
+    queue_guard = f"""do
+ local ok,size=pcall(function() return CityManager.GetCity(me,{city_id}%65536):GetBuildQueue():GetSize() end)
+ if not ok or not integer(size) or size<0 then {_bail(f"ERR:PREFLIGHT_UNAVAILABLE|Queue size unknown. Check city queue {city_id}")} end
+ if size>1 then
+  {_bail(f"ERR:QUEUE_REPLACEMENT_REQUIRED|Exclusive production would clear the remaining orders. Read city queue {city_id} then use city queue-replace {city_id} 1 {item_name} --expect <revision>")}
+ end
+end"""
     submit = f"""{site}
 {trader_check}
 local safe,valid=pcall(function()
@@ -464,6 +498,7 @@ local safe,valid=pcall(function()
  for k in pairs(tParams) do if approved[k]==nil then return false end end
  return scoped and city:GetID()=={city_id} and city:GetOwner()==me and pCity:GetID()=={city_id} and pCity:GetOwner()==me
     and current.{field}=="{item_name}" and current.Hash==placement.hash and current.Index==placement.index
+    and (not hiddenRepair or isRepair(city,current))
     and CityOperationTypes.BUILD~=nil and CityOperationTypes.BUILD==placement.build
     and tParams[CityOperationTypes.{param_key}]==current.Hash
     and tParams[CityOperationTypes.PARAM_INSERT_MODE]==CityOperationTypes.VALUE_EXCLUSIVE
@@ -471,6 +506,7 @@ local safe,valid=pcall(function()
     and UI.IsGameCoreBusy()==false and sameScope(placement)
 end)
 if not safe or not valid then {_bail("ERR:PREFLIGHT_UNAVAILABLE|City or game status changed before production")} end
+{queue_guard}
 __civmcpProduction=placement
 local sent=CityManager.RequestOperation(pCity, CityOperationTypes.BUILD, tParams)
 placement.returned=sent==nil or sent==true
@@ -499,6 +535,7 @@ local item=GameInfo.{table_name}["{item_name}"]; if item==nil then {_bail(f"ERR:
 if item.{field}~="{item_name}" or not integer(item.Hash) or item.Hash==0 or not integer(item.Index) or item.Index<0 then
  {_bail("ERR:PREFLIGHT_UNAVAILABLE|Invalid production item identity")}
 end
+{queue_guard}
 local bq=pCity:GetBuildQueue()
 if CityOperationTypes.VALUE_EXCLUSIVE==nil or CityOperationTypes.PARAM_INSERT_MODE==nil or
    CityOperationTypes.{param_key}==nil or CityOperationTypes.PARAM_INSERT_MODE==CityOperationTypes.{param_key} then
@@ -522,7 +559,16 @@ if "{itype}"~="DISTRICT" then
  if not ok or type(value)~="boolean" then {_bail(f"ERR:PREFLIGHT_UNAVAILABLE|{item_name}|not submitted|native visibility unknown")} end
  visible=value
 end
-if not visible then
+local function isRepair(city,building)
+ local buildings=city:GetBuildings()
+ return buildings:HasBuilding(building.Index)==true and buildings:IsPillaged(building.Index)==true
+end
+local hiddenRepair=false
+if not visible and "{itype}"=="BUILDING" then
+ local known,damaged=pcall(isRepair,pCity,item)
+ hiddenRepair=known and damaged
+end
+if not visible and not hiddenRepair then
  local ok,allowed,results=pcall(CityManager.CanStartOperation,pCity,CityOperationTypes.BUILD,tParams,true)
  local facts=ok and allowed==false and rejectionFacts(results) or {{}}
  if "{itype}"=="BUILDING" then
@@ -571,91 +617,86 @@ end
 """
 
 
-def _production_receipt(kind: str, name: str) -> str:
-    # Advisors also read the queue, without an active submission receipt.
-    return W_CORE + _production_head(kind, name) + f"""
-local function productionTurns()
- local ok,turns=pcall(function() return bq:GetTurnsLeft() end)
- return ok and integer(turns) and turns>=0 and tostring(turns) or "?"
+def _production_receipt(city_id: int, kind: str, name: str, token: str, check: str, *, placed=False) -> str:
+    confirmed = "BUILDING_PRODUCTION" if placed else "PRODUCTION"
+    pending = "BUILDING_PLACEMENT_UNCONFIRMED" if placed else "PRODUCTION_UNCONFIRMED"
+    return end_lua(f"""{_lua_get_city(city_id)}
+local request=__civmcpProduction
+{W_CORE}
+{_production_head(kind, name)}
+local function matches(head)
+ {check}
 end
-local function sameOrder(head)
- local city=CityManager.GetCity(me,request.city%65536)
- if not city or city:GetID()~=request.city or city:GetOwner()~=me or request~=__civmcpProduction then return false end
- bq=city:GetBuildQueue()
+local function observe()
+ if not request or request~=__civmcpProduction or request.token~={json.dumps(token)} or request.returned~=true
+    or request.city~={city_id} or pCity:GetID()~=request.city or pCity:GetOwner()~=me then return nil end
+ bq=pCity:GetBuildQueue()
  item=GameInfo.{_ITEM_TABLE_MAP[kind]}[{json.dumps(name)}]
- local current=productionHead()
- if not current or request.hash~=item.Hash or request.index~=item.Index
-    or not sameScope(request) or UI.IsGameCoreBusy()~=false then return false end
- if not head.Location then return not current.Location end
- return current.Location and current.Location.x==head.Location.x and current.Location.y==head.Location.y
+ local head=productionHead()
+ if not head or request.hash~=item.Hash or request.index~=item.Index or not matches(head)
+    or not sameScope(request) or UI.IsGameCoreBusy()~=false then return nil end
+ if not head.Location then return true end
+ return true,head.Location.x,head.Location.y
 end
-"""
+local function confirm()
+ local valid,x,y=observe()
+ if not valid then return end
+ local ok,turns=pcall(function() return bq:GetTurnsLeft() end)
+ pCity=CityManager.GetCity(me,request.city%65536)
+ local current,cx,cy=observe()
+ if current and x==cx and y==cy then return ok and integer(turns) and turns>=0 and tostring(turns) or "?" end
+end
+local ok,turns=pcall(confirm)
+if ok and turns then print("{confirmed}|"..request.token.."|"..turns) else print("{pending}") end""")
 
 
 def build_verify_building_at(city_id: int, item_name: str, position: tuple[int, int], token: str) -> str:
     x, y = position
-    return end_lua(f"""{_lua_get_city(city_id)}
-local function pending(reason) print("BUILDING_PLACEMENT_UNCONFIRMED|"..reason); print("{SENTINEL}") end
-if pCity:GetOwner()~=me then return pending("owner") end
-local request=__civmcpProduction; if not request or request.token~={json.dumps(token)} or request.returned~=true then return pending("request") end
-{_production_receipt("BUILDING", item_name)}
-local head=productionHead()
-if not head then return pending("queue") end
-if head.Location and (head.Location.x~={x} or head.Location.y~={y}) then return pending("queue_plot") end
-if item.IsWonder==true or item.IsWonder==1 then
- local plot=Map.GetPlot({x},{y}); if not plot or plot:GetX()~={x} or plot:GetY()~={y} or plot:GetOwner()~=me then return pending("plot") end
+    check = f"""
+ if item.IsWonder~=true and item.IsWonder~=1 then return false end
+ if head.Location and (head.Location.x~={x} or head.Location.y~={y}) then return false end
+ local plot=Map.GetPlot({x},{y})
+ if not plot or plot:GetX()~={x} or plot:GetY()~={y} or plot:GetOwner()~=me then return false end
  local typeKnown,placed=pcall(function() return GameInfo.Buildings[plot:GetWonderType()] end)
  if not typeKnown then placed=nil end
- if placed and placed.BuildingType~={json.dumps(item_name)} then return pending("wonder") end
- -- The native wonder type can be unavailable during construction. In that case,
- -- require a new city-owned wonder district at the request's previously empty site.
- if not placed and request.emptySite~=true then return pending("wonder") end
+ if placed and placed.BuildingType~={json.dumps(item_name)} then return false end
+ if not placed and request.emptySite~=true then return false end
  local cityKnown,city=pcall(function() return Cities.GetPlotPurchaseCity(plot) end)
  if cityKnown and city then
-  if city:GetOwner()~=me or city:GetID()~=pCity:GetID() then return pending("city") end
+  if city:GetOwner()~=me or city:GetID()~=pCity:GetID() then return false end
+  if placed then return true end
  end
- if not placed or not cityKnown or not city then
-  local districtInfo=GameInfo.Districts and GameInfo.Districts.DISTRICT_WONDER
-  local found=false
-  if districtInfo then for _,district in pCity:GetDistricts():Members() do
-   if district:GetType()==districtInfo.Index and district:GetOwner()==me and district:GetX()=={x} and district:GetY()=={y} then found=true; break end
-  end end
-  if not found then return pending("city") end
- end
-elseif item.IsWonder~=false and item.IsWonder~=0 then return pending("is_wonder") end
-local turns=productionTurns()
-if not sameOrder(head) then return pending("changed") end
-print("BUILDING_PRODUCTION|"..request.token.."|"..turns)""")
+ local districtInfo=GameInfo.Districts and GameInfo.Districts.DISTRICT_WONDER
+ if districtInfo then for _,district in pCity:GetDistricts():Members() do
+  if district:GetType()==districtInfo.Index and district:GetOwner()==me and district:GetX()=={x} and district:GetY()=={y} then return true end
+ end end
+ return false"""
+    return _production_receipt(city_id, "BUILDING", item_name, token, check, placed=True)
 
 
 def build_verify_production(city_id: int, kind: str, item_name: str, target: tuple[int, int] | None, token: str) -> str:
     if kind == "BUILDING" and target is not None:
         return build_verify_building_at(city_id, item_name, target, token)
-    position = ""
+    check = "return true"
     if kind == "DISTRICT" and target is not None:
-        # Several districts of the same type can exist. Only the head's plot identifies the order.
         x, y = target
-        position = f"""
+        check = f"""
  if not head.Location or head.Location.x~={x} or head.Location.y~={y} then return false end
  for _,d in pCity:GetDistricts():Members() do
-  if d:GetType()==item.Index and d:GetX()=={x} and d:GetY()=={y} then return true end
+  if d:GetType()==item.Index and d:GetX()=={x} and d:GetY()=={y} then
+   if d:GetOwner()~=me then return false end
+   if not d.GetCity then return true end
+   local city=d:GetCity()
+   return city:GetID()==request.city and city:GetOwner()==me
+  end
  end
  return false"""
-    return end_lua(f"""{_lua_get_city(city_id)}
-local request=__civmcpProduction
-{_production_receipt(kind, item_name)}
-local verifiedHead
-local function matches()
- if not request or request.token~={json.dumps(token)} or request.returned~=true or pCity:GetOwner()~=me then return false end
- local head=productionHead()
- if not head then return false end
- verifiedHead=head
- {position or "return true"}
-end
-if matches() then
- local turns=productionTurns()
- if sameOrder(verifiedHead) then print("PRODUCTION|"..request.token.."|"..turns) else print("PRODUCTION_UNCONFIRMED") end
-else print("PRODUCTION_UNCONFIRMED") end""")
+    if kind == "UNIT":
+        check = """
+ local standard=MilitaryFormationTypes.STANDARD_FORMATION
+ return integer(standard) and standard>=0 and bq:GetCurrentProductionTypeModifier()==standard
+    and head.MilitaryFormationType==standard"""
+    return _production_receipt(city_id, kind, item_name, token, check)
 
 
 def _city_focus_state(city_id: int, focus: str) -> str:
@@ -907,8 +948,11 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
                     turns_to_grow=_json_int(parts[14]), currently_building=parts[15], production_turns_left=_json_int(parts[16]),
                     defense_strength=_json_number(parts[17]), garrison_hp=_json_int(parts[18]), garrison_max_hp=_json_int(parts[19]),
                     wall_hp=_json_int(parts[20]), wall_max_hp=_json_int(parts[21]), attack_targets=_string_list(parts[22]),
-                    pillaged_districts=_string_list(parts[23]), districts=_string_list(parts[24]), loyalty=_json_number(parts[25]),
-                    loyalty_max=_json_number(parts[26]), loyalty_per_turn=_json_number(parts[27]), turns_to_loyalty_flip=_json_int(parts[28]),
+                    pillaged_districts=_string_list(parts[23]), districts=_string_list(parts[24]),
+                    loyalty=_json_number(parts[25]) if parts[25] is not None else None,
+                    loyalty_max=_json_number(parts[26]) if parts[26] is not None else None,
+                    loyalty_per_turn=_json_number(parts[27]) if parts[27] is not None else None,
+                    turns_to_loyalty_flip=_json_int(parts[28]) if parts[28] is not None else None,
                     food_surplus=_json_number(parts[29]), food_stored=_json_number(parts[30]), growth_threshold=_json_int(parts[31]),
                     pillaged_buildings=_string_list(parts[32]), garrison_unit=parts[33],
                     turns_to_starvation=_json_int(parts[34]) if len(parts)>=35 and parts[34] is not None else None,
@@ -922,7 +966,8 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
             if not city.currently_building.strip() or (city.currently_building == "nothing" and city.production_turns_left != 0):
                 problems.append("Invalid production queue head or empty queue duration")
                 continue
-            if not 0 <= city.loyalty <= city.loyalty_max:
+            if (any(v is not None and v < 0 for v in (city.loyalty, city.loyalty_max))
+                    or city.loyalty is not None and city.loyalty_max is not None and city.loyalty > city.loyalty_max):
                 problems.append("Invalid city loyalty")
                 continue
             if not (city.defense_strength >= 0 and 0 <= city.garrison_hp <= city.garrison_max_hp and 0 <= city.wall_hp <= city.wall_max_hp):

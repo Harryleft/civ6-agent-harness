@@ -81,7 +81,7 @@ def test_unlisted_items_use_native_refusal_and_category_specific_ownership():
 
     conn = QuoteConn()
     conn.lua.execute("""
-city.GetBuildQueue=function() return {CanProduce=function() return false end} end
+city.GetBuildQueue=function() return {GetSize=function()return 0 end,CanProduce=function() return false end} end
 city.GetBuildings=function() return {HasBuilding=function() return true end} end
 GameInfo.Buildings.BUILDING_MONUMENT.PrereqDistrict="DISTRICT_COMMERCIAL_HUB"
 CityOperationTypes.PARAM_INSERT_MODE="mode"; CityOperationTypes.VALUE_EXCLUSIVE=1
@@ -108,7 +108,7 @@ GameInfo.Units[10]=GameInfo.Units.UNIT_WARRIOR
 CityProductionDirectives={TRAIN=0,CONSTRUCT=1,ZONE=2,PROJECT=3}
 q.GetCurrentProductionTypeHash=function() return production=="UNIT_WARRIOR" and 10 or 22 end
 q.GetSize=function() return 1 end
-q.GetAt=function(_,i) assert(i==0); return {UnitType=4,Directive=0} end
+q.GetAt=function(_,i) assert(i==0); return {UnitType=4,Directive=0,MilitaryFormationType=0} end
 """)
     return conn
 
@@ -180,8 +180,8 @@ local q=city:GetBuildQueue()
 queueX=18
 q.GetAt=function() return {DistrictType=2,Directive=2,Location={x=queueX,y=16}} end
 city.GetDistricts=function() return {Members=function() return ipairs({
- {GetType=function()return 2 end,GetX=function()return 19 end,GetY=function()return 16 end},
- {GetType=function()return 2 end,GetX=function()return 18 end,GetY=function()return 16 end}
+ {GetOwner=function()return 0 end,GetType=function()return 2 end,GetX=function()return 19 end,GetY=function()return 16 end},
+ {GetOwner=function()return 0 end,GetType=function()return 2 end,GetX=function()return 18 end,GetY=function()return 16 end}
 }) end} end
 production_deferred=true
 """)
@@ -241,7 +241,7 @@ def test_no_order_for_unidentified_or_replaced_production_inputs(damage, fast_ac
 @pytest.mark.parametrize("size", ["1.5", "0/0", "math.huge"])
 def test_queue_size_must_certify_a_real_head(size, fast_action_confirmation):
     conn = production_engine()
-    conn.lua.execute("city:GetBuildQueue().GetSize=function()return " + size + " end")
+    conn.lua.execute("city:GetBuildQueue().GetSize=function()if #submissions==0 then return 1 end;return " + size + " end")
     state = GameState(conn)
     for _ in range(2):
         assert "OUTCOME_UNKNOWN" in asyncio.run(state.set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
@@ -291,6 +291,8 @@ def test_production_revalidates_approval_at_dispatch(change, fast_action_confirm
     "turn=42", "seed=10", "busy=true", "city_id=131073", "city.GetOwner=function()return 1 end",
     "production='UNIT_SCOUT'", "GameInfo.Units.UNIT_WARRIOR.Index=5",
     "q.GetAt=function()return {Directive=0,UnitType=3} end",
+    "q.GetCurrentProductionTypeModifier=function()return 1 end",
+    "q.GetAt=function()return {Directive=0,UnitType=4,MilitaryFormationType=2} end",
 ])
 def test_production_eta_must_still_belong_to_the_confirmed_queue(change, fast_action_confirmation):
     conn = production_engine()
@@ -379,3 +381,73 @@ def test_trader_cap_refusal_returns_a_query_for_the_rejected_item():
         {"city_id":131073,"item_type":"UNIT","item_name":"UNIT_TRADER"}, {},
         {"code":"TRADER_CAP","message":"capacity"}, readonly=False)
     assert hint["next_command"]=="city production 131073 --item-type UNIT --item UNIT_TRADER"
+
+
+@pytest.mark.parametrize("head,modifier", [("1", "1"), ("2", "2"), ("nil", "0"), ("0", "nil"), ("0", "1"), ("2", "0")])
+def test_ordinary_order_requires_matching_native_formation(head, modifier, fast_action_confirmation):
+    conn = production_engine()
+    conn.lua.execute("""
+production="UNIT_WARRIOR"
+production_deferred=true
+local q=city:GetBuildQueue()
+q.GetAt=function()return {Directive=0,UnitType=4,MilitaryFormationType=HEAD} end
+q.GetCurrentProductionTypeModifier=function()return MODIFIER end
+""".replace("HEAD", head).replace("MODIFIER", modifier))
+    game = GameState(conn)
+    for _ in range(2):
+        reply = asyncio.run(game.set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
+        assert reply.outcome["status"] == "unknown" and game.pending_action_summary
+    assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("change", [
+    "owner=1", "owner=nil", "q.GetTurnsLeft=function()sites={};return 3 end",
+    "q.GetTurnsLeft=function()owner=1;return 3 end",
+    "site.GetCity=function()return {GetOwner=city.GetOwner,GetID=function()return 131073 end}end",
+])
+def test_district_needs_the_same_owned_plot_through_eta(change, fast_action_confirmation):
+    conn = production_engine()
+    conn.lua.execute("""
+GameInfo.Districts={DISTRICT_NEIGHBORHOOD={DistrictType="DISTRICT_NEIGHBORHOOD",Index=2,Hash=22}}
+CityOperationTypes.PARAM_DISTRICT_TYPE='district'
+CityOperationTypes.PARAM_X='x';CityOperationTypes.PARAM_Y='y'
+owner=0
+local site={GetType=function()return 2 end,GetX=function()return 19 end,GetY=function()return 16 end,
+ GetOwner=function()return owner end,GetCity=function()return city end}
+local sites={site}
+city.GetDistricts=function()return {Members=function()return ipairs(sites)end}end
+local q=city:GetBuildQueue()
+q.GetAt=function()return {DistrictType=2,Directive=2,Location={x=19,y=16}} end
+production_deferred=true
+""" + change)
+    game = GameState(conn)
+    for _ in range(2):
+        reply = asyncio.run(game.set_city_production(65537, "DISTRICT", "DISTRICT_NEIGHBORHOOD", 19, 16))
+        assert reply.outcome["status"] == "unknown" and game.pending_action_summary
+    assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("initial,after", [(2, 1), (3, 3), (1, 2), (0, 2)])
+def test_exclusive_production_preserves_tail_even_if_queue_grows_during_permission(initial, after):
+    conn = production_engine()
+    conn.lua.execute(f"""
+size={initial}
+city:GetBuildQueue().GetSize=function()return size end
+CityManager.CanStartOperation=function()size={after};return true end
+""")
+    game = GameState(conn)
+    reply = asyncio.run(game.set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
+    assert reply.outcome["status"] == "not_submitted" and game.pending_action_summary is None
+    assert "QUEUE_REPLACEMENT_REQUIRED" in reply and "city queue 65537" in reply
+    assert "city queue-replace 65537 1 UNIT_WARRIOR --expect <revision>" in reply
+    assert conn.lua.eval("#submissions") == 0 and conn.lua.eval("size") >= 2
+
+
+@pytest.mark.parametrize("size", ["nil", "false", "-1", "1.5", "0/0", "error('unavailable')"])
+def test_exclusive_production_requires_readable_queue_size(size):
+    conn = production_engine()
+    conn.lua.execute("city:GetBuildQueue().GetSize=function()return " + size + " end")
+    game = GameState(conn)
+    reply = asyncio.run(game.set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
+    assert reply.outcome["status"] == "not_submitted" and game.pending_action_summary is None
+    assert "PREFLIGHT_UNAVAILABLE" in reply and conn.lua.eval("#submissions") == 0

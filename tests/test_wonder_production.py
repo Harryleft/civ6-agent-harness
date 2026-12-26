@@ -178,3 +178,13 @@ def test_wonder_queue_on_another_plot_cannot_confirm_placement(fast_action_confi
     state = GameState(conn)
     assert produce(make_ctx(game=state), 11).outcome["status"] == "unknown"
     assert conn.lua.eval("#submissions==1") and state.pending_action_summary
+
+
+def test_wonder_relocated_during_eta_cannot_confirm_previous_plot(fast_action_confirmation):
+    conn = WonderConn(old_site=10, fault=None)
+    conn.lua.execute("city:GetBuildQueue().GetTurnsLeft=function()site=10;return 3 end")
+    game = GameState(conn)
+    ctx = make_ctx(game=game)
+    for _ in range(2):
+        assert produce(ctx, 11).outcome["status"] == "unknown" and game.pending_action_summary
+    assert conn.lua.eval("#submissions") == 1

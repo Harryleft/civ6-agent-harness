@@ -93,8 +93,8 @@ CityInfo = _dto('CityInfo', (
     "food_stored: float = 0.0; growth_threshold: int = 0; currently_building: str = 'NONE'; production_turns_left: int = 0; "
     'defense_strength: float = 0.0; garrison_hp: int = 0; garrison_max_hp: int = 0; wall_hp: int = 0; wall_max_hp: int = 0; '
     'attack_targets: list[str] = []; attack_targets_known: bool | None = None; pillaged_districts: list[str] = []; '
-    'pillaged_buildings: list[str] = []; districts: list[str] = []; loyalty: float = 100.0; loyalty_max: float = 100.0; '
-    "loyalty_per_turn: float = 0.0; turns_to_loyalty_flip: int = 0; garrison_unit: str = ''; unimproved_resources: list[str] = []; "
+    'pillaged_buildings: list[str] = []; districts: list[str] = []; loyalty: float | None = None; loyalty_max: float | None = None; '
+    "loyalty_per_turn: float | None = None; turns_to_loyalty_flip: int | None = None; garrison_unit: str = ''; unimproved_resources: list[str] = []; "
     'pillaged_improvements: list[str] = []; occupied_repairs: list[str] = []; buildings: list[str] | None = None; owner_id: int | None = None; '
     'game_identity: tuple[str, int] | None = None; completed_districts: list[str] | None = None; '
     'resource_visibility_known: bool | None = None; archaeology_sites: list[str] = []; religion_majority_id: int | None = None; '
@@ -161,7 +161,7 @@ DiplomacySession = _dto('DiplomacySession', (
 ), methods={"choice_keys": property(_choice_keys)})
 CitySnapshot = _dto('CitySnapshot', (
     'city_id: int; name: str; population: int; currently_building: str; food_surplus: float = 0.0; turns_to_grow: int = 0; '
-    'loyalty: float = 100.0; loyalty_per_turn: float = 0.0; x: int | None = None; y: int | None = None; owner_id: int | None = None; '
+    'loyalty: float | None = None; loyalty_per_turn: float | None = None; x: int | None = None; y: int | None = None; owner_id: int | None = None; '
     'game_identity: tuple[str, int] | None = None; buildings: list[str] | None = None; completed_districts: list[str] | None = None; '
     'pillaged_buildings: list[str] | None = None; project_conversion: tuple[str, str] | None = None; growth_multiplier: float | None = None; '
     'damaged_district_sites: list[str] | None = None'

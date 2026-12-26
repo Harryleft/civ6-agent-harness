@@ -32,10 +32,10 @@ GameInfo.Unit_BuildingPrereqs=rows({{Unit='UNIT_APOSTLE',PrereqBuilding='BUILDIN
 GameInfo.Districts=rows({});GameInfo.Projects=rows({})
 Locale={Lookup=function(value) return ({LOC_NEEDS_TEMPLE='需要寺庙|未建造;100%[NEWLINE]请核对'})[value] or value end}
 CityCommandResults={FAILURE_REASONS='failures'}
-CityOperationTypes={BUILD=8,PARAM_UNIT_TYPE='unit',PARAM_BUILDING_TYPE='building'}
+CityOperationTypes={BUILD=8,PARAM_UNIT_TYPE='unit',PARAM_BUILDING_TYPE='building',PARAM_INSERT_MODE='insert',VALUE_EXCLUSIVE=1}
 purchaseOnly=false;hasTemple=true;faithWarrior=false;nativeUnknown=false;priceUnknown=false
 city.GetBuildQueue=function() return {
- CanProduce=function(_,hash) return not (purchaseOnly and hash==1003) end,
+ GetSize=function()return 0 end, CanProduce=function(_,hash) return not (purchaseOnly and hash==1003) end,
  GetTurnsLeft=function() return 3 end,GetProductionCost=function() return 60 end} end
 city.GetDistricts=function() return {Members=function() return pairs({}) end} end
 city.GetBuildings=function() return {HasBuilding=function(_,index) if index==23 then return hasTemple end;return built[index]==true end,

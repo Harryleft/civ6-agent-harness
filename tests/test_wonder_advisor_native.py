@@ -17,6 +17,12 @@ GameInfo.Buildings={BUILDING_EIFFEL_TOWER={Hash=11,IsWonder=true,BuildingType="B
 GameInfo.Terrains[0].TerrainType="TERRAIN_COAST"
 GameInfo.Terrains[1].TerrainType="TERRAIN_PLAINS"
 CityOperationTypes.PARAM_BUILDING_TYPE=3
+CityOperationTypes.PARAM_INSERT_MODE=4
+CityOperationTypes.VALUE_EXCLUSIVE=7
+CityManager.CanStartOperation=function(c,op,p,check)
+ assert(c==city and op==1 and p[3]==11 and p[4]==7 and check)
+ return true
+end
 CityManager.GetOperationTargets=function(c,op,params)assert(params[3]==11);return targets end
 for _,p in pairs(plots)do p.IsCoastalLand=function()return false end end
 ''')
@@ -94,4 +100,21 @@ CityProductionDirectives={CONSTRUCT=1}
     result = read(conn)
     text = narrate_wonder_advisor(result, "BUILDING_EIFFEL_TOWER")
     assert "already" in text and "Resume" not in text
+    assert conn.lua.eval("native_requests") == 0
+
+
+@pytest.mark.parametrize("allowed,expected", [("false", "CANNOT_START"), ("nil", "TARGETS_UNKNOWN")])
+def test_wonder_resume_requires_native_exclusive_order_permission(allowed, expected):
+    conn = connection()
+    conn.lua.execute("""
+local q=city:GetBuildQueue()
+q.HasBeenPlaced=function()return true end
+q.CanProduce=function()return true end
+local check=CityManager.CanStartOperation
+CityManager.CanStartOperation=function(...)
+ assert(check(...))
+ return """ + allowed + """
+end
+""")
+    assert expected in read(conn)
     assert conn.lua.eval("native_requests") == 0

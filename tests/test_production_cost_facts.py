@@ -185,3 +185,60 @@ def test_placement_is_bound_to_the_native_building_quote(wonder, placed, expecte
     building, = [o for o in options if o.item_name == "BUILDING_MONUMENT"]
     assert building.building_placement == expected
     assert all(o.building_placement is None for o in options if o.category != "BUILDING")
+
+
+@pytest.mark.parametrize("allowed", [True, False])
+def test_hidden_building_repair_quote_and_order_share_native_permission(allowed):
+    conn = QuoteConn()
+    conn.lua.globals().allowedRepair = allowed
+    conn.lua.execute("""
+built[21]=true
+local b,q=city:GetBuildings(),city:GetBuildQueue()
+b.IsPillaged=function()return true end
+city.GetBuildings=function()return b end
+q.CanProduce=function()return false end
+q.GetSize=function()return #submissions end
+q.GetCurrentProductionTypeHash=function()return 2001 end
+q.GetAt=function()return {Directive=1,BuildingType=21} end
+city.GetBuildQueue=function()return q end
+CityProductionDirectives={CONSTRUCT=1}
+CityOperationResults={FAILURE_REASONS="reasons"}
+CityManager.CanStartOperation=function(c,op,p,check)
+ assert(c==city and op==8 and p.building==2001 and p.insert==1 and check)
+ return allowedRepair,{reasons={"repair unavailable"}}
+end
+CityManager.RequestOperation=function(_,_,p)table.insert(submissions,p)end
+""")
+    game = GameState(conn)
+    args = (65537, "BUILDING", "BUILDING_MONUMENT")
+    row, = asyncio.run(game.list_city_production(*args))
+    assert row.is_repair and row.can_produce is allowed and conn.lua.eval("#submissions") == 0
+    result = asyncio.run(game.set_city_production(*args))
+    assert result.outcome["status"] == ("confirmed" if allowed else "not_submitted")
+    assert conn.lua.eval("#submissions") == int(allowed)
+
+
+def test_district_repair_exclusive_mode_refusal_is_visible_before_order():
+    conn = QuoteConn()
+    conn.lua.execute("""
+local d={Index=9,Hash=9001,DistrictType="DISTRICT_HARBOR",OnePerCity=true,Cost=54}
+GameInfo.Districts=rows({d});GameInfo.Districts[9]=d;GameInfo.Districts.DISTRICT_HARBOR=d
+CityOperationTypes.PARAM_DISTRICT_TYPE='district';CityOperationTypes.PARAM_X='x';CityOperationTypes.PARAM_Y='y'
+CityOperationResults={FAILURE_REASONS="reasons"}
+local site={GetType=function()return 9 end,GetOwner=function()return 0 end,IsPillaged=function()return true end,
+ GetX=function()return 38 end,GetY=function()return 6 end}
+city.GetDistricts=function()return {Members=function()return ipairs({site})end}end
+CityManager.CanStartOperation=function(_,_,p)
+ if not p.district then return true end
+ assert(p.district==9001 and p.x==38 and p.y==6)
+ return p.insert~=1,{reasons={"native repair refusal"}}
+end
+CityManager.RequestOperation=function(_,_,p)table.insert(submissions,p)end
+""")
+    game = GameState(conn)
+    repair, = [r for r in asyncio.run(game.list_city_production(65537)) if r.is_repair]
+    assert repair.can_produce is False and repair.turns is None
+    assert repair.production_reasons == ["native repair refusal"]
+    result = asyncio.run(game.set_city_production(65537, "DISTRICT", "DISTRICT_HARBOR", 38, 6))
+    assert result.outcome["status"] == "not_submitted" and "native repair refusal" in result
+    assert conn.lua.eval("#submissions") == 0

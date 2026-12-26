@@ -6,7 +6,7 @@ import re
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, _LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE, _LUA_UNIT_OWNER_LABEL, _LUA_VISIBLE_UNIT, SENTINEL, _bail, _bail_lua, _lua_get_city, _lua_get_unit
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
 from civ_mcp.lua._query_lib import _BOOL, LUA_CLEAN_BAR, LUA_DENSE_LEN, LUA_INT, end_lua
-from civ_mcp.lua.cities import _production_head
+from civ_mcp.lua.cities import LUA_BUILD_PERMISSION, _production_head
 from civ_mcp.lua.models import (
     DistrictPlacement, FogBoundary, NearbyResource, OwnedResource, PurchasableTile,
     ResourceStockpile, SettleCandidate, StrategicMapData, TileInfo, UnclaimedResource, WonderPlacement, PlacedWonder,
@@ -491,39 +491,48 @@ if pCity:GetOwner()~=me then {_bail("ERR:CITY_NOT_OWNED")} end
 if pCity:GetBuildQueue():CanProduce(dist.Hash,true)~=true then {_bail(f"ERR:CANNOT_PRODUCE|{district_type} cannot be produced in this city")} end
 -- Placement targets omit occupied sites. For repeatable district types a
 -- damaged instance does not rule out additional builds on new tiles.
+{LUA_BUILD_PERMISSION}
+{_production_head("DISTRICT", district_type)}
+local head
+if bq:GetCurrentProductionTypeHash()==dist.Hash then
+ head=productionHead()
+ if not head or not head.Location then {_bail("ERR:TARGETS_UNKNOWN|Inconsistent district queue")} end
+end
 local function existingSite(d)
   local complete=d:IsComplete()
   if type(complete)~="boolean" then return nil end
   if not complete then return "DRESUME" end
-  if dist.OnePerCity==true then
+  if dist.OnePerCity==true or head then
    local damaged=d:IsPillaged()
    if type(damaged)~="boolean" then return nil end
    if damaged then return "DREPAIR" end
   end
   return false
 end
+local candidate,ambiguous
 for _,d in pCity:GetDistricts():Members() do
- local tag=false
- if d:GetType()==dist.Index and d:GetOwner()==me then tag=existingSite(d) end
- if tag==nil then {_bail("ERR:TARGETS_UNKNOWN|Cannot verify district condition")} end
- if tag then
-  local x,y,op=d:GetX(),d:GetY(),CityOperationTypes
-  if pCity:GetBuildQueue():GetCurrentProductionTypeHash()==dist.Hash then
-   {_production_head("DISTRICT", district_type)}
-   local head=productionHead()
-   if not head or not head.Location then {_bail("ERR:TARGETS_UNKNOWN|Inconsistent district queue")} end
-   if head.Location.x==x and head.Location.y==y then
-    print("DACTIVE|"..x..","..y);print("DACTIVE_TOTAL|1");print("{SENTINEL}");return
+ if d:GetType()==dist.Index and d:GetOwner()==me then
+  local x,y=d:GetX(),d:GetY()
+  if not head or head.Location.x==x and head.Location.y==y then
+   local tag=existingSite(d)
+   if tag==nil then {_bail("ERR:TARGETS_UNKNOWN|Cannot verify district condition")} end
+   if tag then
+    if candidate then ambiguous=true end
+    candidate={{x=x,y=y,tag=head and "DACTIVE" or tag}}
    end
-   if dist.OnePerCity==true then {_bail("ERR:TARGETS_UNKNOWN|District queue site changed")} end
   end
-  local params={{[op.PARAM_DISTRICT_TYPE]=dist.Hash,[op.PARAM_INSERT_MODE]=op.VALUE_EXCLUSIVE,
-   [op.PARAM_X]=x,[op.PARAM_Y]=y}}
-  local ok,allowed=pcall(CityManager.CanStartOperation,pCity,op.BUILD,params,true)
+ end
+end
+if ambiguous or head and not candidate then {_bail("ERR:TARGETS_UNKNOWN|Cannot identify a unique district site")} end
+if candidate then
+ local x,y,tag=candidate.x,candidate.y,candidate.tag
+ if not integer(x) or not integer(y) or x<0 or y<0 then {_bail("ERR:TARGETS_UNKNOWN|Invalid district site")} end
+ if not head then
+  local ok,allowed=pcall(buildPermission,pCity,CityOperationTypes.PARAM_DISTRICT_TYPE,dist.Hash,x,y)
   if not ok or type(allowed)~="boolean" then {_bail("ERR:TARGETS_UNKNOWN|Cannot verify existing district order")} end
   if not allowed then {_bail_lua('"ERR:CANNOT_START|Cannot start work on the existing district at ("..x..","..y..") now"')} end
-  print(tag.."|"..x..","..y);print(tag.."_TOTAL|1");print("{SENTINEL}");return
  end
+ print(tag.."|"..x..","..y);print(tag.."_TOTAL|1");print("{SENTINEL}");return
 end
 {_placement_targets(f'CityManager.GetOperationTargets(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_DISTRICT_TYPE]=dist.Hash}})', 'CityOperationResults.PLOTS')}
 local function adj(plot,name)
@@ -563,6 +572,10 @@ if placed then
   print("WACTIVE");print("{SENTINEL}");return
  end
  if queue:CanProduce(brow.Hash,false,true)~=true then {_bail("ERR:CANNOT_START|Cannot resume this wonder now")} end
+ {LUA_BUILD_PERMISSION}
+ local ok,allowed=pcall(buildPermission,pCity,CityOperationTypes.PARAM_BUILDING_TYPE,brow.Hash)
+ if not ok or type(allowed)~="boolean" then {_bail("ERR:TARGETS_UNKNOWN|Cannot verify wonder order")} end
+ if not allowed then {_bail("ERR:CANNOT_START|Cannot resume this wonder now")} end
  print("WRESUME");print("{SENTINEL}");return
 end
 {_placement_targets(f'CityManager.GetOperationTargets(pCity,CityOperationTypes.BUILD,{{[CityOperationTypes.PARAM_BUILDING_TYPE]=brow.Hash}})', 'CityOperationResults.PLOTS')}

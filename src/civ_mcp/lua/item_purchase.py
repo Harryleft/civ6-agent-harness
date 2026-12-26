@@ -46,7 +46,8 @@ local function checkPayment(r,params)
  end
  field(c.PARAM_YIELD_TYPE,r.yieldIndex)
  if r.kind=="UNIT" then
-  assert(MilitaryFormationTypes.STANDARD_MILITARY_FORMATION==r.formation,"FORMATION_CHANGED")
+  assert(MilitaryFormationTypes.STANDARD_MILITARY_FORMATION==r.formation
+   and MilitaryFormationTypes.STANDARD_FORMATION==r.expected,"FORMATION_CHANGED")
   field(c.PARAM_UNIT_TYPE,r.itemHash)
   field(c.PARAM_MILITARY_FORMATION_TYPE,r.formation)
  else field(c.PARAM_BUILDING_TYPE,r.itemHash) end
@@ -81,6 +82,7 @@ local ok,r,targetCity=pcall(function()
  checkItem(record)
  if kind=="UNIT" then
   record.formation=wInt(MilitaryFormationTypes.STANDARD_MILITARY_FORMATION,0)
+  record.expected=wInt(MilitaryFormationTypes.STANDARD_FORMATION,0)
  else
   local known,present=pcall(function() return city:GetBuildings():HasBuilding(item.Index) end)
   if not known or type(present)~="boolean" then return nil,"BUILDING_PRESENCE_UNAVAILABLE" end
@@ -150,7 +152,10 @@ local ok,product,balance=pcall(function()
     assert(id<=4294967295)
     if not r.before[id] and unit:GetOwner()==r.owner and unit:GetType()==r.itemIndex then
      local plot=Map.GetPlot(unit:GetX(),unit:GetY())
-     if plot and sameCity(Cities.GetPlotPurchaseCity(plot),r) then table.insert(matches,id) end
+     if plot and sameCity(Cities.GetPlotPurchaseCity(plot),r)
+        and MilitaryFormationTypes.STANDARD_FORMATION==r.expected and wInt(unit:GetMilitaryFormation(),0)==r.expected then
+      table.insert(matches,id)
+     end
     end
    end
    assert(#matches>0);table.sort(matches);return "unit:"..table.concat(matches,",")

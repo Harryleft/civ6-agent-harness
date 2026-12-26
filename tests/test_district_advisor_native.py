@@ -227,3 +227,28 @@ GameInfo.Districts.DISTRICT_HARBOR.DistrictType="DISTRICT_HARBOR"
         result = narrate_district_advisor(result, "DISTRICT_HARBOR")
         assert "(12,8)" in result and "Resume" not in result
     assert expected in result and conn.lua.eval("native_requests") == 0
+
+
+@pytest.mark.parametrize("order", ["paused,active", "active,paused"])
+def test_repeatable_district_prefers_native_queue_plot_in_either_member_order(order):
+    conn = DistrictAdvisorConn()
+    conn.lua.execute("""
+GameInfo.Districts.DISTRICT_NEIGHBORHOOD={DistrictType="DISTRICT_NEIGHBORHOOD",Index=2,Hash=10,OnePerCity=false}
+CityOperationTypes.PARAM_X=4;CityOperationTypes.PARAM_Y=5
+CityOperationTypes.PARAM_INSERT_MODE=6;CityOperationTypes.VALUE_EXCLUSIVE=7
+CityProductionDirectives={ZONE=3}
+local q=city:GetBuildQueue()
+q.GetCurrentProductionTypeHash=function()return 10 end
+q.GetSize=function()return 1 end
+q.GetAt=function()return {Directive=3,DistrictType=2,Location={x=12,y=8}}end
+local function site(x)
+ return {GetType=function()return 2 end,GetOwner=function()return 0 end,
+  GetX=function()return x end,GetY=function()return 8 end,IsComplete=function()return false end}
+end
+local paused,active=site(11),site(12)
+city.GetDistricts=function()return {Members=function()return ipairs({ORDER}) end}end
+CityManager.CanStartOperation=function()return true end
+""".replace("ORDER", order))
+    current, = conn.advice("DISTRICT_NEIGHBORHOOD")
+    assert current.active and (current.x, current.y) == (12, 8)
+    assert conn.lua.eval("native_requests") == 0

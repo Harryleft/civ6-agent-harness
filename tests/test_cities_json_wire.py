@@ -275,3 +275,32 @@ def test_renamed_cities_can_share_a_label_but_not_a_tile():
             r[1:3] = ["Shared", "Shared"]
     board, distances = cities.observe_cities_response(frame(rows)).require_complete()
     assert len(board) == len(distances) == 3
+
+
+@pytest.mark.parametrize("values,expected", [
+    (None, (None, None, None, None)),
+    ("nil,100,nil,nil", (None, 100, None, None)),
+    ("27,nil,nil,nil", (27, None, None, None)),
+    ("0,100,0,0", (0, 100, 0, 0)),
+    ("27,100,-4,7", (27, 100, -4, 7)),
+    ("27,100,4,7", (27, 100, 4, 7)),
+])
+def test_missing_loyalty_components_preserve_known_values_and_zero(values, expected):
+    from civ_api import narrate_cities
+
+    conn = MajorityConn()
+    if values is not None:
+        conn.lua.execute("""
+local value,maximum,rate,eta=""" + values + """
+owned[1].GetCulturalIdentity=function()return {
+ GetLoyalty=function()return value end, GetMaxLoyalty=function()return maximum end,
+ GetLoyaltyPerTurn=function()return rate end, GetTurnsToConversion=function()return eta end}end
+""")
+    cities, _ = asyncio.run(GameState(conn).get_cities())
+    row = cities[0]
+    assert (row.loyalty, row.loyalty_max, row.loyalty_per_turn, row.turns_to_loyalty_flip) == expected
+    for compact in (False, True):
+        text = narrate_cities([row], compact=compact).split("Loyalty: ")[1]
+        assert text.startswith("unknown/" if expected[0] is None else f"{expected[0]}/")
+        assert ("unknown/turn" in text) == (expected[2] is None)
+        assert ("flips in 7 turns" in text) == (expected[2] == -4)

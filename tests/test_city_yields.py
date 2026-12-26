@@ -52,7 +52,7 @@ Game={GetLocalPlayer=function()return 0 end,GetCurrentGameTurn=function()return 
 GameConfiguration={GetValue=function()return 4242 end}
 PlayerConfigurations={[0]={GetCivilizationTypeName=function()return 'CIVILIZATION_SUMERIA'end}}
 Locale={Lookup=function(v)return v end}
-district={GetID=function()return 4 end,GetType=function()return 0 end,GetX=function()return 8 end,GetY=function()return 9 end,
+district={GetOwner=function()return 0 end,GetCity=function()return city end,GetID=function()return 4 end,GetType=function()return 0 end,GetX=function()return 8 end,GetY=function()return 9 end,
  IsComplete=function()return complete end,IsPillaged=function()return pillaged end,
  GetAdjacencyYield=function(_,idx)assert(idx>=0 and idx<=5);return idx==3 and adjacency or 0 end,
  GetYield=function(_,idx)return idx==3 and 12.25 or 0 end}
@@ -349,3 +349,22 @@ def test_corrupt_native_world_evidence_cannot_be_overridden_by_a_clean_final_rea
     d, _, _ = read(Mixed(), view="structured")
     assert d["status"] == "unknown" and d["stable_world_turn"] is False
     assert all(c["native_effect_confirmed"] is None for c in d["cities"][0]["policy_conditions"])
+
+
+@pytest.mark.parametrize("change", [
+    "district.GetOwner=function()return 1 end",
+    "district.GetOwner=nil",
+    "district.GetCity=function()return {GetOwner=city.GetOwner,GetID=function()return 131072 end} end",
+    "district.GetYield=function()district.GetOwner=function()return 1 end;return 12 end",
+])
+def test_foreign_district_cannot_certify_city_output_or_policy_conditions(change):
+    conn = NativeConn()
+    conn.lua.execute(change)
+    report, _, _ = read(conn, view="structured")
+    city, = report["cities"]
+    site, = city["districts"]
+    assert report["status"] == "unknown" and not report["scan_complete"]
+    assert any("DISTRICT_OWNERSHIP_UNKNOWN" in error["error"] for error in report["errors"])
+    assert all(site[key]["YIELD_SCIENCE"] is None for key in ("adjacency", "plot_adjacency", "yields"))
+    assert all(condition["native_effect_confirmed"] is None for condition in city["policy_conditions"])
+    assert city["buildings"][0]["yields"]["YIELD_SCIENCE"] == 2

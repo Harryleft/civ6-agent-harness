@@ -97,7 +97,7 @@ local function baseDistrict(kind)
  local replacement=GameInfo.DistrictReplaces[kind]
  return replacement and replacement.ReplacesDistrictType or kind
 end
-local found,count=false,0
+local found,count,ownershipKnown=false,0,true
 local scan,scanError=pcall(function()
  for _,city in owner:GetCities():Members() do
   local id=city:GetID()
@@ -112,15 +112,34 @@ local scan,scanError=pcall(function()
     local did=d:GetID();local info=GameInfo.Districts[d:GetType()]
     assert(info and type(did)=='number','DISTRICT_IDENTITY_UNKNOWN')
     districtCount=districtCount+1
-    emit('CY_DISTRICT',id,did,info.DistrictType,d:GetX(),d:GetY(),
-     boolean(read(function()return d:IsComplete()end)),boolean(read(function()return d:IsPillaged()end)),baseDistrict(info.DistrictType))
-    for _,name in ipairs({'FOOD','PRODUCTION','GOLD','SCIENCE','CULTURE','FAITH'}) do
-     local key='YIELD_'..name
-     local idx=read(function()return GameInfo.Yields[key].Index end)
-     emit('CY_YIELD',id,did,key,
-      finite(read(function()return d:GetAdjacencyYield(idx)end)),
-      finite(read(function()return d:GetYield(idx)end)),
-      finite(read(function()return Map.GetPlot(d:GetX(),d:GetY()):GetAdjacencyYield(me,id,info.Index,idx)end)))
+    local x,y=d:GetX(),d:GetY()
+    local function belongs()
+     if d:GetOwner()~=me or d:GetID()~=did or d:GetType()~=info.Index or d:GetX()~=x or d:GetY()~=y then return false end
+     local c=d:GetCity()
+     return c:GetOwner()==me and c:GetID()==id
+    end
+    local bound=read(belongs)==true
+    local complete,pillaged,values=nil,nil,{}
+    local names={'FOOD','PRODUCTION','GOLD','SCIENCE','CULTURE','FAITH'}
+    if bound then
+     complete=boolean(read(function()return d:IsComplete()end))
+     pillaged=boolean(read(function()return d:IsPillaged()end))
+     for _,name in ipairs(names) do
+      local idx=read(function()return GameInfo.Yields['YIELD_'..name].Index end)
+      values[name]={finite(read(function()return d:GetAdjacencyYield(idx)end)),
+       finite(read(function()return d:GetYield(idx)end)),
+       finite(read(function()return Map.GetPlot(x,y):GetAdjacencyYield(me,id,info.Index,idx)end))}
+     end
+     bound=read(belongs)==true
+    end
+    if not bound then
+     ownershipKnown=false;complete=nil;pillaged=nil;values={}
+     emit('CY_ERROR','cities','DISTRICT_OWNERSHIP_UNKNOWN:'..id..':'..did)
+    end
+    emit('CY_DISTRICT',id,did,info.DistrictType,x,y,complete,pillaged,baseDistrict(info.DistrictType))
+    for _,name in ipairs(names) do
+     local v=values[name] or {}
+     emit('CY_YIELD',id,did,'YIELD_'..name,v[1],v[2],v[3])
     end
    end
    local b=city:GetBuildings()
@@ -142,7 +161,7 @@ local scan,scanError=pcall(function()
   end
  end
 end)
-emit('CY_SCAN',scan,count,wanted==nil or found)
+emit('CY_SCAN',scan and ownershipKnown,count,wanted==nil or found)
 if not scan then emit('CY_ERROR','cities',scanError) end
 local policy=read(function()return GameInfo.Policies.POLICY_RATIONALISM end)
 local culture=read(function()return owner:GetCulture()end)
