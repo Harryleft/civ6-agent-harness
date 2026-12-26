@@ -4,6 +4,7 @@ import re
 from civ_mcp.lua._json_wire import LUA_JSON, decode_frame
 from civ_mcp.lua._query_lib import LUA_DENSE_LEN, end_lua
 from civ_mcp.lua._witness import W_CORE, j
+from civ_mcp.lua.archaeology import LUA_ARCHAEOLOGY_HOME, LUA_ARCHAEOLOGY_STATUS
 
 
 # Keep a failed expansion-only getter independent of the rest of the panel.
@@ -20,6 +21,8 @@ _COUNTS = {
 _MOVEMENT = {"moves": "GetMovesRemaining", "movement_moves": "GetMovementMovesRemaining",
              "max_moves": "GetMaxMoves", "formation_moves": "GetFormationMovesRemaining"}
 _FLAGS = {"ready": "IsReadyToMove", "entered_zoc": "HasMovedIntoZOC"}
+_ARCHAEOLOGY = {"home_city", "home_building", "home_archaeologists", "museum_free", "museum_slots",
+                "carried_work", "artifact_index", "can_excavate_here"}
 
 
 def build(unit_id: int) -> str:
@@ -29,7 +32,8 @@ def build(unit_id: int) -> str:
                       for group, check, suffix in ((_COUNTS, "wInt", ",0"), (_MOVEMENT, "wNonneg", ""),
                                                    (_FLAGS, "wBool", ""))
                       for key, method in group.items())
-    return end_lua(W_CORE + LUA_JSON + LUA_DENSE_LEN + f"\nlocal id={unit_id}\n" + '''
+    context = W_CORE + LUA_JSON + LUA_DENSE_LEN + LUA_ARCHAEOLOGY_HOME + LUA_ARCHAEOLOGY_STATUS
+    return end_lua(context + f"\nlocal id={unit_id}\n" + '''
 local function observe(fn)
  local ok,v=pcall(fn)
  if ok and v~=nil then return v end
@@ -61,6 +65,17 @@ local ok,data=pcall(function()
   table.sort(values)
   return values
  end)
+ if d.unit_type=="UNIT_ARCHAEOLOGIST" then
+  local facts=archaeologyFacts(d.owner,u,archaeologyHomes(d.owner))
+  d.home_city,d.home_building=facts.home_city or NULL,facts.home_building or NULL
+  d.home_archaeologists=facts.home_archaeologists and A(facts.home_archaeologists) or NULL
+  d.museum_free,d.museum_slots=facts.museum_free or NULL,facts.museum_slots or NULL
+  d.carried_work,d.artifact_index=facts.carried_work or NULL,facts.artifact_index or NULL
+  d.can_excavate_here=observe(function()
+   return Players[d.owner]:GetUnits():GetNextExtractingArchaeologist()==nil
+    and canExcavate(u,GameInfo.UnitOperations.UNITOPERATION_EXCAVATE.Hash)
+  end)
+ end
  local other=wUnit(d.owner,id,nil,true)
  assert(kind(other)==index and other:GetX()==d.x and other:GetY()==d.y
   and sameScope(d) and UI.IsGameCoreBusy()==false,"UNIT_OR_WORLD_CHANGED")
@@ -74,6 +89,8 @@ def parse(lines: list[str], unit_id: int) -> dict:
     d = decode_frame(lines, "UNIT_STATUS")
     identity = {"owner", "turn", "unit_id", "seed", "civ", "x", "y", "unit_type"}
     optional = {*_COUNTS, *_MOVEMENT, *_FLAGS, "activity", "lifespan", "abilities"}
+    if isinstance(d, dict) and d.get("unit_type") == "UNIT_ARCHAEOLOGIST":
+        optional.update(_ARCHAEOLOGY)
     if (type(d) is not dict or d.keys() != identity | optional or d["unit_id"] != unit_id
             or any(type(d[k]) is not int or d[k] < 0 for k in ("owner", "turn", "unit_id", "x", "y"))
             or d["owner"] > 63 or type(d["seed"]) is not int
@@ -87,7 +104,12 @@ def parse(lines: list[str], unit_id: int) -> dict:
         if field == "abilities":
             valid = (type(v) is list and all(type(a) is str and re.fullmatch(r"[A-Z0-9_]+", a) for a in v)
                      and len(v) == len(set(v)))
-        elif field in _FLAGS:
+        elif field == "home_archaeologists":
+            valid = (type(v) is list and all(type(a) is int and a >= 0 for a in v)
+                     and unit_id in v and v == sorted(set(v)) and d["home_city"] is not None)
+        elif field in {"carried_work", "artifact_index"}:
+            valid = type(v) is int and v >= -1
+        elif field in _FLAGS or field == "can_excavate_here":
             valid = type(v) is bool
         elif field in _MOVEMENT:
             valid = type(v) in (float, int) and v >= 0

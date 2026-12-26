@@ -43,28 +43,41 @@ class SessionHistory:
         return result + self.summary(unit_id)
 
 
-_CTX = W_CORE + '''
-local actorSpec={{"GetID","id",scopeIndex},{"GetOwner","owner",scopeIndex},{"GetType","unitType",scopeIndex},{"GetX","x",scopeIndex},{"GetY","y",scopeIndex}}
-local function actor(owner,id) local u=wUnit(owner,id,"UNIT_ID_CHANGED",true);assert(GameInfo.Units[u:GetType()].UnitType=="UNIT_ARCHAEOLOGIST","NOT_ARCHAEOLOGIST");return u end
-local function selection(owner)
- local u=Players[owner]:GetUnits():GetNextExtractingArchaeologist();if u==nil then return nil end;assert(u:GetOwner()==owner,"EXTRACTOR_OWNER_CHANGED")
- local id=wInt(u:GetID(),0,"EXTRACTOR_ID_UNKNOWN")
- local live=actor(owner,id)
- local expected={id=id,owner=owner,unitType=live:GetType(),x=live:GetX(),y=live:GetY()}
- assert(wEntity(expected,u,expected,actorSpec)
-  and wEntity(expected,Players[owner]:GetUnits():FindID(id),expected,actorSpec),"EXTRACTOR_CHANGED")
- local index=u:GetArchaeology():GetArtifactIndex();assert(scopeIndex(index),"ARTIFACT_INDEX_UNKNOWN")
- local a=Game.GetArtifactByIndex(index);assert(a and scopePlayer(a.ActingPlayerID) and scopeIndex(a.Type) and scopeIndex(a.ActingPlayerEra),"ARTIFACT_UNKNOWN")
- local single=a.Type==1 or a.Type==2 or a.Type==5;assert(single or scopePlayer(a.TargetPlayerID),"ARTIFACT_TARGET_UNKNOWN")
- return {id=id,index=index,acting=a.ActingPlayerID,target=single and -1 or a.TargetPlayerID,era=a.ActingPlayerEra,kind=a.Type,x=u:GetX(),y=u:GetY()}
+LUA_ARCHAEOLOGY_HOME = '''
+local function component(u)
+ local a=u:GetArchaeology()
+ if a and a.GetUnit then
+  local actor=a:GetUnit()
+  assert(actor and actor:GetID()==u:GetID() and actor:GetOwner()==u:GetOwner(),"ARCHAEOLOGIST_CHANGED")
+ end
+ return a
 end
-local function selectionText(s) return "unit:"..s.id.."|artifact:"..s.index.."|era:"..s.era.."|type:"..s.kind.."|acting_player:"..s.acting.."|target_player:"..s.target end
+local function canExcavate(u,hash)
+ assert(component(u),"ARCHAEOLOGY_UNKNOWN")
+ return wBool(UnitManager.CanStartOperation(u,hash,nil,false))
+end
+local function carriedWork(u)
+ local work=wInt(u:GetGreatWorkIndex(),-1,"CARRIED_WORK_UNKNOWN")
+ local a=component(u)
+ if a and a.GetGreatWorkIndex then assert(a:GetGreatWorkIndex()==work,"CARRIED_WORK_CHANGED") end
+ return work
+end
+local function assignment(u)
+ local id=wInt(u:GetArchaeologyHomeCity(),1,"HOME_CITY_UNKNOWN")
+ local a=component(u)
+ if a and a.GetHomeCityID then assert(a:GetHomeCityID()==id,"HOME_CITY_CHANGED") end
+ local building
+ if a and a.GetHomeBuilding then
+  building=wInt(a:GetHomeBuilding(),0,"HOME_BUILDING_UNKNOWN")
+  assert(building==GameInfo.Buildings.BUILDING_MUSEUM_ARTIFACT.Index,"HOME_BUILDING_CHANGED")
+ end
+ return id,building
+end
 local function homeCity(owner,u)
- local id=u:GetArchaeologyHomeCity()
- assert(scopeIndex(id) and id~=0,"HOME_CITY_UNKNOWN")
+ local id,building=assignment(u)
  local city=Players[owner]:GetCities():FindID(id)
  assert(city and city:GetID()==id and city:GetOwner()==owner,"HOME_CITY_CHANGED")
- return city
+ return city,building
 end
 local function museumSpace(city)
  local b=city:GetBuildings()
@@ -78,6 +91,63 @@ local function museumSpace(city)
  end
  return free,total,index
 end
+'''
+
+LUA_ARCHAEOLOGY_STATUS = '''
+local function archaeologyHomes(owner)
+ local homes,seen={},{}
+ local ok=pcall(function()
+  for _,unit in Players[owner]:GetUnits():Members() do
+   local kind=GameInfo.Units[unit:GetType()].UnitType
+   assert(kind and unit:GetOwner()==owner)
+   if kind=="UNIT_ARCHAEOLOGIST" then
+    local id=wInt(unit:GetID(),0)
+    local home=assignment(unit)
+    assert(not seen[id])
+    seen[id]=true
+    homes[home]=homes[home] or {}
+    table.insert(homes[home],id)
+   end
+  end
+ end)
+ if ok then
+  for _,ids in pairs(homes) do table.sort(ids) end
+  return homes
+ end
+end
+local function archaeologyFacts(owner,u,homes)
+ local d={}
+ pcall(function()
+  local city,building=homeCity(owner,u)
+  d.home_city,d.home_building=city:GetID(),building
+  local ids=homes and homes[d.home_city]
+  for _,id in ipairs(ids or {}) do
+   if id==u:GetID() then d.home_archaeologists=ids;break end
+  end
+  d.museum_free,d.museum_slots=museumSpace(city)
+ end)
+ pcall(function() d.carried_work=carriedWork(u) end)
+ pcall(function() d.artifact_index=wInt(component(u):GetArtifactIndex(),-1) end)
+ return d
+end
+'''
+
+_CTX = W_CORE + LUA_ARCHAEOLOGY_HOME + '''
+local actorSpec={{"GetID","id",scopeIndex},{"GetOwner","owner",scopeIndex},{"GetType","unitType",scopeIndex},{"GetX","x",scopeIndex},{"GetY","y",scopeIndex}}
+local function actor(owner,id) local u=wUnit(owner,id,"UNIT_ID_CHANGED",true);assert(GameInfo.Units[u:GetType()].UnitType=="UNIT_ARCHAEOLOGIST","NOT_ARCHAEOLOGIST");return u end
+local function selection(owner)
+ local u=Players[owner]:GetUnits():GetNextExtractingArchaeologist();if u==nil then return nil end;assert(u:GetOwner()==owner,"EXTRACTOR_OWNER_CHANGED")
+ local id=wInt(u:GetID(),0,"EXTRACTOR_ID_UNKNOWN")
+ local live=actor(owner,id)
+ local expected={id=id,owner=owner,unitType=live:GetType(),x=live:GetX(),y=live:GetY()}
+ assert(wEntity(expected,u,expected,actorSpec)
+  and wEntity(expected,Players[owner]:GetUnits():FindID(id),expected,actorSpec),"EXTRACTOR_CHANGED")
+ local index=component(u):GetArtifactIndex();assert(scopeIndex(index),"ARTIFACT_INDEX_UNKNOWN")
+ local a=Game.GetArtifactByIndex(index);assert(a and scopePlayer(a.ActingPlayerID) and scopeIndex(a.Type) and scopeIndex(a.ActingPlayerEra),"ARTIFACT_UNKNOWN")
+ local single=a.Type==1 or a.Type==2 or a.Type==5;assert(single or scopePlayer(a.TargetPlayerID),"ARTIFACT_TARGET_UNKNOWN")
+ return {id=id,index=index,acting=a.ActingPlayerID,target=single and -1 or a.TargetPlayerID,era=a.ActingPlayerEra,kind=a.Type,x=u:GetX(),y=u:GetY()}
+end
+local function selectionText(s) return "unit:"..s.id.."|artifact:"..s.index.."|era:"..s.era.."|type:"..s.kind.."|acting_player:"..s.acting.."|target_player:"..s.target end
 local function slots(owner)
  local result={}
  for _,city in Players[owner]:GetCities():Members() do
@@ -107,7 +177,7 @@ local ok,s=pcall(selection,owner)
 if not ok then print("ERR:ARTIFACT_CHOICES_UNKNOWN|"..tostring(s)) elseif s then print("ARTIFACT_CHOICE|"..selectionText(s)) else print("NO_ARTIFACT_CHOICE") end
 
 local function highlights(u)
- local plots=u:GetArchaeology():GetActivationHighlightPlots()
+ local plots=component(u):GetActivationHighlightPlots()
  assert(_denseLen(plots))
  local visible={}
  for _,index in ipairs(plots) do
@@ -120,36 +190,32 @@ local function highlights(u)
  end
  return #visible==0 and "none" or table.concat(visible,";")
 end
+local homes=archaeologyHomes(owner)
 local function report(u)
  local id=wInt(u:GetID(),0)
  assert(u:GetOwner()==owner)
- local home,space,work,can,sites="unknown","unknown","unknown","unknown","unknown"
- pcall(function()
-  local city=homeCity(owner,u)
-  home=city:GetID()
-  local free,total=museumSpace(city)
-  space=free.."/"..total
- end)
- pcall(function()
-  local index=wInt(u:GetGreatWorkIndex(),-1)
-  work=index==-1 and "none" or index
- end)
+ local d=archaeologyFacts(owner,u,homes)
+ local space=d.museum_free and d.museum_free.."/"..d.museum_slots or "unknown"
+ local work=d.carried_work==-1 and "none" or d.carried_work or "unknown"
+ local team=d.home_archaeologists and table.concat(d.home_archaeologists,",") or "unknown"
+ local can,sites="unknown","unknown"
  if ok and UI.IsGameCoreBusy()==false then
   pcall(function()
    local op=GameInfo.UnitOperations.UNITOPERATION_EXCAVATE
-   can=tostring(s==nil and wBool(UnitManager.CanStartOperation(u,op.Hash,nil,false)))
+   can=tostring(s==nil and canExcavate(u,op.Hash))
   end)
   pcall(function() sites=highlights(u) end)
  end
- print("ARCHAEOLOGIST|unit:"..id.."|home_city:"..home.."|museum_free:"..space
-  .."|carried_work:"..work.."|can_excavate_here:"..can.."|revealed_highlights:"..sites)
+ print("ARCHAEOLOGIST|unit:"..id.."|home_city:"..(d.home_city or "unknown").."|museum_free:"..space
+  .."|carried_work:"..work.."|can_excavate_here:"..can.."|revealed_highlights:"..sites
+  .."|home_building:"..(d.home_building or "unknown").."|home_archaeologists:"..team.."|artifact_index:"..(d.artifact_index or "unknown"))
 end
 local known=pcall(function()
  for _,u in Players[owner]:GetUnits():Members() do
   if GameInfo.Units[u:GetType()].UnitType=="UNIT_ARCHAEOLOGIST" then report(u) end
  end
 end)
-if not known then print("ARCHAEOLOGIST_ROSTER_UNKNOWN") end''' + scope_probe, scope_probe, _CTX, LUA_DENSE_LEN)
+if not known then print("ARCHAEOLOGIST_ROSTER_UNKNOWN") end''' + scope_probe, scope_probe, _CTX, LUA_ARCHAEOLOGY_STATUS, LUA_DENSE_LEN)
 
 
 def build_submit(kind: str, unit_id: int, token: str, artifact_index: int = -1, player_id: int = -1) -> str:
@@ -161,7 +227,7 @@ local ok,r=pcall(function()
  if kind=="excavate" then
   assert(type(UnitManager.RequestOperation)=="function","EXCAVATE_REQUEST_UNAVAILABLE")
   assert(selection(owner)==nil,"ARTIFACT_CHOICE_ALREADY_PENDING");local op=GameInfo.UnitOperations.UNITOPERATION_EXCAVATE
-  assert(op and scopeInteger(op.Hash),"EXCAVATE_OPERATION_UNAVAILABLE");assert(UnitManager.CanStartOperation(u,op.Hash,nil,false)==true,"CANNOT_EXCAVATE");r.operation=op.Hash
+  assert(op and scopeInteger(op.Hash),"EXCAVATE_OPERATION_UNAVAILABLE");assert(canExcavate(u,op.Hash),"CANNOT_EXCAVATE");r.operation=op.Hash
  else
   assert(type(UI.RequestPlayerOperation)=="function","ARTIFACT_REQUEST_UNAVAILABLE")
   local s=selection(owner);assert(s and s.id==id and s.index=={artifact_index},"ARTIFACT_CHOICE_CHANGED")
@@ -173,6 +239,7 @@ local ok,r=pcall(function()
    r.building=GameInfo.Buildings.BUILDING_MONUMENT.Index
   else
    r.home=homeCity(owner,u):GetID()
+   r.carried=carriedWork(u)
   end
  end;return r
 end)
@@ -191,13 +258,14 @@ local ready,prepared=pcall(function()
  if kind=="excavate" then
   assert(type(UnitManager.RequestOperation)=="function","EXCAVATE_REQUEST_UNAVAILABLE")
   local op=GameInfo.UnitOperations.UNITOPERATION_EXCAVATE;assert(op and op.Hash==r.operation,"EXCAVATE_OPERATION_CHANGED")
-  assert(UnitManager.CanStartOperation(u,r.operation,nil,false)==true,"CANNOT_EXCAVATE");assert(selection(owner)==nil,"ARTIFACT_CHOICE_ALREADY_PENDING")
+  assert(canExcavate(u,r.operation),"CANNOT_EXCAVATE");assert(selection(owner)==nil,"ARTIFACT_CHOICE_ALREADY_PENDING")
  else
   assert(type(UI.RequestPlayerOperation)=="function","ARTIFACT_REQUEST_UNAVAILABLE")
   assert(PlayerOperations.CHOOSE_ARTIFACT_PLAYER==r.operation,"ARTIFACT_OPERATION_CHANGED")
   if r.home then
    local city=homeCity(owner,u)
    assert(city:GetID()==r.home,"HOME_CITY_CHANGED")
+   assert(carriedWork(u)==r.carried,"CARRIED_WORK_CHANGED")
    local free,_,index=museumSpace(city)
    assert(free>0,"HOME_MUSEUM_FULL")
    r.building=index
@@ -232,6 +300,7 @@ local ok,result=pcall(function()
  end
  local s=selection(r.owner);assert(not s or s.id~=r.id or s.index~=r.artifact,"ARTIFACT_SELECTION_STILL_PENDING")
  local w=r.work;assert(w and scopeIndex(w.index),"ARTIFACT_CREATED_EVENT_UNCONFIRMED");local found
+ if r.home then assert(r.carried==-1 or r.carried==w.index,"CARRIED_WORK_UNCONFIRMED") end
  for key,slot in pairs(slots(r.owner)) do
   if slot.work==w.index then
    local before=r.before[key];assert(not found and before and before.work==-1 and before.x==slot.x and before.y==slot.y and w.x==slot.x and w.y==slot.y and w.building==slot.building,"ARTIFACT_SLOT_CHANGED");found=slot

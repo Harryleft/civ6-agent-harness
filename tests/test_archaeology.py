@@ -23,6 +23,10 @@ from test_unit_effect_confirmation import EffectConn
 
 
 class ArchaeologyConn(EffectConn):
+    async def execute_in_named_state(self, state, code):
+        assert state == 'InGame'
+        return await self.execute_write(code)
+
     def __init__(self):
         super().__init__()
         self.lua.execute('''
@@ -34,7 +38,12 @@ GameInfo.Units[7]={UnitType='UNIT_ARCHAEOLOGIST'}
 GameInfo.UnitOperations.UNITOPERATION_EXCAVATE={Hash=70}
 GameInfo.Eras={[0]={EraType='ERA_ANCIENT'}}
 artifact={ActingPlayerID=0,TargetPlayerID=1,ActingPlayerEra=0,Type=3}
-u.GetArchaeology=function() return {GetArtifactIndex=function() return 8 end,
+u.GetArchaeology=function(self) return {
+ GetUnit=function()return self end,
+ GetHomeCityID=function()return self:GetArchaeologyHomeCity() end,
+ GetHomeBuilding=function()return 20 end,
+ GetGreatWorkIndex=function()return self:GetGreatWorkIndex() end,
+ GetArtifactIndex=function()return extracting and self==u and 8 or -1 end,
  GetActivationHighlightPlots=function() return {300,301} end} end
 local oldUnits=Players[0].GetUnits
 Players[0].GetUnits=function()
@@ -496,12 +505,7 @@ def test_session_history_does_not_cross_world_rewind_unit_generation_or_reset(ch
 
 
 def test_personal_status_separates_confirmed_dig_from_native_charge_fields():
-    class StatusConn(ArchaeologyConn):
-        async def execute_in_named_state(self, state, code):
-            assert state == 'InGame'
-            return await self.execute_write(code)
-
-    conn = StatusConn()
+    conn = ArchaeologyConn()
     state = GameState(conn)
     conn.lua.execute('u.GetBuildCharges=function()return 0 end;u.GetActionCharges=function()return 4 end')
     assert 'EXCAVATED|' in asyncio.run(state.excavate_unit(196608))
@@ -558,4 +562,130 @@ def test_false_native_return_cannot_claim_an_archaeology_effect(kind, external):
     assert 'OUTCOME_UNKNOWN' in asyncio.run(action(*args))
     assert 'session_digs:0|session_deposits:0' in asyncio.run(state.get_artifact_choices())
     assert state.pending_action_summary is not None
+    assert conn.lua.eval('#submissions') == 1
+
+
+def test_two_archaeologists_share_capacity_but_only_the_extractor_gets_credit():
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('''
+u.GetGreatWorkIndex=function(self)return extracting and self==u and 900 or -1 end
+peer=setmetatable({id=4915219},{__index=u})
+units[peer.id]=peer
+local buildings=city:GetBuildings()
+city.GetBuildings=function()return buildings end
+buildings.GetNumGreatWorkSlots=function()return 6 end
+buildings.GetGreatWorkInSlot=function(_,_,slot)
+ if slot<4 then return slot end
+ return slot==4 and storedWork or -1
+end
+''')
+    assert 'EXCAVATED|' in asyncio.run(state.excavate_unit(196608))
+    report = asyncio.run(state.get_artifact_choices())
+    assert report.count('|home_archaeologists:196608,4915219|') == 2
+    for unit, digs, artifact, work in [(196608, 1, 8, 900), (4915219, 0, -1, -1)]:
+        data = asyncio.run(state.get_unit_status(unit))['data']
+        assert data['home_city'] == 65539 and data['home_archaeologists'] == [196608, 4915219]
+        assert data['home_building'] == 20
+        assert data['museum_free'] == 2 and data['museum_slots'] == 6
+        assert data['artifact_index'] == artifact and data['carried_work'] == work
+        assert data['session_digs'] == digs and data['remaining_digs'] is None
+    assert 'ARTIFACT_CHOSEN|' in asyncio.run(state.choose_artifact(196608, 8, 1))
+    for unit, deposits in [(196608, 1), (4915219, 0)]:
+        data = asyncio.run(state.get_unit_status(unit))['data']
+        assert data['museum_free'] == 1 and data['session_deposits'] == deposits
+        assert data['artifact_index'] == data['carried_work'] == -1
+        assert data['remaining_digs'] is None
+    conn.lua.execute('turn=42;peer.GetArchaeologyHomeCity=function()return 65540 end')
+    data = asyncio.run(state.get_unit_status(196608))['data']
+    assert data['home_archaeologists'] == [196608]
+    assert data['remaining_digs'] is None
+    assert conn.lua.eval('#submissions') == 2
+
+
+def test_unreadable_peer_does_not_imply_sole_assignment_or_erase_museum_state():
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    assert 'EXCAVATED|' in asyncio.run(state.excavate_unit(196608))
+    conn.lua.execute('''
+units[196609]=setmetatable({id=196609,GetArchaeologyHomeCity=function()return nil end},{__index=u})
+storedWork=701
+u.GetGreatWorkIndex=function()return 905 end
+u.GetArchaeology=function()return nil end
+''')
+    report = asyncio.run(state.get_unit_status(196608))
+    data = report['data']
+    assert {'home_archaeologists', 'artifact_index', 'remaining_digs'} <= set(report['unknown_fields'])
+    assert data['museum_free'] == 0 and data['museum_slots'] == 1
+    assert data['carried_work'] == 905 and data['session_digs'] == 1
+    assert '|home_archaeologists:unknown|' in asyncio.run(state.get_artifact_choices())
+    assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('change', [
+    'a.GetUnit=function()return setmetatable({id=262144},{__index=u}) end',
+    'a.GetHomeCityID=function()return 65540 end',
+    'a.GetHomeBuilding=function()return 21 end',
+])
+def test_conflicting_component_cannot_route_an_ordinary_artifact(change):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('extracting=true;a=u:GetArchaeology();u.GetArchaeology=function()return a end;' + change)
+    assert asyncio.run(state.choose_artifact(196608, 8, 1)).outcome['status'] == 'not_submitted'
+    data = asyncio.run(state.get_unit_status(196608))['data']
+    assert data['museum_free'] is None and data['home_archaeologists'] is None
+    assert data['session_deposits'] == 0 and conn.lua.eval('#submissions') == 0
+
+
+def test_disagreeing_carried_work_does_not_override_an_independent_artifact():
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('''extracting=true
+local a=u:GetArchaeology()
+a.GetGreatWorkIndex=function()return 906 end
+u.GetArchaeology=function()return a end''')
+    data = asyncio.run(state.get_unit_status(196608))['data']
+    assert data['carried_work'] is None and data['artifact_index'] == 8
+    assert data['home_building'] == 20 and data['museum_free'] == 1
+    assert 'carried_work:unknown' in asyncio.run(state.get_artifact_choices())
+    assert asyncio.run(state.choose_artifact(196608, 8, 1)).outcome['status'] == 'not_submitted'
+    assert conn.lua.eval('#submissions') == 0
+
+
+def test_native_eligibility_is_independent_of_charges_and_lapses_on_pending_choice():
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('u.GetBuildCharges=function()return 0 end;u.GetActionCharges=u.GetBuildCharges')
+    data = asyncio.run(state.get_unit_status(196608))['data']
+    assert data['action_charges'] == data['build_charges'] == 0
+    assert data['can_excavate_here'] is True and data['remaining_digs'] is None
+    assert 'EXCAVATED|' in asyncio.run(state.excavate_unit(196608))
+    data = asyncio.run(state.get_unit_status(196608))['data']
+    assert data['can_excavate_here'] is False and data['artifact_index'] == 8
+    assert data['session_digs'] == 1 and data['remaining_digs'] is None
+
+
+def test_foreign_component_owner_cannot_supply_eligibility_or_receive_a_dig():
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('''local a=u:GetArchaeology()
+a.GetUnit=function()return setmetatable({owner=1},{__index=u}) end
+u.GetArchaeology=function()return a end''')
+    assert asyncio.run(state.excavate_unit(196608)).outcome['status'] == 'not_submitted'
+    assert 'can_excavate_here:unknown' in asyncio.run(state.get_artifact_choices())
+    assert 'can_excavate_here' in asyncio.run(state.get_unit_status(196608))['unknown_fields']
+    assert conn.lua.eval('#submissions') == 0
+
+
+@pytest.mark.parametrize('work,confirmed', [(900, True), (905, False)])
+def test_only_the_carried_ordinary_work_can_confirm_a_deposit(work, confirmed):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute(f'extracting=true;consume=true;u.GetGreatWorkIndex=function()return {work} end')
+    result = asyncio.run(state.choose_artifact(196608, 8, 1))
+    if confirmed:
+        assert 'unit_state:removed|session_digs:0|session_deposits:1' in result
+    else:
+        assert 'OUTCOME_UNKNOWN' in result
+        assert 'OUTCOME_UNKNOWN' in asyncio.run(state.choose_artifact(196608, 8, 1))
     assert conn.lua.eval('#submissions') == 1
