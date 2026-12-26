@@ -41,7 +41,7 @@ SIMPLE_IDS = {
     "concert", "pillage_route", "evangelize_belief", "convert_barbarians", "religious_heal", "designate_park",
     "repair_route", "clear_contamination", "harvest_resource", "plant_forest", "wonder_production",
     "district_production", "building_production", "sacrifice_to_gdr", "crippled_gdr_melee", "air_pillage",
-    "priority_target",
+    "priority_target", "cancel_explore",
 }
 UNITS.update({**{name: name for name in SIMPLE_IDS}, "immortal_melee": "immortal_melee",
               "coastal_raid": "coastal_raid_unit", **dict.fromkeys(AIR, "air_action"),

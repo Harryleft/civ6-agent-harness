@@ -678,6 +678,9 @@ def coverage(row):
     if name in {"unit_action/skip", "unit_action/fortify"}:
         return ("idleExact activityExact readinessExact",
                 "原生身份与命令绑定、活动枚举含义、无操作返回和持久化")
+    if name == "unit_action/cancel_explore":
+        return ("oneExact scoutCancelExact",
+                "命令前资格、探索与取消事件的顺序、双层操作和身份回读到分类字段的绑定及持久化")
     if name == "unit_action/cancel_move":
         return ("idleExact cancelExact",
                 "命令前的队列归属与交易路线、原生身份、字段切分和持久化")

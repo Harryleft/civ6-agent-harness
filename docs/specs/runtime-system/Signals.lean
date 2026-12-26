@@ -64,6 +64,11 @@ def cancelled (r : Binding) (token owner : String) (busy queue : Returns)
     (digits : Bool) (origin now : String) : Bool :=
   bound r token owner 9 && digits && now == origin && cleared queue && coreText busy == "false"
 
+def scoutCancelled (lines : List Line) (token unitId x y : String)
+    (exploring pending : Option Bool) : Bool :=
+  decide (readOne lines (· == 5) = some ["SCOUT_CANCEL_OBSERVED", token, unitId, x, y]) &&
+    exploring == some false && pending == some false
+
 
 -- The lexer supplies canonical decimal syntax and footer equality.
 def rosterOK (ids : List Nat) (lexical footer : Bool) : Bool :=

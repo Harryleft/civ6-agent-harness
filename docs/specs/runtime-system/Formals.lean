@@ -443,6 +443,7 @@ def formalsByEntry : List (String × List Param) := [
   ("unit_action/build_route", spec_unit_action),
   ("unit_action/building_production", spec_unit_action),
   ("unit_action/bury_treasure", spec_unit_action),
+  ("unit_action/cancel_explore", spec_unit_action),
   ("unit_action/cancel_move", spec_unit_action),
   ("unit_action/capture_boat", spec_unit_action),
   ("unit_action/careening", spec_unit_action),

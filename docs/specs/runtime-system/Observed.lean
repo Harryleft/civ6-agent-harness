@@ -158,6 +158,7 @@ def entries : List Contract := [
   ⟨"unit_action/build_route", .write, false, true, 0, 0⟩,
   ⟨"unit_action/building_production", .write, false, true, 0, 0⟩,
   ⟨"unit_action/bury_treasure", .write, false, true, 0, 0⟩,
+  ⟨"unit_action/cancel_explore", .write, false, true, 0, 0⟩,
   ⟨"unit_action/cancel_move", .write, false, true, 0, 0⟩,
   ⟨"unit_action/capture_boat", .write, false, true, 0, 0⟩,
   ⟨"unit_action/careening", .write, false, true, 0, 0⟩,

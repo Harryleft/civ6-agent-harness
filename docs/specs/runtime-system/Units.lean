@@ -67,6 +67,15 @@ theorem cancelExact (r : Binding) (token owner : String) (busy queue : Returns)
       (queue = some [] ∨ ∃ rest, queue = some (.absent :: rest)) ∧ ReturnsBool busy false := by
   simp only [cancelled,Bool.and_eq_true,beq_iff_eq,boundUnit,destinationExact,(idleExact busy).1,and_assoc]
 
+theorem scoutCancelExact (lines : List Line) (token unitId x y : String)
+    (exploring pending : Option Bool) :
+    scoutCancelled lines token unitId x y exploring pending = true ↔
+      (∀ l ∈ lines, l.forbidden = false) ∧
+      (lines.filter Line.selected).map Line.fields = [["SCOUT_CANCEL_OBSERVED", token, unitId, x, y]] ∧
+      exploring = some false ∧ pending = some false := by
+  simp [scoutCancelled,oneExact,and_assoc]
+
+#print axioms scoutCancelExact
 #print axioms idleExact
 #print axioms notReadyExact
 #print axioms activityExact

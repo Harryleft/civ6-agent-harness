@@ -290,6 +290,8 @@ async def routes():
                 checks += ["rosterExact", "pinnedExact", "proceedExact", "skipComplete", "skipPrefix", "skipSafe", "skipAll", "skipPartition"]
                 checks += ["skipCompletedExact", "rightUnitExact", "prefixChecked", "eligibleExact", "stepCommitted",
                            "checkpointAtomic", "cutSafe", "rollbackStops", "normalTrace"]
+            if entry == "unit_action/cancel_explore":
+                checks += ["oneExact", "scoutCancelExact"]
             if entry == "unit_action/cancel_move":
                 checks += ["idleExact", "boundUnit", "destinationExact", "cancelExact"]
             scope, missing = effects.coverage(r)

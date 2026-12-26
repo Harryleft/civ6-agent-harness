@@ -143,6 +143,7 @@ unit_action/beowulf_challenge	write	挑战事件绑定原英雄与目标单位�
 unit_action/build_route	write	原单位的道路任务、位置与证据匹配
 unit_action/building_production	write	指定工程单位消耗与原建筑生产变化对应
 unit_action/bury_treasure	write	核对单位与当前格埋藏宝藏的效果
+unit_action/cancel_explore	write	原侦察兵无排队目的地，确认取消命令和探索停用后，原地复核核心层已停止探索且无待执行操作
 unit_action/cancel_move	write	原单位待执行路径已清除
 unit_action/capture_boat	write	核对指定格船只与俘获事件
 unit_action/careening	write	核对原船只整修激活和可见变化

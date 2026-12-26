@@ -446,6 +446,7 @@ def inventory():
         "city_workforce.py": "matching city details, world check and report status",
         "lua/public_reports.py": "world check and main report status",
         "lua/choices.py": "player-choice ticket, research routing, dedication and government effective and transition readback",
+        "lua/scout_cancel.py": "single classified receipt, exact token, unit and coordinates, two decoded core flags",
         "lua/units.py": "unit identity, protected core status, activity and queue readback",
         "lua/unit_effects.py": "mode/action pairing",
         "lua/religion_plan.py": "requested belief tuple",

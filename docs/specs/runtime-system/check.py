@@ -46,7 +46,7 @@ CONTEXT = {"get_game_snapshot", "get_decision_context"}
 def reviewed_entries():
     with (HERE / "contracts.tsv").open() as stream:
         entries = [r["entry"] for r in csv.DictReader(stream, delimiter="\t")]
-    assert len(entries) == len(set(entries)) == 224
+    assert len(entries) == len(set(entries)) == 225
     return set(entries)
 
 
