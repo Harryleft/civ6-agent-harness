@@ -223,9 +223,9 @@ if type(timeline)=="table" and timeline~=NULL then
         payment_method=NULL,payment_amount=NULL})
   end
  end
- if not pcall(admiralHistory) then missing("admiral.rules") end
  data.people=rows;data.payment_history="The native past timeline does not establish currency or actual historical payment"
 else data.people=NULL end
+if not pcall(admiralHistory) then missing("admiral.rules") end
 ''',
     "gossip": r'''
 local targets={}
