@@ -23,7 +23,7 @@ _MOVEMENT = {"moves": "GetMovesRemaining", "movement_moves": "GetMovementMovesRe
 _FLAGS = {"ready": "IsReadyToMove", "entered_zoc": "HasMovedIntoZOC"}
 _ARCHAEOLOGY = {"home_city", "home_building", "home_archaeologists", "museum_free", "museum_slots",
                 "carried_work", "artifact_index", "can_excavate_here", "conditional_digs", "dig_capacity_basis",
-                "pending_reserved"}
+                "pending_reserved", "museum_unreserved"}
 
 
 def build(unit_id: int) -> str:
@@ -81,6 +81,7 @@ local ok,data=pcall(function()
   d.carried_work,d.artifact_index=facts.carried_work or NULL,facts.artifact_index or NULL
   d.can_excavate_here=facts.can_excavate_here==nil and NULL or facts.can_excavate_here
   d.conditional_digs,d.pending_reserved=facts.conditional_digs or NULL,facts.pending_reserved or NULL
+  d.museum_unreserved=facts.museum_unreserved or NULL
   d.dig_capacity_basis=facts.dig_capacity_basis or NULL
  end
  local other=wUnit(d.owner,id,nil,true)

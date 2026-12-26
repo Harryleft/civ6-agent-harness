@@ -584,11 +584,13 @@ end
     report = asyncio.run(state.get_artifact_choices())
     assert report.count('|home_archaeologists:196608,4915219|') == 2
     assert report.count('conditional_digs:unknown|dig_capacity_basis:shared_unallocated') == 2
+    assert report.count('|pending_reserved:1|museum_unreserved:1|') == 2
     for unit, digs, artifact, work in [(196608, 1, 8, 900), (4915219, 0, -1, -1)]:
         data = asyncio.run(state.get_unit_status(unit))['data']
         assert data['home_city'] == 65539 and data['home_archaeologists'] == [196608, 4915219]
         assert data['home_building'] == 20
         assert data['museum_free'] == 2 and data['museum_slots'] == 6
+        assert data['pending_reserved'] == 1 and data['museum_unreserved'] == 1
         assert data['conditional_digs'] is None and data['dig_capacity_basis'] == 'shared_unallocated'
         assert data['artifact_index'] == artifact and data['carried_work'] == work
         assert data['session_digs'] == digs and data['remaining_digs'] is None
@@ -596,11 +598,13 @@ end
     for unit, deposits in [(196608, 1), (4915219, 0)]:
         data = asyncio.run(state.get_unit_status(unit))['data']
         assert data['museum_free'] == 1 and data['session_deposits'] == deposits
+        assert data['pending_reserved'] == 0 and data['museum_unreserved'] == 1
         assert data['artifact_index'] == data['carried_work'] == -1
         assert data['remaining_digs'] is None
     conn.lua.execute('turn=42;peer.GetArchaeologyHomeCity=function()return 65540 end')
     data = asyncio.run(state.get_unit_status(196608))['data']
     assert data['home_archaeologists'] == [196608] and data['conditional_digs'] == 1
+    assert data['museum_unreserved'] == 1 and data['pending_reserved'] == 0
     assert data['remaining_digs'] is None
     assert conn.lua.eval('#submissions') == 2
 
@@ -729,6 +733,7 @@ end''')
         pending = asyncio.run(state.get_unit_status(196608))['data']
         assert pending['conditional_digs'] == capacity - slot - 1 and pending['pending_reserved'] == 1
         assert pending['museum_free'] == capacity - slot and pending['remaining_digs'] is None
+        assert pending['museum_unreserved'] == pending['conditional_digs']
         choices = asyncio.run(state.get_artifact_choices())
         assert f'conditional_digs:{capacity-slot-1}|dig_capacity_basis:solo_ordinary_no_other_museum_changes|pending_reserved:1' in choices
         result = asyncio.run(state.choose_artifact(196608, 8, 1))
@@ -773,4 +778,39 @@ def test_no_conditional_dig_count_for_hero_unknown_or_inconsistent_observations(
     data = asyncio.run(state.get_unit_status(196608))['data']
     assert data['conditional_digs'] is None and data['pending_reserved'] is None
     assert 'conditional_digs:unknown' in asyncio.run(state.get_artifact_choices())
+    assert conn.lua.eval('#submissions') == 0
+
+
+@pytest.mark.parametrize('change,available', [
+    ('', 0),
+    ('artifact.Type=5', None),
+    ('u.GetGreatWorkIndex=function()return 901 end', None),
+    ('peer.GetArchaeology=function()return nil end', None),
+])
+def test_last_shared_slot_is_not_personal_credit_for_either_member(change, available):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('''
+peer=setmetatable({id=196609},{__index=u})
+units[peer.id]=peer
+peer.GetGreatWorkIndex=function()return 900 end
+local get=u.GetArchaeology
+peer.GetArchaeology=function(self)
+ local a=get(self)
+ a.GetArtifactIndex=function()return 8 end
+ return a
+end
+local roster=Players[0].GetUnits
+Players[0].GetUnits=function()
+ local units=roster()
+ units.GetNextExtractingArchaeologist=function()return peer end
+ return units
+end
+''' + change)
+    for unit in (196608, 196609):
+        data = asyncio.run(state.get_unit_status(unit))['data']
+        assert data['museum_free'] == 1
+        assert data['museum_unreserved'] == available
+        assert data['pending_reserved'] == (1 if available == 0 else None)
+        assert data['conditional_digs'] is None and data['remaining_digs'] is None
     assert conn.lua.eval('#submissions') == 0

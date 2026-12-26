@@ -137,6 +137,24 @@ local function archaeologyHomes(owner)
   return homes
  end
 end
+local function museumReservation(owner,id,d,pending)
+ local reserve=0
+ for _,member in ipairs(d.home_archaeologists) do
+  local work,index=d.carried_work,d.artifact_index
+  if member~=id then
+   local peer=actor(owner,member)
+   local home,building=assignment(peer)
+   if home~=d.home_city or building~=d.home_building then return nil end
+   work,index=carriedWork(peer),component(peer):GetArtifactIndex()
+  end
+  if work==nil then return nil end
+  if pending and pending.id==member then
+   if pending.kind>=5 or pending.index~=index or d.museum_free==0 then return nil end
+   reserve=1
+  elseif index~=-1 or work~=-1 then return nil end
+ end
+ return reserve
+end
 local function archaeologyFacts(owner,u,homes,known,pending)
  local d={}
  pcall(function()
@@ -155,19 +173,17 @@ local function archaeologyFacts(owner,u,homes,known,pending)
   d.can_excavate_here=pending==nil and canExcavate(u,GameInfo.UnitOperations.UNITOPERATION_EXCAVATE.Hash)
  end)
  if not d.home_archaeologists or d.museum_free==nil then return d end
- if #d.home_archaeologists>1 then
-  d.dig_capacity_basis="shared_unallocated"
-  return d
- end
- if d.home_building==nil or d.carried_work==nil then return d end
- local reserve=0
- if pending and pending.id==u:GetID() then
-  if pending.kind>=5 or pending.index~=d.artifact_index or d.museum_free==0 then return d end
-  reserve=1
- elseif d.artifact_index~=-1 or d.carried_work~=-1 then return d end
- d.conditional_digs=d.museum_free-reserve
+ local shared=#d.home_archaeologists>1
+ if shared then d.dig_capacity_basis="shared_unallocated" end
+ if d.home_building==nil then return d end
+ local ok,reserve=pcall(museumReservation,owner,u:GetID(),d,pending)
+ if not ok or reserve==nil then return d end
  d.pending_reserved=reserve
- d.dig_capacity_basis="solo_ordinary_no_other_museum_changes"
+ d.museum_unreserved=d.museum_free-reserve
+ if not shared then
+  d.conditional_digs=d.museum_unreserved
+  d.dig_capacity_basis="solo_ordinary_no_other_museum_changes"
+ end
  return d
 end
 '''
@@ -233,7 +249,7 @@ local function report(u)
   .."|carried_work:"..work.."|can_excavate_here:"..can.."|revealed_highlights:"..sites
   .."|home_building:"..(d.home_building or "unknown").."|home_archaeologists:"..team.."|artifact_index:"..(d.artifact_index or "unknown")
   .."|conditional_digs:"..(d.conditional_digs or "unknown").."|dig_capacity_basis:"..(d.dig_capacity_basis or "unknown")
-  .."|pending_reserved:"..(d.pending_reserved or "unknown"))
+  .."|pending_reserved:"..(d.pending_reserved or "unknown").."|museum_unreserved:"..(d.museum_unreserved or "unknown"))
 end
 local known=pcall(function()
  for _,u in Players[owner]:GetUnits():Members() do
