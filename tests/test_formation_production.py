@@ -23,6 +23,7 @@ MilitaryFormationTypes={STANDARD_MILITARY_FORMATION=0,CORPS_MILITARY_FORMATION=1
 CityOperationTypes={BUILD=8,PARAM_UNIT_TYPE="unit",MILITARY_FORMATION_TYPE="level",
  PARAM_INSERT_MODE="insert",VALUE_REPLACE_AT=99,PARAM_QUEUE_DESTINATION_LOCATION="destination"}
 CityOperationResults={CAN_TRAIN_CORPS="small",CAN_TRAIN_ARMY="large"}
+CityProductionDirectives={TRAIN=0,CONSTRUCT=1}
 offer={small=true,large=true}
 buildAllowed,buyAllowed,operationAllowed=true,true,true
 queue={size=0,hash=0,level=0}
@@ -30,6 +31,10 @@ city.GetBuildQueue=function()return queue end
 queue.GetSize=function(self)return self.size end
 queue.GetCurrentProductionTypeHash=function(self)return self.hash end
 queue.GetCurrentProductionTypeModifier=function(self)return self.level end
+queue.GetAt=function(self,i)
+ if i>0 then return self.tail[i] end
+ return {Directive=0,UnitType=self.hash==101 and 31 or 32,MilitaryFormationType=self.level}
+end
 queue.CanProduce=function(_,p,visible,details)
  if visible then return not hidden end
  assert((p.UnitType==101 or p.UnitType==102) and visible==false and details==true)
@@ -46,7 +51,8 @@ CityManager.CanStartOperation=function(c,op,p,check)
  return operationAllowed
 end
 function applyBuild(p)
- queue.size=1;queue.hash=p.unit;queue.level=p.level+10
+ assert(p.insert==99 and p.destination==0)
+ queue.size=math.max(1,queue.size);queue.hash=p.unit;queue.level=p.level+10
 end
 CityManager.RequestOperation=function(c,op,p)
  assert(c==city and op==8)
@@ -126,6 +132,8 @@ def test_request_and_readback_through_cli_and_mcp(city, unit, formation, level, 
     ("production", "buildAllowed=false"), ("production", "queue.GetUnitCorpsCost=nil"),
     ("production", "queue.size=1;queue.hash=101;queue.level=21"),
     ("production", "MilitaryFormationTypes.CORPS_MILITARY_FORMATION=nil"),
+    ("production", "CityOperationTypes.VALUE_EXCLUSIVE=CityOperationTypes.VALUE_REPLACE_AT"),
+    ("production", "CityManager.CanStartOperation=function() queue.size=2;queue.hash=102;queue.tail={{Directive=0,UnitType=32,MilitaryFormationType=0}};return true end"),
     ("faith", "buyAllowed=nil"), ("faith", "buyAllowed=false"), ("faith", "faith=10"),
     ("gold", "gold=5"), ("gold", "city.id=131073"), ("production", "city.owner=1"),
     ("gold", "busy=true"), ("production", "Players[0].IsTurnActive=function()return false end"),
@@ -156,6 +164,10 @@ def test_unreadable_permission_is_partial_not_denied(city):
 
 @pytest.mark.parametrize("method,damage", [
     ("production", "queue.level=0"), ("production", "queue.hash=102"),
+    ("production", "queue.GetAt=function()return {Directive=0,UnitType=31,MilitaryFormationType=21}end"),
+    ("production", "queue.GetAt=function()return {Directive=1,UnitType=31,MilitaryFormationType=22}end"),
+    ("production", "queue.GetAt=function()return {Directive=0,UnitType=32,MilitaryFormationType=22}end"),
+    ("production", "queue.GetAt=nil"),
     ("production", "queue.size=0"), ("production", "queue.GetCurrentProductionTypeModifier=nil"),
     ("gold", "newUnit(262146,31,10,10).GetMilitaryFormation=function()return 22 end"),
     ("gold", "units[262145].level=21"), ("gold", "units[262145].kind=32"),
@@ -275,4 +287,61 @@ CityManager.RequestCommand=function(...)buy(...);return false end
     args = (65537, "UNIT_FRIGATE", "fleet", method)
     assert "OUTCOME_UNKNOWN" in asyncio.run(state.train_formation(*args))
     assert "OUTCOME_UNKNOWN" in asyncio.run(state.train_formation(*args))
+    assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("offer", ["nil", "{}", "{small=false,large=false}"])
+def test_native_missing_training_offers_are_not_permission_or_query_errors(city, offer):
+    conn, state = city
+    conn.lua.execute("offer=" + offer)
+    report = asyncio.run(state.get_formation_production(65537, "UNIT_INFANTRY"))
+    assert report["status"] == "ready"
+    for methods in report["options"].values():
+        for result in methods.values():
+            assert result == {"allowed": False, "reason": "FORMATION_NOT_OFFERED"}
+    assert conn.lua.eval("#submissions") == 0
+
+
+@pytest.mark.parametrize("offer", ["42", "{small=0}", "{small='true'}"])
+def test_invalid_native_training_offer_stays_unknown(city, offer):
+    conn, state = city
+    conn.lua.execute("offer=" + offer)
+    report = asyncio.run(state.get_formation_production(65537, "UNIT_INFANTRY"))
+    assert report["status"] == "partial"
+    assert report["options"]["corps"]["production"]["allowed"] is None
+    assert conn.lua.eval("#submissions") == 0
+
+
+def test_conflicting_training_head_is_neither_a_fresh_offer_nor_a_confirmed_order(city):
+    conn, state = city
+    conn.lua.execute("""
+queue.size=1;queue.hash=102;queue.level=21
+queue.GetAt=function()return {Directive=0,UnitType=32,MilitaryFormationType=22}end
+""")
+    report = asyncio.run(state.get_formation_production(65537, "UNIT_FRIGATE"))
+    assert report["status"] == "partial"
+    for form in ("fleet", "armada"):
+        assert report["options"][form]["production"]["allowed"] is None
+        assert report["options"][form]["gold"]["allowed"] is True
+        result = asyncio.run(state.train_formation(65537, "UNIT_FRIGATE", form, "production"))
+        assert result.outcome["status"] == "not_submitted"
+    assert conn.lua.eval("#submissions") == 0
+
+
+@pytest.mark.parametrize("change", ["", "queue.size=1", "queue.tail[1].BuildingType=5", "queue.tail[2].MilitaryFormationType=0"])
+def test_replace_head_keeps_tail_and_does_not_replay_if_other_orders_changed(city, change):
+    conn, state = city
+    conn.lua.execute("""
+queue.size=3;queue.hash=101;queue.level=0
+queue.tail={{Directive=1,BuildingType=4},{Directive=0,UnitType=31,MilitaryFormationType=21}}
+local apply=applyBuild
+function applyBuild(p)
+ apply(p)
+ """ + change + """
+end
+""")
+    command = "train-formation 65537 UNIT_FRIGATE fleet production"
+    assert call(state, command).outcome["status"] == ("unknown" if change else "confirmed")
+    if change:
+        assert call(state, command).outcome["status"] == "unknown"
     assert conn.lua.eval("#submissions") == 1

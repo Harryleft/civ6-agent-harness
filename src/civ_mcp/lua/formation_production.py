@@ -52,7 +52,22 @@ local function queued(city,r,expected)
  if wInt(bq:GetSize(),0)==0 then return false end
  local hash=wInt(bq:GetCurrentProductionTypeHash())
  assert(hash~=0,"QUEUE_HEAD_UNKNOWN")
- return hash==r.hash and wInt(bq:GetCurrentProductionTypeModifier(),0)==expected
+ if hash~=r.hash then return false end
+ local head=bq:GetAt(0)
+ local modifier=wInt(bq:GetCurrentProductionTypeModifier(),0)
+ assert(head and head.Directive~=nil and head.Directive==CityProductionDirectives.TRAIN and head.UnitType==r.index
+  and head.MilitaryFormationType==modifier,"QUEUE_HEAD_INCONSISTENT")
+ return modifier==expected
+end
+local function tail(city)
+ local bq,items=city:GetBuildQueue(),{}
+ for i=1,wInt(bq:GetSize(),0)-1 do
+  local row=bq:GetAt(i)
+  local location=row.Location or {}
+  items[i]=table.concat({wInt(row.Directive),tostring(row.UnitType),tostring(row.MilitaryFormationType),
+   tostring(row.BuildingType),tostring(row.DistrictType),tostring(row.ProjectType),tostring(location.x),tostring(location.y)},":")
+ end
+ return table.concat(items,"|")
 end
 '''
 
@@ -76,8 +91,11 @@ local function quote(r,city,item,form,method)
  local function denied(reason) q.allowed=false;q.reason=reason;return q end
  local flag=CityOperationResults["CAN_TRAIN_"..tier]
  assert(flag~=nil,"OFFER_UNAVAILABLE")
- local function offered(results)
+ local function offered(allowed,results)
+  wBool(allowed,"OFFER_UNAVAILABLE")
+  if results==nil then return false end
   assert(type(results)=="table","OFFER_UNAVAILABLE")
+  if results[flag]==nil then return false end
   return wBool(results[flag],"OFFER_UNAVAILABLE")
  end
  if method=="production" then
@@ -87,15 +105,14 @@ local function quote(r,city,item,form,method)
   if item.MustPurchase==true or item.MustPurchase==1 or not wBool(bq:CanProduce(params,true),"VISIBILITY_UNKNOWN") then
    return denied("TRAINING_NOT_OFFERED")
   end
-  local _,results=bq:CanProduce(params,false,true)
-  if not offered(results) then return denied("FORMATION_NOT_OFFERED") end
+  if not offered(bq:CanProduce(params,false,true)) then return denied("FORMATION_NOT_OFFERED") end
   params.MilitaryFormationType=level
   local eligible=wBool(bq:CanProduce(params,false,true),"TRAINING_UNKNOWN")
   local op=CityOperationTypes
   q.command=wInt(op.BUILD)
   q.params={[op.PARAM_UNIT_TYPE]=r.hash,[op.MILITARY_FORMATION_TYPE]=level,
             [op.PARAM_INSERT_MODE]=op.VALUE_REPLACE_AT,[op.PARAM_QUEUE_DESTINATION_LOCATION]=0}
-  assert(op.VALUE_REPLACE_AT~=nil,"INSERT_MODE_UNAVAILABLE")
+  assert(op.VALUE_REPLACE_AT~=nil and op.VALUE_REPLACE_AT~=op.VALUE_EXCLUSIVE,"INSERT_MODE_UNAVAILABLE")
   q.allowed=eligible and wBool(CityManager.CanStartOperation(city,q.command,q.params,true),"BUILD_UNKNOWN")
   assert(q.params[op.PARAM_UNIT_TYPE]==r.hash and q.params[op.MILITARY_FORMATION_TYPE]==level
    and q.params[op.PARAM_INSERT_MODE]==op.VALUE_REPLACE_AT and q.params[op.PARAM_QUEUE_DESTINATION_LOCATION]==0,
@@ -114,8 +131,7 @@ local function quote(r,city,item,form,method)
   if not wBool(CityManager.CanStartCommand(city,q.command,true,base,false),"VISIBILITY_UNKNOWN") then
    return denied("PURCHASE_NOT_OFFERED")
   end
-  local _,results=CityManager.CanStartCommand(city,q.command,false,base,true)
-  if not offered(results) then return denied("FORMATION_NOT_OFFERED") end
+  if not offered(CityManager.CanStartCommand(city,q.command,false,base,true)) then return denied("FORMATION_NOT_OFFERED") end
   local p=purchaseFacts(city,"UNIT",item,currency,false,nil,level)
   q.params,q.cost,q.balance,q.reason=p.params,p.cost,p.balance,p.reason
   q.allowed=wBool(p.can_purchase,"PURCHASE_UNKNOWN")
@@ -194,7 +210,8 @@ local ok,r,city,request=pcall(function()
  control(r)
  r.token,r.form,r.method=token,form,method
  local request
- if method=="production" then request=CityManager.RequestOperation else request=CityManager.RequestCommand end
+ if method=="production" then request=CityManager.RequestOperation;r.tail=tail(city)
+ else request=CityManager.RequestCommand end
  assert(type(request)=="function","REQUEST_UNAVAILABLE")
  local q=quote(r,city,item,form,method)
  assert(q.allowed,q.reason)
@@ -210,7 +227,10 @@ local ok,r,city,request=pcall(function()
  end
  same(q.params,last.params)
  if r.before then same(r.before,roster(r))
- else assert(not queued(city,r,q.expected),"ALREADY_QUEUED") end
+ else
+  assert(not queued(city,r,q.expected),"ALREADY_QUEUED")
+  assert(tail(city)==r.tail,"QUEUE_CHANGED")
+ end
  r.quote=last
  city=checkSubject(r)
  control(r)
@@ -252,9 +272,10 @@ local ok,evidence=pcall(function()
  assert(q.level==level and q.expected==expected)
  local proof
  if method=="production" then
-  assert(queued(city,r,q.expected))
+  assert(queued(city,r,q.expected) and tail(city)==r.tail)
   proof="queue_head"
-  assert(queued(checkSubject(r),r,q.expected))
+  city=checkSubject(r)
+  assert(queued(city,r,q.expected) and tail(city)==r.tail)
  else
   local id=product(r)
   local p=Players[r.owner]
