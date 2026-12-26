@@ -600,7 +600,7 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
     end
     local turnAttempt=__civmcpAdvance
     if turnAttempt and turnAttempt.token==r.token and turnAttempt.returned and turnAttempt.began and not turnAttempt.invalid then
-        if r.carrierReceipts then pcall(r.carrierReceipts) end
+        if r.carrierReceipts then pcall(r.carrierReceipts,print) end
         if r.icbmNotice then print("ICBM_NOTICE|"..r.token) end
         if r.icbm and r.handlers.WMDDetonated then pcall(r.icbm,function(v)
             print(table.concat({{"SAM_ICBM",r.token,v.id,v.x,v.y,v.device,v.delivery,v.damage,v.fighterDamage}},"|"))

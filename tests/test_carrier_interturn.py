@@ -358,3 +358,40 @@ result.b.final=154
     report = asyncio.run(GameState(conn).end_turn())
     assert "0:851974 removed_with_carrier" in report and "0:196615" not in report
     assert "was removed with carrier 131073" in report and "cause unknown" not in report
+
+
+def test_interturn_deck_receipts_are_emitted_in_the_readback_request(clock):
+    from civ_api import GameConnection
+    from fake_tuner import FakeWriter, frame, make_reader
+
+    async def scenario():
+        conn = defending_carrier()
+        reader = make_reader()
+
+        class Wire(FakeWriter):
+            def write(self, data):
+                super().write(data)
+                tag, request = self.messages()[-1]
+                for line in conn.run_native(request.split(":", 2)[2]):
+                    reader.feed_data(frame(tag, "O\x00Game: " + line))
+
+        wire = GameConnection()
+        wire._reader, wire._writer = reader, Wire()
+        original = conn.execute_write
+
+        async def execute(source):
+            if "ACTION_ENDTURN" in source:
+                rows = await wire._locked_execute(1, source, 1)
+                conn.native.lua.execute("Events.LocalPlayerTurnEnd.Fire();sink();turn=58;Events.LocalPlayerTurnBegin.Fire()")
+                conn.turn = 58
+                return rows
+            if "COMBAT_DEATH|" in source:
+                return await wire._locked_execute(1, source, 1)
+            return await original(source)
+
+        conn.execute_write = execute
+        report = await GameState(conn).end_turn()
+        assert wire.send_attempts == 2 and conn.native.lua.eval("requests") == 1
+        assert "was killed in combat" in report and "0:851974 removed_with_carrier" in report, report
+
+    asyncio.run(scenario())

@@ -426,7 +426,7 @@ local function watchCarriers(handlers,production,active)
   end
  end
  for name in pairs(sample.handlers) do hook(name) end
- production.carrierReceipts=function()
+ production.carrierReceipts=function(emit)
   local armed=true
   for name in pairs(sample.handlers) do
    if not production.handlers[name] then armed=false end
@@ -435,9 +435,9 @@ local function watchCarriers(handlers,production,active)
    for uid,plane in pairs(b.planes) do
     local prefix=table.concat({production.token,me,id,b.x,b.y,uid},"|")
     if armed and b.phase=="done" and b.linked(plane) and production.combatDeaths[id] then
-     print("DECK_REMOVED|"..prefix)
+     emit("DECK_REMOVED|"..prefix)
     end
-    for notice in pairs(plane.notices or {}) do print("DECK_NOTICE|"..prefix.."|"..notice) end
+    for notice in pairs(plane.notices or {}) do emit("DECK_NOTICE|"..prefix.."|"..notice) end
    end
   end
  end
