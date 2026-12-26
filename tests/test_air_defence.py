@@ -290,3 +290,28 @@ def test_result_without_matching_participation_cannot_claim_a_kill(clock):
     conn.kind = "UNIT_MOBILE_SAM"
     report = asyncio.run(GameState(conn).end_turn())
     assert "anti-air defense" not in report and "shot down" not in report
+
+
+@pytest.mark.parametrize("victim,killer,credited", [(2, 0, True), (3, 0, False), (2, 1, False)])
+def test_cruiser_self_defense_and_enemy_aircraft_with_same_full_id(victim, killer, credited, clock):
+    conn = raid(f"""
+GameInfo.Units[8].Domain='DOMAIN_SEA'
+attacker.componentID=aa.componentID
+plane.GetID=function() return aa.componentID end
+local lookup=UnitManager.GetUnit
+UnitManager.GetUnit=function(owner,index)
+ if owner==2 and index==2 then return plane end
+ return lookup(owner,index)
+end
+strike[2]=aa
+begin(strike)
+damage(0,262146,18,1)
+damage(2,262146,39,12)
+killed({victim},262146,{killer},262146)
+plane=nil
+combat(strike)
+""", "UNIT_MISSILE_CRUISER")
+    report = asyncio.run(GameState(conn).end_turn())
+    assert "This ship was also the defender" in report
+    assert "Incoming aircraft (player 2, id:262146) took 27 damage" in report
+    assert ("shot down by this unit" in report) is credited
