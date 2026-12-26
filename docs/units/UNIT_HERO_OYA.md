@@ -6,11 +6,15 @@
 
 奥亚无视地形移动惩罚，施放风暴会同时打击相邻敌军、治疗相邻己军，并结束本回合行动。
 
+**[命名与继承](../cli/units.md#命名与继承)**　奥亚无法积累经验。召回后重新核对本次出场的编号和名称。规则表未列后续升级。《风云变幻》禁用同型合编。
+
+命名实测记录　三模式测试局第 1 回合，单位 786443 在 1 级时不能命名。用调试器补经验并经原生命令晋升后，在 3 级时命名为「星河152号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「无可见有效目标、资格不足或目标变化」时，状态从「核对相邻敌军与伤兵」转为「拒绝施放」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -27,6 +31,11 @@ flowchart TD
     s10["风暴次数耗尽"]
     s11["寿尽或阵亡"]
     s12["原城信仰召回"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
     s0 -->|"原生许可，奥亚项目已<br/>入队首"| s1
     s1 -.->|"项目完工，在市中心出现"| s2
     s2 -.->|"无视地形移动惩罚，<br/>战力随时代变化"| s3
@@ -46,8 +55,16 @@ flowchart TD
     s2 -.->|"寿命耗尽或战斗死亡"| s11
     s11 -.->|"时代限额内，<br/>原城获准以信仰购买"| s12
     s12 -.->|"回归后刷新寿命和次数"| s2
+    s2 -->|"不获常规经验，<br/>仍查原生许可"| s13
+    s13 -->|"未获许可或资格未知"| s14
+    s13 -->|"与现名相同，不发命令"| s16
+    s13 -->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -->|"再申请改名，重查许可"| s13
 ```
 
-游戏规则与界面　`Babylon_Heroes_MODE.xml` · `HeroesSupport.lua` · `UnitPanel.lua`
+游戏规则与界面　`Babylon_Heroes_MODE.xml` · `HeroesSupport.lua` · `UnitPanel.lua` · `Babylon_Heroes_XP2_MODE.xml`
 
-仓库实现与验证　[oya_storm.py](../../src/civ_mcp/lua/oya_storm.py) · [trader_actions.py](../../src/civ_mcp/lua/trader_actions.py) · [test_oya_storm.py](../../tests/test_oya_storm.py)
+仓库实现与验证　[oya_storm.py](../../src/civ_mcp/lua/oya_storm.py) · [trader_actions.py](../../src/civ_mcp/lua/trader_actions.py) · [test_oya_storm.py](../../tests/test_oya_storm.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

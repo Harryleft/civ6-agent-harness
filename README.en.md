@@ -80,4 +80,4 @@ The AI won five of these seven games on Deity. Click a victory type to read the 
 
 If an action times out, inspect the original request with `pending` before trying again. The runtime checks receipts in SQLite and validates external knowledge queries against the bundled query logic.
 
-On December 26, 2026, [runtime verification](docs/specs/runtime-system/report.html) covered entry conditions for [225 contracts](docs/specs/runtime-system/obligations.csv) and selected operation paths. Axiom dependency checks passed for 581 Lean theorems. Full implementation equivalence remains at **0/225**.
+On December 26, 2026, [runtime verification](docs/specs/runtime-system/report.html) covered entry conditions for [227 contracts](docs/specs/runtime-system/obligations.csv) and selected operation paths. Axiom dependency checks passed for 581 Lean theorems. Full implementation equivalence remains at **0/227**.

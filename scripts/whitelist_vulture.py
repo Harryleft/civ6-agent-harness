@@ -86,6 +86,7 @@ get_trade_origins
 get_trade_routes
 get_turn_status
 get_unit_formations
+get_unit_naming
 get_unit_promotions
 get_unit_status
 get_units
@@ -105,6 +106,7 @@ load_save
 load_save_from_menu
 main
 name_rock_band
+name_unit
 negotiate_incoming_trade
 open_world_congress
 patronize_great_person
@@ -547,6 +549,7 @@ _GameState.get_trade_origins
 _GameState.get_trade_routes
 _GameState.get_turn_status
 _GameState.get_unit_formations
+_GameState.get_unit_naming
 _GameState.get_unit_promotions
 _GameState.get_unit_status
 _GameState.get_units
@@ -570,6 +573,7 @@ _GameState.make_trade_route
 _GameState.mode_action
 _GameState.move_unit
 _GameState.name_rock_band
+_GameState.name_unit
 _GameState.negotiate_incoming_trade
 _GameState.observe_cities
 _GameState.observe_notifications

@@ -6,11 +6,15 @@
 
 波兰情景的奥斯曼蛮族近战兵，随袭击与攻城部队出现，击杀敌军后可被动回血。
 
+**[命名与继承](../cli/units.md#命名与继承)**　波兰情景下这支亲兵属蛮族。敌军可见时也不能代为命名，只有本方持有的假设分支才查许可。规则表未列后续升级。仅在情景允许同型合编时，比对两方原名和存活者名称。
+
+命名实测记录　波兰情景第 1 回合，单位 393221 由调试器创建，在 3 级时命名为「星河179号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「跨回合旧回执失效，保留未知」时，状态从「战果待确认」转为「新回合重新侦察」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -25,6 +29,15 @@ flowchart TD
     s8["失去原目标踪迹"]
     s9["新回合重新侦察"]
     s10["亲兵阵亡"]
+    s11["核对原名与命名许可"]
+    s12["未提交命名"]
+    s13["命名待回读"]
+    s14["目标名称已确认"]
+    s15["命名结果未知"]
+    s16["逐一核对原自定义名"]
+    s17["保留原名"]
+    s18["未保留原名"]
+    s19["名称继承未知"]
     s0 -.->|"首袭、增援或总攻生成亲兵"| s1
     s1 -->|"可见且读到蛮族归属与<br/>完整 ID"| s2
     s1 -->|"地块可见但未侦测到单位"| s8
@@ -44,8 +57,21 @@ flowchart TD
     s5 -.->|"幸存者继续参与部落行动"| s9
     s9 -->|"按当前身份与血量识别"| s2
     s8 -->|"重新侦测，核对完整 ID"| s2
+    s2 -->|"仅假设本方持有时查名"| s11
+    s2 -.->|"可见敌军无命名权"| s12
+    s11 -->|"未获许可或资格未知"| s12
+    s11 -->|"与现名相同，不发命令"| s14
+    s11 -->|"规则集与单位都允许，<br/>提交新名"| s13
+    s13 -->|"回执有效，原单位<br/>名称与请求原文相同"| s14
+    s13 -.->|"回读不符或证据不足"| s15
+    s15 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s14
+    s14 -->|"再申请改名，重查许可"| s11
+    s14 -.->|"若情景允许合编，<br/>核对双方与存活者"| s16
+    s16 -.->|"仍为同一自定义名"| s17
+    s16 -.->|"换名或变为默认名"| s18
+    s16 -.->|"原为默认名或证据不全"| s19
 ```
 
-游戏规则与界面　`PolandScenario_Units.xml` · `PolandScenario.lua` · `UnitAbilities.xml`
+游戏规则与界面　`PolandScenario_Units.xml` · `PolandScenario.lua` · `UnitAbilities.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[game_state.py](../../src/civ_mcp/game_state.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_ottoman_janissary.py](../../tests/test_ottoman_janissary.py)
+仓库实现与验证　[game_state.py](../../src/civ_mcp/game_state.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_ottoman_janissary.py](../../tests/test_ottoman_janissary.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

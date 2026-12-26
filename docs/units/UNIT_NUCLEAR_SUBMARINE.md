@@ -6,12 +6,16 @@
 
 核潜艇兼具隐形、反隐、远程火力和核武载具能力，实际侦测与核武库存须分别核对。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查核潜艇的原名和许可。获准后再用 `unit name ID NAME` 提交新名。规则表未列后续升级。编成舰队或无敌舰队后，分别比对两艘船的原名和存活舰名。
+
+命名实测记录　苏美尔第 186 回合，单位 9896021 在 3 级时命名为「星河76号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 - 实机 T186，phaseI 和 phaseL 分别从同一存档复测。核潜艇 6225949 发射热核导弹（phaseI #19）和普通核导弹（phaseL #31），两次均收到 `WMD_INTERCEPTED`，投送类型为 `UNIT_ICBM`。第二次目标已有辐射，结算前后均为 10。
 - 核武库存减少不能单独证明引爆或拦截。引爆、拦截和待核的判据见[投送回执](../cli/units.md#演出战斗和核武)。
 
-实线为离线验证或实机对照，虚线为静态规则或引擎结算。实机范围见确认边界。
+实线为离线验证或实机对照，虚线为静态规则或引擎结算。其他行动的实机范围见确认边界。
 
 ```mermaid
 flowchart TD
@@ -30,6 +34,15 @@ flowchart TD
     s12["旧身份或旧回合失效"]
     s13["核武已引爆"]
     s14["潜射导弹被拦截"]
+    s15["核对原名与命名许可"]
+    s16["未提交命名"]
+    s17["命名待回读"]
+    s18["目标名称已确认"]
+    s19["命名结果未知"]
+    s20["逐一核对原自定义名"]
+    s21["保留原名"]
+    s22["未保留原名"]
+    s23["名称继承未知"]
     s0 -->|"潜艇或德国 U<br/>型潜艇升级确认"| s1
     s0 -.->|"满足本局训练条件后建造"| s1
     s1 -->|"本方名册读到核潜艇及位置"| s2
@@ -52,8 +65,20 @@ flowchart TD
     s9 -->|"目标效果已证实，<br/>重读剩余行动"| s2
     s11 -->|"操作已核实，库存减一<br/>目标引爆已核实"| s13
     s11 -->|"库存减一，拦截证据吻合<br/>目标辐射不变"| s14
+    s1 -->|"按本舰完整编号查名"| s15
+    s15 -->|"未获许可或资格未知"| s16
+    s15 -->|"与现名相同，不发命令"| s18
+    s15 -->|"规则集与单位都允许，<br/>提交新名"| s17
+    s17 -->|"回执有效，原单位<br/>名称与请求原文相同"| s18
+    s17 -.->|"回读不符或证据不足"| s19
+    s19 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s18
+    s18 -->|"再申请改名，重查许可"| s15
+    s18 -.->|"编成舰队或无敌舰队，<br/>核对双方与存活者"| s20
+    s20 -.->|"仍为同一自定义名"| s21
+    s20 -.->|"换名或变为默认名"| s22
+    s20 -.->|"原为默认名或证据不全"| s23
 ```
 
-游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitOperations.xml`
+游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitOperations.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_wmd_actions.py](../../tests/test_wmd_actions.py) · [test_sam_icbm.py](../../tests/test_sam_icbm.py)
+仓库实现与验证　[wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_wmd_actions.py](../../tests/test_wmd_actions.py) · [test_sam_icbm.py](../../tests/test_sam_icbm.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

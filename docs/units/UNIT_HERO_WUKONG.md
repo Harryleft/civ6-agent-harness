@@ -6,11 +6,15 @@
 
 孙悟空寿命较长，行军忽略地形消耗，未与敌军相邻时隐身，可近战或转城。
 
+**[命名与继承](../cli/units.md#命名与继承)**　孙悟空无法积累经验。召回后重新核对本次出场的编号和名称。规则表未列后续升级。《风云变幻》禁用同型合编。
+
+命名实测记录　三模式测试局第 1 回合，单位 917517 在 1 级时不能命名。用调试器补经验并经原生命令晋升后，在 3 级时命名为「星河154号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「目标非己城或原生拒绝」时，状态从「己城间转移」转为「转城未提交」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,11 @@ flowchart TD
     s9["核对剩余寿命"]
     s10["寿尽或战死"]
     s11["原城信仰召回"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
     s0 -->|"获准后项目入队"| s1
     s1 -.->|"纪念碑所在城完成项目<br/>并获授"| s2
     s2 -.->|"不邻敌时隐身，<br/>忽略地形消耗"| s3
@@ -45,8 +54,16 @@ flowchart TD
     s4 -.->|"战斗中阵亡"| s10
     s10 -.->|"本时代召回资格和信仰足够"| s11
     s11 -->|"扣费与新编号均已回读"| s2
+    s2 -->|"不获常规经验，<br/>仍查原生许可"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
 ```
 
-游戏规则与界面　`Babylon_Heroes_MODE.xml` · `HeroesSupport.lua` · `HeroesPopup.lua`
+游戏规则与界面　`Babylon_Heroes_MODE.xml` · `HeroesSupport.lua` · `HeroesPopup.lua` · `Babylon_Heroes_XP2_MODE.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[cities.py](../../src/civ_mcp/lua/cities.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_wukong_lifecycle.py](../../tests/test_wukong_lifecycle.py)
+仓库实现与验证　[cities.py](../../src/civ_mcp/lua/cities.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_wukong_lifecycle.py](../../tests/test_wukong_lifecycle.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, j, one_row
+from civ_mcp.lua.unit_names import LUA_NAME_TRANSFER, name_transfer
 
 COMMANDS = {"link": "ENTER_FORMATION", "unlink": "EXIT_FORMATION", "corps": "FORM_CORPS", "army": "FORM_ARMY"}
 
@@ -283,6 +284,10 @@ local valid,actorOrError=pcall(function()
  local actor=ownUnit(r.owner,r.actor.id)
  -- Native permission calls may re-enter the engine; validate facts afterwards.
  assert(UnitManager.CanStartCommand(actor,r.command,params)==true,"CANNOT_START_COMMAND")
+ if r.expected then
+  r.actorName=nameSnapshot(actor)
+  r.targetName=nameSnapshot(ownUnit(r.owner,r.target.id,true))
+ end
  local f=facts(ownUnit(r.owner,r.actor.id))
  -- The captured ID may be generation zero; do not rebind a reused low slot.
  assert(f.id==r.actor.id and f.type==r.actor.type and f.x==r.actor.x and f.y==r.actor.y and f.military==r.actor.military and f.count==r.actor.count,"ACTOR_CHANGED")
@@ -291,7 +296,7 @@ local valid,actorOrError=pcall(function()
 end)
 if not valid then wRetire(r);print("ERR:UNIT_FORMATION_REFUSED|"..tostring(actorOrError));print("{SENTINEL}");return end
 r.entered=true;r.returned=UnitManager.RequestCommand(actorOrError,r.command,params)~=false
-print("OK:UNIT_FORMATION_REQUESTED|"..r.actor.id.."|"..action)''', _CTX, _ESCORT)
+print("OK:UNIT_FORMATION_REQUESTED|"..r.actor.id.."|"..action)''', _CTX, _ESCORT, LUA_NAME_TRANSFER)
 
 
 def build_confirmation(unit_id: int, action: str, target_unit_id: int | None, token: str) -> str:
@@ -299,7 +304,7 @@ def build_confirmation(unit_id: int, action: str, target_unit_id: int | None, to
     target = "nil" if target_unit_id is None else str(target_unit_id)
     return emit(f'''
 local r=__civmcpFormation
-local ok,survivor=pcall(function()
+local ok,survivor,after=pcall(function()
  assert(r and r.token=={j(token)} and r.requested=={unit_id} and r.action=={j(action)} and r.target_requested=={target})
  assert(sameScope(r) and r.entered and r.returned and r.started and UI.IsGameCoreBusy()==false)
  local function current(expected)
@@ -331,14 +336,20 @@ local ok,survivor=pcall(function()
   assert(actor and r.linked and actor:GetMilitaryFormation()==r.actor.military);local count=actor:GetFormationUnitCount();assert(scopeIndex(count) and count<=1);assert(sameScope(r));return r.actor.id
  else
   local other=current(r.target);assert((actor~=nil)~=(other~=nil))
-  local survivor,consumed=actor or other,actor and r.target.id or r.actor.id
-  assert(r.removed[consumed] and r.formed[survivor:GetID()] and survivor:GetType()==r.actor.type and survivor:GetMilitaryFormation()==r.expected)
-  assert(sameScope(r));return survivor:GetID()
+  local kept,consumed=actor and r.actor or r.target,actor and r.target or r.actor
+  assert(r.removed[consumed.id] and r.formed[kept.id])
+  local after=nameSnapshot(actor or other)
+  local survivor=current(kept)
+  assert(survivor and not current(consumed) and survivor:GetMilitaryFormation()==r.expected)
+  assert(UI.IsGameCoreBusy()==false and sameScope(r));return kept.id,after
  end
 end)
 if r and (ok or r.invalid) then wRetire(r);r.handlers={{}} end
 if ok then print("UNIT_FORMATION_CONFIRMED|{token}|{unit_id}|{action}|"..r.actor.id.."|"..(r.target and tostring(r.target.id) or "-").."|"..survivor)
-else print("UNIT_FORMATION_OBSERVED|{token}|UNKNOWN")end''', _CTX)
+ if after and type(r.actorName)=="string" and type(r.targetName)=="string" then
+  print("UNIT_NAME_TRANSFER|"..r.token.."|"..r.actorName.."|"..r.targetName.."|"..after)
+ end
+else print("UNIT_FORMATION_OBSERVED|{token}|UNKNOWN")end''', _CTX, LUA_NAME_TRANSFER)
 
 
 def _matches_request(native: str, requested: int) -> bool:
@@ -362,5 +373,8 @@ def parse_confirmation(lines: list[str], unit_id: int, action: str, target_unit_
     elif actor == target or not _matches_request(target, target_unit_id):
         return None
     if survivor == actor or (action in {"corps", "army"} and survivor == target):
-        return f"FORMATION_CONFIRMED|{action}|unit:{survivor}"
+        message = f"FORMATION_CONFIRMED|{action}|unit:{survivor}"
+        if action in {"corps", "army"}:
+            return name_transfer(message, lines, token, (int(actor), int(target)), int(survivor))
+        return message
     return None

@@ -6,11 +6,15 @@
 
 海盗船派员上岸，岸队锁定经验，可劫城、寻宝或埋宝，回船时转回船员。
 
+**[命名与继承](../cli/units.md#命名与继承)**　登陆时脚本锁定经验。岸队有独立编号，回船后不能再用岸队编号命名。规则表未列后续升级。仅在情景允许同型合编时，比对两方原名和存活者名称。
+
+命名仅完成规则核查与离线模拟。该情景不支持单机模式，本轮没有实测此单位的首次命名、再次改名或合编继承。
+
 **确认边界**
 
 「得分或改良回读不符」时，状态从「原地埋宝」转为「待核原请求」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,15 @@ flowchart TD
     s9["岸队消失，船员增加"]
     s10["待核原请求"]
     s11["原岸队失效"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
+    s17["逐一核对原自定义名"]
+    s18["保留原名"]
+    s19["未保留原名"]
+    s20["名称继承未知"]
     s0 -->|"船员及移动足，邻陆可登陆"| s1
     s1 -->|"船员和移动扣除，<br/>新岸队落点与身份吻合"| s2
     s1 -->|"只有扣费或回执丢失"| s10
@@ -45,8 +58,20 @@ flowchart TD
     s8 -->|"确认原队移除及同船增员"| s9
     s8 -->|"仅见消失或接收船变更"| s10
     s2 -.->|"战死或破产哗变被移除"| s11
+    s2 -.->|"经验锁定，按岸队编号查名"| s12
+    s12 -.->|"未获许可或资格未知"| s13
+    s12 -.->|"与现名相同，不发命令"| s15
+    s12 -.->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -.->|"再申请改名，重查许可"| s12
+    s15 -.->|"若情景允许合编，<br/>核对双方与存活者"| s17
+    s17 -.->|"仍为同一自定义名"| s18
+    s17 -.->|"换名或变为默认名"| s19
+    s17 -.->|"原为默认名或证据不全"| s20
 ```
 
-游戏规则与界面　`PiratesScenario_Units.xml` · `PiratesScenario_UnitAbilities.xml` · `PiratesScenario_UnitCommandDefs.lua`
+游戏规则与界面　`PiratesScenario_Units.xml` · `PiratesScenario_UnitAbilities.xml` · `PiratesScenario_UnitCommandDefs.lua` · `PiratesScenario_StartScript.lua` · `PiratesScenario_UnitCommands.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[scenario_actions.py](../../src/civ_mcp/lua/scenario_actions.py) · [pillage.py](../../src/civ_mcp/lua/pillage.py) · [test_scenario_actions.py](../../tests/test_scenario_actions.py)
+仓库实现与验证　[scenario_actions.py](../../src/civ_mcp/lua/scenario_actions.py) · [pillage.py](../../src/civ_mcp/lua/pillage.py) · [test_scenario_actions.py](../../tests/test_scenario_actions.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

@@ -6,11 +6,15 @@
 
 黑死病情景中，神圣罗马帝国以条顿骑士替代剑客，身处敌境时被动提高近战战斗力。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用本方条顿骑士的编号查名。是否开放命名取决于黑死病情景的当前许可。规则表未列后续升级。本情景移除了常规合编所需的市政。
+
+命名实测记录　黑死病情景第 1 回合，单位 393221 由调试器创建，在 3 级时命名为「星河169号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「回读中断或原单位失联」时，状态从「已发起近战」转为「战果待核」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,11 @@ flowchart TD
     s9["等待下回合"]
     s10["疫区回合末受伤"]
     s11["骑士阵亡"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
     s0 -.->|"开局替代剑客或<br/>城市训练、金币购买"| s1
     s1 -->|"完整编号、兵种和行动<br/>力可读"| s2
     s2 -.->|"单位所在格满足敌境条件"| s3
@@ -45,8 +54,16 @@ flowchart TD
     s9 -.->|"回合结束时停在染疫格"| s10
     s10 -.->|"幸存后按新回合生命值行动"| s2
     s10 -.->|"疫伤致命"| s11
+    s2 -->|"按本方完整编号查名"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
 ```
 
-游戏规则与界面　`BlackDeathScenario_GameplayData.xml` · `UnitAbilities.xml` · `BlackDeathScenario.lua`
+游戏规则与界面　`BlackDeathScenario_GameplayData.xml` · `UnitAbilities.xml` · `BlackDeathScenario.lua` · `UnitPanel.lua` · `UnitCommands.xml` · `BlackDeathScenario_RemoveData.xml`
 
-仓库实现与验证　[game_state.py](../../src/civ_mcp/game_state.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_attack_mode_lua.py](../../tests/test_attack_mode_lua.py)
+仓库实现与验证　[game_state.py](../../src/civ_mcp/game_state.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_attack_mode_lua.py](../../tests/test_attack_mode_lua.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

@@ -6,11 +6,15 @@
 
 苏格兰用高地军团替代游骑兵，能近距射击，在森林或丘陵作战时获得同一项被动加成。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查高地军团的原名和许可。获准后再用 `unit name ID NAME` 提交新名。升级路线可通往[特种部队](UNIT_SPEC_OPS.md)。按实际升级结果核对编号和名称。编成军团或军队后，分别比对两个原名和存活者名称。
+
+命名实测记录　埃及第 243 回合，单位 3014682 在 3 级时命名为「星河116号」。同名未重发，换名未获许可。升级后编号为 4718644，名称保留。
+
 **确认边界**
 
 「提交后回读中断」时，状态从「已提交远程攻击」转为「战果待回读」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,15 @@ flowchart TD
     s9["本回合停射"]
     s10["原身份失效"]
     s11["特种部队接替"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
+    s17["逐一核对原自定义名"]
+    s18["保留原名"]
+    s19["未保留原名"]
+    s20["名称继承未知"]
     s0 -.->|"替代游骑兵，可训练或购买"| s1
     s1 -->|"完整编号、类型和行动<br/>力可读"| s2
     s2 -->|"通过资格检查并收到探<br/>索事件"| s3
@@ -44,8 +57,22 @@ flowchart TD
     s2 -->|"侦察系晋升生效，<br/>行动力归零"| s9
     s2 -->|"升级事件、费用和新单<br/>位均吻合"| s11
     s11 -->|"替换升级后原编号消失"| s10
+    s2 -->|"按本方完整编号查名"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
+    s15 -->|"另行升级成功，<br/>按实际结果查名"| s17
+    s11 -.->|"仅升级已确认时，<br/>按后继编号查名"| s17
+    s15 -.->|"编成军团或军队，<br/>核对双方与存活者"| s17
+    s17 -->|"仍为同一自定义名"| s18
+    s17 -.->|"换名或变为默认名"| s19
+    s17 -.->|"原为默认名或证据不全"| s20
 ```
 
-游戏规则与界面　`Expansion1_Civilizations_Major.xml` · `Expansion1_UnitAbilities.xml` · `UnitPanel.lua`
+游戏规则与界面　`Expansion1_Civilizations_Major.xml` · `Expansion1_UnitAbilities.xml` · `UnitPanel.lua` · `Expansion1_Units_Major.xml`
 
-仓库实现与验证　[game_state.py](../../src/civ_mcp/game_state.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_unique_combat_modes.py](../../tests/test_unique_combat_modes.py)
+仓库实现与验证　[game_state.py](../../src/civ_mcp/game_state.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_unique_combat_modes.py](../../tests/test_unique_combat_modes.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

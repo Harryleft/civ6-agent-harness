@@ -6,11 +6,15 @@
 
 双子穿越树林和雨林不受额外移动惩罚，击杀普通陆地单位会使其满血、满移动力复活为友军。
 
+**[命名与继承](../cli/units.md#命名与继承)**　乌纳普与斯巴兰克无法积累经验。召回后重新核对本次出场的编号和名称。规则表未列后续升级。《风云变幻》禁用同型合编。
+
+命名实测记录　三模式测试局第 1 回合，单位 589832 在 1 级时不能命名。用调试器补经验并经原生命令晋升后，在 3 级时命名为「星河149号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「两城自有且原生允许」时，状态从「核对身份与剩余寿命」转为「跨城转移待回读」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -25,6 +29,11 @@ flowchart TD
     s8["等待下回合"]
     s9["结果未明，按原身份复查"]
     s10["双子离场"]
+    s11["核对原名与命名许可"]
+    s12["未提交命名"]
+    s13["命名待回读"]
+    s14["目标名称已确认"]
+    s15["命名结果未知"]
     s0 -->|"原生允许，认领项目入队"| s1
     s1 -.->|"项目完成，授予双子"| s2
     s2 -->|"回读完整 ID、<br/>战力和寿命"| s3
@@ -44,8 +53,16 @@ flowchart TD
     s8 -->|"新回合重读寿命及攻击资格"| s3
     s3 -.->|"寿命耗尽或战死"| s10
     s10 -->|"原城可召回，<br/>扣信仰并出现新 ID"| s2
+    s2 -->|"不获常规经验，<br/>仍查原生许可"| s11
+    s11 -->|"未获许可或资格未知"| s12
+    s11 -->|"与现名相同，不发命令"| s14
+    s11 -->|"规则集与单位都允许，<br/>提交新名"| s13
+    s13 -->|"回执有效，原单位<br/>名称与请求原文相同"| s14
+    s13 -.->|"回读不符或证据不足"| s15
+    s15 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s14
+    s14 -->|"再申请改名，重查许可"| s11
 ```
 
-游戏规则与界面　`Babylon_Heroes_MODE.xml` · `UnitFlagManager.lua` · `UnitPanel.lua`
+游戏规则与界面　`Babylon_Heroes_MODE.xml` · `UnitFlagManager.lua` · `UnitPanel.lua` · `Babylon_Heroes_XP2_MODE.xml`
 
-仓库实现与验证　[game_state.py](../../src/civ_mcp/game_state.py) · [trader_actions.py](../../src/civ_mcp/lua/trader_actions.py) · [test_hero_hunahpu.py](../../tests/test_hero_hunahpu.py)
+仓库实现与验证　[game_state.py](../../src/civ_mcp/game_state.py) · [trader_actions.py](../../src/civ_mcp/lua/trader_actions.py) · [test_hero_hunahpu.py](../../tests/test_hero_hunahpu.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

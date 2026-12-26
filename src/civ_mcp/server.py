@@ -464,6 +464,7 @@ _PLAIN_TOOLS = [
     ("review_governor_idle", "expected_titles: EntityId | None = None"), ("appoint_governor", "governor_type: str"), ("promote_governor", "governor_type: str, promotion_type: str"),
     ("promote_unit", "unit_id: EntityId, promotion_type: str"), ("send_envoy", "player_id: EntityId"), ("keep_envoys", "expected_tokens: EntityId"),
     ("choose_pantheon", "belief_type: str"), ("add_belief", "belief_type: str"), ("found_religion", "religion_type: str, follower_belief: str, founder_belief: str, custom_name: str | None = None"),
+    ("name_unit", "unit_id: EntityId, name: str"),
     ("name_rock_band", "unit_id: EntityId, band_name: str"),
     ("upgrade_unit", "unit_id: EntityId"), ("choose_dedication", "dedication_index: EntityId"), ("propose_peace", "other_player_id: EntityId"),
     ("close_diplomacy_session", "other_player_id: EntityId"), ("get_rock_band_status", "unit_id: EntityId"), ("get_scenario_unit_actions", "unit_id: EntityId"), ("get_artifact_choices", ""), ("skip_remaining_units", ""),
@@ -509,6 +510,7 @@ _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
     ("train_formation", 'city_id: EntityId, unit_type: Annotated[str, Field(pattern=r"^UNIT_[A-Z0-9_]+$")], '
      'formation: Literal["corps", "army", "fleet", "armada"], '
      'method: Annotated[Literal["production", "gold", "faith"], Field(description="Production replaces the queue head. Gold or faith purchases immediately.")]', {}),
+    ("get_unit_naming", "unit_id: EntityId", {"json_read": True}),
     ("get_unit_formations", "unit_id: EntityId", {"json_dump": True}),
     ("set_unit_formation", "unit_id: EntityId, action: str, target_unit_id: EntityId | None = None", {"method": "change_unit_formation", "kw_only": "*"}),
     ("get_pathing_estimate", "unit_id: EntityId, target_x: int, target_y: int", {"narrator": nr.narrate_pathing_estimate}),

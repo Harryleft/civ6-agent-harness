@@ -6,11 +6,15 @@
 
 未来科技自动强化机甲，增强机动解锁跳跃，城防归零后可相邻近战占领。
 
+**[命名与继承](../cli/units.md#命名与继承)**　科技强化不提供常规经验，不能据此推断可以命名。规则表未列后续升级。《风云变幻》禁用同型合编。
+
+命名实测记录　苏美尔第 186 回合，单位 9240651 的经验和普通晋升数均为零，等级为 3，成功命名为「破晓」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「候选或许可不可读，资格未知」时，状态从「核对原生跳跃落点」转为「未提交，重新核查资格」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,11 @@ flowchart TD
     s9["核对敌城两层防御"]
     s10["确认伤害或占领"]
     s11["原机甲失效或阵亡"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
     s0 -.->|"生产、购买或<br/>首都获赠后读取完整 ID"| s1
     s1 -->|"读取已获得晋升，<br/>区别手动候选"| s2
     s2 -.->|"高级人工智能、<br/>智能材料或高级能量电池"| s3
@@ -45,8 +54,16 @@ flowchart TD
     s9 -->|"两层归零、相邻近战获<br/>准，入城并易主"| s10
     s9 -->|"匹配战斗和移除事件，<br/>未占领"| s11
     s10 -->|"下回合重新读取科技授<br/>予能力"| s2
+    s1 -->|"不获常规经验，<br/>仍查原生许可"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
 ```
 
-游戏规则与界面　`Expansion2_Units.xml` · `Expansion2_UnitAbilities.xml` · `WorldInput_Expansion2.lua`
+游戏规则与界面　`Expansion2_Units.xml` · `Expansion2_UnitAbilities.xml` · `WorldInput_Expansion2.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[air_actions.py](../../src/civ_mcp/lua/air_actions.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_air_actions.py](../../tests/test_air_actions.py)
+仓库实现与验证　[air_actions.py](../../src/civ_mcp/lua/air_actions.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_air_actions.py](../../tests/test_air_actions.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

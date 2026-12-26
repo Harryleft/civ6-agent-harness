@@ -6,6 +6,10 @@
 
 防空炮被动掩护附近单位。覆盖重叠时，空袭预览区分可见候选和预计防空角色，战后按实际角色核对伤害。
 
+**[命名与继承](../cli/units.md#命名与继承)**　《风云变幻》关闭了防空炮的经验获取。按支援单位本身的编号查命名许可。升级路线可通往[防空导弹车](UNIT_MOBILE_SAM.md)。按实际升级结果核对编号和名称。护卫编队不按同型合编处理。
+
+命名实测记录　苏美尔第 186 回合，单位 9175114 在 1 级时未获命名许可，未发出命令。
+
 **确认边界**
 
 - T186 实机复测（`phaseI/debug.jsonl` #103–178），同一喷气式轰炸机空袭同一机械化步兵，每组前恢复双方。单炮、炮与车、双炮与车、双炮的原生预览依次没有支援文字、+5、+10、+5，另各有难度 +3。四场防空角色实测输出 31、56、34、28。第三场由目标格的防空炮开火，邻格的炮和车均为候选。支援是强度修正，不能直接换算成每台造成的伤害。
@@ -19,7 +23,7 @@
 - 离线回放第 109、133、151 号战斗事件，按主动空袭目标坐标和模拟视野核对 `anti_air_combat_strength` 与 `anti_air_strength_modifier`。第 133 号记录中，炮是实际来源，车仅列为候选。对各支援单位的伤害份额，**引擎未提供独立证据**。该次 `DAMAGE_MEMBER_COUNT` 为 0，只有防空角色的总修正和输出，不能把修正差或两次随机伤害之差分给导弹车。
 - 己方防空炮跨回合战报与击落分支已离线验证。击落需 `UnitKilledInCombat` 的双方玩家和完整单位 ID 匹配、来源无冲突且来袭飞机原槽为空。该炮击落、升级后的护卫关系仍缺实机样本。
 
-实线为离线验证或实机对照，虚线为静态规则或引擎结算，粗线为证据不足。实机证据限上列场景。
+实线为离线验证或实机对照，虚线为静态规则或引擎结算，粗线为证据不足。防空实测仅支持上列场景。
 
 ```mermaid
 flowchart TD
@@ -45,6 +49,15 @@ flowchart TD
     s19["同格及邻格可见防空候选"]
     s20["预览角色与原生修正"]
     s21["实战角色总修正与其他候选"]
+    s22["核对原名与命名许可"]
+    s23["未提交命名"]
+    s24["命名待回读"]
+    s25["目标名称已确认"]
+    s26["命名结果未知"]
+    s27["逐一核对原自定义名"]
+    s28["保留原名"]
+    s29["未保留原名"]
+    s30["名称继承未知"]
     s0 -->|"完整 ID、<br/>位置及类型可读"| s1
     s1 -->|"无主动攻击或原生拒绝合编"| s1
     s1 -->|"能力表含空袭掩护"| s2
@@ -81,8 +94,21 @@ flowchart TD
     s8 -->|"旧 ID 移除、<br/>原位新 ID 与扣费吻合"| s9
     s10 -->|"原升级凭据补齐，不再扣费"| s9
     s1 -->|"名单缺席，按事件核对<br/>死因或被俘"| s11
+    s1 -->|"不获常规经验，<br/>仍查原生许可"| s22
+    s22 -->|"未获许可或资格未知"| s23
+    s22 -.->|"与现名相同，不发命令"| s25
+    s22 -.->|"规则集与单位都允许，<br/>提交新名"| s24
+    s24 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s25
+    s24 -.->|"回读不符或证据不足"| s26
+    s26 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s25
+    s25 -.->|"再申请改名，重查许可"| s22
+    s25 -.->|"另行升级成功，<br/>按实际结果查名"| s27
+    s9 -.->|"仅升级已确认时，<br/>按后继编号查名"| s27
+    s27 -.->|"仍为同一自定义名"| s28
+    s27 -.->|"换名或变为默认名"| s29
+    s27 -.->|"原为默认名或证据不全"| s30
 ```
 
-游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `GlobalParameters.xml` 第 124 行 · `Vanilla_zh_Hans_CN.xml` 第 47813、50654 行 · `UnitPanel.lua` 第 1882、1965–1974、3193–3199 行 · `UnitFlagManager.lua` 第 1558、1728、1740 行
+游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `GlobalParameters.xml` 第 124 行 · `Vanilla_zh_Hans_CN.xml` 第 47813、50654 行 · `UnitPanel.lua` 第 1882、1965–1974、3193–3199 行 · `UnitFlagManager.lua` 第 1558、1728、1740 行 · `Expansion2_Units.xml`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [air_damage.py](../../src/civ_mcp/lua/air_damage.py) · [combat_preview.py](../../src/civ_mcp/lua/combat_preview.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_damage.py](../../tests/test_air_damage.py) · [test_air_defence.py](../../tests/test_air_defence.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [air_damage.py](../../src/civ_mcp/lua/air_damage.py) · [combat_preview.py](../../src/civ_mcp/lua/combat_preview.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_damage.py](../../tests/test_air_damage.py) · [test_air_defence.py](../../tests/test_air_defence.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

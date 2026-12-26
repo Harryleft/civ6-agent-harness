@@ -6,11 +6,15 @@
 
 维京情景中，AI 法兰克的骑师替代骑士，能无视敌方控制区，受伤也不减战斗力。
 
+**[命名与继承](../cli/units.md#命名与继承)**　情景中骑师由法兰克 AI 指挥。仅在假设本方持有时查命名许可。规则表未列后续升级。本情景移除了常规合编所需的市政。
+
+命名实测记录　维京人情景第 1 回合，单位 655369 由调试器创建，在 3 级时命名为「星河181号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「带攻击标记移向目标」时，状态从「骑师近战出击」转为「交战待回读」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,11 @@ flowchart TD
     s9["受伤仍有战力"]
     s10["失去骑师踪迹"]
     s11["骑师阵亡"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
     s0 -.->|"法兰克特性替代骑士"| s1
     s1 -.->|"自身施加控制区，<br/>忽略敌方控制区"| s2
     s2 -.->|"按剩余移动力继续行动"| s1
@@ -45,8 +54,17 @@ flowchart TD
     s9 -->|"沿用原生预估，<br/>不再扣减战力"| s6
     s7 -->|"骑师出击后攻击次数用尽"| s3
     s7 -.->|"引擎判定致命伤害并移除"| s11
+    s1 -->|"仅假设本方持有时查名"| s12
+    s5 -.->|"可见敌军无命名权"| s13
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
 ```
 
-游戏规则与界面　`VikingsScenario_Units.xml` · `UnitAbilities.xml`
+游戏规则与界面　`VikingsScenario_Units.xml` · `UnitAbilities.xml` · `UnitPanel.lua` · `UnitCommands.xml` · `VikingsScenario_RemoveData.xml`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [combat_evidence.py](../../src/civ_mcp/lua/combat_evidence.py) · [test_frankish_caballarii.py](../../tests/test_frankish_caballarii.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [combat_evidence.py](../../src/civ_mcp/lua/combat_evidence.py) · [test_frankish_caballarii.py](../../tests/test_frankish_caballarii.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

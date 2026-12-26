@@ -6,11 +6,15 @@
 
 预言者消耗次数引发灾害，在安抚诸神竞赛中可献祭活火山旁的己方战斗单位。
 
+**[命名与继承](../cli/units.md#命名与继承)**　竞赛奖励可授予晋升。规则关闭常规经验，仍须另查命名许可。规则表未列后续升级。护卫编队不按同型合编处理。
+
+命名实测记录　三模式测试局第 1 回合，单位 262147 在 1 级时不能命名。用调试器补经验并经原生命令晋升后，在 3 级时未获命名许可，未发出命令。
+
 **确认边界**
 
 「无移动力、资格不足或目标不明」时，状态从「核对预言者身份、位置与剩余次数」转为「未提交，等待行动条件恢复」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,11 @@ flowchart TD
     s9["祭品移除，竞赛积分增加"]
     s10["竞赛授予现有和未来预<br/>言者晋升"]
     s11["回合或身份变化，<br/>旧证据失效"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
     s0 -.->|"主要文明取得陆地支援单位"| s1
     s1 -->|"无移动力、资格不足或<br/>目标不明"| s2
     s2 -.->|"次回合重查位置与资格"| s1
@@ -45,8 +54,16 @@ flowchart TD
     s9 -.->|"竞赛继续，另选合格祭品"| s1
     s9 -.->|"结算达到奖励名次，<br/>无需战斗经验"| s10
     s10 -.->|"增加次数，依晋升获得<br/>移动、隐身、邻军加成或<br/>围城"| s1
+    s1 -->|"不获常规经验，<br/>仍查原生许可"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -.->|"与现名相同，不发命令"| s15
+    s12 -.->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -.->|"再申请改名，重查许可"| s12
 ```
 
-游戏规则与界面　`GranColombia_Maya_Units_MODE.xml` · `GranColombia_Maya_UnitOperations_MODE.xml` · `UnitPanel.lua`
+游戏规则与界面　`GranColombia_Maya_Units_MODE.xml` · `GranColombia_Maya_UnitOperations_MODE.xml` · `UnitPanel.lua` · `GranColombia_Maya_Emergencies_MODE.xml`
 
-仓库实现与验证　[soothsayer.py](../../src/civ_mcp/lua/soothsayer.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_soothsayer.py](../../tests/test_soothsayer.py)
+仓库实现与验证　[soothsayer.py](../../src/civ_mcp/lua/soothsayer.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_soothsayer.py](../../tests/test_soothsayer.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

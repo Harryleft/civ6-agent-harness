@@ -22,7 +22,7 @@ docs/specs/2026-11-26-formal-verification/tla/protocols.py,f58405062241f929dd812
 docs/specs/runtime-system/admission.py,6abf67e6419c5901118c9ea8b184a9e50e04685f21325bc6590d1454ad7f66fe,9,unproved,open
 docs/specs/runtime-system/branches.py,6531cbc07b37e2061713393b01a654b6ee49715bec920616cb1764336a9184f8,29,unproved,open
 docs/specs/runtime-system/bridge.py,a42bc33da5e29e25bfb7b3d50d83f8e09927e418d2883166a3bfaa5bdf047b82,11,unproved,open
-docs/specs/runtime-system/check.py,c8eefc669dd514cfd22d1005910f0d896fbc53d8886e73a940fa231b728a6201,27,unproved,open
+docs/specs/runtime-system/check.py,9efa6c4fafb76853ddb7c3b774a7107414df3662b5321841224d6748a0d0fff7,27,unproved,open
 docs/specs/runtime-system/choice_effects.py,4d3e6aa4850df787d24b64bd3e4cfe104a9c8ed683e7eb175bf155fe3490d381,9,unproved,open
 docs/specs/runtime-system/choice_scope.py,a592a5d6cf5db25b98ec5be71a5d95c86939c55dd5632976e5f55e1ea48fbabc,2,unproved,open
 docs/specs/runtime-system/city_reads.py,ef77766d9bf46bc43bc93a470daca0cc37f570a63f1956d756e47e37a58f36d1,3,unproved,open
@@ -67,11 +67,11 @@ scripts/verify_bundled_saves.py,bc9bcc558eed37e1d2216e2c0168014f326fbd5a2a1b2b4c
 scripts/verify_hotseat_tuner_patch.py,ac9b2675be5874a926f923fb27d083f990aadda092dd0f63ad2522a0e2cd3ea1,4,unproved,open
 scripts/verify_planning.py,eac990180edf68e9fb54d41149e130620867657908166de3505b41d5125252fb,4,unproved,open
 scripts/verify_wheel.py,d951c915cac222b2416d77292b036a7205c4d0cd18b7db7daca17caafffc3d40,3,unproved,open
-scripts/whitelist_vulture.py,4324c16abe7d59ca78b5e4cbbd2b841a8cd832412f433eee03284e452d4997a9,0,unproved,open
+scripts/whitelist_vulture.py,2a45c4d9b295ad982113c9dfebe659497171096b01c1d24fbf65b71bbaea57a1,0,unproved,open
 src/civ_mcp/__init__.py,66734c705dfdedae9c281f128ddafffdcd2710ce8cf2ff92d41ea6adffe68495,0,unproved,open
 src/civ_mcp/__main__.py,6e045d128fb5cb109e82e88ef11c2a861e02d7f0f5926208f1b68904e36923ac,0,unproved,open
 src/civ_mcp/_runtime_helpers.py,28b20956a97d3b82148675c19aadb5a10009643940cd23a248eebbb23fc50c3b,12,"integer guards, nested duplicate keys, float finiteness and skip evidence",open
-src/civ_mcp/actions.py,7c4f214dcfa885a2b68501eb696f493c10cd2220af6b2696f84facd183fa44d6,41,"government phase propagation, player choice scope brackets and sticky invalidation",open
+src/civ_mcp/actions.py,aaf616b999b927d9807230ab177159c8d15101fb2198b2ec9312ee5b7a8295f6,41,"government phase propagation, player choice scope brackets and sticky invalidation",open
 src/civ_mcp/autosave.py,2e82199708844ee9024a1b2237dd13a2dc8fda4f1c0e6c0583d750b634ec5a41,1,unproved,open
 src/civ_mcp/checkpoints.py,c479ed24a3164f03618c59ffc8854fd86226ed1b557f924392ee838b85090d95,38,unproved,open
 src/civ_mcp/city_growth.py,30b1d3060e09fafbd820844e285ddb32b9946f0f4d52d6f199123a9b5da0f3f6,4,"owned city selection, double enumeration and report status",open
@@ -83,7 +83,7 @@ src/civ_mcp/connection.py,2e7b3abe5f9fc4e076e11de885786d0bd46aba9b62d27175ff63b3
 src/civ_mcp/crash_effects.py,c9e5d3f567c2b4ba3a421747e66dfbdeb0dcbd1fe914ec2001d140029deb7309,5,selected recovery traces; detached turn receipt pair and intervening status/popup guard,open
 src/civ_mcp/decision.py,26ba8c3762fad0374fe1b649f10ce45223e0a4101698ea08592c5d6f7ea5fc8b,23,unproved,open
 src/civ_mcp/devtools/__init__.py,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855,0,unproved,open
-src/civ_mcp/devtools/commands.py,e9befd7c3191ca52d0110c59447d3f46ca0f0c904390109e75fc314115b856f2,17,unproved,open
+src/civ_mcp/devtools/commands.py,f1f6d070e63310404da7e7ea7eba210a4c40bfe885648cb2cf2d49702e2f3a72,17,unproved,open
 src/civ_mcp/devtools/debug.py,e5ef97387c80444fdae3cc12f39353b8d78e145d30d839d3e9abc15938289f33,46,"batch validation, ACK acceptance, query binding, write ownership and save before ACK",open
 src/civ_mcp/devtools/decision_display.py,9c77c58a20bd82097a1da8ac7262e06569794b6da5a54753fc190771c5232b6b,11,unproved,open
 src/civ_mcp/devtools/evidence.py,1a8d7ca5ef8d414762aca457e61d582ee84e890dabfefd6028253818627fe573,12,unproved,open
@@ -99,7 +99,7 @@ src/civ_mcp/end_turn.py,159ee57144a564640515fc97cdb8d538afa3c7b81d7be7d068b28dde
 src/civ_mcp/file_lock.py,30ffb787cc55f0006e064f30025fdaf63d8ea87a8ecb2a5670f126d67ac398ec,1,unproved,open
 src/civ_mcp/game_launcher.py,87238ddc57ff193062c56365029b76ddd2aa23a2618489009d16f129df875045,22,unproved,open
 src/civ_mcp/game_lifecycle.py,57c0cdbe6f69b6434b33bf2f8b4746bed10c3aa9952ee1424c94bf165301ba4f,30,"developer script preflight, logical context, response formatting, popup clearance",open
-src/civ_mcp/game_state.py,4fffbad490c34dd1a8093e435b8863f13af1d5c915609f9ca1761800f3a83507,263,"selected recovery traces; skip roster validation, per-unit continuation, checkpoint order, early stop and handoff flag",open
+src/civ_mcp/game_state.py,5e5adc09cc0e21a27ded95aceaeb8e2d6cbf7c2a15c35cc6a16b44e1f520c7fa,266,"selected recovery traces; skip roster validation, per-unit continuation, checkpoint order, early stop and handoff flag",open
 src/civ_mcp/gate.py,2e4deb45273ed2b5b024aa3ec860c53d393d82af88a6e288488f53957e3b9d7b,8,public Gate.check and _check_action over primitive tests,open
 src/civ_mcp/knowledge.py,8d4cdd6a18ecc944f9d4485aec03daca8636367bde8fb40dc414fb2da38b19df,16,"standard snapshot recomputation, canonical JSON equality and publication checks",open
 src/civ_mcp/logger.py,2ecc9eabfd11ed48ced1dc7d25cbf8c4f24cfb6d3cf447efee09ac782d17833d,2,unproved,open
@@ -166,6 +166,7 @@ src/civ_mcp/lua/item_purchase.py,f04d7f48484dba9b8d95be68466bc44ef6d90c679765c4a
 src/civ_mcp/lua/janissary.py,23dd5b4e07d8ccc98e44c8e0905f72aa49ffb12c770569a82378d105eab30c89,1,unproved,open
 src/civ_mcp/lua/map.py,29c4ed007ea9d6938b5ccd945c7ed0951058b48e5e8c4634ca09316778aa5414,40,unproved,open
 src/civ_mcp/lua/military_engineer.py,ad8602eb2196021b5a18f2dbf9366e02a620d99a26332039ddf2adc97426508e,3,unproved,open
+src/civ_mcp/lua/military_name.py,601bb4edaaca2e5055e48b1431c75e1f216853fae5d0a57c2f47c08f3a621461,5,unproved,open
 src/civ_mcp/lua/missile_cruiser.py,e970b5ce06529b91c7c781fdcf1ca33bef914ecf1c154a61b792a9a7e29953ca,3,unproved,open
 src/civ_mcp/lua/mode_actions.py,21b67ce6690010e36551b10c8b99b6a06dbe22500af6773e67a9f82dadf4b4bc,0,unproved,open
 src/civ_mcp/lua/mode_common.py,9d386638c84ff13572a782abef6e473b29489feb252e201512a09cf555520988,0,unproved,open
@@ -212,12 +213,13 @@ src/civ_mcp/lua/trade_origins.py,ef2816dc06d1fddf23c8307eee5343cc3686e443bcf31b7
 src/civ_mcp/lua/trader_actions.py,0bb281a0dfdeb46ae75d3279080af5fe67cdd5e0a8953bdf0256fa7508358433,3,unproved,open
 src/civ_mcp/lua/turn_readiness.py,0e4f85c0dc7fc5dc9be40abf40171938148e39228f795dd597bbca1e222fc907,1,Lua blocker priority and three-valued summaries,open
 src/civ_mcp/lua/unit_effects.py,fb0368894af5f4c908850db19b11a77b9bde3b0b8ad126bbc77e1210d43357a5,3,mode/action pairing,open
-src/civ_mcp/lua/unit_formations.py,82194461675a6fdf2565a638dcea326d875d46068c1c34ded3dc9a75503410bc,8,unproved,open
+src/civ_mcp/lua/unit_formations.py,2efd2801068ddf1f1db970714d4dd398390c92459e9d87746952ae33beaeefe3,8,unproved,open
+src/civ_mcp/lua/unit_names.py,d80646bb0cf8c441e35dd4fb0ee5014ae765e56267d55ad9f8b319b4077c7fce,3,unproved,open
 src/civ_mcp/lua/unit_promotions.py,336ffc1e802ca889f8761b444c8e29c3bb49a7dfd7acb62f27ff506e8ad15cc7,7,unproved,open
 src/civ_mcp/lua/unit_status.py,a49e0cf06035438b58d5f861181b0aea6a3edc56fa18371b2f8df97311c65165,4,unproved,open
 src/civ_mcp/lua/unit_support.py,cb712fa8da8b8d65ee9f16eb70d3ab08e6607fc639d1095aaeb2648ea91f09ed,3,unproved,open
 src/civ_mcp/lua/unit_tasks.py,8301b33a3167ee65e96a41ec0e1365bb5a605646c219be631f72a996b5d53f66,4,unproved,open
-src/civ_mcp/lua/unit_transforms.py,8be27d3d8b925773212ddc491376cb98e145d7efca9fee98664ad4409d860273,8,unproved,open
+src/civ_mcp/lua/unit_transforms.py,f1983a7941cdbeee554fcd8fb845942c160d08bb8da8805ef80cd695bf6d63a8,8,unproved,open
 src/civ_mcp/lua/units.py,847713ff376d5c4c616bc9d4ddf01acbf45db20e09c43dd803da59a4b0c92722,43,"unit identity, protected core status, activity and queue readback",open
 src/civ_mcp/lua/vampire.py,06259599cfa2f0a06b845d36a1ffefbda272f0ddfa806b9d2b1ad7332021413c,1,unproved,open
 src/civ_mcp/lua/victory.py,cbf4dd341568acc39a54a1a8873a584a879f6c6c62d21478f5ce940389d6119e,13,unproved,open
@@ -226,7 +228,7 @@ src/civ_mcp/lua/zombie_levy.py,b9c27fbede5129a88bb572c71f5f04c250e32420ff3261340
 src/civ_mcp/narrate.py,81ef9d1da0f44158a2060956278b6236d4c9f91f3a0185c9a547ec2ce57fdfbb,96,unproved,open
 src/civ_mcp/native_action_recovery.py,e8f877630b00116b73bd0c58acf7fa5b3361697a494d28cda09ffd2876fe9820,5,finite read_scoped observations,open
 src/civ_mcp/observation.py,495b0bdcac6d67226ea0e41ba054929b7385b652164f1622fe89642b22bdb6c7,3,unproved,open
-src/civ_mcp/operations.py,f358a19c1c2c0cd97a037c7b2e46c6dd6b6fd88f6ba3a27956e001d6e821448f,13,"capability table, strict JSON schema and batch preflight",open
+src/civ_mcp/operations.py,c94c4c03c7764a4ad0b6fed79baa09136aee705d82cb737f992615aa83e2bd8d,13,"capability table, strict JSON schema and batch preflight",open
 src/civ_mcp/pending.py,135c716af8bb2104c705c827e4ef2c05b310a060cd4981975490c4b9434365fa,7,unproved,open
 src/civ_mcp/planning/__init__.py,f52c36c9bc9181d810e87aba3d15776f62f9766bcc977456c338cbf53db0e0c8,6,unproved,open
 src/civ_mcp/planning/models.py,f0a7e6cc662293ba5c9f17d74560495588ddad15702de1680c574fef9a0c5569,4,unproved,open
@@ -241,7 +243,7 @@ src/civ_mcp/resource_search.py,39890579081367bdffccb97d77f7184dbb367645d46fac860
 src/civ_mcp/results.py,daad458b6b285a40f9665d4213cc4af6a687b89aee303d935a287c0c4a9eb746,15,"government transition validation, strict wire arguments, structured ACK response and explicit outcome checks",open
 src/civ_mcp/runtime_journal.py,3f3acdb588b5e4cad0599bb58b23c95d7058992a461daa4fffce33b3dab16098,45,"record and bind, state and discard predicates, delivery branch and row changes, controller migration, batch keys and archive checks, typed delivery validation, ACK key validation, cleanup counts, atomic transaction and queue, status snapshot transaction and witness join, SQL request reconstruction, skip prefix CAS, skip receipt checks and orphan comprehension",open
 src/civ_mcp/scenario.py,230d6c3cfe941c5cbfe401e12b2c0da3c62e63b266557b5f61d83d6f5b4d832f,0,unproved,open
-src/civ_mcp/server.py,e7a48086e9b1fd0c460f8425ecca3e0de0ee06408b6ed25da7f3e63ec4835d6b,75,"stdio LF, typed SDK projection, dispatch, cancellation, status, ordered probe selection, live owner binding, shared recovery guard, witness predicates ACK wrapper and post-callback settlement selection",open
+src/civ_mcp/server.py,dee55e10f83915061062bb9ea5f249acc699106cc24728783dc00bd1faae20c4,75,"stdio LF, typed SDK projection, dispatch, cancellation, status, ordered probe selection, live owner binding, shared recovery guard, witness predicates ACK wrapper and post-callback settlement selection",open
 src/civ_mcp/snapshot.py,d1fdc66f7ed1f3c7ed08c6ed856120f08cd5c5046549aa8ed827aa28e4ecfffa,4,handoff flag and pending request projection,open
 src/civ_mcp/spy_advice.py,410a072694dbfd1d4e300bc14d5948333599af227942497f5b163cbf3de06d3b,3,unproved,open
 src/civ_mcp/spy_evidence.py,0e75e7d898726de45594308056801d6d365d6e72fc8dbdf0bc9249cf6f651f36,5,unproved,open
@@ -506,6 +508,7 @@ tests/test_map_search_completeness.py,1f15688b6858d1a92d10b216dc0e1a8dee1893114b
 tests/test_master_actions.py,ffc313f76691d5593b193fb9f06993bb7504e4bd5fbd6c5c38fc0233f405dbe3,18,unproved,open
 tests/test_medjay.py,2ffb9b098dfe6db0351070a4a97368b8ea073cd6112ddc6e275ebf0e541af2f8,1,unproved,open
 tests/test_military_engineer.py,bf00222d2832a38e2d3ba903c47ef6094081bdd6dd92a69fd6222b2ac3987cc0,24,unproved,open
+tests/test_military_name.py,2a555a71f432f9d6603739e26cd573c010f8ee4966528efa4941631e5b98bba6,21,unproved,open
 tests/test_missile_cruiser.py,a8c24fec3d38ad222b760231a9a88c4e20765175f9f04af1ac03556cfab547b5,41,unproved,open
 tests/test_missionary_lifecycle.py,13b017fdc283b01f17f2b048f7944ad9421d94aaa8e6436482709134e307e9a2,12,unproved,open
 tests/test_mode_reports.py,200e33155bc3c0495272670934f1e87eb856f2112d73a99d08b975efd42d1373,12,unproved,open
@@ -679,6 +682,7 @@ tests/test_unique_promotions.py,2dec8ccaff4c6cdf1df43e8f34e82889f154751e004090fb
 tests/test_unit_attack_city.py,be294f44391c8ce58e9cab5bea939ad7571a93e2ca8b796bd841a526cac28cc5,13,unproved,open
 tests/test_unit_effect_confirmation.py,5c17f7c4908e6bc1bcc02733ad2da00acb56c6cee242c13e4548c7dd9e78d666,11,unproved,open
 tests/test_unit_formations.py,f8217bc4a8fa04564fe77785db059a864b6b87c9b5bf2948f1cc3600078eb322,17,unproved,open
+tests/test_unit_name_transfer.py,17e462f16327607e77fe6ad47f122e9a35d95c9037f327de05451d968c62dcd0,13,unproved,open
 tests/test_unit_observations.py,f599bfb4d960af209dea62514584f6f54253de318fbc3b10c3b609398b4b7f32,20,unproved,open
 tests/test_unit_promotion_candidates.py,087e165eaee6b42d742b4f3a1586f67f689d2f756868ce81613410556a156e05,20,unproved,open
 tests/test_unit_readiness.py,75202ebb1778d8a2671dc6e1e9eb96f2f77a3d5aadc15de5805b73179ed608a4,18,unproved,open

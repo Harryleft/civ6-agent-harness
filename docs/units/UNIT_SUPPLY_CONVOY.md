@@ -6,11 +6,15 @@
 
 补给车队分列同格和邻格的治疗与陆地移动支援候选，另读接收方实际体力和移动力。
 
+**[命名与继承](../cli/units.md#命名与继承)**　《风云变幻》关闭了补给车队的经验获取。按支援单位本身的编号查命名许可。规则表未列后续升级。护卫编队不按同型合编处理。
+
+命名实测记录　苏美尔第 186 回合，单位 8978503 在 1 级时未获命名许可，未发出命令。
+
 **确认边界**
 
 - 能读取车队的能力及单位当前体力和移动力，尚不能把具体受益单位的实际增量归因到某辆车队。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -27,6 +31,11 @@ flowchart TD
     s10["结果未知，保留原请求"]
     s11["原身份或回合失效"]
     s12["确认车队已移除"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
     s0 -->|"医疗兵升级后类型与<br/>扣费吻合"| s1
     s0 -.->|"满足训练或金币购买条<br/>件后生成"| s1
     s1 -->|"按当前能力编号查表，<br/>缺读标未知"| s2
@@ -46,8 +55,16 @@ flowchart TD
     s5 -->|"发送前槽位换代，拒绝提交"| s11
     s5 -->|"删除后精确移除事件与<br/>缺席吻合"| s12
     s5 -->|"删除后仅见缺席，<br/>缺移除事件"| s10
+    s1 -->|"不获常规经验，<br/>仍查原生许可"| s13
+    s13 -->|"未获许可或资格未知"| s14
+    s13 -.->|"与现名相同，不发命令"| s16
+    s13 -.->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -.->|"再申请改名，重查许可"| s13
 ```
 
-游戏规则与界面　`Expansion1_Units.xml` · `Expansion1_UnitAbilities.xml` · `UnitAbilities.xml`
+游戏规则与界面　`Expansion1_Units.xml` · `Expansion1_UnitAbilities.xml` · `UnitAbilities.xml` · `Expansion2_Units.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_tasks.py](../../src/civ_mcp/lua/unit_tasks.py) · [test_unit_tasks.py](../../tests/test_unit_tasks.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_tasks.py](../../src/civ_mcp/lua/unit_tasks.py) · [test_unit_tasks.py](../../tests/test_unit_tasks.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

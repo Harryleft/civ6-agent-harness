@@ -6,11 +6,15 @@
 
 潜艇能隐蔽并侦测隐蔽单位，向水下目标开火前须再次确认目标仍可见。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查潜艇的原名和许可。获准后再用 `unit name ID NAME` 提交新名。升级路线可通往[核潜艇](UNIT_NUCLEAR_SUBMARINE.md)。按实际升级结果核对编号和名称。编成舰队或无敌舰队后，分别比对两艘船的原名和存活舰名。
+
+命名实测记录　苏美尔第 186 回合，单位 9830484 在 3 级时命名为「星河75号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 遇到「证据不足，只查原请求」时，保留「结果未知，等待回读」状态。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,15 @@ flowchart TD
     s9["已开火，击沉未证实"]
     s10["本回合攻击用尽"]
     s11["原艇身份失效"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
+    s17["逐一核对原自定义名"]
+    s18["保留原名"]
+    s19["未保留原名"]
+    s20["名称继承未知"]
     s0 -->|"自有名册出现完整单位<br/>ID"| s1
     s1 -.->|"规则赋予隐蔽和反隐能力"| s2
     s2 -->|"回读能力，敌方侦测情<br/>况未知"| s3
@@ -45,8 +58,22 @@ flowchart TD
     s1 -->|"升级核潜艇并核实费用"| s11
     s4 -->|"同槽换艇，旧 ID<br/>拒绝开火"| s11
     s5 -->|"目标效果已证实，<br/>重读剩余行动"| s1
+    s1 -->|"按本舰完整编号查名"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
+    s15 -.->|"另行升级成功，<br/>按实际结果查名"| s17
+    s11 -.->|"仅升级已确认时，<br/>按后继编号查名"| s17
+    s15 -.->|"编成舰队或无敌舰队，<br/>核对双方与存活者"| s17
+    s17 -.->|"仍为同一自定义名"| s18
+    s17 -.->|"换名或变为默认名"| s19
+    s17 -.->|"原为默认名或证据不全"| s20
 ```
 
 游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[coastal_raid.py](../../src/civ_mcp/lua/coastal_raid.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_submarine_detection.py](../../tests/test_submarine_detection.py)
+仓库实现与验证　[coastal_raid.py](../../src/civ_mcp/lua/coastal_raid.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_submarine_detection.py](../../tests/test_submarine_detection.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

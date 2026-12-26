@@ -6,11 +6,15 @@
 
 弩手射后回读生命、攻击次数和可用移动点。神枪手可能允许再射，仍须复核移动条件和目标。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查弩手的原名和许可。获准后再用 `unit name ID NAME` 提交新名。升级路线可通往[野战加农炮](UNIT_FIELD_CANNON.md)。按实际升级结果核对编号和名称。编成军团或军队后，分别比对两个原名和存活者名称。
+
+命名实测记录　苏美尔第 186 回合，单位 7602226 在 3 级时命名为「星河34号」。同名未重发，换名未获许可。升级后编号为 13238408，名称保留。
+
 **确认边界**
 
 「回读中断或未见效果」时，状态从「远程攻击已提交」转为「效果未知，保留请求」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,15 @@ flowchart TD
     s9["本回合无法再射"]
     s10["旧身份失效"]
     s11["升级为野战加农炮"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
+    s17["逐一核对原自定义名"]
+    s18["保留原名"]
+    s19["未保留原名"]
+    s20["名称继承未知"]
     s0 -->|"核对完整 ID<br/>和类型，含弓箭手升级"| s1
     s1 -->|"同槽换代，拒绝旧 ID"| s10
     s1 -->|"原生候选允许，提交晋升"| s2
@@ -45,8 +58,22 @@ flowchart TD
     s7 -->|"二射后次数耗尽"| s9
     s9 -->|"下回合重新读取次数与目标"| s1
     s1 -->|"核对升级后类型和实际扣款"| s11
+    s1 -->|"按本方完整编号查名"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
+    s15 -->|"另行升级成功，<br/>按实际结果查名"| s17
+    s11 -.->|"仅升级已确认时，<br/>按后继编号查名"| s17
+    s15 -.->|"编成军团或军队，<br/>核对双方与存活者"| s17
+    s17 -->|"仍为同一自定义名"| s18
+    s17 -.->|"换名或变为默认名"| s19
+    s17 -.->|"原为默认名或证据不全"| s20
 ```
 
-游戏规则与界面　`Units.xml` · `SelectedUnit.lua`
+游戏规则与界面　`Units.xml` · `SelectedUnit.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [test_crossbowman_lifecycle.py](../../tests/test_crossbowman_lifecycle.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [test_crossbowman_lifecycle.py](../../tests/test_crossbowman_lifecycle.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

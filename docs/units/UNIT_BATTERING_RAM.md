@@ -6,6 +6,10 @@
 
 破城槌被动支援攻城。第 37 回合同存档实测，单台破城槌移入敌城邻格后多造成 23 点墙伤，移出后恢复原值。
 
+**[命名与继承](../cli/units.md#命名与继承)**　《风云变幻》关闭了破城槌的经验获取。按支援单位本身的编号查命名许可。升级路线可通往[攻城塔](UNIT_SIEGE_TOWER.md)。按实际升级结果核对编号和名称。护卫编队不按同型合编处理。
+
+命名实测记录　苏美尔第 186 回合，单位 8847429 在 1 级时未获命名许可，未发出命令。
+
 **确认边界**
 
 - T37 实机复测（`phaseM/debug.jsonl` #396–432），破城槌 851975 尚在远处时，两项修正实例 914、915 已活动。移到城旁后预览为单台候选，加入攻城塔 917512 后为混合支援。移走塔，加入第二台破城槌 983049，其修正实例为 918、919。双槌场景预览与提交均为 `multiple_candidates`，预计墙伤 26，两类实战事件同为 27，城墙从 100 降至 73。该次与单槌样本相同，未据此假定所有局面都相同。
@@ -47,6 +51,15 @@ flowchart TD
     s20["多台候选或其他支援"]
     s21["破墙修正实例与活动状态"]
     s22["修正或作用对象待核"]
+    s23["核对原名与命名许可"]
+    s24["未提交命名"]
+    s25["命名待回读"]
+    s26["目标名称已确认"]
+    s27["命名结果未知"]
+    s28["逐一核对原自定义名"]
+    s29["保留原名"]
+    s30["未保留原名"]
+    s31["名称继承未知"]
     s0 -->|"名册核对完整编号、<br/>类型与行动状态"| s1
     s1 -->|"能力、单位编号与位置吻合"| s21
     s1 -->|"实例缺失或跨回合"| s22
@@ -82,8 +95,21 @@ flowchart TD
     s1 -->|"破城槌直接攻城被拒，<br/>未提交"| s1
     s9 -->|"替换事件、目标类型与<br/>扣款核实"| s10
     s1 -->|"删除事件与原编号消失吻合"| s11
+    s1 -->|"不获常规经验，<br/>仍查原生许可"| s23
+    s23 -->|"未获许可或资格未知"| s24
+    s23 -.->|"与现名相同，不发命令"| s26
+    s23 -.->|"规则集与单位都允许，<br/>提交新名"| s25
+    s25 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s26
+    s25 -.->|"回读不符或证据不足"| s27
+    s27 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s26
+    s26 -.->|"再申请改名，重查许可"| s23
+    s26 -.->|"另行升级成功，<br/>按实际结果查名"| s28
+    s10 -.->|"仅升级已确认时，<br/>按后继编号查名"| s28
+    s28 -.->|"仍为同一自定义名"| s29
+    s28 -.->|"换名或变为默认名"| s30
+    s28 -.->|"原为默认名或证据不全"| s31
 ```
 
-游戏规则与界面　`Units.xml` · `Expansion2_UnitAbilities.xml` · `Expansion2_Modifiers.xml` · `Expansion2_Leaders.xml` · `WorldTracker.lua` · `ReportScreen.lua` · `CityStates_Expansion2.lua` · `UnitPanel.lua` · `CityBannerManager.lua` · `UnitFlagManager.lua`
+游戏规则与界面　`Units.xml` · `Expansion2_UnitAbilities.xml` · `Expansion2_Modifiers.xml` · `Expansion2_Leaders.xml` · `WorldTracker.lua` · `ReportScreen.lua` · `CityStates_Expansion2.lua` · `UnitPanel.lua` · `CityBannerManager.lua` · `UnitFlagManager.lua` · `Expansion2_Units.xml`
 
-仓库实现与验证　[combat_preview.py](../../src/civ_mcp/lua/combat_preview.py) · [siege.py](../../src/civ_mcp/lua/siege.py) · [units.py](../../src/civ_mcp/lua/units.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [admiral_effects.py](../../src/civ_mcp/lua/admiral_effects.py) · [test_battering_ram_preview.py](../../tests/test_battering_ram_preview.py)
+仓库实现与验证　[combat_preview.py](../../src/civ_mcp/lua/combat_preview.py) · [siege.py](../../src/civ_mcp/lua/siege.py) · [units.py](../../src/civ_mcp/lua/units.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [admiral_effects.py](../../src/civ_mcp/lua/admiral_effects.py) · [test_battering_ram_preview.py](../../tests/test_battering_ram_preview.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

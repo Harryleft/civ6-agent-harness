@@ -6,11 +6,15 @@
 
 拉合尔宗主可用信仰购买尼杭战士，军事建筑授予战力能力，五项专属晋升由原生候选决定。
 
+**[命名与继承](../cli/units.md#命名与继承)**　按尼杭战士的专属晋升核对等级。军营建筑提供的战力加成不代表命名获准。规则表未列后续升级。编成军团或军队后，分别比对两个原名和存活者名称。
+
+命名实测记录　埃及第 243 回合，单位 3473441 在 3 级时命名为「星河83号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 - 能观察晋升归属和战斗结果，尚不能把单次战斗的信仰收益或战力变化精确归因于某项晋升。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -27,6 +31,15 @@ flowchart TD
     s10["近战伤害已回读"]
     s11["本回合行动耗尽"]
     s12["已确认移除"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
+    s18["逐一核对原自定义名"]
+    s19["保留原名"]
+    s20["未保留原名"]
+    s21["名称继承未知"]
     s0 -.->|"成为宗主解锁购买资格"| s1
     s1 -->|"资格撤回，未扣款"| s0
     s1 -->|"原生允许且信仰充足"| s2
@@ -46,8 +59,21 @@ flowchart TD
     s9 -.->|"对应晋升在被夹击或<br/>任宗主时增战力"| s10
     s11 -->|"新回合重新观察到就绪"| s6
     s4 -->|"解散事件匹配且原<br/>ID 消失"| s12
+    s4 -->|"按本方完整编号查名"| s13
+    s9 -.->|"晋升后重查许可"| s13
+    s13 -->|"未获许可或资格未知"| s14
+    s13 -->|"与现名相同，不发命令"| s16
+    s13 -->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -->|"再申请改名，重查许可"| s13
+    s16 -.->|"编成军团或军队，<br/>核对双方与存活者"| s18
+    s18 -.->|"仍为同一自定义名"| s19
+    s18 -.->|"换名或变为默认名"| s20
+    s18 -.->|"原为默认名或证据不全"| s21
 ```
 
-游戏规则与界面　`GranColombia_Maya_Leaders.xml` · `UnitPanel.lua` · `UnitSupport.lua`
+游戏规则与界面　`GranColombia_Maya_Leaders.xml` · `UnitPanel.lua` · `UnitSupport.lua` · `GranColombia_Maya_Units.xml`
 
-仓库实现与验证　[governance.py](../../src/civ_mcp/lua/governance.py) · [purchase_facts.py](../../src/civ_mcp/lua/purchase_facts.py) · [test_nihang.py](../../tests/test_nihang.py)
+仓库实现与验证　[governance.py](../../src/civ_mcp/lua/governance.py) · [purchase_facts.py](../../src/civ_mcp/lua/purchase_facts.py) · [test_nihang.py](../../tests/test_nihang.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

@@ -6,6 +6,12 @@
 
 侦察兵能被动反隐，手动移动可报告新见村庄和自然奇观。自动探索分开报告请求受理、当前操作和相邻回合位移。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查侦察兵的原名和许可。获准后再用 `unit name ID NAME` 提交新名。升级路线可通往[散兵](UNIT_SKIRMISHER.md)。按实际升级结果核对编号和名称。编成军团或军队后，分别比对两个原名和存活者名称。
+
+第 186 回合实测，1 级侦察兵未获命名许可。
+
+命名实测记录　苏美尔第 186 回合，单位 1245192 在 3 级时命名为「星河21号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 - 复测侦察兵 6750245 时，移动力为 0。命令前 `auto_exploring=true`，定向取消返回 `EXPLORATION_CANCELLED`，命令后为 `false`。另一名已经停止探索的侦察兵未被重复取消。
@@ -42,6 +48,15 @@ flowchart TD
     s19["当前操作未知"]
     s20["已请求取消探索"]
     s21["取消结果待核实"]
+    s22["核对原名与命名许可"]
+    s23["未提交命名"]
+    s24["命名待回读"]
+    s25["目标名称已确认"]
+    s26["命名结果未知"]
+    s27["逐一核对原自定义名"]
+    s28["保留原名"]
+    s29["未保留原名"]
+    s30["名称继承未知"]
     s0 -->|"本方完整 ID、坐标与<br/>就绪可读"| s1
     s1 -->|"路径与回读位置一致，<br/>含环绕接缝"| s2
     s2 -->|"对比移动前地图，<br/>现可见且有规则标记"| s3
@@ -73,8 +88,22 @@ flowchart TD
     s2 -->|"剩余行动力为零"| s11
     s11 -->|"下一回合重新读到就绪"| s1
     s1 -->|"升级后类型改变，或<br/>原单位离开名册"| s12
+    s1 -->|"按本方完整编号查名"| s22
+    s22 -->|"未获许可或资格未知"| s23
+    s22 -->|"与现名相同，不发命令"| s25
+    s22 -->|"规则集与单位都允许，<br/>提交新名"| s24
+    s24 -->|"回执有效，原单位<br/>名称与请求原文相同"| s25
+    s24 -.->|"回读不符或证据不足"| s26
+    s26 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s25
+    s25 -->|"再申请改名，重查许可"| s22
+    s25 -.->|"另行升级成功，<br/>按实际结果查名"| s27
+    s12 -.->|"仅升级已确认时，<br/>按后继编号查名"| s27
+    s25 -.->|"编成军团或军队，<br/>核对双方与存活者"| s27
+    s27 -.->|"仍为同一自定义名"| s28
+    s27 -.->|"换名或变为默认名"| s29
+    s27 -.->|"原为默认名或证据不全"| s30
 ```
 
-游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitOperations.xml` · `UnitCommands.xml` · `UnitPanel.lua` · `WorldTracker.lua` · `WorldInput.lua`
+游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitOperations.xml` · `UnitCommands.xml` · `UnitPanel.lua` · `WorldTracker.lua` · `WorldInput.lua` · `Expansion2_Units.xml`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_tasks.py](../../src/civ_mcp/lua/unit_tasks.py) · [unit_status.py](../../src/civ_mcp/lua/unit_status.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_scout_stop.py](../../tests/test_scout_stop.py) · [test_unit_tasks.py](../../tests/test_unit_tasks.py) · [test_unit_status.py](../../tests/test_unit_status.py) · [test_cancel_move.py](../../tests/test_cancel_move.py) · [scout_cancel.py](../../src/civ_mcp/lua/scout_cancel.py) · [test_scout_cancel.py](../../tests/test_scout_cancel.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_tasks.py](../../src/civ_mcp/lua/unit_tasks.py) · [unit_status.py](../../src/civ_mcp/lua/unit_status.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_scout_stop.py](../../tests/test_scout_stop.py) · [test_unit_tasks.py](../../tests/test_unit_tasks.py) · [test_unit_status.py](../../tests/test_unit_status.py) · [test_cancel_move.py](../../tests/test_cancel_move.py) · [scout_cancel.py](../../src/civ_mcp/lua/scout_cancel.py) · [test_scout_cancel.py](../../tests/test_scout_cancel.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

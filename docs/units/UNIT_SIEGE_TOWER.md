@@ -6,6 +6,12 @@
 
 攻城塔可随军移动，在敌城邻格支援绕墙。编队查询可跨回合核对已观察到的双人跟随关系。
 
+**[命名与继承](../cli/units.md#命名与继承)**　《风云变幻》关闭了攻城塔的经验获取。按支援单位本身的编号查命名许可。升级路线可通往[医疗兵](UNIT_MEDIC.md)。按实际升级结果核对编号和名称。护卫编队不按同型合编处理。
+
+第 186 回合实测，1 级攻城塔未获命名许可。
+
+命名实测记录　苏美尔第 186 回合，单位 1703940 在 1 级时未获命名许可，未发出命令。
+
 **确认边界**
 
 - 首次查询编队或提交跟随后，记录本局双方的成组事件。两人完整 ID、所属玩家、类型和同格位置均吻合，且各自编队人数为二时，`get_unit_formations` 返回 `escort_partner` 和成组回合 `link_turn`。解组、换伴或移除会使旧关联失效。
@@ -14,7 +20,7 @@
 
 - 历史对局中，T79 披甲战士与攻城塔分别移入同格后成组。T80 只向战士发出移动指令，名册显示两者都到达了新格。T80 名册记录了双方 ID 和位置，未列出编队关系。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -32,6 +38,15 @@ flowchart TD
     s11["已确认移除"]
     s12["当前跟随伙伴待核"]
     s13["双人伙伴已核对"]
+    s14["核对原名与命名许可"]
+    s15["未提交命名"]
+    s16["命名待回读"]
+    s17["目标名称已确认"]
+    s18["命名结果未知"]
+    s19["逐一核对原自定义名"]
+    s20["保留原名"]
+    s21["未保留原名"]
+    s22["名称继承未知"]
     s0 -->|"名册读到完整 ID、<br/>类型和位置"| s1
     s1 -->|"同格友军在原生候选中"| s2
     s2 -->|"双方事件、人数和位置吻合"| s3
@@ -55,8 +70,21 @@ flowchart TD
     s8 -->|"目标类型、身份及扣款吻合"| s9
     s8 -->|"仅类型变化，扣款未确认"| s10
     s1 -->|"删除事件吻合且原<br/>ID 消失"| s11
+    s1 -->|"不获常规经验，<br/>仍查原生许可"| s14
+    s14 -->|"未获许可或资格未知"| s15
+    s14 -.->|"与现名相同，不发命令"| s17
+    s14 -.->|"规则集与单位都允许，<br/>提交新名"| s16
+    s16 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s17
+    s16 -.->|"回读不符或证据不足"| s18
+    s18 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s17
+    s17 -.->|"再申请改名，重查许可"| s14
+    s17 -.->|"另行升级成功，<br/>按实际结果查名"| s19
+    s9 -.->|"仅升级已确认时，<br/>按后继编号查名"| s19
+    s19 -.->|"仍为同一自定义名"| s20
+    s19 -.->|"换名或变为默认名"| s21
+    s19 -.->|"原为默认名或证据不全"| s22
 ```
 
-游戏规则与界面　`Units.xml` · `Expansion2_UnitAbilities.xml` · `UnitPanel.lua:2239–2241` · `UnitFlagManager.lua:1219、2052–2053、2061`
+游戏规则与界面　`Units.xml` · `Expansion2_UnitAbilities.xml` · `UnitPanel.lua:2239–2241` · `UnitFlagManager.lua:1219、2052–2053、2061` · `Expansion2_Units.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[unit_formations.py](../../src/civ_mcp/lua/unit_formations.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_siege_tower.py](../../tests/test_siege_tower.py)
+仓库实现与验证　[unit_formations.py](../../src/civ_mcp/lua/unit_formations.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_siege_tower.py](../../tests/test_siege_tower.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

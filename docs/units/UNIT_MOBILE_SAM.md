@@ -6,6 +6,12 @@
 
 防空导弹车随陆军机动，为一格内的单位提供防空与防核掩护。回合报告区分防空参战、敌机受损、击落、导弹拦截、空投受阻和可见爆点。
 
+**[命名与继承](../cli/units.md#命名与继承)**　《风云变幻》关闭了防空导弹车的经验获取。按支援单位本身的编号查命名许可。规则表未列后续升级。护卫编队不按同型合编处理。
+
+第 186 回合实测，1 级防空导弹车有 15 点经验，没有晋升，原生拒绝命名。
+
+命名实测记录　苏美尔第 186 回合，单位 6422560 在 1 级时未获命名许可，未发出命令。
+
 **确认边界**
 
 - 实机 T186（phaseA #70、#124、#130–151）中，同格防空炮与邻格导弹车同时在场时，`Events.Combat` 将 29 点防空伤害记在炮上。移走炮后，邻格导弹车的 `ANTI_AIR.ID` 匹配，`DAMAGE_FROM` 为 33，来袭机生命从 100 降至 67。
@@ -24,7 +30,7 @@
 - phaseH、phaseI 上述样本中，`INTERCEPTOR` 三段身份均为空，结算输出为 0。混合参战仅经离线反例验证。若拦截机三段身份匹配且输出为正，`WMD_INTERCEPTED` 保留本车参与及两方输出，标为 `attribution:multiple_sources`。拦截机证据不全时标为 `attribution:unknown`。回合报告同样区分参与和单车拦截。本方投送另按原请求和库存消耗核对 `WMD_CONFIRMED`。优先匹配 `WMDDetonated`，仅在该事件接口不可用时才以目标格辐射增加确认引爆。
 - 默认拦截提示没有单位编号，逐格防空覆盖清单也未见独立回执，**引擎未提供独立证据**。仅凭邻格就位、库存减少、回放结束时的 `wmdType` 或缺少爆点均不能判定拦截。辐射不变也不能单独确认拦截。
 
-实线为离线验证或实机观测，虚线为静态规则或引擎结算，粗线为证据不足。实机范围见确认边界。
+实线为离线验证或实机观测，虚线为静态规则或引擎结算，粗线为证据不足。其他行动的实机范围见确认边界。
 
 ```mermaid
 flowchart TD
@@ -58,6 +64,11 @@ flowchart TD
     s27["逐格掩护范围未知"]
     s28["投送受阻，本车参与"]
     s29["原有辐射保持不变"]
+    s30["核对原名与命名许可"]
+    s31["未提交命名"]
+    s32["命名待回读"]
+    s33["目标名称已确认"]
+    s34["命名结果未知"]
     s0 -->|"本方名册或防空炮升级<br/>已核实"| s1
     s0 -->|"外军可见且有防空能力"| s2
     s1 -->|"护卫事件与双方状态匹配"| s3
@@ -104,8 +115,16 @@ flowchart TD
     s9 -->|"下一回合本车仍在册"| s1
     s9 -->|"下一回合原编号缺席"| s11
     s11 -->|"独立阵亡事件匹配且无冲突"| s12
+    s1 -->|"不获常规经验，<br/>仍查原生许可"| s30
+    s30 -->|"未获许可或资格未知"| s31
+    s30 -.->|"与现名相同，不发命令"| s33
+    s30 -.->|"规则集与单位都允许，<br/>提交新名"| s32
+    s32 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s33
+    s32 -.->|"回读不符或证据不足"| s34
+    s34 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s33
+    s33 -.->|"再申请改名，重查许可"| s30
 ```
 
-游戏规则与界面　`WorldInput.lua:2134–2144,2183–2190` · `UnitPanel.lua:638–645` · `Units.xml:747–748,839` · `UnitAbilities.xml:432,531` · `Vanilla_zh_Hans_CN.xml:47315–47316` · `UnitPanel.lua:3193–3199` · `UnitFlagManager.lua:1558,1739–1745` · `StatusMessagePanel.lua:35–42,227–229` · `Combat_Text.xml:122–123` · `CivRoyaleScenario_Announcer.lua:93,131`
+游戏规则与界面　`WorldInput.lua:2134–2144,2183–2190` · `UnitPanel.lua:638–645` · `Units.xml:747–748,839` · `UnitAbilities.xml:432,531` · `Vanilla_zh_Hans_CN.xml:47315–47316` · `UnitPanel.lua:3193–3199` · `UnitFlagManager.lua:1558,1739–1745` · `StatusMessagePanel.lua:35–42,227–229` · `Combat_Text.xml:122–123` · `CivRoyaleScenario_Announcer.lua:93,131` · `Units.xml` · `Expansion2_Units.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [icbm.py](../../src/civ_mcp/lua/icbm.py) · [wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_defence.py](../../tests/test_air_defence.py) · [test_sam_interturn.py](../../tests/test_sam_interturn.py) · [test_sam_icbm.py](../../tests/test_sam_icbm.py) · [test_wmd_actions.py](../../tests/test_wmd_actions.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [icbm.py](../../src/civ_mcp/lua/icbm.py) · [wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_defence.py](../../tests/test_air_defence.py) · [test_sam_interturn.py](../../tests/test_sam_interturn.py) · [test_sam_icbm.py](../../tests/test_sam_icbm.py) · [test_wmd_actions.py](../../tests/test_wmd_actions.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

@@ -6,11 +6,15 @@
 
 阿南西可消耗脚下的加成或奢侈资源换取科技和文化，次数耗尽后仍可远程作战。
 
+**[命名与继承](../cli/units.md#命名与继承)**　阿南西无法积累经验。召回后重新核对本次出场的编号和名称。规则表未列后续升级。《风云变幻》禁用同型合编。
+
+命名实测记录　三模式测试局第 1 回合，单位 327684 在 1 级时不能命名。用调试器补经验并经原生命令晋升后，在 3 级时命名为「星河144号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 - 科技或市政结项、溢出或没有研究目标时，无法从进度差核算整笔收益。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,11 @@ flowchart TD
     s9["资源与改良已清除"]
     s10["本回合行动结束"]
     s11["阵亡或寿命耗尽"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
     s0 -.->|"完成阿南西招募项目"| s1
     s1 -->|"读取完整编号与英雄类别"| s2
     s2 -.->|"忽略林地移动惩罚"| s3
@@ -45,8 +54,16 @@ flowchart TD
     s10 -->|"下回合重读寿命和新地块"| s2
     s2 -.->|"战死或寿命届满，离开地图"| s11
     s11 -.->|"原城按时代以信仰召回<br/>并刷新次数和寿命"| s1
+    s2 -->|"不获常规经验，<br/>仍查原生许可"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
 ```
 
-游戏规则与界面　`Babylon_Heroes_MODE.xml` · `HeroesSupport.lua` · `UnitPanel.lua`
+游戏规则与界面　`Babylon_Heroes_MODE.xml` · `HeroesSupport.lua` · `UnitPanel.lua` · `Babylon_Heroes_XP2_MODE.xml`
 
-仓库实现与验证　[mode_actions.py](../../src/civ_mcp/lua/mode_actions.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_anansi.py](../../tests/test_anansi.py)
+仓库实现与验证　[mode_actions.py](../../src/civ_mcp/lua/mode_actions.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_anansi.py](../../tests/test_anansi.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

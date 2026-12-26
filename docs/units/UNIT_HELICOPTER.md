@@ -6,11 +6,15 @@
 
 直升飞机按陆军轻骑兵作战。是否登船取自原生状态，不能从地形减免推断跨水能力。
 
+**[命名与继承](../cli/units.md#命名与继承)**　直升飞机按陆战单位核验，登船不改变其类别。规则表未列后续升级。编成军团或军队后，分别比对两个原名和存活者名称。
+
+命名实测记录　苏美尔第 186 回合，单位 8126522 在 3 级时命名为「星河45号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「仅移动，未见伤害或攻击消耗」时，状态从「已提交近战攻击」转为「结果未知，只回读原请求」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -27,6 +31,15 @@ flowchart TD
     s10["结果未知，只回读原请求"]
     s11["旧请求失去身份或回合依据"]
     s12["删除或合编消耗"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
+    s18["逐一核对原自定义名"]
+    s19["保留原名"]
+    s20["未保留原名"]
+    s21["名称继承未知"]
     s0 -->|"骑兵升级扣费并回读新<br/>类型与完整编号"| s1
     s1 -->|"读取当前单位能力列表"| s2
     s2 -.->|"忽略费用与控制区不授<br/>予水域通行权"| s3
@@ -46,8 +59,20 @@ flowchart TD
     s9 -->|"仅移动，未见伤害或<br/>攻击消耗"| s10
     s10 -->|"核实攻击消耗与伤害，<br/>重查行动资格"| s1
     s1 -->|"匹配移除事件或<br/>核实合编幸存者"| s12
+    s1 -->|"按本方完整编号查名"| s13
+    s13 -->|"未获许可或资格未知"| s14
+    s13 -->|"与现名相同，不发命令"| s16
+    s13 -->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -->|"再申请改名，重查许可"| s13
+    s16 -.->|"编成军团或军队，<br/>核对双方与存活者"| s18
+    s18 -.->|"仍为同一自定义名"| s19
+    s18 -.->|"换名或变为默认名"| s20
+    s18 -.->|"原为默认名或证据不全"| s21
 ```
 
-游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitFlagManager.lua`
+游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitFlagManager.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [movement_evidence.py](../../src/civ_mcp/lua/movement_evidence.py) · [test_helicopter_embarkation.py](../../tests/test_helicopter_embarkation.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [movement_evidence.py](../../src/civ_mcp/lua/movement_evidence.py) · [test_helicopter_embarkation.py](../../tests/test_helicopter_embarkation.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

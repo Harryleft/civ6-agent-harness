@@ -30,7 +30,7 @@ from civ_mcp.lua import (
     admiral_effects, air_actions, archaeology, cities, city_decisions, coastal_raid, combat_preview, contribution, convert_barbarians, diplomacy_close, espionage, formation_production,
     gdr_sacrifice, great_people, inquisition, map as map_queries, mode_actions, mode_reports, national_parks, notifications, pillage, priority_target, public_reports, rebase,
     guru, relationships, scenario_actions, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, rock_band_name, route_pillage, spread_followers,
-    military_engineer, scout_cancel, spy_assignments, tile_actions, trade_origins, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
+    military_engineer, military_name, scout_cancel, spy_assignments, tile_actions, trade_origins, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
 )
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
 from civ_mcp.lua.carrier import aircraft_evidence, carrier_deck_history
@@ -65,7 +65,7 @@ _AUDITED_GAME_METHODS = frozenset({
     "choose_pantheon", "city_attack", "close_diplomacy_session", "coastal_raid_unit", "concert", "condemn_heretic", "convert_barbarians", "delete_unit", "designate_park", "diplomacy_respond",
     "evangelize_belief", "excavate_unit", "execute_lua", "form_alliance", "fortify_unit", "found_city", "found_religion", "heal_unit",
     "immortal_melee", "improve_tile", "kill_game", "launch_game", "launch_inquisition", "load_game_save", "load_save", "make_trade_route",
-    "mode_action", "move_unit", "name_rock_band", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_route", "pillage_unit", "priority_target",
+    "mode_action", "move_unit", "name_rock_band", "name_unit", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_route", "pillage_unit", "priority_target",
     "promote_governor", "promote_unit", "propose_peace", "propose_trade", "purchase_item", "purchase_tile",
     "queue_wc_votes", "rebase_unit", "recruit_great_person", "reject_great_person", "religious_attack", "religious_heal", "review_governor_idle",
     "reload_game_save", "remove_feature", "remove_heresy", "remove_improvement", "repair_improvement",
@@ -110,6 +110,7 @@ def _plan(
     tool = tool or kind
     if tag is not None:
         accepted = accepted or ((f"{tag}_REQUESTED|", f"{tag}_NOOP|") if noop_tag else (f"{tag}_REQUESTED|",))
+        if noop_tag: ev_kw["noops"] = (f"OK:{tag}_NOOP",)
         refused = f"ERR:{tag}_REFUSED|" if refused is None else refused
     return ActionPlan(
         kind, entity, query, context=context, submit_context=submit_context, success=success,
@@ -668,6 +669,10 @@ end
     async def get_mode_actions(self, unit_id: int) -> dict:
         return await self._guarded_report(lambda: mode_reports.build_options(unit_id),
                                           lambda rows: mode_reports.parse_options(rows, unit_id))
+
+    async def get_unit_naming(self, unit_id: int) -> dict:
+        return await self._guarded_report(lambda: military_name.build_options(unit_id),
+                                          lambda rows: military_name.parse_options(rows, unit_id))
 
     async def get_unit_formations(self, unit_id: int) -> dict: return await self._guarded_report(lambda: unit_formations.build_options(unit_id), unit_formations.parse_options)
 
@@ -1336,6 +1341,23 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             build_query=lambda t: rock_band_name.build_query(unit_id, band_name, t),
             confirm=lambda rows, t: rock_band_name.confirm(rows, unit_id, t),
             guidance="Repeat name_rock_band with the original full ID and name to confirm only. ",
+        )
+
+    @_guard_pending_mutation
+    async def name_unit(self, unit_id: int, name: str) -> str:
+        def preflight():
+            errors = validate_arguments("name_unit", {"unit_id": unit_id, "name": name})
+            if errors:
+                return preparation_refusal(["ERR:INVALID_UNIT_NAME_ARGUMENT|" + errors[0]["message"]])
+
+        return await self._submit_witness(
+            "name_unit", ("unit", unit_id), intent=(name,), tag="UNIT_NAME", noop_tag=True,
+            mismatch=lambda prev: self._pending_unknown("confirm the original unit and name before renaming again")
+            if prev.kind == "name_unit" else None,
+            preflight=preflight, build_submit=lambda t: military_name.build_submit(unit_id, name, t),
+            build_query=lambda t: military_name.build_query(unit_id, name, t),
+            confirm=lambda rows, t: military_name.confirm(rows, unit_id, t, name),
+            guidance="Repeat name_unit with the original full ID and name to confirm only. ",
         )
 
     @_guard_pending_mutation

@@ -6,11 +6,15 @@
 
 蒙古怯薛歹能远射，与平民或支援单位编队后可共享骑兵的移动力。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查怯薛歹的原名和许可。获准后再用 `unit name ID NAME` 提交新名。升级路线可通往[野战加农炮](UNIT_FIELD_CANNON.md)。按实际升级结果核对编号和名称。编成军团或军队后，分别比对两个原名和存活者名称。
+
+命名实测记录　埃及第 243 回合，单位 3145756 在 3 级时命名为「星河118号」。同名未重发，换名未获许可。升级后编号为 4849718，名称保留。
+
 **确认边界**
 
 「缺少事件或状态未同步」时，状态从「申请护卫编队」转为「编队结果未知」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -24,6 +28,15 @@ flowchart TD
     s7["远射结算"]
     s8["原护卫证据失效"]
     s9["升级为野战加农炮"]
+    s10["核对原名与命名许可"]
+    s11["未提交命名"]
+    s12["命名待回读"]
+    s13["目标名称已确认"]
+    s14["命名结果未知"]
+    s15["逐一核对原自定义名"]
+    s16["保留原名"]
+    s17["未保留原名"]
+    s18["名称继承未知"]
     s0 -.->|"满足资源条件后训练或购买"| s1
     s1 -->|"获准移至平民或支援单位格"| s2
     s1 -->|"同类陆战单位占格，<br/>拒绝移动"| s1
@@ -40,8 +53,22 @@ flowchart TD
     s5 -->|"护卫中仍按原生资格远射"| s7
     s7 -->|"攻击次数减少并回读目<br/>标伤害"| s1
     s1 -->|"回读升级类型与费用扣除"| s9
+    s1 -->|"按本方完整编号查名"| s10
+    s10 -->|"未获许可或资格未知"| s11
+    s10 -->|"与现名相同，不发命令"| s13
+    s10 -->|"规则集与单位都允许，<br/>提交新名"| s12
+    s12 -->|"回执有效，原单位<br/>名称与请求原文相同"| s13
+    s12 -.->|"回读不符或证据不足"| s14
+    s14 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s13
+    s13 -->|"再申请改名，重查许可"| s10
+    s13 -->|"另行升级成功，<br/>按实际结果查名"| s15
+    s9 -.->|"仅升级已确认时，<br/>按后继编号查名"| s15
+    s13 -.->|"编成军团或军队，<br/>核对双方与存活者"| s15
+    s15 -->|"仍为同一自定义名"| s16
+    s15 -.->|"换名或变为默认名"| s17
+    s15 -.->|"原为默认名或证据不全"| s18
 ```
 
 游戏规则与界面　`Expansion1_Units_Major.xml` · `Expansion1_UnitAbilities.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[unit_formations.py](../../src/civ_mcp/lua/unit_formations.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_unique_escorts.py](../../tests/test_unique_escorts.py)
+仓库实现与验证　[unit_formations.py](../../src/civ_mcp/lua/unit_formations.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_unique_escorts.py](../../tests/test_unique_escorts.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

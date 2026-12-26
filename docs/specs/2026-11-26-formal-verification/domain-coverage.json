@@ -1,6 +1,6 @@
 {
   "mutations": {
-    "units_and_combat": ["name_rock_band", "promote_unit", "set_unit_formation", "silo_strike", "skip_remaining_units", "unit_action", "upgrade_unit"],
+    "units_and_combat": ["name_rock_band", "name_unit", "promote_unit", "set_unit_formation", "silo_strike", "skip_remaining_units", "unit_action", "upgrade_unit"],
     "cities_and_economy": ["city_action", "purchase_item", "purchase_tile", "set_city_focus", "set_city_production", "train_formation"],
     "government_and_research": ["appoint_governor", "assign_governor", "promote_governor", "review_governor_idle", "change_government", "choose_dedication", "send_envoy", "keep_envoys", "set_policies", "set_research"],
     "religion_and_great_people": ["add_belief", "choose_artifact", "choose_pantheon", "found_religion", "patronize_great_person", "recruit_great_person", "reject_great_person"],
@@ -9,7 +9,7 @@
     "hotseat_and_diagnostics": ["begin_hotseat_turn", "end_hotseat_turn", "hotseat_actions", "run_lua"]
   },
   "observations": {
-    "units_and_combat": ["get_air_targets", "get_coastal_raid_targets", "get_combat_preview", "get_heroes", "get_mode_actions", "get_pathing_estimate", "get_rock_band_status", "get_scenario_unit_actions", "get_unit_formations", "get_unit_promotions", "get_unit_status", "get_units", "get_wmd_status"],
+    "units_and_combat": ["get_air_targets", "get_coastal_raid_targets", "get_combat_preview", "get_heroes", "get_mode_actions", "get_pathing_estimate", "get_rock_band_status", "get_scenario_unit_actions", "get_unit_formations", "get_unit_naming", "get_unit_promotions", "get_unit_status", "get_units", "get_wmd_status"],
     "cities_and_economy": ["get_builder_tasks", "get_cities", "get_city_growth", "get_city_production", "get_city_workforce", "get_city_yields", "get_district_advisor", "get_empire_resources", "get_formation_production", "get_purchasable_tiles", "get_wonder_advisor"],
     "map_and_settlement": ["get_global_settle_advisor", "get_map_area", "get_public_report", "get_settle_advisor", "get_strategic_map"],
     "government_and_research": ["get_city_states", "get_dedications", "get_governors", "get_policies", "get_tech_civics"],

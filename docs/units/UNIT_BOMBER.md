@@ -6,12 +6,16 @@
 
 轰炸机从基地发起空袭，攻击次数与转场许可分别核对，攻城后分开回读城墙和驻军损伤。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查轰炸机的原名和许可。获准后再用 `unit name ID NAME` 提交新名。升级路线可通往[喷气式轰炸机](UNIT_JET_BOMBER.md)。按实际升级结果核对编号和名称。空军不适用陆海军的合编流程。
+
+命名实测记录　苏美尔第 186 回合，单位 10158169 在 3 级时命名为「星河81号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 - 实机 T186，phaseI 和 phaseL 分别从同一存档复测。轰炸机 6291486 两次空投普通核武受阻。phaseI #37 防空输出 61 点，回执为 `aircraft:destroyed`。phaseL #46 防空输出 49 点，回执为 `aircraft:survived`。
 - 本机型成功引爆仅经离线模拟。`WMD_INTERCEPTED` 区分本机生还与阵亡，单凭飞机消失不能确认击落。引爆、拦截和待核的判据见[投送回执](../cli/units.md#演出战斗和核武)。
 
-实线为离线验证或实机对照，虚线为静态规则或引擎结算。实机范围见确认边界。
+实线为离线验证或实机对照，虚线为静态规则或引擎结算。其他行动的实机范围见确认边界。
 
 ```mermaid
 flowchart TD
@@ -32,6 +36,15 @@ flowchart TD
     s15["空投受阻，本机生还"]
     s16["空投受阻，本机阵亡"]
     s14["空袭无人设施"]
+    s17["核对原名与命名许可"]
+    s18["未提交命名"]
+    s19["命名待回读"]
+    s20["目标名称已确认"]
+    s21["命名结果未知"]
+    s22["逐一核对原自定义名"]
+    s23["保留原名"]
+    s24["未保留原名"]
+    s25["名称继承未知"]
     s0 -.->|"满足训练条件或<br/>金币购买条件"| s1
     s1 -->|"名册读到完整编号和坐标"| s2
     s2 -->|"候选基地唯一匹配且原<br/>生许可"| s3
@@ -58,8 +71,22 @@ flowchart TD
     s2 -->|"可见、已交战且原生目<br/>标获准"| s14
     s14 -->|"同一设施出现新损坏"| s7
     s14 -->|"只有消耗，无损坏证据"| s8
+    s2 -->|"按本方飞机完整编号查名"| s17
+    s10 -.->|"晋升后重查许可"| s17
+    s17 -->|"未获许可或资格未知"| s18
+    s17 -->|"与现名相同，不发命令"| s20
+    s17 -->|"规则集与单位都允许，<br/>提交新名"| s19
+    s19 -->|"回执有效，原单位<br/>名称与请求原文相同"| s20
+    s19 -.->|"回读不符或证据不足"| s21
+    s21 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s20
+    s20 -->|"再申请改名，重查许可"| s17
+    s20 -.->|"另行升级成功，<br/>按实际结果查名"| s22
+    s11 -.->|"仅升级已确认时，<br/>按后继编号查名"| s22
+    s22 -.->|"仍为同一自定义名"| s23
+    s22 -.->|"换名或变为默认名"| s24
+    s22 -.->|"原为默认名或证据不全"| s25
 ```
 
-游戏规则与界面　`Units.xml` · `UnitOperations.xml` · `UnitAbilities.xml`
+游戏规则与界面　`Units.xml` · `UnitOperations.xml` · `UnitAbilities.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [rebase.py](../../src/civ_mcp/lua/rebase.py) · [test_wmd_actions.py](../../tests/test_wmd_actions.py) · [test_sam_icbm.py](../../tests/test_sam_icbm.py)
+仓库实现与验证　[wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [rebase.py](../../src/civ_mcp/lua/rebase.py) · [test_wmd_actions.py](../../tests/test_wmd_actions.py) · [test_sam_icbm.py](../../tests/test_sam_icbm.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

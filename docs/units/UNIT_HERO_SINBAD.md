@@ -6,11 +6,15 @@
 
 辛巴达可远洋探索，发现新大陆或自然奇观可获金币，也能消耗次数突袭邻格敌船或蛮族营地。
 
+**[命名与继承](../cli/units.md#命名与继承)**　辛巴达无法积累经验。召回后重新核对本次出场的编号和名称。规则表未列后续升级。《风云变幻》禁用同型合编。
+
+命名实测记录　三模式测试局第 1 回合，单位 851980 在 1 级时不能命名。用调试器补经验并经原生命令晋升后，在 3 级时命名为「星河153号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「目标隐藏、身份变化或命令不可用」时，状态从「核对邻格敌船或蛮营」转为「拒绝突袭，未扣次数」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,11 @@ flowchart TD
     s9["获金并耗尽本回合移动力"]
     s10["次数耗尽，仍在役"]
     s11["寿命届满或阵亡"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
     s0 -->|"项目获准并回读队首"| s1
     s1 -.->|"项目完成，市中心出现英雄"| s2
     s2 -.->|"可进入远洋，<br/>战力随时代变化"| s3
@@ -45,8 +54,16 @@ flowchart TD
     s10 -.->|"可继续航行，无法再突袭"| s3
     s2 -.->|"寿命归零或战斗阵亡"| s11
     s11 -.->|"每时代可在原城用信仰<br/>召回，重置寿命与次数"| s2
+    s2 -->|"不获常规经验，<br/>仍查原生许可"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
 ```
 
-游戏规则与界面　`Babylon_Heroes_MODE.xml` · `GreatPeopleHeroPanel.lua` · `WorldInput.lua`
+游戏规则与界面　`Babylon_Heroes_MODE.xml` · `GreatPeopleHeroPanel.lua` · `WorldInput.lua` · `Babylon_Heroes_XP2_MODE.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[game_state.py](../../src/civ_mcp/game_state.py) · [sinbad.py](../../src/civ_mcp/lua/sinbad.py) · [test_sinbad.py](../../tests/test_sinbad.py)
+仓库实现与验证　[game_state.py](../../src/civ_mcp/game_state.py) · [sinbad.py](../../src/civ_mcp/lua/sinbad.py) · [test_sinbad.py](../../tests/test_sinbad.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

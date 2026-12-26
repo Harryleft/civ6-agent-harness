@@ -6,11 +6,15 @@
 
 战斗机可巡逻、归站和优先空袭。巡逻资格与拦截参战分开，须按战斗事件核对原机身份。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查战斗机的原名和许可。获准后再用 `unit name ID NAME` 提交新名。升级路线可通往[喷气式战斗机](UNIT_JET_FIGHTER.md)。按实际升级结果核对编号和名称。空军不适用陆海军的合编流程。
+
+命名实测记录　苏美尔第 186 回合，单位 10092632 在 3 级时命名为「星河79号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 - 被动拦截事件能证明参与，无法单独归因具体伤害。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,15 @@ flowchart TD
     s9["核实目标战果"]
     s10["结果未知，仅回读"]
     s11["原机身份失效"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
+    s17["逐一核对原自定义名"]
+    s18["保留原名"]
+    s19["未保留原名"]
+    s20["名称继承未知"]
     s0 -->|"名册读到完整编号和机型"| s1
     s1 -->|"部署候选格与<br/>坐标许可均通过"| s2
     s2 -->|"目标格和拦截活动均已回读"| s3
@@ -45,8 +58,21 @@ flowchart TD
     s8 -->|"交战对象改变或战果未回读"| s10
     s10 -->|"同一优先攻击补齐战果，<br/>不重发"| s9
     s1 -.->|"升级喷气式战斗机或<br/>本机被毁"| s11
+    s1 -->|"按本方飞机完整编号查名"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
+    s15 -.->|"另行升级成功，<br/>按实际结果查名"| s17
+    s11 -.->|"仅升级已确认时，<br/>按后继编号查名"| s17
+    s17 -.->|"仍为同一自定义名"| s18
+    s17 -.->|"换名或变为默认名"| s19
+    s17 -.->|"原为默认名或证据不全"| s20
 ```
 
-游戏规则与界面　`Units.xml` · `WorldInput.lua` · `UnitFlagManager.lua`
+游戏规则与界面　`Units.xml` · `WorldInput.lua` · `UnitFlagManager.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[air_actions.py](../../src/civ_mcp/lua/air_actions.py) · [priority_target.py](../../src/civ_mcp/lua/priority_target.py) · [test_air_actions.py](../../tests/test_air_actions.py)
+仓库实现与验证　[air_actions.py](../../src/civ_mcp/lua/air_actions.py) · [priority_target.py](../../src/civ_mcp/lua/priority_target.py) · [test_air_actions.py](../../tests/test_air_actions.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

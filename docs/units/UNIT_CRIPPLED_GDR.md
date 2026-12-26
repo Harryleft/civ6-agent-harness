@@ -6,11 +6,15 @@
 
 受损末日机甲可近战或远射，常规经验锁定，靠己方单位献祭获得晋升并解锁有限治疗。
 
+**[命名与继承](../cli/units.md#命名与继承)**　情景脚本锁定常规经验。献祭后区分储备晋升和已获晋升，再查命名许可。规则表未列后续升级。仅在情景允许同型合编时，比对两方原名和存活者名称。
+
+命名仅完成规则核查与离线模拟。该情景不支持单机模式，本轮没有实测此单位的首次命名、再次改名或合编继承。
+
 **确认边界**
 
 「满级、自祭、目标不符或储备不可读」时，状态从「核对献祭单位与机甲」转为「拒绝提交」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -27,6 +31,15 @@ flowchart TD
     s10["拒绝提交"]
     s11["结果未知，只回读"]
     s12["机甲被摧毁"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
+    s18["逐一核对原自定义名"]
+    s19["保留原名"]
+    s20["未保留原名"]
+    s21["名称继承未知"]
     s0 -.->|"邪教徒开局自带损伤，或<br/>海盗寻宝获得"| s1
     s1 -->|"核对所有者、<br/>机甲类型和完整编号"| s2
     s2 -->|"按当前射程远攻，或<br/>显式近战校验路径"| s3
@@ -46,8 +59,21 @@ flowchart TD
     s9 -.->|"机甲存活，下回合重新<br/>检查行动资格"| s2
     s10 -.->|"条件改变后重新检查"| s2
     s2 -.->|"被动施加控制区，<br/>抵抗爆炸伤害"| s2
+    s2 -.->|"经验锁定，查机甲本名"| s13
+    s7 -.->|"晋升后重查许可"| s13
+    s13 -.->|"未获许可或资格未知"| s14
+    s13 -.->|"与现名相同，不发命令"| s16
+    s13 -.->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -.->|"再申请改名，重查许可"| s13
+    s16 -.->|"若情景允许合编，<br/>核对双方与存活者"| s18
+    s18 -.->|"仍为同一自定义名"| s19
+    s18 -.->|"换名或变为默认名"| s20
+    s18 -.->|"原为默认名或证据不全"| s21
 ```
 
-游戏规则与界面　`CivRoyaleScenario_Units.xml` · `CivRoyaleScenario_UnitAbilities.xml` · `CivRoyaleScenario_StartScript.lua`
+游戏规则与界面　`CivRoyaleScenario_Units.xml` · `CivRoyaleScenario_UnitAbilities.xml` · `CivRoyaleScenario_StartScript.lua` · `CivRoyaleScenario_UnitCommands.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[gdr_sacrifice.py](../../src/civ_mcp/lua/gdr_sacrifice.py) · [unit_tasks.py](../../src/civ_mcp/lua/unit_tasks.py) · [test_crippled_gdr.py](../../tests/test_crippled_gdr.py)
+仓库实现与验证　[gdr_sacrifice.py](../../src/civ_mcp/lua/gdr_sacrifice.py) · [unit_tasks.py](../../src/civ_mcp/lua/unit_tasks.py) · [test_crippled_gdr.py](../../tests/test_crippled_gdr.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

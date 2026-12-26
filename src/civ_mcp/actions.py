@@ -77,7 +77,11 @@ class _PendingAction:
             self.invalidate_witness = None
 
     @property
-    def submitted(self) -> bool | None: return True if self.acknowledged and (self.evidence is None or self.evidence.ack_proves_submission) else None
+    def submitted(self) -> bool | None:
+        if not self.acknowledged: return None
+        if self.evidence is None: return True
+        if "OK:" + self.success.partition("|")[0] in self.evidence.noops: return False
+        return True if self.evidence.ack_proves_submission else None
 
 @dataclass(frozen=True)
 class _ActionScope:
@@ -147,7 +151,7 @@ def _refusal_details(receipt: str, code: str | None) -> tuple[str, dict]:
         if re.fullmatch(r"[A-Z][A-Z0-9_]*", why):
             return clean, {"reason": why, "next_command": "policy show"}
     envoy = code in {"ENVOY_REFUSED", "KEEP_ENVOYS_REFUSED"}
-    if envoy or code in {"ITEM_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED", "RELATIONSHIP_REFUSED", "TRADER_REFUSED", "TILE_PURCHASE_REFUSED"}:
+    if envoy or code in {"ITEM_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED", "UNIT_NAME_REFUSED", "RELATIONSHIP_REFUSED", "TRADER_REFUSED", "TILE_PURCHASE_REFUSED"}:
         # Preserve the native tag before localization or a Lua traceback.
         reason = re.match(r'(?:\[string "[^"]*"\]:\d+: )?([A-Z][A-Z0-9_]*)(?=[|:\r\n]|$)',
                           receipt.partition("|")[2])
@@ -386,6 +390,11 @@ class ActionLifecycle:
                         if isinstance(confirmed, ResultText) and confirmed.outcome["data"].get("noop") is True: data.update(submitted=False, noop=True)
                         if pending.kind == "city_focus":
                             data["focus"] = pending.details["item"]
+                        if isinstance(confirmed, ResultText) and pending.kind in {"name_unit", "unit_formation", "upgrade_unit"}:
+                            fields = ("unit_id", "unit_type", "before_name", "current_name", "display_name", "custom_name",
+                                      "name_action") if pending.kind == "name_unit" else ("name_transfer",)
+                            facts = confirmed.outcome["data"]
+                            data.update({key: facts[key] for key in fields if key in facts})
                         if pending.kind == "relationship" and isinstance(confirmed, ResultText):
                             data.update(confirmed.outcome["data"], diplomatic_action=pending.details["action"])
                         # Anarchy settles this submission so turns can advance. Only a

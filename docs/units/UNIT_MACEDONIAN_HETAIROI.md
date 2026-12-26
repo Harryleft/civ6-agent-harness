@@ -6,11 +6,15 @@
 
 伙友骑兵替代骑手，出场可免费晋升重骑兵技能，靠近友方大将军时战力提高，击杀可获大将军点数。
 
+**[命名与继承](../cli/units.md#命名与继承)**　登场时提供免费晋升机会。选定晋升后另查命名许可。升级路线可通往[骑士](UNIT_KNIGHT.md)。按实际升级结果核对编号和名称。编成军团或军队后，分别比对两个原名和存活者名称。
+
+命名实测记录　埃及第 243 回合，单位 2686997 在 3 级时命名为「星河139号」。同名未重发，换名未获许可。升级后编号为 4522033，名称保留。
+
 **确认边界**
 
 「敌军不可见，不能推断击杀」时，状态从「近战结算」转为「击杀未证实」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -27,6 +31,15 @@ flowchart TD
     s10["获得大将军点数"]
     s11["升级为骑士"]
     s12["原单位失效"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
+    s18["逐一核对原自定义名"]
+    s19["保留原名"]
+    s20["未保留原名"]
+    s21["名称继承未知"]
     s0 -.->|"满足训练或购买条件"| s1
     s1 -->|"核对所有者、完整<br/>ID 和兵种"| s2
     s1 -.->|"出场获免费晋升机会"| s3
@@ -46,8 +59,22 @@ flowchart TD
     s8 -.->|"战死离场"| s12
     s2 -->|"核对目标兵种与实际扣费"| s11
     s2 -->|"同槽换人，原身份失效"| s12
+    s2 -->|"按本方完整编号查名"| s13
+    s13 -->|"未获许可或资格未知"| s14
+    s13 -->|"与现名相同，不发命令"| s16
+    s13 -->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -->|"再申请改名，重查许可"| s13
+    s16 -->|"另行升级成功，<br/>按实际结果查名"| s18
+    s11 -.->|"仅升级已确认时，<br/>按后继编号查名"| s18
+    s16 -.->|"编成军团或军队，<br/>核对双方与存活者"| s18
+    s18 -->|"仍为同一自定义名"| s19
+    s18 -.->|"换名或变为默认名"| s20
+    s18 -.->|"原为默认名或证据不全"| s21
 ```
 
-游戏规则与界面　`Macedonia_Persia_GameplayData.xml` · `UnitAbilities.xml` · `UnitPromotionPopup.lua`
+游戏规则与界面　`Macedonia_Persia_GameplayData.xml` · `UnitAbilities.xml` · `UnitPromotionPopup.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[unit_promotions.py](../../src/civ_mcp/lua/unit_promotions.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [test_unique_promotions.py](../../tests/test_unique_promotions.py)
+仓库实现与验证　[unit_promotions.py](../../src/civ_mcp/lua/unit_promotions.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [test_unique_promotions.py](../../tests/test_unique_promotions.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

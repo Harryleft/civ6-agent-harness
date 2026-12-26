@@ -6,11 +6,15 @@
 
 赫丘利可在脚下完工友方区域，或摧毁敌方建筑并掠夺区域，两招共用行动次数。
 
+**[命名与继承](../cli/units.md#命名与继承)**　赫丘利无法积累经验。召回后重新核对本次出场的编号和名称。规则表未列后续升级。《风云变幻》禁用同型合编。
+
+命名实测记录　三模式测试局第 1 回合，单位 196610 在 1 级时不能命名。用调试器补经验并经原生命令晋升后，在 3 级时命名为「星河147号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「身份、寿命、次数或许可不符」时，状态从「赫丘利在场，丘陵免额外消耗」转为「资格不符，未提交」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,11 @@ flowchart TD
     s9["次数耗尽，仍可近战"]
     s10["战死或寿尽离场"]
     s11["已转移到另一己城"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
     s0 -->|"城市获准生产奉献项目"| s1
     s1 -.->|"项目完成，获得随时代<br/>增强的英雄"| s2
     s2 -->|"原生许可且到达目的城"| s11
@@ -45,8 +54,16 @@ flowchart TD
     s2 -.->|"阵亡或寿命耗尽"| s10
     s9 -.->|"阵亡或寿命耗尽"| s10
     s10 -->|"信仰召回，确认扣款与<br/>新身份"| s2
+    s2 -->|"不获常规经验，<br/>仍查原生许可"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
 ```
 
-游戏规则与界面　`Babylon_Heroes_MODE.xml` · `HeroesSupport.lua` · `UnitPanel.lua`
+游戏规则与界面　`Babylon_Heroes_MODE.xml` · `HeroesSupport.lua` · `UnitPanel.lua` · `Babylon_Heroes_XP2_MODE.xml`
 
-仓库实现与验证　[game_state.py](../../src/civ_mcp/game_state.py) · [hercules.py](../../src/civ_mcp/lua/hercules.py) · [test_hercules.py](../../tests/test_hercules.py)
+仓库实现与验证　[game_state.py](../../src/civ_mcp/game_state.py) · [hercules.py](../../src/civ_mcp/lua/hercules.py) · [test_hercules.py](../../tests/test_hercules.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

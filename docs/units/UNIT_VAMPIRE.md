@@ -6,11 +6,15 @@
 
 血色契约的吸血鬼共享城堡额度，受致命伤时撤回首都或最近的己方城堡。
 
+**[命名与继承](../cli/units.md#命名与继承)**　吸血鬼无法积累经验，但规则设有 `ImmediatelyName`。入列即查原生许可，不等升级。规则表未列后续升级。编成军团或军队后，分别比对两个原名和存活者名称。
+
+命名实测记录　埃及第 243 回合，单位 2293775 在 1 级时命名为「绯夜」。同名未重发，换名未获许可。相邻的第二个吸血鬼未列为可合编目标，本次没有发生名称继承。
+
 **确认边界**
 
 「丢失回执或额度不符」时，状态从「原地建造或修复城堡」转为「结果未知，保留原请求」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,15 @@ flowchart TD
     s9["等下回合刷新"]
     s10["结果未知，保留原请求"]
     s11["原身份失效，停止沿用"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
+    s17["逐一核对原自定义名"]
+    s18["保留原名"]
+    s19["未保留原名"]
+    s20["名称继承未知"]
     s0 -.->|"首都获赠，名册读到完<br/>整 ID"| s1
     s1 -->|"目标可见且原生允许攻击"| s2
     s2 -.->|"邻格阵亡永久加战力，<br/>蛮族有上限"| s9
@@ -45,8 +58,20 @@ flowchart TD
     s8 -->|"命令事件与同一单位落<br/>点吻合"| s9
     s9 -->|"跨回合重读战力、血量与<br/>额度"| s1
     s10 -->|"同槽换代或回合变化，<br/>不认领旧结果"| s11
+    s1 -->|"有即时命名标记，<br/>入列即查"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
+    s15 -.->|"编成军团或军队，<br/>核对双方与存活者"| s17
+    s17 -.->|"仍为同一自定义名"| s18
+    s17 -.->|"换名或变为默认名"| s19
+    s17 -.->|"原为默认名或证据不全"| s20
 ```
 
-游戏规则与界面　`Ethiopia_SecretSocieties_MODE.xml` · `WorldInput.lua` · `UnitFlagManager.lua`
+游戏规则与界面　`Ethiopia_SecretSocieties_MODE.xml` · `WorldInput.lua` · `UnitFlagManager.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[air_actions.py](../../src/civ_mcp/lua/air_actions.py) · [vampire.py](../../src/civ_mcp/lua/vampire.py) · [test_vampire.py](../../tests/test_vampire.py)
+仓库实现与验证　[air_actions.py](../../src/civ_mcp/lua/air_actions.py) · [vampire.py](../../src/civ_mcp/lua/vampire.py) · [test_vampire.py](../../tests/test_vampire.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

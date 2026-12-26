@@ -6,12 +6,18 @@
 
 喷气式轰炸机可调基地、空袭单位和城市，也可掠夺敌方设施。核载荷另行核验。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查喷气式轰炸机的原名和许可。获准后再用 `unit name ID NAME` 提交新名。规则表未列后续升级。空军不适用陆海军的合编流程。
+
+第 186 回合实测，1 级喷气式轰炸机未获命名许可。
+
+命名实测记录　苏美尔第 186 回合，单位 5963789 在 3 级时命名为「星河82号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 - 实机 T186，phaseI 和 phaseL 分别从同一存档复测。喷气式轰炸机 5963789 空投热核装置受阻，回执为 `aircraft:survived`（phaseI #46）。同机投送普通核武两次确认引爆（phaseI #58、phaseL #16），均返回 `effect:WMDDetonated`，未列 `aircraft`。本机型空投受阻后阵亡仅经离线模拟。
 - `WMD_INTERCEPTED` 区分本机生还与阵亡，单凭飞机消失不能确认击落。引爆、拦截和待核的判据见[投送回执](../cli/units.md#演出战斗和核武)。
 
-实线为离线验证或实机对照，虚线为静态规则或引擎结算。实机范围见确认边界。
+实线为离线验证或实机对照，虚线为静态规则或引擎结算。其他行动的实机范围见确认边界。
 
 ```mermaid
 flowchart TD
@@ -30,6 +36,11 @@ flowchart TD
     s12["核武已引爆"]
     s13["空投受阻，本机生还"]
     s14["空投受阻，本机阵亡"]
+    s15["核对原名与命名许可"]
+    s16["未提交命名"]
+    s17["命名待回读"]
+    s18["目标名称已确认"]
+    s19["命名结果未知"]
     s0 -->|"取得本方喷气式轰炸机<br/>完整 ID"| s1
     s1 -->|"原生基地列表和调动许<br/>可匹配"| s2
     s2 -->|"回读原机新坐标，重查资格"| s1
@@ -52,8 +63,16 @@ flowchart TD
     s11 -->|"操作已核实，库存减一<br/>目标引爆已核实"| s12
     s11 -->|"库存减一，拦截证据吻合<br/>原机仍在"| s13
     s11 -->|"库存减一，拦截证据吻合<br/>击杀、移除与空槽一致"| s14
+    s1 -->|"按本方飞机完整编号查名"| s15
+    s15 -->|"未获许可或资格未知"| s16
+    s15 -->|"与现名相同，不发命令"| s18
+    s15 -->|"规则集与单位都允许，<br/>提交新名"| s17
+    s17 -->|"回执有效，原单位<br/>名称与请求原文相同"| s18
+    s17 -.->|"回读不符或证据不足"| s19
+    s19 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s18
+    s18 -->|"再申请改名，重查许可"| s15
 ```
 
-游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `WorldInput.lua`
+游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `WorldInput.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [air_pillage.py](../../src/civ_mcp/lua/air_pillage.py) · [test_wmd_actions.py](../../tests/test_wmd_actions.py) · [test_sam_icbm.py](../../tests/test_sam_icbm.py)
+仓库实现与验证　[wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [air_pillage.py](../../src/civ_mcp/lua/air_pillage.py) · [test_wmd_actions.py](../../tests/test_wmd_actions.py) · [test_sam_icbm.py](../../tests/test_sam_icbm.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

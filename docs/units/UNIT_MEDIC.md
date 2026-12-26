@@ -6,11 +6,15 @@
 
 医疗兵列出同格与相邻的己方伤员候选。生命变化可回读，不能据此认定本兵治疗量。
 
+**[命名与继承](../cli/units.md#命名与继承)**　《风云变幻》关闭了医疗兵的经验获取。按支援单位本身的编号查命名许可。升级路线可通往[补给车队](UNIT_SUPPLY_CONVOY.md)。按实际升级结果核对编号和名称。护卫编队不按同型合编处理。
+
+命名实测记录　苏美尔第 186 回合，单位 8912966 在 1 级时未获命名许可，未发出命令。
+
 **确认边界**
 
 - 无法从能力列表、位置和生命差值确认具体受益者、叠加情况或归属于该医疗兵的实际回复量。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,15 @@ flowchart TD
     s9["补给车身份已确认"]
     s10["保留原请求待回读"]
     s11["旧身份失效"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
+    s17["逐一核对原自定义名"]
+    s18["保留原名"]
+    s19["未保留原名"]
+    s20["名称继承未知"]
     s0 -->|"本方名册读到医疗兵完<br/>整 ID"| s1
     s1 -->|"同格目标合法并提交链接"| s2
     s2 -->|"事件、双方身份及人数吻合"| s3
@@ -45,8 +58,21 @@ flowchart TD
     s10 -->|"原升级事件链与扣费补齐"| s9
     s1 -->|"名册不再见旧 ID，<br/>原因未定"| s11
     s2 -->|"提交前槽位换代，拒发命令"| s11
+    s1 -->|"不获常规经验，<br/>仍查原生许可"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -.->|"与现名相同，不发命令"| s15
+    s12 -.->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -.->|"再申请改名，重查许可"| s12
+    s15 -.->|"另行升级成功，<br/>按实际结果查名"| s17
+    s9 -.->|"仅升级已确认时，<br/>按后继编号查名"| s17
+    s17 -.->|"仍为同一自定义名"| s18
+    s17 -.->|"换名或变为默认名"| s19
+    s17 -.->|"原为默认名或证据不全"| s20
 ```
 
-游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitPanel.lua`
+游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitPanel.lua` · `Expansion2_Units.xml` · `Expansion1_Units.xml`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_formations.py](../../src/civ_mcp/lua/unit_formations.py) · [test_unit_support.py](../../tests/test_unit_support.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_formations.py](../../src/civ_mcp/lua/unit_formations.py) · [test_unit_support.py](../../tests/test_unit_support.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

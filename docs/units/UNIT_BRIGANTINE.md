@@ -6,11 +6,15 @@
 
 海盗开局旗舰和宝船护航舰共用双桅船船型，具有控制区，能远射、招募船员、夺船和派人登陆。
 
+**[命名与继承](../cli/units.md#命名与继承)**　旗舰标识与舰名分开核对。只给当前由本方控制的船申请命名。规则表未列后续升级。仅在情景允许同型合编时，比对两方原名和存活者名称。
+
+命名仅完成规则核查与离线模拟。该情景不支持单机模式，本轮没有实测此单位的首次命名、再次改名或合编继承。
+
 **确认边界**
 
 「已扣船员但未见新单位，禁止重发」时，状态从「派出船员」转为「原请求效果待核」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,15 @@ flowchart TD
     s9["移动耗尽或特技冷却"]
     s10["原请求效果待核"]
     s11["原船身份失效"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
+    s17["逐一核对原自定义名"]
+    s18["保留原名"]
+    s19["未保留原名"]
+    s20["名称继承未知"]
     s0 -.->|"开局授予旗舰能力、<br/>额外耐久和船员"| s1
     s0 -.->|"宝船护航或亨利·摩根登场"| s2
     s1 -->|"按完整 ID<br/>读取旗舰标识与船员"| s3
@@ -45,8 +58,20 @@ flowchart TD
     s6 -->|"已扣船员但未见新单位，<br/>禁止重发"| s10
     s10 -->|"同回合原请求补齐创建与<br/>消耗证据"| s3
     s3 -.->|"沉没或破产哗变，原<br/>ID 不再可用"| s11
+    s3 -.->|"按本舰完整编号查名"| s12
+    s12 -.->|"未获许可或资格未知"| s13
+    s12 -.->|"与现名相同，不发命令"| s15
+    s12 -.->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -.->|"再申请改名，重查许可"| s12
+    s15 -.->|"若情景允许合编，<br/>核对双方与存活者"| s17
+    s17 -.->|"仍为同一自定义名"| s18
+    s17 -.->|"换名或变为默认名"| s19
+    s17 -.->|"原为默认名或证据不全"| s20
 ```
 
-游戏规则与界面　`PiratesScenario_Units.xml` · `PiratesScenario_UnitAbilities.xml` · `PiratesScenario_StartScript.lua`
+游戏规则与界面　`PiratesScenario_Units.xml` · `PiratesScenario_UnitAbilities.xml` · `PiratesScenario_StartScript.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[scenario_actions.py](../../src/civ_mcp/lua/scenario_actions.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_pirate_combat.py](../../tests/test_pirate_combat.py)
+仓库实现与验证　[scenario_actions.py](../../src/civ_mcp/lua/scenario_actions.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_pirate_combat.py](../../tests/test_pirate_combat.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

@@ -6,11 +6,15 @@
 
 贝奥武夫忽略丘陵额外移动消耗，可用挑战直接消灭相邻且战斗力较低的敌军。
 
+**[命名与继承](../cli/units.md#命名与继承)**　贝奥武夫无法积累经验。召回后重新核对本次出场的编号和名称。规则表未列后续升级。《风云变幻》禁用同型合编。
+
+命名实测记录　三模式测试局第 1 回合，单位 458758 在 1 级时不能命名。用调试器补经验并经原生命令晋升后，在 3 级时命名为「星河146号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「回执丢失、移除或消耗证据不足」时，状态从「已请求挑战」转为「结果未知，禁止重发」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,11 @@ flowchart TD
     s9["次数耗尽，仍可近战"]
     s10["阵亡或寿命归零"]
     s11["史诗入碑，信物留遗址"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
     s0 -.->|"率先完成纪念碑奉献项目"| s1
     s1 -->|"核实所属、完整 ID、<br/>类型和寿命"| s2
     s2 -->|"原生许可且回读已到目标城"| s3
@@ -45,8 +54,16 @@ flowchart TD
     s9 -.->|"战死或寿命耗尽"| s10
     s10 -.->|"仅首次离场产生两件遗物"| s11
     s10 -.->|"原主在原城用信仰召回，<br/>每时代一次"| s1
+    s2 -->|"不获常规经验，<br/>仍查原生许可"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
 ```
 
-游戏规则与界面　`Babylon_Heroes_MODE.xml` · `WorldInput.lua` · `UnitPanel.lua`
+游戏规则与界面　`Babylon_Heroes_MODE.xml` · `WorldInput.lua` · `UnitPanel.lua` · `Babylon_Heroes_XP2_MODE.xml`
 
-仓库实现与验证　[beowulf.py](../../src/civ_mcp/lua/beowulf.py) · [trader_actions.py](../../src/civ_mcp/lua/trader_actions.py) · [test_hero_beowulf.py](../../tests/test_hero_beowulf.py)
+仓库实现与验证　[beowulf.py](../../src/civ_mcp/lua/beowulf.py) · [trader_actions.py](../../src/civ_mcp/lua/trader_actions.py) · [test_hero_beowulf.py](../../tests/test_hero_beowulf.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

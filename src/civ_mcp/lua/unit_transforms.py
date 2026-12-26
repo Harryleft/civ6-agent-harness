@@ -2,6 +2,7 @@ import re
 
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, native_integer
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, j, one_row
+from civ_mcp.lua.unit_names import LUA_NAME_TRANSFER, name_transfer
 
 _CTX = W_CORE + '\nlocal number,unitFor=wNum,wUnit\n'
 
@@ -76,6 +77,7 @@ local armed,source=pcall(function()
  end)
  -- Installing observers and enumerating units call back into the engine.
  -- A different quote or roster invalidates both the price and replacement proof.
+ r.beforeName=nameSnapshot(unitFor(r.owner,r.id,nil,true))
  local owned=roster(r.owner)
  for id in pairs(owned) do assert(r.owned[id],"ROSTER_CHANGED") end
  for id in pairs(r.owned) do assert(owned[id],"ROSTER_CHANGED") end
@@ -97,36 +99,45 @@ r.entered=true
 local result=UnitManager.RequestCommand(source,r.command,{{}})
 -- A rejected or unreadable return cannot certify this request, even if later state matches.
 r.returned=result==nil or result==true
-print("OK:UNIT_UPGRADE_REQUESTED|"..r.id)''', _CTX, LUA_GAME_TERMINAL)
+print("OK:UNIT_UPGRADE_REQUESTED|"..r.id)''', _CTX, LUA_GAME_TERMINAL, LUA_NAME_TRANSFER)
 
 
 def build_upgrade_query(unit_id: int, token: str) -> str:
     return emit(f'''
 local r=__civmcpUpgrade
-local ok,id,details=pcall(function()
+local ok,id,details,after=pcall(function()
  assert(type(r)=="table" and r.token=={j(token)} and r.requested=={unit_id})
  assert(sameScope(r) and r.entered==true and r.returned==true and UI.IsGameCoreBusy()==false)
  local original,id,details=UnitManager.GetUnit(r.owner,r.id%65536),r.id,"type:"..r.before.."->"..r.target
  local replaced=not (original and original:GetID()==r.id)
- if not replaced then assert(original:GetOwner()==r.owner and original:GetType()==r.target
-    and original:GetX()==r.x and original:GetY()==r.y)
- else
+ if replaced then
   assert(r.stage=="UPGRADED" and not r.chainInvalid and not r.uncertain)
   assert(scopeIndex(r.newID) and r.newID~=r.id and r.owned[r.id] and not r.owned[r.newID])
-  local rep=unitFor(r.owner,r.newID);assert(rep:GetID()==r.newID and rep:GetType()==r.target and rep:GetX()==r.x and rep:GetY()==r.y)
   id=r.newID;details=details..",old_unit:"..r.id..",replacement:confirmed"
  end
+ local function resultUnit()
+  local unit=unitFor(r.owner,id,nil,true)
+  assert(unit:GetType()==r.target and unit:GetX()==r.x and unit:GetY()==r.y)
+  return unit
+ end
+ local after=nameSnapshot(resultUnit())
  assert(number(Players[r.owner]:GetTreasury():GetGoldBalance())==r.balance-r.cost)
  if r.resource>=0 then
   local stock=wInt(Players[r.owner]:GetResources():GetResourceAmount(r.resource),0)
   if replaced then details=details..",resource_quote:"..r.resourceCost..",resource_net_change:"..(stock-r.stock)
   else assert(stock==r.stock-r.resourceCost) end
  end
- assert(UI.IsGameCoreBusy()==false and sameScope(r));if replaced then assert(r.stage=="UPGRADED" and not r.chainInvalid and not r.uncertain) end
- return id,details
+ resultUnit()
+ if replaced then
+  local old=UnitManager.GetUnit(r.owner,r.id%65536)
+  assert((not old or old:GetID()~=r.id) and r.stage=="UPGRADED" and not r.chainInvalid and not r.uncertain)
+ end
+ assert(UI.IsGameCoreBusy()==false and sameScope(r))
+ return id,details,after
 end)
 if ok then wRetire(r);print("UNIT_TRANSFORM_CONFIRMED|{token}|{unit_id}|UPGRADED|"..id.."|"..details)
-else print("UNIT_TRANSFORM_OBSERVED|{token}|UNKNOWN") end''', _CTX)
+ if type(r.beforeName)=="string" then print("UNIT_NAME_TRANSFER|"..r.token.."|"..r.beforeName.."|"..after) end
+else print("UNIT_TRANSFORM_OBSERVED|{token}|UNKNOWN") end''', _CTX, LUA_NAME_TRANSFER)
 
 
 def parse_confirmation(lines: list[str], token: str, unit_id: int, result: str,
@@ -160,7 +171,10 @@ def parse_confirmation(lines: list[str], token: str, unit_id: int, result: str,
     # Short requests identify a slot. A full request also binds its generation.
     if (source % 65536 if unit_id < 65536 else source) != unit_id:
         return None
-    return f'{result}|unit:{reported}|{detail}' + ('|Use dismiss_popup if a stale promotion notification remains.' if result == 'PROMOTED' else '')
+    message = f'{result}|unit:{reported}|{detail}'
+    if result == "UPGRADED":
+        return name_transfer(message, lines, token, (source,), reported)
+    return message + ('|Use dismiss_popup if a stale promotion notification remains.' if result == 'PROMOTED' else '')
 
 
 def build_delete(unit_id: int, token: str) -> str:

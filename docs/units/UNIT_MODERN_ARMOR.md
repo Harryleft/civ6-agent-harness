@@ -6,11 +6,15 @@
 
 现代坦克以重骑兵特性忽略控制区，晋升“突破”后可在移动力允许时再攻。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查现代坦克的原名和许可。获准后再用 `unit name ID NAME` 提交新名。规则表未列后续升级。编成军团或军队后，分别比对两个原名和存活者名称。
+
+命名实测记录　苏美尔第 186 回合，单位 8388670 在 3 级时命名为「星河50号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「一方消失但缺少成军事件」时，状态从「军团与同型单位申请合编」转为「原请求待回读」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -27,6 +31,15 @@ flowchart TD
     s10["集团军幸存者"]
     s11["原请求待回读"]
     s12["旧身份失效或确认阵亡"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
+    s18["逐一核对原自定义名"]
+    s19["保留原名"]
+    s20["未保留原名"]
+    s21["名称继承未知"]
     s0 -->|"坦克升级后核对类型与<br/>完整 ID"| s2
     s0 -.->|"复合材料解锁，<br/>按规则需石油"| s1
     s1 -->|"名册出现有效完整<br/>ID 与类型"| s2
@@ -46,8 +59,22 @@ flowchart TD
     s2 -->|"同型候选与编队命令获准"| s9
     s9 -->|"一方消失但缺少成军事件"| s11
     s11 -->|"成军和移除事件齐全，<br/>核实幸存 ID 与军阶"| s10
+    s2 -->|"按本方完整编号查名"| s13
+    s3 -.->|"晋升后重查许可"| s13
+    s13 -->|"未获许可或资格未知"| s14
+    s13 -->|"与现名相同，不发命令"| s16
+    s13 -->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -->|"再申请改名，重查许可"| s13
+    s10 -.->|"仅合编成功后，<br/>核对双方与存活者"| s18
+    s16 -.->|"编成军团或军队，<br/>核对双方与存活者"| s18
+    s18 -.->|"仍为同一自定义名"| s19
+    s18 -.->|"换名或变为默认名"| s20
+    s18 -.->|"原为默认名或证据不全"| s21
 ```
 
-游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `SelectedUnit.lua`
+游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `SelectedUnit.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [test_unit_observations.py](../../tests/test_unit_observations.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [test_unit_observations.py](../../tests/test_unit_observations.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

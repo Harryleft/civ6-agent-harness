@@ -6,11 +6,15 @@
 
 波兰翼骑兵近战造成的伤害高于所受伤害时可击退守军，守军无路可退时承受额外伤害。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查翼骑兵的原名和许可。获准后再用 `unit name ID NAME` 提交新名。升级路线可通往[坦克](UNIT_TANK.md)。按实际升级结果核对编号和名称。编成军团或军队后，分别比对两个原名和存活者名称。
+
+命名实测记录　埃及第 243 回合，单位 2490386 在 3 级时命名为「星河142号」。同名未重发，换名未获许可。升级后编号为 4325422，名称保留。
+
 **确认边界**
 
 「邻格不可见、隐蔽或编号不符」时，状态从「守军被迫后退」转为「攻击已耗，守军去向未知」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,15 @@ flowchart TD
     s9["回执中断，只查原战斗"]
     s10["确认战斗伤害"]
     s11["翼骑兵身份终止"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
+    s17["逐一核对原自定义名"]
+    s18["保留原名"]
+    s19["未保留原名"]
+    s20["名称继承未知"]
     s0 -.->|"满足用铁等条件，训练、<br/>购买或由骑士升级"| s1
     s1 -->|"读出翼骑兵类型与完整编号"| s2
     s2 -->|"余力耗尽、原生拒绝或<br/>路径跨回合"| s3
@@ -45,8 +58,22 @@ flowchart TD
     s8 -->|"次数已耗，拒绝再次进攻"| s3
     s2 -->|"升级为坦克，回读类型变更"| s11
     s4 -.->|"翼骑兵战死"| s11
+    s2 -->|"按本方完整编号查名"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
+    s15 -->|"另行升级成功，<br/>按实际结果查名"| s17
+    s11 -.->|"仅升级已确认时，<br/>按后继编号查名"| s17
+    s15 -.->|"编成军团或军队，<br/>核对双方与存活者"| s17
+    s17 -->|"仍为同一自定义名"| s18
+    s17 -.->|"换名或变为默认名"| s19
+    s17 -.->|"原为默认名或证据不全"| s20
 ```
 
-游戏规则与界面　`Poland_Jadwiga_GameplayData.xml` · `UnitAbilities.xml` · `UnitFlagManager.lua`
+游戏规则与界面　`Poland_Jadwiga_GameplayData.xml` · `UnitAbilities.xml` · `UnitFlagManager.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[crash_effects.py](../../src/civ_mcp/lua/crash_effects.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_polish_hussar.py](../../tests/test_polish_hussar.py)
+仓库实现与验证　[crash_effects.py](../../src/civ_mcp/lua/crash_effects.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_polish_hussar.py](../../tests/test_polish_hussar.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

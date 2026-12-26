@@ -6,13 +6,17 @@
 
 加利恩帆船被俘后换船主和编号并保留原伤害。私掠交船时分别核对赞助国在原格和备用格接船的证据。
 
+**[命名与继承](../cli/units.md#命名与继承)**　运金舰队编号不能代替单船编号。缴获后按本方新船查询名称。规则表未列后续升级。仅在情景允许同型合编时，比对两方原名和存活者名称。
+
+命名仅完成规则核查与离线模拟。该情景不支持单机模式，本轮没有实测此单位的首次命名、再次改名或合编继承。
+
 **确认边界**
 
 - 原格建船失败后，脚本按顺序检查目标周围五格内地块的通行、水域、区域与领地条件。占用检查传入的是 `pTargetPlot`，该函数没有给它赋值。不能据此预测哪一格会接船。
 - 原格和备用格都要复核当前赞助国、新船完整编号、出生格和名册。备用格还要求原船移除后只有一艘候选船入列，继承原伤害，新船和执行船依次耗尽移动力，执行船所在地出现交船提示，随后执行船激活。原格允许缺少可选提示。
 - 缺关键事件、赞助国变更、同一时段多船入列、移船或编号冲突时保留未知，只复查原请求。建船失败也可能收到金币。历史日志未找到可核对事件顺序的实战样本。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -31,6 +35,15 @@ flowchart TD
     s12["赞助国在原格接船"]
     s13["脚本另选出生格"]
     s14["赞助国在备用格接船"]
+    s15["核对原名与命名许可"]
+    s16["未提交命名"]
+    s17["命名待回读"]
+    s18["目标名称已确认"]
+    s19["命名结果未知"]
+    s20["逐一核对原自定义名"]
+    s21["保留原名"]
+    s22["未保留原名"]
+    s23["名称继承未知"]
     s0 -->|"可见且运金标记、<br/>舰队编号齐全"| s1
     s0 -->|"可见且有海盗编号与<br/>恶名分值"| s2
     s0 -->|"己方完整编号、位置与<br/>行动状态可读"| s3
@@ -53,8 +66,20 @@ flowchart TD
     s13 -->|"事件缺失、移船或<br/>多个新编号，暂不确认"| s10
     s3 -.->|"破产叛变选中该船，<br/>原身份终止"| s11
     s9 -->|"原船移除，新船出生格与<br/>现位置吻合"| s12
+    s3 -.->|"按本舰完整编号查名"| s15
+    s15 -.->|"未获许可或资格未知"| s16
+    s15 -.->|"与现名相同，不发命令"| s18
+    s15 -.->|"规则集与单位都允许，<br/>提交新名"| s17
+    s17 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s18
+    s17 -.->|"回读不符或证据不足"| s19
+    s19 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s18
+    s18 -.->|"再申请改名，重查许可"| s15
+    s18 -.->|"若情景允许合编，<br/>核对双方与存活者"| s20
+    s20 -.->|"仍为同一自定义名"| s21
+    s20 -.->|"换名或变为默认名"| s22
+    s20 -.->|"原为默认名或证据不全"| s23
 ```
 
-游戏规则与界面　`PiratesScenario_Units.xml` · `PiratesScenario_PropKeys.lua` · `PiratesScenario_StartScript.lua` · `PiratesScenario_UnitCommands.lua:532–617` · `UnitFlagManager.lua:2047–2064` · `WorldViewPlotMessages.lua:197–234`
+游戏规则与界面　`PiratesScenario_Units.xml` · `PiratesScenario_PropKeys.lua` · `PiratesScenario_StartScript.lua` · `PiratesScenario_UnitCommands.lua:532–617` · `UnitFlagManager.lua:2047–2064` · `WorldViewPlotMessages.lua:197–234` · `UnitPanel.lua`
 
-仓库实现与验证　[scenario_actions.py](../../src/civ_mcp/lua/scenario_actions.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_scenario_actions.py](../../tests/test_scenario_actions.py)
+仓库实现与验证　[scenario_actions.py](../../src/civ_mcp/lua/scenario_actions.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_scenario_actions.py](../../tests/test_scenario_actions.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

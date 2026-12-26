@@ -6,11 +6,15 @@
 
 腓尼基的海军近战船替代桨帆船，附近己方商人在海上可获防劫掠保护。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查双层桨座战船的原名和许可。获准后再用 `unit name ID NAME` 提交新名。升级路线可通往[轻快帆船](UNIT_CARAVEL.md)。按实际升级结果核对编号和名称。编成舰队或无敌舰队后，分别比对两艘船的原名和存活舰名。
+
+命名实测记录　苏美尔第 186 回合，单位 12189816 在 3 级时命名为「星河129号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「读取异常或能力编号无法解析」时，状态从「回读在途商人能力」转为「保护状态未知」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -27,6 +31,15 @@ flowchart TD
     s10["保护状态未知"]
     s11["升级为轻快帆船"]
     s12["原舰沉没或解散"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
+    s18["逐一核对原自定义名"]
+    s19["保留原名"]
+    s20["未保留原名"]
+    s21["名称继承未知"]
     s0 -.->|"符合城市条件后生产或<br/>金币购买"| s1
     s1 -->|"本方完整标识、<br/>船型及行动力可读"| s2
     s1 -.->|"无需主动护航命令"| s6
@@ -46,8 +59,22 @@ flowchart TD
     s6 -->|"读取异常或能力编号无<br/>法解析"| s10
     s10 -->|"重查商路，不发命令"| s6
     s8 -.->|"船或商人移动后重新判定"| s6
+    s2 -->|"按本舰完整编号查名"| s13
+    s13 -->|"未获许可或资格未知"| s14
+    s13 -->|"与现名相同，不发命令"| s16
+    s13 -->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -->|"再申请改名，重查许可"| s13
+    s16 -.->|"另行升级成功，<br/>按实际结果查名"| s18
+    s11 -.->|"仅升级已确认时，<br/>按后继编号查名"| s18
+    s16 -.->|"编成舰队或无敌舰队，<br/>核对双方与存活者"| s18
+    s18 -.->|"仍为同一自定义名"| s19
+    s18 -.->|"换名或变为默认名"| s20
+    s18 -.->|"原为默认名或证据不全"| s21
 ```
 
-游戏规则与界面　`Expansion2_Units_Major.xml` · `Expansion2_UnitAbilities_Major.xml` · `Expansion2_UnitAbilities.xml`
+游戏规则与界面　`Expansion2_Units_Major.xml` · `Expansion2_UnitAbilities_Major.xml` · `Expansion2_UnitAbilities.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[economy.py](../../src/civ_mcp/lua/economy.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_trader_protection.py](../../tests/test_trader_protection.py)
+仓库实现与验证　[economy.py](../../src/civ_mcp/lua/economy.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_trader_protection.py](../../tests/test_trader_protection.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

@@ -78,4 +78,4 @@ https://github.com/Harryleft/civ6-agent-harness
 
 遇到动作超时，先用 `pending` 查原请求，避免重复执行。运行时会核对 SQLite 中的回执，并用随包提供的查询逻辑复核外部知识库结果。
 
-2026 年 12 月 26 日的[运行时核验](docs/specs/runtime-system/report.html)覆盖 [225 条规约](docs/specs/runtime-system/obligations.csv)的入口判断及部分操作路径。581 条 Lean 定理通过公理依赖检查，完整实现等价证明为 **0/225**。
+2026 年 12 月 26 日的[运行时核验](docs/specs/runtime-system/report.html)覆盖 [227 条规约](docs/specs/runtime-system/obligations.csv)的入口判断及部分操作路径。581 条 Lean 定理通过公理依赖检查，完整实现等价证明为 **0/227**。

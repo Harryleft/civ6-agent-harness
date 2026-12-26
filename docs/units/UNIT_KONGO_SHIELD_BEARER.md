@@ -6,11 +6,15 @@
 
 刚果以奥姆本巴替代剑客，穿行树林和雨林时视野可穿透林木，防御远程攻击时获得战斗力加成。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查奥姆本巴的原名和许可。获准后再用 `unit name ID NAME` 提交新名。升级路线可通往[披甲战士](UNIT_MAN_AT_ARMS.md)。按实际升级结果核对编号和名称。编成军团或军队后，分别比对两个原名和存活者名称。
+
+命名实测记录　苏美尔第 186 回合，单位 10616928 在 3 级时命名为「星河91号」。同名未重发，换名未获许可。升级后编号为 14483611，名称保留。
+
 **确认边界**
 
 「战斗记录冲突或移除身份不明」时，状态从「近战迎敌或攻城」转为「结果待回读」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,15 @@ flowchart TD
     s9["结果待回读"]
     s10["攻城阵亡"]
     s11["升级为披甲战士"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
+    s17["逐一核对原自定义名"]
+    s18["保留原名"]
+    s19["未保留原名"]
+    s20["名称继承未知"]
     s0 -->|"获准训练，队首匹配"| s1
     s1 -.->|"训练完成，单位出现在名册"| s2
     s0 -->|"金币购买，扣款与<br/>新单位匹配"| s2
@@ -45,8 +58,22 @@ flowchart TD
     s9 -->|"补齐攻城移除证据，不重发"| s10
     s2 -->|"升级换号、目标类型与<br/>费用相符"| s11
     s2 -->|"升级缺事件，<br/>重试只核验原请求"| s9
+    s2 -->|"按本方完整编号查名"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
+    s15 -->|"另行升级成功，<br/>按实际结果查名"| s17
+    s11 -.->|"仅升级已确认时，<br/>按后继编号查名"| s17
+    s15 -.->|"编成军团或军队，<br/>核对双方与存活者"| s17
+    s17 -->|"仍为同一自定义名"| s18
+    s17 -.->|"换名或变为默认名"| s19
+    s17 -.->|"原为默认名或证据不全"| s20
 ```
 
-游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `WorldInput.lua`
+游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `WorldInput.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [item_purchase.py](../../src/civ_mcp/lua/item_purchase.py) · [test_partial_move_witness.py](../../tests/test_partial_move_witness.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [item_purchase.py](../../src/civ_mcp/lua/item_purchase.py) · [test_partial_move_witness.py](../../tests/test_partial_move_witness.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

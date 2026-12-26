@@ -6,11 +6,15 @@
 
 无人机按单位标签和位置列出射程或轰击支援候选，实际射程与战斗预览须另查接收单位。
 
+**[命名与继承](../cli/units.md#命名与继承)**　《风云变幻》关闭了无人机的经验获取。按支援单位本身的编号查命名许可。规则表未列后续升级。护卫编队不按同型合编处理。
+
+命名实测记录　苏美尔第 186 回合，单位 9109577 在 1 级时未获命名许可，未发出命令。
+
 **确认边界**
 
 - 当前读数无法将原生总修正唯一归因到某架无人机，多个来源的叠加效果未核实。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,11 @@ flowchart TD
     s9["炮击结果已回读"]
     s10["支援证据未知"]
     s11["原无人机离场"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
     s0 -.->|"生产或购买后出现在地图"| s2
     s0 -->|"气球升级已提交但回包丢失"| s1
     s1 -->|"仅回读替换事件、新<br/>ID 和扣款"| s2
@@ -45,8 +54,16 @@ flowchart TD
     s10 -->|"重新读取完整的同一帧证据"| s5
     s2 -->|"删除事件匹配或原<br/>ID 不再可见"| s11
     s9 -->|"炮击未消耗无人机"| s2
+    s2 -->|"不获常规经验，<br/>仍查原生许可"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -.->|"与现名相同，不发命令"| s15
+    s12 -.->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -.->|"再申请改名，重查许可"| s12
 ```
 
-游戏规则与界面　`Expansion1_Units.xml` · `UnitAbilities.xml` · `Expansion1_UnitAbilities.xml`
+游戏规则与界面　`Expansion1_Units.xml` · `UnitAbilities.xml` · `Expansion1_UnitAbilities.xml` · `Expansion2_Units.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [test_unit_support.py](../../tests/test_unit_support.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [test_unit_support.py](../../tests/test_unit_support.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

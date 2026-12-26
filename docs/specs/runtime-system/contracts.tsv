@@ -71,6 +71,7 @@ get_trade_origins	read	指定商人与可转移的己方起点城市对应
 get_trade_routes	read	活跃路线端点、所属玩家和容量有证据
 get_turn_status	read	核心与界面读数一致且无错误方可判断就绪
 get_unit_formations	read	原单位和合编候选身份、等级及资格对应
+get_unit_naming	read	核对本方完整单位编号、原生名称和命名许可，区分拒绝与未知
 get_unit_promotions	read	晋升候选、前置和原单位身份对应
 get_unit_status	read	绑定完整单位编号与当次可观察的身份、次数和能力
 get_units	read	仅返回当前玩家单位，未读全时标记不完整
@@ -87,6 +88,7 @@ load_game_save	write	加载绑定指定存档，区分发起、就绪和验证
 load_save	write	加载绑定经核实的存档索引，防止索引变化
 load_save_from_menu	write	显式存档名称和所选菜单项一致
 name_rock_band	write	原乐队回读的名字与指定文本相同
+name_unit	write	仅在原生许可时命名，原军事单位回读与请求名称一致，同名不重复提交
 negotiate_incoming_trade	write	绑定原对手和复核标识，不能作用于替换后的交易
 open_world_congress	write	原会期打开且阶段仍匹配
 patronize_great_person	write	原伟人赞助证据绑定支付货币与招募结果
@@ -125,7 +127,7 @@ set_city_production/UNIT	write	绑定原城市与队列中的目标单位
 set_policies	write	政策配置与原请求的槽位逐项相符
 set_research/civic	write	市政队列目标一致，不能误改科技
 set_research/tech	write	科技队列目标一致，不能误改市政
-set_unit_formation	write	原单位与合编对象身份及存续单位等级对应
+set_unit_formation	write	原单位与合编对象身份及存续单位等级对应，按双方原名与存续单位回读核对名称
 silo_strike	write	绑定原城市、发射井、游戏装置类型、目标格与库存消耗
 skip_remaining_units	write	逐单位核查可跳过状态，区分部分完成
 spy_action/escape	write	间谍和原逃脱选择绑定目标路线
@@ -223,4 +225,4 @@ unit_action/unit_shield	write	核对原情景单位的护盾状态
 unit_action/visit_tavern	write	核对原海盗单位与酒馆访问证据
 unit_action/wake	write	原单位已唤醒
 unit_action/wonder_production	write	指定单位消耗与原奇观生产变化对应
-upgrade_unit	write	原单位升级后的身份和类型有对应证据
+upgrade_unit	write	原单位升级后的身份和类型有对应证据，名称继承需另有前后回读

@@ -121,6 +121,7 @@ def spec_get_trade_origins : List Param := [⟨"unit_id", .integer (some (0)) no
 def spec_get_trade_routes : List Param := []
 def spec_get_turn_status : List Param := []
 def spec_get_unit_formations : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
+def spec_get_unit_naming : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
 def spec_get_unit_promotions : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
 def spec_get_unit_status : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩]
 def spec_get_units : List Param := []
@@ -137,6 +138,7 @@ def spec_load_game_save : List Param := [⟨"save_name", .text 0, none⟩, ⟨"s
 def spec_load_save : List Param := [⟨"save_index", .integer (some (0)) none, none⟩]
 def spec_load_save_from_menu : List Param := [⟨"save_name", .nullable (.text 0), some (.null)⟩]
 def spec_name_rock_band : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩, ⟨"band_name", .text 0, none⟩]
+def spec_name_unit : List Param := [⟨"unit_id", .integer (some (0)) none, none⟩, ⟨"name", .text 0, none⟩]
 def spec_negotiate_incoming_trade : List Param := [⟨"other_player_id", .integer (some (0)) none, none⟩, ⟨"expected_fingerprint", .text 0, none⟩, ⟨"our_gold", .nullable (.integer none none), some (.null)⟩, ⟨"their_gold", .nullable (.integer none none), some (.null)⟩, ⟨"our_gpt", .nullable (.integer none none), some (.null)⟩, ⟨"their_gpt", .nullable (.integer none none), some (.null)⟩, ⟨"mode", .text 0, some (.text "inspect")⟩]
 def spec_open_world_congress : List Param := []
 def spec_patronize_great_person : List Param := [⟨"individual_id", .integer (some (0)) none, none⟩, ⟨"yield_type", .text 0, some (.text "YIELD_GOLD")⟩]
@@ -243,6 +245,7 @@ def signatures : List (String × List Param) := [
   ("get_trade_routes", spec_get_trade_routes),
   ("get_turn_status", spec_get_turn_status),
   ("get_unit_formations", spec_get_unit_formations),
+  ("get_unit_naming", spec_get_unit_naming),
   ("get_unit_promotions", spec_get_unit_promotions),
   ("get_unit_status", spec_get_unit_status),
   ("get_units", spec_get_units),
@@ -259,6 +262,7 @@ def signatures : List (String × List Param) := [
   ("load_save", spec_load_save),
   ("load_save_from_menu", spec_load_save_from_menu),
   ("name_rock_band", spec_name_rock_band),
+  ("name_unit", spec_name_unit),
   ("negotiate_incoming_trade", spec_negotiate_incoming_trade),
   ("open_world_congress", spec_open_world_congress),
   ("patronize_great_person", spec_patronize_great_person),
@@ -371,6 +375,7 @@ def formalsByEntry : List (String × List Param) := [
   ("get_trade_routes", spec_get_trade_routes),
   ("get_turn_status", spec_get_turn_status),
   ("get_unit_formations", spec_get_unit_formations),
+  ("get_unit_naming", spec_get_unit_naming),
   ("get_unit_promotions", spec_get_unit_promotions),
   ("get_unit_status", spec_get_unit_status),
   ("get_units", spec_get_units),
@@ -387,6 +392,7 @@ def formalsByEntry : List (String × List Param) := [
   ("load_save", spec_load_save),
   ("load_save_from_menu", spec_load_save_from_menu),
   ("name_rock_band", spec_name_rock_band),
+  ("name_unit", spec_name_unit),
   ("negotiate_incoming_trade", spec_negotiate_incoming_trade),
   ("open_world_congress", spec_open_world_congress),
   ("patronize_great_person", spec_patronize_great_person),
@@ -526,7 +532,7 @@ def formalsByEntry : List (String × List Param) := [
   ("upgrade_unit", spec_upgrade_unit)
 ]
 
-def permittedChildren : List String := ["add_belief", "appoint_governor", "assign_governor", "change_government", "choose_artifact", "choose_dedication", "choose_pantheon", "city_action", "close_diplomacy_session", "dismiss_popup", "form_alliance", "found_religion", "get_air_targets", "get_artifact_choices", "get_builder_tasks", "get_cities", "get_city_growth", "get_city_production", "get_city_states", "get_city_workforce", "get_city_yields", "get_coastal_raid_targets", "get_combat_preview", "get_decision_context", "get_dedications", "get_diplomacy", "get_district_advisor", "get_empire_resources", "get_formation_production", "get_game_overview", "get_game_snapshot", "get_global_settle_advisor", "get_governors", "get_gp_advisor", "get_great_people", "get_heroes", "get_knowledge", "get_map_area", "get_mode_actions", "get_notifications", "get_pantheon_beliefs", "get_pathing_estimate", "get_pending_diplomacy", "get_pending_trades", "get_policies", "get_public_report", "get_purchasable_tiles", "get_religion_beliefs", "get_religion_defense", "get_religion_spread", "get_rock_band_status", "get_runtime_status", "get_scenario_unit_actions", "get_settle_advisor", "get_spies", "get_strategic_map", "get_tech_civics", "get_trade_destinations", "get_trade_options", "get_trade_origins", "get_trade_routes", "get_turn_status", "get_unit_formations", "get_unit_promotions", "get_unit_status", "get_units", "get_victory_progress", "get_wmd_status", "get_wonder_advisor", "get_world_congress", "keep_envoys", "name_rock_band", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "promote_governor", "promote_unit", "propose_peace", "propose_trade", "purchase_item", "purchase_tile", "queue_wc_votes", "recruit_great_person", "reject_great_person", "respond_to_diplomacy", "respond_to_trade", "review_governor_idle", "search_knowledge", "search_research", "send_diplomatic_action", "send_envoy", "set_city_focus", "set_city_production", "set_policies", "set_research", "set_unit_formation", "silo_strike", "skip_remaining_units", "spy_action", "train_formation", "unit_action", "upgrade_unit"]
+def permittedChildren : List String := ["add_belief", "appoint_governor", "assign_governor", "change_government", "choose_artifact", "choose_dedication", "choose_pantheon", "city_action", "close_diplomacy_session", "dismiss_popup", "form_alliance", "found_religion", "get_air_targets", "get_artifact_choices", "get_builder_tasks", "get_cities", "get_city_growth", "get_city_production", "get_city_states", "get_city_workforce", "get_city_yields", "get_coastal_raid_targets", "get_combat_preview", "get_decision_context", "get_dedications", "get_diplomacy", "get_district_advisor", "get_empire_resources", "get_formation_production", "get_game_overview", "get_game_snapshot", "get_global_settle_advisor", "get_governors", "get_gp_advisor", "get_great_people", "get_heroes", "get_knowledge", "get_map_area", "get_mode_actions", "get_notifications", "get_pantheon_beliefs", "get_pathing_estimate", "get_pending_diplomacy", "get_pending_trades", "get_policies", "get_public_report", "get_purchasable_tiles", "get_religion_beliefs", "get_religion_defense", "get_religion_spread", "get_rock_band_status", "get_runtime_status", "get_scenario_unit_actions", "get_settle_advisor", "get_spies", "get_strategic_map", "get_tech_civics", "get_trade_destinations", "get_trade_options", "get_trade_origins", "get_trade_routes", "get_turn_status", "get_unit_formations", "get_unit_naming", "get_unit_promotions", "get_unit_status", "get_units", "get_victory_progress", "get_wmd_status", "get_wonder_advisor", "get_world_congress", "keep_envoys", "name_rock_band", "name_unit", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "promote_governor", "promote_unit", "propose_peace", "propose_trade", "purchase_item", "purchase_tile", "queue_wc_votes", "recruit_great_person", "reject_great_person", "respond_to_diplomacy", "respond_to_trade", "review_governor_idle", "search_knowledge", "search_research", "send_diplomatic_action", "send_envoy", "set_city_focus", "set_city_production", "set_policies", "set_research", "set_unit_formation", "silo_strike", "skip_remaining_units", "spy_action", "train_formation", "unit_action", "upgrade_unit"]
 
 -- The tool list is filtered by the active server. Domain validation may
 -- reject a well-typed command. Neither can authorize a schema violation.

@@ -6,11 +6,15 @@
 
 装甲舰近战攻城。预览区分城墙与驻军伤害，战后另验破墙和占城。升级驱逐舰另查石油报价。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查装甲舰的原名和许可。获准后再用 `unit name ID NAME` 提交新名。升级路线可通往[驱逐舰](UNIT_DESTROYER.md)。按实际升级结果核对编号和名称。编成舰队或无敌舰队后，分别比对两艘船的原名和存活舰名。
+
+命名实测记录　苏美尔第 186 回合，单位 9437262 在 3 级时命名为「星河68号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「未见新舰或付款证据」时，状态从「已请求升级驱逐舰」转为「结果未知，原请求回读」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -27,6 +31,15 @@ flowchart TD
     s10["确认原舰被移除"]
     s11["已请求升级驱逐舰"]
     s12["确认驱逐舰身份"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
+    s18["逐一核对原自定义名"]
+    s19["保留原名"]
+    s20["未保留原名"]
+    s21["名称继承未知"]
     s0 -.->|"生产或按原生升级报价取得"| s1
     s1 -->|"完整编号、舰型和行动<br/>余量可读"| s2
     s2 -->|"本局规则列出煤维护"| s3
@@ -46,8 +59,22 @@ flowchart TD
     s11 -->|"未见新舰或付款证据"| s7
     s7 -->|"匹配替换事件、<br/>新编号和扣款"| s12
     s11 -->|"原地换型且报价与实扣一致"| s12
+    s2 -->|"按本舰完整编号查名"| s13
+    s13 -->|"未获许可或资格未知"| s14
+    s13 -->|"与现名相同，不发命令"| s16
+    s13 -->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -->|"再申请改名，重查许可"| s13
+    s16 -.->|"另行升级成功，<br/>按实际结果查名"| s18
+    s12 -.->|"仅升级已确认时，<br/>按后继编号查名"| s18
+    s16 -.->|"编成舰队或无敌舰队，<br/>核对双方与存活者"| s18
+    s18 -.->|"仍为同一自定义名"| s19
+    s18 -.->|"换名或变为默认名"| s20
+    s18 -.->|"原为默认名或证据不全"| s21
 ```
 
-游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `ToolTipLoader_Expansion2.lua`
+游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `ToolTipLoader_Expansion2.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[combat_preview.py](../../src/civ_mcp/lua/combat_preview.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_battering_ram_preview.py](../../tests/test_battering_ram_preview.py)
+仓库实现与验证　[combat_preview.py](../../src/civ_mcp/lua/combat_preview.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_battering_ram_preview.py](../../tests/test_battering_ram_preview.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

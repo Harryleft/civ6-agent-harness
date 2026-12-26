@@ -6,11 +6,15 @@
 
 马其顿持盾护卫替代剑客，进攻区域时战力提高，防守时获得更高的支援加成。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查持盾护卫的原名和许可。获准后再用 `unit name ID NAME` 提交新名。升级路线可通往[披甲战士](UNIT_MAN_AT_ARMS.md)。按实际升级结果核对编号和名称。编成军团或军队后，分别比对两个原名和存活者名称。
+
+命名实测记录　埃及第 243 回合，单位 2621460 在 3 级时命名为「星河138号」。同名未重发，换名未获许可。升级后编号为 4456496，名称保留。
+
 **确认边界**
 
 「缺战果、跨回合或身份冲突」时，状态从「提交近战突击」转为「战果未知，保留原请求」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -27,6 +31,15 @@ flowchart TD
     s10["未提交，等待重新判定"]
     s11["确认持盾护卫阵亡"]
     s12["升级为披甲战士"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
+    s18["逐一核对原自定义名"]
+    s19["保留原名"]
+    s20["未保留原名"]
+    s21["名称继承未知"]
     s0 -.->|"训练或购入后读到完整<br/>单位 ID"| s1
     s1 -.->|"受攻击且满足支援条件"| s2
     s2 -.->|"存活并进入己方回合"| s1
@@ -46,8 +59,22 @@ flowchart TD
     s8 -.->|"存活后重读行动余量"| s1
     s9 -.->|"下一回合仍为持盾护卫"| s1
     s1 -->|"升级获准，核实新类型与<br/>扣费"| s12
+    s1 -->|"按本方完整编号查名"| s13
+    s13 -->|"未获许可或资格未知"| s14
+    s13 -->|"与现名相同，不发命令"| s16
+    s13 -->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -->|"再申请改名，重查许可"| s13
+    s16 -->|"另行升级成功，<br/>按实际结果查名"| s18
+    s12 -.->|"仅升级已确认时，<br/>按后继编号查名"| s18
+    s16 -.->|"编成军团或军队，<br/>核对双方与存活者"| s18
+    s18 -->|"仍为同一自定义名"| s19
+    s18 -.->|"换名或变为默认名"| s20
+    s18 -.->|"原为默认名或证据不全"| s21
 ```
 
-游戏规则与界面　`Macedonia_Persia_GameplayData.xml` · `UnitAbilities.xml` · `CityBannerManager.lua`
+游戏规则与界面　`Macedonia_Persia_GameplayData.xml` · `UnitAbilities.xml` · `CityBannerManager.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[district_target.py](../../src/civ_mcp/lua/district_target.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_hypaspist_district.py](../../tests/test_hypaspist_district.py)
+仓库实现与验证　[district_target.py](../../src/civ_mcp/lua/district_target.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_hypaspist_district.py](../../tests/test_hypaspist_district.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

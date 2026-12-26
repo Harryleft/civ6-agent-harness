@@ -6,11 +6,15 @@
 
 朝鲜火车在火药科技解锁，替代野战加农炮，移动后通常须等到下回合才能远射。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查火车的原名和许可。获准后再用 `unit name ID NAME` 提交新名。升级路线可通往[机关枪队](UNIT_MACHINE_GUN.md)。按实际升级结果核对编号和名称。编成军团或军队后，分别比对两个原名和存活者名称。
+
+命名实测记录　埃及第 243 回合，单位 2949145 在 3 级时命名为「星河115号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「提交后回读中断」时，状态从「已请求远程攻击」转为「战果待回读」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -27,6 +31,15 @@ flowchart TD
     s10["城防受损"]
     s11["升级为机关枪队"]
     s12["旧身份失效"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
+    s18["逐一核对原自定义名"]
+    s19["保留原名"]
+    s20["未保留原名"]
+    s21["名称继承未知"]
     s0 -.->|"火药解锁后训练或购买"| s1
     s0 -->|"弩手升级后确认火车新身份"| s2
     s1 -->|"单位类型和完整 ID<br/>可读"| s2
@@ -46,8 +59,22 @@ flowchart TD
     s2 -->|"升级获准，扣费与<br/>新单位确认"| s11
     s2 -->|"单位消失或同槽 ID<br/>已变"| s12
     s11 -->|"替换升级移除旧火车"| s12
+    s2 -->|"按本方完整编号查名"| s13
+    s13 -->|"未获许可或资格未知"| s14
+    s13 -->|"与现名相同，不发命令"| s16
+    s13 -->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -->|"再申请改名，重查许可"| s13
+    s16 -.->|"另行升级成功，<br/>按实际结果查名"| s18
+    s11 -.->|"仅升级已确认时，<br/>按后继编号查名"| s18
+    s16 -.->|"编成军团或军队，<br/>核对双方与存活者"| s18
+    s18 -.->|"仍为同一自定义名"| s19
+    s18 -.->|"换名或变为默认名"| s20
+    s18 -.->|"原为默认名或证据不全"| s21
 ```
 
-游戏规则与界面　`Expansion1_Units_Major.xml` · `Expansion1_UnitAbilities.xml` · `UnitAbilities.xml`
+游戏规则与界面　`Expansion1_Units_Major.xml` · `Expansion1_UnitAbilities.xml` · `UnitAbilities.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [siege.py](../../src/civ_mcp/lua/siege.py) · [test_korean_hwacha.py](../../tests/test_korean_hwacha.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [siege.py](../../src/civ_mcp/lua/siege.py) · [test_korean_hwacha.py](../../tests/test_korean_hwacha.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

@@ -6,11 +6,15 @@
 
 麦迪亚卫士是努比亚情景的近战兵，身处己方领土且位于圣地或其邻格时获得战斗力加成。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用本方麦迪亚卫士的编号查名。圣地和大将军提供的战力加成不代表晋升。规则表未列后续升级。本情景移除了常规合编所需的市政。
+
+命名实测记录　尼罗河情景第 1 回合，单位 327684 由调试器创建，在 3 级时命名为「星河174号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「确认中断或原单位身份失配」时，状态从「提交近战突击」转为「战果待核实」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,11 @@ flowchart TD
     s9["回读双方战损"]
     s10["本回合无法出击"]
     s11["攻城阵亡"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
     s0 -.->|"已解锁亡灵之书且城内<br/>圣地有神社"| s1
     s0 -->|"缺神社且引擎拒绝购兵，<br/>不扣金"| s0
     s1 -.->|"训练完成或金币购入"| s2
@@ -45,8 +54,16 @@ flowchart TD
     s7 -->|"核对攻击次数及双方生<br/>命变化"| s9
     s7 -->|"攻城事件及原卫士移除<br/>均确认"| s11
     s9 -->|"存活但已用完攻击次数"| s10
+    s2 -->|"按本方完整编号查名"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
 ```
 
-游戏规则与界面　`NubiaScenario_GameplayData.xml` · `UnitAbilities.xml` · `UnitPanel.lua`
+游戏规则与界面　`NubiaScenario_GameplayData.xml` · `UnitAbilities.xml` · `UnitPanel.lua` · `UnitCommands.xml` · `NubiaScenario_RemoveData.xml`
 
-仓库实现与验证　[purchase_facts.py](../../src/civ_mcp/lua/purchase_facts.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_medjay.py](../../tests/test_medjay.py)
+仓库实现与验证　[purchase_facts.py](../../src/civ_mcp/lua/purchase_facts.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_medjay.py](../../tests/test_medjay.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

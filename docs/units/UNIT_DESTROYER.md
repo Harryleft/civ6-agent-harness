@@ -6,11 +6,15 @@
 
 驱逐舰被动反隐和防空，按当前视野追踪潜艇，可近战或合编舰队。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查驱逐舰的原名和许可。获准后再用 `unit name ID NAME` 提交新名。规则表未列后续升级。编成舰队或无敌舰队后，分别比对两艘船的原名和存活舰名。
+
+命名实测记录　苏美尔第 186 回合，单位 9502799 在 3 级时命名为「星河69号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「次数减少，潜艇已不可见」时，状态从「攻击已提交」转为「攻击已用，目标去向未知」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -27,6 +31,15 @@ flowchart TD
     s10["舰队或无敌舰队成形"]
     s11["结果未知，保留原请求"]
     s12["旧回合或旧身份失效"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
+    s18["逐一核对原自定义名"]
+    s19["保留原名"]
+    s20["未保留原名"]
+    s21["名称继承未知"]
     s0 -.->|"造舰或购买后入列"| s1
     s0 -->|"升级类型与原生扣费吻合"| s1
     s1 -->|"读取当前能力，缺报留未知"| s2
@@ -46,8 +59,21 @@ flowchart TD
     s9 -->|"合编事件尚未到达"| s11
     s11 -->|"只回读，核实消耗和存<br/>活舰等级"| s10
     s10 -->|"按存活舰完整 ID<br/>继续查询"| s1
+    s1 -->|"按本舰完整编号查名"| s13
+    s13 -->|"未获许可或资格未知"| s14
+    s13 -->|"与现名相同，不发命令"| s16
+    s13 -->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -->|"再申请改名，重查许可"| s13
+    s10 -.->|"仅合编成功后，<br/>核对双方与存活者"| s18
+    s16 -.->|"编成舰队或无敌舰队，<br/>核对双方与存活者"| s18
+    s18 -.->|"仍为同一自定义名"| s19
+    s18 -.->|"换名或变为默认名"| s20
+    s18 -.->|"原为默认名或证据不全"| s21
 ```
 
 游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [combat_evidence.py](../../src/civ_mcp/lua/combat_evidence.py) · [test_submarine_detection.py](../../tests/test_submarine_detection.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [combat_evidence.py](../../src/civ_mcp/lua/combat_evidence.py) · [test_submarine_detection.py](../../tests/test_submarine_detection.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

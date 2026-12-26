@@ -6,11 +6,15 @@
 
 特种部队能空投，也能用优先目标命令越过护卫攻击同格支援单位。
 
+**[命名与继承](../cli/units.md#命名与继承)**　空降后用特种部队的完整编号和新坐标核对名称。规则表未列后续升级。编成军团或军队后，分别比对两个原名和存活者名称。
+
+命名实测记录　苏美尔第 186 回合，单位 7077930 在 3 级时命名为「星河24号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 遇到「跨回合或身份冲突，禁止重发」时，保留「结果未知，仅回读」状态。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,15 @@ flowchart TD
     s9["耗尽后等待下回合"]
     s10["结果未知，仅回读"]
     s11["离图或身份失效"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
+    s17["逐一核对原自定义名"]
+    s18["保留原名"]
+    s19["未保留原名"]
+    s20["名称继承未知"]
     s0 -.->|"游侠升级等来源"| s1
     s1 -->|"名单中完整编号与类型匹配"| s2
     s1 -->|"离图或原槽换人"| s11
@@ -44,8 +57,20 @@ flowchart TD
     s7 -->|"提交空投并回读同一单<br/>位坐标"| s8
     s8 -->|"落点一致，重查剩余动作"| s2
     s8 -->|"原单位或落点未获确认"| s10
+    s1 -->|"按本方完整编号查名"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -->|"与现名相同，不发命令"| s15
+    s12 -->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -->|"再申请改名，重查许可"| s12
+    s15 -.->|"编成军团或军队，<br/>核对双方与存活者"| s17
+    s17 -.->|"仍为同一自定义名"| s18
+    s17 -.->|"换名或变为默认名"| s19
+    s17 -.->|"原为默认名或证据不全"| s20
 ```
 
-游戏规则与界面　`Expansion1_Units.xml` · `Expansion1_UnitAbilities.xml` · `WorldInput_Expansion1.lua`
+游戏规则与界面　`Expansion1_Units.xml` · `Expansion1_UnitAbilities.xml` · `WorldInput_Expansion1.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[air_actions.py](../../src/civ_mcp/lua/air_actions.py) · [priority_target.py](../../src/civ_mcp/lua/priority_target.py) · [test_air_actions.py](../../tests/test_air_actions.py)
+仓库实现与验证　[air_actions.py](../../src/civ_mcp/lua/air_actions.py) · [priority_target.py](../../src/civ_mcp/lua/priority_target.py) · [test_air_actions.py](../../tests/test_air_actions.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

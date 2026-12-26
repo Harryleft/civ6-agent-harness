@@ -6,11 +6,15 @@
 
 军事工程师能铺铁路、修路、清除污染或消耗建造次数加速指定区域与拦洪坝。
 
+**[命名与继承](../cli/units.md#命名与继承)**　《风云变幻》关闭了军事工程师的经验获取。按支援单位本身的编号查命名许可。规则表未列后续升级。护卫编队不按同型合编处理。
+
+命名实测记录　苏美尔第 186 回合，单位 8781892 在 1 级时未获命名许可，未发出命令。
+
 **确认边界**
 
 「丢失响应或效果不全」时，状态从「已请求，等待效果」转为「结果未知，按原请求回读」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,11 @@ flowchart TD
     s9["效果与次数已核实"]
     s10["末次消耗并移除"]
     s11["资格或证据失效"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
     s0 -.->|"军事工程学解锁，<br/>特性可能增加次数"| s1
     s1 -->|"完整单位 ID、位置与<br/>次数可读"| s2
     s1 -->|"次数未知，名册不完整"| s11
@@ -45,8 +54,16 @@ flowchart TD
     s7 -->|"工地生效、进度增加或<br/>完工，次数相符"| s9
     s9 -->|"归零、移除事件与<br/>目标效果一致"| s10
     s9 -->|"单位仍在，下回合重读<br/>次数和工地"| s1
+    s1 -->|"不获常规经验，<br/>仍查原生许可"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -.->|"与现名相同，不发命令"| s15
+    s12 -.->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -.->|"再申请改名，重查许可"| s12
 ```
 
-游戏规则与界面　`Units.xml` · `UnitOperations.xml` · `UnitPanel.lua`
+游戏规则与界面　`Units.xml` · `UnitOperations.xml` · `UnitPanel.lua` · `Expansion2_Units.xml`
 
-仓库实现与验证　[military_engineer.py](../../src/civ_mcp/lua/military_engineer.py) · [tile_actions.py](../../src/civ_mcp/lua/tile_actions.py) · [test_military_engineer.py](../../tests/test_military_engineer.py)
+仓库实现与验证　[military_engineer.py](../../src/civ_mcp/lua/military_engineer.py) · [tile_actions.py](../../src/civ_mcp/lua/tile_actions.py) · [test_military_engineer.py](../../tests/test_military_engineer.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

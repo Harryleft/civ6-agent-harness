@@ -6,11 +6,15 @@
 
 维京情景中由 AI 控制的安达卢西亚轻骑兵忽略敌方控制区，在本土及邻格作战更强，攻击后可用剩余移动力撤离。
 
+**[命名与继承](../cli/units.md#命名与继承)**　安达卢西亚 AI 的雇佣兵不能由玩家命名。仅在假设本方持有时查许可。规则表未列后续升级。本情景移除了常规合编所需的市政。
+
+命名实测记录　维京人情景第 1 回合，单位 720906 由调试器创建，在 3 级时命名为「星河182号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「确认中断，保留原请求」时，状态从「近战或攻城已请求」转为「战果待核」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -27,6 +31,11 @@ flowchart TD
     s10["转移或撤离"]
     s11["等待下回合"]
     s12["攻城单位被移除"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
     s0 -.->|"文明特性解锁训练或<br/>金币购买"| s1
     s1 -->|"玩家视角读到可见敌军"| s2
     s2 -->|"单位不可见，移出威胁列表"| s3
@@ -46,8 +55,17 @@ flowchart TD
     s9 -.->|"已无移动力，不能转移"| s11
     s10 -->|"到位后移动力耗尽"| s11
     s11 -->|"新回合重读原单位及行<br/>动资格"| s4
+    s4 -->|"仅假设本方持有时查名"| s13
+    s2 -.->|"可见敌军无命名权"| s14
+    s13 -->|"未获许可或资格未知"| s14
+    s13 -->|"与现名相同，不发命令"| s16
+    s13 -->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -->|"再申请改名，重查许可"| s13
 ```
 
-游戏规则与界面　`VikingsScenario_Units.xml` · `UnitAbilities.xml`
+游戏规则与界面　`VikingsScenario_Units.xml` · `UnitAbilities.xml` · `UnitPanel.lua` · `UnitCommands.xml` · `VikingsScenario_RemoveData.xml`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_moorish_farfanes.py](../../tests/test_moorish_farfanes.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_moorish_farfanes.py](../../tests/test_moorish_farfanes.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

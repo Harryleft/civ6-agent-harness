@@ -6,11 +6,15 @@
 
 美国以 P-51 替代战斗机，飞行范围更远，对战斗机有战力加成，获经验更快。
 
+**[命名与继承](../cli/units.md#命名与继承)**　按 P-51 本机编号查名。额外经验不足以证明已有命名资格。升级路线可通往[喷气式战斗机](UNIT_JET_FIGHTER.md)。按实际升级结果核对编号和名称。空军不适用陆海军的合编流程。
+
+命名实测记录　苏美尔第 186 回合，单位 11599983 在 3 级时命名为「星河106号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 遇到「跨回合旧凭据失效，不重发」时，保留「战果待回读」状态。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -27,6 +31,15 @@ flowchart TD
     s10["本回合攻击耗尽"]
     s11["原机身份失效"]
     s12["换装喷气式战斗机"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
+    s18["逐一核对原自定义名"]
+    s19["保留原名"]
+    s20["未保留原名"]
+    s21["名称继承未知"]
     s0 -.->|"航空港生产或购买，<br/>亦可由双翼飞机升级"| s1
     s1 -->|"读全 ID、机型与<br/>当前攻击范围"| s2
     s2 -->|"基地列入原生目标且转<br/>场位置已确认"| s3
@@ -46,8 +59,21 @@ flowchart TD
     s8 -->|"剩余攻击为零，撤下目标"| s10
     s10 -->|"次回合攻击恢复并重读目标"| s2
     s2 -->|"原生升级获准且新机与<br/>扣费均确认"| s12
+    s2 -->|"按本方飞机完整编号查名"| s13
+    s13 -->|"未获许可或资格未知"| s14
+    s13 -->|"与现名相同，不发命令"| s16
+    s13 -->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -->|"再申请改名，重查许可"| s13
+    s16 -.->|"另行升级成功，<br/>按实际结果查名"| s18
+    s12 -.->|"仅升级已确认时，<br/>按后继编号查名"| s18
+    s18 -.->|"仍为同一自定义名"| s19
+    s18 -.->|"换名或变为默认名"| s20
+    s18 -.->|"原为默认名或证据不全"| s21
 ```
 
-游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `WorldInput.lua`
+游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `WorldInput.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [combat_evidence.py](../../src/civ_mcp/lua/combat_evidence.py) · [test_attack_mode_lua.py](../../tests/test_attack_mode_lua.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [combat_evidence.py](../../src/civ_mcp/lua/combat_evidence.py) · [test_attack_mode_lua.py](../../tests/test_attack_mode_lua.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

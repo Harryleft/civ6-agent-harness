@@ -6,11 +6,15 @@
 
 海盗情景的单桅帆船可用船员夺船或登陆，沿专属晋升线获得射后移动和追加炮击。
 
+**[命名与继承](../cli/units.md#命名与继承)**　俘船后按新船的本方编号查询名称，登陆队另查。规则表未列后续升级。仅在情景允许同型合编时，比对两方原名和存活者名称。
+
+命名仅完成规则核查与离线模拟。该情景不支持单机模式，本轮没有实测此单位的首次命名、再次改名或合编继承。
+
 **确认边界**
 
 遇到「跨回合或替换船只不能补证」时，保留「待核原命令」状态。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,15 @@ flowchart TD
     s9["本回合移动力耗尽"]
     s10["待核原命令"]
     s11["原船身份失效"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
+    s17["逐一核对原自定义名"]
+    s18["保留原名"]
+    s19["未保留原名"]
+    s20["名称继承未知"]
     s0 -->|"核对情景、海域单位、<br/>归属和完整编号"| s1
     s0 -->|"同槽换船或非本船"| s11
     s1 -->|"射程、攻击余量和目标<br/>许可均满足"| s2
@@ -45,8 +58,20 @@ flowchart TD
     s10 -->|"同回合原目标补读，<br/>禁止二次扣员"| s7
     s10 -->|"跨回合或替换船只不能补证"| s10
     s1 -.->|"被击沉、被俘或<br/>破产哗变转属"| s11
+    s1 -.->|"按本舰完整编号查名"| s12
+    s12 -.->|"未获许可或资格未知"| s13
+    s12 -.->|"与现名相同，不发命令"| s15
+    s12 -.->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -.->|"再申请改名，重查许可"| s12
+    s15 -.->|"若情景允许合编，<br/>核对双方与存活者"| s17
+    s17 -.->|"仍为同一自定义名"| s18
+    s17 -.->|"换名或变为默认名"| s19
+    s17 -.->|"原为默认名或证据不全"| s20
 ```
 
-游戏规则与界面　`PiratesScenario_Units.xml` · `PiratesScenario_UnitAbilities.xml` · `PiratesScenario_PropKeys.lua`
+游戏规则与界面　`PiratesScenario_Units.xml` · `PiratesScenario_UnitAbilities.xml` · `PiratesScenario_PropKeys.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[scenario_actions.py](../../src/civ_mcp/lua/scenario_actions.py) · [pillage.py](../../src/civ_mcp/lua/pillage.py) · [test_pirate_combat.py](../../tests/test_pirate_combat.py)
+仓库实现与验证　[scenario_actions.py](../../src/civ_mcp/lua/scenario_actions.py) · [pillage.py](../../src/civ_mcp/lua/pillage.py) · [test_pirate_combat.py](../../tests/test_pirate_combat.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

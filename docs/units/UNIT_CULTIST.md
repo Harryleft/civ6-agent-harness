@@ -6,11 +6,15 @@
 
 邪教徒消耗行动次数在相邻外城招募追随者，降低忠诚度，死亡或耗尽次数时可留下虚空遗物。
 
+**[命名与继承](../cli/units.md#命名与继承)**　邪教徒属支援单位，没有晋升类别。行动次数不能作为命名资格。规则表未列后续升级。护卫编队不按同型合编处理。
+
+命名实测记录　埃及第 243 回合，单位 3932200 在 1 级时未获命名许可，未发出命令。
+
 **确认边界**
 
 「身份不符或无可用次数」时，状态从「信仰购入邪教徒」转为「未提交，等待重查」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -26,6 +30,11 @@ flowchart TD
     s9["末次消耗并移除"]
     s10["虚空遗物入库"]
     s11["遗物未核实"]
+    s12["核对原名与命名许可"]
+    s13["未提交命名"]
+    s14["命名待回读"]
+    s15["目标名称已确认"]
+    s16["命名结果未知"]
     s0 -.->|"苍冥颂歌解锁，仅信仰购买"| s1
     s1 -->|"本方完整身份及行动次<br/>数可读"| s2
     s1 -->|"身份不符或无可用次数"| s5
@@ -45,8 +54,16 @@ flowchart TD
     s9 -->|"创建事件、遗物类型与<br/>本方槽位吻合"| s10
     s9 -->|"缺创建或入库证据"| s11
     s2 -.->|"死亡触发献祭奖励"| s10
+    s2 -->|"无晋升类别，查本方许可"| s12
+    s12 -->|"未获许可或资格未知"| s13
+    s12 -.->|"与现名相同，不发命令"| s15
+    s12 -.->|"规则集与单位都允许，<br/>提交新名"| s14
+    s14 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s15
+    s14 -.->|"回读不符或证据不足"| s16
+    s16 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s15
+    s15 -.->|"再申请改名，重查许可"| s12
 ```
 
 游戏规则与界面　`Ethiopia_SecretSocieties_MODE.xml` · `UnitPanel.lua` · `UnitFlagManager.lua`
 
-仓库实现与验证　[cultist.py](../../src/civ_mcp/lua/cultist.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_cultist.py](../../tests/test_cultist.py)
+仓库实现与验证　[cultist.py](../../src/civ_mcp/lua/cultist.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_cultist.py](../../tests/test_cultist.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

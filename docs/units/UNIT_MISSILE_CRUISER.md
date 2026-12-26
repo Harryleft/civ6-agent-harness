@@ -6,6 +6,10 @@
 
 导弹巡洋舰可远攻和合编。空袭本舰时读受击方的反击伤害，掩护友舰时读防空方。两种角色都要核对本舰完整 ID。
 
+**[命名与继承](../cli/units.md#命名与继承)**　用 `unit naming ID` 查导弹巡洋舰的原名和许可。获准后再用 `unit name ID NAME` 提交新名。规则表未列后续升级。编成舰队或无敌舰队后，分别比对两艘船的原名和存活舰名。
+
+命名实测记录　苏美尔第 186 回合，单位 9699410 在 3 级时命名为「星河73号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 - T187 至 T188 己方防守见 `phaseM/debug.jsonl` 第 369、372、375 条。第 369 条旧战报只给出总损伤。第 372 条的原生事件 466 中，巡洋舰 6750244 防空输出 21 点，被攻击的喷气式战斗机 6422560 反击 33 点，来袭飞机总损伤 54 点。第 477 个事件先于首场回放结束，来袭方不同，分开核对。受击方按单位完整编号与舰载机类型核实，不能归到航母名下。
@@ -15,7 +19,7 @@
 - 跨回合报告按己方舰艇完整 ID 和舰种核实自卫或掩护。缺少战斗结果时，自卫须由回放开头确认空战。回放起止的受击方玩家、组件类型或完整编号有变，不能配对掩护舰或关联敌机损伤。同舰同时占据防空和拦截角色时，不认定掩护。来袭飞机的可见总损伤可由受损事件、回放前后伤害值变化或同场战斗结果与最终伤害值交叉核实。仅担任守军时，`CRUISER_DEFENSE` 要求回读时敌机仍可见才报告总伤。`AIR_RESULT` 也会隐藏失去视野的敌机。若本舰已核实击落，或本舰同时担任防空和受击角色且回放结束时原机已移除，回读原槽仍为空才保留此前已核实的战损。
 - 若本舰对应角色的 `DAMAGE_FROM` 缺失或无法核实，报告注明「引擎未提供独立证据」，保留参战角色和可见总损伤，本舰份额未知。不能从总损伤中扣除拦截机输出倒推本舰贡献。守军、防空和拦截的有效输出合计超过敌机总损伤时，不确认本舰输出。有效的零值单独报告。同舰相同结果去重，不推算次数。击落另核回放起止、阵亡双方完整编号和原机槽位。
 
-实线为离线验证或实机对照，粗线为证据不足。己方防守实机记录已离线重放。修复后实机复测（`phaseN/debug.jsonl` 第 16、19、22 条），正式战报分列巡洋舰 21 点和舰载机 33 点，共 54 点，未披露战后不可见的第二架敌机。缺字段分支采用离线反例。
+实线为离线验证或实机对照，虚线为静态规则或引擎结算，粗线为证据不足。己方防守实机记录已离线重放。修复后实机复测（`phaseN/debug.jsonl` 第 16、19、22 条），正式战报分列巡洋舰 21 点和舰载机 33 点，共 54 点，未披露战后不可见的第二架敌机。缺字段分支采用离线反例。
 
 ```mermaid
 flowchart TD
@@ -43,6 +47,15 @@ flowchart TD
     s21["本舰掩护伤害已确认"]
     s22["参战已确认，敌机损伤未知"]
     s23["区分巡洋舰防空与舰载机反击"]
+    s24["核对原名与命名许可"]
+    s25["未提交命名"]
+    s26["命名待回读"]
+    s27["目标名称已确认"]
+    s28["命名结果未知"]
+    s29["逐一核对原自定义名"]
+    s30["保留原名"]
+    s31["未保留原名"]
+    s32["名称继承未知"]
     s0 -->|"核对新舰完整 ID<br/>和类型"| s1
     s1 -->|"读取基础防空值与<br/>当前防空值"| s2
     s2 -->|"空战结果或起止回放<br/>核实本舰受击"| s13
@@ -79,8 +92,21 @@ flowchart TD
     s11 -->|"同回合补齐合编证据，<br/>不重发"| s10
     s10 -->|"按存活 ID<br/>读取无敌舰队状态"| s1
     s11 -->|"跨回合迟到事件或<br/>槽位换代，禁止补认"| s12
+    s1 -->|"按本舰完整编号查名"| s24
+    s24 -->|"未获许可或资格未知"| s25
+    s24 -->|"与现名相同，不发命令"| s27
+    s24 -->|"规则集与单位都允许，<br/>提交新名"| s26
+    s26 -->|"回执有效，原单位<br/>名称与请求原文相同"| s27
+    s26 -.->|"回读不符或证据不足"| s28
+    s28 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s27
+    s27 -->|"再申请改名，重查许可"| s24
+    s10 -.->|"仅合编成功后，<br/>核对双方与存活者"| s29
+    s27 -.->|"编成舰队或无敌舰队，<br/>核对双方与存活者"| s29
+    s29 -.->|"仍为同一自定义名"| s30
+    s29 -.->|"换名或变为默认名"| s31
+    s29 -.->|"原为默认名或证据不全"| s32
 ```
 
-游戏规则与界面　`Units.xml:761,815,842` · `UnitFlagManager.lua:1072–1075,1714–1745` · `UnitPanel.lua:1726,3352,3575–3585` · `NotificationPanel.lua:1811`
+游戏规则与界面　`Units.xml:761,815,842` · `UnitFlagManager.lua:1072–1075,1714–1745` · `UnitPanel.lua:1726,3352,3575–3585` · `NotificationPanel.lua:1811` · `Units.xml` · `UnitPanel.lua`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [missile_cruiser.py](../../src/civ_mcp/lua/missile_cruiser.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_defence.py](../../tests/test_air_defence.py) · [test_naval_air_defence.py](../../tests/test_naval_air_defence.py) · [test_air_damage.py](../../tests/test_air_damage.py) · [test_missile_cruiser.py](../../tests/test_missile_cruiser.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [missile_cruiser.py](../../src/civ_mcp/lua/missile_cruiser.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_defence.py](../../tests/test_air_defence.py) · [test_naval_air_defence.py](../../tests/test_naval_air_defence.py) · [test_air_damage.py](../../tests/test_air_damage.py) · [test_missile_cruiser.py](../../tests/test_missile_cruiser.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

@@ -6,11 +6,15 @@
 
 毛伊穿越树林和雨林不受移动惩罚，可在脚下无主空地随机创造加成或奢侈品资源。
 
+**[命名与继承](../cli/units.md#命名与继承)**　毛伊无法积累经验。召回后重新核对本次出场的编号和名称。规则表未列后续升级。《风云变幻》禁用同型合编。
+
+命名实测记录　三模式测试局第 1 回合，单位 655369 在 1 级时不能命名。用调试器补经验并经原生命令晋升后，在 3 级时命名为「星河150号」。同名未重发，换名未获许可。
+
 **确认边界**
 
 「身份、寿命、次数或移动力不符」时，状态从「在场待命」转为「发明未提交」。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -25,6 +29,11 @@ flowchart TD
     s8["发明次数耗尽"]
     s9["近战交锋"]
     s10["英雄离场"]
+    s11["核对原名与命名许可"]
+    s12["未提交命名"]
+    s13["命名待回读"]
+    s14["目标名称已确认"]
+    s15["命名结果未知"]
     s0 -.->|"纪念碑城完成献身项目，<br/>按时代定战力"| s1
     s1 -->|"读到毛伊完整编号和当<br/>前次数"| s2
     s2 -->|"获准转城，回读同一毛<br/>伊抵达己方目标城"| s2
@@ -44,8 +53,16 @@ flowchart TD
     s2 -->|"近战获准，不要求发明次数"| s9
     s2 -.->|"寿命归零或战死，<br/>首次离场留下遗物"| s10
     s10 -.->|"原玩家在献身城用信仰<br/>召回，每时代限一次"| s1
+    s2 -->|"不获常规经验，<br/>仍查原生许可"| s11
+    s11 -->|"未获许可或资格未知"| s12
+    s11 -->|"与现名相同，不发命令"| s14
+    s11 -->|"规则集与单位都允许，<br/>提交新名"| s13
+    s13 -->|"回执有效，原单位<br/>名称与请求原文相同"| s14
+    s13 -.->|"回读不符或证据不足"| s15
+    s15 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s14
+    s14 -->|"再申请改名，重查许可"| s11
 ```
 
-游戏规则与界面　`Babylon_Heroes_MODE.xml` · `UnitPanel.lua`
+游戏规则与界面　`Babylon_Heroes_MODE.xml` · `UnitPanel.lua` · `Babylon_Heroes_XP2_MODE.xml`
 
-仓库实现与验证　[hero_maui.py](../../src/civ_mcp/lua/hero_maui.py) · [trader_actions.py](../../src/civ_mcp/lua/trader_actions.py) · [test_hero_maui.py](../../tests/test_hero_maui.py)
+仓库实现与验证　[hero_maui.py](../../src/civ_mcp/lua/hero_maui.py) · [trader_actions.py](../../src/civ_mcp/lua/trader_actions.py) · [test_hero_maui.py](../../tests/test_hero_maui.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)

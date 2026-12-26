@@ -6,12 +6,16 @@
 
 观测气球按位置列出己方射程支援候选。即使本回合已无攻击次数，仍可核对接收单位的当前射程。
 
+**[命名与继承](../cli/units.md#命名与继承)**　《风云变幻》关闭了观测气球的经验获取。按支援单位本身的编号查命名许可。升级路线可通往[无人机](UNIT_DRONE.md)。按实际升级结果核对编号和名称。护卫编队不按同型合编处理。
+
+命名实测记录　苏美尔第 186 回合，单位 9044040 在 1 级时未获命名许可，未发出命令。
+
 **确认边界**
 
 - 可核对己方邻近单位和当前射程，尚不能把射程变化归因到某一只气球。
 - 单次离图记录无法判定被俘、阵亡或其他移除原因。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算。未单列实测的分支仅按规则或离线模拟解读。命名样本见[命名与继承](../cli/units.md#命名与继承)。
 
 ```mermaid
 flowchart TD
@@ -28,6 +32,15 @@ flowchart TD
     s10["升级结果待核实"]
     s11["已确认无人机身份"]
     s12["气球离图，去向未明"]
+    s13["核对原名与命名许可"]
+    s14["未提交命名"]
+    s15["命名待回读"]
+    s16["目标名称已确认"]
+    s17["命名结果未知"]
+    s18["逐一核对原自定义名"]
+    s19["保留原名"]
+    s20["未保留原名"]
+    s21["名称继承未知"]
     s0 -->|"完整 ID、类型与<br/>坐标可读"| s1
     s1 -->|"原生允许本次移动"| s2
     s2 -->|"到达或中断后回读落点"| s3
@@ -47,8 +60,21 @@ flowchart TD
     s10 -->|"只读复核替换事件、<br/>位置和扣款"| s11
     s10 -->|"证据不全，不重复提交"| s10
     s3 -->|"本次名册已无该气球"| s12
+    s1 -->|"不获常规经验，<br/>仍查原生许可"| s13
+    s13 -->|"未获许可或资格未知"| s14
+    s13 -.->|"与现名相同，不发命令"| s16
+    s13 -.->|"规则集与单位都允许，<br/>提交新名"| s15
+    s15 -.->|"回执有效，原单位<br/>名称与请求原文相同"| s16
+    s15 -.->|"回读不符或证据不足"| s17
+    s17 -.->|"只复查原请求，<br/>补齐身份与名称证据"| s16
+    s16 -.->|"再申请改名，重查许可"| s13
+    s16 -.->|"另行升级成功，<br/>按实际结果查名"| s18
+    s11 -.->|"仅升级已确认时，<br/>按后继编号查名"| s18
+    s18 -.->|"仍为同一自定义名"| s19
+    s18 -.->|"换名或变为默认名"| s20
+    s18 -.->|"原为默认名或证据不全"| s21
 ```
 
-游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitPanel.lua`
+游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitPanel.lua` · `Expansion2_Units.xml` · `Expansion1_Units.xml`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [test_partial_move_witness.py](../../tests/test_partial_move_witness.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [test_partial_move_witness.py](../../tests/test_partial_move_witness.py) · [military_name.py](../../src/civ_mcp/lua/military_name.py) · [unit_names.py](../../src/civ_mcp/lua/unit_names.py)
