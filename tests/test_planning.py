@@ -682,3 +682,53 @@ def test_full_trader_queue_must_not_score_as_a_working_order():
     plan = planning.optimize(frame, preferences=dict(replan=True, values={"UNIT_TRADER": 10,"UNIT_BUILDER":1}))
     assert "keep:UNIT_TRADER" not in [row["choice"] for row in plan["first_decisions"]]
     assert any("UNIT_TRADER" in warning for warning in plan["context"]["warnings"])
+
+
+def test_one_satellite_per_empire_including_unselected_cities():
+    frame = Egypt().read()
+    sections = frame["sections"]
+    name = "PROJECT_LAUNCH_EARTH_SATELLITE"
+    project = next(p for p in sections["victory"]["data"]["space_projects"] if p["project_type"] == name)
+    project.update(status="ready", has_tech=True, can_produce=True)
+    for cid in (65536, 131073):
+        row = next(i for i in sections[f"production_{cid}"]["data"] if i["category"] == "PROJECT")
+        row.update(item_name=name, cost=450, base_cost=900, turns=6, can_produce=True)
+    prefs = dict(replan=True, values={name: 10, "UNIT_BUILDER": 1}, caps={name: 5})
+    plan = planning.optimize(frame, preferences=prefs)
+    assert plan["lower"] == plan["upper"] == 11
+    assert sorted(r["choice"] for r in plan["first_decisions"]) == ["produce:PROJECT:"+name, "produce:UNIT:UNIT_BUILDER"]
+    cities = sections["cities"]["data"]["cities"]
+    project.update(status="building", city_name=cities[2]["name"])
+    cities[2].update(currently_building=name, production_turns_left=3)
+    assert planning.optimize(frame, preferences=prefs)["upper"] == 2
+    cities[2].update(currently_building="nothing", production_turns_left=0)
+    project.update(status="building", city_name=cities[0]["name"])
+    cities[0].update(currently_building=name, production_turns_left=6)
+    plan = planning.optimize(frame, preferences=prefs)
+    assert plan["first_decisions"][0]["choice"] == "keep:"+name
+    assert plan["upper"] == 11
+    cities[0].update(currently_building="nothing", production_turns_left=0)
+    project.update(status="completed", completed_count=1.0, city_name="")
+    assert planning.optimize(frame, preferences=prefs)["upper"] == 2
+
+
+def test_repeatable_laser_projects_can_run_in_parallel():
+    frame = Egypt().read()
+    name = "PROJECT_TERRESTRIAL_LASER"
+    for cid in (65536, 131073):
+        row = next(i for i in frame["sections"][f"production_{cid}"]["data"] if i["category"] == "PROJECT")
+        row.update(item_name=name, turns=6, can_produce=True)
+    plan = planning.optimize(frame, preferences=dict(replan=True, values={name: 10}))
+    assert plan["lower"] == plan["upper"] == 20
+
+
+def test_replan_explains_how_to_keep_the_rest_of_a_queue():
+    frame = Egypt().read()
+    city = frame["sections"]["cities"]["data"]["cities"][0]
+    city["queue_size"] = 3
+    prefs = dict(replan=True, values={"UNIT_BUILDER": 1})
+    plan = planning.optimize(frame, preferences=prefs, focus="city:65536")
+    assert plan["proven_best"] == ["produce:UNIT:UNIT_BUILDER"]
+    warnings = " ".join(plan["context"]["warnings"])
+    assert "city queue 65536" in warnings and "city queue-replace 65536 1" in warnings and "--expect" in warnings
+    assert "city queue-replace 131073" not in warnings
