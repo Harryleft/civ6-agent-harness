@@ -389,11 +389,11 @@ local function confirm(r)
   delta("gold",b.gold,after)
   -- Alternate spawns cannot be tied to this tile with enough confidence.
   local delivered
-  for id in pairs(r.prizes) do
+  for id,atTarget in pairs(r.prizes) do
    local v=UnitManager.GetUnit(b.patron,id%65536)
    if v and PlayersVisibility[r.owner]:IsUnitVisible(v)==true and v:GetID()==id and v:GetOwner()==b.patron
      and v:GetType()==b.targetType and v:GetDamage()==b.damage and v:GetMovesRemaining()==0 then
-    assert(v:GetX()==r.tx and v:GetY()==r.ty and not delivered,"AMBIGUOUS_DELIVERY")
+    assert(atTarget and v:GetX()==r.tx and v:GetY()==r.ty and not delivered,"AMBIGUOUS_DELIVERY")
     delivered=id
    end
   end
@@ -467,8 +467,11 @@ local ok,r=pcall(function()
  end
  if b.patron then
   r.prizes={{}}
-  r.handlers.UnitAddedToMap=function(o,id)
-   if __civmcpScenario==r and r.entered and o==b.patron and scopeIndex(id) and sameScope(r) then r.prizes[id]=true end
+  r.handlers.UnitAddedToMap=function(o,id,x,y)
+   if __civmcpScenario==r and r.entered and o==b.patron and scopeIndex(id) and sameScope(r) then
+    -- A later move onto the tile cannot repair missing or contradictory spawn evidence.
+    r.prizes[id]=r.prizes[id]~=false and x==r.tx and y==r.ty
+   end
   end
  elseif b.spawnType then
   r.old={{}};r.added={{}}

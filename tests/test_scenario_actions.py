@@ -365,3 +365,22 @@ def test_targeted_restart_reuses_the_exact_disembarkation_tile(tmp_path, scenari
     result = run_restarted(tmp_path, conn, lambda ctx: server.unit_action(ctx, 196608, "shore_party", 20, 17),
                            lambda: conn.lua.eval("#submissions"))
     assert "created:196609" in result
+
+
+@pytest.mark.parametrize("origin", ["22,17", "20,18", "nil,nil", "nil,17"])
+def test_patron_ship_now_at_target_requires_matching_birth_plot(scenario, origin):
+    conn, ctx, _ = scenario
+    fleet(conn)
+    # A different new ship can share the prize's final coordinates and stats.
+    # Its addition event must also place that very ID at the original target.
+    conn.lua.execute(f"""
+local added=Events.UnitAddedToMap.Fire
+Events.UnitAddedToMap.Fire=function(owner,id)
+ added(owner,id,{origin})
+ added(owner,id,20,17)  -- later replay cannot erase conflicting evidence
+end
+""")
+    assert "OUTCOME_UNKNOWN" in act(ctx, "privateer_active", 20, 17)
+    conn.lua.execute("perform()")
+    assert "OUTCOME_UNKNOWN" in act(ctx, "privateer_active", 20, 17)
+    assert conn.lua.eval("#submissions==1")
