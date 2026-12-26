@@ -7,7 +7,7 @@ from civ_mcp.lua.great_engineer import LUA_ENGINEER_WITNESS, engineer_observatio
 from civ_mcp.lua.great_general import LUA_GENERAL_FORMATION, LUA_GENERAL_WORK, formation_receipt
 from civ_mcp.lua.great_person_rewards import LUA_GRANTS, grant_note
 from civ_mcp.lua.great_scientist import SCIENTIST_CHANGES, SCIENTIST_RESEARCH, research_note
-from civ_mcp.lua.great_works import LUA_GREAT_WORK
+from civ_mcp.lua.great_works import LUA_GREAT_WORK, LUA_WRITER_PREVIEW, writer_preview_note
 
 
 _CONTEXT = W_CORE + W_PRESSURES + '''
@@ -387,7 +387,15 @@ if r.mode=="condemn" or r.mode=="spread" or r.mode=="inquisition" or r.mode=="gr
   if r.mode=="great_work" then
    local gp=actor:GetGreatPerson()
    assert(gp:GetIndividual()==r.individual and gp:GetClass()==r.class,"GREAT_WORK_ACTOR_CHANGED")
-   assert(UnitManager.CanStartCommand(actor,r.command,false,true)==true,"CANNOT_ACTIVATE")
+   local allowed,results=UnitManager.CanStartCommand(actor,r.command,false,true)
+   assert(allowed==true,"CANNOT_ACTIVATE")
+   if r.writerInstances then
+    local known,preview=pcall(writerEvidence,r.owner,actor,r.individual,r.writerInstances,results)
+    if known and preview then r.writerPreview=table.concat(preview,",") end
+    actor=effectUnit(r.owner,r.id)
+    gp=actor:GetGreatPerson()
+    assert(sameEffectEntity(r,actor,r) and gp:GetIndividual()==r.individual and gp:GetClass()==r.class,"GREAT_WORK_ACTOR_CHANGED")
+   end
   elseif r.mode=="great_person" then
    if GameInfo.Units[r.unitType].UnitType=="UNIT_COMANDANTE_GENERAL" then prepareComandante(r)
    else
@@ -475,7 +483,7 @@ else UnitManager.RequestOperation(resolvedUnit or effectUnit(r.owner,r.id),r.ope
 r.returned=true
 print("OK:UNIT_EFFECT_REQUESTED|"..r.kind.."|unit:{unit_id}")
 ''', _CONTEXT, _SPREAD_TARGET_CONTEXT if kind == 'spread_religion' else '',
-        LUA_COMANDANTE + _GP_CONTEXT + SCIENTIST_RESEARCH if kind == 'activate_great_person' else '')
+        LUA_COMANDANTE + _GP_CONTEXT + SCIENTIST_RESEARCH + LUA_WRITER_PREVIEW if kind == 'activate_great_person' else '')
 
 
 def build_unit_effect_query(kind: str, unit_id: int, token: str) -> str:
@@ -786,9 +794,10 @@ def parse_unit_effect_confirmation(lines: list[str], kind: str, unit_id: int, to
                     return None
                 return f"{activated}|{summary}{grants}"
             if row[4] == "great_work" and kind == "activate_great_person":
-                if (not re.fullmatch(r"[0-9]+", row[5])
-                        or not re.fullmatch(r"work:[A-Za-z0-9_]+ index:[0-9]+", row[6])
+                work = re.fullmatch(r"work:([A-Za-z0-9_]+) index:([0-9]+)", row[6])
+                if (not re.fullmatch(r"[0-9]+", row[5]) or not work
                         or not re.fullmatch(r"city:[0-9]+ building:[0-9]+ slot:[0-9]+ unit_state:(present|removed)", row[7])):
                     return None
-                return f"GREAT_WORK_CREATED|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}|Creation confirmed; yields not measured."
+                preview = writer_preview_note(lines, token, unit_id, row[5], work[1], work[2])
+                return f"GREAT_WORK_CREATED|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}{preview}|Creation confirmed; yields not measured."
     return None

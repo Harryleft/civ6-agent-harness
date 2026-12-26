@@ -369,7 +369,8 @@ def test_writer_command_preview_is_fresh_and_independent_of_slot_history():
     assert before.charges == 0 and before.writer_remaining == 2
     assert before.writer_next_work is None and before.writer_next_candidate == 'GREATWORK_TEST_1'
     assert before.writer_preview == ('GREATWORK_TEST_1', 'GREATWORK_TEST_2')
-    assert 'GREAT_WORK_CREATED|' in asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    first = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert 'writer_preview:GREATWORK_TEST_1,GREATWORK_TEST_2|first_candidate:hit|actual_position:1/2' in first
     conn.lua.execute('u.allowed=false;details=nil')
     after = asyncio.run(state.get_gp_advisor(196608))
     assert after.writer_preview is None and after.can_create_now is False
@@ -398,6 +399,8 @@ end
 """)
     receipt = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
     assert 'work:GREATWORK_TEST_2 index:99' in receipt and 'unit_state:removed' in receipt
+    assert 'writer_preview:GREATWORK_TEST_2|sole_title:hit|actual_position:1/1' in receipt
+    assert 'first_candidate' not in receipt
     assert conn.lua.eval('#submissions') == 2
 
 
@@ -432,6 +435,7 @@ def test_writer_first_listed_candidate_cannot_override_actual_creation():
     assert conn.lua.eval('#submissions') == 0
     receipt = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
     assert 'work:GREATWORK_TEST_1 index:98' in receipt
+    assert 'writer_preview:GREATWORK_TEST_2,GREATWORK_TEST_1|first_candidate:miss|actual_position:2/2' in receipt
     assert conn.lua.eval('submissions[1].params == nil')
     conn.lua.execute('turn=42;details={b};u.moves=5')
     after = asyncio.run(server.get_gp_advisor(ctx, 196608))
@@ -491,3 +495,116 @@ workData[98]={GreatWorkType=38,CreatorName='LOC_CREATOR',TurnCreated=41}
     report = asyncio.run(server.get_gp_advisor(ctx, 196608))
     assert 'remaining creations unknown' in report and 'next work unknown' in report
     assert 'GREATWORK_TEST_1 #98 T41' in report
+
+
+def test_writer_receipt_uses_last_permission_check_even_without_an_advisor_query():
+    conn = writer_with_preview()
+    state, ctx = public_state(conn)
+    conn.lua.execute("""
+local add=Events.GreatWorkCreated.Add
+Events.GreatWorkCreated.Add=function(f) add(f);details={b} end
+""")
+    receipt = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert receipt.startswith('GREAT_WORK_CREATED|')
+    assert 'work:GREATWORK_TEST_1 index:98' in receipt
+    assert 'writer_preview:GREATWORK_TEST_2|sole_title:miss|actual_position:not_listed' in receipt
+    assert conn.lua.eval('#submissions') == 1 and state.pending_action_summary is None
+
+
+@pytest.mark.parametrize('change', [
+    'details=nil', 'details={a.."[NEWLINE]"..a}', 'details={b.."[NEWLINE]unknown"}',
+    'GameInfo.GreatWorks[39].Name="LOC_A"', 'GameInfo.GreatWorkObjectTypes=nil',
+])
+def test_writer_missing_activation_preview_does_not_reuse_advice_or_hide_creation(change):
+    conn = writer_with_preview()
+    state, ctx = public_state(conn)
+    assert asyncio.run(state.get_gp_advisor(196608)).writer_next_candidate == 'GREATWORK_TEST_1'
+    conn.lua.execute(change)
+    receipt = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert receipt.startswith('GREAT_WORK_CREATED|') and 'writer_preview:unavailable' in receipt
+    assert 'first_candidate' not in receipt and 'actual_position' not in receipt
+    assert conn.lua.eval('#submissions') == 1 and state.pending_action_summary is None
+
+
+@pytest.mark.parametrize('lost_reply', [False, True])
+def test_writer_retry_compares_only_the_original_request_preview(lost_reply):
+    conn = writer_with_preview()
+    state, ctx = public_state(conn)
+    conn.lose_reply = lost_reply
+    conn.lua.globals().deferred = not lost_reply
+    conn.lua.execute('last_work=true')
+    pending = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert 'OUTCOME_UNKNOWN' in pending and 'first_candidate' not in pending
+    conn.lua.execute('details[1]=b; if deferred then applyCulturalEffect() end')
+    receipt = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert 'unit_state:removed' in receipt
+    assert 'writer_preview:GREATWORK_TEST_1,GREATWORK_TEST_2|first_candidate:hit|actual_position:1/2' in receipt
+    assert conn.lua.eval('#submissions') == 1 and state.pending_action_summary is None
+
+
+@pytest.mark.parametrize('change', ['__civmcpUnitEffect=nil', 'turn=turn+1', 'u.individual=43'])
+def test_writer_lost_or_changed_actor_cannot_supply_a_preview_match(change):
+    conn = writer_with_preview()
+    state, ctx = public_state(conn)
+    conn.lua.execute('deferred=true')
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    conn.lua.execute('applyCulturalEffect();' + change)
+    pending = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert 'OUTCOME_UNKNOWN' in pending and 'first_candidate' not in pending
+    assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('transferred', [False, True])
+def test_writer_preview_conflicting_with_verified_title_is_not_a_miss(transferred):
+    conn = writer_with_preview()
+    conn.lua.execute("""
+slots[1]=97
+workData[97]={GreatWorkType=39,CreatorName='LOC_CREATOR',TurnCreated=40}
+details={b..'[NEWLINE]'..a}
+""")
+    state, ctx = public_state(conn)
+    if transferred:
+        assert asyncio.run(state.get_gp_advisor(196608)).writer_preview is None
+        conn.lua.execute('slots[1]=-1')
+    receipt = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert 'work:GREATWORK_TEST_1 index:98' in receipt
+    assert 'writer_preview:unavailable' in receipt and 'first_candidate' not in receipt
+    assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('replacement', ['nil', 'setmetatable({individual=43},{__index=u})'])
+def test_writer_replaced_during_preview_is_not_submitted(replacement):
+    conn = writer_with_preview()
+    state, ctx = public_state(conn)
+    conn.lua.execute("""
+local lookup=Locale.Lookup
+Locale.Lookup=function(key,...)
+ if key=='LOC_GREATPERSON_ACTION_EFFECT_GREAT_WORK_OBJECT' then
+  units[196608]=""" + replacement + """
+ end
+ return lookup(key,...)
+end
+""")
+    refusal = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert refusal.outcome['status'] == 'not_submitted'
+    assert conn.lua.eval('#submissions') == 0 and state.pending_action_summary is None
+
+
+@pytest.mark.parametrize('field', [1, 2, 3, 4])
+def test_writer_mismatched_preview_row_cannot_override_confirmed_work(field):
+    conn = writer_with_preview()
+    state, ctx = public_state(conn)
+    emit = conn.lua.globals().print
+
+    def corrupt_preview(row):
+        if row.startswith('WRITER_PREVIEW|'):
+            parts = row.split('|')
+            parts[field] = '999'
+            row = '|'.join(parts)
+        emit(row)
+
+    conn.lua.globals().print = corrupt_preview
+    receipt = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert receipt.startswith('GREAT_WORK_CREATED|') and 'work:GREATWORK_TEST_1 index:98' in receipt
+    assert 'first_candidate' not in receipt and 'actual_position' not in receipt
+    assert conn.lua.eval('#submissions') == 1 and state.pending_action_summary is None

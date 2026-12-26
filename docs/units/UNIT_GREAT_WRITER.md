@@ -4,13 +4,14 @@
 
 首批单位　·　伟人　·　`UNIT_GREAT_WRITER`
 
-按作家作品集核对著作槽和宫殿槽。顾问分别报告当前格许可、城市高亮、已核实的创作下限和原生命令预告的剩余作品。
+按作家作品集核对著作槽和宫殿槽。顾问报告当前格许可、城市高亮、已核实的创作下限和剩余作品。激活回执将本次原生预告与实际入槽的作品对照。
 
 **确认边界**
 
-- 复测普希金时，顾问列出两部作品，把《奥涅金》标为首项候选。实际入槽为《奥涅金》，实例 70。另一次分支中，威尔斯在仅剩一个槽位时也预告了两部。
 - 当前位置允许激活时，读取同一次命令检查的附加说明。用游戏本地化模板逐行匹配本人著作，整份明细唯一匹配且与已核实的实例无重叠，才按列出的作品数报告余次。只剩一部时，`writer_next_work` 给出唯一下一件。多部时保留原生顺序，`writer_next_candidate` 只标记首项候选，`writer_next_work` 仍未知。
-- 候选只用于规划。激活命令不指定书名，实际生成的作品由创建事件与入槽实例核实。离线反例中，实际入槽的是预告第二项。顾问按实物记录，下次查询重新读取预告。
+- 多部时哪一部先生成，**引擎未提供独立证据**。已核对的 `UnitOperationResults.ADDITIONAL_DESCRIPTION` 只列出作品，未标记下一部。样本中的首项命中无法证明固定顺序，也不能说明引擎采用随机顺序。
+- `unit_action` 激活前按同一单位和人物复查许可，保留最后一次检查的原生顺序。无需先查顾问，激活命令不指定书名。确认入槽后，`GREAT_WORK_CREATED` 才附上 `writer_preview`。多部用 `first_candidate` 对照首项，单部用 `sole_title` 对照唯一预告。命中为 `hit`，偏离为 `miss`。离线反例中第二部先入槽，回执给出 `first_candidate:miss` 和 `actual_position:2/2`，作品不在清单时位置为 `not_listed`。
+- 预告不可用或与已核实作品冲突时，`writer_preview:unavailable` 仍可与创作成功同时出现。重试只回读原请求，按请求标识、单位、人物和作品实例核对。重载丢失原请求证据时保留效果未知，不拿新预告补证。
 - 禁用、明细缺失、重复、译名冲突或有未识别内容时，下一件和余次均未知。每次重查，不沿用旧预告。槽位兼容性不可读时，仍可独立核对已入槽的作品实例。
 - 同一局、同一玩家和作家单位下，按本方槽位或已确认创作取得实例编号，每次重查作品类型、作者与创作回合。按作品类型去重，缺证时数量未知。售出、换馆、转让或失城后仅在实例仍可核实时计入，不据此宣称仍归本方。
 - 记录只在当前 Lua 环境中保留。此前已转出且从未观察、重载后丢失或无法回读的作品可能漏计。未核实的标题不代表未创作，静态排序、通用行动次数和现有馆藏都不能证明下一件或精确余次。
@@ -39,9 +40,13 @@ flowchart TD
     s14["已证创作下限"]
     s15["作品待核"]
     s16["按命令明细确认余次"]
-    s17["余一部，确认下一件"]
+    s17["余一部，唯一预告"]
     s18["余次未知"]
     s19["预告首项为候选"]
+    s20["提交前复查作家与预告"]
+    s21["本次预告命中"]
+    s22["本次预告偏离"]
+    s23["创作已证，预告不可比"]
     s0 -.->|"招募或赞助后核对本方单位"| s1
     s1 -->|"按作者匹配作品与兼容槽"| s2
     s1 -->|"完整单位 ID 或<br/>作者不符，拒绝提交"| s7
@@ -49,9 +54,15 @@ flowchart TD
     s2 -->|"当前位置获准创作，<br/>城市高亮仅供选址"| s4
     s2 -->|"许可被拒或读取未知"| s3
     s3 -->|"重新观察本方城市及高亮"| s2
-    s4 -->|"复核身份和许可后请求激活"| s5
+    s4 -->|"可直接激活，无需先查顾问"| s20
+    s20 -->|"许可有效，随请求保留可用预告"| s5
+    s20 -->|"许可失效，不提交"| s3
+    s20 -->|"离场或人物被替换，拒绝提交"| s7
     s5 -->|"激活及创建事件、作者、<br/>回合与新槽一致"| s8
-    s5 -->|"缺少事件或归属证据冲突"| s6
+    s5 -->|"缺少事件、重载丢证或归属冲突"| s6
+    s8 -->|"实际作品为首项或唯一项"| s21
+    s8 -->|"生成其他项或未列出的作品"| s22
+    s8 -->|"预告缺失或冲突"| s23
     s6 -->|"同回合证据补齐，不重提"| s8
     s6 -->|"跨回合或身份变更，<br/>禁止追认"| s7
     s8 -->|"两处查找仍为原单位"| s9
@@ -64,8 +75,9 @@ flowchart TD
     s4 -->|"完整匹配本人著作"| s16
     s16 -->|"唯一作品"| s17
     s16 -->|"多部预告不按空槽截断"| s19
-    s19 ==>|"样本命中首项，顺序无保证"| s10
-    s19 -->|"激活不指定书名"| s5
+    s19 ==>|"多部时无下一件标记<br/>引擎未提供独立证据"| s10
+    s19 -->|"激活不指定书名"| s20
+    s17 -->|"激活时重读唯一预告"| s20
     s3 -->|"激活禁用或许可未知"| s18
     s4 -->|"明细缺失或无法唯一匹配"| s18
     s14 -->|"已创作实例与预告冲突"| s18
@@ -84,10 +96,12 @@ flowchart TD
 | 普希金 | 《奥涅金》→《鲍里斯戈杜诺夫》 | 《奥涅金》，实例 64，槽 0 | 540、543 |
 | 威尔斯 | 《世界之战》→《时光机器》 | 《世界之战》，实例 65，槽 1 | 564、573 |
 
+复测普希金时，`phaseD/debug.jsonl` 第 267、270、273 条依次记录原生预告、顾问首项候选和《奥涅金》入槽，实例 70。以上三次实机记录均用作新回执的离线回放，命中标记由本次代码计算。
+
 两名作家都先生成预告首项，`GetGreatWorkIndex()` 均为 `-1`。威尔斯激活前该馆只余一个空槽，命令仍预告两部。界面中的 `OnNextGreatWork` 只切换馆藏展示。上述样本支持把首项列为候选，无法证明所有作家都按预告顺序创作。
 
 历史对局　奥斯汀 T142、T144 分别创作实例 32、33，T143 原地激活被拒。苏美尔 T153 记录歌德通用次数为 0，首都同馆陈列《浮士德》和议和所得《哀郢》。[成交记录](../../games/benchmark-sumeria-719665280/runs/2026-10-18-t233/reports/2026-10-19-incoming-counteroffer.md#L18)可核对实例 5。离馆后继续回读仅经离线模拟。
 
 游戏规则与界面　`GreatPeople_Writers.xml:46–47` · `GreatWorks.xml:274–277` · `CivilopediaPage_GreatPerson.lua:48–50` · `GreatWorkShowcase.lua:268,286,324–335` · `GreatWorksSupport.lua:16–20` · `UnitPanel.lua:471,508–511,2282` · `GreatPeople_Text.xml:126–127` · `Vanilla_zh_Hans_CN.xml:50288–50289`
 
-仓库实现与验证　[great_person_pool.py](../../src/civ_mcp/lua/great_person_pool.py) · [great_people.py](../../src/civ_mcp/lua/great_people.py) · [great_works.py](../../src/civ_mcp/lua/great_works.py) · [models.py](../../src/civ_mcp/lua/models.py) · [narrate.py](../../src/civ_mcp/narrate.py) · [test_great_writer_lifecycle.py](../../tests/test_great_writer_lifecycle.py)
+仓库实现与验证　[great_person_pool.py](../../src/civ_mcp/lua/great_person_pool.py) · [great_people.py](../../src/civ_mcp/lua/great_people.py) · [great_works.py](../../src/civ_mcp/lua/great_works.py) · [unit_effects.py](../../src/civ_mcp/lua/unit_effects.py) · [models.py](../../src/civ_mcp/lua/models.py) · [narrate.py](../../src/civ_mcp/narrate.py) · [test_great_writer_lifecycle.py](../../tests/test_great_writer_lifecycle.py) · [test_great_work_creation.py](../../tests/test_great_work_creation.py)

@@ -77,6 +77,7 @@ def test_zero_action_charge_cultural_person_creates_actual_work(kind, final):
     assert 'work:GREATWORK_TEST_1 index:98|city:65539 building:14 slot:0' in result
     assert 'yields not measured' in result
     assert 'charges_remaining' not in result
+    assert ('writer_preview:unavailable' in result) == (kind == 'WRITER')
     assert conn.lua.eval('#submissions') == 1
     assert conn.lua.eval('slots[0]') == 98
     assert state.pending_action_summary is None

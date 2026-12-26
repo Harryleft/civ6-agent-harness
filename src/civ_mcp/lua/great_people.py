@@ -415,7 +415,7 @@ if yieldType then pcall(function() yieldIdx = GameInfo.Yields[yieldType].Index e
 local isCultural = gpClass == "GREAT_PERSON_CLASS_WRITER" or gpClass == "GREAT_PERSON_CLASS_ARTIST" or gpClass == "GREAT_PERSON_CLASS_MUSICIAN"
 -- Capacity is compatibility with this individual's collection, not readiness
 -- or a remaining-work count. Native highlights remain separate evidence.
-local writerDetails
+local writerResults
 local writerInstances=gpClass=="GREAT_PERSON_CLASS_WRITER" and {{}} or nil
 local isArtist=gpClass=="GREAT_PERSON_CLASS_ARTIST"
 local artistName
@@ -429,9 +429,7 @@ if isCultural then
         local allowed,results=UnitManager.CanStartCommand(unit,command.Hash,false,true)
         if type(allowed)=="boolean" then
             canCreate=allowed
-            if allowed and writerInstances and type(results)=="table" then
-                writerDetails=results[UnitOperationResults.ADDITIONAL_DESCRIPTION]
-            end
+            if allowed and writerInstances then writerResults=results end
         end
     end)
     emit("GP_CREATE_NOW",canCreate)
@@ -541,10 +539,7 @@ for i, city in Players[me]:GetCities():Members() do
                             for slot=0,count-1 do
                                 local work=bldgs:GetGreatWorkInSlot(bld.Index,slot)
                                 assert(type(work)=="number" and work>=-1 and work<math.huge and work==math.floor(work), "GREAT_WORK_SLOT_UNKNOWN")
-                                if cityWorks and work>=0 then
-                                    local ok,wt=pcall(function()return bldgs:GetGreatWorkTypeFromIndex(work)end)
-                                    if ok and type(wt)=="number" then cityWorks[work]=wt end
-                                end
+                                recordWriterInstance(cityWorks,bldgs,work)
                                 if isArtist and work>=0 then stored[#stored+1]=work end
                                 if capacityKnown then
                                     local compatible

@@ -1,3 +1,8 @@
+import re
+
+from civ_mcp.lua._witness import one_row
+
+
 LUA_INDIVIDUAL_WORKS = '''
 local culturalUnits={UNIT_GREAT_WRITER="GREAT_PERSON_CLASS_WRITER",UNIT_GREAT_ARTIST="GREAT_PERSON_CLASS_ARTIST",UNIT_GREAT_MUSICIAN="GREAT_PERSON_CLASS_MUSICIAN"}
 -- The Civilopedia also exposes the association via the base GreatWorks table.
@@ -14,6 +19,11 @@ local function individualWorks(ind)
  end
  return works
 end
+local function recordWriterInstance(stored,buildings,index)
+ if not stored or index<0 then return end
+ local ok,wt=pcall(function()return buildings:GetGreatWorkTypeFromIndex(index)end)
+ if ok and type(wt)=="number" then stored[index]=wt end
+end
 local function writerHistory(owner,id,individual,creator,seed,civ,turn)
  if not __civmcpWriterWorks or not __civmcpWriterWorks.turn or turn<__civmcpWriterWorks.turn then
   __civmcpWriterWorks={}
@@ -29,26 +39,29 @@ local function writerHistory(owner,id,individual,creator,seed,civ,turn)
 end
 '''
 
-LUA_WRITER_ADVICE = '''
-local function writerPreview(catalog,details)
+LUA_WRITER_PREVIEW = '''
+local function writerPreview(catalog,observed,results)
+ if type(results)~="table" then return end
+ local details=results[UnitOperationResults.ADDITIONAL_DESCRIPTION]
  if _denseLen(details)~=1 or type(details[1])~="string" then return end
  local kind=GameInfo.GreatWorkObjectTypes.GREATWORKOBJECT_WRITING
- local lines,preview={},A()
- for wt,key in pairs(catalog) do
+ local lines,preview={},{}
+ for wt in pairs(catalog) do
   local work=GameInfo.GreatWorks[wt]
   local line=Locale.Lookup("LOC_GREATPERSON_ACTION_EFFECT_GREAT_WORK_OBJECT",
    Locale.Lookup(work.Name),kind.IconString,Locale.Lookup(kind.Name))
   if type(line)~="string" or line=="" or lines[line] then return end
-  lines[line]=key
+  lines[line]=wt
  end
  for line in (details[1].."[NEWLINE]"):gmatch("(.-)%[NEWLINE%]") do
-  if not lines[line] then return end
-  preview[#preview+1]=lines[line]
+  local wt=lines[line]
+  if not wt or observed[wt] then return end
+  preview[#preview+1]=catalog[wt]
   lines[line]=nil
  end
  return preview
 end
-local function writerEvidence(me,unit,individual,stored)
+local function writerEvidence(me,unit,individual,stored,results)
  local ind=GameInfo.GreatPersonIndividuals[individual]
  assert(unit:GetOwner()==me and GameInfo.Units[unit:GetType()].UnitType=="UNIT_GREAT_WRITER")
  assert(ind.GreatPersonClassType=="GREAT_PERSON_CLASS_WRITER" and unit:GetGreatPerson():GetIndividual()==individual)
@@ -87,19 +100,24 @@ local function writerEvidence(me,unit,individual,stored)
   if stored[prior.index]~=nil then history[wt]=nil
   elseif prior.turn<=turn then pcall(observe,prior.index,wt,prior.turn) end
  end
- local works=A()
- for wt,key in pairs(catalog) do
-  local found=observed[wt]
-  if found then history[wt]=found end
-  works[#works+1]=A({key,found and found.index or NULL,found and found.turn or NULL})
- end
- table.sort(works,function(a,b)return a[1]<b[1]end)
- local ok,preview=pcall(writerPreview,catalog,writerDetails)
- return works,ok and preview or nil
+ for wt,found in pairs(observed) do history[wt]=found end
+ local ok,preview=pcall(writerPreview,catalog,observed,results)
+ return ok and preview or nil,catalog,observed
 end
+'''
+
+LUA_WRITER_ADVICE = LUA_WRITER_PREVIEW + '''
 if gpClass=="GREAT_PERSON_CLASS_WRITER" then
- local ok,works,preview=pcall(writerEvidence,me,unit,individualId,writerInstances)
- if ok then emit("GP_WRITER_WORKS",individualId,works,preview) end
+ local ok,preview,catalog,observed=pcall(writerEvidence,me,unit,individualId,writerInstances,writerResults)
+ if ok then
+  local works=A()
+  for wt,key in pairs(catalog) do
+   local found=observed[wt]
+   works[#works+1]=A({key,found and found.index or NULL,found and found.turn or NULL})
+  end
+  table.sort(works,function(a,b)return a[1]<b[1]end)
+  emit("GP_WRITER_WORKS",individualId,works,preview and A(preview) or nil)
+ end
 end
 '''
 
@@ -118,6 +136,7 @@ local function prepareGreatWork(r,exp,works)
  end
  assert(next(r.workTypes),"NO_GREAT_WORK_COLLECTION")
  r.workCities,r.beforeWorks={},{}
+ if exp=="GREAT_PERSON_CLASS_WRITER" then r.writerInstances={} end
  for _,city in Players[r.owner]:GetCities():Members() do
   local id=count(city:GetID())
   assert(city:GetOwner()==r.owner and not r.workCities[id],"GREAT_WORK_CITY_UNKNOWN")
@@ -129,6 +148,7 @@ local function prepareGreatWork(r,exp,works)
      local w=blds:GetGreatWorkInSlot(b.Index,s)
      assert(scopeInteger(w) and w>=-1,"GREAT_WORK_SLOT_UNKNOWN")
      slots[s]=w; if w>=0 then r.beforeWorks[w]=true end
+     recordWriterInstance(r.writerInstances,blds,w)
     end
     before.slots[b.Index]=slots
    end
@@ -183,7 +203,21 @@ local function confirmGreatWork(r)
  if GameInfo.Units[r.unitType].UnitType=="UNIT_GREAT_WRITER" then
   local history=writerHistory(r.owner,r.id,r.individual,r.individualType,r.seed,r.civ,r.turn)
   history[wt]={index=w.index,turn=r.turn}
+  print("WRITER_PREVIEW|"..r.token.."|"..r.id.."|"..r.individual.."|"..w.index.."|"..(r.writerPreview or "unavailable"))
  end
  return "work:"..exp.." index:"..w.index,"city:"..before.id.." building:"..w.building.." slot:"..slotFound.." unit_state:"..actorState
 end
 '''
+
+
+def writer_preview_note(lines: list[str], token: str, unit_id: int, individual: str, work: str, index: str) -> str:
+    row = one_row(lines, "WRITER_PREVIEW|", 6)
+    if not row or row[1:5] != [token, str(unit_id), individual, index]:
+        return ""
+    titles = row[5].split(",")
+    if len(set(titles)) != len(titles) or not all(re.fullmatch(r"GREATWORK_[A-Z0-9_]+", key) for key in titles):
+        return "|writer_preview:unavailable"
+    basis = "sole_title" if len(titles) == 1 else "first_candidate"
+    match = "hit" if work == titles[0] else "miss"
+    position = f"{titles.index(work) + 1}/{len(titles)}" if work in titles else "not_listed"
+    return f"|writer_preview:{row[5]}|{basis}:{match}|actual_position:{position}"
