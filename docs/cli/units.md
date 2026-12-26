@@ -1,0 +1,46 @@
+# 单位查询、行动与确认
+
+在同一个 `civ6 debug` 会话中，先用 `unit list` 找到完整单位 ID，再用 `unit status ID` 核对类型、坐标、活动、能力和剩余次数。升级、合编、转属后重新取 ID，旧槽位可能已经分配给其他单位。
+
+从[单位目录](../units/README.md)进入对应状态图。每一页都区分了离线验证的路径、引擎结算的规则和仍缺证据的结果。不同资料片、模式和情景启用的行动不同。读取不到的数值保留未知，不能按零处理。
+
+## 空投和巡逻
+
+下面用虚构编号演示。前两条读取状态，最后一条的 `--dry-run` 只检查命令参数。实际下令需要换成本局的编号和许可目标，并去掉该选项。
+
+```text
+unit status 851974
+unit air-targets 851974 paradrop
+unit paradrop 851974 18 18 --dry-run
+```
+
+| 目的 | 查询 | 需要核实的结果 |
+| --- | --- | --- |
+| [特种部队](../units/UNIT_SPEC_OPS.md)空投、空运、机甲跳跃 | `unit air-targets ID paradrop`，动作也可用 `airlift` 或 `move-jump` | 原单位到达目标，行动力减少 |
+| [战斗机](../units/UNIT_FIGHTER.md)巡逻 | `unit air-targets ID air-patrol` | `unit air-patrol ID X Y` 和 `unit deploy ID X Y` 共用部署操作，须核对坐标与拦截活动 |
+| 返航或转场 | `unit air-targets ID return-to-base` 或 `unit air-targets ID rebase` | 核对基地及驻机信息。返航还需确认结束拦截。城市和航母重叠时，单凭坐标无法确认登舰 |
+
+跨回合报告分别列出有参与证据的防空单位和拦截机。没有收到事件时无法判断是否参战。即使身份匹配，也不能由此推算单架飞机或单门防空炮造成的伤害。
+
+## 演出、战斗和核武
+
+- [摇滚乐队](../units/UNIT_ROCK_BAND.md)先查 `unit rock-band ID`，确认当前场地允许演出。需要命名时用 `unit name-rock-band ID "乐队名"`。用 `unit concert ID` 演出后，核对旅游业绩及乐队存续或解散的证据。总旅游业绩不能按文明拆分。
+- `unit combat-preview ID X Y` 读取原生预估。攻城时分开显示城墙和目标伤害。波斯长生军近战预览加 `--immortal-melee`，实际近战使用 `unit immortal-melee ID X Y`。战后分别读取血量、移动力和剩余攻击次数。选择下一次行动时重新检查资格。
+- `unit wmd-status` 读取游戏内两类库存、投送单位和发射井。只有明确选择来源、类型和可见目标才会提交。普通攻击不会自动改用核武，可能引发新战争时拒绝。单位指令为 `unit nuclear-strike ID X Y` 或 `unit thermonuclear-strike ID X Y`。发射井指令为 `city silo-strike CITY SX SY ACTION X Y`，其中 `SX SY` 是井的位置，`ACTION` 用 `nuclear_strike` 或 `thermonuclear_strike`。核实同次启动、对应库存减少一件和目标效果。只看到库存减少时，仍保留结果未知。
+
+## 其他常用入口
+
+| 查询 | 用途 |
+| --- | --- |
+| `unit tasks` | 核对建造者位置和施工建议。收获、植树、加速奇观分别用 `unit harvest-resource ID`、`unit plant-forest ID`、`unit wonder-production ID` |
+| `trade origins ID` | 找到商人可转入的自有城市。商人已有路线时先核对在途状态 |
+| `great-person advisor ID` | 查看伟人身份、被动、激活与转移候选。激活成功与取得具体奖励分别核对 |
+| `unit artifact-choices` | 核对考古学家、所属博物馆空槽和待选文物 |
+| `unit formations ID` | 查询可合编或护卫的搭档 |
+| `city formation-production CITY UNIT_INFANTRY` | 查询生产和购买报价。用 `city train-formation CITY UNIT_INFANTRY corps production` 指定生产军团。排队成功后仍需等待完工 |
+| `unit mode-actions ID`、`unit scenario-actions ID` | 读取当前模式或情景提供的原生命令、条件和目标 |
+| `city heroes CITY` | 读取已发现英雄、奉献项目和起源城市召回条件 |
+
+## 遇到结果未知
+
+同一会话里输入 `pending`，按返回的 `next_command` 核对原请求。提交后断连、切换回合、单位消失或事件缺失，都可能让结果暂时无法确认。不要换一个目标重试。已确认的动作再次下令，会被视为新的意图。
