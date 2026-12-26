@@ -5,6 +5,7 @@ import pytest
 
 from civ_api import GameState
 from civ_api import narrate_builder_tasks
+from test_builder_lifecycle import advice_conn
 from test_resource_hint_visibility import ResourceConn
 
 
@@ -184,3 +185,104 @@ end
     assert (repair.eligibility_note == "VISIBLE_HOSTILE_OCCUPANT") == blocked
     if blocked:
         assert "send builder" not in report and repair.nearest_builder_id == -1
+
+
+@pytest.mark.parametrize("improvement", ["IMPROVEMENT_SKI_RESORT", "IMPROVEMENT_MOUNTAIN_ROAD"])
+def test_adjacent_improvements_name_the_visible_target_and_stationary_builder(improvement):
+    conn = advice_conn("1")
+    conn.lua.globals().imp = improvement
+    conn.lua.execute("""
+GameInfo.Improvements=rows({{Index=9,Hash=91,ImprovementType=imp}})
+GameInfo.Improvements_XP2={[imp]={BuildOnAdjacentPlot=true}}
+GameInfo.Improvement_ValidBuildUnits=rows({{UnitType='UNIT_BUILDER',ImprovementType=imp}})
+GameInfo.UnitOperations={UNITOPERATION_BUILD_IMPROVEMENT_ADJACENT={Hash=36}}
+UnitOperationTypes={BUILD_IMPROVEMENT=3,PARAM_X='x',PARAM_Y='y',PARAM_IMPROVEMENT_TYPE='imp'}
+plots[1].IsMountain=function()return true end
+plots[1].IsImprovementPillaged=function()return false end
+Map.GetAdjacentPlot=function(x,y,d) if x==2 and y==0 and d==0 then return plots[1] end end
+PlayersVisibility={[0]={IsVisible=function(_,x,y)return seen and x==1 and y==0 end}}
+checks=0
+UnitManager.CanStartOperation=function(u,op,_,p,check)
+ if op==36 then checks=checks+1 end
+ return u:GetX()==2 and op==36 and p.x==1 and p.y==0 and p.imp==91 and check==nil and allowed
+end
+""")
+    game = GameState(conn)
+    for setup, expected in [("seen=false;allowed=true", False), ("seen=true;allowed=false", False),
+                            ("allowed=true", True), ("allowed=nil", False)]:
+        conn.lua.execute(setup)
+        report = asyncio.run(game.get_builder_tasks())
+        eligible = [t for t in report.tasks if t.improvement == improvement]
+        assert [(t.x, t.y, t.distance, t.nearest_builder_id) for t in eligible] == (
+            [(1, 0, 1, 65537)] if expected else [])
+        if expected:
+            assert f"unit improve 65537 {improvement} --x 1 --y 0" in narrate_builder_tasks(report)
+        if not conn.lua.globals().seen:
+            assert conn.lua.globals().checks == 0
+    assert conn.lua.globals().native_requests == 0
+
+
+def test_ready_builder_can_replace_a_healthy_nonresource_improvement_but_must_repair_damage():
+    conn = advice_conn("1")
+    conn.lua.execute("""
+plots[2].GetImprovementType=function()return 1 end
+plots[2].IsImprovementPillaged=function()return damaged end
+GameInfo.Improvements=rows({{Index=1,Hash=10,ImprovementType='IMPROVEMENT_MINE'},
+ {Index=2,Hash=20,ImprovementType='IMPROVEMENT_WIND_FARM',Buildable=false}})
+GameInfo.Improvement_ValidResources=rows({})
+GameInfo.Improvement_ValidBuildUnits=rows({{UnitType='UNIT_BUILDER',ImprovementType='IMPROVEMENT_WIND_FARM'}})
+UnitOperationTypes={BUILD_IMPROVEMENT=3,PARAM_X='x',PARAM_Y='y',PARAM_IMPROVEMENT_TYPE='imp'}
+UnitManager.CanStartOperation=function(u,op,_,p,check)
+ return op==3 and p.x==2 and p.y==0 and p.imp==20 and check==true
+end
+""")
+    game = GameState(conn)
+    conn.lua.execute("damaged=false")
+    report = asyncio.run(game.get_builder_tasks())
+    assert [(t.improvement, t.resource_class) for t in report.tasks if t.x == 2] == [
+        ("IMPROVEMENT_WIND_FARM", "replacement")]
+    assert "replace" in narrate_builder_tasks(report)
+    conn.lua.execute("damaged=true")
+    assert [t.improvement for t in asyncio.run(game.get_builder_tasks()).tasks if t.x == 2] == ["REPAIR"]
+
+
+def test_unknown_permission_for_another_improvement_cannot_revive_a_denied_resource_job():
+    conn = advice_conn("1")
+    conn.lua.execute("""
+visible=true
+plots[2].GetResourceType=function()return 7 end
+GameInfo.Improvements[2].Hash=20
+GameInfo.Improvement_ValidBuildUnits=rows({
+ {UnitType='UNIT_BUILDER',ImprovementType='IMPROVEMENT_OIL_WELL'},
+ {UnitType='UNIT_BUILDER',ImprovementType='IMPROVEMENT_MINE'}})
+UnitOperationTypes={BUILD_IMPROVEMENT=3,PARAM_X='x',PARAM_Y='y',PARAM_IMPROVEMENT_TYPE='imp'}
+UnitManager.CanStartOperation=function(u,op,_,p)
+ if p.imp==20 then return false end
+end
+""")
+    report = asyncio.run(GameState(conn).get_builder_tasks())
+    assert [(t.x, t.improvement) for t in report.tasks if t.resource == "OIL"] == [(1, "IMPROVEMENT_OIL_WELL")]
+
+
+def test_remote_road_damage_survives_other_tile_jobs_and_local_permission_is_respected():
+    conn = advice_conn("1")
+    conn.lua.execute("""
+for _,plot in ipairs(plots) do
+ plot.GetRouteType=function()return 3 end
+ plot.IsRoutePillaged=function()return plot:GetX()~=1 end
+end
+GameInfo.UnitOperations={UNITOPERATION_REPAIR_ROUTE={Hash=35}}
+OperationResultsTypes={NO_TARGETS=99}
+UnitManager.CanStartOperation=function(u,op,_,p,mode)
+ return op==35 and p==false and mode==99 and allowed
+end
+""")
+    game = GameState(conn)
+    for permission in (True, False):
+        conn.lua.globals().allowed = permission
+        report = asyncio.run(game.get_builder_tasks())
+        repairs = [t for t in report.tasks if t.improvement == "REPAIR_ROUTE"]
+        assert sorted(t.x for t in repairs) == ([2, 3] if permission else [3])
+        assert next(t.eligibility_note for t in repairs if t.x == 3) == "NATIVE_ELIGIBILITY_UNCHECKED"
+        assert "build REPAIR_ROUTE" not in narrate_builder_tasks(report)
+        assert any(t.x == 3 and t.improvement == "REPAIR" for t in report.tasks)
