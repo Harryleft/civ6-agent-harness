@@ -1215,6 +1215,17 @@ def narrate_gp_advisor(result: lq.GPAdvisorResult) -> str:
         "GREAT_PERSON_CLASS_ARTIST": "art-compatible great work slots",
     }.get(result.gp_class, "great work slots")
 
+    def writing_progress():
+        works = result.writer_works or {}
+        confirmed = [f"{key} #{proof[0]} T{proof[1]}" for key, proof in works.items() if proof]
+        missing = [key for key, proof in works.items() if proof is None]
+        count = f"at least {len(confirmed)} created" if confirmed else "created count unknown"
+        return render_lines(
+            f"Writer {number(result.individual_id)}: {count}, next work unknown.",
+            fragment("Verified titles: " + ", ".join(confirmed), bool(confirmed)),
+            fragment("Unverified titles: " + ", ".join(missing), bool(missing)),
+        )
+
     def repeat_slots(city):
         if not artist:
             return ""
@@ -1275,6 +1286,7 @@ def narrate_gp_advisor(result: lq.GPAdvisorResult) -> str:
     return render_lines(
         f"Activation site for {result.gp_name}: {result.activation_site}{charge_note}" if result.activation_site else
         f"Activation city observations for {result.gp_name} ({_label(result.gp_class, 'GREAT_PERSON_CLASS_')} -> {_label(result.target_district, 'DISTRICT_')}):{charge_note}",
+        writing_progress() if result.gp_class == "GREAT_PERSON_CLASS_WRITER" else None,
         fragment(f"Native creation eligibility here ({result.gp_x},{result.gp_y}): {yes_no_unknown(result.can_create_now)}", artistic),
         profile,
         transfers,

@@ -4,11 +4,12 @@
 
 首批单位　·　伟人　·　`UNIT_GREAT_WRITER`
 
-按作家作品集查著作和宫殿兼容槽。城市高亮与当前格创作许可分开，作品入槽和人员去留另验。
+按作家作品集核对著作槽和宫殿槽。顾问分别报告当前格许可、城市高亮、已核实的创作下限和待核作品。
 
 **确认边界**
 
-- 个人剩余创作次数和下一件作品未知，不能从通用次数或已收藏作品推算。
+- 同一局、同一玩家和作家单位下，按本方槽位或已确认创作取得实例编号，每次重查作品类型、作者与创作回合。按作品类型去重，缺证时数量未知。售出、换馆、转让或失城后仅在实例仍可核实时计入，不据此宣称仍归本方。
+- 记录只在当前 Lua 环境中保留。此前已转出且从未观察、重载后丢失或无法回读的作品可能漏计。未核实的标题不代表未创作，静态排序、通用行动次数和现有馆藏都不能证明下一件或精确余次。
 - 新作入槽只证明创作完成，不测算文化、旅游业绩或主题收益。
 
 实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。图中结论未经实机验证。
@@ -25,9 +26,12 @@ flowchart TD
     s7["原身份或回合失效"]
     s8["本人新作已入本方槽"]
     s9["作家仍在场"]
-    s10["剩余创作次数未知"]
+    s10["下一件与余次未知"]
     s11["作家消耗离场"]
     s12["著作产生文化与旅游业绩"]
+    s13["按作者回查作品实例"]
+    s14["已证创作下限"]
+    s15["作品待核"]
     s0 -.->|"招募或赞助后核对本方单位"| s1
     s1 -->|"按作者匹配作品与兼容槽"| s2
     s1 -->|"完整单位 ID 或<br/>作者不符，拒绝提交"| s7
@@ -42,11 +46,19 @@ flowchart TD
     s6 -->|"跨回合或身份变更，<br/>禁止追认"| s7
     s8 -->|"两处查找仍为原单位"| s9
     s9 -->|"次回合重新评估创作条件"| s2
-    s9 ==>|"未找到可靠的动态剩余<br/>次数接口"| s10
+    s2 -->|"本方槽位提供实例编号"| s13
+    s9 -->|"原回执保留实例编号"| s13
+    s13 -->|"类型、作者与创作回合匹配"| s14
+    s13 -->|"未曾观察或实例无法核实"| s15
+    s14 -->|"移馆或离馆后重新核实"| s13
+    s14 ==>|"缺少创作顺序与余次证据"| s10
+    s15 ==>|"不能当作尚未创作"| s10
     s8 -->|"原单位移除事件且双查缺席"| s11
     s8 -.->|"按作品与当前规则结算"| s12
 ```
 
-游戏规则与界面　`Units.xml` · `CivilopediaPage_GreatPerson.lua` · `UnitPanel.lua`
+历史对局　`actions/11ec1c4bd5d74cac922be2cba2eecbca.jsonl` 第 1495、1502、1513 行，奥斯汀 T142、T144 分别创作实例 32、33，T143 原地激活被拒。`acceptance/20261018-turn-terminal121/live/777-run_lua.json` 和 `779-run_lua.json` 在 T153 记录歌德通用次数为 0，首都同馆陈列《浮士德》和议和所得《哀郢》。[成交记录](../../games/benchmark-sumeria-719665280/runs/2026-10-18-t233/reports/2026-10-19-incoming-counteroffer.md#L18)可核对实例 5。离馆后继续回读仅经离线模拟。
 
-仓库实现与验证　[great_person_pool.py](../../src/civ_mcp/lua/great_person_pool.py) · [great_people.py](../../src/civ_mcp/lua/great_people.py) · [test_great_writer_lifecycle.py](../../tests/test_great_writer_lifecycle.py)
+游戏规则与界面　`GreatPeople_Writers.xml:46–47` · `GreatWorks.xml:274–277` · `CivilopediaPage_GreatPerson.lua:48–50` · `GreatWorkShowcase.lua:268,286` · `GreatWorksSupport.lua:16–20` · `UnitPanel.lua:2282`
+
+仓库实现与验证　[great_person_pool.py](../../src/civ_mcp/lua/great_person_pool.py) · [great_people.py](../../src/civ_mcp/lua/great_people.py) · [great_works.py](../../src/civ_mcp/lua/great_works.py) · [test_great_writer_lifecycle.py](../../tests/test_great_writer_lifecycle.py)

@@ -361,7 +361,8 @@ GPAdvisorResult = _dto('GPAdvisorResult', (
     'activation_site: str | None = None; general: GeneralAdvice | None = None; '
     'admiral_individual: int | None = None; admiral_passive: str | None = None; admiral_can_retire: bool | None = None; '
     'admiral_area: list[tuple[int, int]] | None = None; transfer_plots: list[tuple[int, int]] | None = None; '
-    'can_retire: bool | None = None; retirement_effect: str | None = None; can_create_now: bool | None = None'
+    'can_retire: bool | None = None; retirement_effect: str | None = None; can_create_now: bool | None = None; '
+    'writer_works: dict[str, tuple[int, int] | None] | None = None'
 ))
 TradeDestination = _dto('TradeDestination', (
     'city_name: str; owner_name: str; x: int; y: int; is_domestic: bool; is_city_state: bool | None = False; has_quest: bool | None = False; '

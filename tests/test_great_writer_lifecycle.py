@@ -191,3 +191,102 @@ unit:GetGreatPerson().GetActivationHighlightPlots=function()return {}end
     assert result.charges == 0 and result.cities[0].can_activate is False
     assert f"Native creation eligibility here (6,9): {expected}" in narrate_gp_advisor(result)
     assert "remaining creations unknown" in narrate_gp_advisor(result)
+
+
+def writer_with_catalog():
+    conn = CulturalConn()
+    conn.lua.execute("""
+GameInfo.GreatWorks[38].GreatWorkObjectType='GREATWORKOBJECT_WRITING'
+local second={Index=39,GreatWorkType='GREATWORK_TEST_2',GreatPersonIndividualType='INDIVIDUAL_TEST',
+ GreatWorkObjectType='GREATWORKOBJECT_WRITING'}
+GameInfo.GreatWorks[39]=second
+GameInfo.GreatPersonIndividuals[42].GreatWorkCollection[2]=second
+GameInfo.Districts={DISTRICT_THEATER={Index=2}}
+GameInfo.GreatWorkSlotTypes={[4]={GreatWorkSlotType='GREATWORKSLOT_WRITING'}}
+local rule={GreatWorkObjectType='GREATWORKOBJECT_WRITING',GreatWorkSlotType='GREATWORKSLOT_WRITING'}
+GameInfo.GreatWork_ValidSubTypes=function()
+ local seen=false
+ return function()if not seen then seen=true;return rule end end
+end
+city.GetBuildings().GetGreatWorkSlotType=function()return 4 end
+city.GetName=function()return 'Capital' end
+city.GetDistricts=function()return {Members=function()return ipairs({})end}end
+Map.GetPlot=function()return {GetIndex=function()return 8 end}end
+Map.GetPlotDistance=function()return 1 end
+""")
+    return conn
+
+
+@pytest.mark.parametrize("change", [
+    "slots[0]=-1;slots[1]=98",
+    "slots[0]=-1",
+    "Players[0].GetCities=function()return {Members=function()return pairs({})end}end",
+])
+def test_writer_known_work_survives_relocation_transfer_or_city_loss(change):
+    conn = writer_with_catalog()
+    state, ctx = public_state(conn)
+    assert 'GREAT_WORK_CREATED|' in asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    conn.lua.execute("turn=turn+1;" + change)
+    result = asyncio.run(state.get_gp_advisor(196608))
+    assert result.writer_works == {'GREATWORK_TEST_1': (98, 41), 'GREATWORK_TEST_2': None}
+    report = asyncio.run(server.get_gp_advisor(ctx, 196608))
+    assert 'at least 1' in report and 'GREATWORK_TEST_1 #98 T41' in report
+    assert 'Unverified titles: GREATWORK_TEST_2' in report
+    assert 'next work unknown' in report and 'remaining creations unknown' in report
+    assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('change', [
+    'workData[98]=nil', 'workData[98].CreatorName="OTHER"', 'workData[98].TurnCreated=turn-1',
+    'workData[98].GreatWorkType=39', 'seed=seed+1', 'turn=turn-1',
+])
+def test_writer_history_is_only_a_locator_and_needs_matching_native_readback(change):
+    conn = writer_with_catalog()
+    state, ctx = public_state(conn)
+    assert 'GREAT_WORK_CREATED|' in asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    conn.lua.execute('slots[0]=-1;' + change)
+    report = asyncio.run(server.get_gp_advisor(ctx, 196608))
+    assert 'at least 1' not in report and 'created count unknown' in report
+    assert 'remaining creations unknown' in report
+
+
+def test_writer_preexisting_works_use_instance_and_author_not_position_or_type_order():
+    conn = writer_with_catalog()
+    state, ctx = public_state(conn)
+    conn.lua.execute("""
+slots[0]=38;slots[1]=40
+workData[38]={GreatWorkType=39,CreatorName='LOC_CREATOR',TurnCreated=36}
+workData[40]={GreatWorkType=38,CreatorName='OTHER',TurnCreated=37}
+""")
+    result = asyncio.run(state.get_gp_advisor(196608))
+    assert result.writer_works == {'GREATWORK_TEST_1': None, 'GREATWORK_TEST_2': (38, 36)}
+    conn.lua.execute('slots[0]=-1;turn=turn+1')
+    report = asyncio.run(server.get_gp_advisor(ctx, 196608))
+    assert 'GREATWORK_TEST_2 #38 T36' in report and 'Unverified titles: GREATWORK_TEST_1' in report
+    assert 'next work unknown' in report and 'remaining creations unknown' in report
+    assert conn.lua.eval('#submissions') == 0
+
+
+def test_writer_combines_previous_creation_and_new_slot_evidence_without_double_counting():
+    conn = writer_with_catalog()
+    state, ctx = public_state(conn)
+    assert 'GREAT_WORK_CREATED|' in asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    conn.lua.execute("""
+turn=turn+1
+slots[0]=99
+workData[99]={GreatWorkType=39,CreatorName='LOC_CREATOR',TurnCreated=turn}
+""")
+    report = asyncio.run(server.get_gp_advisor(ctx, 196608))
+    assert "at least 2 created" in report and "Unverified titles" not in report
+    assert "remaining creations unknown" in report
+    assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('value', ['true', '0.5', '"41"'])
+def test_writer_invalid_native_creation_turn_never_becomes_proof(value):
+    conn = writer_with_catalog()
+    state, ctx = public_state(conn)
+    conn.lua.execute("slots[0]=98;workData[98]={GreatWorkType=38,CreatorName='LOC_CREATOR',TurnCreated=" + value + "}")
+    report = asyncio.run(server.get_gp_advisor(ctx, 196608))
+    assert "created count unknown" in report and "GREATWORK_TEST_1 #98" not in report
+    assert conn.lua.eval('#submissions') == 0

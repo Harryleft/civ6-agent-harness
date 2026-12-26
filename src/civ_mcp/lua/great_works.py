@@ -14,6 +14,68 @@ local function individualWorks(ind)
  end
  return works
 end
+local function writerHistory(owner,id,individual,creator,seed,civ)
+ __civmcpWriterWorks=__civmcpWriterWorks or {}
+ local history=__civmcpWriterWorks[id]
+ if not history or history.owner~=owner or history.individual~=individual or history.creator~=creator
+    or history.seed~=seed or history.civ~=civ then
+  history={owner=owner,individual=individual,creator=creator,seed=seed,civ=civ,works={}}
+  __civmcpWriterWorks[id]=history
+ end
+ return history.works
+end
+'''
+
+LUA_WRITER_ADVICE = '''
+local function writerEvidence(me,unit,individual,stored)
+ local ind=GameInfo.GreatPersonIndividuals[individual]
+ assert(unit:GetOwner()==me and GameInfo.Units[unit:GetType()].UnitType=="UNIT_GREAT_WRITER")
+ assert(ind.GreatPersonClassType=="GREAT_PERSON_CLASS_WRITER" and unit:GetGreatPerson():GetIndividual()==individual)
+ local author=ind.GreatPersonIndividualType
+ assert(type(author)=="string" and author~="" and type(ind.Name)=="string" and ind.Name~="")
+ local turn=Game.GetCurrentGameTurn()
+ local seed=GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")
+ local civ=PlayerConfigurations[me]:GetCivilizationTypeName()
+ assert(type(seed)=="number" and seed%1==0 and type(civ)=="string" and civ~="")
+ assert(type(turn)=="number" and turn>=0 and turn%1==0)
+ local history=writerHistory(me,unit:GetID(),individual,author,seed,civ)
+ local catalog,observed={},{}
+ for _,work in pairs(individualWorks(ind)) do
+  local key,wt=work.GreatWorkType,work.Index
+  assert(work.GreatPersonIndividualType==author and work.GreatWorkObjectType=="GREATWORKOBJECT_WRITING")
+  assert(type(key)=="string" and key:match("^GREATWORK_[A-Z0-9_]+$") and type(wt)=="number" and wt>=0 and wt%1==0)
+  assert(not catalog[wt] and GameInfo.GreatWorks[wt].GreatWorkType==key and GameInfo.GreatWorks[wt].GreatPersonIndividualType==author)
+  catalog[wt]=key
+ end
+ assert(next(catalog))
+ local function observe(index,wt,expectedTurn)
+  if not catalog[wt] then return end
+  local data=Game.GetGreatWorkDataFromIndex(index)
+  if not data or data.GreatWorkType~=wt or data.CreatorName~=ind.Name then return end
+  local created=data.TurnCreated
+  if type(created)~="number" or created<0 or created>turn or created%1~=0 or expectedTurn and created~=expectedTurn then return end
+  observed[wt]={index=index,turn=created}
+ end
+ for wt,prior in pairs(history) do
+  if prior.turn<=turn and stored[prior.index]==nil then pcall(observe,prior.index,wt,prior.turn) end
+ end
+ for index,wt in pairs(stored) do
+  local prior=history[wt]
+  pcall(observe,index,wt,prior and prior.index==index and prior.turn or nil)
+ end
+ local works=A()
+ for wt,key in pairs(catalog) do
+  local found=observed[wt]
+  if found then history[wt]=found end
+  works[#works+1]=A({key,found and found.index or NULL,found and found.turn or NULL})
+ end
+ table.sort(works,function(a,b)return a[1]<b[1]end)
+ return works
+end
+if gpClass=="GREAT_PERSON_CLASS_WRITER" then
+ local ok,works=pcall(writerEvidence,me,unit,individualId,writerInstances)
+ if ok then emit("GP_WRITER_WORKS",individualId,works) end
+end
 '''
 
 LUA_GREAT_WORK = LUA_INDIVIDUAL_WORKS + '''
@@ -93,6 +155,10 @@ local function confirmGreatWork(r)
  assert(data and data.GreatWorkType==wt and data.CreatorName==r.creatorName and data.TurnCreated==r.turn,"GREAT_WORK_DATA_UNCONFIRMED")
  local actorState=observeGreatWorkActor(r)
  assert(sameEffectEntity(r,city,before) and sameScope(r),"GREAT_WORK_SCOPE_OR_CITY_CHANGED")
+ if GameInfo.Units[r.unitType].UnitType=="UNIT_GREAT_WRITER" then
+  local history=writerHistory(r.owner,r.id,r.individual,r.individualType,r.seed,r.civ)
+  history[wt]={index=w.index,turn=r.turn}
+ end
  return "work:"..exp.." index:"..w.index,"city:"..before.id.." building:"..w.building.." slot:"..slotFound.." unit_state:"..actorState
 end
 '''

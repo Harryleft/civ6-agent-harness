@@ -5,7 +5,7 @@ import re
 
 from civ_mcp.lua._helpers import SENTINEL, _bail, _lua_get_unit
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
-from civ_mcp.lua.great_works import LUA_INDIVIDUAL_WORKS
+from civ_mcp.lua.great_works import LUA_INDIVIDUAL_WORKS, LUA_WRITER_ADVICE
 from civ_mcp.lua.admiral import LUA_ADMIRAL_ADVICE
 from civ_mcp.lua.great_engineer import LUA_ENGINEER_RULE
 from civ_mcp.lua.great_general import LUA_GENERAL_ADVISOR, parse_general
@@ -415,6 +415,7 @@ if yieldType then pcall(function() yieldIdx = GameInfo.Yields[yieldType].Index e
 local isCultural = gpClass == "GREAT_PERSON_CLASS_WRITER" or gpClass == "GREAT_PERSON_CLASS_ARTIST" or gpClass == "GREAT_PERSON_CLASS_MUSICIAN"
 -- Capacity is compatibility with this individual's collection, not readiness
 -- or a remaining-work count. Native highlights remain separate evidence.
+local writerInstances=gpClass=="GREAT_PERSON_CLASS_WRITER" and {{}} or nil
 local isArtist=gpClass=="GREAT_PERSON_CLASS_ARTIST"
 local artistName
 local compatibleSlotsKnown,compatibleSlots=false,{{}}
@@ -508,6 +509,7 @@ for i, city in Players[me]:GetCities():Members() do
             local slotsFree = -1
             local slotsTotal = -1
             local sameArtistFree = -1
+            local cityWorks=writerInstances and {{}}
             if isCultural then
                 pcall(function()
                     assert(compatibleSlotsKnown, "GREAT_WORK_COMPATIBILITY_UNKNOWN")
@@ -527,6 +529,10 @@ for i, city in Players[me]:GetCities():Members() do
                                 local work=bldgs:GetGreatWorkInSlot(bld.Index,slot)
                                 assert(type(typ)=="number" and typ>=0 and typ<math.huge and typ==math.floor(typ), "GREAT_WORK_SLOT_TYPE_UNKNOWN")
                                 assert(type(work)=="number" and work>=-1 and work<math.huge and work==math.floor(work), "GREAT_WORK_SLOT_UNKNOWN")
+                                if cityWorks and work>=0 then
+                                    local ok,wt=pcall(function()return bldgs:GetGreatWorkTypeFromIndex(work)end)
+                                    if ok and type(wt)=="number" then cityWorks[work]=wt end
+                                end
                                 if isArtist and work>=0 then stored[#stored+1]=work end
                                 local slotInfo=GameInfo.GreatWorkSlotTypes[typ]
                                 assert(slotInfo and type(slotInfo.GreatWorkSlotType)=="string", "GREAT_WORK_SLOT_TYPE_UNKNOWN")
@@ -548,6 +554,7 @@ for i, city in Players[me]:GetCities():Members() do
                 end)
             end
             assert(city:GetOwner()==me, "CITY_OWNER_CHANGED")
+            if cityWorks then for index,wt in pairs(cityWorks) do writerInstances[index]=wt end end
             if district or slotsTotal>0 or canAct==true then
                 local tag=district and "GP_CITY" or "GP_CITY_CENTER"
                 if isArtist then
@@ -562,6 +569,7 @@ for i, city in Players[me]:GetCities():Members() do
     end)
     if not cityOK then citiesKnown=false end
 end
+{LUA_WRITER_ADVICE}
 emit("GP_SCAN",citiesKnown)
 print("GP_ADVISOR_JSON|"..encode({{schema_version=1,rows=rows}}))
 print("{sentinel}")
@@ -595,7 +603,7 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
     for row in decode_rows(lines, "GP_ADVISOR_JSON"):
         tag = row[0]
         if tag not in {"GP_CITY", "GP_CITY_CENTER"}:
-            if tag in seen or tag not in {"GP_INFO", "GP_ACTIVATION_PLOTS", "GP_SCAN", "GP_PROFILE", "GP_TRANSFERS", "GP_GENERAL", "GP_ADMIRAL", "GP_RETIREMENT", "GP_CREATE_NOW"}:
+            if tag in seen or tag not in {"GP_INFO", "GP_ACTIVATION_PLOTS", "GP_SCAN", "GP_PROFILE", "GP_TRANSFERS", "GP_GENERAL", "GP_ADMIRAL", "GP_RETIREMENT", "GP_CREATE_NOW", "GP_WRITER_WORKS"}:
                 raise ValueError("Unexpected or repeated GP advisor evidence")
             seen.add(tag)
         if tag == "GP_INFO":
@@ -641,6 +649,24 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
             if len(row) != 2 or type(row[1]) is not bool:
                 raise ValueError('Malformed GP advisor scan marker')
             cities_known = row[1]
+        elif tag == "GP_WRITER_WORKS":
+            if (len(row) != 3 or type(row[1]) is not int or row[1] < 0
+                    or type(row[2]) is not list or not row[2]):
+                raise ValueError("Malformed writer catalog")
+            works, indices = {}, set()
+            for item in row[2]:
+                if (type(item) is not list or len(item) != 3 or type(item[0]) is not str
+                        or not re.fullmatch(r"GREATWORK_[A-Z0-9_]+", item[0]) or item[0] in works):
+                    raise ValueError("Invalid or repeated writer title")
+                key, index, turn = item
+                if index is None and turn is None:
+                    works[key] = None
+                elif type(index) is not int or type(turn) is not int or min(index, turn) < 0 or index in indices:
+                    raise ValueError("Invalid or repeated writer instance")
+                else:
+                    works[key] = (index, turn)
+                    indices.add(index)
+            profile.update(individual_id=row[1], writer_works=works)
         elif tag == "GP_CREATE_NOW":
             if len(row) != 2 or row[1] is not None and type(row[1]) is not bool:
                 raise ValueError("Malformed great work eligibility")
@@ -679,6 +705,8 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
         profile["passive_effect"] = passive_effect
     if gp_class in {"GREAT_PERSON_CLASS_WRITER", "GREAT_PERSON_CLASS_ARTIST", "GREAT_PERSON_CLASS_MUSICIAN"}:
         expected.add("GP_CREATE_NOW")
+        if gp_class == "GREAT_PERSON_CLASS_WRITER" and "GP_WRITER_WORKS" in seen:
+            expected.add("GP_WRITER_WORKS")
     elif any(city.city_center_reference for city in cities):
         raise ValueError("Only a cultural advisor can use a city-center reference")
     if "GP_TRANSFERS" in seen and gp_class.replace("GREAT_PERSON_CLASS_", "UNIT_GREAT_", 1) not in PERSON_UNITS:
