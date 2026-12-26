@@ -371,12 +371,36 @@ if advance.armed and integer(attempt.op) and GameInfo.Units then
         if not ok then production.stopped=nil;break end
     end
 end
+local function inDefenseWindow()
+    if __civmcpProduction~=production or __civmcpAdvance~=advance or not advance.entered
+        or not advance.ended or advance.began or advance.invalid then return false end
+    local scope=turnWorld()
+    return scope==advance.original or scope==nextScope
+end
+local function onCombatMessage(message,_,kind)
+    if production.icbmNotice or type(message)~="string" or not message:find("%S") or not inDefenseWindow() then return end
+    local key="LOC_COMBAT_ICBM_DESTROYED"
+    local ok,match=pcall(function()
+        return integer(kind) and kind==ReportingStatusTypes.DEFAULT and message~=key and message==Locale.Lookup(key)
+    end)
+    if ok and match then production.icbmNotice=true end
+end
+local function onDetonation(x,y,owner,weapon)
+    if not inDefenseWindow() or not integer(owner) or owner<0 or owner>63 or not integer(weapon) or weapon<0
+        or not integer(x) or x<0 or not integer(y) or y<0 then return end
+    local ok,visible=pcall(function() return PlayersVisibility[me]:IsVisible(x,y) end)
+    if ok and visible==true then
+        production.detonations=production.detonations or {}
+        production.detonations[turnField(x).."|"..turnField(y)]=true
+    end
+end
 local function onNotice(owner,id)
     if __civmcpProduction~=production or not advance.entered or owner~=me or not integer(id) then return end
     local scope=turnWorld()
     if scope==advance.original or scope==nextScope then production.noticeIds[id]=true end
 end
-for name,handler in pairs({CityProductionCompleted=onProduction,UnitCaptured=onCapture,UnitKilledInCombat=onCombatDeath,CombatVisEnd=onAirDefense,NotificationAdded=onNotice}) do
+for name,handler in pairs({CityProductionCompleted=onProduction,UnitCaptured=onCapture,UnitKilledInCombat=onCombatDeath,CombatVisEnd=onAirDefense,
+    StatusMessage=onCombatMessage,WMDDetonated=onDetonation,NotificationAdded=onNotice}) do
     pcall(function()
         local event=Events[name]
         if type(event.Remove)=="function" then
@@ -418,6 +442,8 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
     end
     local turnAttempt=__civmcpAdvance
     if turnAttempt and turnAttempt.token==r.token and turnAttempt.returned and turnAttempt.began and not turnAttempt.invalid then
+        if r.icbmNotice then print("ICBM_NOTICE|"..r.token) end
+        for plot in pairs(r.detonations or {{}}) do print("VISIBLE_WMD|"..r.token.."|"..plot) end
         for id,kind in pairs(r.stopped or {{}}) do
             pcall(function()
                 local u=UnitManager.GetUnit({world[2]},id%65536)

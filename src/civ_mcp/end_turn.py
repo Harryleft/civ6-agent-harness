@@ -533,6 +533,17 @@ class TurnProgress:
                 and (previous.units or any(c.currently_building.startswith(("UNIT_", "PROJECT_")) for c in previous.cities.values()))):
             try:
                 rows = await gs.conn.execute_write(build_interturn_receipts_query(token, world, after))
+                previous.icbm_notice_after = f"ICBM_NOTICE|{token}" in rows
+                detonations = set()
+                for row in tagged_parts(rows, "VISIBLE_WMD|"):
+                    if len(row) != 4 or row[1] != token:
+                        continue
+                    try:
+                        x, y = (native_integer(field, minimum=0, maximum=2**31 - 1) for field in row[2:])
+                    except ValueError:
+                        continue
+                    detonations.add((x, y))
+                previous.visible_wmd_after = sorted(detonations)
                 captures: dict[int, set[int]] = {}
                 for _, receipt_token, unit, player in tagged_parts(rows, "CAPTURED|"):
                     if receipt_token == token and unit.isascii() and unit.isdecimal() and player.isascii() and player.isdecimal():

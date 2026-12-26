@@ -2010,6 +2010,10 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
     def _diff_snapshots(before: lq.TurnSnapshot, after: lq.TurnSnapshot, notices=()) -> list[lq.TurnEvent]:
         events: list[lq.TurnEvent] = []
         add = lambda p, cat, msg: events.append(lq.TurnEvent(priority=p, category=cat, message=msg))
+        if before.icbm_notice_after:
+            add(2, "combat", "Combat message: ICBM intercepted and destroyed. Intercepting unit unknown.")
+        for x, y in before.visible_wmd_after:
+            add(1, "combat", f"Visible WMD detonation at ({x},{y}).")
         for uid, ub in before.units.items():
             if uid in before.air_defense_after:
                 message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) participated in anti-air defense."

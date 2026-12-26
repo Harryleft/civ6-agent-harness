@@ -165,7 +165,9 @@ TurnSnapshot = _dto('TurnSnapshot', (
     'interceptors_after: list[int] = []; '
     'exploration_stopped_after: list[int] = []; '
     'local_player_id: int | None = None; '
-    'naval_defenders_after: dict[int, set[int]] = {}'
+    'naval_defenders_after: dict[int, set[int]] = {}; '
+    'icbm_notice_after: bool = False; '
+    'visible_wmd_after: list[tuple[int, int]] = []'
 ))
 TurnEvent = _dto('TurnEvent', 'priority: int; category: str; message: str')
 GameNotification = _dto('GameNotification', (
