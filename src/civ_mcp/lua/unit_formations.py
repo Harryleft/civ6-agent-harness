@@ -5,13 +5,24 @@ from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row
 COMMANDS = {"link": "ENTER_FORMATION", "unlink": "EXIT_FORMATION", "corps": "FORM_CORPS", "army": "FORM_ARMY"}
 
 _CTX = W_CORE + r'''
-local function ownUnit(owner,id)
- assert(scopeIndex(id),"INVALID_UNIT_ID");local u=wUnit(owner,id,"UNIT_ID_CHANGED")
+local function ownUnit(owner,id,exact)
+ assert(scopeIndex(id),"INVALID_UNIT_ID");local u=wUnit(owner,id,"UNIT_ID_CHANGED",exact)
  assert(scopeIndex(u:GetID()) and scopeIndex(u:GetX()) and scopeIndex(u:GetY()),"UNIT_OFF_MAP");return u
 end
 local function index(v) return wInt(v,0,"NATIVE_VALUE_UNKNOWN:"..tostring(v)) end
 local function military(v) return wInt(v,-1,"MILITARY_FORMATION_UNKNOWN:"..tostring(v)) end
 local function facts(u) return {id=index(u:GetID()),type=index(u:GetType()),x=index(u:GetX()),y=index(u:GetY()),military=military(u:GetMilitaryFormation()),count=index(u:GetFormationUnitCount())} end
+local function mergeLevel(action)
+ local level
+ if action=="corps" then level=MilitaryFormationTypes.CORPS_FORMATION
+ else level=MilitaryFormationTypes.ARMY_FORMATION end
+ return wInt(level,0,"FORMATION_LEVEL_UNAVAILABLE")
+end
+local function targetParams(owner,id)
+ local playerKey,idKey=UnitCommandTypes.PARAM_UNIT_PLAYER,UnitCommandTypes.PARAM_UNIT_ID
+ assert(playerKey~=nil and idKey~=nil,"PARAMETERS_UNAVAILABLE")
+ return {[playerKey]=owner,[idKey]=id}
+end
 local function candidates(u,command,link)
  local allowed,result;if link then allowed,result=UnitManager.CanStartCommand(u,command,nil,true) else allowed,result=UnitManager.CanStartCommand(u,command,false,true) end
  assert(type(allowed)=="boolean","ELIGIBILITY_UNKNOWN");if not allowed then return false,{} end
@@ -38,9 +49,20 @@ def _validate(unit_id, action=None, target_unit_id=None):
 def build_options(unit_id: int) -> str:
     _validate(unit_id)
     return emit(f'''
+local function unitRow(f)
+ local levels=MilitaryFormationTypes or {{}}
+ local kind="-"
+ if f.military==levels.STANDARD_FORMATION then kind="standard"
+ elseif f.military==levels.CORPS_FORMATION then kind="corps"
+ elseif f.military==levels.ARMY_FORMATION then kind="army" end
+ local info=GameInfo and GameInfo.Units and GameInfo.Units[f.type]
+ local name=info and info.UnitType
+ if type(name)~="string" or not name:match("^UNIT_[A-Z0-9_]+$") then name="-" end
+ return table.concat({{f.id,f.type,f.x,f.y,f.military,f.count,kind,name}},"|")
+end
 local ok,err=pcall(function()
  local r=wScope();local u=ownUnit(r.owner,{unit_id});local f=facts(u)
- local lines={{"FORMATION_UNIT|"..f.id.."|"..f.type.."|"..f.x.."|"..f.y.."|"..f.military.."|"..f.count}}
+ local lines={{"FORMATION_UNIT|"..unitRow(f)}}
  local names={{{','.join(f'{k}={j(v)}' for k, v in COMMANDS.items())}}}
  for _,choice in ipairs({{{','.join(j(a) for a in COMMANDS)}}})do
   local known,allowed,targets=pcall(function()
@@ -52,11 +74,20 @@ local ok,err=pcall(function()
   else
    local optionLines,seen={{}},{{}}
    local valid=pcall(function()
+    local merge=choice=="corps" or choice=="army"
+    local level=merge and allowed and mergeLevel(choice)
     for _,t in pairs(targets)do
      assert(ownedTarget(t,r.owner,choice=="link") and scopeIndex(t.id),"TARGET_ID_UNKNOWN")
-     local o=facts(ownUnit(r.owner,t.id));assert(not seen[o.id] and o.id~=f.id,"AMBIGUOUS_TARGET");seen[o.id]=true
-     optionLines[#optionLines+1]="FORMATION_TARGET|"..choice.."|"..o.id.."|"..o.type.."|"..o.x.."|"..o.y.."|"..o.military.."|"..o.count
+     local o=facts(ownUnit(r.owner,t.id,true));assert(not seen[o.id] and o.id~=f.id,"AMBIGUOUS_TARGET");seen[o.id]=true
+     -- A stale candidate ID may now refer to an in-place upgrade. Only military merges require like types.
+     if choice=="corps" or choice=="army" then assert(o.type==f.type,"DIFFERENT_UNIT_TYPES") end
+     -- The UI checks the selected pair separately from the target overlay.
+     if not merge or (o.type==f.type and f.military~=level and o.military~=level
+       and wBool(UnitManager.CanStartCommand(u,UnitCommandTypes[names[choice]],targetParams(r.owner,o.id)),"ELIGIBILITY_UNKNOWN")) then
+      optionLines[#optionLines+1]="FORMATION_TARGET|"..choice.."|"..unitRow(o)
+     end
     end
+    if merge then allowed=#optionLines>0 end
    end)
    if not valid then lines[#lines+1]="FORMATION_UNKNOWN|"..choice
    else lines[#lines+1]="FORMATION_OPTION|"..choice.."|"..tostring(allowed);for _,l in ipairs(optionLines)do lines[#lines+1]=l end end
@@ -75,9 +106,14 @@ def parse_options(lines: list[str]) -> dict:
         scope, = [r.split("|") for r in lines if r.startswith("FORMATION_SCOPE|")]
         unit, = [r.split("|") for r in lines if r.startswith("FORMATION_UNIT|")]
         def unit_fields(row):
+            *row, kind, unit_type = row
+            if kind not in {"standard", "corps", "army", "-"}:
+                raise ValueError("Invalid native formation kind")
             values = dict(zip(("id", "unit_type_index", "x", "y", "military_formation", "escort_unit_count"), map(int, row), strict=True))
             if any(v < (-1 if k == "military_formation" else 0) for k, v in values.items()):
                 raise ValueError("Invalid native unit facts")
+            values["military_formation_kind"] = None if kind == "-" else kind
+            values["unit_type"] = None if unit_type == "-" else unit_type
             return values
         data, unknown = unit_fields(unit[1:]) | {"actions": {}}, []
         for action in COMMANDS:
@@ -112,13 +148,12 @@ local ok,r,u,params=pcall(function()
   local allowed,targets=candidates(u,r.command,action=="link");local matches=0
   for _,c in pairs(targets)do if ownedTarget(c,r.owner,action=="link") and c.id==r.target.id then matches=matches+1 end end
   assert(allowed and matches==1,"TARGET_NOT_ELIGIBLE")
-  assert(UnitCommandTypes.PARAM_UNIT_PLAYER~=nil and UnitCommandTypes.PARAM_UNIT_ID~=nil,"PARAMETERS_UNAVAILABLE")
-  params[UnitCommandTypes.PARAM_UNIT_PLAYER],params[UnitCommandTypes.PARAM_UNIT_ID]=r.owner,r.target.id
+  params=targetParams(r.owner,r.target.id)
   if action=="link"then assert(r.actor.x==r.target.x and r.actor.y==r.target.y,"LINK_STATE_UNAVAILABLE")
   else
    assert(r.actor.type==r.target.type,"DIFFERENT_UNIT_TYPES")
-   r.expected=(action=="corps")and MilitaryFormationTypes.CORPS_FORMATION or MilitaryFormationTypes.ARMY_FORMATION
-   assert(scopeIndex(r.expected) and r.actor.military~=r.expected and r.target.military~=r.expected,"FORMATION_LEVEL_UNAVAILABLE")
+   r.expected=mergeLevel(action)
+   assert(r.actor.military~=r.expected and r.target.military~=r.expected,"FORMATION_LEVEL_UNAVAILABLE")
   end
  else assert(r.actor.count>1,"NOT_LINKED")end
  assert(UnitManager.CanStartCommand(u,r.command,params)==true,"CANNOT_START_COMMAND")

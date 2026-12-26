@@ -653,6 +653,7 @@ quick_confirmation  # tests/test_envoy_confirmation.py::quick_confirmation
 short_confirmation  # tests/test_envoy_interleavings.py::short_confirmation
 short_confirmation  # tests/test_envoy_receipts.py::short_confirmation
 apostle  # tests/test_evangelize_belief.py::apostle
+cannon  # tests/test_field_cannon.py::cannon
 sparse_timelines  # tests/test_formal_domains.py::sparse_timelines
 short_confirmation  # tests/test_friendship_confirmation_lua.py::short_confirmation
 fake_launch_seams  # tests/test_game_launcher.py::TestLaunch.fake_launch_seams
@@ -669,6 +670,7 @@ agent  # tests/test_hotseat_agent.py::agent
 endurance  # tests/test_hotseat_endurance.py::endurance
 agent  # tests/test_hotseat_terminal.py::agent
 patcher  # tests/test_hotseat_tuner_patch.py::patcher
+infantry  # tests/test_infantry_formations.py::infantry
 quick_confirmation  # tests/test_item_purchase_confirmation.py::quick_confirmation
 quick_confirmation  # tests/test_launch_inquisition.py::quick_confirmation
 quick_confirmation  # tests/test_military_engineer.py::quick_confirmation

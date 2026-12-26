@@ -39,6 +39,7 @@ unit = {
     GetType=function() return 1 end,GetX=function() return x end,GetY=function() return y end,
     GetMovesRemaining=function() return moves end,GetAttacksRemaining=function() return attacks end,
     GetMaxDamage=function() return 100 end,GetDamage=function() return 0 end,
+    IsDead=function() return false end,IsDelayedDeath=function() return false end,
     HasMovedIntoZOC=function() return movedIntoZOC==true end,
     GetComponentID=function() return component(0,1245192) end,
     GetCombat=function() return unitInfo.Combat end,

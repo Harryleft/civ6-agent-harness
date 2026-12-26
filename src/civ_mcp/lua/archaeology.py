@@ -1,5 +1,6 @@
 import re
 
+from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row
 
 _CTX = W_CORE + '''
@@ -7,12 +8,36 @@ local actorSpec={{"GetID","id",scopeIndex},{"GetOwner","owner",scopeIndex},{"Get
 local function actor(owner,id) local u=wUnit(owner,id,"UNIT_ID_CHANGED",true);assert(GameInfo.Units[u:GetType()].UnitType=="UNIT_ARCHAEOLOGIST","NOT_ARCHAEOLOGIST");return u end
 local function selection(owner)
  local u=Players[owner]:GetUnits():GetNextExtractingArchaeologist();if u==nil then return nil end;assert(u:GetOwner()==owner,"EXTRACTOR_OWNER_CHANGED")
+ local id=wInt(u:GetID(),0,"EXTRACTOR_ID_UNKNOWN")
+ local live=actor(owner,id)
+ local expected={id=id,owner=owner,unitType=live:GetType(),x=live:GetX(),y=live:GetY()}
+ assert(wEntity(expected,u,expected,actorSpec)
+  and wEntity(expected,Players[owner]:GetUnits():FindID(id),expected,actorSpec),"EXTRACTOR_CHANGED")
  local index=u:GetArchaeology():GetArtifactIndex();assert(scopeIndex(index),"ARTIFACT_INDEX_UNKNOWN")
  local a=Game.GetArtifactByIndex(index);assert(a and scopePlayer(a.ActingPlayerID) and scopeIndex(a.Type) and scopeIndex(a.ActingPlayerEra),"ARTIFACT_UNKNOWN")
  local single=a.Type==1 or a.Type==2 or a.Type==5;assert(single or scopePlayer(a.TargetPlayerID),"ARTIFACT_TARGET_UNKNOWN")
- return {id=u:GetID(),index=index,acting=a.ActingPlayerID,target=single and -1 or a.TargetPlayerID,era=a.ActingPlayerEra,kind=a.Type,x=u:GetX(),y=u:GetY()}
+ return {id=id,index=index,acting=a.ActingPlayerID,target=single and -1 or a.TargetPlayerID,era=a.ActingPlayerEra,kind=a.Type,x=u:GetX(),y=u:GetY()}
 end
 local function selectionText(s) return "unit:"..s.id.."|artifact:"..s.index.."|era:"..s.era.."|type:"..s.kind.."|acting_player:"..s.acting.."|target_player:"..s.target end
+local function homeCity(owner,u)
+ local id=u:GetArchaeologyHomeCity()
+ assert(scopeIndex(id) and id~=0,"HOME_CITY_UNKNOWN")
+ local city=Players[owner]:GetCities():FindID(id)
+ assert(city and city:GetID()==id and city:GetOwner()==owner,"HOME_CITY_CHANGED")
+ return city
+end
+local function museumSpace(city)
+ local b=city:GetBuildings()
+ local museum=GameInfo.Buildings.BUILDING_MUSEUM_ARTIFACT
+ local index=museum and museum.Index
+ assert(scopeIndex(index) and b:HasBuilding(index)==true,"HOME_MUSEUM_UNAVAILABLE")
+ local total=wInt(b:GetNumGreatWorkSlots(index),0,"SLOT_COUNT_UNKNOWN")
+ local free=0
+ for i=0,total-1 do
+  if wInt(b:GetGreatWorkInSlot(index,i),-1,"SLOT_UNKNOWN")==-1 then free=free+1 end
+ end
+ return free,total,index
+end
 local function slots(owner)
  local result={}
  for _,city in Players[owner]:GetCities():Members() do
@@ -30,15 +55,61 @@ end
 local function sameActor(r)
  local ok,u=pcall(function() return UnitManager.GetUnit(r.owner,r.id%65536) end);local ownOK,owned=pcall(function() return Players[r.owner]:GetUnits():FindID(r.id) end)
  local known=ok and ownOK;for _,unit in pairs({native=u,owned=owned}) do if not wEntity(r,unit,r,actorSpec) then known=false end end
- return known and not r.invalid and ((u~=nil and owned~=nil) or (u==nil and owned==nil and r.kind=="choose_artifact" and r.removed==true))
+ return known and not r.invalid and ((u~=nil and owned~=nil and not r.removed) or (u==nil and owned==nil and r.kind=="choose_artifact" and r.removed==true))
 end
 '''
 
 
 def build_choices() -> str:
     return emit('''
-local ok,s=pcall(selection,Game.GetLocalPlayer())
-if not ok then print("ERR:ARTIFACT_CHOICES_UNKNOWN|"..tostring(s)) elseif s then print("ARTIFACT_CHOICE|"..selectionText(s)) else print("NO_ARTIFACT_CHOICE") end''', _CTX)
+local owner=Game.GetLocalPlayer()
+local ok,s=pcall(selection,owner)
+if not ok then print("ERR:ARTIFACT_CHOICES_UNKNOWN|"..tostring(s)) elseif s then print("ARTIFACT_CHOICE|"..selectionText(s)) else print("NO_ARTIFACT_CHOICE") end
+
+local function highlights(u)
+ local plots=u:GetArchaeology():GetActivationHighlightPlots()
+ assert(_denseLen(plots))
+ local visible={}
+ for _,index in ipairs(plots) do
+  assert(scopeIndex(index))
+  if wBool(PlayersVisibility[owner]:IsRevealed(index)) then
+   local p=Map.GetPlotByIndex(index)
+   assert(p and p:GetIndex()==index)
+   visible[#visible+1]=wInt(p:GetX(),0)..","..wInt(p:GetY(),0)
+  end
+ end
+ return #visible==0 and "none" or table.concat(visible,";")
+end
+local function report(u)
+ local id=wInt(u:GetID(),0)
+ assert(u:GetOwner()==owner)
+ local home,space,work,can,sites="unknown","unknown","unknown","unknown","unknown"
+ pcall(function()
+  local city=homeCity(owner,u)
+  home=city:GetID()
+  local free,total=museumSpace(city)
+  space=free.."/"..total
+ end)
+ pcall(function()
+  local index=wInt(u:GetGreatWorkIndex(),-1)
+  work=index==-1 and "none" or index
+ end)
+ if ok and UI.IsGameCoreBusy()==false then
+  pcall(function()
+   local op=GameInfo.UnitOperations.UNITOPERATION_EXCAVATE
+   can=tostring(s==nil and wBool(UnitManager.CanStartOperation(u,op.Hash,nil,false)))
+  end)
+  pcall(function() sites=highlights(u) end)
+ end
+ print("ARCHAEOLOGIST|unit:"..id.."|home_city:"..home.."|museum_free:"..space
+  .."|carried_work:"..work.."|can_excavate_here:"..can.."|revealed_highlights:"..sites)
+end
+local known=pcall(function()
+ for _,u in Players[owner]:GetUnits():Members() do
+  if GameInfo.Units[u:GetType()].UnitType=="UNIT_ARCHAEOLOGIST" then report(u) end
+ end
+end)
+if not known then print("ARCHAEOLOGIST_ROSTER_UNKNOWN") end''', _CTX, LUA_DENSE_LEN)
 
 
 def build_submit(kind: str, unit_id: int, token: str, artifact_index: int = -1, player_id: int = -1) -> str:
@@ -54,9 +125,15 @@ local ok,r=pcall(function()
  else
   assert(type(UI.RequestPlayerOperation)=="function","ARTIFACT_REQUEST_UNAVAILABLE")
   local s=selection(owner);assert(s and s.id==id and s.index=={artifact_index},"ARTIFACT_CHOICE_CHANGED")
-  assert(s.kind<=4,"HEROIC_RELIC_NOT_SUPPORTED");assert({player_id}==s.acting or (s.target>=0 and {player_id}==s.target),"INVALID_ARTIFACT_PLAYER")
+  assert(s.kind<=5,"UNKNOWN_ARTIFACT_TYPE");assert({player_id}==s.acting or (s.target>=0 and {player_id}==s.target),"INVALID_ARTIFACT_PLAYER")
   assert(scopeInteger(PlayerOperations.CHOOSE_ARTIFACT_PLAYER) and PlayerOperations.PARAM_PLAYER_ONE~=nil,"ARTIFACT_OPERATION_UNAVAILABLE")
-  r.selection,r.operation,r.artifact,r.player,r.era,r.before=s,PlayerOperations.CHOOSE_ARTIFACT_PLAYER,s.index,{player_id},s.era,slots(owner)
+  r.selection,r.operation,r.artifact,r.player=s,PlayerOperations.CHOOSE_ARTIFACT_PLAYER,s.index,{player_id}
+  if s.kind==5 then
+   assert(GameInfo.HeroClasses and GameInfo.Buildings.BUILDING_MONUMENT,"HEROIC_SYMBOL_UNAVAILABLE")
+   r.building=GameInfo.Buildings.BUILDING_MONUMENT.Index
+  else
+   r.home=homeCity(owner,u):GetID()
+  end
  end;return r
 end)
 if not ok then print("ERR:ARCHAEOLOGY_REFUSED|"..tostring(r));print("{SENTINEL}");return end
@@ -78,6 +155,14 @@ local ready,prepared=pcall(function()
  else
   assert(type(UI.RequestPlayerOperation)=="function","ARTIFACT_REQUEST_UNAVAILABLE")
   assert(PlayerOperations.CHOOSE_ARTIFACT_PLAYER==r.operation,"ARTIFACT_OPERATION_CHANGED")
+  if r.home then
+   local city=homeCity(owner,u)
+   assert(city:GetID()==r.home,"HOME_CITY_CHANGED")
+   local free,_,index=museumSpace(city)
+   assert(free>0,"HOME_MUSEUM_FULL")
+   r.building=index
+  end
+  r.before=slots(owner)
   local cur=selection(owner);assert(cur,"ARTIFACT_CHOICE_CHANGED");for _,k in ipairs({{"id","index","acting","target","era","kind","x","y"}}) do assert(cur[k]==r.selection[k],"ARTIFACT_CHOICE_CHANGED") end
  end
  assert(sameScope(r) and sameActor(r),"PRE_SUBMIT_SCOPE_OR_ACTOR_CHANGED");return u
@@ -108,12 +193,30 @@ local ok,result=pcall(function()
   end
  end
  assert(found,"ARTIFACT_NOT_IN_OWNED_SLOT");for _,before in pairs(r.before) do assert(before.work~=w.index,"ARTIFACT_ALREADY_EXISTED") end
+ assert(found.building==r.building and (not r.home or found.city==r.home),"ARTIFACT_DESTINATION_CHANGED")
  local city=CityManager.GetCityAt(found.x,found.y);assert(city and city:GetID()==found.city and city:GetOwner()==r.owner,"ARTIFACT_CITY_CHANGED")
  local info=GameInfo.GreatWorks[city:GetBuildings():GetGreatWorkTypeFromIndex(w.index)]
- assert(info and info.GreatWorkObjectType=="GREATWORKOBJECT_ARTIFACT","NOT_ARTIFACT");assert(Game.GetGreatWorkPlayer(w.index)==r.player,"ARTIFACT_PLAYER_UNCONFIRMED")
- assert(GameInfo.Eras[r.era] and info.EraType==GameInfo.Eras[r.era].EraType,"ARTIFACT_ERA_UNCONFIRMED");assert(sameScope(r) and sameActor(r),"SCOPE_OR_ACTOR_UNKNOWN")
+ assert(Game.GetGreatWorkPlayer(w.index)==r.player,"ARTIFACT_PLAYER_UNCONFIRMED")
+ local status="ARTIFACT_CHOSEN"
+ if r.selection.kind==5 then
+  -- Heroic symbols use monument slots and have no ordinary artifact era.
+  assert(info and info.GreatWorkObjectType=="GREATWORKOBJECT_HERO" and info.GreatWorkType,"NOT_HEROIC_RELIC")
+  local symbol=false
+  for hero in GameInfo.HeroClasses() do
+   if hero.ArtifactGreatWorkType==info.GreatWorkType then symbol=true;break end
+  end
+  assert(symbol,"NOT_HEROIC_SYMBOL")
+  status="HEROIC_SYMBOL_CHOSEN"
+ else
+  assert(info and info.GreatWorkObjectType=="GREATWORKOBJECT_ARTIFACT","NOT_ARTIFACT")
+  local era=GameInfo.Eras[r.selection.era]
+  assert(era and era.EraType and info.EraType==era.EraType,"ARTIFACT_ERA_UNCONFIRMED")
+  if not r.removed then assert(homeCity(r.owner,actor(r.owner,r.id)):GetID()==r.home,"HOME_CITY_CHANGED") end
+ end
+ assert(sameScope(r) and sameActor(r),"SCOPE_OR_ACTOR_UNKNOWN")
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
- return "ARTIFACT_CHOSEN|unit:"..r.id.."|artifact:"..r.artifact.."|player:"..r.player.."|work:"..w.index.."|city:"..found.city.."|building:"..found.building.."|slot:"..found.slot
+ return status.."|unit:"..r.id.."|artifact:"..r.artifact.."|player:"..r.player.."|work:"..w.index.."|city:"..found.city.."|building:"..found.building.."|slot:"..found.slot
+  .."|unit_state:"..(r.removed and "removed" or "present")
 end)
 if ok then wRetire(r);print("ARCHAEOLOGY_CONFIRMED|"..r.token.."|"..r.kind.."|"..r.id.."|"..result)
 else print("ARCHAEOLOGY_PENDING|"..tostring(result)) end''', _CTX)
@@ -121,13 +224,13 @@ else print("ARCHAEOLOGY_PENDING|"..tostring(result)) end''', _CTX)
 
 def parse_confirmation(rows: list[str], kind: str, unit_id: int, token: str,
                        artifact_index: int, player_id: int) -> str | None:
-    row = one_row(rows, "ARCHAEOLOGY_CONFIRMED|", 12, forbidden=("ARCHAEOLOGY_PENDING|", "ERR:"))
+    row = one_row(rows, "ARCHAEOLOGY_CONFIRMED|", 13 if kind == "choose_artifact" else 12, forbidden=("ARCHAEOLOGY_PENDING|", "ERR:"))
     if not row or row[1:4] != [token, kind, str(unit_id)]:
         return None
     result = "|".join(row[4:])
     if kind == "choose_artifact":
-        pattern = (rf"ARTIFACT_CHOSEN\|unit:{unit_id}\|artifact:{artifact_index}\|player:{player_id}"
-                   r"\|work:[0-9]+\|city:[0-9]+\|building:[0-9]+\|slot:[0-9]+")
+        pattern = (rf"(?:ARTIFACT|HEROIC_SYMBOL)_CHOSEN\|unit:{unit_id}\|artifact:{artifact_index}\|player:{player_id}"
+                   r"\|work:[0-9]+\|city:[0-9]+\|building:[0-9]+\|slot:[0-9]+\|unit_state:(?:present|removed)")
         return result if re.fullmatch(pattern, result) else None
     if kind != "excavate":
         return None

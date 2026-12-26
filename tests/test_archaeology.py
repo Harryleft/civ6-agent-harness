@@ -27,11 +27,15 @@ class ArchaeologyConn(EffectConn):
         super().__init__()
         self.lua.execute('''
 u.kind=7;extracting=false
+homeID=city.id
+u.GetArchaeologyHomeCity=function()return homeID end
+u.GetGreatWorkIndex=function()return -1 end
 GameInfo.Units[7]={UnitType='UNIT_ARCHAEOLOGIST'}
 GameInfo.UnitOperations.UNITOPERATION_EXCAVATE={Hash=70}
 GameInfo.Eras={[0]={EraType='ERA_ANCIENT'}}
 artifact={ActingPlayerID=0,TargetPlayerID=1,ActingPlayerEra=0,Type=3}
-u.GetArchaeology=function() return {GetArtifactIndex=function() return 8 end} end
+u.GetArchaeology=function() return {GetArtifactIndex=function() return 8 end,
+ GetActivationHighlightPlots=function() return {300,301} end} end
 local oldUnits=Players[0].GetUnits
 Players[0].GetUnits=function()
  local t=oldUnits();t.GetNextExtractingArchaeologist=function() if extracting then return u end end;return t
@@ -40,6 +44,8 @@ Game.GetArtifactByIndex=function(i) assert(i==8);return artifact end
 Events.GreatWorkCreated=event()
 PlayerOperations={CHOOSE_ARTIFACT_PLAYER=71,PARAM_PLAYER_ONE='player'}
 GameInfo.Buildings=setmetatable({[20]={Index=20}}, {__call=function()local done=false;return function()if not done then done=true;return {Index=20} end end end})
+GameInfo.Buildings.BUILDING_MUSEUM_ARTIFACT=GameInfo.Buildings[20]
+PlayersVisibility={[0]={IsRevealed=function(_,i) return i==300 end}}
 GameInfo.GreatWorks={[5]={GreatWorkObjectType='GREATWORKOBJECT_ARTIFACT',EraType='ERA_ANCIENT'}}
 city.owner=0;storedWork=-1;chosenPlayer=-1
 city.GetBuildings=function() return {
@@ -47,7 +53,8 @@ city.GetBuildings=function() return {
  GetNumGreatWorkSlots=function()return 1 end,
  GetGreatWorkInSlot=function()return storedWork end,
  GetGreatWorkTypeFromIndex=function(_,index)assert(index==900);return 5 end} end
-Players[0].GetCities=function()return {Members=function()return pairs({city})end}end
+Players[0].GetCities=function()return {Members=function()return pairs({city})end,
+ FindID=function(_,id)if city.id==id then return city end end}end
 Game.GetGreatWorkPlayer=function(index)assert(index==900);return chosenPlayer end
 function applyExcavation()
  Events.UnitOperationStarted.Fire(0,196608,70);extracting=true
@@ -287,3 +294,137 @@ end''')
     assert 'OUTCOME_UNKNOWN' in asyncio.run(action(*args))
     assert state.pending_action_summary is not None
     assert conn.lua.eval('#submissions') == 1
+
+
+def test_archaeologist_report_distinguishes_shared_museum_space_and_revealed_sites():
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('''
+local buildings=city:GetBuildings()
+city.GetBuildings=function()return buildings end
+buildings.GetNumGreatWorkSlots=function()return 6 end
+buildings.GetGreatWorkInSlot=function(_,_,slot) return slot<4 and slot or -1 end
+local getPlot=Map.GetPlotByIndex
+Map.GetPlotByIndex=function(i)
+ assert(i==300);local p=getPlot(i);p.GetIndex=function()return i end;return p
+end''')
+    report = asyncio.run(state.get_artifact_choices())
+    assert 'NO_ARTIFACT_CHOICE' in report
+    assert 'ARCHAEOLOGIST|unit:196608|home_city:65539|museum_free:2/6' in report
+    assert '|can_excavate_here:true|revealed_highlights:20,17' in report
+    assert 'charges:2' not in report
+    conn.lua.execute('turn=42;extracting=true;u.GetGreatWorkIndex=function() return 905 end')
+    report = asyncio.run(state.get_artifact_choices())
+    assert 'ARTIFACT_CHOICE|unit:196608|artifact:8' in report
+    assert '|carried_work:905|can_excavate_here:false' in report
+    assert conn.lua.eval('#submissions') == 0
+
+
+def test_unknown_museum_and_highlights_do_not_erase_a_pending_choice():
+    conn = ArchaeologyConn()
+    conn.lua.execute('extracting=true;homeID=0;PlayersVisibility=nil')
+    report = asyncio.run(GameState(conn).get_artifact_choices())
+    assert 'ARTIFACT_CHOICE|unit:196608|artifact:8' in report
+    assert '|museum_free:unknown' in report and '|revealed_highlights:unknown' in report
+
+
+@pytest.mark.parametrize('setup', ['storedWork=701', 'homeID=0', 'homeID=65540',
+                                   'GameInfo.Buildings.BUILDING_MUSEUM_ARTIFACT=nil'])
+def test_ordinary_choice_needs_available_home_museum(setup):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('extracting=true;' + setup)
+    result = asyncio.run(state.choose_artifact(196608, 8, 1))
+    assert result.outcome['status'] == 'not_submitted'
+    assert state.pending_action_summary is None
+    assert conn.lua.eval('#submissions') == 0
+    if setup == 'storedWork=701':
+        assert 'HOME_MUSEUM_FULL' in result
+        assert 'museum_free:0/1' in asyncio.run(state.get_artifact_choices())
+
+
+def test_choice_cannot_credit_another_owned_museum():
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('''
+extracting=true;homeID=65540
+local home=setmetatable({id=homeID,x=22},{__index=city})
+local b=city:GetBuildings()
+b.GetGreatWorkInSlot=function()return -1 end
+home.GetBuildings=function()return b end
+Players[0].GetCities=function()return {Members=function()return pairs({city,home})end,
+ FindID=function(_,id)if id==home.id then return home elseif id==city.id then return city end end}end''')
+    for _ in range(2):
+        assert 'OUTCOME_UNKNOWN' in asyncio.run(state.choose_artifact(196608, 8, 1))
+    assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('consume', [False, True])
+def test_excavation_is_distinct_from_deposit_and_reports_observed_actor(consume):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.globals().consume = consume
+    assert 'artifact selection still required' in asyncio.run(state.excavate_unit(196608))
+    assert conn.lua.eval('storedWork') == -1
+    result = asyncio.run(state.choose_artifact(196608, 8, 1))
+    assert '|player:1|work:900|city:65539|building:20|slot:0' in result
+    assert ('|unit_state:removed' if consume else '|unit_state:present') in result
+    assert conn.lua.eval('#submissions') == 2
+
+
+@pytest.mark.parametrize('work_type', ['GREATWORK_HERO_SYMBOL_ANANSI', 'GREATWORK_HERO_EPIC_ANANSI'])
+def test_heroic_relic_only_accepts_acting_player_and_requires_a_symbol(work_type):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.globals().workType = work_type
+    conn.lua.execute('''
+extracting=true;artifact.Type=5;artifact.TargetPlayerID=-1
+GameInfo.Buildings.BUILDING_MONUMENT=GameInfo.Buildings[20]
+GameInfo.Buildings.BUILDING_MUSEUM_ARTIFACT=nil
+GameInfo.GreatWorks[5]={GreatWorkObjectType='GREATWORKOBJECT_HERO',GreatWorkType=workType}
+GameInfo.HeroClasses=function()
+ local done=false;return function() if not done then done=true;return {ArtifactGreatWorkType='GREATWORK_HERO_SYMBOL_ANANSI'} end end
+end
+''')
+    assert 'REFUSED' in asyncio.run(state.choose_artifact(196608, 8, 1))
+    result = asyncio.run(state.choose_artifact(196608, 8, 0))
+    assert conn.lua.eval('#submissions') == 1
+    if work_type == 'GREATWORK_HERO_SYMBOL_ANANSI':
+        assert result.startswith('HEROIC_SYMBOL_CHOSEN|unit:196608|artifact:8|player:0|work:900|')
+    else:
+        assert 'OUTCOME_UNKNOWN' in result
+
+
+@pytest.mark.parametrize('change', ['u.kind=1', 'units[196608]=nil', 'u.id=262144'])
+def test_stale_extractor_cannot_offer_a_choice(change):
+    conn = ArchaeologyConn()
+    conn.lua.execute('extracting=true;' + change)
+    result = asyncio.run(GameState(conn).get_artifact_choices())
+    assert 'ARTIFACT_CHOICES_UNKNOWN' in result
+    assert 'ARTIFACT_CHOICE|' not in result
+
+
+@pytest.mark.parametrize('change', [
+    'units[196608]=nil',
+    'units[196608]=nil;Events.UnitRemovedFromMap.Fire(0,262144)',
+    'Events.UnitRemovedFromMap.Fire(0,196608)',
+    'homeID=65540',
+])
+def test_deposit_needs_consistent_actor_or_exact_removal(change):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('extracting=true;deferred=true')
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.choose_artifact(196608, 8, 1))
+    conn.lua.execute('applyChoice();' + change)
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.choose_artifact(196608, 8, 1))
+    assert conn.lua.eval('#submissions') == 1
+
+
+def test_home_museum_filling_during_preparation_stops_before_choice():
+    conn = ArchaeologyConn()
+    conn.lua.execute('''extracting=true
+local add=Events.GreatWorkCreated.Add
+Events.GreatWorkCreated.Add=function(handler) add(handler);storedWork=700 end''')
+    result = asyncio.run(GameState(conn).choose_artifact(196608, 8, 1))
+    assert 'HOME_MUSEUM_FULL' in result
+    assert conn.lua.eval('#submissions') == 0

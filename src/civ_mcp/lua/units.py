@@ -17,6 +17,7 @@ from civ_mcp.lua.military_engineer import ENGINEER_SITE
 from civ_mcp.lua.models import (BuilderInfo, BuilderTask, BuilderTaskReport, CombatEstimate,
                                 PathingEstimate, ThreatInfo, UnitInfo)
 from civ_mcp.lua.resource_facts import parse_resource_cost
+from civ_mcp.lua.siege import LUA_SIEGE_LIVING
 from civ_mcp.lua.turn_readiness import LUA_TURN_READINESS
 from civ_mcp.observation import Observation
 
@@ -52,27 +53,40 @@ end
 """
 
 _LUA_MELEE_ELIGIBILITY = """
-local function meleeAttackEligibility(unit,params,strict)
+local function meleeAttackEligibility(unit,params)
  local ok,code,reason=pcall(function()
   local moves=unit:GetMovesRemaining()
   if type(moves)~="number" or moves~=moves or moves==math.huge then return "ATTACK_PATH_UNKNOWN","Native movement points unavailable; no attack submitted." end
   if moves<=0 then return "NO_MOVES","Unit has no movement points for melee attack." end
   local zoc=unit:HasMovedIntoZOC()
-  if zoc==true then return "ZOC","Unit entered Zone of Control this turn; no attack submitted." end
-  if zoc~=false then return "ATTACK_PATH_UNKNOWN","Native Zone of Control status unavailable; no attack submitted." end
+  if type(zoc)~="boolean" then return "ATTACK_PATH_UNKNOWN","Native Zone of Control status unavailable; no attack submitted." end
   local eligible=UnitManager.CanStartOperation(unit,UnitOperationTypes.MOVE_TO,nil,params)
-  if strict and type(eligible)~="boolean" then return "ATTACK_PATH_UNKNOWN","Native melee eligibility unavailable; no attack submitted." end
+  if type(eligible)~="boolean" then return "ATTACK_PATH_UNKNOWN","Native melee eligibility unavailable; no attack submitted." end
   if eligible~=true then return "ATTACK_BLOCKED","Native melee target unavailable; no attack submitted." end
   if UI.IsGameCoreBusy()~=false then return "ATTACK_PATH_UNKNOWN","Native movement path unavailable while core is busy; no attack submitted." end
   local tx,ty=params[UnitOperationTypes.PARAM_X],params[UnitOperationTypes.PARAM_Y]
   local dest=Map.GetPlot(tx,ty); if not dest then return "ATTACK_PATH_UNKNOWN","Native target plot unavailable; no attack submitted." end
-  local path=UnitManager.GetMoveToPathEx(unit,dest:GetIndex())
   local function intMin(v,m) return type(v)=="number" and v>=m and v<math.huge and v==math.floor(v) end
   local function denseLen(t)
    if type(t)~="table" then return nil end; local n=0
    for k in pairs(t) do if not intMin(k,1) then return nil end; n=n+1 end
    for i=1,n do if t[i]==nil then return nil end end; return n
   end
+  local destination=dest:GetIndex()
+  -- SelectedUnit.lua checks attack targets separately from movement after ZOC entry.
+  -- Require the actual plot, not a presumed exemption based on cavalry class.
+  if zoc then
+   local targets=UnitManager.GetReachableTargets(unit)
+   local n=denseLen(targets)
+   if not n then return "ATTACK_PATH_UNKNOWN","Native targets after ZOC entry unavailable; no attack submitted." end
+   local found=false
+   for i=1,n do
+    if not intMin(targets[i],0) then return "ATTACK_PATH_UNKNOWN","Malformed native attack target; no attack submitted." end
+    if targets[i]==destination then found=true end
+   end
+   if not found then return "ZOC","Target not listed for attack after ZOC entry; no attack submitted." end
+  end
+  local path=UnitManager.GetMoveToPathEx(unit,destination)
   if type(path)~="table" then return "ATTACK_PATH_UNKNOWN","Native movement path unavailable; no attack submitted." end
   local count=denseLen(path.plots)
   if count==nil or count<2 or denseLen(path.turns)~=count then return "ATTACK_PATH_UNKNOWN","Native movement path incomplete; no attack submitted." end
@@ -126,7 +140,7 @@ end
 
 def build_units_query() -> str:
     from civ_mcp.lua.air_pillage import LUA_AIR_PILLAGE
-    return end_lua(LUA_JSON + LUA_AIR_PILLAGE + LUA_PRIORITY_ADVICE + ENGINEER_SITE + LUA_CITY_CENTER + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + LUA_REBASE_ADVICE + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + _LUA_UNIT_READINESS + r"""
+    return end_lua(LUA_JSON + LUA_AIR_PILLAGE + LUA_PRIORITY_ADVICE + ENGINEER_SITE + LUA_CITY_CENTER + LUA_SIEGE_LIVING + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + LUA_REBASE_ADVICE + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + _LUA_UNIT_READINESS + r"""
 -- Follow UnitPanel's current ability list. These flags do not establish
 -- detection by either player, or permission for any operation.
 local function raiderPassives(u)
@@ -188,24 +202,15 @@ for _,u in Players[id]:GetUnits():Members() do
   local attacksRemaining=unitAttacksRemaining(u)
   local rng=mode=="MELEE" and 1 or attackRange
   if mode and attacksRemaining~=nil and rng and rng>0 and (mode=="AIR" or u:GetMovesRemaining()>0) then
-   local airPlots=mode=="AIR" and Map.GetPlotXYWithRangeCheck and {}
-   for dy=-rng,rng do for dx=-rng,rng do
-    local tx,ty=x+dx,y+dy
-    if airPlots then
-     -- A wrapped offset can refer to a plot on the opposite side of the map.
-     local plot=Map.GetPlotXYWithRangeCheck(x,y,dx,dy,rng)
-     if plot and not airPlots[plot:GetIndex()] then
-      airPlots[plot:GetIndex()]=true;tx,ty=plot:GetX(),plot:GetY()
-     else tx=nil end
-    end
-    local d=tx and Map.GetPlotDistance(x,y,tx,ty)
-    if d and d>=1 and d<=rng and PlayersVisibility[id]:IsVisible(tx,ty)==true then
+   local function inspectTile(tx,ty,d)
+    if PlayersVisibility[id]:IsVisible(tx,ty)==true then
      local occupants,losOK,requiresAttack={},nil,false
      local city=observed(function() return CityManager.GetCityAt(tx,ty) end)
      if city then
       -- City combat targets the center district, even with no unit garrison.
       -- Keep the two defense pools separate and ask native permission each read.
       local target=observed(function()
+       if not siegeLiving(u,u:GetMaxDamage()-u:GetDamage()) then return end
        local owner,cid=city:GetOwner(),city:GetID()
        if not integer(owner) or owner<0 or owner>63 or owner==id or not integer(cid) or cid<0
         or city:GetX()~=tx or city:GetY()~=ty or Players[id]:GetDiplomacy():IsAtWarWith(owner)~=true then return end
@@ -249,7 +254,43 @@ for _,u in Players[id]:GetUnits():Members() do
      end
      if #occupants>0 and (attacksRemaining>0 or (mode=="MELEE" and not requiresAttack)) then targets[#targets+1]=table.concat(occupants,", ") end
     end
+   end
+   -- Wrap and de-duplicate only through native hex coordinates. Retain
+   -- the offset fallback for rulesets without the range helper.
+   local seen={}
+   for dy=-rng,rng do for dx=-rng,rng do
+    local tx,ty=x+dx,y+dy
+    if Map.GetPlotXYWithRangeCheck then
+     local plot=Map.GetPlotXYWithRangeCheck(x,y,dx,dy,rng)
+     local index=plot and plot:GetIndex()
+     if index and not seen[index] then
+      seen[index]=true;tx,ty=plot:GetX(),plot:GetY()
+     else tx=nil end
+    end
+    local d=tx and Map.GetPlotDistance(x,y,tx,ty)
+    if d and d>=1 and d<=rng then inspectTile(tx,ty,d) end
    end end
+   -- SelectedUnit.lua also lists move-and-attack destinations. Treat them
+   -- as candidates only; visibility, war, permission and path still apply.
+   if mode=="MELEE" and attacksRemaining>0 then
+    local reachable=observed(function()
+     if UI.IsGameCoreBusy()==false then return UnitManager.GetReachableTargets(u) end
+    end)
+    if type(reachable)=="table" then
+     local seen={}
+     for _,index in ipairs(reachable) do
+      if integer(index) and index>=0 and not seen[index] then
+       seen[index]=true
+       local plot=observed(function() return Map.GetPlotByIndex(index) end)
+       if plot then
+        local tx,ty=plot:GetX(),plot:GetY()
+        local d=Map.GetPlotDistance(x,y,tx,ty)
+        if d>1 then inspectTile(tx,ty,d) end
+       end
+      end
+     end
+    end
+   end
   end
   if mode=="AIR" and attacksRemaining and attacksRemaining>0 then
    pcall(addAirPillageTargets,u,id,targets)
@@ -746,7 +787,7 @@ def build_combat_estimate_query(unit_index: int, target_x: int, target_y: int, *
 if ok and type(result)=="string" and result:match("^COMBAT_PREVIEW_INELIGIBLE|") then local b,r=pcall(previewFinish,previewMode); if b then result=r..'\n'..result else ok=false end end
 local scoped,valid=pcall(sameScope,previewScope); if not scoped or not valid then ok=true; result="ESTIMATE_UNKNOWN|world or turn changed or unavailable" end""" if strict else "")
     return end_lua(f"""{_lua_get_unit(unit_index)}
-{_LUA_ATTACK_VISIBILITY}{_LUA_ATTACK_MODE}{_LUA_MELEE_ELIGIBILITY}{LUA_CITY_CENTER}
+{_LUA_ATTACK_VISIBILITY}{_LUA_ATTACK_MODE}{_LUA_MELEE_ELIGIBILITY}{LUA_CITY_CENTER}{LUA_SIEGE_LIVING}
 {binding}
 {"" if strict else LUA_COMBAT_TARGET}
 local function preview()
@@ -771,10 +812,11 @@ local function preview()
   if combatType==nil then return "ESTIMATE_UNKNOWN|ranged combat type unavailable" end
  else
   params[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK
-  local code,reason=meleeAttackEligibility(unit,params{", true" if strict else ""}); {m_ref}
+  local code,reason=meleeAttackEligibility(unit,params); {m_ref}
  end
  local enemy={"previewEnemy" if strict else f"visibleCombatTarget(me,{target_x},{target_y})"}
  local city={"previewCity" if strict else f"CityManager.GetCityAt({target_x},{target_y})"}
+ if city and not siegeLiving(unit,unit:GetMaxDamage()-unit:GetDamage()) then return "ESTIMATE_UNKNOWN|city attacker unavailable" end
  local defenderID,defenderType,defenderHP,owner
  if city then owner=city:GetOwner(); local d=_cityCenter(city); if d then defenderID=d:GetComponentID(); defenderType="DISTRICT_CITY_CENTER"; defenderHP=d:GetMaxDamage(DefenseTypes.DISTRICT_GARRISON)-d:GetDamage(DefenseTypes.DISTRICT_GARRISON) end
  elseif enemy then owner=enemy:GetOwner(); defenderID=enemy:GetComponentID(); local ei=GameInfo.Units[enemy:GetType()]; defenderType=ei and ei.UnitType or "UNKNOWN"; defenderHP=enemy:GetMaxDamage()-enemy:GetDamage() end
@@ -794,6 +836,7 @@ local function preview()
  local function fin(v) return type(v)=="number" and v==v and v~=math.huge and v~=-math.huge end
  local function str(s) if fin(s[CombatResultParameters.COMBAT_STRENGTH]) and fin(s[CombatResultParameters.STRENGTH_MODIFIER]) then return s[CombatResultParameters.COMBAT_STRENGTH]+s[CombatResultParameters.STRENGTH_MODIFIER] end end
  local attCS,defCS,attDmg,defDmg,attHP=str(att),str(def),att[CombatResultParameters.DAMAGE_TO],def[CombatResultParameters.DAMAGE_TO],(unit:GetMaxDamage()-unit:GetDamage())
+ if city and not siegeLiving(unit,attHP) then return "ESTIMATE_UNKNOWN|city attacker unavailable" end
  if not fin(attCS) or not fin(defCS) or not fin(attDmg) or not fin(defDmg) or not fin(attHP) or not fin(defenderHP) or attDmg<0 or defDmg<0 then return "ESTIMATE_UNKNOWN|native preview values malformed" end
  local ui=GameInfo.Units[unit:GetType()]
  return ({"previewFinish(mode) .. '\\n'" if strict else "''"}).."NATIVE_ESTIMATE|"..(ui and ui.UnitType or "UNKNOWN").."|"..defenderType.."|"..attCS.."|"..defCS.."|"..(isRanged and "1" or "0").."|"..attHP.."|"..defenderHP.."|"..attDmg.."|"..defDmg

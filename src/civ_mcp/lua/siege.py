@@ -3,7 +3,15 @@ import re
 from civ_mcp.lua._query_lib import LUA_AIR_INTERCEPTOR
 from civ_mcp.lua._witness import SENTINEL, W_CORE, j, one_row
 
-_CONTEXT = W_CORE + LUA_AIR_INTERCEPTOR + '''
+# UnitFlagManager.Refresh excludes both dead and pending-removal units.
+# A lingering object on the city tile cannot establish occupation or a casualty.
+LUA_SIEGE_LIVING = '''
+local function siegeLiving(u,hp)
+ return hp>0 and u:IsDead()==false and u:IsDelayedDeath()==false
+end
+'''
+
+_CONTEXT = W_CORE + LUA_AIR_INTERCEPTOR + LUA_SIEGE_LIVING + '''
 local function siegeComponent(o,kind) local c=o:GetComponentID();assert(type(c)=="table" and c.type==kind and scopePlayer(c.player) and scopeIndex(c.id),"COMPONENT_UNKNOWN");return {type=c.type,player=c.player,id=c.id} end
 local function siegeSame(a,b) return type(a)=="table" and a.type==b.type and a.player==b.player and a.id==b.id end
 local function eqFields(a,b,keys,err) for _,k in ipairs(keys) do assert(a[k]==b[k],err) end end
@@ -32,7 +40,7 @@ local function siegeCity(x,y)
 end
 local function siegeActor(u)
  local s={owner=u:GetOwner(),id=u:GetID(),unitType=u:GetType(),x=u:GetX(),y=u:GetY(),attacks=u:GetAttacksRemaining(),hp=u:GetMaxDamage()-u:GetDamage(),component=siegeComponent(u,ComponentType.UNIT)}
- assert(scopePlayer(s.owner) and scopeIndex(s.id) and scopeIndex(s.unitType) and scopeIndex(s.x) and scopeIndex(s.y) and scopeIndex(s.attacks) and scopeIndex(s.hp),"ACTOR_UNKNOWN");return s
+ assert(scopePlayer(s.owner) and scopeIndex(s.id) and scopeIndex(s.unitType) and scopeIndex(s.x) and scopeIndex(s.y) and scopeIndex(s.attacks) and scopeIndex(s.hp) and siegeLiving(u,s.hp),"ACTOR_UNKNOWN");return s
 end
 local function siegeActorIdentity(r,actor)
  for _,p in ipairs({{"GetOwner","owner"},{"GetID","id"},{"GetType","unitType"}}) do
@@ -138,13 +146,13 @@ __CONTEXT__
   if a then assert(a.owner==r.owner and a.id==r.actor.id and a.unitType==r.actor.unitType and siegeSame(a.component,r.actor.component) and not r.removed,"ACTOR_CHANGED")
   else assert(r.removed,"ACTOR_UNKNOWN") end
   local captured,terminalCaptured=r.melee and a and s.owner==r.owner and a.x==r.x and a.y==r.y,false
-  if not captured and r.activeBefore and r.melee and a and a.hp>0 and s.owner==r.owner and Map.GetPlotDistance(a.x,a.y,r.x,r.y)==1 then
+  if not captured and r.activeBefore and r.melee and a and s.owner==r.owner and Map.GetPlotDistance(a.x,a.y,r.x,r.y)==1 then
    local known,conquest=pcall(siegeConquest,r);siegeActorIdentity(r,actor);siegeCityIdentity(r);assert(not r.invalid,"CAPTURE_ID_CHANGED")
    if known and conquest then
     known,conquest=pcall(siegeConquest,r);siegeActorIdentity(r,actor);siegeCityIdentity(r);assert(not r.invalid,"CAPTURE_ID_CHANGED")
     local fc=siegeCity(r.x,r.y);if fc.owner~=s.owner or fc.id~=s.id or not siegeSame(fc.center,s.center) then r.invalid=true end;assert(not r.invalid,"CAPTURE_ID_CHANGED")
     local fa=siegeActor(actor);if fa.owner~=r.actor.owner or fa.id~=r.actor.id or fa.unitType~=r.actor.unitType or not siegeSame(fa.component,r.actor.component) then r.invalid=true end;assert(not r.invalid,"CAPTURE_ID_CHANGED")
-    terminalCaptured=known and conquest and not r.removed and fa.hp>0 and Map.GetPlotDistance(fa.x,fa.y,r.x,r.y)==1;a,s=fa,fc
+    terminalCaptured=known and conquest and not r.removed and Map.GetPlotDistance(fa.x,fa.y,r.x,r.y)==1;a,s=fa,fc
    end
   end
   if not captured and not terminalCaptured then

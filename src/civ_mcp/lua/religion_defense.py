@@ -97,18 +97,23 @@ for pid=0,63 do
      if id==nil or act~=pid or typ==nil or x==nil or y==nil or trk==nil then unitScan=false else
       if pid==owner then own[#own+1]={unit=u,id=id,x=x,y=y} end
       if trk then
+       local strength=number(read(function() return ent.ReligiousStrength end))
        local war=false
        if pid~=owner then war=boolean(read(function() return p:GetDiplomacy():IsAtWarWith(pid) end)) end
        emit('RD_UNIT',id,pid,typ,read(function() return ent.UnitType end),x,y,religionID(read(function() return u:GetReligionType() end)),
         integer(read(function() return u:GetSpreadCharges() end)),number(read(function() return u:GetMovesRemaining() end)),
-        boolean(read(function() return u:IsReadyToMove() end)),number(read(function() return ent.ReligiousStrength end)),war)
+        boolean(read(function() return u:IsReadyToMove() end)),strength,war)
        if pid==owner and ent.UnitType=="UNIT_INQUISITOR" then observePurge(u,id,owner) end
        if ent.UnitType=="UNIT_GURU" then
         local eligible
         if pid==owner then eligible=boolean(read(function() return canHeal(u,guruOperation()) end)) end
         emit("RD_GURU",id,pid,integer(read(function() return u:GetReligiousHealCharges() end)),eligible)
        end
-       if pid~=owner then foreign[#foreign+1]={id=id,owner=pid,x=x,y=y} end
+       -- Warrior Monks track religion but have no theological strength.
+       if pid~=owner then
+        if strength==nil then unitScan=false
+        elseif strength>0 then foreign[#foreign+1]={id=id,owner=pid,x=x,y=y} end
+       end
       end
      end
     end
