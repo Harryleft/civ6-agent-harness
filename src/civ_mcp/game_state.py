@@ -2287,8 +2287,12 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                     or witnessed
                     or (item.startswith("UNIT_") and any(uid not in before.units and u.unit_type == item and (u.x, u.y) == (ca.x, ca.y) for uid, u in after.units.items()))
                 ))
+                hint = ""
+                if (same and item in (cb.pillaged_buildings or ()) and item in (ca.pillaged_buildings or ())
+                        and item in (ca.buildings or ())):
+                    hint = f" Still damaged. Check city production {cid} --item-type BUILDING --item {item}"
                 add(2, "city", f"{ca.name} finished building {item}. Now: {now}." if completed
-                    else f"{ca.name} production queue changed from {item}; completion unconfirmed. Now: {now}.")
+                    else f"{ca.name} production queue changed from {item}; completion unconfirmed. Now: {now}.{hint}")
         for cid, ca in after.cities.items():
             if cid not in before.cities: add(2, "city", f"Newly in your city list: {ca.name} (id:{cid}).")
         for cat, label, prev, curr in (("research", "Research", before.current_research, after.current_research),

@@ -429,6 +429,17 @@ class TestDiffSnapshots:
             assert ("repaired BUILDING_SHIPYARD" in event.message) is expected
             assert ("completion unconfirmed" in event.message) is not expected
 
+    def test_market_repair_with_missing_queue_head_rechecks_damage_in_the_same_city(self):
+        item = "BUILDING_MARKET"
+        facts = dict(x=10, y=8, owner_id=0, game_identity=("egypt", 54122368),
+                     buildings=[item], pillaged_buildings=[item])
+        before = _snap(turn=243, cities={131073: _city(131073, building=item, **facts)})
+        for change in ({}, {"owner_id": 1}, {"pillaged_buildings": None}):
+            city = _city(131073, building="QUEUE_CURRENT_ITEM_UNKNOWN", **(facts | change))
+            event, = self.diff(before, _snap(turn=244, cities={131073: city}))
+            assert "completion unconfirmed" in event.message
+            assert ("city production 131073 --item-type BUILDING --item BUILDING_MARKET" in event.message) == (not change)
+
     def test_repaired_district_requires_the_same_completed_site_and_observed_damage(self):
         item, site = "DISTRICT_HARBOR", "DISTRICT_HARBOR@38,6"
         facts = dict(x=37, y=7, owner_id=0, game_identity=("indonesia", 2064122368),
