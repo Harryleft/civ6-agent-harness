@@ -2,8 +2,8 @@ import asyncio
 import json
 
 import pytest
-from civ_api import GameState, server
-from civ_mcp.devtools.commands import parse_command
+
+from civ_api import GameState, parse_command, server
 from test_purchase_quotes import QuoteConn
 from test_server import make_ctx
 
