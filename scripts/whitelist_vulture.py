@@ -74,6 +74,7 @@ get_religion_defense
 get_religion_spread
 get_rock_band_status
 get_runtime_status
+get_scenario_unit_actions
 get_settle_advisor
 get_spies
 get_strategic_map
@@ -475,6 +476,7 @@ _GameState.confirm_hotseat_congress_handoff
 _GameState.confirm_pending_action
 _GameState.congress_gate
 _GameState.convert_barbarians
+_GameState.crippled_gdr_melee
 _GameState.delete_unit
 _GameState.designate_park
 _GameState.diplomacy_respond
@@ -527,6 +529,7 @@ _GameState.get_religion_defense
 _GameState.get_religion_founding_status
 _GameState.get_religion_status
 _GameState.get_rock_band_status
+_GameState.get_scenario_unit_actions
 _GameState.get_settle_advisor
 _GameState.get_spies
 _GameState.get_strategic_map
@@ -594,7 +597,9 @@ _GameState.restart_run
 _GameState.return_to_main_menu
 _GameState.review_governor_idle
 _GameState.sacrifice_builder_charges
+_GameState.sacrifice_to_gdr
 _GameState.save_game
+_GameState.scenario_unit_action
 _GameState.send_diplomatic_action
 _GameState.send_envoy
 _GameState.set_city_focus
@@ -691,6 +696,7 @@ process_adapter  # tests/test_mutation_entry_audit.py::process_adapter
 quick_confirmation  # tests/test_mutation_entry_audit.py::quick_confirmation
 sub  # tests/test_nuclear_submarine_state.py::sub
 sub_rules  # tests/test_nuclear_submarine_state.py::sub_rules
+raid  # tests/test_ottoman_janissary.py::raid
 short_confirmation  # tests/test_partial_move_witness.py::short_confirmation
 log_tool_call  # tests/test_pending_dispatch.py::Logger.log_tool_call
 quick_confirmation  # tests/test_player_choices.py::quick_confirmation
@@ -707,6 +713,7 @@ log_tool_call  # tests/test_resource_hint_visibility.py::builder_tool_text.Logge
 ready  # tests/test_restart_run.py::ready
 band  # tests/test_rock_band_actions.py::band
 quick_confirmation  # tests/test_royal_contribution.py::quick_confirmation
+scenario  # tests/test_scenario_actions.py::scenario
 quick_confirmation  # tests/test_scope_observation_recovery.py::quick_confirmation
 log_tool_call  # tests/test_server.py::FakeLogger.log_tool_call
 isolated_server  # tests/test_server.py::isolated_server

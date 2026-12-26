@@ -189,7 +189,7 @@ NearbyResource = _dto('NearbyResource', (
 ))
 ThreatInfo = _dto('ThreatInfo', (
     'unit_type: str; x: int; y: int; hp: int; max_hp: int; combat_strength: int | None; ranged_strength: int | None; distance: int; '
-    "owner_id: int = 63; owner_name: str = 'Barbarian'; is_city_state: bool = False; unit_id: int = 0"
+    "owner_id: int = 63; owner_name: str = 'Barbarian'; is_city_state: bool = False; unit_id: int = 0; galleon_role: str | None = None"
 ))
 VictoryPlayerProgress = _dto('VictoryPlayerProgress', (
     'player_id: int; name: str; score: int; science_vp: float | None; science_vp_needed: float | None; diplomatic_vp: float | None; '

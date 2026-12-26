@@ -61,11 +61,41 @@ end
 """
 
 
-LUA_RESOURCE_FACTS = r'''
+BUILDER_TYPES = ("UNIT_BUILDER", "UNIT_FARMER", "UNIT_GRAZIER", "UNIT_PROSPECTOR", "UNIT_FISHER")
+LUA_BUILDER_TYPES = "local builderTypes={" + ",".join(f"{unit}=true" for unit in BUILDER_TYPES) + "}\n"
+
+
+LUA_RESOURCE_FACTS = LUA_BUILDER_TYPES + r'''
+local function builderLinks()
+ local links={}
+ for row in GameInfo.Improvement_ValidBuildUnits() do
+  if builderTypes[row.UnitType] and not (row.ValidRepairOnly==true or row.ValidRepairOnly==1) then
+   local actors=links[row.ImprovementType] or {}
+   actors[row.UnitType]=true
+   links[row.ImprovementType]=actors
+  end
+ end
+ return links
+end
+-- Australia removes the general builder. Resolve specialties from loaded rules, not the current roster.
+local scenarioLinks,resourceWorkers
+if GameInfo.Units and not GameInfo.Units.UNIT_BUILDER and (GameInfo.Units.UNIT_FARMER or GameInfo.Units.UNIT_GRAZIER or GameInfo.Units.UNIT_PROSPECTOR or GameInfo.Units.UNIT_FISHER) then
+ scenarioLinks=builderLinks()
+ resourceWorkers={}
+ for row in GameInfo.Improvement_ValidResources() do
+  for actor in pairs(scenarioLinks[row.ImprovementType] or {}) do
+   local previous=resourceWorkers[row.ResourceType]
+   resourceWorkers[row.ResourceType]=(previous==nil or previous==actor) and actor or false
+  end
+ end
+end
 local function resourceWorkUnit(r)
  local c=r.ResourceClassType
  if c=='RESOURCECLASS_ARTIFACT' or r.ResourceType=='RESOURCE_ANTIQUITY_SITE' or r.ResourceType=='RESOURCE_SHIPWRECK' then return 'UNIT_ARCHAEOLOGIST' end
- if c=='RESOURCECLASS_BONUS' or c=='RESOURCECLASS_LUXURY' or c=='RESOURCECLASS_STRATEGIC' then return 'UNIT_BUILDER' end
+ if c=='RESOURCECLASS_BONUS' or c=='RESOURCECLASS_LUXURY' or c=='RESOURCECLASS_STRATEGIC' then
+  if resourceWorkers then return resourceWorkers[r.ResourceType] or nil end
+  return 'UNIT_BUILDER'
+ end
 end
 local function resourcePlotFacts(me,plot,row)
  local function rd(fn) local ok,v=pcall(fn);if ok then return v end end

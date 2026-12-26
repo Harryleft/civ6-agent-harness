@@ -73,6 +73,7 @@
     "confirm_pending_action",
     "congress_gate",
     "convert_barbarians",
+    "crippled_gdr_melee",
     "delete_unit",
     "designate_park",
     "diplomacy_respond",
@@ -125,6 +126,7 @@
     "get_religion_founding_status",
     "get_religion_status",
     "get_rock_band_status",
+    "get_scenario_unit_actions",
     "get_settle_advisor",
     "get_spies",
     "get_strategic_map",
@@ -192,7 +194,9 @@
     "return_to_main_menu",
     "review_governor_idle",
     "sacrifice_builder_charges",
+    "sacrifice_to_gdr",
     "save_game",
+    "scenario_unit_action",
     "send_diplomatic_action",
     "send_envoy",
     "set_city_focus",
@@ -551,6 +555,7 @@
     "get_religion_defense": "get_religion_defense",
     "get_religion_spread": "get_religion_status",
     "get_rock_band_status": "get_rock_band_status",
+    "get_scenario_unit_actions": "get_scenario_unit_actions",
     "get_settle_advisor": "get_settle_advisor",
     "get_spies": "get_spies",
     "get_strategic_map": "get_strategic_map",
@@ -654,6 +659,7 @@
     "get_religion_spread",
     "get_rock_band_status",
     "get_runtime_status",
+    "get_scenario_unit_actions",
     "get_settle_advisor",
     "get_spies",
     "get_strategic_map",
@@ -1083,6 +1089,11 @@
       "symbol": "tests/test_nuclear_submarine_state.py::sub_rules"
     },
     {
+      "name": "raid",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_ottoman_janissary.py::raid"
+    },
+    {
       "name": "short_confirmation",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_partial_move_witness.py::short_confirmation"
@@ -1161,6 +1172,11 @@
       "name": "quick_confirmation",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_royal_contribution.py::quick_confirmation"
+    },
+    {
+      "name": "scenario",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_scenario_actions.py::scenario"
     },
     {
       "name": "quick_confirmation",

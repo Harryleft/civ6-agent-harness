@@ -54,7 +54,7 @@ def recheck(data, intended):
                 "Use a native RELIGION_ identifier")
     units = []
     for unit in data["units"]:
-        if unit.get("unit_type") not in ("UNIT_MISSIONARY", "UNIT_APOSTLE"):
+        if unit.get("unit_type") not in ("UNIT_MISSIONARY", "UNIT_APOSTLE", "UNIT_MONK"):
             continue
         actual = unit.get("religion")
         status = "unknown" if not intended or not actual else "match" if intended == actual else "mismatch"

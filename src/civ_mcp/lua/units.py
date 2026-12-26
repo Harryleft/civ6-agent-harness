@@ -18,7 +18,7 @@ from civ_mcp.lua.district_target import LUA_DISTRICT_TARGET
 from civ_mcp.lua.immortal import LUA_IMMORTAL, LUA_IMMORTAL_ADVICE
 from civ_mcp.lua.models import (BuilderInfo, BuilderTask, BuilderTaskReport, CombatEstimate,
                                 PathingEstimate, ThreatInfo, UnitInfo)
-from civ_mcp.lua.resource_facts import parse_resource_cost
+from civ_mcp.lua.resource_facts import LUA_BUILDER_TYPES, parse_resource_cost
 from civ_mcp.lua.siege import LUA_SIEGE_LIVING
 from civ_mcp.lua.vampire import LUA_VAMPIRE_STATE
 from civ_mcp.lua.turn_readiness import LUA_TURN_READINESS
@@ -33,7 +33,7 @@ end
 local function gdrCityCapture(unitType,wall,garrison,distance)
  return unitType=="UNIT_GIANT_DEATH_ROBOT" and wall==0 and garrison==0 and distance==1
 end
-local function classifyUnitAttack(unit,immortalMelee)
+local function classifyUnitAttack(unit,immortalMelee,gdrMelee)
  local info=GameInfo and GameInfo.Units and GameInfo.Units[unit:GetType()]
  if not info or (info.Domain~="DOMAIN_AIR" and info.Domain~="DOMAIN_LAND" and info.Domain~="DOMAIN_SEA") then return nil end
  if immortalMelee then
@@ -48,6 +48,12 @@ local function classifyUnitAttack(unit,immortalMelee)
  -- Rules can establish capability, but only GetCombat reflects a hero's current era.
  local combat,nativeCombat=strength("GetCombat","Combat")
  local ranged,bombard=strength("GetRangedCombat","RangedCombat"),strength("GetBombardCombat","Bombard")
+ -- Red Death permits both modes. Never change a requested ranged attack
+ -- to a melee charge just because the ranged target was refused.
+ if gdrMelee then
+  if info.UnitType=="UNIT_CRIPPLED_GDR" and info.Domain=="DOMAIN_LAND" and combat and combat>0 then return "MELEE",info end
+  return nil
+ end
  -- Current native range includes support and modifiers; a base value is not its upper bound.
  local rangeOK,range=pcall(function() return unit:GetRange() end)
  if not rangeOK or not valid(range) then range=nil end
@@ -153,7 +159,7 @@ end
 
 def build_units_query() -> str:
     from civ_mcp.lua.air_pillage import LUA_AIR_PILLAGE
-    return end_lua(LUA_JSON + LUA_AIR_PILLAGE + LUA_PRIORITY_ADVICE + ENGINEER_SITE + LUA_CITY_CENTER + LUA_SIEGE_LIVING + LUA_DISTRICT_TARGET + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + LUA_REBASE_ADVICE + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + LUA_IMMORTAL_ADVICE + _LUA_UNIT_READINESS + r"""
+    return end_lua(LUA_JSON + LUA_BUILDER_TYPES + LUA_AIR_PILLAGE + LUA_PRIORITY_ADVICE + ENGINEER_SITE + LUA_CITY_CENTER + LUA_SIEGE_LIVING + LUA_DISTRICT_TARGET + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + LUA_REBASE_ADVICE + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + LUA_IMMORTAL_ADVICE + _LUA_UNIT_READINESS + r"""
 -- Follow UnitPanel's current ability list. These flags do not establish
 -- detection by either player, or permission for any operation.
 local function raiderPassives(u)
@@ -220,7 +226,11 @@ end
 local improvementActors={}
 if GameInfo.Improvement_ValidBuildUnits then
  for link in GameInfo.Improvement_ValidBuildUnits() do
-  if not (link.ValidRepairOnly==true or link.ValidRepairOnly==1) then improvementActors[link.UnitType]=true end
+  if not (link.ValidRepairOnly==true or link.ValidRepairOnly==1) then
+   local links=improvementActors[link.UnitType] or {}
+   if link.ImprovementType then links[link.ImprovementType]=link end
+   improvementActors[link.UnitType]=links
+  end
  end
 end
 for _,u in Players[id]:GetUnits():Members() do
@@ -230,7 +240,7 @@ for _,u in Players[id]:GetUnits():Members() do
   local ut=(entry and entry.UnitType or "UNKNOWN")
   local charges
   -- Units with build charges (including combat units) need a live balance, even at zero.
-  if ut=="UNIT_BUILDER" or ut=="UNIT_VAMPIRE" or ut=="UNIT_MILITARY_ENGINEER" or (entry and integer(entry.BuildCharges) and entry.BuildCharges>0) then
+  if builderTypes[ut] or ut=="UNIT_BUILDER" or ut=="UNIT_VAMPIRE" or ut=="UNIT_MILITARY_ENGINEER" or (entry and integer(entry.BuildCharges) and entry.BuildCharges>0) then
    charges=unitStat(u,"GetBuildCharges")
   else charges=u:GetBuildCharges() or 0 end
   local cs,rs=unitStat(u,"GetCombat"),unitStat(u,"GetRangedCombat")
@@ -409,6 +419,12 @@ for _,u in Players[id]:GetUnits():Members() do
   local validImps=A()
   local actionCharges=unitStat(u,parkActorType(ut) and "GetParkCharges" or "GetActionCharges")
   if ut=="UNIT_SOOTHSAYER" then actionCharges=unitStat(u,"GetDisasterCharges") end
+  if ut=="UNIT_SCHOLAR" or ut=="UNIT_PLAGUE_DOCTOR" or ut=="UNIT_FLAGELLANT" then
+   actionCharges=observed(function()
+    local used,cap=u:GetProperty("Charges"),u:GetProperty("MaxCharges")
+    if integer(used) and integer(cap) and cap>0 and used>=0 and used<=cap then return cap-used end
+   end)
+  end
   if u:GetMovesRemaining()>0 then
    if ut=="UNIT_MILITARY_ENGINEER" then pcall(function()
     local op=GameInfo.UnitOperations["UNITOPERATION_BUILD_ROUTE"]
@@ -438,6 +454,10 @@ for _,u in Players[id]:GetUnits():Members() do
     -- Expansion improvements such as solar farms can have Buildable=false.
     for imp in GameInfo.Improvements() do
      pcall(function()
+      if builderTypes[ut] and ut~="UNIT_BUILDER" then
+       local link=improvementActors[ut] and improvementActors[ut][imp.ImprovementType]
+       if (link and buildCharges==0 and link.ConsumesCharge~=false) or (not link and improvementActors[ut] and next(improvementActors[ut])) then return end
+      end
       if UnitManager.CanStartOperation(u,UnitOperationTypes.BUILD_IMPROVEMENT,nil,{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y,[UnitOperationTypes.PARAM_IMPROVEMENT_TYPE]=imp.Hash})==true then
        validImps[#validImps+1]=imp.ImprovementType
       end
@@ -737,7 +757,7 @@ else print("POS|GONE") end
 {sc_guard}""")
 
 
-def build_attack_unit(unit_index: int, target_x: int, target_y: int, *, siege_token: str | None = None, immortal_melee: bool = False) -> str:
+def build_attack_unit(unit_index: int, target_x: int, target_y: int, *, siege_token: str | None = None, immortal_melee: bool = False, gdr_melee: bool = False) -> str:
     from civ_mcp.lua.crash_effects import UNIT_ATTACK_WITNESS
     from civ_mcp.lua.siege import build_city_attack_branch
     city_branch = build_city_attack_branch(unit_index, target_x, target_y, siege_token) if siege_token else ""
@@ -753,7 +773,7 @@ def build_attack_unit(unit_index: int, target_x: int, target_y: int, *, siege_to
 local targetVisible=attackTargetVisibility(me,{target_x},{target_y})
 if targetVisible==nil then {_bail("ERR:TARGET_VISIBILITY_UNKNOWN|Current target visibility unavailable; no attack submitted.")} end
 if not targetVisible then {_bail("ERR:TARGET_NOT_VISIBLE|Target is no longer visible; no attack submitted.")} end
-local mode,unitInfo,attackRange,nativeCombat=classifyUnitAttack(unit,{str(immortal_melee).lower()})
+local mode,unitInfo,attackRange,nativeCombat=classifyUnitAttack(unit,{str(immortal_melee).lower()},{str(gdr_melee).lower()})
 if not mode then {_bail("ERR:ATTACK_CAPABILITY_UNKNOWN|Unit has no known attack capability")} end
 local isRanged,isAir,ux,uy=(mode=="RANGED" or mode=="BOMBARD"),(mode=="AIR"),unit:GetX(),unit:GetY()
 local dist=Map.GetPlotDistance(ux,uy,{target_x},{target_y})
@@ -869,7 +889,7 @@ def parse_blocked_diagnostic(lines: list[str]) -> str:
     return "unit did not move — impassable terrain, border, or no path"
 
 
-def build_combat_estimate_query(unit_index: int, target_x: int, target_y: int, *, preview_scope: tuple | None = None, preview_token: str = "", immortal_melee: bool = False) -> str:
+def build_combat_estimate_query(unit_index: int, target_x: int, target_y: int, *, preview_scope: tuple | None = None, preview_token: str = "", immortal_melee: bool = False, gdr_melee: bool = False) -> str:
     strict = preview_scope is not None
     binding = ""
     if strict:
@@ -896,7 +916,7 @@ local function preview()
  if not CombatManager or not CombatResultParameters then return "ESTIMATE_UNKNOWN|native combat preview unavailable" end
  {"previewStart(unit)" if strict else ""}
  local params={{[UnitOperationTypes.PARAM_X]={target_x},[UnitOperationTypes.PARAM_Y]={target_y}}}
- local mode,info,range=classifyUnitAttack(unit,{str(immortal_melee).lower()})
+ local mode,info,range=classifyUnitAttack(unit,{str(immortal_melee).lower()},{str(gdr_melee).lower()})
  if not mode then return "ESTIMATE_UNKNOWN|unit attack capability unavailable" end
  {"local blocked=previewAvailability(mode); if blocked then return blocked end" if strict else ""}
  if mode~="AIR" and unit:GetMovesRemaining()<=0 then return "ESTIMATE_UNKNOWN|unit has no moves" end
@@ -971,6 +991,21 @@ def parse_combat_estimate(lines: list[str], att_cs: int, def_cs: int, *, allow_f
 
 def build_threat_scan_query() -> str:
     return end_lua(LUA_JSON + _LUA_UNIT_STAT + r"""
+-- The same hull can carry fleet gold, be an infamous pirate, or have no scenario markers.
+local function galleonRole(u,info)
+ if not info or info.UnitType~="UNIT_GALLEON" then return end
+ return observed(function()
+  local gold,fleet=u:GetProperty("TreasureFleetGoldShip"),u:GetProperty("TreasureFleetID")
+  local pirate,points=u:GetProperty("InfamousPirateID"),u:GetProperty("KillInfamyPoints")
+  if gold==nil and fleet==nil and pirate==nil and points==nil then return "unmarked" end
+  if integer(gold) and gold>0 and integer(fleet) and fleet>=0 and pirate==nil and points==nil then
+   return "treasure fleet #"..fleet
+  end
+  if integer(pirate) and pirate>0 and integer(points) and points>0 and gold==nil and fleet==nil then
+   return "infamous pirate #"..pirate.." ("..points.." infamy)"
+  end
+ end)
+end
 local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local pDiplo,pVis,myPos=Players[me]:GetDiplomacy(),PlayersVisibility[me],{}
 for _,c in Players[me]:GetCities():Members() do myPos[#myPos+1]={c:GetX(),c:GetY()} end
 for _,u in Players[me]:GetUnits():Members() do local ux,uy=u:GetX(),u:GetY(); if ux~=-9999 then myPos[#myPos+1]={ux,uy} end end
@@ -989,7 +1024,7 @@ for pid=0,63 do if pid~=me and Players[pid] and Players[pid]:IsAlive() then
      -- This rules value selects candidates; it is not a confirmed interception result.
      if (bcs or (e and e.Combat) or 0)>0 or (brs or (e and e.RangedCombat) or 0)>0 or (e and e.AntiAirCombat or 0)>0 then
       local minD=999; for _,pos in ipairs(myPos) do local d=Map.GetPlotDistance(pos[1],pos[2],bx,by); if d<minD then minD=d end end
-      emit("THREAT",e and e.UnitType or "UNKNOWN",bx,by,bu:GetMaxDamage()-bu:GetDamage(),bu:GetMaxDamage(),bcs,brs,minD,pid,ownerName,not isMajor and not isBarb,bu:GetID())
+      emit("THREAT",e and e.UnitType or "UNKNOWN",bx,by,bu:GetMaxDamage()-bu:GetDamage(),bu:GetMaxDamage(),bcs,brs,minD,pid,ownerName,not isMajor and not isBarb,bu:GetID(),galleonRole(bu,e))
      end
     end
    end
@@ -1270,7 +1305,12 @@ def _json_unit(row: list) -> UnitInfo:
         raise ValueError("Invalid action charges")
     return unit
 
-def _json_threat(row: list) -> ThreatInfo: return ThreatInfo(*_wire_row(row, "THREAT", _THREAT_SCHEMA))
+def _json_threat(row: list) -> ThreatInfo:
+    schema = _THREAT_SCHEMA
+    if len(row) == len(schema) + 2 and row[1] == "UNIT_GALLEON":
+        schema = (*schema, "str?")
+    return ThreatInfo(*_wire_row(row, "THREAT", schema))
+
 def parse_units_response(lines: list[str]) -> list[UnitInfo]:
     units = [_json_unit(row) for row in decode_rows(lines, "UNITS_JSON") if row[0] == "UNIT"]
     return _check_unit_slots(Observation(units)).require_complete()
@@ -1393,7 +1433,8 @@ for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
   local visible=vis:IsVisible(x,y)
   local fi,ri,ii=-1,nil,-1
   if visible then fi,ri,ii=plot:GetFeatureType(),knownResourceIndex(me,plot),plot:GetImprovementType() end
-  local feature=fi>=0 and GameInfo.Features[fi].FeatureType or nil
+  local feature=fi>=0 and GameInfo.Features[fi] or nil
+  local wonder=feature and (feature.NaturalWonder==true or feature.NaturalWonder==1)
   local resource,resourceClass
   if ri and ri>=0 then local re=GameInfo.Resources[ri]; if re then resource,resourceClass=re.ResourceType,re.ResourceClassType end end
   local hills,camp=plot:IsHills(),nil
@@ -1412,7 +1453,7 @@ for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
   if visible and plot:IsCity() then local co=plot:GetOwner(); if co>=0 and co~=me then pcall(function()
    for _,c in Players[co]:GetCities():Members() do if c:GetX()==x and c:GetY()==y then cityName=Locale.Lookup(c:GetName()); break end end
   end) end end
-  emit("TILE",x,y,terrain,feature,resource,resourceClass,hills,camp,units,cityName)
+  emit("TILE",x,y,terrain,feature and feature.FeatureType,resource,resourceClass,hills,camp,units,cityName,wonder)
  end
 end end
 print("MOVE_SIGHTINGS_JSON|"..encode({{schema_version=1,rows=rows}}))""")
@@ -1421,12 +1462,13 @@ print("MOVE_SIGHTINGS_JSON|"..encode({{schema_version=1,rows=rows}}))""")
 def parse_post_move_visibility(lines: list[str]) -> list[tuple[int, int, dict]]:
     results = []
     for row in decode_rows(lines, "MOVE_SIGHTINGS_JSON"):
-        if row[0] != "TILE" or len(row) != 11:
+        if row[0] != "TILE" or len(row) not in (11, 12):
             raise ValueError("Malformed post-move tile")
-        _, x, y, terrain, feature, resource, resource_class, hills, camp, units, city = row
+        _, x, y, terrain, feature, resource, resource_class, hills, camp, units, city = row[:11]
         results.append((x, y, dict(terrain=terrain, feature=feature, resource=resource,
                                    resource_class=resource_class.removeprefix("RESOURCECLASS_").lower() if resource_class else None,
-                                   hills=hills, camp=camp, units=units, city=city)))
+                                   hills=hills, camp=camp, units=units, city=city,
+                                   natural_wonder=len(row) == 12 and row[11] is True)))
     return results
 
 
@@ -1436,29 +1478,42 @@ def build_builder_tasks_query() -> str:
 local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local builders={}
 for _,u in Players[me]:GetUnits():Members() do
  local e=GameInfo.Units[u:GetType()]
- if e and e.UnitType=="UNIT_BUILDER" and u:GetX()~=-9999 then
+ if e and builderTypes[e.UnitType] and u:GetX()~=-9999 then
   local charges=unitStat(u,"GetBuildCharges")
   if charges==nil then
    -- Retain a null charge row so the parser marks the roster incomplete.
    emit("BUILDER",u:GetID(),u:GetID()%65536,u:GetX(),u:GetY(),nil,u:GetMovesRemaining(),unitReady(u))
   elseif charges>0 then
-   builders[#builders+1]={unit=u,id=u:GetID(),idx=u:GetID()%65536,x=u:GetX(),y=u:GetY(),charges=charges,moves=u:GetMovesRemaining(),ready=unitReady(u)}
+   builders[#builders+1]={unit=u,kind=e.UnitType,id=u:GetID(),idx=u:GetID()%65536,x=u:GetX(),y=u:GetY(),charges=charges,moves=u:GetMovesRemaining(),ready=unitReady(u)}
   end
  end
+end
+local buildable,resourceImprovements=scenarioLinks or builderLinks(),{}
+local function prerequisiteNote(info)
+ if info and info.PrereqTech then
+  local tech=GameInfo.Technologies[info.PrereqTech]
+  if tech and Players[me]:GetTechs():HasTech(tech.Index)==false then return "PREREQUISITE_TECH_LOCKED" end
+ end
+ if info and info.PrereqCivic then
+  local civic=GameInfo.Civics[info.PrereqCivic]
+  if civic and Players[me]:GetCulture():HasCivic(civic.Index)==false then return "PREREQUISITE_CIVIC_LOCKED" end
+ end
+ return "NATIVE_ELIGIBILITY_UNCHECKED"
 end
 local function emitTask(pri,px,py,imp,res,cls,city,note)
  if visibleHostile(me,px,py) then
   emit("TASK",pri,px,py,imp,res,cls,city,-1,999,"VISIBLE_HOSTILE_OCCUPANT")
   return
  end
- local nid,nd=-1,999; for _,b in ipairs(builders) do local d=Map.GetPlotDistance(b.x,b.y,px,py); if d<nd then nid,nd=b.id,d end end
- emit("TASK",pri,px,py,imp,res,cls,city,nid,nd,note or "NATIVE_ELIGIBILITY_UNCHECKED")
-end
-local buildable,resourceImprovements={},{}
-for link in GameInfo.Improvement_ValidBuildUnits() do
- if link.UnitType=="UNIT_BUILDER" and not (link.ValidRepairOnly==true or link.ValidRepairOnly==1) then
-  buildable[link.ImprovementType]=true
+ local actors=buildable[imp=="REPAIR" and "IMPROVEMENT_"..res or imp]
+ local nid,nd=-1,999
+ for _,b in ipairs(builders) do
+  if b.kind=="UNIT_BUILDER" or (actors and actors[b.kind]) then
+   local d=Map.GetPlotDistance(b.x,b.y,px,py)
+   if d<nd then nid,nd=b.id,d end
+  end
  end
+ emit("TASK",pri,px,py,imp,res,cls,city,nid,nd,note or prerequisiteNote(buildable[imp] and GameInfo.Improvements[imp]))
 end
 for link in GameInfo.Improvement_ValidResources() do
  local info=GameInfo.Improvements[link.ImprovementType]
@@ -1484,6 +1539,7 @@ local function currentImprovements(plot,resource,installed,cityName,priority,res
  for _,info in ipairs(allBuilderOptions) do
   if info.Index~=installed then
    for _,builder in ipairs(candidates) do
+    if buildable[info.ImprovementType][builder.kind] then
      local allowed=observed(function()
       local op=UnitOperationTypes
       return UnitManager.CanStartOperation(builder.unit,op.BUILD_IMPROVEMENT,nil,
@@ -1496,6 +1552,7 @@ local function currentImprovements(plot,resource,installed,cityName,priority,res
       found=true
       break
      end
+    end
    end
   end
  end
@@ -1533,16 +1590,7 @@ for _,city in Players[me]:GetCities():Members() do
         emitTask(pri,px,py,"UNKNOWN",rn,class,cityName,"RESOURCE_IMPROVEMENT_UNKNOWN")
        end
        for _,info in ipairs(options) do
-        local eligibility="NATIVE_ELIGIBILITY_UNCHECKED"
-        if info.PrereqTech then
-         local tech=GameInfo.Technologies[info.PrereqTech]
-         if tech and not Players[me]:GetTechs():HasTech(tech.Index) then eligibility="PREREQUISITE_TECH_LOCKED" end
-        end
-        if info.PrereqCivic then
-         local civic=GameInfo.Civics[info.PrereqCivic]
-         if civic and not Players[me]:GetCulture():HasCivic(civic.Index) then eligibility="PREREQUISITE_CIVIC_LOCKED" end
-        end
-        emitTask(pri,px,py,info.ImprovementType,rn,class,cityName,eligibility)
+        emitTask(pri,px,py,info.ImprovementType,rn,class,cityName)
        end
       end
      elseif impIdx<0 and (resIdx==nil or resIdx<0) then

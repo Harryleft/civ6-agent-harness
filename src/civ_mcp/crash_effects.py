@@ -6,8 +6,9 @@ from civ_mcp.lua._helpers import native_integer
 from civ_mcp.native_action_recovery import ScopeConflict, read_scoped
 from civ_mcp.pending import scope_conflicts
 from civ_mcp.results import ResultText
+from civ_mcp.scenario import COMMANDS as SCENARIO_COMMANDS
 
-_UNIT_INTENTS = {"move", "attack", "immortal_melee"}
+UNIT_EFFECT_INTENTS = frozenset({"move", "attack", "immortal_melee", "crippled_gdr_melee", "sacrifice_to_gdr", *SCENARIO_COMMANDS})
 
 
 @dataclass(frozen=True)
@@ -19,9 +20,13 @@ class NativeEffectWitness:
     def command_matches(self, tool: str, arguments: dict) -> bool:
         if not isinstance(arguments, dict):
             return False
-        if self.kind in _UNIT_INTENTS:
+        if self.kind in UNIT_EFFECT_INTENTS:
             action = arguments.get("action")
             values = tuple(arguments.get(k) for k in ("unit_id", "target_x", "target_y"))
+            if self.kind in SCENARIO_COMMANDS and not SCENARIO_COMMANDS[self.kind].targeted:
+                if values[1:] != (None, None):
+                    return False
+                values = values[:1]
             return tool == "unit_action" and isinstance(action, str) and action.lower() == self.kind and all(type(v) is int for v in values) and self.args == values
         if self.kind == "city_attack":
             values = tuple(arguments.get(k) for k in ("city_id", "x", "y"))
@@ -86,11 +91,25 @@ async def confirm_original_effect(game, record, intent):
             return None
         data.update(from_turn=before, to_turn=after)
         message = f"TURN_ADVANCED|{before}|{after}|original native turn lifecycle verified"
+    elif kind in SCENARIO_COMMANDS:
+        from civ_mcp.lua import scenario_actions
+        if not all(is_int(v, 0, 4294967295) for v in args):
+            return None
+        rows = await read_scoped(conn, scope, scenario_actions.build_query(args[0], kind, token, *args[1:]))
+        message = scenario_actions.parse_confirmation(rows, args[0], kind, token)
+        if message is None:
+            return None
     else:
         if len(args) != 3 or not all(is_int(v, 0, 4294967295) for v in args):
             return None
         actor, x, y = args
-        if kind == "move":
+        if kind == "sacrifice_to_gdr":
+            from civ_mcp.lua import gdr_sacrifice
+            rows = await read_scoped(conn, scope, gdr_sacrifice.build_query(actor, x, y, token))
+            message = gdr_sacrifice.confirm(rows, actor, token)
+            if message is None:
+                return None
+        elif kind == "move":
             rows = await read_scoped(conn, scope, native.move_receipt(actor, x, y, token))
             observed, position = _witness_value(rows, "DETACHED_MOVE", token, args), (x, y)
             if observed is None:
@@ -104,7 +123,7 @@ async def confirm_original_effect(game, record, intent):
             data.update(unit_id=observed, x=position[0], y=position[1], interrupted=interrupted)
             message = f"{'MOVE_INTERRUPTED' if interrupted else 'MOVE_CONFIRMED'}|unit:{observed}|now_at:{position[0]},{position[1]}"
         else:
-            message = parse_city_attack(await read_scoped(conn, scope, native.siege_receipt(actor, x, y, token)), actor, token) if kind in {"attack", "immortal_melee"} else None
+            message = parse_city_attack(await read_scoped(conn, scope, native.siege_receipt(actor, x, y, token)), actor, token) if kind in {"attack", "immortal_melee", "crippled_gdr_melee"} else None
             if message is None:
                 rows = await read_scoped(conn, scope, native.attack_receipt(kind, actor, x, y, token))
                 if (damage := _witness_value(rows, "DETACHED_DAMAGE", token, args)) is None:

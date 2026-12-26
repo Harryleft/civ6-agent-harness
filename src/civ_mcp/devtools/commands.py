@@ -4,6 +4,7 @@ import argparse
 from dataclasses import dataclass
 import shlex
 
+from civ_mcp.scenario import COMMANDS as SCENARIO_COMMANDS
 from civ_mcp.devtools.evidence import CommandError
 from civ_mcp.operations import AIR_ACTIONS, CITY_ACTIONS, MODE_ACTIONS, UNIT_ACTIONS, WMD_TYPES, operation, parse_policy_assignments, validate_arguments
 
@@ -147,6 +148,10 @@ _SPECS: dict[str, tuple] = {
              ("rock-band", "get_rock_band_status", "Read level, album sales, native venue hints and current concert permission.", (_EU,)),
              _ua("evangelize-belief", "Consume an Apostle to earn one belief slot. Choose the belief separately."),
              _ua("concert", "Perform here with a Rock Band. The band can disband."),
+             _ua("sacrifice-to-gdr","Consume the selected donor to grant a promotion to the specified crippled robot."),
+             _ua("crippled-gdr-melee","Make a melee attack with a crippled robot."),
+             ("scenario-actions", "get_scenario_unit_actions", "Read native scenario commands and their permitted targets.", (_EU,)),
+             *(_ua(n.replace("_", "-"), f"Run {n} in its scenario. Inspect unit scenario-actions first.") for n in SCENARIO_COMMANDS),
              ("artifact-choices", "get_artifact_choices", "Read the next choice, archaeologists, home museum capacity, current excavation eligibility and revealed highlights. No submission or confirmation."),
              ("choose-artifact", "choose_artifact", "Choose a player for the pending artifact or heroic symbol. Checks the new museum or monument slot.", (_EU, _A("artifact_index", type=int), _A("player_id", type=int))),
              ("mode-actions", "get_mode_actions", "Read native special commands and targets for this unit. Submission rechecks the actor, target and mode conditions.", (_EU,)),

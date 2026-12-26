@@ -65,6 +65,12 @@ local ok,r=pcall(function()
  local r=wScope(owner,{{token={j(token)},requested={unit_id},kind={j(kind)},label={j(label)},id=unit:GetID(),activity=activity,handlers={{}}}})
  if "{kind}"=="heal" and wNonneg(unit:GetDamage(),"DAMAGE_UNKNOWN")==0 then r.noop="ALREADY_HEALTHY";return r end
  if activity~=nil and unitReady(unit)==false and UnitManager.GetActivityType(unit)==activity then r.noop="ALREADY_{label}";return r end
+ -- UnitPanel_CivRoyaleScenario.IsActionLimited also restricts the heal button.
+ local info="{kind}"=="heal" and GameInfo.Units and GameInfo.Units[unit:GetType()]
+ if info and info.UnitType=="UNIT_CRIPPLED_GDR" then
+  local heal=GameInfo.UnitPromotions.PROMOTION_GDR_LIMITED_HEAL
+  assert(heal and scopeIndex(heal.Index) and unit:GetExperience():HasPromotion(heal.Index)==true,"GDR_LIMITED_HEAL_REQUIRED")
+ end
  local op=GameInfo.UnitOperations["UNITOPERATION_{operation}"];assert(op and type(op.Hash)=="number","OPERATION_UNAVAILABLE")
  -- UnitPanel's fourth argument true is only its loose UI visibility check.
  local allowed=UnitManager.CanStartOperation(unit,op.Hash,nil,false)

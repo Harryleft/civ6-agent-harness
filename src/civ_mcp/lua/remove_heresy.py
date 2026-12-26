@@ -65,7 +65,9 @@ local ok,r=pcall(function()
  local owner=Game.GetLocalPlayer();local unit=wUnit(owner,{unit_id},"ORIGINAL_UNIT_REQUIRED",true)
  local r=wScope(owner,{{token={j(token)},id={unit_id},unitType=unit:GetType(),religion=unit:GetReligionType(),x=unit:GetX(),y=unit:GetY(),charges=unit:GetSpreadCharges(),handlers={{}}}})
  assert(scopeIndex(r.unitType) and scopeIndex(r.religion) and r.religion>0 and scopeIndex(r.x) and scopeIndex(r.y) and scopeIndex(r.charges) and r.charges>0,"UNIT_IDENTITY_OR_CHARGES_UNAVAILABLE")
- assert(GameInfo.Units[r.unitType].UnitType=="UNIT_INQUISITOR","INQUISITOR_REQUIRED")
+ -- Indonesia_KhmerScenario assigns CLASS_INQUISITOR to its Priest.
+ local kind=GameInfo.Units[r.unitType].UnitType
+ assert(kind=="UNIT_INQUISITOR" or kind=="UNIT_PRIEST","INQUISITOR_REQUIRED")
  r.operation=purgeOperation();assert(type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
  local city=cityTarget(unit,r.operation,owner);r.city={{id=city:GetID(),owner=city:GetOwner(),x=city:GetX(),y=city:GetY()}}
  assert(scopeIndex(r.city.id) and r.city.owner==owner and scopeIndex(r.city.x) and scopeIndex(r.city.y),"CITY_IDENTITY_UNAVAILABLE")

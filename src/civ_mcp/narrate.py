@@ -276,6 +276,11 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
                 fragment(f"    >> Can build: {', '.join(builds)}", bool(builds)),
                 fragment(f"    >> unit_action: {', '.join(actions)}", bool(actions))]
 
+    def ship_marker(t):
+        if t.unit_type == "UNIT_GALLEON":
+            return f" [id:{t.unit_id}, {t.galleon_role or 'role unknown'}]"
+        return ""
+
     def threat_blocks():
         if not threats:
             return None
@@ -286,7 +291,7 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
         owner_lbl = lambda oid: "Barbarian" if oid == 63 else f"{by_owner[oid][0].owner_name}{' (city-state)' if by_owner[oid][0].is_city_state else ''}"
         return ["", f"Nearby threats ({len(threats)}):", section(None, owners, lambda oid: [
             f"  {owner_lbl(oid)} ({len(by_owner[oid])} unit{_w(len(by_owner[oid]) != 1, 's')}):",
-            section(None, sorted(by_owner[oid], key=lambda t: t.distance), lambda t: f"    {t.unit_type} at ({t.x},{t.y}) — CS:{number(t.combat_strength)}{_w(t.ranged_strength != 0, f' RS:{number(t.ranged_strength)}')} HP:{t.hp}/{t.max_hp} ({t.distance} tiles away)"),
+            section(None, sorted(by_owner[oid], key=lambda t: t.distance), lambda t: f"    {t.unit_type} at ({t.x},{t.y}) — CS:{number(t.combat_strength)}{_w(t.ranged_strength != 0, f' RS:{number(t.ranged_strength)}')} HP:{t.hp}/{t.max_hp} ({t.distance} tiles away){ship_marker(t)}"),
         ])]
 
     legend = "JSON rows: [id,idx,name,type,[x,y],CS/RS,moves,ready,details]; HP omitted=full; upgrade:<target>=CAN UPGRADE."
@@ -1382,12 +1387,13 @@ def narrate_move_discoveries(newly_revealed: list[tuple[int, int, dict]], total_
         f"  ({x},{y}): " + fields(
             _label(m.get("terrain", ""), "TERRAIN_") + _w(m.get("hills"), " Hills"),
             _label(feature, "FEATURE_") if (feature := m.get("feature")) else None,
+            fragment("**[Natural Wonder]**", bool(m.get("natural_wonder"))),
             fragment(f"[{_label(m.get('resource') or '', 'RESOURCE_')}{_RES_MARKERS.get(m.get('resource_class', ''), '')}]", bool(m.get("resource"))),
             *(f"**[{u}]**" for u in (m.get("units") or [])),
             fragment("**[Barbarian Camp!]**", bool(m.get("camp"))),
             fragment(f"**[City: {m.get('city')}]**", bool(m.get("city"))), sep=" ",
         )
-        for x, y, m in newly_revealed if any(m.get(k) for k in ("resource", "units", "camp", "city"))
+        for x, y, m in newly_revealed if any(m.get(k) for k in ("resource", "units", "camp", "city", "natural_wonder"))
     ]
     if not notable:
         return f"Revealed {total_new} new tiles (no notable features)"

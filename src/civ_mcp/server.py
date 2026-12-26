@@ -14,10 +14,11 @@ from uuid import uuid4
 from mcp.server.fastmcp import Context, FastMCP
 from pydantic import Field
 from civ_mcp import knowledge, lua as lq, narrate as nr
+from civ_mcp.scenario import COMMANDS as SCENARIO_COMMANDS
 from civ_mcp._runtime_helpers import is_hex32, loads_strict
 from civ_mcp.actions import bind_live_action
 from civ_mcp.connection import GameConnection, LuaError
-from civ_mcp.crash_effects import confirm_original_effect
+from civ_mcp.crash_effects import UNIT_EFFECT_INTENTS, confirm_original_effect
 from civ_mcp.game_state import GameState
 from civ_mcp.gate import Gate
 from civ_mcp.logger import GameLogger
@@ -333,7 +334,7 @@ async def get_runtime_status(ctx: Context) -> str:
                     if _probe_available(pending, records):
                         cand = next((r for r in detached if r["controller_epoch"] != app.journal.epoch
                                      and (r["tool"] in {"purchase_tile", "purchase_item", "end_turn", "city_attack"}
-                                          or (r["tool"] == "unit_action" and str(r["arguments"].get("action")).lower() in {"move", "attack", "immortal_melee"}))
+                                          or (r["tool"] == "unit_action" and str(r["arguments"].get("action")).lower() in UNIT_EFFECT_INTENTS))
                                      and r["journal_id"] in witnesses
                                      and _can_probe_witness(decode_witness(witnesses[r["journal_id"]]), r)), None)
                     crash_recovery = {"status": "pending", "requests": detached, "submitted": None, "next_command": f"pending --probe {cand['journal_id']}" if cand else "save list"}
@@ -465,7 +466,7 @@ _PLAIN_TOOLS = [
     ("choose_pantheon", "belief_type: str"), ("add_belief", "belief_type: str"), ("found_religion", "religion_type: str, follower_belief: str, founder_belief: str"),
     ("name_rock_band", "unit_id: EntityId, band_name: str"),
     ("upgrade_unit", "unit_id: EntityId"), ("choose_dedication", "dedication_index: EntityId"), ("propose_peace", "other_player_id: EntityId"),
-    ("close_diplomacy_session", "other_player_id: EntityId"), ("get_rock_band_status", "unit_id: EntityId"), ("get_artifact_choices", ""), ("skip_remaining_units", ""),
+    ("close_diplomacy_session", "other_player_id: EntityId"), ("get_rock_band_status", "unit_id: EntityId"), ("get_scenario_unit_actions", "unit_id: EntityId"), ("get_artifact_choices", ""), ("skip_remaining_units", ""),
     ("choose_artifact", "unit_id: EntityId, artifact_index: EntityId, player_id: Annotated[int, Field(ge=0, le=63, strict=True)]"),
     ("purchase_item", "city_id: EntityId, item_type: str, item_name: str, yield_type: str = 'YIELD_GOLD'"),
     ("get_turn_status", ""), ("end_turn", ""), ("change_government", "government_type: str"), ("open_world_congress", ""),
@@ -762,7 +763,8 @@ _UNIT_SIMPLE_ACTIONS = {
     "sacrifice_charges": "sacrifice_builder_charges", "remove_heresy": "remove_heresy", "launch_inquisition": "launch_inquisition",
     "condemn_heretic": "condemn_heretic", "concert": "concert", "evangelize_belief": "evangelize_belief", "convert_barbarians": "convert_barbarians", "religious_heal": "religious_heal", "designate_park": "designate_park",
 }
-_UNIT_XY_ACTIONS = {"move": "move_unit", "rebase": "rebase_unit", "coastal_raid": "coastal_raid_unit", "air_pillage": "air_pillage", "attack": "attack_unit", "immortal_melee": "immortal_melee", "trade_route": "make_trade_route",
+_UNIT_XY_ACTIONS = {"sacrifice_to_gdr": "sacrifice_to_gdr", "crippled_gdr_melee": "crippled_gdr_melee",
+                    "move": "move_unit", "rebase": "rebase_unit", "coastal_raid": "coastal_raid_unit", "air_pillage": "air_pillage", "attack": "attack_unit", "immortal_melee": "immortal_melee", "trade_route": "make_trade_route",
                     "priority_target": "priority_target", "religious_attack": "religious_attack", "teleport": "teleport_to_city"}
 
 
@@ -771,7 +773,12 @@ async def unit_action(ctx: Context, unit_id: EntityId, action: str, target_x: Op
                       target_y: Optional[int] = None, improvement: Optional[str] = None) -> str:
     """Unit action (remove_heresy, religious_attack, concert, evangelize_belief, convert_barbarians for Apostles with Heathen Conversion, designate_park on the current tile, priority_target for Spec Ops against visible support). Use get_air_targets before airlift, paradrop,
     move_jump, deploy, air_patrol, return_to_base or rebase. Supply the full unit ID and both target coordinates. Explicit nuclear_strike and thermonuclear_strike require a visible target and consume a device. religious_heal spends one Guru charge on self and adjacent friendly religious units. heal orders rest. For coastal_raid use x/y from get_coastal_raid_targets. For optional modes inspect get_mode_actions.
-    soothsayer_sacrifice consumes the eligible friendly combat unit on the adjacent target tile. Persian Immortals shoot with attack and engage in melee with immortal_melee."""
+    soothsayer_sacrifice consumes the eligible friendly combat unit on the adjacent target tile. Persian Immortals shoot with attack and engage in melee with immortal_melee.
+
+    In Red Death, sacrifice_to_gdr consumes unit_id for the friendly damaged
+    robot on the specified tile. Use crippled_gdr_melee for a melee assault
+    with that robot and attack for a ranged strike.
+    """
     gs = _get_game(ctx)
     params = {"unit_id": unit_id, "action": action, **({"target_x": target_x} if target_x is not None else {}),
               **({"target_y": target_y} if target_y is not None else {}), **({"improvement": improvement} if improvement else {})}
@@ -786,6 +793,7 @@ async def unit_action(ctx: Context, unit_id: EntityId, action: str, target_x: Op
             conf = await gs.confirm_pending_action()
             if gs.pending_action_entity == ("unit", uid) or getattr(gs, "pending_action_kind", None) in ("pillage", "contribution"): return conf
         if act in WMD_TYPES: return await gs.wmd_strike(unit_id, act, target_x, target_y)
+        if act in SCENARIO_COMMANDS: return await gs.scenario_unit_action(unit_id, act, target_x, target_y)
         if act in _UNIT_SIMPLE_ACTIONS: return await getattr(gs, _UNIT_SIMPLE_ACTIONS[act])(unit_id)
         if act in _UNIT_XY_ACTIONS: return await getattr(gs, _UNIT_XY_ACTIONS[act])(unit_id, target_x, target_y)
         if act == "improve": return await (gs.improve_tile(unit_id, improvement, target_x=target_x, target_y=target_y) if target_x is not None else gs.improve_tile(unit_id, improvement))

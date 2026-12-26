@@ -12,7 +12,7 @@ from civ_mcp.lua.models import (
     ResourceStockpile, SettleCandidate, StrategicMapData, TileInfo, UnclaimedResource, WonderPlacement, PlacedWonder,
 )
 from civ_mcp.lua.notifications import LUA_TURN_WORLD
-from civ_mcp.lua.resource_facts import LUA_RESOURCE_FACTS
+from civ_mcp.lua.resource_facts import BUILDER_TYPES, LUA_RESOURCE_FACTS
 from civ_mcp.lua.tile_facts import LUA_TILE_PURCHASE_FACTS
 
 _SETTLE_PREAMBLE = _LUA_KNOWN_RESOURCE + """local allCities,loyaltyWarnings,candidates={},{},{}
@@ -736,7 +736,7 @@ def _resource_detail(fields):
     if (owner is not None and (type(owner) is not int or not -1 <= owner <= 63)
             or improvement is not None and not re.fullmatch(r"NONE|IMPROVEMENT_[A-Z0-9_]+", improvement)
             or improvement == "NONE" and pillaged is True
-            or work not in (None, "UNIT_BUILDER", "UNIT_ARCHAEOLOGIST")):
+            or work not in (None, *BUILDER_TYPES, "UNIT_ARCHAEOLOGIST")):
         raise ValueError("Invalid resource owner, facility or work unit")
     return dict(owner_id=owner, visible_now=visible, improvement_type=improvement, pillaged=pillaged, work_unit=work)
 

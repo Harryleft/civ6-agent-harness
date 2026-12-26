@@ -5,7 +5,7 @@ from civ_mcp.lua._witness import W_CORE, emit, j, one_row
 
 
 _LUA_PILLAGE_PLOT = W_CORE + '''
-local function pillageState(location,allowEmpty)
+local function pillageState(location,allowEmpty,actor)
     local x,y=location:GetX(),location:GetY()
     assert(type(x)=="number" and type(y)=="number" and x>=0 and y>=0)
     local plot=Map.GetPlot(x,y)
@@ -53,10 +53,19 @@ local function pillageState(location,allowEmpty)
     assert(allowEmpty or #keys>0)
     table.sort(keys)
     local target=table.concat({owner,index,cityOwner,cityID,improvement,district},",")
+    -- Pirate treasure can belong to a player even when the land is unclaimed.
+    -- Bind the improvement owner across eligibility, submission and readback.
+    local treasureOwner
+    local info=actor and GameInfo.Units and GameInfo.Units[actor:GetType()]
+    if info and info.UnitType=="UNIT_PIRATES" and improvement>=0 and district==-1
+        and improvement==GameInfo.Improvements.IMPROVEMENT_BURIED_TREASURE.Index then
+        treasureOwner=wInt(plot:GetImprovementOwner(),-1,"TREASURE_OWNER_UNKNOWN")
+        target=target..","..treasureOwner
+    end
     local encoded={target}
     for _,key in ipairs(keys) do table.insert(encoded,key..":"..tostring(states[key])) end
     return {x=x,y=y,owner=owner,index=index,improvement=improvement,district=district,
-            target=target,states=states,keys=keys,
+            target=target,states=states,keys=keys,treasureOwner=treasureOwner,
             fingerprint=table.concat(encoded,";")}
 end
 local function pillageDamage(before,now)
@@ -79,9 +88,15 @@ local function pillageEligibility(unit,me)
     scope.id,scope.unitType=unit:GetID(),wInt(unit:GetType(),0)
     assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
     assert(unit:GetOwner()==me,"UNIT_OWNER_CHANGED")
-    local state=pillageState(unit)
-    assert(state.owner>=0 and state.owner~=me,"NOT_ENEMY_TARGET")
-    assert(Players[me]:GetDiplomacy():IsAtWarWith(state.owner)==true,"NOT_AT_WAR")
+    local state=pillageState(unit,false,unit)
+    if state.treasureOwner~=nil then
+        assert(state.treasureOwner~=me and state.states[state.keys[1]]==false,"TREASURE_NOT_AVAILABLE")
+    end
+    local unclaimedTreasure=state.treasureOwner~=nil and state.owner==-1
+    if not unclaimedTreasure then
+        assert(state.owner>=0 and state.owner~=me,"NOT_ENEMY_TARGET")
+        assert(Players[me]:GetDiplomacy():IsAtWarWith(state.owner)==true,"NOT_AT_WAR")
+    end
     local operation=GameInfo.UnitOperations["UNITOPERATION_PILLAGE"]
     assert(operation and type(operation.Hash)=="number" and UnitOperationTypes
         and operation.Hash==UnitOperationTypes.PILLAGE,"OPERATION_UNAVAILABLE")
@@ -92,11 +107,11 @@ local function pillageEligibility(unit,me)
     -- Do not carry the pre-query actor and target snapshot across the native
     -- eligibility boundary without checking that the same facts still hold.
     local current=wUnit(me,scope.id,"UNIT_ID_CHANGED",true)
-    local now=pillageState(current)
+    local now=pillageState(current,false,current)
     current=wUnit(me,scope.id,"UNIT_ID_CHANGED",true)
     assert(current:GetType()==scope.unitType and current:GetX()==state.x and current:GetY()==state.y,"PILLAGE_ACTOR_CHANGED")
     assert(now.x==state.x and now.y==state.y and now.fingerprint==state.fingerprint,"PILLAGE_TARGET_CHANGED")
-    assert(Players[me]:GetDiplomacy():IsAtWarWith(now.owner)==true,"NOT_AT_WAR")
+    assert(unclaimedTreasure or Players[me]:GetDiplomacy():IsAtWarWith(now.owner)==true,"NOT_AT_WAR")
     assert(sameScope(scope) and UI.IsGameCoreBusy()==false,"PILLAGE_CONTEXT_CHANGED")
     return state,operation,scope
 end
@@ -146,7 +161,7 @@ local known,state=pcall(function()
     local unit=wUnit(me,{unit_id},"UNIT_ID_CHANGED",true)
     assert(unit:GetType()==record.unitType,"UNIT_TYPE_CHANGED")
     assert(UI.IsGameCoreBusy()==false)
-    local now=pillageState(unit)
+    local now=pillageState(unit,false,unit)
     assert(now.x==record.before.x and now.y==record.before.y)
     local damage=pillageDamage(record.before,now)
     -- Target getters can re-enter the engine; the snapshot must still bind the same actor and scope.

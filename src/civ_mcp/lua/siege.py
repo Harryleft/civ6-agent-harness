@@ -42,7 +42,9 @@ local function siegeCity(x,y,after)
  for _,d in city:GetDistricts():Members() do
   if d:GetType()==info.Index then
    assert(not s.center,"AMBIGUOUS_CENTER");s.center=siegeComponent(d,ComponentType.DISTRICT)
-   s.wall,s.garrison=districtPools(d)
+   local function hp(k) local m,dmg=d:GetMaxDamage(k),d:GetDamage(k);assert(scopeIndex(m) and scopeIndex(dmg) and dmg<=m,"CITY_HP_UNKNOWN");return m-dmg,m end
+   s.wall,s.wallMax=hp(DefenseTypes.DISTRICT_OUTER)
+   s.garrison,s.garrisonMax=hp(DefenseTypes.DISTRICT_GARRISON)
   end
  end
  assert(s.center and s.center.player==s.owner,"CENTER_UNKNOWN");return s
@@ -116,6 +118,11 @@ __CONTEXT__
   local prior=__civmcpSiege;assert(not prior or prior.closed,"PRIOR_SIEGE_UNRESOLVED")
   local r=wScope(me,{token=__TOKEN__,x=__X__,y=__Y__,handlers={},melee=not isRanged and not isAir,range=attackRange})
   r.actor=siegeActor(unit);assert(r.actor.id%65536==__UNIT__%65536 and (__UNIT__<65536 or r.actor.id==__UNIT__),"ACTOR_CHANGED");r.city=siegeCity(r.x,r.y)
+  local hulls={UNIT_SLOOP=true,UNIT_BRIGANTINE=true,UNIT_GALLEON=true}
+  if hulls[unitInfo.UnitType] and r.civ:match("^CIVILIZATION_PIRATES_SCENARIO_") then
+   r.hull=unitInfo.UnitType
+   r.sackKnown,r.lastSack=pcall(function() return siegeTarget:GetProperty("LastSackedTurn") end)
+  end
   if unitInfo.UnitType=="UNIT_VAMPIRE" then r.vampire=r.actor end
   if gdrCityCapture(unitInfo.UnitType,r.city.wall,r.city.garrison,dist) then r.melee=true end
   assert((r.melee and not r.city.district) or r.city.wall>0 or r.city.garrison>0,r.city.district and "DISTRICT_ALREADY_DEFEATED" or "CITY_ALREADY_DEFEATED")
@@ -183,9 +190,22 @@ __CONTEXT__
    assert(not (r.melee and s.owner==r.owner),"CAPTURE_POSITION_UNCONFIRMED")
    if s.owner~=r.city.owner or s.id~=r.city.id or not siegeSame(s.center,r.city.center) then r.invalid=true end;assert(not r.invalid,"CITY_ID_CHANGED")
   end
-  assert(captured or terminalCaptured or s.pillaged or s.wall<r.city.wall or s.garrison<r.city.garrison or a and a.hp<r.actor.hp or r.removed,"CITY_EFFECT_UNCONFIRMED")
+  -- PiratesScenario CheckCitySacked restores both defenses even during the
+  -- reward cooldown. A reset alone says nothing about gold or ownership.
+  local completion=terminalCaptured and "|completion:terminal_conquest" or ""
+  if r.sackKnown and not captured and not terminalCaptured and a and a.attacks<r.actor.attacks and GameInfo.Units[a.unitType].UnitType==r.hull
+    and s.wall==s.wallMax and s.garrison==s.garrisonMax
+    and s.wallMax==r.city.wallMax and s.garrisonMax==r.city.garrisonMax then
+   local last=CityManager.GetCityAt(r.x,r.y):GetProperty("LastSackedTurn")
+   if last==r.turn and (r.lastSack==nil or scopeIndex(r.lastSack) and r.lastSack<r.turn) then
+    completion="|completion:city_sacked"
+   elseif scopeIndex(last) and last==r.lastSack and last<=r.turn and s.wall>r.city.wall then
+    completion="|completion:city_defenses_reset"
+   end
+  end
+  assert(captured or completion~="" or s.pillaged or s.wall<r.city.wall or s.garrison<r.city.garrison or a and a.hp<r.actor.hp or r.removed,"CITY_EFFECT_UNCONFIRMED")
   assert(sameScope(r),"FINAL_SCOPE_CHANGED")
-  return "target:"..r.city.owner..":"..r.city.id.."|wall:"..r.city.wall.."->"..s.wall.."|garrison:"..r.city.garrison.."->"..s.garrison.."|owner:"..r.city.owner.."->"..s.owner.."|attacker_hp:"..r.actor.hp.."->"..(a and a.hp or 0)..vampire..(s.district and "|district:"..s.district.."|pillaged:"..tostring(s.pillaged) or terminalCaptured and "|completion:terminal_conquest" or "")
+  return "target:"..r.city.owner..":"..r.city.id.."|wall:"..r.city.wall.."->"..s.wall.."|garrison:"..r.city.garrison.."->"..s.garrison.."|owner:"..r.city.owner.."->"..s.owner.."|attacker_hp:"..r.actor.hp.."->"..(a and a.hp or 0)..vampire..(s.district and "|district:"..s.district.."|pillaged:"..tostring(s.pillaged) or completion)
  end)
  if ok then
   if r.air then detail=detail..(r.interceptor and "|interceptor:observed" or "|interceptor:unknown") end
@@ -203,14 +223,14 @@ def parse_city_attack(lines: list[str], unit_id: int, token: str) -> str | None:
     if not (re.fullmatch(r'target:\d+:\d+', row[3]) and all(re.fullmatch(l + r':\d+->\d+', v) for l, v in zip(('wall', 'garrison', 'owner', 'attacker_hp'), row[4:8]))):
         return None
     extra = row[8:]
-    if len(row) == 10:
+    if len(row) == 10 and row[8].startswith("district:"):
         if not re.fullmatch(r"district:DISTRICT_[A-Z0-9_]+", row[8]) or row[9] not in {"pillaged:true", "pillaged:false"}:
             return None
         owner = row[3].split(":")[1]
         if row[6] != f"owner:{owner}->{owner}" or row[8] == "district:DISTRICT_CITY_CENTER":
             return None
         return f"UNIT_DISTRICT_ATTACK_CONFIRMED|unit:{unit_id}|" + '|'.join(row[3:])
-    if extra and extra[-1] == "completion:terminal_conquest":
+    if extra and extra[-1] in {"completion:terminal_conquest", "completion:city_sacked", "completion:city_defenses_reset"}:
         extra.pop()
     elif extra in (["interceptor:observed"], ["interceptor:unknown"]):
         extra.clear()

@@ -11,6 +11,7 @@ from collections.abc import Callable
 from functools import wraps
 
 from civ_mcp import checkpoints, city_growth, city_workforce, city_yields, decision, game_launcher, game_lifecycle, lua as lq
+from civ_mcp.scenario import COMMANDS as SCENARIO_COMMANDS
 from civ_mcp._runtime_helpers import skip_completed
 from civ_mcp.actions import (
     ActionContinuation, ActionIntent, ActionLifecycle, ActionPlan, _ActionEvidence, _ActionScope,
@@ -27,8 +28,8 @@ from civ_mcp.gate import Gate
 from civ_mcp.game_lifecycle import DiplomacyViewCleanup, PopupAttempt
 from civ_mcp.lua import (
     air_actions, archaeology, cities, city_decisions, coastal_raid, combat_preview, contribution, convert_barbarians, diplomacy_close, espionage,
-    great_people, inquisition, map as map_queries, mode_actions, mode_reports, national_parks, notifications, pillage, priority_target, public_reports, rebase,
-    guru, relationships, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, rock_band_name, spread_followers,
+    gdr_sacrifice, great_people, inquisition, map as map_queries, mode_actions, mode_reports, national_parks, notifications, pillage, priority_target, public_reports, rebase,
+    guru, relationships, scenario_actions, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, rock_band_name, spread_followers,
     military_engineer, spy_assignments, tile_actions, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
 )
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
@@ -55,7 +56,7 @@ UNREGISTERED_CHECKPOINT_HINT = (
     "Ordinary reload and recovery require a verified checkpoint from the current run. For an authorized historical test, use save load from the main menu with the original --source-run and --sha256."
 )
 _AUDITED_GAME_METHODS = frozenset({
-    "activate_great_person", "air_action", "add_belief", "air_pillage", "alert_unit", "appoint_governor", "assign_governor", "attack_unit", "automate_explore",
+    "scenario_unit_action", "sacrifice_to_gdr", "crippled_gdr_melee", "activate_great_person", "air_action", "add_belief", "air_pillage", "alert_unit", "appoint_governor", "assign_governor", "attack_unit", "automate_explore",
     "repair_route", "clear_contamination", "district_production", "building_production",
     "build_route", "cancel_unit_move", "change_government", "change_unit_formation", "choose_artifact", "choose_dedication",
     "choose_pantheon", "city_attack", "close_diplomacy_session", "coastal_raid_unit", "concert", "condemn_heretic", "convert_barbarians", "delete_unit", "designate_park", "diplomacy_respond",
@@ -265,6 +266,11 @@ class GameState:
                 cmd = f"unit {a.kind.replace('_', '-')} {i}"
             elif a.kind == "add_belief" and a.intent:
                 cmd = f"religion add-belief {shlex.quote(a.intent[0])}"
+            elif a.kind == "scenario_unit_action" and a.intent:
+                name, x, y = a.intent
+                cmd = f"unit {name.replace('_', '-')} {i}" + (f" {x} {y}" if x is not None else "")
+            elif a.kind == "sacrifice_to_gdr" and a.intent:
+                cmd = f"unit sacrifice-to-gdr {i} {a.intent[0]} {a.intent[1]}"
             elif a.kind == "set_policies" and a.intent:
                 cmd = "policy set " + " ".join(shlex.quote(f"{slot}={card}") for slot, card in a.intent)
             elif a.kind == "wmd_strike" and a.intent:
@@ -970,11 +976,18 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         return await self._attack_and_confirm(("unit", unit_index), target_x, target_y, immortal_melee=True)
 
     @_guard_pending_mutation
+    async def crippled_gdr_melee(self, unit_id: int, target_x: int, target_y: int) -> str:
+        if _bad_ints(unit_id, target_x, target_y):
+            return "Error: INVALID_GDR_MELEE|Expected a unit ID and nonnegative integer coordinates."
+        return await self._attack_and_confirm(("unit", unit_id), target_x, target_y, gdr_melee=True)
+
+    @_guard_pending_mutation
     async def city_attack(self, city_id: int, target_x: int, target_y: int) -> str: return await self._attack_and_confirm(("city", city_id), target_x, target_y)
 
-    async def _attack_and_confirm(self, entity: tuple[str, int], target_x: int, target_y: int, *, immortal_melee: bool = False) -> str:
-        order = "immortal_melee" if immortal_melee else "attack"
+    async def _attack_and_confirm(self, entity: tuple[str, int], target_x: int, target_y: int, *, immortal_melee: bool = False, gdr_melee: bool = False) -> str:
+        order = "immortal_melee" if immortal_melee else "crippled_gdr_melee" if gdr_melee else "attack"
         intent = {"target": (target_x, target_y), "order": order}
+        kind = "crippled_gdr_melee" if gdr_melee else "attack"
         unknown_est = "Combat estimate unknown (native preview unavailable; conditional modifiers uncomputed).\n"
         estimate, estimate_str = None, ""
 
@@ -985,7 +998,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                 estimate_str = unknown_est
                 if blocked := await self._dismiss_popup_preflight(): return blocked
                 try:
-                    preview = lq.build_combat_estimate_query(entity[1], target_x, target_y, immortal_melee=immortal_melee)
+                    preview = lq.build_combat_estimate_query(entity[1], target_x, target_y, immortal_melee=immortal_melee, gdr_melee=gdr_melee)
                     if estimate := lq.parse_combat_estimate(await self._query(preview), 0, 0):
                         estimate_str = narrate_combat_estimate(estimate) + "\n"
                 except (OSError, TimeoutError, LuaError, ValueError):
@@ -996,8 +1009,8 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             evidence = CombatEvidence(entity, scope.owner, scope.identity, scope.turn, (target_x, target_y), city_tok, siege_tok)
             query = lq.build_city_attack_followup(entity[1], target_x, target_y, city_tok) if city_tok else lq.build_attack_followup_query(target_x, target_y, entity[1], siege_token=siege_tok)
             plan = _plan(
-                "attack", entity, query, evidence.confirm, tool="city_action" if city_tok else "unit_action",
-                entrypoint="city_attack" if city_tok else ("immortal_melee" if immortal_melee else "attack_unit"),
+                kind, entity, query, evidence.confirm, tool="city_action" if city_tok else "unit_action",
+                entrypoint="city_attack" if city_tok else "attack_unit" if order == "attack" else order,
                 accepted=("RANGE_ATTACK", "MELEE_ATTACK", "AIR_ATTACK", "CITY_RANGE_ATTACK", "UNIT_CITY_ATTACK_REQUESTED|"),
                 probe_without_ack=False, success=f"CITY_RANGE_ATTACK|city:{entity[1]} -> {target_x},{target_y}" if city_tok else "",
                 details={**intent, "city_witness_token": city_tok, "siege_witness_token": siege_tok},
@@ -1005,7 +1018,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             )
             if city_tok:
                 return plan, lq.build_city_attack(entity[1], target_x, target_y, witness_token=city_tok)
-            return plan, lq.build_attack_unit(entity[1], target_x, target_y, siege_token=siege_tok, immortal_melee=immortal_melee)
+            return plan, lq.build_attack_unit(entity[1], target_x, target_y, siege_token=siege_tok, gdr_melee=gdr_melee, immortal_melee=immortal_melee)
 
         async def present(result):
             nonlocal estimate_str
@@ -1017,7 +1030,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                 return _action_presentation(result, result + "\n" + estimate_str)
             return result
 
-        return await self._submit_witness("attack", entity, setup=setup, intent_details=intent,
+        return await self._submit_witness(kind, entity, setup=setup, intent_details=intent,
                                           preflight=preflight, present=present)
 
     @_guard_pending_mutation
@@ -1156,6 +1169,22 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
 
     @_guard_pending_mutation
     async def automate_explore(self, unit_index: int) -> str: return await self._set_unit_task(unit_index, "automate", "automate_explore")
+    @_guard_pending_mutation
+    async def sacrifice_to_gdr(self, unit_id: int, target_x: int, target_y: int) -> str:
+        if _bad_ints(unit_id, target_x, target_y):
+            return "Error: INVALID_GDR_TARGET|Expected a donor unit ID and the friendly GDR tile."
+        return await self._submit_witness(
+            "sacrifice_to_gdr", ("unit", unit_id), tag="GDR_SACRIFICE", tool="unit_action", entrypoint="sacrifice_to_gdr",
+            explicit_confirmation=True, tool_action="sacrifice_to_gdr",
+            intent=(target_x, target_y), details={"target": (target_x, target_y)},
+            preflight=lambda: "Error: INVALID_GDR_SACRIFICE" if _bad_ints(unit_id, target_x, target_y) else None,
+            build_submit=lambda t: gdr_sacrifice.build_sacrifice(unit_id, target_x, target_y, t),
+            build_query=lambda t: gdr_sacrifice.build_query(unit_id, target_x, target_y, t),
+            confirm=lambda rows, t: gdr_sacrifice.confirm(rows, unit_id, t),
+            recovery=lambda t: NativeEffectWitness("sacrifice_to_gdr", (unit_id, target_x, target_y), t),
+            guidance="Repeat sacrifice_to_gdr with the original donor and GDR tile to confirm only. ",
+        )
+
     @_guard_pending_mutation
     async def heal_unit(self, unit_index: int) -> str: return await self._set_unit_task(unit_index, "heal", "heal_unit")
     @_guard_pending_mutation
@@ -1770,6 +1799,26 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             build_submit=lambda t: convert_barbarians.build_submit(unit_id, t),
             confirm=lambda r, t: convert_barbarians.parse_confirmation(r, unit_id, t),
             guidance="Repeat convert_barbarians with the original Apostle ID to confirm only. ",
+        )
+
+    async def get_scenario_unit_actions(self, unit_id: int) -> str:
+        if _bad_ints(unit_id, hi=0xFFFFFFFF): return scenario_actions.parse_menu([], unit_id)
+        return await self._query(scenario_actions.build_menu(unit_id), lambda rows: scenario_actions.parse_menu(rows, unit_id))
+
+    @_guard_pending_mutation
+    async def scenario_unit_action(self, unit_id: int, action: str, x: int | None = None, y: int | None = None) -> str:
+        if _bad_ints(unit_id, hi=0xFFFFFFFF) or not isinstance(action, str) or action not in SCENARIO_COMMANDS:
+            return "Error: INVALID_SCENARIO_ACTION|Use a native scenario action and full unit ID."
+        if (_bad_ints(x, y, hi=0x7FFFFFFF) if SCENARIO_COMMANDS[action].targeted else x is not None or y is not None):
+            return "Error: INVALID_SCENARIO_TARGET|Check unit scenario-actions."
+        return await self._submit_witness(
+            "scenario_unit_action", ("unit", unit_id), tag="SCENARIO", tool="unit_action", entrypoint="scenario_unit_action",
+            intent=(action, x, y), explicit_confirmation=True, tool_action=action, token_detail=True,
+            build_submit=lambda t: scenario_actions.build_action(unit_id, action, x, y, t),
+            build_query=lambda t: scenario_actions.build_query(unit_id, action, t, x, y),
+            recovery=lambda t: NativeEffectWitness(action, (unit_id,) if x is None else (unit_id, x, y), t),
+            confirm=lambda rows, t: scenario_actions.parse_confirmation(rows, unit_id, action, t),
+            guidance="Repeat only the identical scenario action, unit ID and target to confirm. ",
         )
 
     @_guard_pending_mutation
