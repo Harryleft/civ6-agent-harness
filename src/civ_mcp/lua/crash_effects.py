@@ -1,6 +1,7 @@
 from civ_mcp.lua._helpers import _LUA_ACTION_SCOPE
 from civ_mcp.lua._witness import W_CORE, j
 from civ_mcp.lua.notifications import LUA_TURN_WORLD
+from civ_mcp.lua.units import LUA_CLEARED_MOVE
 
 UNIT_ATTACK_WITNESS = W_CORE + r'''
 local function trackedAttack(token,owner,actor,defender,x,y,operation,params)
@@ -25,12 +26,12 @@ end
 
 
 def _move_receipt(unit: int, x: int, y: int, token: str, *, interrupted: bool = False) -> str:
-    extra_pre = 'and r.moveCapable==true and r.moveStage=="CLEARED" and not r.uncertain and not r.chainInvalid' if interrupted else 'and r.done==true'
-    check = (f'local px,py=u:GetX(),u:GetY();assert(px==r.moveX and py==r.moveY and (px~=r.fromX or py~=r.fromY) and (px~={x} or py~={y}));'
-             f'assert(UnitManager.GetQueuedDestination(u)==nil and u:GetMovesRemaining()>0 and sameScope(r));return r.id,px,py'
+    extra_pre = '' if interrupted else 'and r.done==true'
+    check = (f'local px,py=u:GetX(),u:GetY();assert((px~={x} or py~={y}) and clearedMove(r,u));'
+             'assert(u:GetMovesRemaining()>0 and sameScope(r));return r.id,px,py'
              if interrupted else f'assert((r.fromX~={x} or r.fromY~={y}) and u:GetX()=={x} and u:GetY()=={y} and sameScope(r));return r.id')
     out = f'print("DETACHED_INTERRUPTED|{token}|{unit}|{x}|{y}|"..id.."|"..px.."|"..py)' if interrupted else f'print("DETACHED_MOVE|{token}|{unit}|{x}|{y}|"..id)'
-    return W_CORE + f'''
+    return W_CORE + (LUA_CLEARED_MOVE if interrupted else "") + f'''
 local r=__civmcpMoveSegment
 local ok,id,px,py=pcall(function()
  assert(r and r.token=={j(token)} and r.targetX=={x} and r.targetY=={y} and sameScope(r) and r.entered==true and r.returned==true {extra_pre} and UI.IsGameCoreBusy()==false)

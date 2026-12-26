@@ -10,7 +10,7 @@ from civ_api import RuntimeJournal
 from test_attack_mode_lua import AttackConn
 from test_end_turn_native import NativeTurn
 from test_move_target_lua import TargetMovementConn
-from test_partial_move_witness import InterruptedMoveConn
+from test_partial_move_witness import InterruptedMoveConn, StationaryMoveConn
 from test_server import app_of, make_ctx
 
 
@@ -128,6 +128,16 @@ def test_detached_interrupted_move_can_report_only_the_observed_displacement(tmp
     if not altered:
         assert result.outcome["data"]["interrupted"] is True
         assert "now_at:42,27" in result
+
+
+@pytest.mark.parametrize("change", [None, "moves=2", "queued=28026", "ready=false"])
+def test_detached_move_cleared_without_displacement(tmp_path, change):
+    conn = StationaryMoveConn()
+    result = run_restarted(tmp_path, conn, lambda ctx: server.unit_action(ctx, 131073, "move", 26, 28),
+                           lambda: conn.lua.eval("submissions"), change, expected="unknown" if change else "confirmed")
+    if not change:
+        assert result.outcome["data"]["interrupted"] is True
+        assert "now_at:27,30" in result
 
 
 @pytest.mark.parametrize("fault", [None, "missing_target", "no_event"])

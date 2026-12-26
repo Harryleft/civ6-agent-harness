@@ -66,10 +66,11 @@ class MovementEvidence:
                         + "|BLOCKED (native segment complete in zone of control; no displacement)"
                         + "|" + "|".join(witness[2]))
             if (interrupted is not None and interrupted == (origin, (x, y))
-                    and origin is not None and (x, y) != origin and (x, y) != target
+                    and origin is not None and (x, y) != target
                     and busy == "false" and moves is not None and moves > 0 and not queued):
-                return (receipt + suffix
-                        + "|PATH_INTERRUPTED (native move cleared)")
+                if (x, y) == origin:
+                    return receipt + suffix + "|BLOCKED (native move cleared without displacement)"
+                return receipt + suffix + "|PATH_INTERRUPTED (native move cleared)"
             if (witness is not None and witness[1] and witness[0] == origin
                     and len(queued) == 1
                     and origin is not None and (x, y) != origin and busy == "false"
@@ -98,11 +99,13 @@ class MovementEvidence:
                     or self.unit_id >= 65536 and identifier != self.unit_id
                     or native_game_identity(row[4], row[5]) != self.identity
                     or native_integer(row[6], minimum=0) != self.turn
-                    or tuple(native_integer(v, minimum=0) for v in row[9:11]) != self.target
-                    or row[13:] != ["entered:true", "returned:true", "chain:CLEARED", "queue:nil"]):
+                    or tuple(native_integer(v, minimum=0) for v in row[9:11]) != self.target):
                 return None
             origin = tuple(native_integer(v, minimum=0) for v in row[7:9])
             position = tuple(native_integer(v, minimum=0) for v in row[11:13])
+            chain = "BLOCKED" if position == origin else "CLEARED"
+            if row[13:] != ["entered:true", "returned:true", f"chain:{chain}", "queue:nil"]:
+                return None
             return origin, position
         except ValueError:
             return None

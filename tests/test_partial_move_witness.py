@@ -72,6 +72,55 @@ end
             raise LuaError(str(exc)) from exc
 
 
+class StationaryMoveConn(InterruptedMoveConn):
+    """T43 的位置和行动力变化。清空事件链由测试明确提供，旧日志本身不能证明它发生。"""
+
+    def __init__(self):
+        super().__init__()
+        self.lua.execute('''
+x,y,turn,seed,moves,ready=27,30,43,20260403,2,false
+PlayerConfigurations[0].GetCivilizationTypeName=function() return "CIVILIZATION_ROME" end
+unit.GetID=function() return 131073 end
+unit.IsReadyToMove=function() return ready end
+function interruptedMove(u)
+ Events.UnitOperationAdded.Fire(0,u:GetID(),0,19)
+ moves,ready=1,true
+ Events.UnitOperationDeactivated.Fire(0,u:GetID(),1477390184,1)
+ Events.UnitOperationsCleared.Fire(0,u:GetID(),0,0)
+end
+''')
+
+
+@pytest.mark.parametrize("change", [
+    None, "moves=2", "ready=false", "queued=28026", "turn=44", "x=28",
+    "UI.IsProcessingMessages=function() return true end",
+    "Events.UnitOperationAdded.Fire=function() end",
+    "Events.UnitMoveComplete.Add=function() return false end",
+    "Events.UnitOperationDeactivated.Fire=function() end",
+    "Events.UnitOperationsCleared.Fire=function() end",
+])
+def test_stationary_move_requires_spent_moves_and_original_clear_events(change):
+    conn = StationaryMoveConn()
+    if change and change.startswith("Events."):
+        conn.lua.execute(change)
+    elif change:
+        conn.lua.execute("local perform=interruptedMove; function interruptedMove(u) perform(u); " + change + " end")
+    state = GameState(conn)
+    result = asyncio.run(state.move_unit(131073, 26, 28))
+    if change is None:
+        # 正常注册不返回值（nil），只有显式 false 表示失败。
+        assert conn.lua.eval("moveListenerCount()") == 4
+        assert "BLOCKED" in result and "now_at:27,30" in result
+        assert state.pending_action_summary is None
+        assert conn.lua.eval("__civmcpMoveSegment.closed")
+    else:
+        assert "OUTCOME_UNKNOWN" in result
+        assert state.pending_action_summary is not None
+        if change.startswith("Events.UnitMoveComplete.Add"):
+            assert conn.lua.eval("moveListenerCount()") == 0
+    assert conn.lua.eval("submissions") == 1
+
+
 @pytest.mark.parametrize("change", [
     "__civmcpMoveSegment.token='old-request'",
     "__civmcpMoveSegment.fromY=26",

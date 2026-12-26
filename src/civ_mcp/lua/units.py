@@ -238,6 +238,21 @@ end
 """
 
 
+# 原地耗点可能没有移动段完成事件。正常确认和重连均须看到本次移动已被停用并清空。
+LUA_CLEARED_MOVE = """
+local function clearedMove(q,u)
+ if q.uncertain or q.chainInvalid or q.moveCapable~=true or q.moveStage~="CLEARED" then return end
+ local op=GameInfo.UnitOperations.UNITOPERATION_MOVE_TO
+ if op.Hash~=q.moveHash or op.Index~=q.moveIndex or op.Hash~=UnitOperationTypes.MOVE_TO then return end
+ if u:GetX()~=q.moveX or u:GetY()~=q.moveY or UnitManager.GetQueuedDestination(u)~=nil then return end
+ if q.moveX~=q.fromX or q.moveY~=q.fromY then return "CLEARED" end
+ local moves=u:GetMovesRemaining()
+ if scopeIndex(q.movesBefore) and scopeIndex(moves) and moves>0 and moves<q.movesBefore
+    and u:IsReadyToMove()==true and UI.IsProcessingMessages()==false then return "BLOCKED" end
+end
+"""
+
+
 def build_move_unit(unit_index: int, target_x: int, target_y: int, *, witness_token: str | None = None,
                     seed_visibility: bool = False) -> str:
     visibility = ""
@@ -253,7 +268,7 @@ if prior and prior.handler then pcall(function() Events.UnitOperationSegmentComp
 for name,handler in pairs(prior and prior.moveHandlers or {{}}) do pcall(function() Events[name].Remove(handler) end) end
 local q={{token="{witness_token}",owner=me,id=unit:GetID(),civ=PlayerConfigurations[me]:GetCivilizationTypeName(),
  seed=GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED"),turn=Game.GetCurrentGameTurn(),fromX=fromX,fromY=fromY,
- targetX={target_x},targetY={target_y},done=false,closed=false,entered=false,returned=false}}
+ targetX={target_x},targetY={target_y},movesBefore=unit:GetMovesRemaining(),done=false,closed=false,entered=false,returned=false}}
 __civmcpMoveSegment=q
 q.handler=function(player,unitID,hCommand,iData1) pcall(function()
  if __civmcpMoveSegment~=q or q.entered~=true or player~=q.owner or unitID~=q.id or not sameScope(q) or q.closed or q.done then return end
@@ -275,11 +290,16 @@ local partialArmed=pcall(function()
    local ok=pcall(function() if not sameScope(q) then q.uncertain=true; return end; if q.uncertain or q.chainInvalid then return end; observe(a,b) end)
    if not ok then q.uncertain=true end
   end
-  q.moveHandlers[name]=handler; Events[name].Add(handler)
+  q.moveHandlers[name]=handler; assert(Events[name].Add(handler)~=false)
  end
  bind("UnitOperationAdded",function(slot,idx) if q.moveStage==nil and slot==0 and idx==q.moveIndex then q.moveStage="ADDED" elseif q.moveStage~=nil then q.chainInvalid=true end end)
- bind("UnitMoveComplete",function(x,y) if q.moveStage=="ADDED" and scopeIndex(x) and scopeIndex(y) and (x~=q.fromX or y~=q.fromY) then q.moveX,q.moveY,q.moveStage=x,y,"MOVED" elseif q.moveStage~=nil then q.chainInvalid=true end end)
- bind("UnitOperationDeactivated",function(hash,reason) if q.moveStage=="MOVED" and hash==q.moveHash and reason==1 then q.moveStage="DEACTIVATED" elseif q.moveStage~=nil then q.chainInvalid=true end end)
+ bind("UnitMoveComplete",function(x,y) if q.moveStage=="ADDED" and scopeIndex(x) and scopeIndex(y) then q.moveX,q.moveY,q.moveStage=x,y,"MOVED" elseif q.moveStage~=nil then q.chainInvalid=true end end)
+ bind("UnitOperationDeactivated",function(hash,reason)
+  if not q.moveStage then return end
+  if hash~=q.moveHash or reason~=1 or (q.moveStage~="ADDED" and q.moveStage~="MOVED") then q.chainInvalid=true; return end
+  if q.moveStage=="ADDED" then q.moveX,q.moveY=q.fromX,q.fromY end
+  q.moveStage="DEACTIVATED"
+ end)
  bind("UnitOperationsCleared",function(a,b) if q.moveStage=="DEACTIVATED" and a==0 and b==0 then q.moveStage="CLEARED" elseif q.moveStage~=nil then q.chainInvalid=true end end)
 end)
 q.moveCapable=partialArmed
@@ -404,7 +424,7 @@ end)"""
  if np and nt then print("PATH_STEP|"..np:GetX().."|"..np:GetY().."|turn:"..nt) end
 end)"""
     if witness_token is not None:
-        witness_probe = f"""pcall(function()
+        witness_probe = LUA_CLEARED_MOVE + f"""pcall(function()
  local q=__civmcpMoveSegment; if not q or q.token~="{witness_token}" or not u then return end
  if q.owner~=me or q.id~=u:GetID() or q.turn~=Game.GetCurrentGameTurn() or q.civ~=PlayerConfigurations[me]:GetCivilizationTypeName()
   or q.seed~=GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED") or q.targetX~={move_target_x} or q.targetY~={move_target_y} then return end
@@ -424,14 +444,12 @@ end)
 pcall(function()
  local q=__civmcpMoveSegment
  if not q or not u or q.token~="{witness_token}" or q.targetX~={move_target_x} or q.targetY~={move_target_y} then return end
- if not sameScope(q) or q.uncertain or q.chainInvalid or q.moveCapable~=true or q.moveStage~="CLEARED" or q.entered~=true or q.returned~=true then return end
- local op=GameInfo.UnitOperations.UNITOPERATION_MOVE_TO
- if op.Hash~=q.moveHash or op.Index~=q.moveIndex or op.Hash~=UnitOperationTypes.MOVE_TO then return end
- if u:GetOwner()~=q.owner or u:GetID()~=q.id or u:GetX()~=q.moveX or u:GetY()~=q.moveY or (q.moveX==q.fromX and q.moveY==q.fromY) then return end
- if UnitManager.GetQueuedDestination(u)~=nil or UI.IsGameCoreBusy()~=false or UI.IsProcessingMessages()~=false then return end
+ if not sameScope(q) or q.entered~=true or q.returned~=true or u:GetOwner()~=q.owner or u:GetID()~=q.id then return end
+ local chain=clearedMove(q,u)
+ if not chain or UI.IsGameCoreBusy()~=false or UI.IsProcessingMessages()~=false then return end
  if not sameScope(q) or q.uncertain or q.chainInvalid or q.moveStage~="CLEARED" then return end
  q.closed=true; print("MOVE_INTERRUPTED|"..q.token.."|"..q.owner.."|"..q.id.."|"..q.civ.."|"..string.format("%.0f",q.seed).."|"..string.format("%.0f",q.turn)
-  .."|"..q.fromX.."|"..q.fromY.."|"..q.targetX.."|"..q.targetY.."|"..q.moveX.."|"..q.moveY.."|entered:true|returned:true|chain:CLEARED|queue:nil")
+  .."|"..q.fromX.."|"..q.fromY.."|"..q.targetX.."|"..q.targetY.."|"..q.moveX.."|"..q.moveY.."|entered:true|returned:true|chain:"..chain.."|queue:nil")
 end)"""
     id_guard = (f'local original=__civmcpMoveSegment; if u and (not original or original.token~="{witness_token}" or original.id~=u:GetID()) then u=nil end'
                 if witness_token is not None and unit_index < 65536 else "")
