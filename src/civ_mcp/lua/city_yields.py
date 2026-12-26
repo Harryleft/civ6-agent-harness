@@ -90,13 +90,23 @@ local audit=AUDIT
 local me=Game.GetLocalPlayer()
 local function read(fn) local ok,v=pcall(fn);if ok then return v end end
 local function finite(v) if type(v)=='number' and v==v and math.abs(v)<math.huge then return v end;return nil end
-local function boolean(v) if type(v)=='boolean' then return v end end
+local function boolean(v) if type(v)=='boolean' then return v end;return nil end
 local owner=Players[me]
 local function baseDistrict(kind)
  if not kind then return nil end
  local replacement=GameInfo.DistrictReplaces[kind]
  return replacement and replacement.ReplacesDistrictType or kind
 end
+local names={'FOOD','PRODUCTION','GOLD','SCIENCE','CULTURE','FAITH'}
+local bonuses=read(function()
+ local result={}
+ for row in GameInfo.Building_YieldChangesBonusWithPower() do
+  local kind=row.BuildingType
+  result[kind]=result[kind] or {}
+  result[kind][row.YieldType]=assert(finite(row.YieldChange))
+ end
+ return result
+end)
 local found,count,ownershipKnown=false,0,true
 local scan,scanError=pcall(function()
  for _,city in owner:GetCities():Members() do
@@ -106,8 +116,19 @@ local scan,scanError=pcall(function()
    found=true;count=count+1
    local districtCount,buildingCount=0,0
    emit('CY_CITY',id,me,Locale.Lookup(city:GetName()),finite(read(function()return city:GetPopulation()end)),
-    finite(read(function()return city:GetYield(GameInfo.Yields.YIELD_SCIENCE.Index)end)),
-    finite(read(function()return city:GetGrowth():GetFoodSurplus()end)))
+    finite(read(function()return city:GetGrowth():GetFoodSurplus()end)),
+    finite(read(function()return city:GetGrowth():GetHappinessNonFoodYieldModifier()end)))
+   local power=read(function()return city:GetPower()end)
+   emit('CY_POWER',id,finite(read(function()return power:GetFreePower()end)),
+    finite(read(function()return power:GetTemporaryPower()end)),finite(read(function()return power:GetRequiredPower()end)),
+    boolean(read(function()return power:IsFullyPowered()end)),boolean(read(function()return power:IsFullyPoweredByActiveProject()end)))
+   for _,name in ipairs(names) do
+    local key='YIELD_'..name
+    local idx=read(function()return GameInfo.Yields[key].Index end)
+    local tooltip
+    if audit then tooltip=read(function()return city:GetYieldToolTip(idx)end) end
+    emit('CY_CITY_YIELD',id,key,finite(read(function()return city:GetYield(idx)end)),tooltip)
+   end
    for _,d in city:GetDistricts():Members() do
     local did=d:GetID();local info=GameInfo.Districts[d:GetType()]
     assert(info and type(did)=='number','DISTRICT_IDENTITY_UNKNOWN')
@@ -120,7 +141,6 @@ local scan,scanError=pcall(function()
     end
     local bound=read(belongs)==true
     local complete,pillaged,values=nil,nil,{}
-    local names={'FOOD','PRODUCTION','GOLD','SCIENCE','CULTURE','FAITH'}
     if bound then
      complete=boolean(read(function()return d:IsComplete()end))
      pillaged=boolean(read(function()return d:IsPillaged()end))
@@ -148,16 +168,19 @@ local scan,scanError=pcall(function()
     assert(type(present)=='boolean','BUILDING_PRESENCE_UNKNOWN')
     if present then
      buildingCount=buildingCount+1
-     emit('CY_BUILDING',id,row.BuildingType,row.PrereqDistrict,boolean(read(function()return b:IsPillaged(row.Index)end)),baseDistrict(row.PrereqDistrict))
-     for _,name in ipairs({'FOOD','PRODUCTION','GOLD','SCIENCE','CULTURE','FAITH'}) do
+     local xp=read(function()return GameInfo.Buildings_XP2[row.BuildingType]end)
+     local bonus=bonuses and bonuses[row.BuildingType]
+     emit('CY_BUILDING',id,row.BuildingType,row.PrereqDistrict,boolean(read(function()return b:IsPillaged(row.Index)end)),
+      baseDistrict(row.PrereqDistrict),xp and finite(xp.RequiredPower),xp and finite(xp.EntertainmentBonusWithPower))
+     for _,name in ipairs(names) do
       local key='YIELD_'..name
-      emit('CY_BUILDING_YIELD',id,row.BuildingType,key,finite(read(function()return city:GetBuildingYield(row.Index,key)end)))
+      emit('CY_BUILDING_YIELD',id,row.BuildingType,key,finite(read(function()return city:GetBuildingYield(row.Index,key)end)),
+       bonuses and (bonus and bonus[key] or 0))
      end
     end
    end
    assert(city:GetOwner()==me and city:GetID()==id,'CITY_CHANGED_DURING_SCAN')
    emit('CY_CONTENTS',id,districtCount,buildingCount)
-   if audit then emit('CY_TOOLTIP',id,read(function()return city:GetYieldToolTip(GameInfo.Yields.YIELD_SCIENCE.Index)end)) end
   end
  end
 end)
@@ -243,8 +266,8 @@ def parse_response(rows):
               'scan_complete': False, 'requested_city_found': False, 'errors': [], 'cached_relations': []}
     cities, districts, buildings, completed_rows = {}, {}, {}, set()
     summaries, contents = set(), {}
-    sizes = {"CY_CITY": 7, "CY_DISTRICT": 9, "CY_YIELD": 7, "CY_BUILDING": 6,
-             "CY_BUILDING_YIELD": 5, "CY_CONTENTS": 4, "CY_TOOLTIP": 3,
+    sizes = {"CY_CITY": 7, "CY_DISTRICT": 9, "CY_YIELD": 7, "CY_BUILDING": 8,
+             "CY_BUILDING_YIELD": 6, "CY_CONTENTS": 4, "CY_POWER": 7, "CY_CITY_YIELD": 5,
              "CY_POLICY": 5, "CY_RULE": 6, "CY_ROW": 3, "CY_RELATION": 4,
              "CY_SCAN": 4, "CY_RULE_DONE": 2, "CY_ERROR": 3}
 
@@ -288,8 +311,25 @@ def parse_response(rows):
             if cid < 0 or (population is not None and (not population.is_integer() or population <= 0)):
                 raise ValueError("Invalid city or population")
             c = dict(city_id=cid, owner=int(p[2]), name=p[3], population=population,
-                     science=amount(p[5]), food_surplus=amount(p[6]), districts=[], buildings=[])
+                     food_surplus=amount(p[5]), happiness_nonfood_yield_percent=amount(p[6]),
+                     science=None, yields={}, districts=[], buildings=[])
             cities[cid] = c; result['cities'].append(c)
+        elif tag == 'CY_POWER':
+            c = cities[int(p[1])]
+            values = [amount(v) for v in p[2:5]]
+            if 'power' in c or any(v is not None and v < 0 for v in values):
+                raise ValueError('Invalid city power observation')
+            c['power'] = dict(free=values[0], temporary=values[1], required=values[2],
+                              fully_powered=flag(p[5]), by_project=flag(p[6]))
+        elif tag == 'CY_CITY_YIELD':
+            c = cities[int(p[1])]
+            if p[2] in c['yields']:
+                raise ValueError('Duplicate city yield observation')
+            c['yields'][p[2]] = amount(p[3])
+            if p[4] != '~':
+                c.setdefault('yield_tooltips', {})[p[2]] = p[4]
+            if p[2] == 'YIELD_SCIENCE':
+                c['science'] = c['yields'][p[2]]
         elif tag == 'CY_DISTRICT':
             cid, did = int(p[1]), int(p[2])
             if (cid, did) in districts:
@@ -309,7 +349,10 @@ def parse_response(rows):
             key = (int(p[1]), p[2])
             if key in buildings:
                 raise ValueError('Duplicate building observation')
-            b = dict(building_type=p[2], district_type=p[3], base_district_type=p[5], pillaged=flag(p[4]), yields={})
+            b = dict(building_type=p[2], district_type=p[3], base_district_type=p[5], pillaged=flag(p[4]), yields={},
+                     required_power=amount(p[6]), entertainment_bonus_with_power=amount(p[7]), bonus_with_power={})
+            if b['required_power'] is not None and b['required_power'] < 0:
+                raise ValueError('Invalid building power requirement')
             buildings[key] = b
             cities[key[0]]['buildings'].append(b)
         elif tag == 'CY_BUILDING_YIELD':
@@ -317,13 +360,16 @@ def parse_response(rows):
             if p[3] in b['yields']:
                 raise ValueError('Duplicate building yield observation')
             b['yields'][p[3]] = amount(p[4])
+            bonus = amount(p[5])
+            if bonus is None:
+                b['bonus_with_power'] = None
+            elif bonus and b['bonus_with_power'] is not None:
+                b['bonus_with_power'][p[3]] = bonus
         elif tag == 'CY_CONTENTS':
             cid = int(p[1])
             if cid in contents:
                 raise ValueError("Duplicate city inventory")
             contents[cid] = (int(p[2]), int(p[3]))
-        elif tag == 'CY_TOOLTIP':
-            cities[int(p[1])]['science_tooltip'] = None if p[2] == '~' else p[2]
         elif tag == 'CY_POLICY':
             if p[1] != 'POLICY_RATIONALISM':
                 raise ValueError("Wrong policy")
@@ -351,6 +397,7 @@ def parse_response(rows):
     expected = {'YIELD_' + v for v in ('FOOD', 'PRODUCTION', 'GOLD', 'SCIENCE', 'CULTURE', 'FAITH')}
     if result['scan_complete'] and (
             contents != {cid: (len(c['districts']), len(c['buildings'])) for cid, c in cities.items()}
+            or any('power' not in c or set(c['yields']) != expected for c in cities.values())
             or any(set(d['adjacency']) != expected for d in districts.values())
             or any(set(b['yields']) != expected for b in buildings.values())):
         raise ValueError("City districts, buildings or yield types incomplete")

@@ -143,7 +143,7 @@ def _consistent_engine_rows(rows, *, filtered):
 
 def bind_engine_conditions(data, *, filtered=False):
     rows = data.get('engine', [])
-    if (not data.get('stable_world_turn') or not data['scan_complete'] or not data['requested_city_found']
+    if (data['policy'].get('slotted') is not True or not data.get('stable_world_turn') or not data['scan_complete'] or not data['requested_city_found']
             or not _consistent_engine_rows(rows, filtered=filtered)):
         return
     mods = {r[1]: r for r in rows if r[0] == 'CY_ENGINE_MOD'}
@@ -184,11 +184,63 @@ def bind_engine_conditions(data, *, filtered=False):
                 data['errors'].append(dict(section='native_condition', error=f"{city['city_id']} {mid}: native condition disagrees with observed threshold"))
 
 
+def _uses_power(building):
+    return bool(building['required_power'] or building['bonus_with_power'] or building['entertainment_bonus_with_power'])
+
+
+def _building_context(city, data, scoped):
+    districts = {}
+    for d in city['districts']:
+        districts.setdefault(d['base_district_type'], []).append(d)
+    for b in city['buildings']:
+        if not _uses_power(b):
+            continue
+        sites = districts.get(b['base_district_type'], [])
+        site = sites[0] if len(sites) == 1 else None
+        power = city.get('power', {})
+        status = 'unknown'
+        if scoped and b['pillaged'] is True:
+            status = 'pillaged'
+        elif scoped and b['pillaged'] is False and site:
+            if site['pillaged'] is True or site['complete'] is False:
+                status = 'district_unavailable'
+            elif site['complete'] and site['pillaged'] is False and power['required'] and b['required_power']:
+                status = {True: 'powered', False: 'unpowered', None: 'unknown'}[power['fully_powered']]
+        b['power_bonus_status'] = status
+
+    science = None
+    buildings = city['campus_buildings']
+    campuses = districts.get('DISTRICT_CAMPUS', [])
+    if scoped:
+        if not buildings or (len(campuses) == 1 and (campuses[0]['pillaged'] or campuses[0]['complete'] is False)):
+            science = 0
+        elif city['campus_status'] == 'complete' and all(b['pillaged'] is not None for b in buildings):
+            values = [b['yields']['YIELD_SCIENCE'] for b in buildings if not b['pillaged']]
+            if all(v is not None for v in values):
+                science = sum(values)
+    city['campus_building_science'] = science
+    conditions = city.get('policy_conditions', [])
+
+    def percent(field):
+        if science == 0:
+            return 0
+        if science is None or not conditions or any(cond[field] is None for cond in conditions):
+            return None
+        return sum(mod['amount_percent'] for mod, cond in zip(data['modifiers'], conditions, strict=True) if cond[field])
+
+    city['rationalism_threshold_percent'] = percent('meets_observed_threshold')
+    city['rationalism_active_percent'] = (
+        0 if scoped and data['policy'].get('slotted') is False else percent('native_effect_confirmed'))
+
+
 def brief(data):
     def number(v):
         return 'unknown' if v is None else str(v).removesuffix('.0')
     def state(v):
         return {True: 'yes', False: 'no', None: 'unknown'}[v]
+    def amounts(values):
+        facts = ','.join(f"{k.removeprefix('YIELD_')}={number(v)}" for k, v in values.items() if v is None or v != 0)
+        return facts or ('all six yields 0' if len(values) == 6 else 'unknown')
     p = data['policy']
     lines = [f"City yields: {data['status']} | {data.get('identity')} | current owned cities",
              'Sources: native district/plot yields; current GameInfo rules; GameCore requirement instances when slotted.',
@@ -201,7 +253,11 @@ def brief(data):
                      f"{json.dumps(m['requirement_set'], ensure_ascii=False, separators=(',', ':'))}; "
                      f"{json.dumps(m['requirements'], ensure_ascii=False, separators=(',', ':'))}")
     for c in data['cities']:
-        lines.append(f"{c['name']} [id:{c['city_id']}] pop {number(c['population'])}; science {number(c['science'])}; food surplus {number(c['food_surplus'])}; campus {c['campus_status']}.")
+        lines.append(f"{c['name']} [id:{c['city_id']}] pop {number(c['population'])}; food surplus {number(c['food_surplus'])}; campus {c['campus_status']}.")
+        lines.append(f"  City yields {amounts(c['yields'])}. Happiness adjustment on non-food yields {number(c['happiness_nonfood_yield_percent'])}%.")
+        power = c.get('power', {})
+        if power.get('required') or any('power_bonus_status' in b for b in c['buildings']):
+            lines.append(f"  Power required {number(power.get('required'))}, free {number(power.get('free'))}, temporary {number(power.get('temporary'))}, fully powered {state(power.get('fully_powered'))}, by project {state(power.get('by_project'))}.")
         for d in c['districts']:
             if d['district_type'] == 'DISTRICT_CITY_CENTER':
                 continue
@@ -210,14 +266,24 @@ def brief(data):
                 if label != 'district_adj' and values == d['adjacency']:
                     fields.append(f'{label}=district_adj')
                 else:
-                    facts = ','.join(f"{k.removeprefix('YIELD_')}={number(v)}" for k, v in values.items() if v is None or v != 0)
-                    fields.append(f"{label} {facts or 'all six yields 0'}")
+                    fields.append(f"{label} {amounts(values)}")
             lines.append(f"  {d['district_type']} [id:{d['district_id']}] ({d['x']},{d['y']}) complete {state(d['complete'])}, pillaged {state(d['pillaged'])}; " + '; '.join(fields))
-        if c['campus_buildings']:
-            lines.append('  Campus buildings: ' + ', '.join(f"{b['building_type']} (pillaged {state(b['pillaged'])}; native " + ','.join(f"{k.removeprefix('YIELD_')}={number(v)}" for k,v in b['yields'].items() if v is None or v != 0) + ')'  for b in c['campus_buildings']))
+        for b in c['buildings']:
+            if 'power_bonus_status' not in b and b['base_district_type'] != 'DISTRICT_CAMPUS' and b['pillaged'] is False:
+                continue
+            detail = f"  {b['building_type']} pillaged {state(b['pillaged'])}, native {amounts(b['yields'])}"
+            if 'power_bonus_status' in b:
+                bonus = dict(b['bonus_with_power'] or {})
+                if b['entertainment_bonus_with_power']:
+                    bonus['AMENITIES'] = b['entertainment_bonus_with_power']
+                detail += f", requires {number(b['required_power'])} power, {b['power_bonus_status']}, bonus rule {amounts(bonus) if bonus else 'unknown'}"
+            lines.append(detail)
+        lines.append(f"  Native output of intact campus buildings {number(c['campus_building_science'])} science. "
+                     f"Rationalism by thresholds {number(c['rationalism_threshold_percent'])}%, currently applicable {number(c['rationalism_active_percent'])}%.")
         for cond in c.get('policy_conditions', []):
-            lines.append(f"  {branch_names[cond['modifier_id']]}: observed {number(cond['observed'])} / required {number(cond['threshold'])}; threshold met {state(cond['meets_observed_threshold'])}; native condition {state(cond['native_conditions_met'])}; native effect {state(cond['native_effect_confirmed'])}.")
-    lines.append('Threshold comparisons use population/plot adjacency and are inferences; native condition/effect are separate engine observations, never net science gain. Full current rules/receipts and zero yields: --view structured; science tooltips: --view evidence.')
+            lines.append(f"  {branch_names[cond['modifier_id']]}: observed {number(cond['observed'])} / required {number(cond['threshold'])}; threshold met {state(cond['meets_observed_threshold'])}; native condition {state(cond['native_conditions_met'])}; native branch active {state(cond['native_effect_confirmed'])}.")
+    lines.append('Power rules and policy percentages describe bonuses. Do not add them to native yields. Regional effects and net changes require separate evidence.')
+    lines.append('Thresholds use population and plot adjacency. Native branches report engine state. Use --view structured for rules and zero yields or --view evidence for six city yield tooltips.')
     if not data['rules_complete']:
         lines.append('Current rule graph incomplete; all comparisons unknown.')
     for error in data['errors']:
@@ -268,7 +334,10 @@ async def read_context(game, city_id=None, view='brief'):
         data["cities"] = []
     scoped = stable and data['scan_complete'] and data['requested_city_found']
     data['native_fields_complete'] = scoped and all(
-        all(c[k] is not None for k in ('population', 'science', 'food_surplus')) and
+        all(c[k] is not None for k in ('population', 'food_surplus', 'happiness_nonfood_yield_percent')) and
+        all(v is not None for v in c['yields'].values()) and
+        all(b['required_power'] and b['bonus_with_power'] is not None and all(v is not None for v in c['power'].values())
+            for b in c['buildings'] if _uses_power(b)) and
         all(d['complete'] is not None and d['pillaged'] is not None and
             all(v is not None for v in (*d['adjacency'].values(), *d['plot_adjacency'].values(), *d['yields'].values())) for d in c['districts']) and
         all(b['pillaged'] is not None and len(b['yields']) == 6 and all(v is not None for v in b['yields'].values()) for b in c['buildings']) for c in data['cities'])
@@ -278,6 +347,10 @@ async def read_context(game, city_id=None, view='brief'):
         data['rules_complete'] = False
     compare_conditions(data)
     bind_engine_conditions(data, filtered=city_id is not None)
+    for city in data['cities']:
+        _building_context(city, data, scoped)
+        if view == 'evidence':
+            city['science_tooltip'] = city.get('yield_tooltips', {}).get('YIELD_SCIENCE')
     data['native_conditions_complete'] = None
     if data['policy'].get('slotted') is True:
         data['native_conditions_complete'] = scoped and bool(data["modifiers"]) and all(

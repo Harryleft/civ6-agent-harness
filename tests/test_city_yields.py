@@ -57,8 +57,8 @@ district={GetOwner=function()return 0 end,GetCity=function()return city end,GetI
  GetAdjacencyYield=function(_,idx)assert(idx>=0 and idx<=5);return idx==3 and adjacency or 0 end,
  GetYield=function(_,idx)return idx==3 and 12.25 or 0 end}
 city={GetID=function()return 65536 end,GetOwner=function()return cityOwner end,GetName=function()return '埃利都|100%\\n本城'end,
- GetPopulation=function()return population end,GetYield=function(_,idx)assert(idx==3);return 33.125 end,
- GetGrowth=function()return{GetFoodSurplus=function()return 0 end}end,
+ GetPopulation=function()return population end,GetYield=function(_,idx)return idx==3 and 33.125 or 0 end,
+ GetGrowth=function()return{GetFoodSurplus=function()return 0 end,GetHappinessNonFoodYieldModifier=function()return 0 end}end,
  GetDistricts=function()return{Members=function()return ipairs(campus and {district} or {})end}end,
  GetBuildings=function()return{HasBuilding=function()return campus end,IsPillaged=function()return pillaged end}end,
  GetBuildingYield=function(_,building,yield)return yield=='YIELD_SCIENCE' and 2 or 0 end,
@@ -306,6 +306,8 @@ class DamagedYieldConn(NativeConn):
     ("CY_CITY",(4,"-1")), ("CY_CITY",(5,"true")), ("CY_CITY",(6,"nan")),
     ("CY_DISTRICT",(4,"-1")), ("CY_DISTRICT",(6,"1")),
     ("CY_BUILDING_YIELD",(3,"YIELD_UNKNOWN")), ("CY_BUILDING_YIELD",(4,"false")),
+    ("CY_BUILDING",(6,"-1")), ("CY_POWER","duplicate"), ("CY_POWER",(2,"-1")), ("CY_POWER",(5,"1")),
+    ("CY_CITY_YIELD","duplicate"), ("CY_CITY_YIELD",(3,"nan")), ("CY_BUILDING_YIELD",(5,"false")),
     ("CY_POLICY","duplicate"), ("CY_SCAN","duplicate"), ("CY_RULE_DONE","duplicate"),
     ("CY_POLICY",(4,"1")), ("CY_ROW","duplicate"),
 ])
@@ -421,6 +423,7 @@ def test_pillaged_campus_has_no_target_even_if_the_policy_condition_is_met():
     conn.lua.execute("pillaged=true;buildingPillaged={true,true,true}")
     city, = read(conn, view='structured')[0]['cities']
     assert city['campus_building_science'] == 0
+    assert city['rationalism_active_percent'] == city['rationalism_threshold_percent'] == 0
     assert city['buildings'][2]['power_bonus_status'] == 'pillaged'
     assert all(c['native_conditions_met'] for c in city['policy_conditions'])
     conn.lua.execute("city.GetBuildingYield=function()return 0 end")
@@ -447,3 +450,45 @@ city.GetBuildingYield=function(_,idx,key)return key=='YIELD_SCIENCE' and ({6,0,6
     result = read(conn, view='structured')[0]
     assert result['status'] == 'unknown'
     assert result['cities'][0]['buildings'][2]['power_bonus_status'] == 'unknown'
+
+
+@pytest.mark.parametrize('building,district,kind,demand,bonus', [
+    ('BUILDING_RESEARCH_LAB', 'DISTRICT_CAMPUS', 'YIELD_SCIENCE', 3, 5),
+    ('BUILDING_FACTORY', 'DISTRICT_INDUSTRIAL_ZONE', 'YIELD_PRODUCTION', 2, 3),
+])
+def test_unpowered_building_reports_observed_yield_and_separate_power_rule(building, district, kind, demand, bonus):
+    conn = lab_city()
+    conn.lua.execute(f"""
+slotted=false
+GameInfo.Districts[0].DistrictType='{district}'
+GameInfo.Buildings=rows({{{{Index=3, BuildingType='{building}',PrereqDistrict='{district}'}}}})
+GameInfo.Buildings_XP2=rows({{{{BuildingType='{building}',RequiredPower={demand}}}}},'BuildingType')
+GameInfo.Building_YieldChangesBonusWithPower=rows({{{{BuildingType='{building}',YieldType='{kind}',YieldChange={bonus}}}}})
+power.GetRequiredPower=function()return {demand} end
+power.IsFullyPowered=function()return false end
+power.IsFullyPoweredByActiveProject=function()return false end
+city.GetBuildingYield=function(_,idx,key)return key=='{kind}' and 3 or 0 end
+""")
+    result = read(conn, view='evidence')[0]
+    city, = result['cities']
+    current, = city['buildings']
+    assert current['power_bonus_status'] == 'unpowered'
+    assert current['yields'][kind] == 3 and current['bonus_with_power'] == {kind: bonus}
+    assert city['rationalism_active_percent'] == 0
+    assert all(c['native_effect_confirmed'] is None for c in city['policy_conditions'])
+    assert city['rationalism_threshold_percent'] == (100 if district == 'DISTRICT_CAMPUS' else 0)
+    assert building in read(conn)[0]['report']
+
+
+@pytest.mark.parametrize('change', [
+    'district.IsPillaged=nil',
+    'city.GetPopulation=function()turn=turn+1;return 16 end',
+    'city.GetBuildings=function()return {HasBuilding=function()return true end}end',
+])
+def test_uncertain_district_building_or_turn_cannot_prove_a_bonus(change):
+    conn = lab_city()
+    conn.lua.execute(change)
+    city, = read(conn, view='structured')[0]['cities']
+    assert city['campus_building_science'] is None
+    assert city['rationalism_active_percent'] is None
+    assert city['buildings'][2]['power_bonus_status'] == 'unknown'
