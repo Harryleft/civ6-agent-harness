@@ -8,8 +8,9 @@
 
 **确认边界**
 
-- 尚无可靠证据逐回合读取当前自动探索是否持续、为何终止或实际探索了哪些格。
-- 无排队目的地时，通用取消命令缺少可核实的当前探索身份，无法定向取消。
+- 换回合时按本方完整 ID 和类型核对。探索入队看 `UnitOperationAdded` 第四参的操作索引，启动看 `UnitOperationStarted` 第三参的哈希。停用后清队且重新就绪才报告停止，未就绪只报告事件。回读前的新任务会使旧停止证据失效。
+- 相邻回合坐标变化时，单独报告起止位置和就绪状态。历史对局 `2026-10-22-gold-v2` T9 受理探索，T10、T11 坐标变化。事件和位移都不能证明当前仍在探索、终止原因或新探明的格子。
+- `cancel_move` 只取消已核实的排队移动。`2026-10-20-windows-full-game-01` T121 无目的地，返回 `NO_QUEUED_MOVE`。无法核实当前探索身份时保留原活动，不能定向取消探索。
 
 实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。图中结论未经实机验证。
 
@@ -28,27 +29,36 @@ flowchart TD
     s10["结果未知，保留原请求"]
     s11["行动力耗尽"]
     s12["原侦察兵身份失效"]
+    s13["探索入队或启动"]
+    s14["位置变化，任务未知"]
+    s15["探索停用，尚未就绪"]
+    s16["无目的地，保留活动"]
+    s17["排队移动已取消"]
     s0 -->|"本方完整 ID、坐标与<br/>就绪可读"| s1
     s1 -->|"路径与回读位置一致，<br/>含环绕接缝"| s2
     s2 -->|"对比移动前地图，<br/>现可见且有规则标记"| s3
     s1 -.->|"引擎按反隐能力判定可见性"| s4
     s4 -->|"敌军可见且近战路径可<br/>用才列为目标"| s1
     s1 -->|"原生队列指向另一格"| s5
-    s5 -->|"原地清空队列后重新读<br/>到就绪"| s1
+    s5 -->|"取消后原地且队列为空"| s17
     s5 -->|"取消后位置或队列不明"| s10
     s1 -->|"自动探索资格明确允许，<br/>已派发"| s7
     s7 -->|"同单位探索事件匹配，<br/>未显式拒绝"| s8
     s7 -->|"缺少事件或原生返回矛盾"| s10
     s10 -->|"原探索事件延迟到达，<br/>仅回读"| s8
-    s8 -->|"同回合重开，探索停用、<br/>清队列且重新就绪"| s9
+    s8 -->|"重开或换回合，探索停用、<br/>清队且重新就绪"| s9
+    s8 -->|"换回合匹配探索索引或哈希"| s13
+    s8 -->|"换回合停用并清队，<br/>回读未就绪"| s15
+    s1 -->|"相邻回合坐标不同"| s14
+    s8 -->|"无排队目的地，<br/>取消移动不发命令"| s16
     s9 -->|"同回合重开或<br/>新回合再核对原单位"| s1
-    s8 ==>|"尚缺逐回合探索状态回读"| s6
-    s6 ==>|"无目的地时缺定向取消证据"| s9
+    s13 ==>|"缺当前探索任务回读"| s6
+    s16 ==>|"缺定向取消探索证据"| s9
     s2 -->|"剩余行动力为零"| s11
     s11 -->|"下一回合重新读到就绪"| s1
     s1 -->|"升级后类型改变，或<br/>原单位离开名册"| s12
 ```
 
-游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitOperations.xml`
+游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitOperations.xml` · `UnitCommands.xml` · `UnitPanel.lua` · `WorldTracker.lua` · `WorldInput.lua`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_tasks.py](../../src/civ_mcp/lua/unit_tasks.py) · [test_scout_stop.py](../../tests/test_scout_stop.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_tasks.py](../../src/civ_mcp/lua/unit_tasks.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_scout_stop.py](../../tests/test_scout_stop.py) · [test_unit_tasks.py](../../tests/test_unit_tasks.py) · [test_cancel_move.py](../../tests/test_cancel_move.py)

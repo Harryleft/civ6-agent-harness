@@ -404,34 +404,41 @@ local function onAirDefense(data)
         production.airResults[#production.airResults+1]=r
     end
 end
--- A normal advance can also interrupt exploration. A generic activity or
--- missing destination cannot identify it. Keep only an ordered event pair.
-local exploring={}
-local function explorationEvent(owner,id,op,cleared)
-    if __civmcpProduction~=production or not advance.entered or not advance.ended or advance.began
+local function explorationEvent(name,owner,id,op,index)
+    if __civmcpProduction~=production or __civmcpAdvance~=advance or not advance.entered or not advance.ended
         or advance.invalid or owner~=me or not integer(id) or id<0 then return end
-    local prior=exploring[id]
-    exploring[id],production.stopped[id]=nil,nil
+    local prior=production.exploration[id]
+    production.exploration[id]=nil
+    if advance.began then return end
     local scope=turnWorld()
     if scope~=advance.original and scope~=nextScope then return end
-    if (cleared and not prior) or (not cleared and op~=attempt.op) then return end
+    local event
+    if name=="UnitOperationsCleared" then
+        if not prior or prior.event~="DEACTIVATED" then return end
+        event="CLEARED"
+    elseif name=="UnitOperationAdded" then
+        local expectedIndex=GameInfo.UnitOperations.UNITOPERATION_AUTOMATE_EXPLORE.Index
+        if not integer(expectedIndex) or expectedIndex<0 or index~=expectedIndex then return end
+        event="ADDED"
+    elseif op==attempt.op then
+        event=name=="UnitOperationStarted" and "STARTED" or "DEACTIVATED"
+    else return end
     local u=UnitManager.GetUnit(me,id%65536)
     if not u or u:GetOwner()~=me or u:GetID()~=id then return end
     local kind=GameInfo.Units[u:GetType()].UnitType
-    if not cleared then exploring[id]=kind
-    elseif prior==kind then production.stopped[id]=kind end
+    if event~="CLEARED" or prior.kind==kind then production.exploration[id]={kind=kind,event=event} end
 end
 if advance.armed and integer(attempt.op) and GameInfo.Units then
-    production.stopped={}
-    for _,name in ipairs({"UnitOperationDeactivated","UnitOperationsCleared"}) do
-        local function handler(owner,id,op)
-            if production.stopped then pcall(explorationEvent,owner,id,op,name=="UnitOperationsCleared") end
+    production.exploration={}
+    for _,name in ipairs({"UnitOperationDeactivated","UnitOperationsCleared","UnitOperationAdded","UnitOperationStarted"}) do
+        local function handler(...)
+            if production.exploration then pcall(explorationEvent,name,...) end
         end
         local ok=pcall(function()
             assert(type(Events[name].Remove)=="function" and Events[name].Add(handler)~=false)
             production.handlers[name]=handler
         end)
-        if not ok then production.stopped=nil;break end
+        if not ok and (name=="UnitOperationDeactivated" or name=="UnitOperationsCleared") then production.exploration=nil;break end
     end
 end
 local function onCombatMessage(message,_,kind)
@@ -519,12 +526,18 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
         if r.icbmNotice then print("ICBM_NOTICE|"..r.token) end
         for plot in pairs(r.detonations or {{}}) do print("VISIBLE_WMD|"..r.token.."|"..plot) end
         if r.reportEngineers then pcall(r.reportEngineers) end
-        for id,kind in pairs(r.stopped or {{}}) do
+        for id,record in pairs(r.exploration or {{}}) do
             pcall(function()
                 local u=UnitManager.GetUnit({world[2]},id%65536)
-                if u:GetID()==id and u:GetOwner()=={world[2]} and GameInfo.Units[u:GetType()].UnitType==kind
-                    and u:IsReadyToMove()==true and not turnAttempt.invalid and turnWorld()==r.scope then
-                    print("EXPLORE_STOP|"..r.token.."|"..id.."|"..kind)
+                local event=record.event
+                if event=="DEACTIVATED" or u:GetID()~=id or u:GetOwner()~={world[2]} or GameInfo.Units[u:GetType()].UnitType~=record.kind then return end
+                if event=="CLEARED" then
+                    local ready=u:IsReadyToMove()
+                    if type(ready)~="boolean" then return end
+                    if ready then event="STOPPED" end
+                end
+                if not turnAttempt.invalid and turnWorld()==r.scope then
+                    print("EXPLORE_EVENT|"..r.token.."|"..id.."|"..record.kind.."|"..event)
                 end
             end)
         end

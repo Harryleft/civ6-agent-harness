@@ -29,6 +29,7 @@ end
 Events={}
 for _,name in ipairs({'LocalPlayerTurnEnd','LocalPlayerTurnBegin','LocalPlayerTurnUnready',
  'LocalPlayerChanged','UnitOperationDeactivated','UnitOperationsCleared','EndTurnBlockingChanged',
+ 'UnitOperationStarted','UnitOperationAdded',
  'GameCoreEventPlaybackComplete'}) do Events[name]=event() end
 EndTurnBlockingTypes.ENDTURN_BLOCKING_UNITS=23669119
 GameInfo={UnitOperations={UNITOPERATION_AUTOMATE_EXPLORE={Hash=-1676983098},UNITOPERATION_SKIP_TURN={Hash=10}}}

@@ -257,3 +257,24 @@ def test_task_receipt_requires_original_unit_and_no_contradiction(monkeypatch, t
     assert "OUTCOME_UNKNOWN" in result
     assert state.pending_action_summary is not None
     assert conn.lua.eval("#submissions") == 0
+
+
+def test_scout_accepted_exploration_does_not_authorize_later_untargeted_cancel():
+    conn = TaskConn()
+    conn.lua.execute("""
+GameInfo.Units={[1]={UnitType="UNIT_SCOUT",Spy=false,IgnoreMoves=false}}
+u.GetType=function() return 1 end
+UnitManager.GetQueuedDestination=function() return nil end
+UnitCommandTypes={CANCEL=30}
+GameInfo.UnitCommands={UNITCOMMAND_CANCEL={Hash=30}}
+UnitManager.CanStartCommand=function() return true end
+commands=0
+UnitManager.RequestCommand=function() commands=commands+1 end
+""")
+    state = GameState(conn)
+    assert asyncio.run(state.automate_explore(196608)).startswith("AUTOMATED|")
+    conn.lua.execute("turn=42")
+    result = asyncio.run(state.cancel_unit_move(196608))
+    assert result.startswith("NO_QUEUED_MOVE|")
+    assert result.outcome["status"] == "not_submitted" and result.outcome["data"]["noop"] is True
+    assert conn.lua.eval("commands==0 and #submissions==1 and u.activity==ActivityTypes.ACTIVITY_OPERATION")

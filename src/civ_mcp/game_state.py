@@ -2034,11 +2034,24 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                 add(2, "unit", f"{message} {evidence}")
             if uid in before.interceptors_after:
                 add(2, "unit", f"Your {ub.name} ({ub.unit_type}, id:{uid}) participated in air interception.")
-            if uid in before.exploration_stopped_after:
-                current = after.units.get(uid)
-                if current and current.unit_type == ub.unit_type and current.ready_to_move is True:
-                    add(2, "unit", f"Auto-exploration stopped for {ub.name} ({ub.unit_type}, id:{uid}). Cause unknown.")
-            if (ua := after.units.get(uid)) is None:
+            ua = after.units.get(uid)
+            if ua and ua.unit_type == ub.unit_type and after.turn == before.turn + 1:
+                event = before.exploration_after.get(uid)
+                actor = f"{ub.name} ({ub.unit_type}, id:{uid})"
+                position = ""
+                if ub.unit_type == "UNIT_SCOUT" and (ua.x, ua.y) != (ub.x, ub.y) and min(ub.x, ub.y, ua.x, ua.y) >= 0:
+                    ready = {True: "ready", False: "not ready", None: "readiness unknown"}[ua.ready_to_move]
+                    position = f" Position changed ({ub.x},{ub.y}) -> ({ua.x},{ua.y}), {ready}."
+                if event == "STOPPED" and ua.ready_to_move is True:
+                    add(2, "unit", f"Auto-exploration stopped for {actor}. Cause unknown.{position}")
+                elif event == "CLEARED" and ua.ready_to_move is False:
+                    detail = position or " Unit not ready."
+                    add(2, "unit", f"Auto-exploration deactivated and orders cleared for {actor}.{detail} Current operation unknown.")
+                elif event in ("ADDED", "STARTED"):
+                    add(2, "unit", f"Auto-exploration {event.lower()} for {actor} between turns.{position} Current operation unknown.")
+                elif position:
+                    add(3, "unit", f"{actor}.{position} Current operation unknown.")
+            if ua is None:
                 captured, plundered = uid in before.captured_after, uid in before.plundered_after
                 killed = uid in before.combat_deaths_after
                 evidence = sum((captured, plundered, killed))
