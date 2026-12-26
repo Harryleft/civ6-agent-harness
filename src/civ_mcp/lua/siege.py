@@ -3,6 +3,7 @@ import re
 from civ_mcp.lua._query_lib import LUA_AIR_INTERCEPTOR
 from civ_mcp.lua.vampire import LUA_VAMPIRE_STATE, valid_vampire_state
 from civ_mcp.lua._witness import SENTINEL, W_CORE, j, one_row
+from civ_mcp.lua.district_target import LUA_DISTRICT_TARGET
 
 # UnitFlagManager.Refresh excludes both dead and pending-removal units.
 # A lingering object on the city tile cannot establish occupation or a casualty.
@@ -26,15 +27,22 @@ local function siegeConquest(r)
  assert(not r.invalid,"TERMINAL_NOT_OWN_CONQUEST");if wK and winner<0 then return false end
  assert(wK and tK and vK,"TERMINAL_UNKNOWN");r.conquest={winner=winner,selector=sel,team=team};return true
 end
-local function siegeCity(x,y)
- local city=CityManager.GetCityAt(x,y);assert(city and city:GetX()==x and city:GetY()==y,"CITY_UNKNOWN")
+local function siegeCity(x,y,after)
+ local city=CityManager.GetCityAt(x,y)
+ if not city then
+  local d=combatDistrictAt(x,y,after);assert(d,"DISTRICT_UNKNOWN")
+  local s={owner=d:GetOwner(),id=d:GetID(),district=GameInfo.Districts[d:GetType()].DistrictType,center=siegeComponent(d,ComponentType.DISTRICT)}
+  assert(scopePlayer(s.owner) and scopeIndex(s.id) and s.center.player==s.owner,"DISTRICT_ID_UNKNOWN")
+  s.pillaged=wBool(districtPillaged(d));assert(after or not s.pillaged,"DISTRICT_PILLAGED")
+  s.wall,s.garrison=districtPools(d);return s
+ end
+ assert(city:GetX()==x and city:GetY()==y,"CITY_UNKNOWN")
  local s={owner=city:GetOwner(),id=city:GetID()};assert(scopePlayer(s.owner) and scopeIndex(s.id),"CITY_ID_UNKNOWN")
  local info=GameInfo.Districts.DISTRICT_CITY_CENTER;assert(info,"CENTER_UNKNOWN")
  for _,d in city:GetDistricts():Members() do
   if d:GetType()==info.Index then
    assert(not s.center,"AMBIGUOUS_CENTER");s.center=siegeComponent(d,ComponentType.DISTRICT)
-   local function hp(k) local m,dmg=d:GetMaxDamage(k),d:GetDamage(k);assert(scopeIndex(m) and scopeIndex(dmg) and dmg<=m,"CITY_HP_UNKNOWN");return m-dmg end
-   s.wall,s.garrison=hp(DefenseTypes.DISTRICT_OUTER),hp(DefenseTypes.DISTRICT_GARRISON)
+   s.wall,s.garrison=districtPools(d)
   end
  end
  assert(s.center and s.center.player==s.owner,"CENTER_UNKNOWN");return s
@@ -51,6 +59,16 @@ local function siegeActorIdentity(r,actor)
  if ok and type(c)=="table" and scopeIndex(c.type) and scopePlayer(c.player) and scopeIndex(c.id) and not siegeSame(c,r.actor.component) then r.invalid=true end
 end
 local function siegeCityIdentity(r)
+ if r.city.district then
+  local ok,d=pcall(combatDistrictAt,r.x,r.y,true)
+  if ok and d then
+   local id,owner,c=d:GetID(),d:GetOwner(),d:GetComponentID()
+   local known=type(c)=="table" and scopeIndex(c.id) and scopePlayer(c.player) and scopeIndex(c.type)
+   if scopeIndex(id) and id~=r.city.id or scopePlayer(owner) and owner~=r.city.owner
+    or known and not siegeSame(c,r.city.center) or GameInfo.Districts[d:GetType()].DistrictType~=r.city.district then r.invalid=true end
+  end
+  return
+ end
  local ok,city=pcall(CityManager.GetCityAt,r.x,r.y);if not ok or not city then return end
  local own,owner=pcall(function() return city:GetOwner() end);local ident,id=pcall(function() return city:GetID() end)
  if own and scopePlayer(owner) then
@@ -66,7 +84,7 @@ end
 local function siegeEligible(r,actor)
  assert(sameScope(r) and UI.IsGameCoreBusy()==false,"SCOPE_OR_CORE_UNKNOWN");assert(PlayersVisibility[r.owner]:IsVisible(r.x,r.y)==true,"TARGET_NOT_VISIBLE")
  local a=siegeActor(actor);eqFields(a,r.actor,{"owner","id","unitType","x","y","attacks","hp"},"ACTOR_CHANGED");assert(siegeSame(a.component,r.actor.component),"ACTOR_COMPONENT_CHANGED")
- local s=siegeCity(r.x,r.y);eqFields(s,r.city,{"owner","id","wall","garrison"},"CITY_CHANGED");assert(siegeSame(s.center,r.city.center),"CENTER_CHANGED")
+ local s=siegeCity(r.x,r.y);eqFields(s,r.city,{"owner","id","district","wall","garrison"},"CITY_CHANGED");assert(siegeSame(s.center,r.city.center),"CENTER_CHANGED")
  assert(s.owner~=r.owner and Players[r.owner]:GetDiplomacy():IsAtWarWith(s.owner)==true,"NOT_AT_WAR")
  assert(actor:GetAttacksRemaining()>0 and (r.operation==UnitOperationTypes.AIR_ATTACK or actor:GetMovesRemaining()>0),"NO_ATTACKS_OR_MOVES")
  local war=CombatManager.IsAttackChangeWarState(a.component,r.x,r.y);assert(war==nil or type(war)=="table" and next(war)==nil,"WAR_STATE_CHANGE")
@@ -79,7 +97,7 @@ local function siegeEligible(r,actor)
  local pv=CombatManager.SimulateAttackInto(a.component,r.combatType,r.x,r.y);assert(type(pv)=="table","PREVIEW_UNKNOWN")
  local atk,def=pv[CombatResultParameters.ATTACKER],pv[CombatResultParameters.DEFENDER]
  assert(type(atk)=="table" and siegeSame(atk[CombatResultParameters.ID],a.component) and type(def)=="table" and siegeSame(def[CombatResultParameters.ID],s.center),"PREVIEW_TARGET_CHANGED")
- local after=siegeCity(r.x,r.y);eqFields(after,s,{"owner","id","wall","garrison"},"CITY_CHANGED")
+ local after=siegeCity(r.x,r.y);eqFields(after,s,{"owner","id","district","wall","garrison"},"CITY_CHANGED")
  assert(siegeSame(after.center,s.center) and sameScope(r),"FINAL_IDENTITY_CHANGED")
  eqFields(siegeActor(actor),a,{"owner","id","unitType","x","y","attacks","hp"},"ACTOR_CHANGED")
 end
@@ -87,8 +105,10 @@ end
 
 
 def build_city_attack_branch(unit_id: int, x: int, y: int, token: str) -> str:
-    return ('''
-local siegeKnown,siegeTarget=pcall(function() return CityManager and CityManager.GetCityAt and CityManager.GetCityAt(__X__,__Y__) end)
+    return LUA_DISTRICT_TARGET + ('''
+local siegeKnown,siegeTarget=pcall(function()
+ if CityManager and CityManager.GetCityAt then return CityManager.GetCityAt(__X__,__Y__) or combatDistrictAt(__X__,__Y__) end
+end)
 if not siegeKnown then print("ERR:UNIT_CITY_ATTACK_REFUSED|CITY_TARGET_UNKNOWN");print("__END__");return end
 if siegeTarget then
 __CONTEXT__
@@ -98,7 +118,7 @@ __CONTEXT__
   r.actor=siegeActor(unit);assert(r.actor.id%65536==__UNIT__%65536 and (__UNIT__<65536 or r.actor.id==__UNIT__),"ACTOR_CHANGED");r.city=siegeCity(r.x,r.y)
   if unitInfo.UnitType=="UNIT_VAMPIRE" then r.vampire=r.actor end
   if gdrCityCapture(unitInfo.UnitType,r.city.wall,r.city.garrison,dist) then r.melee=true end
-  assert(r.melee or r.city.wall>0 or r.city.garrison>0,"CITY_ALREADY_DEFEATED")
+  assert((r.melee and not r.city.district) or r.city.wall>0 or r.city.garrison>0,r.city.district and "DISTRICT_ALREADY_DEFEATED" or "CITY_ALREADY_DEFEATED")
   if r.melee then r.operation=UnitOperationTypes.MOVE_TO
   elseif isAir then r.operation=UnitOperationTypes.AIR_ATTACK;r.air=true
   else r.operation=UnitOperationTypes.RANGE_ATTACK end
@@ -135,7 +155,7 @@ end
 
 
 def build_city_attack_observation(unit_id: int, token: str) -> str:
-    return ('''
+    return LUA_DISTRICT_TARGET + ('''
 if __civmcpSiege and __civmcpSiege.token==__TOKEN__ then
 __CONTEXT__
  local r=__civmcpSiege
@@ -144,12 +164,13 @@ __CONTEXT__
   assert(r.entered and r.returned and r.combat,"COMBAT_WITNESS_INCOMPLETE");assert(PlayersVisibility[r.owner]:IsVisible(r.x,r.y)==true,"TARGET_NOT_VISIBLE")
   local actor=UnitManager.GetUnit(r.owner,r.actor.id%65536)
   if actor then siegeActorIdentity(r,actor) end;siegeCityIdentity(r);if r.conquest then pcall(siegeConquest,r) end;assert(not r.invalid,"COMBAT_ID_CHANGED")
-  local s,a=siegeCity(r.x,r.y),actor and siegeActor(actor)
+  local s,a=siegeCity(r.x,r.y,true),actor and siegeActor(actor)
   local vampire,returned=vampireState(r,actor)
+  if s.district~=r.city.district then r.invalid=true;error("DISTRICT_TYPE_CHANGED") end
   if a then assert(a.owner==r.owner and a.id==r.actor.id and a.unitType==r.actor.unitType and siegeSame(a.component,r.actor.component) and (not r.removed or returned),"ACTOR_CHANGED")
   else assert(r.removed and not r.vampire,"ACTOR_UNKNOWN") end
-  local captured,terminalCaptured=r.melee and a and s.owner==r.owner and a.x==r.x and a.y==r.y,false
-  if not captured and r.activeBefore and r.melee and a and s.owner==r.owner and Map.GetPlotDistance(a.x,a.y,r.x,r.y)==1 then
+  local captured,terminalCaptured=not s.district and r.melee and a and s.owner==r.owner and a.x==r.x and a.y==r.y,false
+  if not s.district and not captured and r.activeBefore and r.melee and a and s.owner==r.owner and Map.GetPlotDistance(a.x,a.y,r.x,r.y)==1 then
    local known,conquest=pcall(siegeConquest,r);siegeActorIdentity(r,actor);siegeCityIdentity(r);assert(not r.invalid,"CAPTURE_ID_CHANGED")
    if known and conquest then
     known,conquest=pcall(siegeConquest,r);siegeActorIdentity(r,actor);siegeCityIdentity(r);assert(not r.invalid,"CAPTURE_ID_CHANGED")
@@ -162,9 +183,9 @@ __CONTEXT__
    assert(not (r.melee and s.owner==r.owner),"CAPTURE_POSITION_UNCONFIRMED")
    if s.owner~=r.city.owner or s.id~=r.city.id or not siegeSame(s.center,r.city.center) then r.invalid=true end;assert(not r.invalid,"CITY_ID_CHANGED")
   end
-  assert(captured or terminalCaptured or s.wall<r.city.wall or s.garrison<r.city.garrison or a and a.hp<r.actor.hp or r.removed,"CITY_EFFECT_UNCONFIRMED")
+  assert(captured or terminalCaptured or s.pillaged or s.wall<r.city.wall or s.garrison<r.city.garrison or a and a.hp<r.actor.hp or r.removed,"CITY_EFFECT_UNCONFIRMED")
   assert(sameScope(r),"FINAL_SCOPE_CHANGED")
-  return "target:"..r.city.owner..":"..r.city.id.."|wall:"..r.city.wall.."->"..s.wall.."|garrison:"..r.city.garrison.."->"..s.garrison.."|owner:"..r.city.owner.."->"..s.owner.."|attacker_hp:"..r.actor.hp.."->"..(a and a.hp or 0)..vampire..(terminalCaptured and "|completion:terminal_conquest" or "")
+  return "target:"..r.city.owner..":"..r.city.id.."|wall:"..r.city.wall.."->"..s.wall.."|garrison:"..r.city.garrison.."->"..s.garrison.."|owner:"..r.city.owner.."->"..s.owner.."|attacker_hp:"..r.actor.hp.."->"..(a and a.hp or 0)..vampire..(s.district and "|district:"..s.district.."|pillaged:"..tostring(s.pillaged) or terminalCaptured and "|completion:terminal_conquest" or "")
  end)
  if ok then
   if r.air then detail=detail..(r.interceptor and "|interceptor:observed" or "|interceptor:unknown") end
@@ -182,6 +203,13 @@ def parse_city_attack(lines: list[str], unit_id: int, token: str) -> str | None:
     if not (re.fullmatch(r'target:\d+:\d+', row[3]) and all(re.fullmatch(l + r':\d+->\d+', v) for l, v in zip(('wall', 'garrison', 'owner', 'attacker_hp'), row[4:8]))):
         return None
     extra = row[8:]
+    if len(row) == 10:
+        if not re.fullmatch(r"district:DISTRICT_[A-Z0-9_]+", row[8]) or row[9] not in {"pillaged:true", "pillaged:false"}:
+            return None
+        owner = row[3].split(":")[1]
+        if row[6] != f"owner:{owner}->{owner}" or row[8] == "district:DISTRICT_CITY_CENTER":
+            return None
+        return f"UNIT_DISTRICT_ATTACK_CONFIRMED|unit:{unit_id}|" + '|'.join(row[3:])
     if extra and extra[-1] == "completion:terminal_conquest":
         extra.pop()
     elif extra in (["interceptor:observed"], ["interceptor:unknown"]):

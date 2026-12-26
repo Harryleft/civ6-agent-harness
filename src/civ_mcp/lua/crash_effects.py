@@ -1,16 +1,18 @@
 from civ_mcp.lua._helpers import _LUA_ACTION_SCOPE
 from civ_mcp.lua._query_lib import LUA_AIR_INTERCEPTOR
 from civ_mcp.lua._witness import W_CORE, j
+from civ_mcp.lua.prize_ships import PRIZE_WATCH
 from civ_mcp.lua.notifications import LUA_TURN_WORLD
 from civ_mcp.lua.units import LUA_CLEARED_MOVE
 
-UNIT_ATTACK_WITNESS = W_CORE + LUA_AIR_INTERCEPTOR + r'''
+UNIT_ATTACK_WITNESS = W_CORE + LUA_AIR_INTERCEPTOR + PRIZE_WATCH + r'''
 local function trackedAttack(token,owner,actor,defender,x,y,operation,params)
  wRetire(__civmcpUnitAttack)
  local r=wScope(owner,{token=token,actor=actor:GetID(),defender=defender:GetID(),targetOwner=defender:GetOwner(),x=x,y=y,preHP=defender:GetMaxDamage()-defender:GetDamage(),handlers={}})
  if GameInfo.Units[actor:GetType()].UnitType=="UNIT_VAMPIRE" then
   r.vampire={id=r.actor,unitType=actor:GetType(),x=actor:GetX(),y=actor:GetY()}
  end
+ r.hussar=operation==UnitOperationTypes.MOVE_TO and GameInfo.Units[actor:GetType()].UnitType=="UNIT_POLISH_HUSSAR"
  __civmcpUnitAttack=r
  local armed=pcall(function()
   wCheckEv({"CombatVisEnd"},"ATTACK_OBSERVER_UNAVAILABLE")
@@ -30,9 +32,21 @@ local function trackedAttack(token,owner,actor,defender,x,y,operation,params)
   r.handlers.CombatVisEnd=r.handler;assert(wArm(r))
  end)
  if not armed then wRetire(r);return nil end
+ pcall(watchPrize,r,actor,defender)
  r.armed,r.entered=armed,true;r.returned=UnitManager.RequestOperation(actor,operation,params)~=false;return r.returned
 end
 '''
+
+
+# Only follow a displaced defender after a matching native combat event.
+LUA_VISIBLE_RETREAT = """
+local function visibleRetreat(r,u)
+ if not r.hussar or r.invalid or r.combat~=true or not u or u:GetOwner()~=r.targetOwner or u:GetID()~=r.defender then return end
+ local x,y=u:GetX(),u:GetY()
+ if scopeIndex(x) and scopeIndex(y) and (x~=r.x or y~=r.y) and Map.GetPlotDistance(r.x,r.y,x,y)==1
+  and PlayersVisibility[r.owner]:IsVisible(x,y)==true and PlayersVisibility[r.owner]:IsUnitVisible(u)==true then return x,y end
+end
+"""
 
 
 def _move_receipt(unit: int, x: int, y: int, token: str, *, interrupted: bool = False) -> str:
@@ -65,16 +79,18 @@ def attack_receipt(kind: str, actor: int, x: int, y: int, token: str) -> str:
     source = (f'local city=wCity(r.owner,{actor});assert(city:GetID()==r.cityId);local found=0;for _,d in city:GetDistricts():Members() do '
               f'if d:GetType()==GameInfo.Districts.DISTRICT_CITY_CENTER.Index and d:GetOwner()==r.districtOwner and d:GetID()==r.districtId then found=found+1 end end;'
               f'assert(found==1 and r.started==true and r.command==CityCommandTypes.RANGE_ATTACK)' if city else
-              f'local u=wUnit(r.owner,r.actor,nil,true);assert(r.actor%65536=={actor}%65536 and ({actor}<65536 or r.actor=={actor}) and r.armed==true and r.combat==true)')
+              f'local u=wUnit(r.owner,r.actor,nil,true);assert(r.actor%65536=={actor}%65536 and ({actor}<65536 or r.actor=={actor}) and r.armed==true and r.combat==true and not r.invalid)')
     defender = "r.targetId" if city else "r.defender"
     close = "r.closed=true;pcall(function() Events.CityCommandStarted.Remove(r.handler) end)" if city else "wRetire(r);pcall(function() Events.CombatVisEnd.Remove(r.handler) end)"
-    return W_CORE + f'''
+    return W_CORE + LUA_VISIBLE_RETREAT + f'''
 local r={record}
 local ok,damage=pcall(function()
  assert(r and r.token=={j(token)} and {coords} and sameScope(r) and r.entered==true and r.returned==true and UI.IsGameCoreBusy()==false)
  {source}
  assert(PlayersVisibility[r.owner]:IsVisible({x},{y})==true and r.targetOwner~=r.owner)
- local tgt=Players[r.targetOwner]:GetUnits():FindID({defender});assert(tgt and tgt:GetOwner()==r.targetOwner and tgt:GetID()=={defender} and tgt:GetX()=={x} and tgt:GetY()=={y})
+ local tgt=Players[r.targetOwner]:GetUnits():FindID({defender})
+ assert(tgt and tgt:GetOwner()==r.targetOwner and tgt:GetID()=={defender})
+ assert((tgt:GetX()=={x} and tgt:GetY()=={y}) or visibleRetreat(r,tgt))
  -- A visible tile can still contain an undetected submarine.
  assert(PlayersVisibility[r.owner]:IsUnitVisible(tgt)==true)
  local after=tgt:GetMaxDamage()-tgt:GetDamage();assert(scopeIndex(after) and scopeIndex(r.preHP) and after<r.preHP and sameScope(r));return r.preHP-after

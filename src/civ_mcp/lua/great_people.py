@@ -252,6 +252,7 @@ local classFacts = {{
     GREAT_PERSON_CLASS_ARTIST = {{"DISTRICT_THEATER", "YIELD_CULTURE"}},
     GREAT_PERSON_CLASS_MUSICIAN = {{"DISTRICT_THEATER", "YIELD_CULTURE"}},
     GREAT_PERSON_CLASS_PROPHET = {{"DISTRICT_HOLY_SITE", "YIELD_FAITH"}},
+    GREAT_PERSON_CLASS_COMANDANTE_GENERAL = {{"NONE"}},
     GREAT_PERSON_CLASS_GENERAL = {{"DISTRICT_ENCAMPMENT", "YIELD_PRODUCTION"}},
     GREAT_PERSON_CLASS_ADMIRAL = {{"DISTRICT_HARBOR", "YIELD_GOLD"}},
 }}
@@ -269,6 +270,40 @@ pcall(function()
     if type(value)=="number" and value>=0 and value<math.huge and value%1==0 then charges=value end
 end)
 emit("GP_INFO",Locale.Lookup(unit:GetName()),gpClass,targetDist,unit:GetX(),unit:GetY(),charges)
+if gpClass=="GREAT_PERSON_CLASS_COMANDANTE_GENERAL" then
+    if uInfo.UnitType~="UNIT_COMANDANTE_GENERAL" then {_bail("ERR:INVALID_COMANDANTE")} end
+    local permission,passive
+    pcall(function()
+        local cmd=GameInfo.UnitCommands["UNITCOMMAND_ACTIVATE_GREAT_PERSON"]
+        local allowed=UnitManager.CanStartCommand(unit,cmd.Hash,false,true)
+        if type(allowed)=="boolean" then permission=allowed end
+    end)
+    pcall(function()
+        local text=gp:GetPassiveEffectText()
+        if type(text)=="string" and text~="" then passive=text end
+    end)
+    local effect
+    pcall(function()
+        local individual=GameInfo.GreatPersonIndividuals[gp:GetIndividual()]
+        assert(individual.GreatPersonClassType==gpClass)
+        local modifiers={{}}
+        for row in GameInfo.GreatPersonIndividualActionModifiers() do
+            if row.GreatPersonIndividualType==individual.GreatPersonIndividualType then modifiers[row.ModifierId]=true end
+        end
+        for row in GameInfo.ModifierStrings() do
+            if modifiers[row.ModifierId] and row.Context=="Summary" then
+                effect=Locale.Lookup(row.Text)
+                break
+            end
+        end
+    end)
+    emit("GP_RETIREMENT",permission,passive,effect)
+    emit("GP_ACTIVATION_PLOTS",nil)
+    emit("GP_SCAN",true)
+    print("GP_ADVISOR_JSON|"..encode({{schema_version=1,rows=rows}}))
+    print("{sentinel}")
+    return
+end
 local validPlotSet = {{}}
 local highlightKnown = pcall(function()
     local plots = gp:GetActivationHighlightPlots()
@@ -401,11 +436,12 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
     cities: list[GPAdvisorCity] = []
     cities_known = None
     activation_plots = None
+    can_retire = passive_effect = retirement_effect = None
     seen, city_ids, sites = set(), set(), set()
     for row in decode_rows(lines, "GP_ADVISOR_JSON"):
         tag = row[0]
         if tag != "GP_CITY":
-            if tag in seen or tag not in {"GP_INFO", "GP_ACTIVATION_PLOTS", "GP_SCAN"}:
+            if tag in seen or tag not in {"GP_INFO", "GP_ACTIVATION_PLOTS", "GP_SCAN", "GP_RETIREMENT"}:
                 raise ValueError("Unexpected or repeated GP advisor evidence")
             seen.add(tag)
         if tag == "GP_INFO":
@@ -415,6 +451,10 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
                 raise ValueError("Invalid GP advisor identity")
             gp_name, gp_class, target_district = row[1:4]
             gp_x, gp_y, charges = int(row[4]), int(row[5]), int(row[6])
+        elif tag == "GP_RETIREMENT":
+            if len(row) != 4 or not valid_cells(row[1:], "BSS"):
+                raise ValueError("Malformed Comandante retirement observation")
+            can_retire, passive_effect, retirement_effect = row[1:]
         elif tag == "GP_ACTIVATION_PLOTS":
             if len(row)!=2 or row[1] is not None and (type(row[1]) is not list or any(
                 type(xy) is not list or not valid_cells(xy, "ii") for xy in row[1])):
@@ -442,9 +482,13 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
                 can_activate=row[5], distance=int(row[6]), city_yield=row[7],
                 slots_free=int(row[8]), slots_total=int(row[9]),
             ))
-    if seen != {"GP_INFO", "GP_ACTIVATION_PLOTS", "GP_SCAN"}:
+    required = {"GP_INFO", "GP_ACTIVATION_PLOTS", "GP_SCAN"}
+    if gp_class == "GREAT_PERSON_CLASS_COMANDANTE_GENERAL":
+        required.add("GP_RETIREMENT")
+    if seen != required:
         raise ValueError("Incomplete GP advisor report")
     return GPAdvisorResult(
         gp_name=gp_name, gp_class=gp_class, target_district=target_district,
+        can_retire=can_retire, passive_effect=passive_effect, retirement_effect=retirement_effect,
         gp_x=gp_x, gp_y=gp_y, charges=charges, cities=cities, cities_known=cities_known, activation_plots=activation_plots,
     )

@@ -1,6 +1,7 @@
 import re
 
 from civ_mcp.lua._witness import SENTINEL, W_CORE, W_NUM_RE, W_PRESSURES, emit, finite_num, j, one_row
+from civ_mcp.lua.comandante import LUA_COMANDANTE
 from civ_mcp.lua.great_works import LUA_GREAT_WORK
 
 
@@ -326,6 +327,9 @@ r.handlers.UnitRemovedFromMap=function(owner,id)
  local target=r.mode=="condemn" and r.target or r
  if __civmcpUnitEffect==r and r.entered and owner==target.owner and id==target.id and sameScope(r) then r.removed=true end
 end
+if r.mode=="great_person" and GameInfo.Units[r.unitType].UnitType=="UNIT_COMANDANTE_GENERAL" then
+ observeComandanteDamage(r)
+end
 local armed=wArm(r)
 if not armed then wRetire(r);print("ERR:UNIT_EFFECT_REFUSED|OBSERVER_UNAVAILABLE");print("{SENTINEL}");return end
 local resolvedUnit
@@ -359,6 +363,7 @@ if r.mode=="condemn" or r.mode=="spread" or r.mode=="inquisition" or r.mode=="gr
    assert(gp:GetIndividual()==r.individual and gp:GetClass()==r.class,"GREAT_WORK_ACTOR_CHANGED")
    assert(UnitManager.CanStartCommand(actor,r.command,false,true)==true,"CANNOT_ACTIVATE")
   elseif r.mode=="great_person" then
+   if GameInfo.Units[r.unitType].UnitType=="UNIT_COMANDANTE_GENERAL" then prepareComandante(r) end
    -- Observer registration and permission reads can outlive the initial facts.
    -- Bind the submitted command to the same individual and unspent charges.
    assert(UnitManager.CanStartCommand(actor,r.command,false,true)==true,"CANNOT_ACTIVATE")
@@ -409,12 +414,15 @@ if r.mode=="condemn" or r.mode=="spread" or r.mode=="inquisition" or r.mode=="gr
  resolvedUnit=actor
 end
 r.entered=true
-if r.command then UnitManager.RequestCommand(resolvedUnit or effectUnit(r.owner,r.id),r.command)
+if r.command then
+ if UnitManager.RequestCommand(resolvedUnit or effectUnit(r.owner,r.id),r.command)==false then
+  print("ERR:OUTCOME_UNKNOWN|Unit command returned false");print("{SENTINEL}");return
+ end
 elseif r.mode=="spread" then UnitManager.RequestOperation(resolvedUnit,r.operation)
 else UnitManager.RequestOperation(resolvedUnit or effectUnit(r.owner,r.id),r.operation,r.params) end
 r.returned=true
 print("OK:UNIT_EFFECT_REQUESTED|"..r.kind.."|unit:{unit_id}")
-''', _CONTEXT, _SPREAD_TARGET_CONTEXT if kind == 'spread_religion' else '')
+''', _CONTEXT, LUA_COMANDANTE if kind == 'activate_great_person' else '', _SPREAD_TARGET_CONTEXT if kind == 'spread_religion' else '')
 
 
 def build_unit_effect_query(kind: str, unit_id: int, token: str) -> str:
@@ -515,6 +523,10 @@ local ok,detail,target=pcall(function()
   if r.mode~="prophet" then assert(r.charges==1) end
   remaining=0
  end
+ if r.comandante then
+  reason="COMANDANTE_REMOVAL_UNCONFIRMED";assert(unit==nil)
+  reason="COMANDANTE_REWARD_UNCONFIRMED";return confirmComandante(r)
+ end
  if r.mode=="great_person" then return "charges_remaining:"..remaining,"at:"..r.x..","..r.y end
  if r.mode=="prophet" then
   reason="PROPHET_CONSUMPTION_UNCONFIRMED"
@@ -555,7 +567,7 @@ if ok then
  print("UNIT_EFFECT_CONFIRMED|"..r.token.."|"..r.kind.."|"..r.id.."|"..r.mode.."|"..subject
   .."|"..detail.."|"..target)
 else print("UNIT_EFFECT_OBSERVED|{token}|"..reason) end
-''', _CONTEXT)
+''', _CONTEXT, LUA_COMANDANTE if kind == 'activate_great_person' else '')
 
 
 def parse_unit_effect_confirmation(lines: list[str], kind: str, unit_id: int, token: str) -> str | None:
@@ -643,6 +655,11 @@ def parse_unit_effect_confirmation(lines: list[str], kind: str, unit_id: int, to
                     return None
                 return f"RELIGION_FOUNDING_READY|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}|Prophet consumption confirmed. Choose religion and beliefs separately."
             if row[4] == "great_person" and kind == "activate_great_person":
+                if "comandante_retired:" in row[6]:
+                    if (not re.fullmatch(r"charges_remaining:0 comandante_retired:[A-Z_]+ observed:.+", row[6])
+                            or not row[5].isdecimal() or not re.fullmatch(r"at:[0-9]+,[0-9]+", row[7])):
+                        return None
+                    return f"GP_ACTIVATED|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}|Retirement confirmed. Only observed changes listed."
                 return f"GP_ACTIVATED|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}|Activation confirmed; rewards not measured."
             if row[4] == "great_work" and kind == "activate_great_person":
                 return f"GREAT_WORK_CREATED|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}|Creation confirmed; yields not measured."

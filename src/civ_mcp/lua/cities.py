@@ -12,6 +12,7 @@ from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_CLEAN_BAR, LUA_FINITE_NN, LUA_INT,
                                     LUA_READ_SAFE, end_lua)
 from civ_mcp.lua._witness import W_CORE
+from civ_mcp.lua.janissary import LUA_JANISSARY_POPULATION, parse_janissary_population
 from civ_mcp.lua.models import CityInfo, CityPower, ProductionOption, PurchaseQuote
 from civ_mcp.lua.purchase_facts import LUA_PURCHASE_FACTS, LUA_TRADER_CAPACITY
 from civ_mcp.lua.resource_facts import LUA_CITY_TERRITORY, LUA_RESOURCE_FACTS, LUA_VISIBLE_HOSTILE, LUA_UNIT_MATERIALS, parse_resource_cost
@@ -306,7 +307,7 @@ def build_city_production_query(city_id: int, item_type: str | None = None, item
 {LUA_PURCHASE_FACTS}{LUA_PRODUCTION_ELIGIBILITY}{LUA_FINITE_NN}{LUA_INT}
 if pCity:GetOwner()~=me then print("ERR:CITY_NOT_OWNED"); print("{SENTINEL}"); return end
 local bq,filterKind,filterName,productionReadUnknown=pCity:GetBuildQueue(),{json.dumps(item_type) if item_type else 'nil'},{json.dumps(item_name) if item_name else 'nil'},false
-{LUA_UNIT_MATERIALS}
+{LUA_UNIT_MATERIALS}{LUA_JANISSARY_POPULATION}
 local function productionNumber(fn,isInt) local ok,v=pcall(fn); if ok and finiteNonnegative(v) and (not isInt or integer(v)) then return v end end
 local function productionWire(v) return v==nil and 'nil' or string.format('%.17g',v) end
 local pPfx,pNam={{UNIT='Unit',BUILDING='Building',DISTRICT='District',PROJECT='Project'}},{{UNIT='UnitType',BUILDING='BuildingType',DISTRICT='DistrictType',PROJECT='ProjectType'}}
@@ -349,7 +350,7 @@ local function printProduction(kind,item,canProduce,goldCost,repair,x,y)
   if model=='COST_PROGRESSION_PREVIOUS_COPIES' or model=='NO_COST_PROGRESSION' or model=='COST_PROGRESSION_GAME_PROGRESS' then
    placement='|'..model
   end
-  placement=placement..unitMaterials(item)
+  placement=placement..janissaryPopulation(item)..unitMaterials(item)
  elseif kind=='DISTRICT' and not repair and canProduce==true then
   local ok,site=pcall(resumeSite,item)
   if ok and site then placement=site end
@@ -1003,8 +1004,11 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
         parts = line.split("|")
         if parts[0] == "PRODUCTION_FACTS":
             materials = parts.pop().removeprefix("MATERIALS=") if parts[-1].startswith("MATERIALS=") else None
+            population = parts.pop().removeprefix("POPULATION=") if parts[-1].startswith("POPULATION=") else None
             if len(parts) not in (5, 6) or not options or (options[-1].category, options[-1].item_name) != (parts[1], parts[2]):
                 raise ValueError("Malformed or unbound production facts")
+            if population is not None:
+                options[-1].population_rule = parse_janissary_population(parts[1], parts[2], population)
             if materials is not None:
                 if parts[1] != "UNIT" or materials.count(",") != 1 or materials == ",":
                     raise ValueError("Invalid unit material detail")

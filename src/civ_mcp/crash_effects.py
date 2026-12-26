@@ -7,7 +7,7 @@ from civ_mcp.native_action_recovery import ScopeConflict, read_scoped
 from civ_mcp.pending import scope_conflicts
 from civ_mcp.results import ResultText
 
-_UNIT_INTENTS = {"move", "attack"}
+_UNIT_INTENTS = {"move", "attack", "immortal_melee"}
 
 
 @dataclass(frozen=True)
@@ -104,7 +104,7 @@ async def confirm_original_effect(game, record, intent):
             data.update(unit_id=observed, x=position[0], y=position[1], interrupted=interrupted)
             message = f"{'MOVE_INTERRUPTED' if interrupted else 'MOVE_CONFIRMED'}|unit:{observed}|now_at:{position[0]},{position[1]}"
         else:
-            message = parse_city_attack(await read_scoped(conn, scope, native.siege_receipt(actor, x, y, token)), actor, token) if kind == "attack" else None
+            message = parse_city_attack(await read_scoped(conn, scope, native.siege_receipt(actor, x, y, token)), actor, token) if kind in {"attack", "immortal_melee"} else None
             if message is None:
                 rows = await read_scoped(conn, scope, native.attack_receipt(kind, actor, x, y, token))
                 if (damage := _witness_value(rows, "DETACHED_DAMAGE", token, args)) is None:

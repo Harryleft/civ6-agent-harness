@@ -11,8 +11,8 @@ from civ_mcp.lua._helpers import (
     _LUA_YIELD_LABELS,
     _lua_get_unit,
 )
-from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
-from civ_mcp.lua._query_lib import LUA_INT, LUA_RELIGION_NAME, LUA_TRADE_PATH, LUA_TRADER_ROUTES
+from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, decode_versioned_rows, valid_cells
+from civ_mcp.lua._query_lib import LUA_DENSE_LEN, LUA_INT, LUA_RELIGION_NAME, LUA_TRADE_PATH, LUA_TRADER_ROUTES
 from civ_mcp.lua.models import TradeDestination, TraderInfo, TradeRouteStatus
 
 
@@ -68,7 +68,7 @@ end
 
 
 def build_trade_routes_query() -> str:
-    return (LUA_JSON + LUA_INT + LUA_TRADER_ROUTES + _LUA_YIELD_LABELS + "\n" + _LUA_FMT_Y + r"""
+    return (LUA_JSON + LUA_INT + LUA_DENSE_LEN + LUA_TRADER_ROUTES + _LUA_YIELD_LABELS + "\n" + _LUA_FMT_Y + r"""
 local rows,emit=rowSink()
 local me = Game.GetLocalPlayer()
 local pTrade = Players[me]:GetTrade()
@@ -78,6 +78,28 @@ local function movesAvailable(unit)
     local moves=unit:GetMovesRemaining()
     if type(moves)=="number" and moves>=0 and moves<math.huge then return moves>0 end
     return nil
+end
+-- The grant belongs to the trader. Proximity alone cannot establish immunity.
+local function plunderProtection(unit,x,y)
+    local ok,value=pcall(function()
+        local abilities=unit:GetAbility():GetAbilities()
+        assert(_denseLen(abilities))
+        local land,sea=false,false
+        for _,id in ipairs(abilities) do
+            assert(integer(id))
+            local name=GameInfo.UnitAbilities[id].UnitAbilityType
+            assert(type(name)=="string" and name~="")
+            if name=="ABILITY_TRADER_PROTECTED_BY_MANDEKALU" then land=true end
+            if name=="ABILITY_TRADER_PROTECTED_BY_BIREME" then sea=true end
+        end
+        if not land and not sea then return "none" end
+        local water=Map.GetPlot(x,y):IsWater()
+        assert(type(water)=="boolean" and unit:GetX()==x and unit:GetY()==y)
+        if water and sea then return "bireme_sea" end
+        if not water and land then return "mandekalu_land" end
+        return "none"
+    end)
+    if ok then return value end
 end
 -- Take one census. Two enumerations can disagree even at equal counts.
 local traderUIDs,order = {},{}
@@ -89,7 +111,7 @@ local rosterKnown=pcall(function()
             local tid,x,y=unit:GetID(),unit:GetX(),unit:GetY()
             assert(unit:GetOwner()==me and integer(tid) and tid>=0 and not traderUIDs[tid])
             assert(integer(x) and integer(y) and x>=0 and y>=0)
-            traderUIDs[tid]={x=x,y=y,moves=movesAvailable(unit)}
+            traderUIDs[tid]={x=x,y=y,moves=movesAvailable(unit),protected=plunderProtection(unit,x,y)}
             order[#order+1]=tid
         end
     end
@@ -127,7 +149,7 @@ local function recordRoute(city,r)
         local pIn = routePressure("Origin", r.OriginCityPlayer, r.OriginCityID, r.DestinationCityPlayer, r.DestinationCityID, destRel)
         local oy = fmtY(r.OriginYields)
         local dy = fmtY(r.DestinationYields)
-        emit("ROUTE", tid, origName, destName, ownerName, isDom, isCS, hasQ, hasTP, pOut, relOut, pIn, relIn, oy, dy, trader.x, trader.y, trader.moves)
+        emit("ROUTE", tid, origName, destName, ownerName, isDom, isCS, hasQ, hasTP, pOut, relOut, pIn, relIn, oy, dy, trader.x, trader.y, trader.moves, trader.protected)
     end
 end
 for _, city in Players[me]:GetCities():Members() do
@@ -140,10 +162,10 @@ for _, city in Players[me]:GetCities():Members() do
 end
 for _,uid in ipairs(order) do
     local trader=traderUIDs[uid]
-    if not routedTraders[uid] then emit("IDLE_TRADER",uid,trader.x..","..trader.y,trader.moves) end
+    if not routedTraders[uid] then emit("IDLE_TRADER",uid,trader.x..","..trader.y,trader.moves,trader.protected) end
 end
 emit("TRADE_STATUS", cap, activeCount, ghostCount, rosterKnown, pTrade:GetNumOutgoingRoutes(), #order)
-print("TRADE_ROUTES_JSON|"..encode({schema_version=1,rows=rows}))
+print("TRADE_ROUTES_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows}))
 print("{SENTINEL}")
 """).replace("{SENTINEL}", SENTINEL)
 
@@ -356,7 +378,11 @@ def _destination(parts: list) -> TradeDestination:
 
 def parse_trade_routes_response(lines: list[str]) -> TradeRouteStatus:
     traders: list[TraderInfo] = []
-    records = decode_rows(lines, "TRADE_ROUTES_JSON")
+    try:
+        version, records = decode_versioned_rows(lines, "TRADE_ROUTES_JSON")
+    except ValueError as exc:
+        raise ValueError(f"Malformed trade route roster: {exc}") from exc
+    protection = "S" if version == 2 else ""
     receipts = [row for row in records if row[0] == "TRADE_STATUS"]
     if len(receipts) != 1 or not valid_cells(receipts[0], "siiibii") or receipts[0][4] is not True:
         raise ValueError("Native trade route roster incomplete")
@@ -367,16 +393,20 @@ def parse_trade_routes_response(lines: list[str]) -> TradeRouteStatus:
         tag = parts[0]
         if tag == "TRADE_STATUS":
             continue
-        if tag == "ROUTE" and valid_cells(parts, "sisssbBBBNsNsSSiib"):
+        if version == 2 and parts[-1] not in (None, "mandekalu_land", "bireme_sea", "none"):
+            raise ValueError("Malformed trade route roster protection")
+        if tag == "ROUTE" and valid_cells(parts, "sisssbBBBNsNsSSiib" + protection):
             traders.append(TraderInfo(
                 unit_id=parts[1], x=parts[15], y=parts[16], has_moves=_flag(parts[17]), on_route=True,
+                plunder_protection=parts[18] if version == 2 else None,
                 route_origin=parts[2], route_dest=parts[3], route_owner=parts[4],
                 **_trade_facts(parts, 5),
             ))
-        elif tag == "IDLE_TRADER" and valid_cells(parts, "sisb"):
+        elif tag == "IDLE_TRADER" and valid_cells(parts, "sisb" + protection):
             x, y = _xy(parts[2])
             traders.append(TraderInfo(
-                unit_id=parts[1], x=x, y=y, has_moves=_flag(parts[3]), on_route=False
+                unit_id=parts[1], x=x, y=y, has_moves=_flag(parts[3]), on_route=False,
+                plunder_protection=parts[4] if version == 2 else None,
             ))
         else:
             raise ValueError("Malformed trade route roster row")

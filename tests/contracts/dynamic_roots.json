@@ -142,6 +142,7 @@
     "get_wonder_advisor",
     "get_world_congress",
     "heal_unit",
+    "immortal_melee",
     "improve_tile",
     "keep_envoys",
     "kill_game",
@@ -837,6 +838,11 @@
       "symbol": "tests/test_archaeology.py::fast"
     },
     {
+      "name": "corsair",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_barbary_corsair.py::corsair"
+    },
+    {
       "name": "fast_confirmation",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_city_attack_confirmation.py::fast_confirmation"
@@ -1020,6 +1026,16 @@
       "name": "patcher",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_hotseat_tuner_patch.py::patcher"
+    },
+    {
+      "name": "assault",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_hypaspist_district.py::assault"
+    },
+    {
+      "name": "warakaq",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_inca_warakaq.py::warakaq"
     },
     {
       "name": "infantry",
@@ -1240,6 +1256,11 @@
       "name": "quick_confirmation",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_trader_confirmation.py::quick_confirmation"
+    },
+    {
+      "name": "specialist",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_unique_construction.py::specialist"
     },
     {
       "name": "quick_confirmation",

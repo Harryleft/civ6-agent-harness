@@ -66,7 +66,9 @@ def build_tile_action(
 local ok,r=pcall(function()
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  local owner=Game.GetLocalPlayer()
+ local scope=wScope(owner)
  local unit=unitFor(owner,{unit_id})
+ local fullId,unitType=integer(unit:GetID()),integer(unit:GetType())
  local actorX,actorY=integer(unit:GetX()),integer(unit:GetY())
  local x,y={plot_coordinates}
  local adjacent={str(coordinates is not None).lower()}
@@ -76,11 +78,12 @@ local ok,r=pcall(function()
   assert(Map.GetPlotDistance(actorX,actorY,x,y)==1,"TARGET_NOT_ADJACENT")
   assert(PlayersVisibility[owner]:IsVisible(x,y)==true,"TARGET_NOT_VISIBLE")
  end
+ local plotIndex,plotOwner=integer(plot:GetIndex()),wInt(plot:GetOwner(),-1,"PLOT_OWNER_UNKNOWN")
  local charges=integer(unit:GetBuildCharges())
  local op=GameInfo.UnitOperations["UNITOPERATION_{operation}"]
  assert(op and type(op.Hash)=="number" and type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
  local params={{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y}}
- local target,cost,routes,noop=nil,nil,nil,false
+ local target,cost,routes,noop,combat=nil,nil,nil,false,false
  local before=plot:GetImprovementType()
  if "{kind}"=="improve" then
   target=GameInfo.Improvements[{j(improvement)}]
@@ -153,8 +156,9 @@ local ok,r=pcall(function()
   end
  end
  if "{kind}"=="improve" and not noop then
-  local info=GameInfo.Units[unit:GetType()]
+  local info=GameInfo.Units[unitType]
   assert(info,"UNIT_TYPE_UNAVAILABLE")
+  combat=scopeIndex(info.Combat) and info.Combat>0
   for row in GameInfo.Improvement_ValidBuildUnits() do
    if row.ImprovementType==target.ImprovementType and row.UnitType==info.UnitType then
     if castle and row.ValidRepairOnly==true and row.ConsumesCharge==false then
@@ -170,9 +174,9 @@ local ok,r=pcall(function()
  if noop then cost=0 end
  wCheckEv({{"UnitOperationStarted","UnitOperationAdded","UnitOperationDeactivated","UnitChargesChanged","UnitRemovedFromMap"}},"OPERATION_OBSERVER_UNAVAILABLE")
  local r={{token={j(token)},requested={unit_id},kind={j(kind)},improvement={j(improvement)},label={j(label)},
-  owner=owner,id=unit:GetID(),noop=noop,actorX=actorX,actorY=actorY,x=x,y=y,plot=integer(plot:GetIndex()),plotOwner=plot:GetOwner(),
+  owner=owner,id=fullId,unitType=unitType,combat=combat,noop=noop,actorX=actorX,actorY=actorY,x=x,y=y,plot=plotIndex,plotOwner=plotOwner,
   before=before,target=target.Index,castle=castle,charges=charges,cost=cost,routes=routes,op=op.Hash,opIndex=op.Index,params=params,handlers={{}}}}
- wScope(owner,r)
+ r.turn,r.civ,r.seed=scope.turn,scope.civ,scope.seed
  return r
 end)
 if not ok then print("ERR:TILE_ACTION_REFUSED|"..tostring(r));print("{SENTINEL}");return end
@@ -193,9 +197,30 @@ end
 r.handlers.UnitRemovedFromMap=function(owner,id) if matches(owner,id) then r.removed=true end end
 local armed=wArm(r)
 if not armed then wRetire(r);print("ERR:TILE_ACTION_REFUSED|OPERATION_OBSERVER_UNAVAILABLE");print("{SENTINEL}");return end
+-- Rebind after installing observers. A charge, actor or foreign territory may have changed.
+local ready,current=pcall(function()
+ local unit=unitFor(r.owner,r.id)
+ local adjacent={str(coordinates is not None).lower()}
+ assert(canStart(unit,r.op,r.params,adjacent)==true,"PERMISSION_CHANGED")
+ local actual=unitFor(r.owner,r.id)
+ assert(actual:GetType()==r.unitType and actual:GetX()==r.actorX and actual:GetY()==r.actorY
+  and actual:GetBuildCharges()==r.charges,"ACTOR_CHANGED")
+ local site=Map.GetPlot(r.x,r.y)
+ assert(site and site:GetX()==r.x and site:GetY()==r.y and site:GetIndex()==r.plot
+  and site:GetOwner()==r.plotOwner,"PLOT_CHANGED")
+ if adjacent then assert(PlayersVisibility[r.owner]:IsVisible(r.x,r.y)==true,"VISIBILITY_CHANGED") end
+ if r.kind=="improve" then
+  assert(site:GetImprovementType()==r.before and site:IsImprovementPillaged()==false,"IMPROVEMENT_CHANGED")
+ end
+ assert(sameScope(r) and UI.IsGameCoreBusy()==false,"SCOPE_OR_CORE_CHANGED")
+ return actual
+end)
+if not ready then wRetire(r);print("ERR:TILE_ACTION_REFUSED|"..tostring(current));print("{SENTINEL}");return end
 r.entered=true
 if r.params then
- UnitManager.RequestOperation(unitFor(r.owner,r.id),r.op,r.params)
+ if UnitManager.RequestOperation(current,r.op,r.params)==false then
+ print("ERR:OUTCOME_UNKNOWN|Tile operation returned false");print("{SENTINEL}");return
+end
  r.returned=true
 else r.returned=UnitManager.RequestOperation(unitFor(r.owner,r.id),r.op)~=false end
 print("OK:TILE_ACTION_REQUESTED|"..r.id)
@@ -241,7 +266,8 @@ local ok,after=pcall(function()
   assert(plot:GetImprovementOwner()==r.owner)
  end
  if unit and unit:GetID()==r.id then
-  assert(unit:GetOwner()==r.owner and unit:GetX()==r.actorX and unit:GetY()==r.actorY)
+  assert(wEntity(r,unit,r,{{{{"GetOwner","owner",scopePlayer}},{{"GetType","unitType",scopeIndex}},
+   {{"GetX","actorX",scopeIndex}},{{"GetY","actorY",scopeIndex}}}}) and not r.removed)
   local remaining=integer(unit:GetBuildCharges())
   if cost~=nil then assert(remaining==r.charges-cost)
   else
@@ -250,7 +276,8 @@ local ok,after=pcall(function()
   end
   return remaining
  end
- assert(r.removed==true and r.charges>0 and (cost==nil or cost==r.charges))
+ -- Spending a combat unit's last build charge cannot prove consumption of the unit.
+ assert(not unit and not r.combat and r.removed==true and r.charges>0 and (cost==nil or cost==r.charges))
  assert(r.chargeBefore==r.charges and r.chargeAfter==0)
  return 0
 end)

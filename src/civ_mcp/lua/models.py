@@ -58,7 +58,8 @@ UnitInfo = _dto('UnitInfo', (
     "park_candidates: list[dict] | None = None; can_designate_park: bool | None = None; "
     "rebase_targets: list[list[int]] = []; rebase_targets_known: bool | None = None; "
     "naval_raider_passives: dict[str, bool | None] | None = None; "
-    "lifespan_remaining: int | None = None; fortify_turns: int | None = None"
+    "lifespan_remaining: int | None = None; fortify_turns: int | None = None; "
+    "advanced_coastal_raid_cost: int | None = None; adjacent_levied_units: int | None = None"
 ))
 CapturedSpy = _dto('CapturedSpy', 'owner: int; holder: int; name: str; name_index: int; rank: int; local_player_id: int; game_over: bool = False')
 SpyInfo = _dto('SpyInfo', (
@@ -90,7 +91,7 @@ ProductionOption = _dto('ProductionOption', (
     'repair_x: int | None = None; repair_y: int | None = None; can_produce: bool | None = True; purchases: list[PurchaseQuote] = []; '
     'base_cost: float | None = None; production_progress: float | None = None; production_reasons: list[str] = []; '
     'building_placement: str | None = None; purchase_cost_model: str | None = None; resume_site: str | None = None; '
-    'strategic_cost: dict | None = None; resource_upkeep: dict | None = None'
+    'strategic_cost: dict | None = None; resource_upkeep: dict | None = None; population_rule: dict | None = None'
 ))
 TileInfo = _dto('TileInfo', (
     'x: int; y: int; terrain: str; feature: str | None; resource: str | None; is_hills: bool; is_river: bool; is_coastal: bool; '
@@ -340,7 +341,8 @@ GPAdvisorCity = _dto('GPAdvisorCity', (
 ))
 GPAdvisorResult = _dto('GPAdvisorResult', (
     'gp_name: str; gp_class: str; target_district: str; gp_x: int; gp_y: int; charges: int; cities: list[GPAdvisorCity]; '
-    'cities_known: bool | None = None; activation_plots: list[tuple[int, int]] | None = None'
+    'cities_known: bool | None = None; activation_plots: list[tuple[int, int]] | None = None; '
+    'can_retire: bool | None = None; passive_effect: str | None = None; retirement_effect: str | None = None'
 ))
 TradeDestination = _dto('TradeDestination', (
     'city_name: str; owner_name: str; x: int; y: int; is_domestic: bool; is_city_state: bool | None = False; has_quest: bool | None = False; '
@@ -350,7 +352,8 @@ TradeDestination = _dto('TradeDestination', (
 TraderInfo = _dto('TraderInfo', (
     "unit_id: int; x: int; y: int; has_moves: bool; on_route: bool = False; route_origin: str = ''; route_dest: str = ''; "
     "route_owner: str = ''; is_domestic: bool = False; origin_yields: str | None = ''; dest_yields: str | None = ''; pressure_out: float | None = None; "
-    "religion_out: str = ''; pressure_in: float | None = None; religion_in: str = ''; has_quest: bool | None = False; is_city_state: bool | None = False; has_trading_post: bool | None = False"
+    "religion_out: str = ''; pressure_in: float | None = None; religion_in: str = ''; has_quest: bool | None = False; is_city_state: bool | None = False; has_trading_post: bool | None = False; "
+    "plunder_protection: str | None = None"
 ))
 TradeRouteStatus = _dto('TradeRouteStatus', 'capacity: int; active_count: int; traders: list[TraderInfo] = []; ghost_count: int = 0; occupied_slots: int | None = None; game_over: bool = False')
 CongressResolution = _dto('CongressResolution', (

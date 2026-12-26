@@ -8,6 +8,7 @@ _CTX = W_CORE + LUA_GAME_TERMINAL + LUA_TRADER_ROUTES + LUA_TRADE_PATH + '''
 local function integer(v) return wInt(v,0,"IDENTITY_OR_COUNT_UNAVAILABLE") end
 -- Transfer is also available to non-traders. Recheck the hero class on
 -- readback, leaving current city-target eligibility to CanStartOperation.
+local transferPeople={UNIT_GREAT_ADMIRAL=true,UNIT_COMANDANTE_GENERAL=true}
 local function actionUnitType(row,kind,u)
  if not row then return false end
  if row.MakeTradeRoute==true then return true end
@@ -16,7 +17,7 @@ local function actionUnitType(row,kind,u)
   local hero=GameInfo.HeroClasses[integer(u:GetHeroClassType())]
   return hero and hero.UnitType==row.UnitType
  end
- return row.UnitType=="UNIT_GREAT_ADMIRAL"
+ return transferPeople[row.UnitType]
 end
 local function traderFor(owner,id,kind) local u=wUnit(owner,id,"TRADER_ID_CHANGED",true);assert(actionUnitType(GameInfo.Units[u:GetType()],kind,u),"NOT_A_TRADER");return u end
 local function cityAt(x,y) local c=CityManager.GetCityAt(x,y);assert(c and c:GetX()==x and c:GetY()==y,"CITY_UNAVAILABLE");return {id=integer(c:GetID()),owner=integer(c:GetOwner()),x=x,y=y} end
@@ -25,7 +26,7 @@ local function traderIdentity(u,kind)
  assert(u,"SELECTED_TRADER_UNAVAILABLE")
  local s={owner=integer(u:GetOwner()),id=integer(u:GetID()),unitType=integer(u:GetType()),x=integer(u:GetX()),y=integer(u:GetY())}
  assert(scopePlayer(s.owner),"SELECTED_OWNER_UNAVAILABLE");local row=GameInfo.Units[s.unitType];assert(actionUnitType(row,kind,u),"SELECTED_NOT_A_TRADER")
- if row.UnitType=="UNIT_GREAT_ADMIRAL" then
+ if transferPeople[row.UnitType] then
   local gp=u:GetGreatPerson();s.individual=integer(gp:GetIndividual());s.class=integer(gp:GetClass())
  end
  return s

@@ -14,6 +14,8 @@ from civ_mcp.lua._witness import W_CORE
 from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_COMBAT_VISIBILITY, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_INT,
                                     LUA_PROMOTION_AVAILABLE, LUA_READ_SAFE, end_lua)
 from civ_mcp.lua.military_engineer import ENGINEER_SITE
+from civ_mcp.lua.district_target import LUA_DISTRICT_TARGET
+from civ_mcp.lua.immortal import LUA_IMMORTAL, LUA_IMMORTAL_ADVICE
 from civ_mcp.lua.models import (BuilderInfo, BuilderTask, BuilderTaskReport, CombatEstimate,
                                 PathingEstimate, ThreatInfo, UnitInfo)
 from civ_mcp.lua.resource_facts import parse_resource_cost
@@ -22,7 +24,7 @@ from civ_mcp.lua.vampire import LUA_VAMPIRE_STATE
 from civ_mcp.lua.turn_readiness import LUA_TURN_READINESS
 from civ_mcp.observation import Observation
 
-_LUA_ATTACK_MODE = """
+_LUA_ATTACK_MODE = LUA_IMMORTAL + """
 local function unitAttacksRemaining(unit)
  local ok,value=pcall(function() return unit:GetAttacksRemaining() end)
  if ok and type(value)=="number" and value>=0 and value<math.huge and value==math.floor(value) then return value end
@@ -31,9 +33,13 @@ end
 local function gdrCityCapture(unitType,wall,garrison,distance)
  return unitType=="UNIT_GIANT_DEATH_ROBOT" and wall==0 and garrison==0 and distance==1
 end
-local function classifyUnitAttack(unit)
+local function classifyUnitAttack(unit,immortalMelee)
  local info=GameInfo and GameInfo.Units and GameInfo.Units[unit:GetType()]
  if not info or (info.Domain~="DOMAIN_AIR" and info.Domain~="DOMAIN_LAND" and info.Domain~="DOMAIN_SEA") then return nil end
+ if immortalMelee then
+  if isImmortal(info) and immortalMeleeOperation() then return "MELEE",info end
+  return nil
+ end
  local function valid(v) return type(v)=="number" and v==v and v>=0 and v<math.huge end
  local function strength(method,field)
   local base=info[field]; local ok,nat=pcall(function() return unit[method](unit) end)
@@ -45,6 +51,10 @@ local function classifyUnitAttack(unit)
  -- Current native range includes support and modifiers; a base value is not its upper bound.
  local rangeOK,range=pcall(function() return unit:GetRange() end)
  if not rangeOK or not valid(range) then range=nil end
+ if isImmortal(info) then
+  if ranged and ranged>0 then return "RANGED",info,range end
+  return nil
+ end
  if info.Domain=="DOMAIN_AIR" then if (combat and combat>0) or (ranged and ranged>0) or (bombard and bombard>0) then return "AIR",info,range end
  elseif ranged~=nil and bombard~=nil then
   if bombard>ranged and bombard>0 then return "BOMBARD",info,range end
@@ -143,7 +153,7 @@ end
 
 def build_units_query() -> str:
     from civ_mcp.lua.air_pillage import LUA_AIR_PILLAGE
-    return end_lua(LUA_JSON + LUA_AIR_PILLAGE + LUA_PRIORITY_ADVICE + ENGINEER_SITE + LUA_CITY_CENTER + LUA_SIEGE_LIVING + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + LUA_REBASE_ADVICE + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + _LUA_UNIT_READINESS + r"""
+    return end_lua(LUA_JSON + LUA_AIR_PILLAGE + LUA_PRIORITY_ADVICE + ENGINEER_SITE + LUA_CITY_CENTER + LUA_SIEGE_LIVING + LUA_DISTRICT_TARGET + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + LUA_REBASE_ADVICE + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + LUA_IMMORTAL_ADVICE + _LUA_UNIT_READINESS + r"""
 -- Follow UnitPanel's current ability list. These flags do not establish
 -- detection by either player, or permission for any operation.
 local function raiderPassives(u)
@@ -167,6 +177,46 @@ local function heroStatus(u,ut)
  if not integer(life) or life<0 then life=nil end
  return {life=life or NULL,fortify=unitStat(u,"GetFortifyTurns") or NULL}
 end
+-- UnitFlagManager.GetLevyTurnsRemaining treats zero turns left as active.
+-- Report the current formation only. CombatManager owns all strength modifiers.
+local function activeLevy(u,turn)
+ local cs=unitStat(u,"GetCombat")
+ if cs==nil then return nil end
+ if cs==0 then return false end
+ local original=u:GetOriginalOwner()
+ if not integer(original) or original<0 then return nil end
+ if original==id then return false end
+ local start,duration=u:GetProperty("LEVY_TURN"),u:GetProperty("LEVY_DURATION")
+ if start~=nil and duration~=nil then
+  if not integer(start) or not integer(duration) or start>turn or duration<0 then return nil end
+  return turn<=start+duration
+ end
+ local influence=Players[original]:GetInfluence()
+ local elapsed=influence:GetLevyTurnCounter()
+ if not integer(elapsed) then return nil end
+ if elapsed<0 then return false end
+ local suzerain,limit=influence:GetSuzerain(),influence:GetLevyTurnLimit()
+ if not integer(suzerain) or not integer(limit) or limit<0 then return nil end
+ return suzerain==id and elapsed<=limit
+end
+local function adjacentLevies(x,y)
+ local turn,count=Game.GetCurrentGameTurn(),0
+ if not integer(turn) then return nil end
+ for _,other in Players[id]:GetUnits():Members() do
+  local ox,oy=other:GetX(),other:GetY()
+  if ox~=-9999 then
+   local distance=Map.GetPlotDistance(x,y,ox,oy)
+   if not integer(distance) or distance<0 then return nil end
+   if distance==1 then
+    if other:GetOwner()~=id then return nil end
+    local active=activeLevy(other,turn)
+    if active==nil then return nil end
+    if active then count=count+1 end
+   end
+  end
+ end
+ if Game.GetCurrentGameTurn()==turn then return count end
+end
 local improvementActors={}
 if GameInfo.Improvement_ValidBuildUnits then
  for link in GameInfo.Improvement_ValidBuildUnits() do
@@ -179,13 +229,30 @@ for _,u in Players[id]:GetUnits():Members() do
   local uid,entry=u:GetID(),GameInfo.Units[u:GetType()]
   local ut=(entry and entry.UnitType or "UNKNOWN")
   local charges
-  -- Unknown build charges must not look like an exhausted builder or castle quota.
-  if ut=="UNIT_BUILDER" or ut=="UNIT_VAMPIRE" or ut=="UNIT_MILITARY_ENGINEER" then charges=unitStat(u,"GetBuildCharges")
+  -- Units with build charges (including combat units) need a live balance, even at zero.
+  if ut=="UNIT_BUILDER" or ut=="UNIT_VAMPIRE" or ut=="UNIT_MILITARY_ENGINEER" or (entry and integer(entry.BuildCharges) and entry.BuildCharges>0) then
+   charges=unitStat(u,"GetBuildCharges")
   else charges=u:GetBuildCharges() or 0 end
   local cs,rs=unitStat(u,"GetCombat"),unitStat(u,"GetRangedCombat")
   -- Rule strength is not an effective interception result or a native attack action.
   local baseAA=entry and entry.AntiAirCombat
   if not integer(baseAA) or baseAA<0 then baseAA=nil end
+  -- UnitPanel exposes active ability IDs. The rule cost alone cannot prove a raid took place.
+  local extra={}
+  if ut=="UNIT_HUNGARY_BLACK_ARMY" then
+   extra.levies=observed(function() return adjacentLevies(x,y) end)
+  elseif ut=="UNIT_OTTOMAN_BARBARY_CORSAIR" then
+   extra.raid_cost=observed(function()
+    local advanced,raid=false,false
+    for _,ability in ipairs(u:GetAbility():GetAbilities()) do
+     local kind=GameInfo.UnitAbilities[ability].UnitAbilityType
+     if kind=="ABILITY_CORSAIR" then advanced=true end
+     if kind=="ABILITY_COASTAL_RAID" then raid=true end
+    end
+    local cost=GlobalParameters.COASTAL_RAID_ADVANCED_MOVEMENT_COST
+    if advanced and raid and integer(cost) and cost>=0 then return cost end
+   end)
+  end
   local buildCharges=charges
   local nm = Locale.Lookup(u:GetName())
   local gp=u:GetGreatPerson()
@@ -209,47 +276,53 @@ for _,u in Players[id]:GetUnits():Members() do
   local targets=A()
   local mode,_,attackRange=classifyUnitAttack(u)
   local attacksRemaining=unitAttacksRemaining(u)
+  local immortal=isImmortal(entry)
   local rng=mode=="MELEE" and 1 or attackRange
-  if mode and attacksRemaining~=nil and rng and rng>0 and (mode=="AIR" or u:GetMovesRemaining()>0) then
+  if immortal then rng=math.max(1,attackRange or 0) end
+  if (mode or immortal) and attacksRemaining~=nil and rng and rng>0 and (mode=="AIR" or u:GetMovesRemaining()>0) then
    local function inspectTile(tx,ty,d)
     if PlayersVisibility[id]:IsVisible(tx,ty)==true then
-     local occupants,losOK,requiresAttack={},nil,false
+     local occupants,losOK,requiresAttack,orders={},nil,false,""
      local city=observed(function() return CityManager.GetCityAt(tx,ty) end)
-     if city then
-      -- City combat targets the center district, even with no unit garrison.
+     local known,district=pcall(function() if not city then return combatDistrictAt(tx,ty) end end)
+     if known and (city or district) then
+      -- A defended district is a target even without a unit garrison.
       -- Keep the two defense pools separate and ask native permission each read.
       local target=observed(function()
        if not siegeLiving(u,u:GetMaxDamage()-u:GetDamage()) then return end
-       local owner,cid=city:GetOwner(),city:GetID()
+       local target=city or district
+       local owner,cid=target:GetOwner(),target:GetID()
        if not integer(owner) or owner<0 or owner>63 or owner==id or not integer(cid) or cid<0
-        or city:GetX()~=tx or city:GetY()~=ty or Players[id]:GetDiplomacy():IsAtWarWith(owner)~=true then return end
-       local center=_cityCenter(city)
+        or target:GetX()~=tx or target:GetY()~=ty or Players[id]:GetDiplomacy():IsAtWarWith(owner)~=true then return end
+       local center=district or _cityCenter(city)
        if not center or center:GetOwner()~=owner then return end
-       local function hp(kind)
-        local max,damage=center:GetMaxDamage(kind),center:GetDamage(kind)
-        if integer(max) and integer(damage) and max>=0 and damage>=0 and damage<=max then return max-damage end
-       end
-       local wall,garrison=hp(DefenseTypes.DISTRICT_OUTER),hp(DefenseTypes.DISTRICT_GARRISON)
-       if not wall or not garrison or attacksRemaining<=0 then return end
-       local melee=mode=="MELEE" or gdrCityCapture(ut,wall,garrison,d)
-       if not melee and wall==0 and garrison==0 then return end
+       local wall,garrison=districtPools(center)
+       local melee=mode=="MELEE" or (not district and gdrCityCapture(ut,wall,garrison,d))
+       if attacksRemaining<=0 or ((district or not immortal and not melee) and wall==0 and garrison==0) then return end
        local params={[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty}
-       if melee then
+       if immortal then
+        orders=immortalOrders(u,tx,ty,d,attackRange,mode=="RANGED" and (wall>0 or garrison>0))
+        if not orders then return end
+       elseif melee then
         params[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK
         if meleeAttackEligibility(u,params)~=nil then return end
        else
         local op=UnitOperationTypes.RANGE_ATTACK; if mode=="AIR" then op=UnitOperationTypes.AIR_ATTACK end
         if op==nil or UnitManager.CanStartOperation(u,op,nil,params)~=true then return end
        end
-       return "DISTRICT_CITY_CENTER@"..tx..","..ty.."(wall:"..wall..",garrison:"..garrison..",owner:"..owner..",id:"..cid..")"
+       local kind=district and GameInfo.Districts[district:GetType()].DistrictType or "DISTRICT_CITY_CENTER"
+       return kind.."@"..tx..","..ty.."(wall:"..wall..",garrison:"..garrison..",owner:"..owner..",id:"..cid..")"
       end)
       if target then occupants[#occupants+1]=target end
-     else
+     elseif known then
       local pu=Map.GetUnitsAt(tx,ty); if pu then for other in pu:Units() do
        local oo=other:GetOwner()
        if observed(function() return PlayersVisibility[id]:IsUnitVisible(other) end)==true and oo~=id and (oo==63 or Players[id]:GetDiplomacy():IsAtWarWith(oo)) then
         if losOK==nil then
-         if mode=="MELEE" then losOK=meleeAttackEligibility(u,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty,[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK})==nil
+         if immortal then
+          orders=immortalOrders(u,tx,ty,d,attackRange,mode=="RANGED" and attacksRemaining>0)
+          losOK=orders~=nil
+         elseif mode=="MELEE" then losOK=meleeAttackEligibility(u,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty,[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK})==nil
          else
           local op=UnitOperationTypes.RANGE_ATTACK; if mode=="AIR" then op=UnitOperationTypes.AIR_ATTACK end
           losOK=op~=nil and observed(function() return UnitManager.CanStartOperation(u,op,nil,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty}) end)==true
@@ -261,7 +334,7 @@ for _,u in Players[id]:GetUnits():Members() do
        end
       end end
      end
-     if #occupants>0 and (attacksRemaining>0 or (mode=="MELEE" and not requiresAttack)) then targets[#targets+1]=table.concat(occupants,", ") end
+     if #occupants>0 and (attacksRemaining>0 or ((mode=="MELEE" or immortal) and not requiresAttack)) then targets[#targets+1]=table.concat(occupants,", ")..orders end
     end
    end
    -- Wrap and de-duplicate only through native hex coordinates. Retain
@@ -374,7 +447,7 @@ for _,u in Players[id]:GetUnits():Members() do
   end
   emit("UNIT",uid,uid%65536,nm,ut,x,y,u:GetMovesRemaining(),u:GetMaxMoves(),u:GetMaxDamage()-u:GetDamage(),u:GetMaxDamage(),
    cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u),actionCharges,upResource,unitStat(u,"GetReligiousHealCharges"),baseAA,spreads,canSpread)
-  local extra={hero=heroStatus(u,ut)}
+  extra.hero=heroStatus(u,ut)
   if entry and entry.PromotionClass=="PROMOTION_CLASS_NAVAL_RAIDER" then
    extra.raider=observed(function() return raiderPassives(u) end) or {stealth=NULL,see_hidden=NULL,ignore_zoc=NULL}
   end
@@ -664,7 +737,7 @@ else print("POS|GONE") end
 {sc_guard}""")
 
 
-def build_attack_unit(unit_index: int, target_x: int, target_y: int, *, siege_token: str | None = None) -> str:
+def build_attack_unit(unit_index: int, target_x: int, target_y: int, *, siege_token: str | None = None, immortal_melee: bool = False) -> str:
     from civ_mcp.lua.crash_effects import UNIT_ATTACK_WITNESS
     from civ_mcp.lua.siege import build_city_attack_branch
     city_branch = build_city_attack_branch(unit_index, target_x, target_y, siege_token) if siege_token else ""
@@ -680,7 +753,7 @@ def build_attack_unit(unit_index: int, target_x: int, target_y: int, *, siege_to
 local targetVisible=attackTargetVisibility(me,{target_x},{target_y})
 if targetVisible==nil then {_bail("ERR:TARGET_VISIBILITY_UNKNOWN|Current target visibility unavailable; no attack submitted.")} end
 if not targetVisible then {_bail("ERR:TARGET_NOT_VISIBLE|Target is no longer visible; no attack submitted.")} end
-local mode,unitInfo,attackRange,nativeCombat=classifyUnitAttack(unit)
+local mode,unitInfo,attackRange,nativeCombat=classifyUnitAttack(unit,{str(immortal_melee).lower()})
 if not mode then {_bail("ERR:ATTACK_CAPABILITY_UNKNOWN|Unit has no known attack capability")} end
 local isRanged,isAir,ux,uy=(mode=="RANGED" or mode=="BOMBARD"),(mode=="AIR"),unit:GetX(),unit:GetY()
 local dist=Map.GetPlotDistance(ux,uy,{target_x},{target_y})
@@ -732,6 +805,8 @@ end""")
 
 
 def build_attack_followup_query(target_x: int, target_y: int, attacker_index: int | None = None, *, siege_token: str | None = None) -> str:
+    from civ_mcp.lua.crash_effects import LUA_VISIBLE_RETREAT
+    from civ_mcp.lua.prize_ships import PRIZE_OBSERVATION
     from civ_mcp.lua.siege import build_city_attack_observation
     siege_probe = build_city_attack_observation(attacker_index, siege_token) if attacker_index is not None and siege_token else ""
     attacker_probe = ""
@@ -749,7 +824,17 @@ end
 if original.interceptor then print("AIR_INTERCEPTOR|{siege_token}") end
 if attacker and (attacker:GetOwner()~=me or attacker:GetID()~=original.actor) then attacker=nil end
 if original.vampire and attacker and attacker:GetType()~=original.vampire.unitType then attacker=nil end
-vampire=vampireState(original,attacker)"""
+vampire=vampireState(original,attacker)
+{PRIZE_OBSERVATION}
+{LUA_VISIBLE_RETREAT}
+if original.hussar and original.combat then pcall(function()
+ local u=Players[original.targetOwner]:GetUnits():FindID(original.defender)
+ local px,py=visibleRetreat(original,u)
+ if px then
+  local e=GameInfo.Units[u:GetType()]
+  print("UNIT|"..e.UnitType.."|"..(u:GetMaxDamage()-u:GetDamage()).."/"..u:GetMaxDamage().."|owner:"..u:GetOwner().."|id:"..u:GetID().."|now_at:"..px..","..py)
+ end
+end) end"""
         attacker_probe = f"""local me=Game.GetLocalPlayer(); local attacker=Players[me]:GetUnits():FindID({attacker_index})
 if attacker and {attacker_index}>=65536 and attacker:GetID()~={attacker_index} then attacker=nil end
 local vampire=""
@@ -784,7 +869,7 @@ def parse_blocked_diagnostic(lines: list[str]) -> str:
     return "unit did not move — impassable terrain, border, or no path"
 
 
-def build_combat_estimate_query(unit_index: int, target_x: int, target_y: int, *, preview_scope: tuple | None = None, preview_token: str = "") -> str:
+def build_combat_estimate_query(unit_index: int, target_x: int, target_y: int, *, preview_scope: tuple | None = None, preview_token: str = "", immortal_melee: bool = False) -> str:
     strict = preview_scope is not None
     binding = ""
     if strict:
@@ -800,7 +885,7 @@ def build_combat_estimate_query(unit_index: int, target_x: int, target_y: int, *
 if ok and type(result)=="string" and result:match("^COMBAT_PREVIEW_INELIGIBLE|") then local b,r=pcall(previewFinish,previewMode); if b then result=r..'\n'..result else ok=false end end
 local scoped,valid=pcall(sameScope,previewScope); if not scoped or not valid then ok=true; result="ESTIMATE_UNKNOWN|world or turn changed or unavailable" end""" if strict else "")
     return end_lua(f"""{_lua_get_unit(unit_index)}
-{_LUA_ATTACK_VISIBILITY}{_LUA_ATTACK_MODE}{_LUA_MELEE_ELIGIBILITY}{LUA_CITY_CENTER}{LUA_SIEGE_LIVING}
+{_LUA_ATTACK_VISIBILITY}{_LUA_ATTACK_MODE}{_LUA_MELEE_ELIGIBILITY}{LUA_CITY_CENTER}{LUA_SIEGE_LIVING}{LUA_DISTRICT_TARGET}
 {binding}
 {"" if strict else LUA_COMBAT_TARGET}
 local function preview()
@@ -811,7 +896,7 @@ local function preview()
  if not CombatManager or not CombatResultParameters then return "ESTIMATE_UNKNOWN|native combat preview unavailable" end
  {"previewStart(unit)" if strict else ""}
  local params={{[UnitOperationTypes.PARAM_X]={target_x},[UnitOperationTypes.PARAM_Y]={target_y}}}
- local mode,info,range=classifyUnitAttack(unit)
+ local mode,info,range=classifyUnitAttack(unit,{str(immortal_melee).lower()})
  if not mode then return "ESTIMATE_UNKNOWN|unit attack capability unavailable" end
  {"local blocked=previewAvailability(mode); if blocked then return blocked end" if strict else ""}
  if mode~="AIR" and unit:GetMovesRemaining()<=0 then return "ESTIMATE_UNKNOWN|unit has no moves" end
@@ -830,15 +915,19 @@ local function preview()
  local enemy={"previewEnemy" if strict else f"visibleCombatTarget(me,{target_x},{target_y})"}
  local city={"previewCity" if strict else f"CityManager.GetCityAt({target_x},{target_y})"}
  if city and not siegeLiving(unit,unit:GetMaxDamage()-unit:GetDamage()) then return "ESTIMATE_UNKNOWN|city attacker unavailable" end
+ local district={"previewDistrict" if strict else f"not city and combatDistrictAt({target_x},{target_y})"}
  local defenderID,defenderType,defenderHP,owner
  if city then owner=city:GetOwner(); local d=_cityCenter(city); if d then defenderID=d:GetComponentID(); defenderType="DISTRICT_CITY_CENTER"; defenderHP=d:GetMaxDamage(DefenseTypes.DISTRICT_GARRISON)-d:GetDamage(DefenseTypes.DISTRICT_GARRISON) end
+ elseif district then
+  local wall,hp=districtPools(district);assert(hp>0 or wall>0,"district defeated")
+  owner=district:GetOwner();defenderID=district:GetComponentID();defenderType=GameInfo.Districts[district:GetType()].DistrictType;defenderHP=hp
  elseif enemy then owner=enemy:GetOwner(); defenderID=enemy:GetComponentID(); local ei=GameInfo.Units[enemy:GetType()]; defenderType=ei and ei.UnitType or "UNKNOWN"; defenderHP=enemy:GetMaxDamage()-enemy:GetDamage() end
  if not defenderID or owner==me then return "ESTIMATE_UNKNOWN|hostile target unavailable" end
  if owner~=63 and not Players[me]:GetDiplomacy():IsAtWarWith(owner) then return "ESTIMATE_UNKNOWN|target is not at war" end
- {"previewBind(enemy,city,defenderHP)" if strict else ""}
+ {"previewBind(enemy,city,district,defenderHP)" if strict else ""}
  -- UnitPanel.GetCombatResults leaves combatType nil for air plots. Only
  -- accept a simulation that actually returned AIR for the bound defender.
- local result; if city or mode=="AIR" then result=CombatManager.SimulateAttackInto(unit:GetComponentID(),combatType,{target_x},{target_y}) else result=CombatManager.SimulateAttackVersus(unit:GetComponentID(),enemy:GetComponentID(),combatType) end
+ local result; if city or mode=="AIR" or district then result=CombatManager.SimulateAttackInto(unit:GetComponentID(),combatType,{target_x},{target_y}) else result=CombatManager.SimulateAttackVersus(unit:GetComponentID(),enemy:GetComponentID(),combatType) end
  if type(result)~="table" then return "ESTIMATE_UNKNOWN|native preview missing" end
  if mode=="AIR" and result[CombatResultParameters.COMBAT_TYPE]~=CombatTypes.AIR then return "ESTIMATE_UNKNOWN|air combat type unconfirmed" end
  local att,def=result[CombatResultParameters.ATTACKER],result[CombatResultParameters.DEFENDER]
@@ -872,7 +961,7 @@ def parse_combat_estimate(lines: list[str], att_cs: int, def_cs: int, *, allow_f
             return None
         # A city with a depleted garrison still exists and can be captured.
         if ((allow_fractional and not all(math.isfinite(v) for v in (ea, ed, mh, eh, ad, dd)))
-                or mh <= 0 or eh < 0 or (eh == 0 and p[2] != "DISTRICT_CITY_CENTER") or ad < 0 or dd < 0):
+                or mh <= 0 or eh < 0 or (eh == 0 and not p[2].startswith("DISTRICT_")) or ad < 0 or dd < 0):
             return None
         return CombatEstimate(attacker_type=p[1], defender_type=p[2], attacker_cs=ea, defender_cs=ed, is_ranged=p[5] == "1",
                               modifiers=["native rules; individual modifiers not listed"], attacker_hp=mh, defender_hp=eh,
@@ -1114,9 +1203,9 @@ def _json_unit(row: list) -> UnitInfo:
     extra = {}
     if len(row) == len(_UNIT_SCHEMA) + 8:
         extra, row = row[-1], row[:-1]
-        if not isinstance(extra, dict) or extra.keys() - {"park", "air", "bases", "raider", "priority", "hero"}:
+        if not isinstance(extra, dict) or extra.keys() - {"park", "air", "bases", "raider", "priority", "hero", "raid_cost", "levies"}:
             raise ValueError("Malformed unit observation")
-    resource = heal_charges = base_anti_air_strength = spread_charges = lifespan = fortify_turns = None
+    resource = heal_charges = base_anti_air_strength = spread_charges = lifespan = fortify_turns = raid_cost = levies = None
     native_can_spread = None
     if len(row) == len(_UNIT_SCHEMA) + 7:
         spread_charges = _wire_value(row[-2], "int?")
@@ -1132,6 +1221,13 @@ def _json_unit(row: list) -> UnitInfo:
         lifespan, fortify_turns = (_wire_value(hero[k], "int?") for k in ("life", "fortify"))
         if any(v is not None and v < 0 for v in (lifespan, fortify_turns)):
             raise ValueError("Invalid remaining lifespan or fortification")
+    if extra:
+        raid_cost = _wire_value(extra.get("raid_cost"), "int?")
+        levies = _wire_value(extra.get("levies"), "int?")
+        if raid_cost is not None and (row[4] != "UNIT_OTTOMAN_BARBARY_CORSAIR" or raid_cost < 0):
+            raise ValueError("Invalid advanced coastal raid cost")
+        if levies is not None and (row[4] != "UNIT_HUNGARY_BLACK_ARMY" or levies < 0):
+            raise ValueError("Invalid adjacent levy count")
     if len(row) == len(_UNIT_SCHEMA) + 5:
         heal_charges = _wire_value(row[-2], "int?")
         base_anti_air_strength = _wire_value(row[-1], "int?")
@@ -1162,6 +1258,8 @@ def _json_unit(row: list) -> UnitInfo:
     unit.upgrade_resource = resource
     unit.base_anti_air_strength = base_anti_air_strength
     unit.lifespan_remaining, unit.fortify_turns = lifespan, fortify_turns
+    unit.advanced_coastal_raid_cost = raid_cost
+    unit.adjacent_levied_units = levies
     if unit.unit_id < 0 or unit.unit_index != unit.unit_id % 65536:
         raise ValueError("Invalid unit identity or slot")
     if min(unit.x, unit.y, unit.moves_remaining, unit.max_moves, unit.build_charges) < 0:

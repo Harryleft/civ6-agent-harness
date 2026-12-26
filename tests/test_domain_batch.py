@@ -306,7 +306,7 @@ def damaged_lines(rows):
 
 def damaged_records(rows):
     frame = json.loads(rows[0].split('|', 1)[1])
-    assert frame["schema_version"] == (1 if rows[0].startswith("TRADE_ROUTES_JSON|") else 2)
+    assert frame["schema_version"] == 2 or (rows[0].startswith("TRADE_ROUTES_JSON|") and frame["schema_version"] == 1)
     for i in range(len(frame["rows"])):
         yield replace_json(rows, lambda rs: rs.pop(i))
         yield replace_json(rows, lambda rs: rs.insert(i, rs[i]))

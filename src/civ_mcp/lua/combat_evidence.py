@@ -6,6 +6,7 @@ import re
 from civ_mcp.lua._witness import finite_num
 from civ_mcp.lua.vampire import valid_vampire_state
 from civ_mcp.lua.siege import parse_city_attack
+from civ_mcp.lua.prize_ships import observed_prize
 
 
 @dataclass(frozen=True)
@@ -31,12 +32,20 @@ class CombatEvidence:
                 for row in rows):
             return parse_city_attack(rows, self.entity[1], self.siege_token) if self.siege_token else None
         target_line = None
+        eagle_at_target = False
+        builders = []
         for line in rows:
             if not line.startswith("UNIT|"):
                 continue
             fields = line.split("|")
             metadata = dict(field.split(":", 1) for field in fields[3:] if ":" in field)
             if metadata.get("owner") == str(self.owner):
+                uid = metadata.get("id", "")
+                if uid.isdecimal():
+                    if fields[1] == "UNIT_AZTEC_EAGLE_WARRIOR" and self.entity[1] in (int(uid), int(uid) % 65536):
+                        eagle_at_target = True
+                    elif fields[1] == "UNIT_BUILDER":
+                        builders.append(uid)
                 continue
             if metadata_before.get("target_owner") is not None:
                 if metadata.get("owner") != str(metadata_before["target_owner"]) or metadata.get("id") != str(metadata_before["target_id"]):
@@ -92,6 +101,14 @@ class CombatEvidence:
                 matched = self.siege_token and events == [f"AIR_INTERCEPTOR|{self.siege_token}"]
                 interception = "|interceptor:observed" if matched else "|interceptor:unknown"
             observed = _format_attack_followup([target_line] if target_line else [], attacker_owner=self.owner)
+            if not target_line and consumed and self.entity[0] == "unit" and receipt.startswith("RANGE_ATTACK|"):
+                observed = observed_prize(rows, self.siege_token, self.owner, self.entity[1], self.target,
+                                          metadata_before, receipt) or observed
+            # An escorted Builder could also have changed hands. A sighting is
+            # neither proof of conversion nor evidence that the attack resolved.
+            if (consumed and receipt.startswith("MELEE_ATTACK|") and not target_line
+                    and not metadata_before.get("civilian_entry") and eagle_at_target and len(builders) == 1):
+                observed += f". Your UNIT_BUILDER #{builders[0]} at target (conversion unconfirmed)"
             return receipt + damage + health + interception + "\n  Post-combat: " + observed
         return None
 
@@ -135,7 +152,9 @@ def _format_attack_followup(lines: list[str], attacker_owner: int = 0) -> str:
                 except (IndexError, ValueError):
                     owner_id = -1
                 label = "(yours) " if owner_id == attacker_owner else ""
-                parts.append(f"{label}{fields[1]} {fields[2]}")
+                moved = re.search(r"\|now_at:(\d+,\d+)$", line)
+                position = f" now at ({moved[1]})" if moved else ""
+                parts.append(f"{label}{fields[1]} {fields[2]}{position}")
             elif len(fields) >= 3:
                 parts.append(f"{fields[1]} {fields[2]}")
     city_def = _extract_city_defense(lines)

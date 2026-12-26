@@ -10,7 +10,7 @@ def binding_context(unit_id: int, x: int, y: int, scope: tuple, token: str) -> s
     tok = j(token)
     return W_CORE + f'''
 local previewScope={{civ={j(civ)},seed={seed},turn={turn},owner={owner}}}
-local previewActorFacts,previewTargetFacts,previewTargetKind,previewEnemy,previewCity,previewMode
+local previewActorFacts,previewTargetFacts,previewTargetKind,previewEnemy,previewCity,previewDistrict,previewMode
 local function previewFinite(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
 local function previewComponent(c) assert(type(c)=="table" and scopePlayer(c.player) and scopeIndex(c.id) and scopeIndex(c.type),"component identity unavailable");return {{c.player,c.id,c.type}} end
 local function previewUnitFacts(u)
@@ -24,6 +24,11 @@ local function previewCityFacts(city)
  end
  assert(c and previewFinite(hp) and hp>=0,"city defense unavailable");local f={{city:GetOwner(),city:GetID(),city:GetX(),city:GetY(),ctr.Index,hp,c[1],c[2],c[3]}}
  assert(scopePlayer(f[1]) and scopeIndex(f[2]) and scopeIndex(f[3]) and scopeIndex(f[4]) and scopeIndex(f[5]) and f[1]==c[1],"city identity unavailable");return f
+end
+local function previewDistrictFacts(d)
+ local c=previewComponent(d:GetComponentID());local wall,hp=districtPools(d)
+ local f={{d:GetOwner(),d:GetID(),d:GetX(),d:GetY(),d:GetType(),hp,c[1],c[2],c[3],wall}}
+ assert(scopePlayer(f[1]) and scopeIndex(f[2]) and scopeIndex(f[5]) and f[1]==c[1] and c[3]==ComponentType.DISTRICT and (hp>0 or wall>0),"district unavailable");return f
 end
 local function previewSame(a,e) for i=1,#e do assert(a[i]==e[i],"actor or target changed during preview") end end
 local function previewFindUnitTarget()
@@ -39,7 +44,16 @@ local function previewFindUnitTarget()
   if info.Combat>0 then assert(not tgt,"ambiguous unit target");tgt=o end
  end;assert(tgt,"hostile military target unavailable");return tgt
 end
-local function previewFindTarget() local c=CityManager.GetCityAt({x},{y});if c then return nil,c end;return previewFindUnitTarget(),nil end
+local function previewFindTarget()
+ local c=CityManager.GetCityAt({x},{y});if c then return nil,c,nil end
+ local d=combatDistrictAt({x},{y});if d then return nil,nil,d end
+ return previewFindUnitTarget(),nil,nil
+end
+local function previewFacts(enemy,city,district)
+ if city then return previewCityFacts(city),"city" end
+ if district then return previewDistrictFacts(district),"district" end
+ return previewUnitFacts(enemy),"unit"
+end
 local function previewRefusal(code,reason) return "COMBAT_PREVIEW_INELIGIBLE|"..{tok}.."|"..code.."|"..(reason or "") end
 local function previewCheckWar() local to=previewTargetFacts[1];assert(to~={owner} and (to==63 or Players[{owner}]:GetDiplomacy():IsAtWarWith(to)==true),"target is not at war") end
 local function previewStart(unit)
@@ -47,8 +61,8 @@ local function previewStart(unit)
  assert(previewActorFacts[1]=={owner} and previewActorFacts[2]=={unit_id},"original actor identity changed")
  previewActorFacts[10],previewActorFacts[11]=unit:GetMovesRemaining(),unit:GetAttacksRemaining()
  assert(previewFinite(previewActorFacts[10]) and scopeIndex(previewActorFacts[11]),"actor attack availability unknown")
- previewEnemy,previewCity=previewFindTarget();previewTargetKind=previewCity and "city" or "unit"
- previewTargetFacts=previewCity and previewCityFacts(previewCity) or previewUnitFacts(previewEnemy)
+ previewEnemy,previewCity,previewDistrict=previewFindTarget()
+ previewTargetFacts,previewTargetKind=previewFacts(previewEnemy,previewCity,previewDistrict)
  assert(previewTargetFacts[3]=={x} and previewTargetFacts[4]=={y},"target position changed");previewCheckWar()
 end
 local function previewAvailability(mode) previewMode=mode;if mode~="AIR" and previewActorFacts[10]<=0 then return previewRefusal("NO_MOVES") end;if previewActorFacts[11]==0 then return previewRefusal("NO_ATTACKS_REMAINING") end end
@@ -66,14 +80,16 @@ local function previewAir(unit,range,params)
  if type(allowed)~="boolean" then return "ESTIMATE_UNKNOWN|native air eligibility unavailable" end
  if not allowed then return previewRefusal("AIR_TARGET_UNAVAILABLE") end
 end
-local function previewBind(enemy,city,defHP) assert((city and "city" or "unit")==previewTargetKind,"target kind changed");previewSame(city and previewCityFacts(city) or previewUnitFacts(enemy),previewTargetFacts);assert(defHP==previewTargetFacts[6],"target HP changed before simulation") end
+local function previewBind(enemy,city,district,defHP)
+ local facts,kind=previewFacts(enemy,city,district);assert(kind==previewTargetKind,"target kind changed")
+ previewSame(facts,previewTargetFacts);assert(defHP==previewTargetFacts[6],"target HP changed before simulation")
+end
 local function previewFinish(mode)
  assert(sameScope(previewScope),"world or turn changed or unavailable");assert(UI.IsGameCoreBusy()==false,"core state changed or unavailable")
  assert(attackTargetVisibility({owner},{x},{y})==true,"target visibility changed or unavailable")
  local actor=UnitManager.GetUnit({owner},{unit_id});assert(actor,"original actor unavailable")
  local af=previewUnitFacts(actor);af[10],af[11]=actor:GetMovesRemaining(),actor:GetAttacksRemaining();previewSame(af,previewActorFacts)
- if previewTargetKind=="city" then local t=CityManager.GetCityAt({x},{y});assert(t,"original city unavailable");previewSame(previewCityFacts(t),previewTargetFacts)
- else assert(CityManager.GetCityAt({x},{y})==nil,"target plot became a city");previewSame(previewUnitFacts(previewFindUnitTarget()),previewTargetFacts) end
+ local enemy,city,district=previewFindTarget();previewBind(enemy,city,district,previewTargetFacts[6])
  previewCheckWar();assert(sameScope(previewScope),"world or turn changed or unavailable")
  local a,t=previewActorFacts,previewTargetFacts
  return table.concat({{"COMBAT_PREVIEW_BINDING",{tok},mode,a[1],a[2],a[3],a[4],a[7],a[8],a[9],previewTargetKind,t[1],t[2],t[3],t[4],t[7],t[8],t[9],a[6],t[6]}},"|")
@@ -83,7 +99,7 @@ end
 
 def parse_binding(lines: list[str], token: str, unit_id: int, x: int, y: int, owner: int) -> dict | None:
     p = one_row(lines, 'COMBAT_PREVIEW_BINDING|', 20)
-    if not p or p[1] != token or p[2] not in {'MELEE', 'RANGED', 'BOMBARD', 'AIR'} or p[10] not in {'unit', 'city'}:
+    if not p or p[1] != token or p[2] not in {'MELEE', 'RANGED', 'BOMBARD', 'AIR'} or p[10] not in {'unit', 'city', 'district'}:
         return None
     idx = (3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17)
     if any(not re.fullmatch(r'\d+', p[i]) for i in idx):
@@ -93,7 +109,7 @@ def parse_binding(lines: list[str], token: str, unit_id: int, x: int, y: int, ow
         return None
     ent = lambda s, c: {'owner': n[s], 'id': n[s + 1], 'x': n[s + 2], 'y': n[s + 3], 'component': {'player': n[c], 'id': n[c + 1], 'type': n[c + 2]}}
     ahp, thp = finite_num(p[18]), finite_num(p[19])
-    if ahp is None or thp is None or ahp <= 0 or thp < 0 or (thp == 0 and p[10] != "city"):
+    if ahp is None or thp is None or ahp <= 0 or thp < 0 or (thp == 0 and p[10] == "unit"):
         return None
     return {'mode': p[2], 'attacker': ent(3, 7) | {'hp': ahp}, 'target': ent(11, 15) | {'kind': p[10], 'hp': thp}}
 

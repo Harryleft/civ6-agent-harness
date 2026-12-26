@@ -213,6 +213,9 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
             charge_text = f" raid charges:{number(u.action_charges)}"
         elif u.unit_type.startswith("UNIT_HERO_"):
             charge_text = f" action charges:{number(u.action_charges)}" if u.action_charges is not None else ""
+        raid_cost = (f" coastal raid base move cost:{number(u.advanced_coastal_raid_cost)}"
+                     if u.unit_type == "UNIT_OTTOMAN_BARBARY_CORSAIR" else "")
+        levies = (f" adjacent levied units:{number(u.adjacent_levied_units)}" if u.unit_type == "UNIT_HUNGARY_BLACK_ARMY" else "")
         heal_charges = ""
         if u.unit_type == "UNIT_GURU":
             remaining = u.religious_heal_charges
@@ -232,7 +235,7 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
             f"{air}"
             f"{_w(u.base_anti_air_strength, f' base AA:{number(u.base_anti_air_strength)}')}"
             f"{_w(u.build_charges > 0 or u.unit_type == 'UNIT_MILITARY_ENGINEER', f' charges:{u.build_charges}')}"
-            f"{charge_text}{heal_charges}{raider}"
+            f"{charge_text}{heal_charges}{raider}{raid_cost}{levies}"
             f"{_w(u.unit_type.startswith('UNIT_HERO_') or u.unit_type == 'UNIT_QUESTING_KNIGHT', f' lifespan:{number(u.lifespan_remaining)}')}"
             f"{_w(u.unit_type == 'UNIT_HERO_MULAN', f' fortify turns:{number(u.fortify_turns)}')}"
             f"{_w(u.religion, f' [{rel}]')}"
@@ -467,6 +470,10 @@ def narrate_city_production(options: list[lq.ProductionOption]) -> str:
             prod += f", new unit requires {number(cost['amount'])} {cost['resource']} (stock {number(cost['available'])})"
         if o.resource_upkeep:
             prod += f", upkeep {o.resource_upkeep['amount']} {o.resource_upkeep['resource']}/turn"
+        if o.population_rule:
+            pop = o.population_rule
+            prod += f", population {number(pop['current'])} (minimum {number(pop['minimum'])})"
+            prod += f", expected population change on creation {number(pop['change_on_creation'])}"
         if o.production_reasons:
             prod += ", " + " / ".join(o.production_reasons).replace("[NEWLINE]", " / ").replace("\n", " / ")
         if o.base_cost is not None and o.base_cost != o.cost:
@@ -1093,6 +1100,14 @@ def narrate_gp_advisor(result: lq.GPAdvisorResult) -> str:
     charges = "charges unknown" if result.charges < 0 else f"{result.charges} charge(s)"
     charge_note = (f" [action charges:{result.charges if result.charges >= 0 else 'unknown'}; remaining creations unknown]"
                    if writer else f" [{charges}]")
+    if result.gp_class == "GREAT_PERSON_CLASS_COMANDANTE_GENERAL":
+        return render_lines(
+            f"Comandante General {result.gp_name} at ({result.gp_x},{result.gp_y}){charge_note}",
+            f"Can retire here now: {yes_no_unknown(result.can_retire)}",
+            f"Retirement effect: {result.retirement_effect or 'unknown'}",
+            f"Passive effect: {result.passive_effect or 'unknown'}",
+            "Retirement consumes this individual. Nearby Llaneros can heal when the Comandante retires.",
+        )
     slot_label = "writing-compatible great work slots" if writer else "great work slots"
     return render_lines(
         f"Activation city observations for {result.gp_name} ({_label(result.gp_class, 'GREAT_PERSON_CLASS_')} -> {_label(result.target_district, 'DISTRICT_')}):{charge_note}",
@@ -1127,14 +1142,18 @@ def narrate_religion_status(rs: lq.ReligionStatus) -> str:
 
 
 def narrate_trade_routes(status: lq.TradeRouteStatus) -> str:
+    def protection(t):
+        label = {"mandekalu_land": "Mandekalu land", "bireme_sea": "Bireme sea"}.get(t.plunder_protection)
+        return f" [{label} protection at ({t.x},{t.y})]" if label else ""
+
     on_route = [t for t in status.traders if t.on_route]
     idle = [t for t in status.traders if not t.on_route]
     free = status.capacity - status.occupied_slots if status.occupied_slots is not None else None
     return render_lines(
         fragment("GAME OVER", status.game_over),
         f"Trade Routes: {status.active_count}/{status.capacity} active",
-        section(f"\nOn route ({len(on_route)}):", on_route, lambda t: f"  Trader (id:{t.unit_id}) {t.route_origin or '?'} -> {t.route_dest or '?'} ({'Domestic' if t.is_domestic else 'City-State' if t.is_city_state else t.route_owner or '?'}){trade_suffix(t)}", when=bool(on_route)),
-        section(f"\nIdle ({len(idle)}):", idle, lambda t: f"  Trader (id:{t.unit_id}) at ({t.x},{t.y})" + ("" if status.game_over else " — moves available" if t.has_moves else " — no moves left"), when=bool(idle)),
+        section(f"\nOn route ({len(on_route)}):", on_route, lambda t: f"  Trader (id:{t.unit_id}) {t.route_origin or '?'} -> {t.route_dest or '?'} ({'Domestic' if t.is_domestic else 'City-State' if t.is_city_state else t.route_owner or '?'}){trade_suffix(t)}{protection(t)}", when=bool(on_route)),
+        section(f"\nIdle ({len(idle)}):", idle, lambda t: f"  Trader (id:{t.unit_id}) at ({t.x},{t.y})" + ("" if status.game_over else " — moves available" if t.has_moves else " — no moves left") + protection(t), when=bool(idle)),
         fragment("\nNo trader units.", not status.traders),
         fragment(f"\n{free} free route slot(s).", not status.game_over and free is not None and free > 0),
         fragment(f"\nWARNING: {status.ghost_count} ghost route record(s) in engine (observed route records: {status.active_count + status.ghost_count}, only {status.active_count} have living traders).", status.ghost_count > 0),

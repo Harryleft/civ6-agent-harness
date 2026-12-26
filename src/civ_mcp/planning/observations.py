@@ -185,7 +185,8 @@ def _order_changes(a, b):
     for name in sorted(old.keys() & new.keys()):
         (x, left), (y, right) = old[name], new[name]
         entry = changed(x, y, ("cost", "production_progress", "turns", "can_produce",
-                               "production_reasons", "building_placement", "resume_site", "strategic_cost", "resource_upkeep"))
+                               "production_reasons", "building_placement", "resume_site", "strategic_cost", "resource_upkeep",
+                               "population_rule"))
         # Balances are player-wide and already reported in the overview.
         for currency in sorted(left.keys() | right.keys()):
             if currency in left and currency in right:

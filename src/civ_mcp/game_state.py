@@ -60,7 +60,7 @@ _AUDITED_GAME_METHODS = frozenset({
     "build_route", "cancel_unit_move", "change_government", "change_unit_formation", "choose_artifact", "choose_dedication",
     "choose_pantheon", "city_attack", "close_diplomacy_session", "coastal_raid_unit", "concert", "condemn_heretic", "convert_barbarians", "delete_unit", "designate_park", "diplomacy_respond",
     "evangelize_belief", "excavate_unit", "execute_lua", "form_alliance", "fortify_unit", "found_city", "found_religion", "heal_unit",
-    "improve_tile", "kill_game", "launch_game", "launch_inquisition", "load_game_save", "load_save", "make_trade_route",
+    "immortal_melee", "improve_tile", "kill_game", "launch_game", "launch_inquisition", "load_game_save", "load_save", "make_trade_route",
     "mode_action", "move_unit", "name_rock_band", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_unit", "priority_target",
     "promote_governor", "promote_unit", "propose_peace", "propose_trade", "purchase_item", "purchase_tile",
     "queue_wc_votes", "rebase_unit", "recruit_great_person", "reject_great_person", "religious_attack", "religious_heal", "review_governor_idle",
@@ -743,7 +743,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             decision.close_congress(status)
         return status
 
-    async def get_combat_preview(self, unit_id: int, target_x: int, target_y: int) -> str:
+    async def get_combat_preview(self, unit_id: int, target_x: int, target_y: int, *, immortal_melee: bool = False) -> str:
         result = {
             "status": "unknown", "source": "InGame CombatManager native simulation",
             "strength_source": "Native COMBAT_STRENGTH + STRENGTH_MODIFIER; no base-unit fallback",
@@ -753,6 +753,8 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             "eligibility": "unknown", "estimate": None,
             "limitations": "Current native estimate only; does not guarantee actual damage, survival, or next-turn state. No attack submitted.",
         }
+        if immortal_melee:
+            result["request"]["immortal_melee"] = True
         response = lambda reason: json.dumps(result | {"reason": reason}, ensure_ascii=False, allow_nan=False)
         if any(pending_facts(self).values()): return response("Pending operation exists; confirm its original request first. Preview did not read, confirm or clear it.")
         if _bad_ints(unit_id, target_x, target_y): return response("Expected original full unit ID and nonnegative integer target coordinates.")
@@ -761,7 +763,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         token, scope_info = uuid.uuid4().hex, {"civilization": scope.civilization, "seed": scope.seed, "turn": scope.turn, "owner": scope.owner}
         try:
             rows = [l for r in await self._query(lq.build_combat_estimate_query(
-                unit_id, target_x, target_y, preview_scope=(scope.civilization, scope.seed, scope.turn, scope.owner), preview_token=token))
+                unit_id, target_x, target_y, immortal_melee=immortal_melee, preview_scope=(scope.civilization, scope.seed, scope.turn, scope.owner), preview_token=token))
                 for l in r.splitlines()]
             if any(pending_facts(self).values()): return response("Pending operation appeared during preview; estimate discarded without confirmation.")
             refused, estimates = [r for r in rows if r.startswith("COMBAT_PREVIEW_INELIGIBLE|")], [r for r in rows if r.startswith("NATIVE_ESTIMATE|")]
@@ -964,9 +966,15 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
     @_guard_pending_mutation
     async def attack_unit(self, unit_index: int, target_x: int, target_y: int) -> str: return await self._attack_and_confirm(("unit", unit_index), target_x, target_y)
     @_guard_pending_mutation
+    async def immortal_melee(self, unit_index: int, target_x: int, target_y: int) -> str:
+        return await self._attack_and_confirm(("unit", unit_index), target_x, target_y, immortal_melee=True)
+
+    @_guard_pending_mutation
     async def city_attack(self, city_id: int, target_x: int, target_y: int) -> str: return await self._attack_and_confirm(("city", city_id), target_x, target_y)
 
-    async def _attack_and_confirm(self, entity: tuple[str, int], target_x: int, target_y: int) -> str:
+    async def _attack_and_confirm(self, entity: tuple[str, int], target_x: int, target_y: int, *, immortal_melee: bool = False) -> str:
+        order = "immortal_melee" if immortal_melee else "attack"
+        intent = {"target": (target_x, target_y), "order": order}
         unknown_est = "Combat estimate unknown (native preview unavailable; conditional modifiers uncomputed).\n"
         estimate, estimate_str = None, ""
 
@@ -977,7 +985,8 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                 estimate_str = unknown_est
                 if blocked := await self._dismiss_popup_preflight(): return blocked
                 try:
-                    if estimate := lq.parse_combat_estimate(await self._query(lq.build_combat_estimate_query(entity[1], target_x, target_y)), 0, 0):
+                    preview = lq.build_combat_estimate_query(entity[1], target_x, target_y, immortal_melee=immortal_melee)
+                    if estimate := lq.parse_combat_estimate(await self._query(preview), 0, 0):
                         estimate_str = narrate_combat_estimate(estimate) + "\n"
                 except (OSError, TimeoutError, LuaError, ValueError):
                     log.debug("Combat estimate unavailable", exc_info=True)
@@ -988,17 +997,19 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             query = lq.build_city_attack_followup(entity[1], target_x, target_y, city_tok) if city_tok else lq.build_attack_followup_query(target_x, target_y, entity[1], siege_token=siege_tok)
             plan = _plan(
                 "attack", entity, query, evidence.confirm, tool="city_action" if city_tok else "unit_action",
-                entrypoint="city_attack" if city_tok else "attack_unit",
+                entrypoint="city_attack" if city_tok else ("immortal_melee" if immortal_melee else "attack_unit"),
                 accepted=("RANGE_ATTACK", "MELEE_ATTACK", "AIR_ATTACK", "CITY_RANGE_ATTACK", "UNIT_CITY_ATTACK_REQUESTED|"),
                 probe_without_ack=False, success=f"CITY_RANGE_ATTACK|city:{entity[1]} -> {target_x},{target_y}" if city_tok else "",
-                details={"target": (target_x, target_y), "city_witness_token": city_tok, "siege_witness_token": siege_tok},
-                recovery=NativeEffectWitness("city_attack" if city_tok else "attack", (entity[1], target_x, target_y), tok),
+                details={**intent, "city_witness_token": city_tok, "siege_witness_token": siege_tok},
+                recovery=NativeEffectWitness("city_attack" if city_tok else order, (entity[1], target_x, target_y), tok),
             )
-            return plan, (lq.build_city_attack(entity[1], target_x, target_y, witness_token=city_tok) if city_tok else lq.build_attack_unit(entity[1], target_x, target_y, siege_token=siege_tok))
+            if city_tok:
+                return plan, lq.build_city_attack(entity[1], target_x, target_y, witness_token=city_tok)
+            return plan, lq.build_attack_unit(entity[1], target_x, target_y, siege_token=siege_tok, immortal_melee=immortal_melee)
 
         async def present(result):
             nonlocal estimate_str
-            if result.startswith(("RANGE_ATTACK", "MELEE_ATTACK", "AIR_ATTACK", "CITY_RANGE_ATTACK", "UNIT_CITY_ATTACK_CONFIRMED")):
+            if result.startswith(("RANGE_ATTACK", "MELEE_ATTACK", "AIR_ATTACK", "CITY_RANGE_ATTACK", "UNIT_CITY_ATTACK_CONFIRMED", "UNIT_DISTRICT_ATTACK_CONFIRMED")):
                 if estimate and (result.startswith("AIR_ATTACK") or estimate.is_ranged != result.startswith("RANGE_ATTACK")):
                     estimate_str = unknown_est
                 return _action_presentation(result, estimate_str + result)
@@ -1006,7 +1017,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                 return _action_presentation(result, result + "\n" + estimate_str)
             return result
 
-        return await self._submit_witness("attack", entity, setup=setup, intent_details={"target": (target_x, target_y)},
+        return await self._submit_witness("attack", entity, setup=setup, intent_details=intent,
                                           preflight=preflight, present=present)
 
     @_guard_pending_mutation

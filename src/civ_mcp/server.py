@@ -333,7 +333,7 @@ async def get_runtime_status(ctx: Context) -> str:
                     if _probe_available(pending, records):
                         cand = next((r for r in detached if r["controller_epoch"] != app.journal.epoch
                                      and (r["tool"] in {"purchase_tile", "purchase_item", "end_turn", "city_attack"}
-                                          or (r["tool"] == "unit_action" and str(r["arguments"].get("action")).lower() in {"move", "attack"}))
+                                          or (r["tool"] == "unit_action" and str(r["arguments"].get("action")).lower() in {"move", "attack", "immortal_melee"}))
                                      and r["journal_id"] in witnesses
                                      and _can_probe_witness(decode_witness(witnesses[r["journal_id"]]), r)), None)
                     crash_recovery = {"status": "pending", "requests": detached, "submitted": None, "next_command": f"pending --probe {cand['journal_id']}" if cand else "save list"}
@@ -459,7 +459,7 @@ def _promotion_report(report):
 
 _CITY_ERR = (LuaError, OSError, ValueError, KeyError, TimeoutError)
 _PLAIN_TOOLS = [
-    ("get_combat_preview", "unit_id: EntityId, target_x: int, target_y: int"), ("get_settle_advisor", "unit_id: EntityId"),
+    ("get_settle_advisor", "unit_id: EntityId"),
     ("review_governor_idle", "expected_titles: EntityId | None = None"), ("appoint_governor", "governor_type: str"), ("promote_governor", "governor_type: str, promotion_type: str"),
     ("promote_unit", "unit_id: EntityId, promotion_type: str"), ("send_envoy", "player_id: EntityId"), ("keep_envoys", "expected_tokens: EntityId"),
     ("choose_pantheon", "belief_type: str"), ("add_belief", "belief_type: str"), ("found_religion", "religion_type: str, follower_belief: str, founder_belief: str"),
@@ -487,6 +487,8 @@ _AUTO_NARRATED = [
 ]
 _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
     *((n, p, {}) for n, p in _PLAIN_TOOLS),
+    ("get_combat_preview", "unit_id: EntityId, target_x: int, target_y: int, immortal_melee: bool = False",
+     {"kw_only": ("immortal_melee",), "drop_false": ("immortal_melee",)}),
     *((n, p, {"narrator": render}) for n, p, render in _AUTO_NARRATED),
     ("get_decision_context", 'include: list[Literal["research", "diplomacy", "trade", "spies", "envoys", "congress"]] | None = None, city_ids: list[EntityId] | None = None, view: Literal["brief", "compact", "structured"] = "brief"', {"json_read": True, "or_empty": ("include", "city_ids")}),
     ("get_city_yields", 'city_id: EntityId | None = None, view: Literal["brief", "structured", "evidence"] = "brief"', {"json_read": (*_CITY_ERR[:4], IndexError, TimeoutError)}),
@@ -760,7 +762,7 @@ _UNIT_SIMPLE_ACTIONS = {
     "sacrifice_charges": "sacrifice_builder_charges", "remove_heresy": "remove_heresy", "launch_inquisition": "launch_inquisition",
     "condemn_heretic": "condemn_heretic", "concert": "concert", "evangelize_belief": "evangelize_belief", "convert_barbarians": "convert_barbarians", "religious_heal": "religious_heal", "designate_park": "designate_park",
 }
-_UNIT_XY_ACTIONS = {"move": "move_unit", "rebase": "rebase_unit", "coastal_raid": "coastal_raid_unit", "air_pillage": "air_pillage", "attack": "attack_unit", "trade_route": "make_trade_route",
+_UNIT_XY_ACTIONS = {"move": "move_unit", "rebase": "rebase_unit", "coastal_raid": "coastal_raid_unit", "air_pillage": "air_pillage", "attack": "attack_unit", "immortal_melee": "immortal_melee", "trade_route": "make_trade_route",
                     "priority_target": "priority_target", "religious_attack": "religious_attack", "teleport": "teleport_to_city"}
 
 
@@ -769,7 +771,7 @@ async def unit_action(ctx: Context, unit_id: EntityId, action: str, target_x: Op
                       target_y: Optional[int] = None, improvement: Optional[str] = None) -> str:
     """Unit action (remove_heresy, religious_attack, concert, evangelize_belief, convert_barbarians for Apostles with Heathen Conversion, designate_park on the current tile, priority_target for Spec Ops against visible support). Use get_air_targets before airlift, paradrop,
     move_jump, deploy, air_patrol, return_to_base or rebase. Supply the full unit ID and both target coordinates. Explicit nuclear_strike and thermonuclear_strike require a visible target and consume a device. religious_heal spends one Guru charge on self and adjacent friendly religious units. heal orders rest. For coastal_raid use x/y from get_coastal_raid_targets. For optional modes inspect get_mode_actions.
-    soothsayer_sacrifice consumes the eligible friendly combat unit on the adjacent target tile."""
+    soothsayer_sacrifice consumes the eligible friendly combat unit on the adjacent target tile. Persian Immortals shoot with attack and engage in melee with immortal_melee."""
     gs = _get_game(ctx)
     params = {"unit_id": unit_id, "action": action, **({"target_x": target_x} if target_x is not None else {}),
               **({"target_y": target_y} if target_y is not None else {}), **({"improvement": improvement} if improvement else {})}
@@ -779,7 +781,7 @@ async def unit_action(ctx: Context, unit_id: EntityId, action: str, target_x: Op
         if act in AIR_ACTIONS: return await gs.air_action(unit_id, act, target_x, target_y)
         if act in MODE_ACTIONS: return await gs.mode_action(unit_id, act, target_x, target_y)
         if (getattr(gs, "pending_action_tool", None) != "unit_action"
-                and act not in {"move", "rebase", "coastal_raid", "air_pillage", "attack", "priority_target", "found_city", "cancel_move", "pillage", "sacrifice_charges", "delete"}
+                and act not in {"move", "rebase", "coastal_raid", "air_pillage", "attack", "priority_target", "immortal_melee", "found_city", "cancel_move", "pillage", "sacrifice_charges", "delete"}
                 and (getattr(gs, "pending_action_entity", None) == ("unit", uid) or getattr(gs, "pending_action_kind", None) in ("pillage", "contribution"))):
             conf = await gs.confirm_pending_action()
             if gs.pending_action_entity == ("unit", uid) or getattr(gs, "pending_action_kind", None) in ("pillage", "contribution"): return conf

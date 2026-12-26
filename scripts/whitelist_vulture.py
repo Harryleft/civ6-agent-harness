@@ -544,6 +544,7 @@ _GameState.get_wmd_status
 _GameState.get_wonder_advisor
 _GameState.get_world_congress
 _GameState.heal_unit
+_GameState.immortal_melee
 _GameState.improve_tile
 _GameState.keep_envoys
 _GameState.kill_game
@@ -641,6 +642,7 @@ drain  # tests/test_anomaly_regressions.py::Writer.drain
 is_closing  # tests/test_anomaly_regressions.py::Writer.is_closing
 wait_closed  # tests/test_anomaly_regressions.py::Writer.wait_closed
 fast  # tests/test_archaeology.py::fast
+corsair  # tests/test_barbary_corsair.py::corsair
 fast_confirmation  # tests/test_city_attack_confirmation.py::fast_confirmation
 quick_confirmation  # tests/test_city_decisions.py::quick_confirmation
 quick_focus  # tests/test_city_focus.py::quick_focus
@@ -678,6 +680,8 @@ agent  # tests/test_hotseat_agent.py::agent
 endurance  # tests/test_hotseat_endurance.py::endurance
 agent  # tests/test_hotseat_terminal.py::agent
 patcher  # tests/test_hotseat_tuner_patch.py::patcher
+assault  # tests/test_hypaspist_district.py::assault
+warakaq  # tests/test_inca_warakaq.py::warakaq
 infantry  # tests/test_infantry_formations.py::infantry
 quick_confirmation  # tests/test_item_purchase_confirmation.py::quick_confirmation
 quick_confirmation  # tests/test_launch_inquisition.py::quick_confirmation
@@ -722,6 +726,7 @@ quick_confirmation  # tests/test_tile_purchase_confirmation.py::quick_confirmati
 quick_trade  # tests/test_trade_progress.py::quick_trade
 quick  # tests/test_trader_chooser_owner.py::quick
 quick_confirmation  # tests/test_trader_confirmation.py::quick_confirmation
+specialist  # tests/test_unique_construction.py::specialist
 quick_confirmation  # tests/test_unit_effect_confirmation.py::quick_confirmation
 quick  # tests/test_unit_formations.py::quick
 quick_confirmation  # tests/test_unit_tasks.py::quick_confirmation
