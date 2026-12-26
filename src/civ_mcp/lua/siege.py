@@ -1,5 +1,6 @@
 import re
 
+from civ_mcp.lua.air_damage import air_damage_fields
 from civ_mcp.lua._query_lib import LUA_AIR_INTERCEPTOR, LUA_CITY_CENTER
 from civ_mcp.lua.combat_preview import LUA_SIEGE_FACTS, bind_siege
 from civ_mcp.lua.vampire import LUA_VAMPIRE_STATE, valid_vampire_state
@@ -170,13 +171,14 @@ __CONTEXT__
   if m(CombatVisType.ATTACKER,r.actor.component) then
    if not m(CombatVisType.DEFENDER,r.city.center) then r.invalid=true;return end
    r.combat=true
-   if isAir then observeInterceptor(r,data) end
+   if isAir then observeInterceptor(r,data);finishAirDamage(r,data) end
   end
  end
  r.handlers.UnitRemovedFromMap=function(owner,id)
   if id==r.actor.id and wOwnerEvent(r,__civmcpSiege,owner) then r.removed=true end
  end
  local armed=wArm(r)
+ if armed and r.air then pcall(watchAirDamage,r,unit,function() return __civmcpSiege==r and sameScope(r) end) end
  if armed and r.watchWall then
   pcall(function()
    wCheckEv({"DistrictDamageChanged"})
@@ -255,6 +257,7 @@ __CONTEXT__
   return "target:"..r.city.owner..":"..r.city.id.."|wall:"..r.city.wall.."->"..s.wall.."|garrison:"..r.city.garrison.."->"..s.garrison.."|owner:"..r.city.owner.."->"..s.owner.."|attacker_hp:"..r.actor.hp.."->"..(a and a.hp or 0)..vampire..(s.district and "|district:"..s.district.."|pillaged:"..tostring(s.pillaged) or completion)..ram
  end)
  if ok then
+  if r.airDamage and not r.invalid then print(r.airDamage) end
   if r.air then detail=detail..(r.interceptor and "|interceptor:observed" or "|interceptor:unknown") end
   r.closed=true;wRetire(r);print("UNIT_CITY_ATTACK_CONFIRMED|"..r.token.."|__UNIT__|"..detail)
  else print("UNIT_CITY_ATTACK_OBSERVED|"..r.token.."|"..tostring(detail)) end
@@ -264,7 +267,7 @@ end
 
 
 def parse_city_attack(lines: list[str], unit_id: int, token: str) -> str | None:
-    row = one_row(lines, 'UNIT_CITY_ATTACK_CONFIRMED|', (8, 9, 10), forbidden=("UNIT_CITY_ATTACK_OBSERVED|",))
+    row = one_row(lines, 'UNIT_CITY_ATTACK_CONFIRMED|', (8, 9, 10, 11), forbidden=("UNIT_CITY_ATTACK_OBSERVED|",))
     if not row or row[1:3] != [token, str(unit_id)]:
         return None
     if not (re.fullmatch(r'target:\d+:\d+', row[3]) and all(re.fullmatch(l + r':\d+->\d+', v) for l, v in zip(('wall', 'garrison', 'owner', 'attacker_hp'), row[4:8]))):
@@ -295,18 +298,22 @@ def parse_city_attack(lines: list[str], unit_id: int, token: str) -> str | None:
             ram = (f"|ram_candidates_at_submit:{candidates}|wall_damage_estimate:{estimate}"
                    f"|wall_damage_event:{event if event != '-' else 'unknown'}"
                    "|ram_bonus:unknown|ram_contribution:unknown")
+    air = ""
+    if row[-1] in {"interceptor:observed", "interceptor:unknown"}:
+        before, after = map(int, row[7].removeprefix("attacker_hp:").split("->"))
+        air = air_damage_fields(lines, token, before, after)
     extra = row[8:]
-    if len(row) == 10 and row[8].startswith("district:"):
+    if len(row) == 10 + bool(air) and row[8].startswith("district:"):
         if not re.fullmatch(r"district:DISTRICT_[A-Z0-9_]+", row[8]) or row[9] not in {"pillaged:true", "pillaged:false"}:
             return None
         owner = row[3].split(":")[1]
         if row[6] != f"owner:{owner}->{owner}" or row[8] == "district:DISTRICT_CITY_CENTER":
             return None
-        return f"UNIT_DISTRICT_ATTACK_CONFIRMED|unit:{unit_id}|" + '|'.join(row[3:])
+        return f"UNIT_DISTRICT_ATTACK_CONFIRMED|unit:{unit_id}|" + '|'.join(row[3:]) + air
     if extra and extra[-1] in {"completion:terminal_conquest", "completion:city_sacked", "completion:city_defenses_reset"}:
         extra.pop()
     elif extra in (["interceptor:observed"], ["interceptor:unknown"]):
         extra.clear()
     if extra and (len(extra) != 1 or not valid_vampire_state(extra[0], unit_id)):
         return None
-    return f"UNIT_CITY_ATTACK_CONFIRMED|unit:{unit_id}|" + '|'.join(row[3:]) + ram
+    return f"UNIT_CITY_ATTACK_CONFIRMED|unit:{unit_id}|" + '|'.join(row[3:]) + ram + air

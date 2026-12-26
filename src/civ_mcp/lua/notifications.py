@@ -6,6 +6,7 @@ import uuid
 
 from civ_mcp.observation import Observation
 from civ_mcp.lua._helpers import SENTINEL
+from civ_mcp.lua.air_damage import LUA_AIR_DAMAGE
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua.great_engineer import LUA_ENGINEER_TURN
 from civ_mcp.lua.models import GameNotification
@@ -99,7 +100,7 @@ def build_end_turn(expected_turn: int | None = None, expected_world: tuple[str, 
     missions = ",".join(f"{op}={json.dumps(action)}" for action, op in SPY_OPERATIONS.items() if action != "TRAVEL")
     expected = "Game.GetCurrentGameTurn()" if expected_turn is None else str(int(expected_turn))
     world = "nil" if expected_world is None else repr("|".join(map(str, expected_world)))
-    return LUA_TURN_WORLD + LUA_TURN_READINESS + """
+    return LUA_TURN_WORLD + LUA_TURN_READINESS + LUA_AIR_DAMAGE + """
 local expected = EXPECTED_TURN
 local expectedWorld = EXPECTED_WORLD
 local function scopeReason()
@@ -344,17 +345,30 @@ local function aircraftHistory(owner,id)
     aircraft[key]=aircraft[key] or {}
     return aircraft[key]
 end
-local function startRaid(data)
+local pendingAir
+local function onCombatResult(data)
+    if not inDefenseWindow() then return end
+    if raid then raid.hit=nil;return end
+    local ok,e=pcall(airResult,data)
+    if pendingAir~=nil or not ok or not e or e.actor.player==me then
+        pendingAir=false
+    else pendingAir=e end
+end
+local function startRaid(data,result)
     local battery,kind=participant(data,"ANTI_AIR")
     if not battery then return end
     local owner,id=incoming(data,battery)
     local plane=owner and visibleAircraft(owner,id)
     if not plane then return end
     raid={battery=battery,kind=kind,owner=owner,id=id,history=aircraftHistory(owner,id)}
+    local hit=matchAirResult(result,data,me)
+    if hit and hit.aa~=nil then raid.result=result;raid.hit=hit end
 end
 local function onCombatBegin(data)
+    local result=pendingAir
+    pendingAir=nil
     if raid then raid=nil; return end
-    if inDefenseWindow() and type(data)=="table" then pcall(startRaid,data) end
+    if inDefenseWindow() and type(data)=="table" then pcall(startRaid,data,result) end
 end
 local function onAircraftDamage(owner,id,new,old)
     if not raid or owner~=raid.owner or id~=raid.id or not inDefenseWindow() then return end
@@ -396,7 +410,7 @@ local function navalDefender(data,id,kind)
 end
 local function onAirDefense(data)
     local r=raid
-    raid=nil
+    raid,pendingAir=nil,nil
     if not inDefenseWindow() or type(data)~="table" then return end
     pcall(participant,data,"INTERCEPTOR",production.interceptors)
     local ok,battery,kind,domain=pcall(participant,data,"ANTI_AIR",production.airDefense)
@@ -404,6 +418,13 @@ local function onAirDefense(data)
     if not ok or not r or battery~=r.battery or kind~=r.kind then return end
     local matched,owner,id=pcall(incoming,data,battery)
     if matched and owner==r.owner and id==r.id and (r.kill or r.old and not r.ambiguous) then
+        if r.hit and not r.ambiguous and r.old and r.hit.total==r.new-r.old and r.hit.final==r.new then
+            local valid,hit=pcall(matchAirResult,r.result,data,me)
+            if valid and hit and hit.aa==r.hit.aa then
+                r.aa=hit.aa
+                if hit.interceptor==r.hit.interceptor then r.interceptor=hit.interceptor end
+            end
+        end
         production.airResults[#production.airResults+1]=r
     end
 end
@@ -470,7 +491,7 @@ local function onNotice(owner,id)
     end
 end
 for name,handler in pairs({CityProductionCompleted=onProduction,UnitCaptured=onCapture,UnitKilledInCombat=onCombatDeath,
-    CombatVisBegin=onCombatBegin,UnitDamageChanged=onAircraftDamage,CombatVisEnd=onAirDefense,
+    Combat=onCombatResult,CombatVisBegin=onCombatBegin,UnitDamageChanged=onAircraftDamage,CombatVisEnd=onAirDefense,
     StatusMessage=onCombatMessage,WMDDetonated=onDetonation,NotificationAdded=onNotice,UnitTeleported=production.engineerTeleport}) do
     pcall(function()
         local event=Events[name]
@@ -519,7 +540,7 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
                 end
                 local damage=raid.old and not raid.ambiguous
                 if killed or damage then
-                    print(table.concat({{"AIR_RESULT",r.token,raid.battery,raid.kind,raid.owner,raid.id,damage and raid.old or "?",damage and raid.new or "?",killed and "1" or "0"}},"|"))
+                    print(table.concat({{"AIR_RESULT",r.token,raid.battery,raid.kind,raid.owner,raid.id,damage and raid.old or "?",damage and raid.new or "?",killed and "1" or "0",raid.aa or "?",raid.interceptor or "?"}},"|"))
                 end
             end
         end

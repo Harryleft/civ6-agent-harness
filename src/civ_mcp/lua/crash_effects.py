@@ -26,13 +26,14 @@ local function trackedAttack(token,owner,actor,defender,x,y,operation,params,cur
    if type(src)=="table" and src.componentType==a.type and src.playerID==a.player and src.componentID==a.id then
     if type(dst)=="table" and dst.componentType==b.type and dst.playerID==b.player and dst.componentID==b.id then
      r.combat=true
-     if operation==UnitOperationTypes.AIR_ATTACK then observeInterceptor(r,data) end
+     if operation==UnitOperationTypes.AIR_ATTACK then observeInterceptor(r,data);finishAirDamage(r,data) end
     else r.invalid=true end
    end
   end
   r.handlers.CombatVisEnd=r.handler;assert(wArm(r))
  end)
  if not armed then wRetire(r);return nil end
+ if operation==UnitOperationTypes.AIR_ATTACK then pcall(watchAirDamage,r,actor,function() return __civmcpUnitAttack==r and sameScope(r) end) end
  pcall(watchPrize,r,actor,defender)
  if operation==UnitOperationTypes.RANGE_ATTACK and unitInfo.UnitType=="UNIT_SLINGER" then
   -- The optional Eureka query can dispatch events before submission.

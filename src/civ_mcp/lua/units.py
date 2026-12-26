@@ -858,6 +858,7 @@ else print("POS|GONE") end
 
 
 def build_attack_unit(unit_index: int, target_x: int, target_y: int, *, siege_token: str | None = None, immortal_melee: bool = False, gdr_melee: bool = False) -> str:
+    from civ_mcp.lua.air_damage import LUA_ATTACK_AIR_DAMAGE
     from civ_mcp.lua.crash_effects import UNIT_ATTACK_WITNESS
     from civ_mcp.lua.siege import build_city_attack_branch
     city_branch = build_city_attack_branch(unit_index, target_x, target_y, siege_token) if siege_token else ""
@@ -883,7 +884,7 @@ local mode,unitInfo,attackRange,nativeCombat=classifyUnitAttack(unit,{str(immort
 if not mode then {_bail("ERR:ATTACK_CAPABILITY_UNKNOWN|Unit has no known attack capability")} end
 local isRanged,isAir,ux,uy=(mode=="RANGED" or mode=="BOMBARD"),(mode=="AIR"),unit:GetX(),unit:GetY()
 local dist=Map.GetPlotDistance(ux,uy,{target_x},{target_y})
-{city_branch}
+{LUA_ATTACK_AIR_DAMAGE if siege_token else ""}{city_branch}
 {LUA_COMBAT_TARGET}
 local enemy=visibleCombatTarget(me,{target_x},{target_y})
 if enemy==nil then {_bail(f"ERR:NO_ENEMY|No identifiable hostile target at ({target_x},{target_y})")} end
@@ -952,6 +953,7 @@ if not original or original.token~="{siege_token}" or original.entered~=true or 
  or original.actor%65536~={attacker_index}%65536 or ({attacker_index}>=65536 and original.actor~={attacker_index}) then
  print("ATTACK_WITNESS_UNAVAILABLE");print("{SENTINEL}");return
 end
+if original.airDamage and not original.invalid then record(original.airDamage) end
 if original.interceptor then record("AIR_INTERCEPTOR|{siege_token}") end
 if attacker and (attacker:GetOwner()~=me or attacker:GetID()~=original.actor) then attacker=nil end
 if original.vampire and attacker and attacker:GetType()~=original.vampire.unitType then attacker=nil end

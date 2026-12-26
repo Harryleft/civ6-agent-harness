@@ -4,24 +4,24 @@
 
 首批单位　·　支援与末日机甲　·　`UNIT_ANTIAIR_GUN`
 
-防空炮随军提供被动防空掩护，回合报告分开记录防空参与、来袭飞机受损和有明确来源的击落。升级后按防空导弹车重新识别。
+防空炮被动掩护附近单位。战报分开记录防空角色造成的伤害、来袭飞机的总损伤和有来源证据的击落。
 
 **确认边界**
 
-- `CombatVisEnd` 区分防空单位和拦截机。播放起止的防空炮与可见来袭飞机身份一致时，`UnitDamageChanged` 可证明该机在播放期间受损，无法拆出本炮贡献或证明保护了谁。
-- 仅当播放期间 `UnitKilledInCombat` 的双方玩家和完整单位 ID 分别匹配来袭飞机与本炮、整个回合间没有冲突的来源，且回读时原机槽位为空，才报告本炮击落。伤害量仍可未知。
-- 苏美尔第 213、214 回合记录中，防空炮只出现在城市可攻击目标中。马里第 163 至 164 回合的[游骑兵阵亡记录](../acceptance/2026-12-12-advanced-seven/live-receipts.jsonl#L2273)可核对阵亡事件四字段，未找到防空实战事件序列。缺少事件时无法区分未触发与未观测，升级后的护卫关系未实测。
+- 苏美尔第 186 回合实测，轰炸机攻击与防空炮同格的步兵。预览估计防空伤害 28，实际防空角色造成 27，飞机生命值从 100 降至 73。相邻格加入防空导弹车后，再次空袭仍由该炮担任防空角色，记录 29。两次交战不能用于推算支援加成。
+- 主会话 `phaseA/debug.jsonl` 第 70、97、106、109、112、130、133 号回执显示，`Events.Combat` 先于播放开始。核对双方身份、可见性和损伤后，按 `DAMAGE_FROM` 区分直接守军、防空单位和拦截机。无效角色保留未知。只有 `UnitDamageChanged` 时仅报飞机受损。
+- 己方防空炮跨回合战报与击落分支已离线验证。击落需 `UnitKilledInCombat` 的双方玩家和完整单位 ID 匹配、来源无冲突且来袭飞机原槽为空。未实测该炮击落、升级后的护卫关系或多单位的伤害分摊。
 
-实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。实机证据限上列场景。
 
 ```mermaid
 flowchart TD
-    s0(["防空炮进入名单"])
+    s0(["发现防空炮"])
     s1["核对身份与防空面板"]
     s2["列有防空掩护"]
     s3["邻近空袭由引擎结算"]
     s4["回读到己方防空参与"]
-    s5["本炮伤害份额待证"]
+    s5["多单位支援份额待证"]
     s6["护卫编队已提交"]
     s7["同格护卫已确认"]
     s8["升级请求已提交"]
@@ -31,6 +31,9 @@ flowchart TD
     s12["核对同次空袭"]
     s13["来袭飞机受损"]
     s14["本炮击落来袭飞机"]
+    s15["防空角色伤害已核"]
+    s16["己机空袭遇敌方防空炮"]
+    s17["防空伤害来源未知"]
     s0 -->|"完整 ID、<br/>位置及类型可读"| s1
     s1 -->|"无主动攻击或原生拒绝合编"| s1
     s1 -->|"能力表含空袭掩护"| s2
@@ -43,7 +46,12 @@ flowchart TD
     s12 -->|"可见飞机伤害值上升"| s13
     s12 -->|"阵亡来源匹配且原槽为空"| s14
     s12 -->|"缺证或冲突，不推断击落"| s1
-    s13 ==>|"无分来源伤害记录"| s5
+    s13 -->|"战斗角色与伤害变化吻合"| s15
+    s13 -->|"角色缺失，仅报飞机受损"| s1
+    s0 -->|"敌炮身份与可见性已核"| s16
+    s16 -->|"战斗与播放匹配，机损吻合"| s15
+    s16 -->|"战斗记录缺失或冲突"| s17
+    s15 ==>|"未提供各支援单位份额"| s5
     s4 -->|"参与后离册，另查消失原因"| s11
     s1 -->|"同格候选通过原生资格"| s6
     s6 -->|"双方事件与编队人数吻合"| s7
@@ -59,4 +67,4 @@ flowchart TD
 
 游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitPanel.lua` · `UnitFlagManager.lua` 第 1558、1728、1740 行
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_defence.py](../../tests/test_air_defence.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [air_damage.py](../../src/civ_mcp/lua/air_damage.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_damage.py](../../tests/test_air_damage.py) · [test_air_defence.py](../../tests/test_air_defence.py)

@@ -5,6 +5,7 @@ import re
 
 from civ_mcp.lua._witness import finite_num, fmt_num
 from civ_mcp.lua.vampire import valid_vampire_state
+from civ_mcp.lua.air_damage import air_damage_fields
 from civ_mcp.lua.siege import parse_city_attack
 from civ_mcp.lua.prize_ships import observed_prize
 from civ_mcp.lua.slinger import slinger_kill
@@ -109,10 +110,12 @@ class CombatEvidence:
             if kill:
                 return (receipt or "RANGE_ATTACK|UNIT_SLINGER") + health + "|" + kill
             interception = ""
-            if receipt.startswith("AIR_ATTACK|"):
+            if self.entity[0] == "unit" and receipt.startswith("AIR_ATTACK|"):
                 events = [line for line in rows if line.startswith("AIR_INTERCEPTOR|")]
                 matched = self.siege_token and events == [f"AIR_INTERCEPTOR|{self.siege_token}"]
                 interception = "|interceptor:observed" if matched else "|interceptor:unknown"
+                interception += air_damage_fields(rows, self.siege_token, int(before[1]) if before else None,
+                                                  int(hp) if hp.isdecimal() and idle else None)
             observed = _format_attack_followup([target_line] if target_line else [], attacker_owner=self.owner)
             if not target_line and consumed and self.entity[0] == "unit" and receipt.startswith("RANGE_ATTACK|"):
                 observed = observed_prize(rows, self.siege_token, self.owner, self.entity[1], self.target,
