@@ -184,3 +184,84 @@ end
     result = asyncio.run(game.attack_unit(unit.unit_id, 19, 16))
     assert "owner:2->0" in result and "target:2:65536" in result
     assert conn.operations == [(1, {"x": 19, "y": 16, "modifiers": 7})] * 2
+
+
+def wall_attack(event="emit(2,7,1,30,0)", setup=""):
+    conn = siege()
+    conn.lua.execute("""
+local observe
+Events.DistrictDamageChanged={
+ Add=function(h) observe=h end,
+ Remove=function(h) if h==observe then observe=nil end end}
+function emit(...) if observe then observe(...) end end
+local request=UnitManager.RequestOperation
+UnitManager.RequestOperation=function(...)
+ """ + event + """
+ request(...)
+end
+""" + setup)
+    result = asyncio.run(state_for(conn).attack_unit(1245192, 19, 16))
+    assert "UNIT_CITY_ATTACK_CONFIRMED" in result and "wall:100->70" in result
+    assert len(conn.operations) == 1
+    return result
+
+
+def test_confirmed_attack_separates_ram_source_from_estimate_and_observed_outer_event():
+    result = wall_attack()
+    assert "ram_candidates_at_submit:131073" in result
+    assert "wall_damage_estimate:27" in result
+    assert "wall_damage_event:30" in result
+    assert "ram_bonus:unknown" in result and "ram_contribution:unknown" in result
+
+
+@pytest.mark.parametrize('event', [
+    '', 'emit(1,7,1,30,0)', 'emit(2,8,1,30,0)', 'emit(2,7,0,30,0)',
+    'emit(2,7,1,31,1)', 'emit(2,7,1,29,0)', 'emit(2,7,1,30,0);emit(2,7,1,30,0)',
+])
+def test_unmatched_outer_event_keeps_known_hp_change_but_no_damage_attribution(event):
+    result = wall_attack(event)
+    assert 'wall_damage_event:unknown' in result
+    assert 'ram_contribution:unknown' in result
+
+
+@pytest.mark.parametrize('setup', [
+    'built[11]=true', 'ram.GetAbility=nil', "unitInfo.PromotionClass='PROMOTION_CLASS_HEAVY_CAVALRY'",
+    'roster={unit}', 'change=function()roster={unit}end',
+])
+def test_non_candidate_does_not_get_credit_for_matching_wall_damage(setup):
+    assert 'ram_candidates_at_submit' not in wall_attack(setup=setup)
+
+
+def test_attack_uses_final_native_estimate_and_never_picks_one_of_two_rams():
+    result = wall_attack(setup="""
+local other=setmetatable({GetID=function()return 65539 end},{__index=ram})
+roster={unit,ram,other}
+change=function()outer=outer+1 end
+""")
+    assert 'ram_candidates_at_submit:65539,131073' in result
+    assert 'wall_damage_estimate:30|' in result and 'wall_damage_event:30|' in result
+    assert 'ram_bonus:unknown|ram_contribution:unknown' in result
+
+
+def test_optional_wall_observer_cannot_block_attack_or_invent_zero_damage():
+    result = wall_attack(setup="Events.DistrictDamageChanged=nil;outer=nil")
+    assert 'wall_damage_estimate:unknown|wall_damage_event:unknown' in result
+
+
+@pytest.mark.usefixtures('fast_action_confirmation')
+def test_wall_event_alone_does_not_confirm_attack_and_late_confirmation_uses_original_ram():
+    conn = siege()
+    conn.lua.execute("""
+Events.DistrictDamageChanged={Add=function(f)observe=f end,Remove=function()observe=nil end}
+local fire=Events.CombatVisEnd.Fire
+Events.CombatVisEnd.Fire=function(data)
+ observe(2,7,1,30,0)
+ finish=function()fire(data)end
+end
+""")
+    game = state_for(conn)
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(game.attack_unit(1245192, 19, 16))
+    conn.lua.execute('roster={unit};finish()')
+    result = asyncio.run(game.attack_unit(1245192, 19, 16))
+    assert 'ram_candidates_at_submit:131073' in result and 'wall_damage_event:30' in result
+    assert len(conn.operations) == 1 and conn.lua.eval('observe') is None

@@ -40,7 +40,7 @@ end
 
 # Keep siege observations in the same actor/target binding as the native simulation.
 # Only inspect an already visible hostile city and the local player's roster.
-_SIEGE = r'''
+LUA_SIEGE_FACTS = r'''
 local siegeBefore
 local function siegeFacts(owner,actorType,city)
  local x,y=city:GetX(),city:GetY()
@@ -88,7 +88,7 @@ local function siegeFacts(owner,actorType,city)
   end
   table.sort(ids);return #ids==0 and "none" or table.concat(ids,",")
  end)
- return table.concat({hp,cap,building,ancient,class,ok and rams or "-"},"|")
+ return table.concat({hp,cap,building,ancient,class,ok and rams or "-"},"|"),ok and rams~="none"
 end
 '''
 
@@ -96,7 +96,7 @@ end
 def binding_context(unit_id: int, x: int, y: int, scope: tuple, token: str) -> str:
     civ, seed, turn, owner = scope
     tok = j(token)
-    return W_CORE + _MODIFIER_LUA + _SIEGE + f'''
+    return W_CORE + _MODIFIER_LUA + LUA_SIEGE_FACTS + f'''
 local previewScope={{civ={j(civ)},seed={seed},turn={turn},owner={owner}}}
 local previewActorFacts,previewTargetFacts,previewTargetKind,previewEnemy,previewCity,previewDistrict,previewMode
 local function previewFinite(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
@@ -234,12 +234,12 @@ def parse_binding(lines: list[str], token: str, unit_id: int, x: int, y: int, ow
                 return None
             if groups:
                 binding[side]["modifier_text"] = groups
-    if len(p) in (27, 28) and (p[10] != "city" or not _bind_siege(binding, *p[-7:])):
+    if len(p) in (27, 28) and (p[10] != "city" or not bind_siege(binding, *p[-7:])):
         return None
     return binding
 
 
-def _bind_siege(binding: dict, hp: str, cap: str, building: str, ancient: str,
+def bind_siege(binding: dict, hp: str, cap: str, building: str, ancient: str,
                 promotion: str, rams: str, damage: str) -> bool:
     """A '+' pins an observed XP2 ability to a ram ID. '?' only establishes adjacency."""
     if (any(v != "-" and not v.isdecimal() for v in (hp, cap, ancient))

@@ -4,12 +4,14 @@
 
 首批单位　·　支援与末日机甲　·　`UNIT_BATTERING_RAM`
 
-相邻破城槌需结合规则、能力、墙体和攻击者类别判断支援候选。预览分列城墙与驻军伤害。
+攻城预览分列城墙与驻军伤害。近战攻城战报可同时核对提交时的破城槌候选、预计墙伤和城墙受损事件。
 
 **确认边界**
 
-- 未找到可直接核验目标城市防御生效的公开标志，墙体容量与远古墙不符时保留未知。
-- 原生城墙伤害估计与战后变化均不能单独证明某台破城槌贡献了加成。
+- 候选需同时满足相邻、已读到破墙能力、近战或抗骑兵攻击远古墙。最终模拟前后核对一致才记录编号。城市防御使支援失效，未找到直接标志，远古墙容量不符时保留未知。
+- `DEFENSE_DAMAGE_TO` 是预计墙伤。未易主时，单次 `DistrictDamageChanged` 须匹配原城心、所有者、外防类型与前后数值，才报告 `wall_damage_event`。离线样例预计 27，事件与回读均为 30。事件缺失或冲突时仍可单独确认墙体变化。
+- 战斗事件识别交战双方，墙伤事件没有支援来源。阿卡德也能提供全额破墙效果。即使仅有一台候选，实际加成和单台贡献仍未知。
+- 历史记录可核对第 41 回合造出破城槌、第 71 回合升级、第 72 回合名册出现攻城塔。未查到同次战斗逐台标注破城槌加成的样本。
 
 实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。图中结论未经实机验证。
 
@@ -27,7 +29,11 @@ flowchart TD
     s9["原命令结果待核"]
     s10["攻城塔接替"]
     s11["原单位移除"]
-    s12["核实破城槌实际贡献"]
+    s12["单台破城槌贡献"]
+    s13["提交时的候选与预计墙伤"]
+    s14["墙伤事件与回读一致"]
+    s15["墙伤事件未知"]
+    s16["本次破城槌加成生效"]
     s0 -->|"名册核对完整编号、<br/>类型与行动状态"| s1
     s1 -->|"同格合法护卫，事件与<br/>人数吻合"| s2
     s2 -->|"解编事件与人数回读一致"| s1
@@ -40,15 +46,19 @@ flowchart TD
     s3 -.->|"城市防御使破城槌失效"| s5
     s3 -->|"能力缺失或城防数据不完整"| s6
     s6 -->|"再次读取己方支援位置"| s3
-    s4 -->|"由进攻单位下令，<br/>破城槌无需激活"| s7
+    s4 -->|"最终模拟前后核对候选"| s13
+    s13 -->|"由进攻单位下令"| s7
     s7 -->|"战斗事件和两类生命值回读"| s8
-    s8 ==>|"缺少逐项伤害来源证据"| s12
+    s8 -->|"唯一外防事件匹配原城心"| s14
+    s8 -->|"事件缺失、重复或数值冲突"| s15
+    s14 ==>|"事件未标明加成来源"| s16
+    s16 ==>|"无单台增伤明细"| s12
     s1 -->|"升级目标与费用核准，<br/>提交后回执丢失"| s9
     s1 -->|"破城槌直接攻城被拒，<br/>未提交"| s1
     s9 -->|"替换事件、目标类型与<br/>扣款核实"| s10
     s1 -->|"删除事件与原编号消失吻合"| s11
 ```
 
-游戏规则与界面　`Units.xml` · `Expansion2_UnitAbilities.xml` · `UnitPanel.lua`
+游戏规则与界面　`Units.xml` · `Expansion2_UnitAbilities.xml` · `Expansion2_Leaders.xml` · `UnitPanel.lua` · `CityBannerManager.lua` · `UnitFlagManager.lua`
 
-仓库实现与验证　[combat_preview.py](../../src/civ_mcp/lua/combat_preview.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_battering_ram_preview.py](../../tests/test_battering_ram_preview.py)
+仓库实现与验证　[combat_preview.py](../../src/civ_mcp/lua/combat_preview.py) · [siege.py](../../src/civ_mcp/lua/siege.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_battering_ram_preview.py](../../tests/test_battering_ram_preview.py)

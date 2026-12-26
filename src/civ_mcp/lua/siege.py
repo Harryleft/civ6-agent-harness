@@ -1,6 +1,7 @@
 import re
 
-from civ_mcp.lua._query_lib import LUA_AIR_INTERCEPTOR
+from civ_mcp.lua._query_lib import LUA_AIR_INTERCEPTOR, LUA_CITY_CENTER
+from civ_mcp.lua.combat_preview import LUA_SIEGE_FACTS, bind_siege
 from civ_mcp.lua.vampire import LUA_VAMPIRE_STATE, valid_vampire_state
 from civ_mcp.lua._witness import SENTINEL, W_CORE, j, one_row
 from civ_mcp.lua.district_target import LUA_DISTRICT_TARGET
@@ -83,6 +84,9 @@ local function siegeCityIdentity(r)
   end
  end
 end
+'''
+
+_SUBMIT = _CONTEXT + LUA_CITY_CENTER + LUA_SIEGE_FACTS + '''
 local function siegeTargetReady(r,actor,a)
  if not r.melee then
   local reach=nativeAttackRange(actor)
@@ -93,6 +97,13 @@ local function siegeTargetReady(r,actor,a)
  assert(known and type(allowed)=="boolean","ATTACK_ELIGIBILITY_UNKNOWN")
  assert(allowed,"NATIVE_TARGET_REFUSED")
 end
+local function ramAtCity(r)
+ if not r.melee or r.city.district or r.city.wall==0 then return end
+ local ok,facts,near=pcall(function()
+  return siegeFacts(r.owner,r.actor.unitType,CityManager.GetCityAt(r.x,r.y))
+ end)
+ if ok and near then return facts end
+end
 local function siegeEligible(r,actor,final)
  assert(sameScope(r) and UI.IsGameCoreBusy()==false,"SCOPE_OR_CORE_UNKNOWN");assert(PlayersVisibility[r.owner]:IsVisible(r.x,r.y)==true,"TARGET_NOT_VISIBLE")
  local a=siegeActor(actor);eqFields(a,r.actor,{"owner","id","unitType","x","y","attacks","hp"},"ACTOR_CHANGED");assert(siegeSame(a.component,r.actor.component),"ACTOR_COMPONENT_CHANGED")
@@ -102,10 +113,16 @@ local function siegeEligible(r,actor,final)
  local war=CombatManager.IsAttackChangeWarState(a.component,r.x,r.y);assert(war==nil or type(war)=="table" and next(war)==nil,"WAR_STATE_CHANGE")
  if r.melee then local code,reason=meleeAttackEligibility(actor,r.params);assert(code==nil,reason or code) end
  siegeTargetReady(r,actor,a)
+ local facts=ramAtCity(r)
  local pv=CombatManager.SimulateAttackInto(a.component,r.combatType,r.x,r.y);assert(type(pv)=="table","PREVIEW_UNKNOWN")
  local atk,def=pv[CombatResultParameters.ATTACKER],pv[CombatResultParameters.DEFENDER]
  assert(type(atk)=="table" and siegeSame(atk[CombatResultParameters.ID],a.component) and type(def)=="table" and siegeSame(def[CombatResultParameters.ID],s.center),"PREVIEW_TARGET_CHANGED")
  -- Support or permission can change during observer installation or the last preview.
+ if not final then r.watchWall=facts~=nil
+ elseif facts and facts==ramAtCity(r) then
+  local damage=def[CombatResultParameters.DEFENSE_DAMAGE_TO]
+  r.ramFacts=facts:gsub("|",":")..":"..(type(damage)=="number" and damage>=0 and damage<math.huge and damage or "-")
+ end
  if final and not r.melee then siegeTargetReady(r,actor,a) end
  local after=siegeCity(r.x,r.y);eqFields(after,s,{"owner","id","district","wall","garrison"},"CITY_CHANGED")
  assert(siegeSame(after.center,s.center) and sameScope(r),"FINAL_IDENTITY_CHANGED")
@@ -160,13 +177,30 @@ __CONTEXT__
   if id==r.actor.id and wOwnerEvent(r,__civmcpSiege,owner) then r.removed=true end
  end
  local armed=wArm(r)
+ if armed and r.watchWall then
+  pcall(function()
+   wCheckEv({"DistrictDamageChanged"})
+   local center=_cityCenter(siegeTarget)
+   local districtID=center:GetID()
+   assert(scopeIndex(districtID) and siegeSame(center:GetComponentID(),r.city.center))
+   local function observe(owner,id,kind,new,old)
+    if __civmcpSiege~=r or not r.entered or r.closed or not sameScope(r) then return end
+    if owner~=r.city.owner or id~=districtID or kind~=DefenseTypes.DISTRICT_OUTER then return end
+    if r.wallEvent~=nil or not scopeIndex(old) or not scopeIndex(new) or old~=r.city.wallMax-r.city.wall
+      or new<=old or new>r.city.wallMax then r.wallEvent=false
+    else r.wallEvent=new-old end
+   end
+   r.handlers.DistrictDamageChanged=observe
+   r.wallObserver=Events.DistrictDamageChanged.Add(observe)~=false
+  end)
+ end
  local final,reason=pcall(function() assert(armed,"OBSERVER_UNKNOWN");local known,w=pcall(function() return Game.GetWinningTeam() end);r.activeBefore=known and scopeInteger(w) and w==-1;siegeEligible(r,unit,true) end)
  if not final then r.closed=true;wRetire(r);print("ERR:UNIT_CITY_ATTACK_REFUSED|"..tostring(reason));print("__END__");return end
  r.entered=true;local requested,reason=pcall(function() return UnitManager.RequestOperation(unit,r.operation,r.params) end);r.returned=requested and reason~=false
  if r.returned then print("OK:UNIT_CITY_ATTACK_REQUESTED|"..r.token) else print("ERR:OUTCOME_UNKNOWN|CITY_ATTACK_ENTERED|"..tostring(reason)) end
  print("__END__");return
 end
-'''.replace('__CONTEXT__', _CONTEXT).replace('__TOKEN__', j(token)).replace('__UNIT__', str(unit_id)).replace('__X__', str(x)).replace('__Y__', str(y)).replace('__END__', SENTINEL))
+'''.replace('__CONTEXT__', _SUBMIT).replace('__TOKEN__', j(token)).replace('__UNIT__', str(unit_id)).replace('__X__', str(x)).replace('__Y__', str(y)).replace('__END__', SENTINEL))
 
 
 def build_city_attack_observation(unit_id: int, token: str) -> str:
@@ -213,7 +247,12 @@ __CONTEXT__
   end
   assert(captured or completion~="" or s.pillaged or s.wall<r.city.wall or s.garrison<r.city.garrison or a and a.hp<r.actor.hp or r.removed,"CITY_EFFECT_UNCONFIRMED")
   assert(sameScope(r),"FINAL_SCOPE_CHANGED")
-  return "target:"..r.city.owner..":"..r.city.id.."|wall:"..r.city.wall.."->"..s.wall.."|garrison:"..r.city.garrison.."->"..s.garrison.."|owner:"..r.city.owner.."->"..s.owner.."|attacker_hp:"..r.actor.hp.."->"..(a and a.hp or 0)..vampire..(s.district and "|district:"..s.district.."|pillaged:"..tostring(s.pillaged) or completion)
+  local ram=""
+  if r.ramFacts and not captured and completion=="" and s.wallMax==r.city.wallMax then
+   local event=r.wallObserver and r.wallEvent==r.city.wall-s.wall and r.wallEvent
+   ram="|ram_context:"..r.actor.id..":"..r.ramFacts..":"..(event or "-")
+  end
+  return "target:"..r.city.owner..":"..r.city.id.."|wall:"..r.city.wall.."->"..s.wall.."|garrison:"..r.city.garrison.."->"..s.garrison.."|owner:"..r.city.owner.."->"..s.owner.."|attacker_hp:"..r.actor.hp.."->"..(a and a.hp or 0)..vampire..(s.district and "|district:"..s.district.."|pillaged:"..tostring(s.pillaged) or completion)..ram
  end)
  if ok then
   if r.air then detail=detail..(r.interceptor and "|interceptor:observed" or "|interceptor:unknown") end
@@ -230,6 +269,32 @@ def parse_city_attack(lines: list[str], unit_id: int, token: str) -> str | None:
         return None
     if not (re.fullmatch(r'target:\d+:\d+', row[3]) and all(re.fullmatch(l + r':\d+->\d+', v) for l, v in zip(('wall', 'garrison', 'owner', 'attacker_hp'), row[4:8]))):
         return None
+    ram = ""
+    if row[-1].startswith("ram_context:"):
+        if len(row) not in (9, 10) or len(row) == 10 and not valid_vampire_state(row[8], unit_id):
+            return None
+        fields = row.pop().split(":")
+        if len(fields) != 10 or not fields[1].isdecimal():
+            return None
+        actor = int(fields[1])
+        if (actor if unit_id >= 65536 else actor % 65536) != unit_id:
+            return None
+        binding = {"attacker": {"id": actor}, "target": {}, "mode": "MELEE"}
+        if not bind_siege(binding, *fields[2:-1]):
+            return None
+        before, after = map(int, row[4][5:].split("->"))
+        event = fields[-1]
+        if binding["target"]["wall_hp"] not in (None, before) or (
+                event != "-" and (before <= after or event != str(before - after))):
+            return None
+        support = binding["battering_ram"]
+        if support["eligibility"] == "candidate":
+            candidates = ",".join(map(str, support["units_with_wall_attack_ability"]))
+            value = binding["damage_to_walls"]
+            estimate = f"{value:g}" if value is not None else "unknown"
+            ram = (f"|ram_candidates_at_submit:{candidates}|wall_damage_estimate:{estimate}"
+                   f"|wall_damage_event:{event if event != '-' else 'unknown'}"
+                   "|ram_bonus:unknown|ram_contribution:unknown")
     extra = row[8:]
     if len(row) == 10 and row[8].startswith("district:"):
         if not re.fullmatch(r"district:DISTRICT_[A-Z0-9_]+", row[8]) or row[9] not in {"pillaged:true", "pillaged:false"}:
@@ -244,4 +309,4 @@ def parse_city_attack(lines: list[str], unit_id: int, token: str) -> str | None:
         extra.clear()
     if extra and (len(extra) != 1 or not valid_vampire_state(extra[0], unit_id)):
         return None
-    return f"UNIT_CITY_ATTACK_CONFIRMED|unit:{unit_id}|" + '|'.join(row[3:])
+    return f"UNIT_CITY_ATTACK_CONFIRMED|unit:{unit_id}|" + '|'.join(row[3:]) + ram
