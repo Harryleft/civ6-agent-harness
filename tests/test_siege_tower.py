@@ -53,3 +53,91 @@ end}
     assert 'now_at:20,17' in asyncio.run(GameState(conn).move_unit(6, 20, 17))
     assert conn.lua.eval('cityReads') == int(visible)
     assert conn.lua.eval('submissions') == 1
+
+
+@pytest.fixture
+def tower_pair():
+    from test_unit_formations import FormationConn
+
+    conn = FormationConn()
+    conn.lua.execute("""
+GameInfo.Units={[1]={UnitType='UNIT_MAN_AT_ARMS'},[2]={UnitType='UNIT_SIEGE_TOWER'}}
+guard,tower=units[196608],units[196609]
+tower.kind=2
+UnitManager.GetCommandTargets=function() return {units={}} end
+""")
+    return conn, GameState(conn)
+
+
+def test_escort_event_identifies_both_units_after_joint_move_and_turn_change(tower_pair):
+    conn, game = tower_pair
+    assert 'FORMATION_CONFIRMED' in asyncio.run(game.change_unit_formation(196608, 'link', 196609))
+    conn.lua.execute("""
+turn=turn+1
+tower.GetX=function()return 13 end;guard.GetX=tower.GetX
+""")
+    for uid, partner, name in [(196609, 196608, 'UNIT_MAN_AT_ARMS'), (196608, 196609, 'UNIT_SIEGE_TOWER')]:
+        report = asyncio.run(game.get_unit_formations(uid))
+        other = report['data']['escort_partner']
+        assert (other['id'], other['unit_type'], other['x']) == (partner, name, 13)
+        assert other['link_turn'] == report['identity']['turn'] - 1
+        assert other['evidence'] == 'enter_event_and_readback'
+    assert 'FORMATION_CONFIRMED' in asyncio.run(game.change_unit_formation(196608, 'unlink'))
+    assert asyncio.run(game.get_unit_formations(196609))['data']['escort_partner'] is None
+    assert conn.lua.eval('#submissions') == 2
+
+
+def test_copresence_and_counts_do_not_substitute_for_a_pair_event(tower_pair):
+    conn, game = tower_pair
+    conn.lua.execute('tower.count=2;guard.count=2')
+    report = asyncio.run(game.get_unit_formations(196609))
+    assert report['data']['escort_partner'] is None and 'escort_partner' in report['unknown_fields']
+    conn.lua.execute('Events.UnitEnterFormation.Fire(0,tower.id,0,guard.id)')
+    assert asyncio.run(game.get_unit_formations(196609))['data']['escort_partner']['id'] == 196608
+    conn.lua.execute('Events.UnitExitFormation.Fire(0,guard.id,0,tower.id)')
+    assert asyncio.run(game.get_unit_formations(196609))['data']['escort_partner'] is None
+    assert conn.lua.eval('#submissions') == 0
+
+
+@pytest.mark.parametrize('change', [
+    'seed=seed+1',
+    'turn=turn-1',
+    'guard.kind=3',
+    'guard.id=262144',
+    'guard.count=1',
+    'guard.GetOwner=function() return 1 end',
+    'guard.GetX=function() return 16 end',
+    'Events.UnitRemovedFromMap.Fire(0,guard.id)',
+    'tower.count=3;guard.count=3',
+])
+def test_escort_partner_is_withheld_on_conflict_and_stale_evidence_cannot_revive(tower_pair, change):
+    conn, game = tower_pair
+    assert 'FORMATION_CONFIRMED' in asyncio.run(game.change_unit_formation(196608, 'link', 196609))
+    conn.lua.execute('local g=guard;owner=g.GetOwner;x=g.GetX;' + change)
+    assert asyncio.run(game.get_unit_formations(196609))['data']['escort_partner'] is None
+    conn.lua.execute("""
+seed=719665280;turn=42;guard.kind=1;guard.id=196608;guard.count=2;tower.count=2
+guard.GetOwner=owner;guard.GetX=x
+""")
+    report = asyncio.run(game.get_unit_formations(196609))
+    assert report['data']['escort_partner'] is None
+    assert 'escort_partner' in report['unknown_fields']
+    assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('exit_observed', [True, False])
+def test_pending_link_cannot_be_confirmed_after_an_unrelated_relink(tower_pair, exit_observed):
+    conn, game = tower_pair
+    conn.lose_reply = True
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(game.change_unit_formation(196608, 'link', 196609))
+    if exit_observed:
+        conn.lua.execute('Events.UnitExitFormation.Fire(0,tower.id,0,guard.id)')
+    conn.lua.execute("""
+local newGuard={};for k,v in pairs(guard) do newGuard[k]=v end
+newGuard.id=196610;units[newGuard.id]=newGuard
+Events.UnitEnterFormation.Fire(0,tower.id,0,newGuard.id)
+""")
+    assert asyncio.run(game.get_unit_formations(196609))['data']['escort_partner']['id'] == 196610
+    assert asyncio.run(game.get_unit_formations(196608))['data']['escort_partner'] is None
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(game.change_unit_formation(196608, 'link', 196609))
+    assert conn.lua.eval('#submissions') == 1

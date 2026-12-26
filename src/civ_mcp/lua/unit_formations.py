@@ -39,6 +39,47 @@ end
 '''
 
 
+_ESCORT = r'''
+local function watchEscorts(r)
+ local t=__civmcpEscorts
+ if t and t.owner==r.owner and t.civ==r.civ and t.seed==r.seed and r.turn>=t.turn then
+  t.turn=r.turn;return t
+ end
+ wRetire(t);__civmcpEscorts=nil
+ wCheckEv({"UnitEnterFormation","UnitExitFormation","UnitRemovedFromMap"})
+ t={owner=r.owner,civ=r.civ,seed=r.seed,turn=r.turn,handlers={},partners={}}
+ local function forget(owner,id)
+  if owner~=t.owner or not scopeIndex(id) then return end
+  local old=t.partners[id]
+  if old then t.partners[old.id]=nil;t.partners[id]=nil end
+ end
+ local function exit(p1,a,p2,b)
+  forget(p1,a);forget(p2,b)
+ end
+ t.forget=forget
+ t.handlers.UnitExitFormation=exit
+ t.handlers.UnitRemovedFromMap=forget
+ t.handlers.UnitEnterFormation=function(p1,a,p2,b)
+  if __civmcpEscorts~=t then return end
+  exit(p1,a,p2,b)
+  if p1~=t.owner or p2~=t.owner or a==b then return end
+  pcall(function()
+   local now=wScope()
+   assert(now.owner==t.owner and now.civ==t.civ and now.seed==t.seed and now.turn>=t.turn)
+   local at=index(ownUnit(t.owner,a,true):GetType())
+   local bt=index(ownUnit(t.owner,b,true):GetType())
+   t.turn=now.turn
+   t.partners[a]={id=b,type=bt,turn=now.turn}
+   t.partners[b]={id=a,type=at,turn=now.turn}
+  end)
+ end
+ if not wArm(t) then wRetire(t);return end
+ __civmcpEscorts=t
+ return t
+end
+'''
+
+
 def _validate(unit_id, action=None, target_unit_id=None):
     if type(unit_id) is not int or unit_id < 0:
         raise ValueError("unit_id must be a nonnegative integer")
@@ -69,6 +110,7 @@ end
 local ok,err=pcall(function()
  local r=wScope();local u=ownUnit(r.owner,{unit_id});local f=facts(u)
  local lines={{"FORMATION_UNIT|"..unitRow(f)}}
+ local watching,t=pcall(watchEscorts,r)
  if f.count>1 then
   local function moves(method)
    local known,v=pcall(function() return wNonneg(u[method](u)) end)
@@ -105,10 +147,30 @@ local ok,err=pcall(function()
    for _,line in ipairs(optionLines) do lines[#lines+1]=line end
   end
  end
+ if watching and t and t.partners[f.id] then
+  local pair=t.partners[f.id]
+  local check,other=pcall(function()
+   assert(UI.IsGameCoreBusy()==false)
+   local unit=UnitManager.GetUnit(r.owner,pair.id%65536)
+   if not unit or index(unit:GetID())~=pair.id or index(unit:GetOwner())~=r.owner then
+    t.forget(r.owner,f.id);return
+   end
+   local partner=facts(unit)
+   local actor=facts(ownUnit(r.owner,f.id,true))
+   local original=t.partners[pair.id]
+   if t.partners[f.id]~=pair or not original or original.id~=f.id then return end
+   if actor.type~=original.type or partner.type~=pair.type or actor.count~=2 or partner.count~=2
+    or actor.x~=partner.x or actor.y~=partner.y then
+    t.forget(r.owner,f.id);return
+   end
+   if f.count==2 and f.type==actor.type and f.x==actor.x and f.y==actor.y then return partner end
+  end)
+  if check and other then lines[#lines+1]="FORMATION_PARTNER|"..pair.turn.."|"..unitRow(other) end
+ end
  assert(sameScope(r),"WORLD_CHANGED");print("FORMATION_SCOPE|"..r.owner.."|"..string.format("%.0f",r.turn).."|"..string.format("%.0f",r.seed).."|"..r.civ)
  for _,l in ipairs(lines)do print(l)end
 end)
-if not ok then print("FORMATION_ERROR|"..tostring(err))end''', _CTX)
+if not ok then print("FORMATION_ERROR|"..tostring(err))end''', _CTX, _ESCORT)
 
 
 def parse_options(lines: list[str]) -> dict:
@@ -130,7 +192,20 @@ def parse_options(lines: list[str]) -> dict:
                 values["naval_formation"] = {"standard": "standard", "corps": "fleet", "army": "armada", "-": "unknown"}[kind]
             return values
         data, unknown = unit_fields(unit[1:]) | {"actions": {}}, []
+        data["escort_partner"] = None
         if data["escort_unit_count"] > 1:
+            partners = [r.split("|") for r in lines if r.startswith("FORMATION_PARTNER|")]
+            if partners:
+                partner, = partners
+                other = unit_fields(partner[2:])
+                turn = int(partner[1])
+                if (other["id"] == data["id"] or other["escort_unit_count"] != 2
+                        or data["escort_unit_count"] != 2 or not 0 <= turn <= int(scope[2])
+                        or (other["x"], other["y"]) != (data["x"], data["y"])):
+                    raise ValueError("Invalid escort pair")
+                data["escort_partner"] = other | {"link_turn": turn, "evidence": "enter_event_and_readback"}
+            else:
+                unknown.append("escort_partner")
             movement, = [r.split("|")[1:] for r in lines if r.startswith("FORMATION_MOVES|")]
             for key, value in zip(("escort_moves_remaining", "escort_max_moves"), movement, strict=True):
                 data[key] = finite_num(value, minimum=0)
@@ -176,15 +251,27 @@ local ok,r,u,params=pcall(function()
  r.handlers,r.removed,r.formed={{}},{{}},{{}};assert(sameScope(r),"WORLD_CHANGED");return r,u,params
 end)
 if not ok then print("ERR:UNIT_FORMATION_REFUSED|"..tostring(r));print("{SENTINEL}");return end
+if action=="link" then pcall(watchEscorts,r) end
 local function bind(name,fn) wCheckEv({{name}},"EVENT_UNAVAILABLE:"..name);r.handlers[name]=function(...) if __civmcpFormation==r and r.entered and sameScope(r)then fn(...)end end;assert(Events[name].Add(r.handlers[name])~=false,"EVENT_UNAVAILABLE:"..name) end
 wRetire(__civmcpFormation);__civmcpFormation=r
 local armed,reason=pcall(function()
  bind("UnitCommandStarted",function(owner,id,command) if owner==r.owner and id==r.actor.id and command==r.command then r.started=true end end)
- if action=="link"or action=="unlink"then
-  bind(action=="link"and "UnitEnterFormation"or "UnitExitFormation",function(p1,id1,p2,id2)
-   if p1~=r.owner or p2~=r.owner or id1==id2 then return end
-   if action=="link"then if (id1==r.actor.id and id2==r.target.id)or(id2==r.actor.id and id1==r.target.id)then r.linked=true end
-   elseif id1==r.actor.id or id2==r.actor.id then r.linked=true end
+ if action=="link" then
+  local function involved(owner,id)
+   return owner==r.owner and (id==r.actor.id or id==r.target.id)
+  end
+  local function invalidate(p1,id1,p2,id2)
+   if r.linked and (involved(p1,id1) or involved(p2,id2)) then r.invalid=true end
+  end
+  bind("UnitExitFormation",invalidate)
+  bind("UnitRemovedFromMap",function(owner,id) invalidate(owner,id) end)
+  bind("UnitEnterFormation",function(p1,id1,p2,id2)
+   if id1~=id2 and involved(p1,id1) and involved(p2,id2) then r.linked=true
+   else invalidate(p1,id1,p2,id2) end
+  end)
+ elseif action=="unlink" then
+  bind("UnitExitFormation",function(p1,id1,p2,id2)
+   if p1==r.owner and p2==r.owner and id1~=id2 and (id1==r.actor.id or id2==r.actor.id) then r.linked=true end
   end)
  else
   bind(action=="corps"and "UnitFormCorps"or "UnitFormArmy",function(owner,id) if owner==r.owner and (id==r.actor.id or id==r.target.id)then r.formed[id]=true end end)
@@ -204,7 +291,7 @@ local valid,actorOrError=pcall(function()
 end)
 if not valid then wRetire(r);print("ERR:UNIT_FORMATION_REFUSED|"..tostring(actorOrError));print("{SENTINEL}");return end
 r.entered=true;r.returned=UnitManager.RequestCommand(actorOrError,r.command,params)~=false
-print("OK:UNIT_FORMATION_REQUESTED|"..r.actor.id.."|"..action)''', _CTX)
+print("OK:UNIT_FORMATION_REQUESTED|"..r.actor.id.."|"..action)''', _CTX, _ESCORT)
 
 
 def build_confirmation(unit_id: int, action: str, target_unit_id: int | None, token: str) -> str:
