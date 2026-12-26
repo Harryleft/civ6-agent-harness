@@ -6,6 +6,7 @@ from lupa.lua51 import LuaRuntime, LuaError as NativeLuaError
 
 from civ_api import GameState
 from civ_api import LuaError
+from civ_api import build_fortify_unit, build_unit_readiness_query
 
 
 class ReadyConn:
@@ -81,8 +82,6 @@ end
 
 
 def test_fortify_operation_requires_matching_unit_and_operation():
-    from civ_mcp.lua.units import build_fortify_unit, build_unit_readiness_query
-
     conn = ReadyConn()
     conn.lua.execute("""
 deferred=true

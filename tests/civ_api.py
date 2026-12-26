@@ -193,6 +193,8 @@ from civ_mcp.lua.trade import build_observer_install, build_trade_deal_receipt
 from civ_mcp.lua.trader_actions import parse_trader_confirmation
 from civ_mcp.lua.turn_readiness import build_turn_readiness_query
 from civ_mcp.lua.units import (
+    build_fortify_unit,
+    build_unit_readiness_query,
     observe_threat_scan_response,
     observe_units_response,
     parse_combat_estimate,

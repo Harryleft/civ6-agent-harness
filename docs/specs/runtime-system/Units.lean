@@ -23,13 +23,15 @@ theorem notReadyExact (raw : Returns) :
   | flag b => cases b <;> decide
   | _ => simp [asBool]
 
-def Activity (k : Kind) (a : Activities) : Prop :=
+def Activity (k : Kind) (a : Activities) (label : String) : Prop :=
   ∃ num, a.observed = some num ∧
-    ((k = .skip ∧ a.hold = some num) ∨ (k = .fortify ∧ a.sleep = some num))
+    (((k = .skip ∧ a.hold = some num) ∨ (k = .fortify ∧ a.sleep = some num)) ∨
+      (a.started = true ∧ (a.operation = some num ∨ a.hold = some num ∨
+        (label = "FORTIFIED" ∧ a.sentry = some num))))
 
-theorem activityExact (k : Kind) (a : Activities) :
-    matched k a = true ↔ Activity k a := by
-  cases k <;> cases hh : a.hold <;> cases hs : a.sleep <;> simp [matched,Activity,hh,hs]
+theorem activityExact (k : Kind) (a : Activities) (label : String) :
+    matched k a label = true ↔ Activity k a label := by
+  cases k <;> cases h : a.observed <;> simp [matched,Activity,h]
 
 def Identified (r : Binding) (token owner : String) (n : Nat) : Prop :=
   r.rows = 1 ∧ r.width = n ∧ r.token = token ∧ r.owner = owner ∧
@@ -44,7 +46,7 @@ theorem boundUnit (r : Binding) (token owner : String) (n : Nat) :
 theorem readinessExact (k : Kind) (a : Activities) (r : Binding) (token owner : String)
     (ready busy : Returns) (label : String) :
     readiness k a r token owner ready busy label = true ↔
-      Activity k a ∧ Identified r token owner 7 ∧ ReturnsBool ready false ∧
+      Activity k a label ∧ Identified r token owner 7 ∧ ReturnsBool ready false ∧
       ReturnsBool busy false ∧
       ((k = .skip ∧ label = "SKIPPED") ∨
         (k = .fortify ∧ (label = "FORTIFIED" ∨ label = "SLEEPING"))) := by

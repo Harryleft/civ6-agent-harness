@@ -22,11 +22,18 @@ inductive Kind where | skip | fortify deriving DecidableEq
 structure Activities where
   hold : Option Int
   sleep : Option Int
+  operation : Option Int
+  sentry : Option Int
   observed : Option Int
+  started : Bool
 
-def matched (k : Kind) (a : Activities) : Bool :=
+def matched (k : Kind) (a : Activities) (label : String) : Bool :=
   let want := if k == .skip then a.hold else a.sleep
-  want.isSome && a.observed == want
+  match a.observed with
+  | some n => want == some n ||
+      (a.started && (a.operation == some n || (a.hold == some n ||
+        (label == "FORTIFIED" && a.sentry == some n))))
+  | _ => false
 
 structure Binding where
   rows : Nat
@@ -43,7 +50,7 @@ def bound (r : Binding) (token owner : String) (n : Nat) : Bool :=
 
 def readiness (k : Kind) (a : Activities) (r : Binding) (token owner : String)
     (ready busy : Returns) (label : String) : Bool :=
-  matched k a && bound r token owner 7 &&
+  matched k a label && bound r token owner 7 &&
     readyText ready == "ready:false" && ("busy:" ++ coreText busy) == "busy:false" &&
     (if k == .skip then label == "SKIPPED" else label == "FORTIFIED" || label == "SLEEPING")
 

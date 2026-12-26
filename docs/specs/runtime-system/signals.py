@@ -62,23 +62,42 @@ end""",
     ]:
         assert code.count(units._LUA_CORE_BUSY) == 1
         assert code.count("coreBusyText()") == count + 1
-    ready = units.build_unit_readiness_query(1, "fortify", "t")
-    (fragment,) = re.findall(
-        r" local busy=coreBusyText\(\)\n(.*?)\nend\n", ready, re.DOTALL
-    )
-    hold, sleep = re.fullmatch(
-        r""" local matched,observed=pcall\(function\(\)
+    # 用带代次的完整编号核对槽位查询，读回仍必须匹配原始单位和命令。
+    ready = units.build_unit_readiness_query(65537, "fortify", "t")
+    assert """local function scopeInteger(value)
+ return type(value)=="number" and value==value and math.abs(value)<math.huge and value==math.floor(value)
+end""" in ready
+    prefix = units.W_CORE + units._LUA_CORE_BUSY + units._LUA_UNIT_READINESS
+    activity = re.fullmatch(
+        r"""local me=Game\.GetLocalPlayer\(\); local r,u=__civmcpReadinessRequest,UnitManager\.GetUnit\(me,1\)
+if r and r\.token=="t" and r\.kind=="fortify" and r\.returned==true and sameScope\(r\)
+ and u and u:GetOwner\(\)==me and r\.id==u:GetID\(\) then
+ local busy=coreBusyText\(\)
+ local matched,observed=pcall\(function\(\)
   local expected
-  if r.kind=="skip" then expected=ActivityTypes.ACTIVITY_(\w+)
-  elseif r.kind=="fortify" then expected=ActivityTypes.ACTIVITY_(\w+) end
-  return type\(expected\)=="number" and expected%1==0 and UnitManager.GetActivityType\(u\)==expected
+  if r\.kind=="skip" then expected=ActivityTypes\.ACTIVITY_(\w+)
+  elseif r\.kind=="fortify" then expected=ActivityTypes\.ACTIVITY_(\w+) end
+  local actual=UnitManager\.GetActivityType\(u\)
+  if scopeInteger\(expected\) and actual==expected then return true end
+  -- [^\n]*
+  if r\.started~=true or not scopeInteger\(actual\) then return false end
+  return actual==ActivityTypes\.ACTIVITY_(\w+) or actual==ActivityTypes\.ACTIVITY_(\w+)
+   or \(r\.label==("\w+") and actual==ActivityTypes\.ACTIVITY_(\w+)\)
  end\)
  if matched and observed==true then
+  if busy=="false" and unitReady\(u\)==false then wRetire\(r\) end
   print\("READINESS\|"\.\.r\.token\.\."\|"\.\.r\.owner\.\."\|"\.\.r\.id\.\."\|ready:"\.\.tostring\(unitReady\(u\)\)\.\."\|busy:"\.\.busy\.\."\|result:"\.\.r\.label\)
- end""",
-        fragment,
-    ).groups()
-    activities = {"HOLD": "hold", "SLEEP": "sleep"}
+ else
+  local ok,act=pcall\(function\(\) return UnitManager\.GetActivityType\(u\) end\)
+  print\("READINESS_OBSERVED\|activity:"\.\.tostring\(ok and act\)\.\."\|started:"\.\.tostring\(r\.started==true\)\.\."\|ready:"\.\.tostring\(unitReady\(u\)\)\)
+ end
+end
+print\("---END---"\)""",
+        ready.removeprefix(prefix).strip(),
+    )
+    assert activity, "单位就绪查询已变更，请复核活动状态和原生事件条件"
+    hold, sleep, operation, waiting, label, sentry = activity.groups()
+    activities = {"HOLD": "hold", "SLEEP": "sleep", "OPERATION": "operation", "SENTRY": "sentry"}
     cancel = units.build_cancel_unit_move_query(1, "t")
     assert (
         """ local busy=coreBusyText()
@@ -138,11 +157,18 @@ inductive Kind where | skip | fortify deriving DecidableEq
 structure Activities where
   hold : Option Int
   sleep : Option Int
+  operation : Option Int
+  sentry : Option Int
   observed : Option Int
+  started : Bool
 
-def matched (k : Kind) (a : Activities) : Bool :=
+def matched (k : Kind) (a : Activities) (label : String) : Bool :=
   let want := if k == .skip then a.{activities[hold]} else a.{activities[sleep]}
-  want.isSome && a.observed == want
+  match a.observed with
+  | some n => want == some n ||
+      (a.started && (a.{activities[operation]} == some n || (a.{activities[waiting]} == some n ||
+        (label == {label} && a.{activities[sentry]} == some n))))
+  | _ => false
 
 structure Binding where
   rows : Nat
@@ -159,7 +185,7 @@ def bound (r : Binding) (token owner : String) (n : Nat) : Bool :=
 
 def readiness (k : Kind) (a : Activities) (r : Binding) (token owner : String)
     (ready busy : Returns) (label : String) : Bool :=
-  matched k a && bound r token owner 7 &&
+  matched k a label && bound r token owner 7 &&
     readyText ready == {want_ready} && ("busy:" ++ coreText busy) == {want_busy} &&
     (if k == .skip then label == "SKIPPED" else label == "FORTIFIED" || label == "SLEEPING")
 
@@ -189,8 +215,10 @@ def mutations(work, lean, generated):
             ('| _ => "unknown"', '| _ => "false"', "idleExact"),
             ('| _ => "ready:nil"', '| _ => "ready:false"', "notReadyExact"),
             ("a.hold else a.sleep", "a.sleep else a.hold", "activityExact"),
+            ("a.started &&", "true &&", "activityExact"),
+            ('label == "FORTIFIED" && a.sentry', 'label == "SLEEPING" && a.sentry', "activityExact"),
             ("r.rows == 1", "r.rows != 1", "boundUnit"),
-            ("matched k a && bound", "matched k a || bound", "readinessExact"),
+            ("matched k a label && bound", "matched k a label || bound", "readinessExact"),
             ("| none => false", "| none => true", "destinationExact"),
             ("now == origin", "now != origin", "cancelExact"),
             ("n > 4294967295", "n > 4294967296", "rosterExact"),
