@@ -51,7 +51,21 @@ local function previewStart(unit)
  previewTargetFacts=previewCity and previewCityFacts(previewCity) or previewUnitFacts(previewEnemy)
  assert(previewTargetFacts[3]=={x} and previewTargetFacts[4]=={y},"target position changed");previewCheckWar()
 end
-local function previewAvailability(mode) previewMode=mode;if previewActorFacts[10]<=0 then return previewRefusal("NO_MOVES") end;if previewActorFacts[11]==0 then return previewRefusal("NO_ATTACKS_REMAINING") end end
+local function previewAvailability(mode) previewMode=mode;if mode~="AIR" and previewActorFacts[10]<=0 then return previewRefusal("NO_MOVES") end;if previewActorFacts[11]==0 then return previewRefusal("NO_ATTACKS_REMAINING") end end
+local function previewAir(unit,range,params)
+ local op=UnitOperationTypes.AIR_ATTACK
+ if not scopeInteger(CombatTypes.AIR) or CombatResultParameters.COMBAT_TYPE==nil or op==nil or not range then
+  return "ESTIMATE_UNKNOWN|air preview unavailable"
+ end
+ local dist=wInt(Map.GetPlotDistance(unit:GetX(),unit:GetY(),{x},{y}),0)
+ if dist>range then return previewRefusal("OUT_OF_RANGE") end
+ local war=CombatManager.IsAttackChangeWarState(unit:GetComponentID(),{x},{y})
+ if war~=nil and type(war)~="table" then return "ESTIMATE_UNKNOWN|war state unavailable" end
+ if war and next(war) then return previewRefusal("WAR_STATE_CHANGE") end
+ local allowed=UnitManager.CanStartOperation(unit,op,nil,params)
+ if type(allowed)~="boolean" then return "ESTIMATE_UNKNOWN|native air eligibility unavailable" end
+ if not allowed then return previewRefusal("AIR_TARGET_UNAVAILABLE") end
+end
 local function previewBind(enemy,city,defHP) assert((city and "city" or "unit")==previewTargetKind,"target kind changed");previewSame(city and previewCityFacts(city) or previewUnitFacts(enemy),previewTargetFacts);assert(defHP==previewTargetFacts[6],"target HP changed before simulation") end
 local function previewFinish(mode)
  assert(sameScope(previewScope),"world or turn changed or unavailable");assert(UI.IsGameCoreBusy()==false,"core state changed or unavailable")
@@ -69,7 +83,7 @@ end
 
 def parse_binding(lines: list[str], token: str, unit_id: int, x: int, y: int, owner: int) -> dict | None:
     p = one_row(lines, 'COMBAT_PREVIEW_BINDING|', 20)
-    if not p or p[1] != token or p[2] not in {'MELEE', 'RANGED', 'BOMBARD'} or p[10] not in {'unit', 'city'}:
+    if not p or p[1] != token or p[2] not in {'MELEE', 'RANGED', 'BOMBARD', 'AIR'} or p[10] not in {'unit', 'city'}:
         return None
     idx = (3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17)
     if any(not re.fullmatch(r'\d+', p[i]) for i in idx):
@@ -87,6 +101,6 @@ def parse_binding(lines: list[str], token: str, unit_id: int, x: int, y: int, ow
 def parse_refusal(line: str, token: str) -> str | None:
     f = line.split('|')
     if (len(f) != 4 or f[0] != 'COMBAT_PREVIEW_INELIGIBLE' or f[1] != token
-            or f[2] not in {'NO_MOVES', 'NO_ATTACKS_REMAINING', 'RANGED_TARGET_UNAVAILABLE', 'ZOC', 'ATTACK_BLOCKED', 'ATTACK_DEFERRED'}):
+            or f[2] not in {'NO_MOVES', 'NO_ATTACKS_REMAINING', 'RANGED_TARGET_UNAVAILABLE', 'AIR_TARGET_UNAVAILABLE', 'OUT_OF_RANGE', 'WAR_STATE_CHANGE', 'ZOC', 'ATTACK_BLOCKED', 'ATTACK_DEFERRED'}):
         return None
     return f[2] + (': ' + f[3] if f[3] else '')

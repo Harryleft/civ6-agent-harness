@@ -1,8 +1,9 @@
 import re
 
+from civ_mcp.lua._query_lib import LUA_AIR_INTERCEPTOR
 from civ_mcp.lua._witness import SENTINEL, W_CORE, j, one_row
 
-_CONTEXT = W_CORE + '''
+_CONTEXT = W_CORE + LUA_AIR_INTERCEPTOR + '''
 local function siegeComponent(o,kind) local c=o:GetComponentID();assert(type(c)=="table" and c.type==kind and scopePlayer(c.player) and scopeIndex(c.id),"COMPONENT_UNKNOWN");return {type=c.type,player=c.player,id=c.id} end
 local function siegeSame(a,b) return type(a)=="table" and a.type==b.type and a.player==b.player and a.id==b.id end
 local function eqFields(a,b,keys,err) for _,k in ipairs(keys) do assert(a[k]==b[k],err) end end
@@ -86,10 +87,10 @@ __CONTEXT__
   local prior=__civmcpSiege;assert(not prior or prior.closed,"PRIOR_SIEGE_UNRESOLVED")
   local r=wScope(me,{token=__TOKEN__,x=__X__,y=__Y__,handlers={},melee=not isRanged and not isAir,range=attackRange})
   r.actor=siegeActor(unit);assert(r.actor.id%65536==__UNIT__%65536 and (__UNIT__<65536 or r.actor.id==__UNIT__),"ACTOR_CHANGED");r.city=siegeCity(r.x,r.y)
-  if unitInfo.UnitType=="UNIT_GIANT_DEATH_ROBOT" and r.city.wall==0 and r.city.garrison==0 and Map.GetPlotDistance(r.actor.x,r.actor.y,r.x,r.y)==1 then r.melee=true end
+  if gdrCityCapture(unitInfo.UnitType,r.city.wall,r.city.garrison,dist) then r.melee=true end
   assert(r.melee or r.city.wall>0 or r.city.garrison>0,"CITY_ALREADY_DEFEATED")
   if r.melee then r.operation=UnitOperationTypes.MOVE_TO
-  elseif isAir then r.operation=UnitOperationTypes.AIR_ATTACK
+  elseif isAir then r.operation=UnitOperationTypes.AIR_ATTACK;r.air=true
   else r.operation=UnitOperationTypes.RANGE_ATTACK end
   assert(r.operation~=nil,"OPERATION_UNKNOWN")
   r.params={[UnitOperationTypes.PARAM_X]=r.x,[UnitOperationTypes.PARAM_Y]=r.y}
@@ -104,7 +105,11 @@ __CONTEXT__
  r.handlers.CombatVisEnd=function(data)
   if __civmcpSiege~=r or not r.entered or not sameScope(r) then return end
   local function m(k,c) local s=type(data)=="table" and data[k];return type(s)=="table" and s.componentType==c.type and s.playerID==c.player and s.componentID==c.id end
-  if m(CombatVisType.ATTACKER,r.actor.component) then if m(CombatVisType.DEFENDER,r.city.center) then r.combat=true else r.invalid=true end end
+  if m(CombatVisType.ATTACKER,r.actor.component) then
+   if not m(CombatVisType.DEFENDER,r.city.center) then r.invalid=true;return end
+   r.combat=true
+   if isAir then observeInterceptor(r,data) end
+  end
  end
  r.handlers.UnitRemovedFromMap=function(owner,id)
   if id==r.actor.id and wOwnerEvent(r,__civmcpSiege,owner) then r.removed=true end
@@ -150,7 +155,9 @@ __CONTEXT__
   assert(sameScope(r),"FINAL_SCOPE_CHANGED")
   return "target:"..r.city.owner..":"..r.city.id.."|wall:"..r.city.wall.."->"..s.wall.."|garrison:"..r.city.garrison.."->"..s.garrison.."|owner:"..r.city.owner.."->"..s.owner.."|attacker_hp:"..r.actor.hp.."->"..(a and a.hp or 0)..(terminalCaptured and "|completion:terminal_conquest" or "")
  end)
- if ok then r.closed=true;wRetire(r);print("UNIT_CITY_ATTACK_CONFIRMED|"..r.token.."|__UNIT__|"..detail)
+ if ok then
+  if r.air then detail=detail..(r.interceptor and "|interceptor:observed" or "|interceptor:unknown") end
+  r.closed=true;wRetire(r);print("UNIT_CITY_ATTACK_CONFIRMED|"..r.token.."|__UNIT__|"..detail)
  else print("UNIT_CITY_ATTACK_OBSERVED|"..r.token.."|"..tostring(detail)) end
  print("__END__");return
 end
@@ -163,6 +170,6 @@ def parse_city_attack(lines: list[str], unit_id: int, token: str) -> str | None:
         return None
     if not (re.fullmatch(r'target:\d+:\d+', row[3]) and all(re.fullmatch(l + r':\d+->\d+', v) for l, v in zip(('wall', 'garrison', 'owner', 'attacker_hp'), row[4:8]))):
         return None
-    if len(row) == 9 and row[8] != 'completion:terminal_conquest':
+    if len(row) == 9 and row[8] not in {'completion:terminal_conquest', 'interceptor:observed', 'interceptor:unknown'}:
         return None
     return f"UNIT_CITY_ATTACK_CONFIRMED|unit:{unit_id}|" + '|'.join(row[3:])

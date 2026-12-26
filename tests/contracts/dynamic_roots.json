@@ -45,6 +45,7 @@
     "activate_great_person",
     "add_belief",
     "air_action",
+    "air_pillage",
     "alert_unit",
     "allows_incoming_trade_world",
     "appoint_governor",
@@ -158,6 +159,7 @@
     "parse_congress",
     "patronize_great_person",
     "pillage_unit",
+    "priority_target",
     "promote_governor",
     "promote_unit",
     "propose_peace",
@@ -1021,6 +1023,16 @@
       "name": "quick_confirmation",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_mutation_entry_audit.py::quick_confirmation"
+    },
+    {
+      "name": "sub",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_nuclear_submarine_state.py::sub"
+    },
+    {
+      "name": "sub_rules",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_nuclear_submarine_state.py::sub_rules"
     },
     {
       "name": "short_confirmation",

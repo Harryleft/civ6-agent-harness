@@ -68,6 +68,17 @@ local function routesFor(owner)
  return result
 end
 """
+# CombatVisEnd distinguishes an interceptor from anti-air fire. Only record
+# participation for the matched engagement, never the hidden unit's identity.
+LUA_AIR_INTERCEPTOR = """
+local function observeInterceptor(r,data)
+ local key=CombatVisType.INTERCEPTOR
+ if key==nil or key==CombatVisType.ANTI_AIR or key==CombatVisType.DEFENDER or key==CombatVisType.ATTACKER then return end
+ local src=data[key]
+ if type(src)=="table" and src.componentType==ComponentType.UNIT and scopePlayer(src.playerID)
+  and src.playerID~=r.owner and scopeIndex(src.componentID) then r.interceptor=true end
+end
+"""
 LUA_COMBAT_VISIBILITY = """
 local function combatUnitVisible(me, unit)
  local ok,visible=pcall(function() return PlayersVisibility[me]:IsUnitVisible(unit) end)

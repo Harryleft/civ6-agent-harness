@@ -82,8 +82,13 @@ class CombatEvidence:
                 health = "|attacker_hp:unknown"
                 if before and hp.isdecimal() and metadata.get("busy") == "false":
                     health = f"|attacker_hp:{before[1]}->{hp}"
+            interception = ""
+            if receipt.startswith("AIR_ATTACK|"):
+                events = [line for line in rows if line.startswith("AIR_INTERCEPTOR|")]
+                matched = self.siege_token and events == [f"AIR_INTERCEPTOR|{self.siege_token}"]
+                interception = "|interceptor:observed" if matched else "|interceptor:unknown"
             observed = _format_attack_followup([target_line] if target_line else [], attacker_owner=self.owner)
-            return receipt + damage + health + "\n  Post-combat: " + observed
+            return receipt + damage + health + interception + "\n  Post-combat: " + observed
         return None
 
     def _city_attack_witness(self, rows: list[str], metadata_before: dict[str, int]) -> bool:

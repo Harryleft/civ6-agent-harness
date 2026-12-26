@@ -2,6 +2,38 @@ from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, j, one_row
 
 
+# Appended only for aircraft. An unknown list must not look like zero eligible bases.
+LUA_REBASE_ADVICE = LUA_DENSE_LEN + """
+local function rebaseAdvice(u,info,x,y)
+ if not info or info.Domain~="DOMAIN_AIR" then return end
+ local bases=observed(function()
+  local op=UnitOperationTypes.REBASE
+  if not integer(op) or UI.IsGameCoreBusy()~=false then return end
+  if info.IgnoreMoves~=true and info.IgnoreMoves~=1 and u:GetMovesRemaining()<=0 then return A() end
+  local plots=UnitManager.GetOperationTargets(u,op)[UnitOperationResults.PLOTS]
+  if not _denseLen(plots) then return end
+  local seen,out={},A()
+  for _,idx in ipairs(plots) do
+   if not integer(idx) or idx<0 or seen[idx] then return end
+   seen[idx]=true
+   local plot=Map.GetPlotByIndex(idx)
+   if not plot or plot:GetIndex()~=idx then return end
+   local tx,ty=plot:GetX(),plot:GetY()
+   if not integer(tx) or not integer(ty) or tx<0 or ty<0 then return end
+   if tx~=x or ty~=y then
+    local params={[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty}
+    local allowed=UnitManager.CanStartOperation(u,op,nil,params)
+    if type(allowed)~="boolean" then return end
+    if allowed then out[#out+1]=A({tx,ty}) end
+   end
+  end
+  return out
+ end)
+ return bases or NULL
+end
+"""
+
+
 def build_rebase(unit_id: int, x: int, y: int, token: str) -> str:
     return emit(f'''
 local token={j(token)}

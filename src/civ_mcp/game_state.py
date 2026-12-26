@@ -27,7 +27,7 @@ from civ_mcp.gate import Gate
 from civ_mcp.game_lifecycle import DiplomacyViewCleanup, PopupAttempt
 from civ_mcp.lua import (
     air_actions, archaeology, cities, city_decisions, coastal_raid, combat_preview, contribution, convert_barbarians, diplomacy_close, espionage,
-    great_people, inquisition, map as map_queries, national_parks, notifications, pillage, public_reports, rebase,
+    great_people, inquisition, map as map_queries, national_parks, notifications, pillage, priority_target, public_reports, rebase,
     guru, relationships, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, rock_band_name, spread_followers,
     military_engineer, spy_assignments, tile_actions, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
 )
@@ -55,13 +55,13 @@ UNREGISTERED_CHECKPOINT_HINT = (
     "Ordinary reload and recovery require a verified checkpoint from the current run. For an authorized historical test, use save load from the main menu with the original --source-run and --sha256."
 )
 _AUDITED_GAME_METHODS = frozenset({
-    "activate_great_person", "air_action", "add_belief", "alert_unit", "appoint_governor", "assign_governor", "attack_unit", "automate_explore",
+    "activate_great_person", "air_action", "add_belief", "air_pillage", "alert_unit", "appoint_governor", "assign_governor", "attack_unit", "automate_explore",
     "repair_route", "clear_contamination", "district_production", "building_production",
     "build_route", "cancel_unit_move", "change_government", "change_unit_formation", "choose_artifact", "choose_dedication",
     "choose_pantheon", "city_attack", "close_diplomacy_session", "coastal_raid_unit", "concert", "condemn_heretic", "convert_barbarians", "delete_unit", "designate_park", "diplomacy_respond",
     "evangelize_belief", "excavate_unit", "execute_lua", "form_alliance", "fortify_unit", "found_city", "found_religion", "heal_unit",
     "improve_tile", "kill_game", "launch_game", "launch_inquisition", "load_game_save", "load_save", "make_trade_route",
-    "move_unit", "name_rock_band", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_unit",
+    "move_unit", "name_rock_band", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_unit", "priority_target",
     "promote_governor", "promote_unit", "propose_peace", "propose_trade", "purchase_item", "purchase_tile",
     "queue_wc_votes", "rebase_unit", "recruit_great_person", "reject_great_person", "religious_attack", "religious_heal", "review_governor_idle",
     "reload_game_save", "remove_feature", "remove_heresy", "remove_improvement", "repair_improvement",
@@ -906,6 +906,22 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         )
 
     @_guard_pending_mutation
+    async def air_pillage(self, unit_id: int, target_x: int, target_y: int) -> str:
+        from civ_mcp.lua import air_pillage
+
+        if _bad_ints(unit_id, target_x, target_y):
+            return "Error: INVALID_AIR_PILLAGE_INTENT|Expected original aircraft ID and nonnegative plot coordinates."
+        target = (target_x, target_y)
+        return await self._submit_witness(
+            "air_pillage", ("unit", unit_id), tag="AIR_PILLAGE", tool="unit_action", entrypoint="air_pillage",
+            intent=target, details={"target": target}, token_detail=True, scoped=True,
+            build_query=lambda _, t: air_pillage.build_air_pillage_query(unit_id, *target, t),
+            build_submit=lambda t: air_pillage.build_air_pillage(unit_id, *target, t),
+            confirm=lambda rows, scope, t: air_pillage.confirm(rows, scope.owner, unit_id, *target, t),
+            guidance="Repeat the original air_pillage request to confirm only. ",
+        )
+
+    @_guard_pending_mutation
     async def rebase_unit(self, unit_id: int, target_x: int, target_y: int) -> str:
         if _bad_ints(unit_id, target_x, target_y):
             return "Error: INVALID_REBASE_INTENT|Expected the original unit ID and nonnegative integer base coordinates."
@@ -1737,6 +1753,19 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             intent=(), token_detail=True, build_query=lambda t: guru.build_heal_query(unit_id, t),
             build_submit=lambda t: guru.build_heal(unit_id, t), confirm=lambda r, t: guru.parse_heal(r, unit_id, t),
             guidance="While pending, repeat religious_heal with the original Guru ID to confirm only. ",
+        )
+
+    @_guard_pending_mutation
+    async def priority_target(self, unit_id: int, target_x: int, target_y: int) -> str:
+        if _bad_ints(unit_id, target_x, target_y):
+            return "Error: INVALID_PRIORITY_TARGET|Expected full unit ID and nonnegative coordinates."
+        return await self._submit_witness(
+            "priority_target", ("unit", unit_id), tag="PRIORITY_TARGET", tool="unit_action", entrypoint="priority_target",
+            intent=(target_x, target_y), details={"target": (target_x, target_y)}, token_detail=True,
+            build_query=lambda t: priority_target.build_query(unit_id, target_x, target_y, t),
+            build_submit=lambda t: priority_target.build_submit(unit_id, target_x, target_y, t),
+            confirm=lambda rows, t: priority_target.confirm(rows, unit_id, target_x, target_y, t),
+            guidance="Repeat the original priority_target with the same coordinates to confirm only. ",
         )
 
     @_guard_pending_mutation

@@ -122,6 +122,8 @@ _SPECS: dict[str, tuple] = {
              _ua("religious-heal", "Spend a Guru charge to heal self and adjacent friendly religious units. No target coordinates."),
              ("coastal-raid-targets", "get_coastal_raid_targets", "List visible native raid targets for this unit without starting a war.", (_EU,)),
              _ua("coastal-raid", "Raid a visible target from coastal-raid-targets. Confirm the effect before another order."),
+             _ua("air-pillage", "Strike a visible, unoccupied hostile improvement or district listed for air_pillage."),
+             _ua("priority-target", "Use the native priority command to attack a visible support unit on a native priority target tile."),
              _ua("attack", "Attack a visible hostile unit or city; city combat confirms defense damage or capture."),
              *((n, "unit_action", f"{n.capitalize()} one unit." if n != "heal" else "Fortify one unit until healed.", (_EU, _ACT("unit_action", n)), {"action": n}) for n in ("skip", "fortify", "heal")),
              _ua("improve", "Build on the unit's tile, or supply --x and --y for adjacent construction such as a mountain tunnel."),

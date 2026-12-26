@@ -54,8 +54,10 @@ UnitInfo = _dto('UnitInfo', (
     'max_health: int; combat_strength: int | None = 0; ranged_strength: int | None = 0; build_charges: int = 0; targets: list[str] = []; '
     "needs_promotion: bool | None = None; can_upgrade: bool | None = False; upgrade_target: str = ''; upgrade_cost: int = 0; "
     "valid_improvements: list[str] = []; religion: str = ''; ready_to_move: bool | None = None; action_charges: int | None = None; game_over: bool = False; upgrade_resource: dict | None = None; "
-    "religious_heal_charges: int | None = None; base_anti_air_strength: int | None = None; spread_charges: int | None = None; native_can_spread: bool | None = None; "
-    "park_candidates: list[dict] | None = None; can_designate_park: bool | None = None"
+    "religious_heal_charges: int | None = None; base_anti_air_strength: int | None = None; spread_charges: int | None = None; native_can_spread: bool | None = None; priority_targets: list[dict] | None = None; air_status: dict | None = None; "
+    "park_candidates: list[dict] | None = None; can_designate_park: bool | None = None; "
+    "rebase_targets: list[list[int]] = []; rebase_targets_known: bool | None = None; "
+    "naval_raider_passives: dict[str, bool | None] | None = None"
 ))
 CapturedSpy = _dto('CapturedSpy', 'owner: int; holder: int; name: str; name_index: int; rank: int; local_player_id: int; game_over: bool = False')
 SpyInfo = _dto('SpyInfo', (

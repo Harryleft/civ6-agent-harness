@@ -92,13 +92,13 @@ AIR_ACTIONS = MappingProxyType({
 })
 WMD_TYPES = MappingProxyType({"nuclear_strike": "WMD_NUCLEAR_DEVICE", "thermonuclear_strike": "WMD_THERMONUCLEAR_DEVICE"})
 _UNIT_OVERRIDES = {
-    "move": _XY, "rebase": _XY, "coastal_raid": _XY, "attack": _XY, "religious_attack": _XY, "spread_religion": ActionArguments(optional_coordinates=True),
+    "move": _XY, "rebase": _XY, "coastal_raid": _XY, "air_pillage": _XY, "attack": _XY, "priority_target": _XY, "religious_attack": _XY, "spread_religion": ActionArguments(optional_coordinates=True),
     "improve": ActionArguments(("improvement",), True, "improve requires improvement name (e.g. IMPROVEMENT_FARM). To repair a pillaged improvement, use action='repair' instead."),
     "trade_route": ActionArguments(("target_x", "target_y"), False, "trade_route requires target_x and target_y of destination city"),
     "teleport": ActionArguments(("target_x", "target_y"), False, "teleport requires target_x and target_y of the destination city"),
 }
 UNIT_ACTIONS = MappingProxyType({n: _UNIT_OVERRIDES.get(n, _NONE) for n in (
-    "move rebase coastal_raid cancel_move pillage attack fortify skip found_city improve repair remove_improvement remove_feature build_route repair_route clear_contamination district_production building_production "
+    "move rebase coastal_raid air_pillage cancel_move pillage attack priority_target fortify skip found_city improve repair remove_improvement remove_feature build_route repair_route clear_contamination district_production building_production "
     "automate heal alert sleep wake delete trade_route excavate concert activate sacrifice_charges teleport spread_religion evangelize_belief launch_inquisition "
     "condemn_heretic remove_heresy religious_attack convert_barbarians religious_heal designate_park").split()} | dict.fromkeys((*AIR_ACTIONS, *WMD_TYPES), _XY))
 CITY_ACTIONS = MappingProxyType({"attack": _XY, **{n: _NONE for n in ("keep", "reject", "raze", "liberate_founder", "liberate_previous")}})

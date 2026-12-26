@@ -1,9 +1,10 @@
 from civ_mcp.lua._helpers import _LUA_ACTION_SCOPE
+from civ_mcp.lua._query_lib import LUA_AIR_INTERCEPTOR
 from civ_mcp.lua._witness import W_CORE, j
 from civ_mcp.lua.notifications import LUA_TURN_WORLD
 from civ_mcp.lua.units import LUA_CLEARED_MOVE
 
-UNIT_ATTACK_WITNESS = W_CORE + r'''
+UNIT_ATTACK_WITNESS = W_CORE + LUA_AIR_INTERCEPTOR + r'''
 local function trackedAttack(token,owner,actor,defender,x,y,operation,params)
  wRetire(__civmcpUnitAttack)
  local r=wScope(owner,{token=token,actor=actor:GetID(),defender=defender:GetID(),targetOwner=defender:GetOwner(),x=x,y=y,preHP=defender:GetMaxDamage()-defender:GetDamage(),handlers={}})
@@ -17,7 +18,10 @@ local function trackedAttack(token,owner,actor,defender,x,y,operation,params)
    if __civmcpUnitAttack~=r or r.entered~=true or not sameScope(r) or type(data)~="table" then return end
    local src,dst=data[CombatVisType.ATTACKER],data[CombatVisType.DEFENDER]
    if type(src)=="table" and src.componentType==a.type and src.playerID==a.player and src.componentID==a.id then
-    if type(dst)=="table" and dst.componentType==b.type and dst.playerID==b.player and dst.componentID==b.id then r.combat=true else r.invalid=true end
+    if type(dst)=="table" and dst.componentType==b.type and dst.playerID==b.player and dst.componentID==b.id then
+     r.combat=true
+     if operation==UnitOperationTypes.AIR_ATTACK then observeInterceptor(r,data) end
+    else r.invalid=true end
    end
   end
   r.handlers.CombatVisEnd=r.handler;assert(wArm(r))

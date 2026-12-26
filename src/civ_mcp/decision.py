@@ -37,6 +37,9 @@ def close_units(units):
         unit.targets, unit.valid_improvements = [], []
         if unit.unit_type in ("UNIT_NATURALIST", "UNIT_CANADA_MOUNTIE"):
             unit.park_candidates, unit.can_designate_park = [], False
+        if unit.priority_targets is not None:
+            unit.priority_targets = []
+        unit.rebase_targets, unit.rebase_targets_known = [], None
 
 
 def close_diplomacy(civs):

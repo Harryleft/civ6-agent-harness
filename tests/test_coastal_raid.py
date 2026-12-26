@@ -101,7 +101,7 @@ def test_parser_and_read_only_visible_targets():
 
 
 @pytest.mark.parametrize("unit", ["UNIT_PRIVATEER", "UNIT_ENGLISH_SEADOG", "UNIT_OTTOMAN_BARBARY_CORSAIR",
-                                  "UNIT_NORWEGIAN_LONGSHIP", "UNIT_SUBMARINE"])
+                                  "UNIT_NORWEGIAN_LONGSHIP", "UNIT_SUBMARINE", "UNIT_GERMAN_UBOAT"])
 def test_native_permission_not_a_type_list_or_fixed_movement_cost(unit):
     c = RaidConn()
     c.lua.globals().GameInfo.Units[1].UnitType = unit

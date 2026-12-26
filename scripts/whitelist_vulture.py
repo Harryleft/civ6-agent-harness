@@ -445,6 +445,7 @@ turn_event_history_lua
 _GameState.activate_great_person
 _GameState.add_belief
 _GameState.air_action
+_GameState.air_pillage
 _GameState.alert_unit
 _GameState.allows_incoming_trade_world
 _GameState.appoint_governor
@@ -558,6 +559,7 @@ _GameState.open_world_congress
 _GameState.parse_congress
 _GameState.patronize_great_person
 _GameState.pillage_unit
+_GameState.priority_target
 _GameState.promote_governor
 _GameState.promote_unit
 _GameState.propose_peace
@@ -673,6 +675,8 @@ quick_confirmation  # tests/test_military_engineer.py::quick_confirmation
 short_confirmation  # tests/test_move_target_lua.py::short_confirmation
 process_adapter  # tests/test_mutation_entry_audit.py::process_adapter
 quick_confirmation  # tests/test_mutation_entry_audit.py::quick_confirmation
+sub  # tests/test_nuclear_submarine_state.py::sub
+sub_rules  # tests/test_nuclear_submarine_state.py::sub_rules
 short_confirmation  # tests/test_partial_move_witness.py::short_confirmation
 log_tool_call  # tests/test_pending_dispatch.py::Logger.log_tool_call
 quick_confirmation  # tests/test_player_choices.py::quick_confirmation

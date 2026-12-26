@@ -211,10 +211,22 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
         if u.unit_type == "UNIT_GURU":
             remaining = u.religious_heal_charges
             heal_charges = f" religious heal charges:{remaining if remaining is not None else 'unknown'}"
+        air = ""
+        if u.air_status is not None:
+            reach, activity = u.air_status["attack_range"], u.air_status["intercept_activity"]
+            air = (f" air attack range:{reach if reach is not None else 'unknown'}"
+                   f" intercept activity:{str(activity).lower() if activity is not None else 'unknown'}")
+        raider = ""
+        if u.naval_raider_passives is not None:
+            flags = u.naval_raider_passives
+            reported = ", ".join(name.upper() for name, active in flags.items() if active)
+            status = "unknown" if None in flags.values() else reported or "none reported"
+            raider = f" raider passives:{status}"
         details = (
+            f"{air}"
             f"{_w(u.base_anti_air_strength, f' base AA:{number(u.base_anti_air_strength)}')}"
             f"{_w(u.build_charges > 0 or u.unit_type == 'UNIT_MILITARY_ENGINEER', f' charges:{u.build_charges}')}"
-            f"{charge_text}{heal_charges}"
+            f"{charge_text}{heal_charges}{raider}"
             f"{_w(u.religion, f' [{rel}]')}"
             f"{_w(u.health < u.max_health, f' [HP: {u.health}/{u.max_health}]')}{_w(u.moves_remaining == 0, ' (no moves)')}"
             f"{_w(not compact, f' [ready:{ready}]')}{route}{_w(u.needs_promotion, ' **NEEDS PROMOTION**')}{upgrade}"
@@ -233,7 +245,23 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
         if u.unit_type == "UNIT_MILITARY_ENGINEER":
             actions = [name.lower() for name in builds if not name.startswith("IMPROVEMENT_")]
             builds = [name for name in builds if name.startswith("IMPROVEMENT_")]
-        return [row, section(None, u.targets or [], lambda tgt: f"    >> ATTACKABLE TILE (visible hostile occupants): {tgt}"),
+        def target_label(tgt):
+            label = "AIR PILLAGE" if tgt.startswith("air_pillage@") else "ATTACKABLE TILE (visible hostile occupants)"
+            return f"    >> {label}: {tgt}"
+
+        priority = []
+        if u.unit_type == "UNIT_SPEC_OPS" and not u.game_over:
+            if u.priority_targets is None:
+                priority.append("    >> Priority targets unknown")
+            else:
+                for t in u.priority_targets:
+                    priority.append(f"    >> {t['unit_type']} (owner {t['owner']}, id {t['id']}, {t['hp']} HP): "
+                                    f"unit priority-target {u.unit_id} {t['x']} {t['y']}")
+        rebase = ""
+        if u.rebase_targets_known is not None and not u.game_over:
+            bases = ", ".join(f"({x},{y})" for x, y in u.rebase_targets)
+            rebase = "    >> REBASE: " + (bases or ("none" if u.rebase_targets_known else "unknown"))
+        return [row, *priority, fragment(rebase, bool(rebase)), section(None, u.targets or [], target_label),
                 fragment(f"    >> Can build: {', '.join(builds)}", bool(builds)),
                 fragment(f"    >> unit_action: {', '.join(actions)}", bool(actions))]
 
