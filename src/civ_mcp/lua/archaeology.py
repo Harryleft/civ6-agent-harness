@@ -209,8 +209,13 @@ local ready,prepared=pcall(function()
 end)
 if not ready then wRetire(r);print("ERR:ARCHAEOLOGY_REFUSED|"..tostring(prepared));print("{SENTINEL}");return end
 r.entered=true
-if kind=="excavate" then UnitManager.RequestOperation(prepared,r.operation) else UI.RequestPlayerOperation(owner,r.operation,{{[PlayerOperations.PARAM_PLAYER_ONE]=r.player}}) end
-r.returned=true;print("ARCHAEOLOGY_REQUESTED|"..r.token)''', _CTX)
+if kind=="excavate" then
+ r.returned=UnitManager.RequestOperation(prepared,r.operation)~=false
+else
+ r.returned=UI.RequestPlayerOperation(owner,r.operation,{{[PlayerOperations.PARAM_PLAYER_ONE]=r.player}})~=false
+end
+if not r.returned then wRetire(r) end
+print("ARCHAEOLOGY_REQUESTED|"..r.token)''', _CTX)
 
 
 def build_confirm(kind: str, unit_id: int, token: str) -> str:

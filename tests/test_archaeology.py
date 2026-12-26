@@ -523,3 +523,39 @@ def test_roster_cannot_attach_history_across_an_in_read_world_change():
     conn.lua.execute('u.GetGreatWorkIndex=function()seed=123;return -1 end')
     report = asyncio.run(state.get_artifact_choices())
     assert 'ARTIFACT_CHOICES_UNKNOWN' in report and 'session_digs' not in report
+
+
+@pytest.mark.parametrize('observed_turn,expected', [(40, 0), (41, 1), (42, 1)])
+def test_identity_probe_observes_rewind_before_next_archaeology_read(observed_turn, expected):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    identity = asyncio.run(state.get_game_identity())
+    assert 'session_digs:1' in asyncio.run(state.excavate_unit(196608))
+    conn.lua.execute(f'turn={observed_turn};extracting=false')
+    assert asyncio.run(state.get_game_identity()) == identity
+    conn.lua.execute('turn=42')
+    assert f'|session_digs:{expected}|' in asyncio.run(state.get_artifact_choices())
+
+
+@pytest.mark.parametrize('kind', ['excavate', 'choose'])
+@pytest.mark.parametrize('external', [True, False], ids=['later_external', 'during_request'])
+def test_false_native_return_cannot_claim_an_archaeology_effect(kind, external):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    if kind == 'excavate':
+        action, args = state.excavate_unit, (196608,)
+        request, effect = 'UnitManager.RequestOperation', 'applyExcavation()'
+    else:
+        conn.lua.execute('extracting=true')
+        action, args = state.choose_artifact, (196608, 8, 1)
+        request, effect = 'UI.RequestPlayerOperation', 'applyChoice()'
+    conn.lua.globals().deferred = external
+    conn.lua.execute(f'''local original={request}
+{request}=function(...) original(...);return false end''')
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(action(*args))
+    if external:
+        conn.lua.execute(effect)
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(action(*args))
+    assert 'session_digs:0|session_deposits:0' in asyncio.run(state.get_artifact_choices())
+    assert state.pending_action_summary is not None
+    assert conn.lua.eval('#submissions') == 1

@@ -439,10 +439,12 @@ end
     async def _read_game_identity(self) -> tuple[str, int]:
         lines = await self.conn.execute_write(_scope_probe("GAME_SCOPE", game_identity=True) + f'print("{lq.SENTINEL}")')
         if scopes := [line.split("|") for line in lines if line.startswith("GAME_SCOPE|")]:
-            self._actions.observe_scope_rows(scopes)
+            scope_known = self._actions.observe_scope_rows(scopes)
             self._turn_progress.observe_identity_rows(scopes)
             if len(scopes) != 1 or len(scopes[0]) != 5:
                 raise ValueError("missing or ambiguous native scope")
+            if scope_known:
+                self._archaeology_history.observe(_ActionScope.from_fields(*scopes[0][1:]))
         if not (rows := [line.split("|") for line in lines if line.startswith("GAMESEED|")]):
             return ("unknown", 0)
         if len(rows) != 1 or len(rows[0]) != 3:
