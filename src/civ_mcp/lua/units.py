@@ -145,9 +145,20 @@ for _,u in Players[id]:GetUnits():Members() do
   if gp then
    local gpc=observed(function() return gp:GetActionCharges() end); if gpc and gpc>0 then charges=gpc end
   end
-  if charges==0 then local sp=observed(function() return u:GetSpreadCharges() end); if sp and sp>0 then charges=sp end end
   local relName,rIdx="",observed(function() return u:GetReligionType() end)
-  if rIdx and rIdx>=0 then for row in GameInfo.Religions() do if row.Index==rIdx then relName=row.ReligionType; break end end end
+  local spreads,canSpread
+  if ut=="UNIT_MISSIONARY" then
+   spreads=unitStat(u,"GetSpreadCharges")
+   canSpread=observed(function()
+    if spreads==0 or u:GetMovesRemaining()<=0 or (integer(rIdx) and rIdx<=0) then return false end
+    if spreads==nil or not integer(rIdx) or UI.IsGameCoreBusy()~=false then return nil end
+    local op=GameInfo.UnitOperations.UNITOPERATION_SPREAD_RELIGION
+    if not integer(op.Hash) or op.InterfaceMode~=nil or not integer(OperationResultsTypes.NO_TARGETS) then return nil end
+    local allowed=UnitManager.CanStartOperation(u,op.Hash,nil,false,OperationResultsTypes.NO_TARGETS)
+    if type(allowed)=="boolean" then return allowed end
+   end)
+  elseif charges==0 then local sp=observed(function() return u:GetSpreadCharges() end); if sp and sp>0 then charges=sp end end
+  if integer(rIdx) and rIdx>=0 then for row in GameInfo.Religions() do if row.Index==rIdx then relName=row.ReligionType; break end end end
   local targets=A()
   local mode,_,attackRange=classifyUnitAttack(u)
   local attacksRemaining=unitAttacksRemaining(u)
@@ -255,7 +266,7 @@ for _,u in Players[id]:GetUnits():Members() do
    end
   end
   emit("UNIT",uid,uid%65536,nm,ut,x,y,u:GetMovesRemaining(),u:GetMaxMoves(),u:GetMaxDamage()-u:GetDamage(),u:GetMaxDamage(),
-   cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u),actionCharges,upResource,unitStat(u,"GetReligiousHealCharges"),baseAA)
+   cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u),actionCharges,upResource,unitStat(u,"GetReligiousHealCharges"),baseAA,spreads,canSpread)
  end
 end
 print("UNITS_JSON|"..encode({schema_version=1,rows=rows}))""")
@@ -929,7 +940,14 @@ _THREAT_SCHEMA = ("str", "int", "int", "int", "int", "int?", "int?", "int", "int
 
 def _json_unit(row: list) -> UnitInfo:
     # Optional trailing observations preserve older readiness/action-charge frames.
-    resource = heal_charges = base_anti_air_strength = None
+    resource = heal_charges = base_anti_air_strength = spread_charges = None
+    native_can_spread = None
+    if len(row) == len(_UNIT_SCHEMA) + 7:
+        spread_charges = _wire_value(row[-2], "int?")
+        native_can_spread = _wire_value(row[-1], "bool?")
+        if spread_charges is not None and spread_charges < 0:
+            raise ValueError("Invalid spread charges")
+        row = row[:-2]
     if len(row) == len(_UNIT_SCHEMA) + 5:
         heal_charges = _wire_value(row[-2], "int?")
         base_anti_air_strength = _wire_value(row[-1], "int?")
@@ -951,6 +969,8 @@ def _json_unit(row: list) -> UnitInfo:
     if resource is not None and (not unit.can_upgrade or resource["amount"] is None
                                  or resource["available"] is None or resource["amount"] > resource["available"]):
         raise ValueError("Invalid upgrade resource balance")
+    unit.spread_charges = spread_charges
+    unit.native_can_spread = native_can_spread
     unit.religious_heal_charges = heal_charges
     unit.upgrade_resource = resource
     unit.base_anti_air_strength = base_anti_air_strength

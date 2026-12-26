@@ -32,6 +32,8 @@ def close_units(units):
     for unit in units:
         unit.game_over = True
         unit.ready_to_move = unit.can_upgrade = unit.needs_promotion = False
+        if unit.unit_type == "UNIT_MISSIONARY":
+            unit.native_can_spread = False
         unit.targets, unit.valid_improvements = [], []
 
 

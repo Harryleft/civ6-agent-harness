@@ -46,6 +46,18 @@ local function facts(r,s,actor)
 end
 local function observe(r) local sc=sameScope(r);pcall(facts,r,r.actor,true);pcall(facts,r,r.target,false);return sc and not r.invalid end
 local function eligible(r,u)
+ -- A movement preview alone cannot override a defensive-only religious ability.
+ -- UnitPanel reads the active ability IDs, resolved by UnitSupport via GameInfo.
+ local actorType=GameInfo.Units[r.actor.unitType].UnitType
+ if actorType=="UNIT_MISSIONARY" then
+  local abilities=u:GetAbility():GetAbilities()
+  assert(type(abilities)=="table","RELIGIOUS_ABILITIES_UNKNOWN")
+  for _,id in pairs(abilities) do
+   local ability=GameInfo.UnitAbilities[id]
+   assert(ability and type(ability.UnitAbilityType)=="string","RELIGIOUS_ABILITIES_UNKNOWN")
+   assert(ability.UnitAbilityType~="ABILITY_RELIGIOUS_CANNOT_ATTACK","RELIGIOUS_CANNOT_ATTACK")
+  end
+ end
  local tgt=visibleTarget(r.owner,r.target.x,r.target.y)
  for _,k in ipairs({"owner","id","unitType","religion","x","y"}) do assert(tgt[k]==r.target[k],"TARGET_CHANGED") end
  assert(tgt.hp==r.target.hp,"TARGET_HP_CHANGED");assert(matching(r,u,r.actor,true) and hp(u)==r.actor.hp,"ACTOR_CHANGED")

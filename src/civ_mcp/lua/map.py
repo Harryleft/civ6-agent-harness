@@ -229,24 +229,33 @@ def parse_strategic_map_response(lines: list[str]) -> StrategicMapData:
     return StrategicMapData(fog, unclaimed)
 
 
-def build_found_city(unit_index: int) -> str:
-    return end_lua(f"""{_lua_get_unit(unit_index)}
-local ok,allowed,results=pcall(function()
- return UnitManager.CanStartOperation(unit,UnitOperationTypes.FOUND_CITY,nil,false,OperationResultsTypes.ALL)
-end)
-if not ok or type(allowed)~="boolean" then
- {_bail("ERR:FOUND_ELIGIBILITY_UNKNOWN|Could not read native founding eligibility. No founding request was submitted.")}
+_FOUNDING_RULES = LUA_CLEAN_BAR + """
+local function foundingEligibility(unit)
+ local ok,allowed,results=pcall(function()
+  return UnitManager.CanStartOperation(unit,UnitOperationTypes.FOUND_CITY,nil,false,OperationResultsTypes.ALL)
+ end)
+ if ok and type(allowed)=="boolean" then return allowed,results end
 end
-if not allowed then
+local function foundingRefusal(unit,results)
  local reason="Native rules refused founding on this tile."
  pcall(function()
   local failures=results[UnitOperationResults.FAILURE_REASONS]
-  if type(failures)=="table" and failures[1] then reason=Locale.Lookup(failures[1]) end
+  if type(failures)=="table" and failures[1] then reason=_cleanBar(Locale.Lookup(failures[1])) end
  end)
  local readMoves,moves=pcall(function() return unit:GetMovesRemaining() end)
  if readMoves and moves==0 then reason=reason.." The unit has 0 movement points. Recheck this tile next turn." end
- {_bail_lua('"ERR:CANNOT_FOUND|"..reason')}
+ return reason
 end
+"""
+
+
+def build_found_city(unit_index: int) -> str:
+    return end_lua(_FOUNDING_RULES + f"""{_lua_get_unit(unit_index)}
+local allowed,results=foundingEligibility(unit)
+if allowed==nil then
+ {_bail("ERR:FOUND_ELIGIBILITY_UNKNOWN|Could not read native founding eligibility. No founding request was submitted.")}
+end
+if not allowed then {_bail_lua('"ERR:CANNOT_FOUND|"..foundingRefusal(unit,results)')} end
 local x,y,originalID=unit:GetX(),unit:GetY(),unit:GetID()
 local plot=Map.GetPlot(x,y)
 local readCity,isCity=pcall(function() return plot:IsCity() end)
@@ -277,14 +286,31 @@ def parse_verify_city_at(lines: list[str]) -> bool:
 
 
 def build_settle_advisor_query(unit_index: int) -> str:
-    return f"""local me=Game.GetLocalPlayer(); local unit=UnitManager.GetUnit(me,{unit_index}%65536)
-if unit==nil then {_bail("ERR:UNIT_NOT_FOUND")} end
-if {unit_index}>=65536 and unit:GetID()~={unit_index} then {_bail("ERR:UNIT_ID_CHANGED")} end
+    return _FOUNDING_RULES + LUA_GAME_TERMINAL + f"""{_lua_get_unit(unit_index)}
 local rule=GameInfo.Units[unit:GetType()]
 local canFound=rule and rule.FoundCity
 if canFound==false or canFound==0 then {_bail("ERR:UNIT_CANNOT_FOUND_CITY")} end
 if canFound~=true and canFound~=1 then {_bail("ERR:FOUNDING_CAPABILITY_UNKNOWN")} end
 local sx,sy,vis=unit:GetX(),unit:GetY(),PlayersVisibility[me]
+-- UnitPanel exposes FEATURE_TYPE for the selected tile only. Nearby terrain
+-- candidates cannot establish legality or removal effects at a future site.
+local status,detail="unknown",""
+local known,finished=pcall(gameTerminal,me)
+if known and not finished then
+ local allowed,results=foundingEligibility(unit)
+ if allowed==false then status="ineligible"; detail=foundingRefusal(unit,results)
+ elseif allowed==true then
+  status="eligible"
+  local ok,feature=pcall(function()
+   local key=assert(UnitOperationResults.FEATURE_TYPE)
+   local index=results[key]
+   if index==nil then return "" end
+   return GameInfo.Features[index].FeatureType
+  end)
+  detail=ok and type(feature)=="string" and _cleanBar(feature) or "?"
+ end
+elseif known then status="game over" end
+print("FOUND_HERE|"..unit:GetID().."|"..sx..","..sy.."|"..status.."|"..detail)
 {_SETTLE_PREAMBLE}
 local seen={{}}
 for dy=-5,5 do for dx=-5,5 do
@@ -621,9 +647,29 @@ def parse_map_response(lines: list[str]) -> list[TileInfo]:
     return [_map_tile(row[1:]) for row in _json_rows(lines, "MAP_JSON") if row[0] == "TILE"]
 
 
+def _matches_founder(unit_id: int, requested: int) -> bool:
+    return unit_id == requested if requested >= 65536 else unit_id % 65536 == requested
+
+
+def parse_founding_preview(row: str, requested: int) -> str:
+    match = re.fullmatch(r"FOUND_HERE\|([0-9]+)\|([0-9]+,[0-9]+)\|(eligible|ineligible|unknown|game over)\|([^|]*)", row)
+    if not match or not _matches_founder(int(match[1]), requested):
+        return "Current tile founding eligibility unknown."
+    uid, tile, status, detail = match.groups()
+    preview = f"Founding at ({tile}) [unit:{uid}]: {status}."
+    if status == "eligible" and detail:
+        if re.fullmatch(r"FEATURE_[A-Z0-9_]+", detail):
+            return preview + f" Founding would remove {detail}."
+        return preview + " Feature removal unknown."
+    return preview + " " + detail if status == "ineligible" and detail else preview
+
+
 def parse_settle_advisor_response(lines: list[str]) -> list[SettleCandidate]:
     candidates = []
     records = [line for line in lines if line != SENTINEL]
+    # The local scan prefixes its terrain rows with a separate current-tile check.
+    if records and records[0].startswith("FOUND_HERE|"):
+        records = records[1:]
     total = re.fullmatch(r"SETTLE_TOTAL\|([0-9]+)", records[-1]) if records else None
     if total is None: raise ValueError("Native settlement scan incomplete; candidate total unknown")
     body = records[:-1]
@@ -841,10 +887,12 @@ def parse_revealed_tiles_seed(lines: list[str]) -> set[tuple[int, int]]:
     return {tuple(map(int, pair.split(","))) for pair in rows[0].split(";")} if rows[0] else set()
 
 
-def founded_city_query(receipt: str) -> str:
+def founded_city_query(receipt: str, unit_index: int) -> str:
     match = re.fullmatch(r"FOUND_REQUESTED\|([0-9]+),([0-9]+)\|unit:([0-9]+)", receipt)
     if not match: raise ValueError("founding position or original unit identity unconfirmed")
     x, y, unit_id = map(int, match.groups())
+    if not _matches_founder(unit_id, unit_index):
+        raise ValueError("founding receipt does not match the requested unit")
     # One GameCore read verifies the destination and the exact original unit.
     # An empty city plot or an absent unit alone never proves founding.
     return end_lua(LUA_INT + f'''local me=Game.GetLocalPlayer()

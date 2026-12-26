@@ -463,6 +463,7 @@ _PLAIN_TOOLS = [
     ("review_governor_idle", "expected_titles: EntityId | None = None"), ("appoint_governor", "governor_type: str"), ("promote_governor", "governor_type: str, promotion_type: str"),
     ("promote_unit", "unit_id: EntityId, promotion_type: str"), ("send_envoy", "player_id: EntityId"), ("keep_envoys", "expected_tokens: EntityId"),
     ("choose_pantheon", "belief_type: str"), ("add_belief", "belief_type: str"), ("found_religion", "religion_type: str, follower_belief: str, founder_belief: str"),
+    ("name_rock_band", "unit_id: EntityId, band_name: str"),
     ("upgrade_unit", "unit_id: EntityId"), ("choose_dedication", "dedication_index: EntityId"), ("propose_peace", "other_player_id: EntityId"),
     ("close_diplomacy_session", "other_player_id: EntityId"), ("get_rock_band_status", "unit_id: EntityId"), ("get_artifact_choices", ""), ("skip_remaining_units", ""),
     ("choose_artifact", "unit_id: EntityId, artifact_index: EntityId, player_id: Annotated[int, Field(ge=0, le=63, strict=True)]"),
@@ -752,7 +753,7 @@ _UNIT_SIMPLE_ACTIONS = {
     "remove_feature": "remove_feature", "build_route": "build_route", "automate": "automate_explore", "heal": "heal_unit",
     "alert": "alert_unit", "sleep": "sleep_unit", "wake": "wake_unit", "delete": "delete_unit", "activate": "activate_great_person",
     "sacrifice_charges": "sacrifice_builder_charges", "remove_heresy": "remove_heresy", "launch_inquisition": "launch_inquisition",
-    "condemn_heretic": "condemn_heretic", "concert": "concert", "evangelize_belief": "evangelize_belief",
+    "condemn_heretic": "condemn_heretic", "concert": "concert", "evangelize_belief": "evangelize_belief", "convert_barbarians": "convert_barbarians", "religious_heal": "religious_heal",
 }
 _UNIT_XY_ACTIONS = {"move": "move_unit", "rebase": "rebase_unit", "attack": "attack_unit", "trade_route": "make_trade_route",
                     "religious_attack": "religious_attack", "teleport": "teleport_to_city"}
@@ -761,8 +762,8 @@ _UNIT_XY_ACTIONS = {"move": "move_unit", "rebase": "rebase_unit", "attack": "att
 @_tool("unit_action")
 async def unit_action(ctx: Context, unit_id: EntityId, action: str, target_x: Optional[int] = None,
                       target_y: Optional[int] = None, improvement: Optional[str] = None) -> str:
-    """Unit action (remove_heresy, religious_attack, concert, evangelize_belief). Use get_air_targets before airlift, paradrop,
-    move_jump, deploy, air_patrol, return_to_base or rebase. Supply the full unit ID and both target coordinates. Explicit nuclear_strike and thermonuclear_strike require a visible target and consume a device."""
+    """Unit action (remove_heresy, religious_attack, concert, evangelize_belief, convert_barbarians for Apostles with Heathen Conversion). Use get_air_targets before airlift, paradrop,
+    move_jump, deploy, air_patrol, return_to_base or rebase. Supply the full unit ID and both target coordinates. Explicit nuclear_strike and thermonuclear_strike require a visible target and consume a device. religious_heal spends one Guru charge on self and adjacent friendly religious units. heal orders rest."""
     gs = _get_game(ctx)
     params = {"unit_id": unit_id, "action": action, **({"target_x": target_x} if target_x is not None else {}),
               **({"target_y": target_y} if target_y is not None else {}), **({"improvement": improvement} if improvement else {})}

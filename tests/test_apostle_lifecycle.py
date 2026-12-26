@@ -168,3 +168,75 @@ def test_cancelled_transport_after_launch_keeps_original_receipt():
     assert state.pending_action_summary is not None
     assert asyncio.run(state.launch_inquisition(3145737)).startswith("INQUISITION_LAUNCHED|")
     assert conn.lua.eval("#submissions")==1
+
+
+@pytest.mark.parametrize("slot,expected", [("41", "true"), ("-1", "false"), ("nil", "unknown")])
+def test_inquisition_policy_observation_is_bound_to_submission_not_inferred_from_charges(slot, expected):
+    conn = ChargeInquisitionConn()
+    conn.lua.execute(f"""
+GameInfo.Policies={{POLICY_INQUISITION={{Index=41}}}}
+policy={slot}
+Players[0].GetCulture=function() return {{
+ GetNumPolicySlots=function() return 2 end,
+ GetSlotPolicy=function(_,i) if i==0 then return 5 end;return policy end
+}} end
+deferred=true
+""")
+    state = GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.launch_inquisition(3145737))
+    conn.lua.execute("policy=5;applyLaunch()")
+    result = asyncio.run(state.launch_inquisition(3145737))
+    assert result.startswith("INQUISITION_LAUNCHED|")
+    assert f"policy_inquisition_slotted_at_request:{expected}" in result
+    assert "charges:3->2" in result and conn.lua.eval("#submissions") == 1
+
+
+def test_apostle_roster_uses_current_religion_and_remaining_charges_after_slot_reuse():
+    from test_unit_upgrade_hint import UpgradeHintConn
+
+    conn = UpgradeHintConn("""
+allowed=false
+GameInfo.Units[21]={UnitType='UNIT_APOSTLE'}
+GameInfo.Religions=function()
+ local rows={{Index=9,ReligionType='RELIGION_TEST'},{Index=10,ReligionType='RELIGION_OTHER'}}
+ local n=0;return function() n=n+1;return rows[n] end
+end
+id,faith,remaining=131073,9,4
+unit.GetID=function() return id end
+unit.GetReligionType=function() return faith end
+unit.GetSpreadCharges=function() return remaining end
+""")
+    state = GameState(conn)
+    original, = asyncio.run(state.get_units())
+    assert (original.unit_id, original.religion, original.build_charges) == (131073, "RELIGION_TEST", 4)
+    conn.lua.execute("id,faith,remaining=196609,10,1")
+    current, = asyncio.run(state.get_units())
+    assert current.unit_index == original.unit_index
+    assert (current.unit_id, current.religion, current.build_charges) == (196609, "RELIGION_OTHER", 1)
+
+
+@pytest.mark.parametrize("charges", [1, 2])
+def test_apostle_spread_uses_original_religion_and_one_charge(charges):
+    from test_unit_effect_confirmation import EffectConn
+
+    conn = EffectConn("spread")
+    conn.lua.execute(f"GameInfo.Units[3].UnitType='UNIT_APOSTLE';u.spreads={charges}")
+    result = asyncio.run(GameState(conn).spread_religion(196608))
+    assert result.startswith("RELIGION_SPREAD|")
+    assert f"charges_remaining:{charges-1}" in result
+    assert conn.lua.eval("units[196608]==nil") == (charges == 1)
+    assert conn.lua.eval("#submissions") == 1
+
+
+def test_apostle_free_promotion_uses_a_current_native_candidate():
+    from test_unit_transforms import PromotionConn
+
+    conn = PromotionConn()
+    conn.lua.execute("""
+GameInfo.Units[1].UnitType='UNIT_APOSTLE';xp=0
+GameInfo.UnitPromotions[14].UnitPromotionType='PROMOTION_HEATHEN_CONVERSION'
+GameInfo.UnitPromotions.PROMOTION_HEATHEN_CONVERSION=GameInfo.UnitPromotions[14]
+""")
+    result = asyncio.run(GameState(conn).promote_unit(196608, "PROMOTION_HEATHEN_CONVERSION"))
+    assert result.startswith("PROMOTED|unit:196608|PROMOTION_HEATHEN_CONVERSION")
+    assert conn.lua.eval("#submissions==1 and promotions[14]")

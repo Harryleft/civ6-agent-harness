@@ -233,3 +233,39 @@ end''')
     assert result.outcome["status"] == "unknown"
     assert state.pending_action_summary
     assert conn.lua.globals().submissions == 1
+
+
+@pytest.mark.parametrize("requested,other", [(851974, 917510), (6, 851975)])
+def test_founding_cannot_accept_another_units_receipt(requested, other):
+    conn = FoundingConn()
+    write = conn.execute_write
+
+    async def swapped(code):
+        return [r.replace("|unit:851974", f"|unit:{other}") for r in await write(code)]
+
+    conn.execute_write = swapped
+    state, result = found(conn, requested)
+    assert result.outcome["status"] == "unknown"
+    assert "OUTCOME_UNKNOWN" in asyncio.run(state.found_city(requested))
+    assert conn.lua.globals().submissions == 1
+
+
+@pytest.mark.parametrize("cause", ["captured", "absent", "conflict", "replaced", "present"])
+def test_interturn_settler_loss_requires_a_matching_capture(cause):
+    from test_game_state import _snap, _unit
+
+    settler = _unit(851974, name="Settler", x=19, y=17)
+    settler.unit_type = "UNIT_SETTLER"
+    before = _snap(turn=54, units={settler.unit_id: settler})
+    if cause != "absent":
+        before.captured_after = {917510 if cause == "replaced" else settler.unit_id: 63}
+    if cause == "conflict":
+        before.combat_deaths_after = [settler.unit_id]
+    after = _snap(turn=55, units=before.units if cause == "present" else {})
+    events = GameState._diff_snapshots(before, after)
+    if cause == "present":
+        assert not events
+    else:
+        event, = events
+        assert "UNIT_SETTLER, id:851974" in event.message
+        assert ("Barbarians captured" if cause == "captured" else "cause unknown") in event.message

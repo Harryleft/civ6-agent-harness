@@ -1,9 +1,21 @@
 from civ_mcp.lua._witness import SENTINEL, W_CORE, W_PRESSURES, emit, j, one_row
 
-_CTX = W_CORE + W_PRESSURES + '''
-local baseSpec={{"GetID","id",scopeIndex},{"GetOwner","owner",scopePlayer},{"GetX","x",scopeIndex},{"GetY","y",scopeIndex}}
-local relSpec={{"GetID","id",scopeIndex},{"GetOwner","owner",scopePlayer},{"GetX","x",scopeIndex},{"GetY","y",scopeIndex},{"GetType","unitType",scopeIndex},{"GetReligionType","religion",scopeIndex}}
-local function entity(r,v,b,rel) return wEntity(r,v,b,rel and relSpec or baseSpec) end
+# Keep the read-only defense report and the submitting action on the same native checks.
+LUA_PURGE_FACTS = W_PRESSURES + '''
+local function purgeOperation()
+ local op=GameInfo.UnitOperations["UNITOPERATION_REMOVE_HERESY"];assert(op and op.OperationType=="UNITOPERATION_REMOVE_HERESY" and scopeInteger(op.Hash),"OPERATION_UNAVAILABLE")
+ return op.Hash
+end
+local function purgePermission(unit,operation)
+ local mode=OperationResultsTypes.NO_TARGETS
+ assert(scopeInteger(mode),"REMOVE_HERESY_PERMISSION_UNKNOWN")
+ return UnitManager.CanStartOperation(unit,operation,nil,false,mode)
+end
+local function hasForeignPressure(pressures,religion)
+ assert(scopeIndex(religion) and religion>0,"RELIGION_UNKNOWN")
+ for rel,p in pairs(pressures) do if rel>=0 and rel~=religion and p>0 then return true end end
+ return false
+end
 local function cityTarget(unit,operation,owner)
  local x,y=unit:GetX(),unit:GetY();assert(scopeIndex(x) and scopeIndex(y),"UNIT_POSITION_UNAVAILABLE")
  local center,centerID=CityManager.GetCityAt(x,y),nil
@@ -29,6 +41,12 @@ local function cityTarget(unit,operation,owner)
  end
  assert(target,"NATIVE_TARGET_UNCONFIRMED");confirmCenter();return target
 end
+'''
+
+_CTX = W_CORE + LUA_PURGE_FACTS + '''
+local baseSpec={{"GetID","id",scopeIndex},{"GetOwner","owner",scopePlayer},{"GetX","x",scopeIndex},{"GetY","y",scopeIndex}}
+local relSpec={{"GetID","id",scopeIndex},{"GetOwner","owner",scopePlayer},{"GetX","x",scopeIndex},{"GetY","y",scopeIndex},{"GetType","unitType",scopeIndex},{"GetReligionType","religion",scopeIndex}}
+local function entity(r,v,b,rel) return wEntity(r,v,b,rel and relSpec or baseSpec) end
 local function facts(r)
  local known=true;local function read(fn) local ok,v=pcall(fn);if not ok then known=false end;return ok,v end
  local nOK,native=read(function() return UnitManager.GetUnit(r.owner,r.id%65536) end);local oOK,owned=read(function() return Players[r.owner]:GetUnits():FindID(r.id) end)
@@ -48,12 +66,11 @@ local ok,r=pcall(function()
  local r=wScope(owner,{{token={j(token)},id={unit_id},unitType=unit:GetType(),religion=unit:GetReligionType(),x=unit:GetX(),y=unit:GetY(),charges=unit:GetSpreadCharges(),handlers={{}}}})
  assert(scopeIndex(r.unitType) and scopeIndex(r.religion) and r.religion>0 and scopeIndex(r.x) and scopeIndex(r.y) and scopeIndex(r.charges) and r.charges>0,"UNIT_IDENTITY_OR_CHARGES_UNAVAILABLE")
  assert(GameInfo.Units[r.unitType].UnitType=="UNIT_INQUISITOR","INQUISITOR_REQUIRED")
- local op=GameInfo.UnitOperations["UNITOPERATION_REMOVE_HERESY"];assert(op and op.OperationType=="UNITOPERATION_REMOVE_HERESY" and scopeInteger(op.Hash),"OPERATION_UNAVAILABLE")
- r.operation=op.Hash;assert(type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
+ r.operation=purgeOperation();assert(type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
  local city=cityTarget(unit,r.operation,owner);r.city={{id=city:GetID(),owner=city:GetOwner(),x=city:GetX(),y=city:GetY()}}
  assert(scopeIndex(r.city.id) and r.city.owner==owner and scopeIndex(r.city.x) and scopeIndex(r.city.y),"CITY_IDENTITY_UNAVAILABLE")
- r.pressures=wPressures(city);local foreign=false;for rel,p in pairs(r.pressures) do if rel>=0 and rel~=r.religion and p>0 then foreign=true end end
- assert(foreign,"NO_FOREIGN_PRESSURE");wCheckEv({{"UnitOperationStarted","UnitRemovedFromMap"}});assert(sameScope(r),"SCOPE_UNAVAILABLE");return r
+ r.pressures=wPressures(city)
+ assert(hasForeignPressure(r.pressures,r.religion),"NO_FOREIGN_PRESSURE");wCheckEv({{"UnitOperationStarted","UnitRemovedFromMap"}});assert(sameScope(r),"SCOPE_UNAVAILABLE");return r
 end)
 if not ok then print("ERR:REMOVE_HERESY_REFUSED|"..tostring(r));print("{SENTINEL}");return end
 wRetire(__civmcpRemoveHeresy);__civmcpRemoveHeresy=r
@@ -64,7 +81,9 @@ r.handlers.UnitRemovedFromMap=function(owner,id) if wEvent(r,__civmcpRemoveHeres
 local armed=wArm(r)
 local ready,actor=pcall(function()
  assert(armed,"OBSERVER_UNAVAILABLE");local known,unit,owned,city=facts(r);assert(known and unit and owned,"IDENTITY_OR_SCOPE_UNKNOWN_OR_CHANGED")
- assert(UnitManager.CanStartOperation(unit,r.operation,nil,false,OperationResultsTypes.NO_TARGETS)==true,"CANNOT_REMOVE_HERESY")
+ local ok,allowed=pcall(purgePermission,unit,r.operation)
+ assert(ok and type(allowed)=="boolean","REMOVE_HERESY_PERMISSION_UNKNOWN")
+ assert(allowed,"CANNOT_REMOVE_HERESY")
  assert(entity(r,cityTarget(unit,r.operation,r.owner),r.city,false),"CITY_TARGET_CHANGED")
  local current=wPressures(city)
  for rel,v in pairs(r.pressures) do assert(current[rel]==v,"PRESSURE_BASELINE_CHANGED") end
@@ -85,8 +104,14 @@ local ok,detail=pcall(function()
   assert(known,"IDENTITY_OR_SCOPE_UNKNOWN_OR_CHANGED");assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
   assert(r.entered==true and r.returned==true,"REQUEST_NOT_RETURNED");assert(r.started==true,"ORIGINAL_STARTED_EVENT_MISSING")
   local remaining
-  if native and owned then remaining=native:GetSpreadCharges();assert(scopeIndex(remaining) and remaining==r.charges-1 and owned:GetSpreadCharges()==remaining,"ONE_CHARGE_UNCONFIRMED")
-  else assert(native==nil and owned==nil and r.charges==1 and r.removed==true,"FINAL_CONSUMPTION_UNCONFIRMED");remaining=0 end
+  if r.charges==1 then
+   assert(native==nil and owned==nil and r.removed==true,"FINAL_CONSUMPTION_UNCONFIRMED")
+   remaining=0
+  else
+   assert(native and owned and not r.removed,"SURVIVING_INQUISITOR_UNCONFIRMED")
+   remaining=native:GetSpreadCharges()
+   assert(scopeIndex(remaining) and remaining==r.charges-1 and owned:GetSpreadCharges()==remaining,"ONE_CHARGE_UNCONFIRMED")
+  end
   local current,changed,parts=wPressures(city),false,{{}}
   for rel,v in pairs(r.pressures) do if rel>=0 and rel~=r.religion then
    local after=current[rel] or 0;assert(after<=v,"FOREIGN_PRESSURE_INCREASED");if after<v then changed=true end;table.insert(parts,rel..":"..v.."->"..after)

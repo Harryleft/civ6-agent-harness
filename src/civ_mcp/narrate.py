@@ -203,6 +203,10 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
         rel = (u.religion or "").replace("RELIGION_", "")
         charge_text = (f" park charges:{u.action_charges if u.action_charges is not None else 'unknown'}"
                        if u.unit_type == "UNIT_NATURALIST" else _w(u.action_charges, f" action charges:{u.action_charges}"))
+        if u.unit_type == "UNIT_MISSIONARY":
+            charge_text += f" spread charges:{u.spread_charges if u.spread_charges is not None else 'unknown'}"
+            allowed = "unknown" if u.native_can_spread is None else str(u.native_can_spread).lower()
+            charge_text += f" native spread:{allowed}"
         heal_charges = ""
         if u.unit_type == "UNIT_GURU":
             remaining = u.religious_heal_charges
@@ -498,7 +502,7 @@ def narrate_settle_candidates(candidates: list[lq.SettleCandidate]) -> str:
 
     return list_report(
         candidates, "No settlement terrain candidates confirmed in the requested scope.",
-        f"{len(candidates)} settlement terrain possibilities (unranked; native founding eligibility unverified):",
+        f"{len(candidates)} settlement terrain possibilities (unranked; terrain alone does not establish founding eligibility):",
         candidate_row, indexed=True,
         before="Current F/P totals cover the revealed radius-3 footprint only when every tile is observed. Fogged dynamic yields/resources stay unknown; subtotals are current observations, not worked-city or net yields. Center ownership may be unknown; loyalty is the native settler warning, not a full forecast.",
     )

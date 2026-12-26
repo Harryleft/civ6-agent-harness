@@ -26,9 +26,9 @@ from civ_mcp.end_turn import TurnProgress
 from civ_mcp.gate import Gate
 from civ_mcp.game_lifecycle import DiplomacyViewCleanup, PopupAttempt
 from civ_mcp.lua import (
-    air_actions, archaeology, cities, city_decisions, combat_preview, contribution, diplomacy_close, espionage,
+    air_actions, archaeology, cities, city_decisions, combat_preview, contribution, convert_barbarians, diplomacy_close, espionage,
     great_people, inquisition, map as map_queries, notifications, pillage, public_reports, rebase,
-    relationships, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, spread_followers,
+    guru, relationships, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, rock_band_name, spread_followers,
     spy_assignments, tile_actions, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
 )
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
@@ -57,12 +57,12 @@ UNREGISTERED_CHECKPOINT_HINT = (
 _AUDITED_GAME_METHODS = frozenset({
     "activate_great_person", "air_action", "add_belief", "alert_unit", "appoint_governor", "assign_governor", "attack_unit", "automate_explore",
     "build_route", "cancel_unit_move", "change_government", "change_unit_formation", "choose_artifact", "choose_dedication",
-    "choose_pantheon", "city_attack", "close_diplomacy_session", "concert", "condemn_heretic", "delete_unit", "diplomacy_respond",
+    "choose_pantheon", "city_attack", "close_diplomacy_session", "concert", "condemn_heretic", "convert_barbarians", "delete_unit", "diplomacy_respond",
     "evangelize_belief", "excavate_unit", "execute_lua", "form_alliance", "fortify_unit", "found_city", "found_religion", "heal_unit",
     "improve_tile", "kill_game", "launch_game", "launch_inquisition", "load_game_save", "load_save", "make_trade_route",
-    "move_unit", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_unit",
+    "move_unit", "name_rock_band", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_unit",
     "promote_governor", "promote_unit", "propose_peace", "propose_trade", "purchase_item", "purchase_tile",
-    "queue_wc_votes", "rebase_unit", "recruit_great_person", "reject_great_person", "religious_attack", "review_governor_idle",
+    "queue_wc_votes", "rebase_unit", "recruit_great_person", "reject_great_person", "religious_attack", "religious_heal", "review_governor_idle",
     "reload_game_save", "remove_feature", "remove_heresy", "remove_improvement", "repair_improvement",
     "resolve_city_capture", "respond_to_deal", "return_to_main_menu", "sacrifice_builder_charges",
     "send_diplomatic_action", "send_envoy", "keep_envoys", "set_city_focus", "set_city_production", "set_civic", "set_policies",
@@ -616,8 +616,11 @@ end
         lines = await self._query(lq.build_settle_advisor_query(unit_index))
         error = next((line for line in lines if line.startswith("ERR:")), None)
         if error: return "Error: " + error.removeprefix("ERR:")
-        if candidates := lq.parse_settle_advisor_response(lines): return narrate_settle_candidates(candidates)
-        return "No local settlement terrain candidates confirmed within 5 tiles; use map settle-global for a separate revealed-map scan."
+        preview = map_queries.parse_founding_preview(lines[0] if lines else "", unit_index)
+        candidates = lq.parse_settle_advisor_response(lines)
+        terrain = (narrate_settle_candidates(candidates) if candidates else
+                   "No local settlement terrain candidates confirmed within 5 tiles; use map settle-global for a separate revealed-map scan.")
+        return preview + "\n" + terrain
 
     async def get_global_settle_scan(self, **region) -> list[lq.SettleCandidate]:
         lines = await self._query(lq.build_global_settle_scan(**region), err_mode="raise")
@@ -968,7 +971,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                 "found", ("unit", unit_index), lq.build_unit_position_query(unit_index),
                 lambda rows, receipt: map_queries.confirm_founded_city(rows, receipt, scope.owner),
                 context="read", tool="unit_action", entrypoint="found_city", accepted=("FOUND_REQUESTED|",),
-                prepare_confirmation=lambda receipt, _: map_queries.founded_city_query(receipt), probe_without_ack=False,
+                prepare_confirmation=lambda receipt, _: map_queries.founded_city_query(receipt, unit_index), probe_without_ack=False,
             ), lq.build_found_city(unit_index)),
         )
 
@@ -1103,6 +1106,23 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
 
     @_guard_pending_mutation
     async def delete_unit(self, unit_index: int) -> str: return await self._unit_transform("delete_unit", "UNIT_DELETE", "DELETED", unit_index, "Repeat delete for the original unit to confirm only. ", tool="unit_action")
+    @_guard_pending_mutation
+    async def name_rock_band(self, unit_id: int, band_name: str) -> str:
+        def preflight():
+            errors = validate_arguments("name_rock_band", {"unit_id": unit_id, "band_name": band_name})
+            if errors:
+                return preparation_refusal(["ERR:INVALID_BAND_NAME_ARGUMENT|" + errors[0]["message"]])
+
+        return await self._submit_witness(
+            "name_rock_band", ("unit", unit_id), intent=(band_name,), tag="BAND_NAME", noop_tag=True,
+            mismatch=lambda prev: self._pending_unknown("confirm the original band and name before renaming again")
+            if prev.kind == "name_rock_band" else None,
+            preflight=preflight, build_submit=lambda t: rock_band_name.build_submit(unit_id, band_name, t),
+            build_query=lambda t: rock_band_name.build_query(unit_id, band_name, t),
+            confirm=lambda rows, t: rock_band_name.confirm(rows, unit_id, t),
+            guidance="Repeat name_rock_band with the original full ID and name to confirm only. ",
+        )
+
     @_guard_pending_mutation
     async def promote_unit(self, unit_id: int, promotion_type: str) -> str:
         return await self._unit_transform("promote_unit", "UNIT_PROMOTION", "PROMOTED", unit_id, "Repeat promote_unit with the original promotion to confirm only. ",
@@ -1626,6 +1646,18 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         )
 
     @_guard_pending_mutation
+    async def convert_barbarians(self, unit_id: int) -> str:
+        if _bad_ints(unit_id): return "Error: INVALID_UNIT_ID|Expected the original full unit ID."
+        return await self._submit_witness(
+            "convert_barbarians", ("unit", unit_id), tag="CONVERT_BARBARIANS", tool="unit_action",
+            entrypoint="convert_barbarians", intent=(), token_detail=True,
+            build_query=lambda t: convert_barbarians.build_query(unit_id, t),
+            build_submit=lambda t: convert_barbarians.build_submit(unit_id, t),
+            confirm=lambda r, t: convert_barbarians.parse_confirmation(r, unit_id, t),
+            guidance="Repeat convert_barbarians with the original Apostle ID to confirm only. ",
+        )
+
+    @_guard_pending_mutation
     async def remove_heresy(self, unit_index: int) -> str:
         if _bad_ints(unit_index): return "Error: INVALID_UNIT_ID|Expected the original full unit ID."
         return await self._submit_witness(
@@ -1634,6 +1666,16 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             build_submit=lambda t: remove_heresy.build_remove_heresy(unit_index, t),
             confirm=lambda r, t: remove_heresy.parse_remove_heresy_confirmation(r, unit_index, t),
             guidance="Repeat the original remove_heresy action to confirm only; do not spend another charge. ",
+        )
+
+    @_guard_pending_mutation
+    async def religious_heal(self, unit_id: int) -> str:
+        if _bad_ints(unit_id, hi=0xFFFFFFFF): return "Error: INVALID_UNIT_ID|Expected the full Guru ID."
+        return await self._submit_witness(
+            "religious_heal", ("unit", unit_id), tag="GURU_HEAL", tool="unit_action", entrypoint="religious_heal",
+            intent=(), token_detail=True, build_query=lambda t: guru.build_heal_query(unit_id, t),
+            build_submit=lambda t: guru.build_heal(unit_id, t), confirm=lambda r, t: guru.parse_heal(r, unit_id, t),
+            guidance="While pending, repeat religious_heal with the original Guru ID to confirm only. ",
         )
 
     @_guard_pending_mutation

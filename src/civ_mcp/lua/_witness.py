@@ -61,14 +61,15 @@ end
 '''
 
 W_PRESSURES = '''
-local function wPressures(city)
+local function wPressures(city,trackedReligion)
  local rows=city:GetReligion():GetReligionsInCity();assert(type(rows)=="table","PRESSURE_UNAVAILABLE")
- local vals={}
+ local vals,followers={},nil
  for _,row in pairs(rows) do
   assert(type(row)=="table" and scopeInteger(row.Religion) and row.Religion>=-1 and vals[row.Religion]==nil and type(row.Pressure)=="number" and row.Pressure>=0 and row.Pressure<math.huge,"PRESSURE_UNAVAILABLE")
   vals[row.Religion]=row.Pressure
+  if row.Religion==trackedReligion and scopeIndex(row.Followers) then followers=row.Followers end
  end
- return vals
+ return vals,followers
 end
 '''
 

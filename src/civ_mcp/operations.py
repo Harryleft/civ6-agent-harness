@@ -35,7 +35,7 @@ _READERS = _w(
     "get_great_people get_gp_advisor get_world_congress get_victory_progress get_religion_defense get_religion_spread list_saves")
 _MUTATIONS = _w(
     "ack_runtime_result silo_strike set_unit_formation spy_action appoint_governor review_governor_idle assign_governor promote_governor promote_unit send_envoy keep_envoys choose_pantheon "
-    "choose_artifact add_belief found_religion upgrade_unit choose_dedication respond_to_trade negotiate_incoming_trade propose_trade propose_peace "
+    "name_rock_band choose_artifact add_belief found_religion upgrade_unit choose_dedication respond_to_trade negotiate_incoming_trade propose_trade propose_peace "
     "set_policies respond_to_diplomacy close_diplomacy_session send_diplomatic_action form_alliance city_action unit_action skip_remaining_units "
     "set_city_production purchase_item set_research end_turn purchase_tile change_government recruit_great_person patronize_great_person "
     "reject_great_person open_world_congress queue_wc_votes set_city_focus dismiss_popup run_lua save_game load_save load_game_save "
@@ -100,7 +100,7 @@ _UNIT_OVERRIDES = {
 UNIT_ACTIONS = MappingProxyType({n: _UNIT_OVERRIDES.get(n, _NONE) for n in (
     "move rebase cancel_move pillage attack fortify skip found_city improve repair remove_improvement remove_feature build_route "
     "automate heal alert sleep wake delete trade_route excavate concert activate sacrifice_charges teleport spread_religion evangelize_belief launch_inquisition "
-    "condemn_heretic remove_heresy religious_attack").split()} | dict.fromkeys((*AIR_ACTIONS, *WMD_TYPES), _XY))
+    "condemn_heretic remove_heresy religious_attack convert_barbarians religious_heal").split()} | dict.fromkeys((*AIR_ACTIONS, *WMD_TYPES), _XY))
 CITY_ACTIONS = MappingProxyType({"attack": _XY, **{n: _NONE for n in ("keep", "reject", "raze", "liberate_founder", "liberate_previous")}})
 SPY_ESCAPE_DISTRICTS = ("DISTRICT_AERODROME", "DISTRICT_HARBOR", "DISTRICT_COMMERCIAL_HUB", "DISTRICT_CITY_CENTER")
 _NONNEG_INT_FIELDS = ("unit_id", "city_id", "target_unit_id", "individual_id", "other_player_id", "player_id", "unit_index", "dedication_index", "artifact_index", "save_index", "target_owner", "joint_war_target")
@@ -171,6 +171,13 @@ def validate_arguments(tool: str, arguments: dict) -> list[dict]:
     for name in _NONNEG_INT_FIELDS:
         if (v := arguments.get(name)) is not None and (type(v) is not int or v < 0):
             return _issue(name, "minimum", f"{name} must be a nonnegative integer.")
+    if tool == "name_rock_band":
+        if type(arguments.get("unit_id")) is not int or arguments["unit_id"] > 0xFFFFFFFF:
+            return _issue("unit_id", "format", "Use the current band's full native unit ID.")
+        # UnitPanel.xml, VeteranNameField. Names pass through the InGame Lua wire.
+        name = arguments.get("band_name")
+        if not isinstance(name, str) or not name.strip() or not name.isprintable() or len(name) > 48:
+            return _issue("band_name", "format", "Provide a nonblank printable band name of up to 48 characters.")
     if tool == "set_research":
         category = arguments.get("category", "tech")
         if not isinstance(category, str) or category.lower() not in ("tech", "civic"):
@@ -263,6 +270,14 @@ def validate_arguments(tool: str, arguments: dict) -> list[dict]:
         for field in ("target_x", "target_y", "improvement"):
             if arguments.get(field) is not None:
                 return _issue(field, "unexpected", f"{action} operates on the current tile and accepts only a unit ID.")
+    if action == "convert_barbarians":
+        for field in ("target_x", "target_y", "improvement"):
+            if arguments.get(field) is not None:
+                return _issue(field, "forbidden", "convert_barbarians affects all adjacent barbarians. Supply only the Apostle ID.")
+    if action == "religious_heal":
+        for field in ("target_x", "target_y", "improvement"):
+            if arguments.get(field) is not None:
+                return _issue(field, "unexpected", "Guru healing uses the current tile and adjacent units. Supply only the Guru ID.")
     spec = actions[action]
     if missing := [f for f in spec.required if arguments.get(f) is None or (f == "improvement" and not arguments.get(f))]:
         return [{"path": [f], "rule": "required", "message": spec.message or f"{action} requires {' and '.join(spec.required)}"} for f in missing]

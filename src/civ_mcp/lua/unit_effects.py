@@ -8,7 +8,8 @@ _CONTEXT = W_CORE + W_PRESSURES + '''
 local function count(v) return wInt(v,0,"COUNT_UNAVAILABLE") end
 local function effectUnit(owner,id) return wUnit(owner,id,"UNIT_ID_CHANGED",true) end
 local function pressure(city,religion)
- return wPressures(city)[religion] or 0
+ local values,followers=wPressures(city,religion)
+ return values[religion] or 0,followers
 end
 local function cityAt(x,y)
  local city=CityManager.GetCityAt(x,y)
@@ -334,6 +335,17 @@ if r.mode=="condemn" or r.mode=="spread" or r.mode=="inquisition" or r.mode=="gr
    local known,current,owned=inquisitionFacts(r)
    assert(known and current and owned)
    assert(UnitManager.CanStartOperation(current,r.operation,nil,r.params)==true,"CANNOT_LAUNCH_INQUISITION")
+   -- The policy slot is context only. Its presence cannot prove the actual
+   -- charge cost or substitute for the GameCore launch flag.
+   local readable,slotted=pcall(function()
+    local policy=count(GameInfo.Policies.POLICY_INQUISITION.Index)
+    local culture=Players[r.owner]:GetCulture()
+    for i=0,count(culture:GetNumPolicySlots())-1 do
+     if wInt(culture:GetSlotPolicy(i),-1)==policy then return true end
+    end
+    return false
+   end)
+   r.policy=readable and tostring(slotted) or "unknown"
    known,current,owned=inquisitionFacts(r)
    local scopeKnown=sameScope(r)
    assert(known and current and owned and scopeKnown)
@@ -379,7 +391,9 @@ if r.mode=="condemn" or r.mode=="spread" or r.mode=="inquisition" or r.mode=="gr
    assert(UnitManager.CanStartOperation(actor,r.operation,nil,false,OperationResultsTypes.NO_TARGETS)==true,"CANNOT_OPERATE")
    assert(count(actor:GetSpreadCharges())==r.charges,"SPREAD_CHARGES_CHANGED")
    assert(actor:GetMovesRemaining()>0 and UI.IsGameCoreBusy()==false,"CANNOT_OPERATE")
-   assert(sameEffectEntity(r,actor,r) and sameEffectEntity(r,city,r.city) and pressure(city,r.religion)==r.pressure)
+   local baseline,followers=pressure(city,r.religion)
+   assert(sameEffectEntity(r,actor,r) and sameEffectEntity(r,city,r.city) and baseline==r.pressure)
+   r.followers=followers
   end
   assert(sameScope(r))
   return actor
@@ -433,7 +447,7 @@ local ok,detail,target=pcall(function()
    detail="charges:"..r.charges.."->"..remaining;witness="event+"..detail
   end
   print("INQUISITION_INGAME_WITNESS|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.created.."|"..r.civ.."|"..string.format("%.0f",r.seed).."|"..string.format("%.0f",r.turn).."|"..witness)
-  return detail,"at:"..r.x..","..r.y
+  return detail,"at:"..r.x..","..r.y..",policy_inquisition_slotted_at_request:"..r.policy
  end
  reason="SCOPE_CHANGED";assert(scopeKnown)
  reason="REQUEST_NOT_RETURNED";assert(r.entered==true and r.returned==true)
@@ -516,11 +530,14 @@ local ok,detail,target=pcall(function()
  local city=CityManager.GetCityAt(r.city.x,r.city.y)
  assert(city and sameEffectEntity(r,city,r.city))
  reason="PRESSURE_UNCONFIRMED"
- local current=pressure(city,r.religion)
-  assert(current>r.pressure or (current==r.pressure and r.coreFollowers))
+ local current,followers=pressure(city,r.religion)
+ -- Foreign cities have no owned-city GameCore baseline. Only compare explicit
+ -- counts for the bound religion; a missing row is not a zero-follower reading.
+ local comparable=r.followers~=nil and followers~=nil
+ assert(current>r.pressure or (current==r.pressure and (r.coreFollowers or (comparable and followers>r.followers))))
  if unit then assert(sameEffectEntity(r,unit,r)) end
  assert(sameEffectEntity(r,city,r.city) and sameScope(r))
-  if current==r.pressure then
+  if current==r.pressure and r.coreFollowers then
    print("SPREAD_INGAME_WITNESS|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.religion.."|"..r.city.id.."|"..r.civ.."|"..string.format("%.0f",r.seed).."|"..string.format("%.0f",r.turn))
    if unit==nil and r.charges==1 and r.removed==true then
     print("SPREAD_CONSUMED_WITNESS|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.religion.."|"..r.city.id.."|"..r.civ.."|"..string.format("%.0f",r.seed).."|"..string.format("%.0f",r.turn).."|last_charge_removed")
@@ -529,7 +546,8 @@ local ok,detail,target=pcall(function()
    end
    return "charges_remaining:"..remaining,"city:"..r.city.owner..":"..r.city.id.." pressure:unchanged"
   end
-  return "charges_remaining:"..remaining,"city:"..r.city.owner..":"..r.city.id..string.format(" pressure:%.17g->%.17g",r.pressure,current)
+  local counts=comparable and string.format(" InGame followers:%.0f->%.0f",r.followers,followers) or ""
+  return "charges_remaining:"..remaining,"city:"..r.city.owner..":"..r.city.id..string.format(" pressure:%.17g->%.17g",r.pressure,current)..counts
 end)
 if ok then
  if r.mode~="condemn" and r.mode~="spread" and r.mode~="inquisition" then wRetire(r) end
@@ -604,13 +622,20 @@ def parse_unit_effect_confirmation(lines: list[str], kind: str, unit_id: int, to
                         return (f"RELIGION_SPREAD_EXECUTED|unit:{unit_id}|religion:{row[5]}|{row[6]}|{row[7]}"
                                 f"|GameCore followers:{before}->{after}; spread charge:{charge[0][9]}->{charge[0][10]}; GameCore {core[0][12]}; pressure effect unmeasured.")
                     return None
-                change = re.fullmatch(rf"city:[0-9]+:[0-9]+ pressure:({W_NUM_RE})->({W_NUM_RE})", row[7])
+                change = re.fullmatch(
+                    rf"city:[0-9]+:[0-9]+ pressure:({W_NUM_RE})->({W_NUM_RE})"
+                    r"(?: InGame followers:([0-9]+)->([0-9]+))?", row[7])
                 if not change:
                     return None
-                before, after = (finite_num(v, minimum=0) for v in change.groups())
-                if before is None or after is None or after <= before:
+                before, after = (finite_num(v, minimum=0) for v in change.groups()[:2])
+                if before is None or after is None or after < before:
                     return None
-                return f"RELIGION_SPREAD|unit:{unit_id}|religion:{row[5]}|{row[6]}|{row[7]}|Pressure increase confirmed."
+                effect = "Pressure increase confirmed."
+                if after == before:
+                    if change[3] is None or int(change[4]) <= int(change[3]):
+                        return None
+                    effect = "InGame follower increase confirmed. UI pressure unchanged."
+                return f"RELIGION_SPREAD|unit:{unit_id}|religion:{row[5]}|{row[6]}|{row[7]}|{effect}"
             if row[4] == "prophet" and kind == "activate_great_person":
                 change = re.fullmatch(r"beliefs_earned:([0-9]+)->([0-9]+) prophet:removed", row[6])
                 if (not change or int(change[2]) < 2 or int(change[2]) <= int(change[1])

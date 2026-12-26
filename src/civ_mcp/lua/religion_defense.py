@@ -2,7 +2,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from civ_mcp.lua._helpers import _LUA_ACTION_SCOPE
 from civ_mcp.lua._query_lib import end_lua
+from civ_mcp.lua.remove_heresy import LUA_PURGE_FACTS
+from civ_mcp.lua.guru import LUA_GURU_ELIGIBILITY
 
 _READ = r'''
 local function read(fn) local ok,v=pcall(fn); if ok then return v end; return nil end
@@ -34,7 +37,28 @@ end
 
 
 def build_query() -> str:
-    return end_lua(_READ + r'''
+    return end_lua(_READ + _LUA_ACTION_SCOPE + LUA_PURGE_FACTS + LUA_GURU_ELIGIBILITY + r'''
+local function observePurge(u,id,owner)
+ local operation=read(purgeOperation)
+ local allowed,cityID,foreign
+ if operation then
+  local ok,can,res=pcall(purgePermission,u,operation)
+  if ok then allowed=boolean(can) end
+  if allowed==true then
+   local city=read(function() return cityTarget(u,operation,owner) end)
+   if city then
+    cityID=integer(read(function() return city:GetID() end))
+    foreign=read(function() return hasForeignPressure(wPressures(city),u:GetReligionType()) end)
+   end
+  elseif allowed==false then
+   local reasons=read(function() return res[UnitOperationResults.FAILURE_REASONS] end)
+   if type(reasons)=='table' then for _,reason in ipairs(reasons) do
+    if type(reason)=='string' then emit('RD_PURGE_REASON',id,reason) end
+   end end
+  end
+ end
+ emit('RD_PURGE',id,allowed,cityID,foreign)
+end
 local owner=scope('InGame:start'); local p=playerFacts('InGame',owner)
 local cityScan=pcall(function()
  for _,c in p:GetCities():Members() do
@@ -78,8 +102,11 @@ for pid=0,63 do
        emit('RD_UNIT',id,pid,typ,read(function() return ent.UnitType end),x,y,religionID(read(function() return u:GetReligionType() end)),
         integer(read(function() return u:GetSpreadCharges() end)),number(read(function() return u:GetMovesRemaining() end)),
         boolean(read(function() return u:IsReadyToMove() end)),number(read(function() return ent.ReligiousStrength end)),war)
+       if pid==owner and ent.UnitType=="UNIT_INQUISITOR" then observePurge(u,id,owner) end
        if ent.UnitType=="UNIT_GURU" then
-        emit("RD_GURU",id,pid,integer(read(function() return u:GetReligiousHealCharges() end)))
+        local eligible
+        if pid==owner then eligible=boolean(read(function() return canHeal(u,guruOperation()) end)) end
+        emit("RD_GURU",id,pid,integer(read(function() return u:GetReligiousHealCharges() end)),eligible)
        end
        if pid~=owner then foreign[#foreign+1]={id=id,owner=pid,x=x,y=y} end
       end
@@ -182,8 +209,20 @@ def narrate(report: ReligionDefense) -> str:
         elif fmaj != c[6]: conflicts.append(f'city={c[0]} native majority={c[6]} disagrees with follower majority={fmaj}')
     lines.extend(f'  city={c[0]} pressure_records={c[1]}' for c in recs('RD_CITY_PRESSURE') if len(c) == 2)
     lines.append(f'visible_religious_units_scan={"complete" if recs("RD_UNIT_SCAN") == [["complete"]] else "partial"}; hidden units not inspected')
-    heals = {(r[0], r[1]): r[2] for r in recs("RD_GURU") if len(r) == 3}
-    lines.extend(f'unit={u[0]} owner={u[1]} type={u[3]} type_id={u[2]} plot={u[4]},{u[5]} religion={u[6]} spread_charges={u[7]} moves={u[8]} ready={u[9]} base_religious_strength={u[10]} at_war={u[11]}' + (f" religious_heal_charges={heals.get((u[0], u[1]), 'unknown')}" if u[3] == "UNIT_GURU" else "") for u in recs('RD_UNIT') if len(u) == 12)
+    heals = {(r[0], r[1]): r[2:] for r in recs("RD_GURU") if len(r) in (3, 4)}
+    for u in recs('RD_UNIT'):
+        if len(u) != 12:
+            continue
+        line = (f'unit={u[0]} owner={u[1]} type={u[3]} type_id={u[2]} plot={u[4]},{u[5]} religion={u[6]} '
+                f'spread_charges={u[7]} moves={u[8]} ready={u[9]} base_religious_strength={u[10]} at_war={u[11]}')
+        if u[3] == "UNIT_GURU":
+            facts = heals.get((u[0], u[1]), ["unknown"])
+            line += f" religious_heal_charges={facts[0]} native_can_religious_heal={facts[1] if len(facts) == 2 else 'unknown'}"
+        lines.append(line)
+    lines.extend(f'remove_heresy: actor={r[0]} native_can_remove_heresy={r[1]} owned_city={r[2]} foreign_pressure_present={r[3]}'
+                 for r in recs('RD_PURGE') if len(r) == 4)
+    lines.extend(f'remove_heresy: actor={r[0]} failure_reason={r[1]} (raw native reason)'
+                 for r in recs('RD_PURGE_REASON') if len(r) == 2)
     condemns = [c for c in recs('RD_CONDEMN') if len(c) == 6]
     lines.extend(f'condemn: actor={c[0]} target={c[1]} native_can_condemn={c[2]} binding={c[3]} permission_source={c[4]} expiry={c[5]}' for c in condemns)
     lines.extend(f'condemn: actor={r[0]} failure_reason={r[1]} (raw native reason)' for r in recs('RD_CONDEMN_REASON') if len(r) == 2)

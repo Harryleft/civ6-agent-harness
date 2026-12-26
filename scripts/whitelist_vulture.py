@@ -98,6 +98,7 @@ load_game_save
 load_save
 load_save_from_menu
 main
+name_rock_band
 negotiate_incoming_trade
 open_world_congress
 patronize_great_person
@@ -394,6 +395,7 @@ parse_end_turn_blocking
 parse_envoy_confirmation
 parse_envoy_preparation
 parse_evangelize
+parse_founding_preview
 parse_gameover_response
 parse_governor_confirmation
 parse_governors_response
@@ -465,6 +467,7 @@ _GameState.confirm_city_states
 _GameState.confirm_hotseat_congress_handoff
 _GameState.confirm_pending_action
 _GameState.congress_gate
+_GameState.convert_barbarians
 _GameState.delete_unit
 _GameState.diplomacy_respond
 _GameState.dismiss_popup
@@ -540,6 +543,7 @@ _GameState.load_game_save
 _GameState.load_save
 _GameState.make_trade_route
 _GameState.move_unit
+_GameState.name_rock_band
 _GameState.negotiate_incoming_trade
 _GameState.observe_cities
 _GameState.observe_notifications
@@ -559,6 +563,7 @@ _GameState.recruit_great_person
 _GameState.reject_great_person
 _GameState.release_unsubmitted
 _GameState.religious_attack
+_GameState.religious_heal
 _GameState.reload_game_save
 _GameState.remove_feature
 _GameState.remove_heresy
