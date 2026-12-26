@@ -1739,7 +1739,7 @@ for _,u in Players[me]:GetUnits():Members() do
  end
 end
 local buildable,resourceImprovements=scenarioLinks or builderLinks(),{}
-local function prerequisiteNote(info)
+local function prerequisiteNote(info,placement)
  if info and info.PrereqTech then
   local tech=GameInfo.Technologies[info.PrereqTech]
   if tech and Players[me]:GetTechs():HasTech(tech.Index)==false then return "PREREQUISITE_TECH_LOCKED" end
@@ -1748,6 +1748,7 @@ local function prerequisiteNote(info)
   local civic=GameInfo.Civics[info.PrereqCivic]
   if civic and Players[me]:GetCulture():HasCivic(civic.Index)==false then return "PREREQUISITE_CIVIC_LOCKED" end
  end
+ if placement then return prerequisiteNote(placement) end
  return "NATIVE_ELIGIBILITY_UNCHECKED"
 end
 local function emitTask(pri,px,py,imp,res,cls,city,note,repairHash)
@@ -1784,6 +1785,41 @@ for link in GameInfo.Improvement_ValidResources() do
   local key=link.ResourceType..":"..info.Domain
   local options=resourceImprovements[key] or {}
   options[#options+1]=info; resourceImprovements[key]=options
+ end
+end
+local featureImprovements={}
+if GameInfo.Improvement_ValidFeatures then
+ local basic={IMPROVEMENT_LUMBER_MILL=true,IMPROVEMENT_GEOTHERMAL_PLANT=true,IMPROVEMENT_FARM=true,IMPROVEMENT_MINE=true}
+ for link in GameInfo.Improvement_ValidFeatures() do
+  if basic[link.ImprovementType] and buildable[link.ImprovementType] then
+   local options=featureImprovements[link.FeatureType] or {}
+   options[#options+1]=link
+   featureImprovements[link.FeatureType]=options
+  end
+ end
+end
+local function terrainAdvice(plot,cityName,denied)
+ local hills,fi=plot:IsHills(),plot:GetFeatureType()
+ local function suggest(imp,placement)
+  if not (denied and denied[imp]) then
+   local note=prerequisiteNote(buildable[imp] and GameInfo.Improvements[imp],placement)
+   emitTask("normal",plot:GetX(),plot:GetY(),imp,"","none",cityName,note)
+  end
+ end
+ if fi>=0 then
+  local feature=GameInfo.Features[fi]
+  if not feature then return end
+  if not GameInfo.Improvement_ValidFeatures and feature.FeatureType=="FEATURE_FOREST" then
+   suggest("IMPROVEMENT_LUMBER_MILL")
+  end
+  for _,link in ipairs(featureImprovements[feature.FeatureType] or {}) do
+   local imp=link.ImprovementType
+   if not ((hills and imp=="IMPROVEMENT_FARM") or (not hills and imp=="IMPROVEMENT_MINE")) then suggest(imp,link) end
+  end
+ elseif hills then suggest("IMPROVEMENT_MINE")
+ else
+  local terrain=GameInfo.Terrains[plot:GetTerrainType()]
+  if terrain and (terrain.TerrainType=="TERRAIN_GRASS" or terrain.TerrainType=="TERRAIN_PLAINS") then suggest("IMPROVEMENT_FARM") end
  end
 end
 local allBuilderOptions,adjacentOptions={},{}
@@ -1886,14 +1922,7 @@ for _,city in Players[me]:GetCities():Members() do
      elseif impIdx<0 and (resIdx==nil or resIdx<0) then
       local current,denied
       if resIdx~=nil then current,denied=currentImprovements(plot,nil,impIdx,cityName) end
-      if not current and not plot:IsWater() then
-       local fi,ti=plot:GetFeatureType(),plot:GetTerrainType()
-       local tn,bestImp=(ti>=0 and GameInfo.Terrains[ti] and GameInfo.Terrains[ti].TerrainType or ""),nil
-       if plot:IsHills() then bestImp="IMPROVEMENT_MINE"
-       elseif fi>=0 then local f=GameInfo.Features[fi]; if (f and f.FeatureType or "")=="FEATURE_FOREST" then bestImp="IMPROVEMENT_LUMBER_MILL" end
-       elseif tn~="TERRAIN_DESERT" and tn~="TERRAIN_SNOW" and tn~="TERRAIN_TUNDRA" then bestImp="IMPROVEMENT_FARM" end
-       if bestImp and not (denied and denied[bestImp]) then emitTask("normal",px,py,bestImp,"","none",cityName) end
-      end
+      if not current and not plot:IsWater() then terrainAdvice(plot,cityName,denied) end
      end
     end
    end

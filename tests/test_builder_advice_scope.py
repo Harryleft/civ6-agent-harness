@@ -320,3 +320,12 @@ Players[0].GetCulture=function()return {HasCivic=function(_,id)return id~=5 or u
     conn.lua.execute("GameInfo.Improvement_ValidFeatures=rows({})")
     assert not any(t.x == 1 for t in asyncio.run(game.get_builder_tasks()).tasks)
     assert g.native_requests == 0
+
+
+def test_unmapped_resource_never_prints_a_fictitious_build_order():
+    conn = ResourceConn()
+    conn.lua.execute("visible=true; GameInfo.Improvement_ValidResources=rows({})")
+    report = asyncio.run(GameState(conn).get_builder_tasks())
+    text = narrate_builder_tasks(report)
+    assert "OIL — improvement unknown" in text
+    assert "build UNKNOWN" not in text
