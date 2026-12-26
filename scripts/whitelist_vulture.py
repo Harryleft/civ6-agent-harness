@@ -12,6 +12,7 @@ VerifiedSnapshot
 __version__
 _spec_dispatch
 ack_runtime_result
+add_belief
 appoint_governor
 argument_defaults
 assign_governor
@@ -34,6 +35,7 @@ expand_reference
 fingerprint
 form_alliance
 found_religion
+get_air_targets
 get_artifact_choices
 get_builder_tasks
 get_cities
@@ -67,6 +69,7 @@ get_purchasable_tiles
 get_religion_beliefs
 get_religion_defense
 get_religion_spread
+get_rock_band_status
 get_runtime_status
 get_settle_advisor
 get_spies
@@ -78,8 +81,10 @@ get_trade_routes
 get_turn_status
 get_unit_formations
 get_unit_promotions
+get_unit_status
 get_units
 get_victory_progress
+get_wmd_status
 get_wonder_advisor
 get_world_congress
 group_records
@@ -130,6 +135,7 @@ set_policies
 set_research
 set_unit_formation
 show_card
+silo_strike
 skip_remaining_units
 spy_action
 summary
@@ -234,6 +240,8 @@ VictoryProgress
 VisibleCity
 WonderPlacement
 WorldCongressStatus
+build_add_belief
+build_add_belief_query
 build_advice_query
 build_attack_followup_query
 build_attack_unit
@@ -267,6 +275,8 @@ build_end_turn_blocking_query
 build_envoy_core_query
 build_envoy_preparation
 build_envoy_query
+build_evangelize
+build_evangelize_query
 build_fortify_unit
 build_found_city
 build_gameover_check
@@ -366,6 +376,7 @@ observe_notifications_response
 observe_threat_scan_response
 observe_units_response
 observe_victory_progress_response
+parse_add_belief
 parse_blocked_diagnostic
 parse_builder_tasks
 parse_cities_response
@@ -382,6 +393,7 @@ parse_empire_resources_response
 parse_end_turn_blocking
 parse_envoy_confirmation
 parse_envoy_preparation
+parse_evangelize
 parse_gameover_response
 parse_governor_confirmation
 parse_governors_response
@@ -428,6 +440,8 @@ turn_event_history_lua
 
 # Public GameState methods reached through MCP/getattr/devtools dispatch.
 _GameState.activate_great_person
+_GameState.add_belief
+_GameState.air_action
 _GameState.alert_unit
 _GameState.allows_incoming_trade_world
 _GameState.appoint_governor
@@ -445,6 +459,7 @@ _GameState.choose_dedication
 _GameState.choose_pantheon
 _GameState.city_attack
 _GameState.close_diplomacy_session
+_GameState.concert
 _GameState.condemn_heretic
 _GameState.confirm_city_states
 _GameState.confirm_hotseat_congress_handoff
@@ -454,6 +469,7 @@ _GameState.delete_unit
 _GameState.diplomacy_respond
 _GameState.dismiss_popup
 _GameState.end_turn
+_GameState.evangelize_belief
 _GameState.excavate_unit
 _GameState.execute_lua
 _GameState.explicit_action_confirmation_required
@@ -461,6 +477,7 @@ _GameState.form_alliance
 _GameState.fortify_unit
 _GameState.found_city
 _GameState.found_religion
+_GameState.get_air_targets
 _GameState.get_artifact_choices
 _GameState.get_builder_tasks
 _GameState.get_cities
@@ -494,6 +511,7 @@ _GameState.get_purchasable_tiles
 _GameState.get_religion_defense
 _GameState.get_religion_founding_status
 _GameState.get_religion_status
+_GameState.get_rock_band_status
 _GameState.get_settle_advisor
 _GameState.get_spies
 _GameState.get_strategic_map
@@ -504,8 +522,10 @@ _GameState.get_trade_routes
 _GameState.get_turn_status
 _GameState.get_unit_formations
 _GameState.get_unit_promotions
+_GameState.get_unit_status
 _GameState.get_units
 _GameState.get_victory_progress
+_GameState.get_wmd_status
 _GameState.get_wonder_advisor
 _GameState.get_world_congress
 _GameState.heal_unit
@@ -561,6 +581,7 @@ _GameState.set_city_production
 _GameState.set_civic
 _GameState.set_policies
 _GameState.set_research
+_GameState.silo_strike
 _GameState.skip_remaining_units
 _GameState.skip_unit
 _GameState.sleep_unit
@@ -574,6 +595,7 @@ _GameState.test_trade
 _GameState.upgrade_unit
 _GameState.vote_world_congress
 _GameState.wake_unit
+_GameState.wmd_strike
 
 # Other explicit getattr/delegate targets.
 _Dynamic.blocks_mutations  # civ_mcp.actions.ActionLifecycle.blocks_mutations
@@ -615,6 +637,7 @@ clock  # tests/test_end_turn.py::clock
 quick_confirmation  # tests/test_envoy_confirmation.py::quick_confirmation
 short_confirmation  # tests/test_envoy_interleavings.py::short_confirmation
 short_confirmation  # tests/test_envoy_receipts.py::short_confirmation
+apostle  # tests/test_evangelize_belief.py::apostle
 sparse_timelines  # tests/test_formal_domains.py::sparse_timelines
 short_confirmation  # tests/test_friendship_confirmation_lua.py::short_confirmation
 fake_launch_seams  # tests/test_game_launcher.py::TestLaunch.fake_launch_seams
@@ -650,6 +673,7 @@ quick  # tests/test_remove_heresy.py::quick
 quick_confirmation  # tests/test_research_eligibility.py::quick_confirmation
 log_tool_call  # tests/test_resource_hint_visibility.py::builder_tool_text.Logger.log_tool_call
 ready  # tests/test_restart_run.py::ready
+band  # tests/test_rock_band_actions.py::band
 quick_confirmation  # tests/test_royal_contribution.py::quick_confirmation
 quick_confirmation  # tests/test_scope_observation_recovery.py::quick_confirmation
 log_tool_call  # tests/test_server.py::FakeLogger.log_tool_call
@@ -674,3 +698,4 @@ quick_confirmation  # tests/test_unit_tasks.py::quick_confirmation
 quick  # tests/test_unit_transforms.py::quick
 quick  # tests/test_upgrade_commit.py::quick
 quick  # tests/test_upgrade_replacement.py::quick
+conn  # tests/test_wmd_actions.py::conn

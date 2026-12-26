@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from civ_mcp.lua._helpers import SENTINEL
+from civ_mcp.lua._witness import W_CORE
+from civ_mcp.lua.religion_plan import BELIEF_FACTS
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._query_lib import LUA_RELIGION_NAME
 from civ_mcp.lua.models import (
@@ -49,7 +51,7 @@ print("{SENTINEL}")
 
 
 def build_religion_beliefs_query() -> str:
-    return LUA_JSON + LUA_RELIGION_NAME + r"""
+    return LUA_JSON + W_CORE + BELIEF_FACTS + LUA_RELIGION_NAME + r"""
 local rows,emit=rowSink()
 local me = Game.GetLocalPlayer()
 local pRel = Players[me]:GetReligion()
@@ -58,6 +60,8 @@ local faith = pRel:GetFaithBalance()
 local pantheon = pRel:GetPantheon()
 
 if relCreated >= 0 then
+    local ok,slots=pcall(beliefSlots,me,relCreated)
+    if ok then emit("UNSPENT",slots) end
     local rRow = GameInfo.Religions[relCreated]
     if rRow then
         emit("MYRELIGION", rRow.ReligionType, foundedReligionName(relCreated))
@@ -103,7 +107,9 @@ def parse_religion_beliefs_response(lines: list[str]) -> ReligionFoundingStatus:
     )
     for parts in decode_rows(lines, "RELIGION_BELIEFS_JSON"):
         tag = parts[0]
-        if tag == "MYRELIGION":
+        if tag == "UNSPENT" and len(parts) == 2 and type(parts[1]) is int and 0 <= parts[1] <= 2:
+            status.unspent_slots = parts[1]
+        elif tag == "MYRELIGION":
             status.has_religion = True
             status.religion_type = parts[1]
             status.religion_name = parts[2] if len(parts) > 2 else parts[1]

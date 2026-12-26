@@ -905,7 +905,14 @@ def narrate_pantheon_status(status: lq.PantheonStatus) -> str:
 
 def narrate_religion_founding_status(status: lq.ReligionFoundingStatus) -> str:
     if status.has_religion:
-        return render_lines(f"Religion: {status.religion_name} ({status.religion_type})", f"Faith: {number(status.faith_balance)}", "You have already founded a religion.")
+        slots = status.unspent_slots
+        return render_lines(
+            f"Religion: {status.religion_name} ({status.religion_type})", f"Faith: {number(status.faith_balance)}",
+            f"Unspent belief slots: {slots if slots is not None else 'unknown'}",
+            section(None, status.beliefs_by_class.items(), lambda g: section(
+                f"\n{g[0].replace('BELIEF_CLASS_', '').title()} beliefs ({len(g[1])}):", g[1], belief_row), when=bool(slots)),
+            fragment("Use religion add-belief BELIEF_TYPE to fill one slot.", bool(slots and status.beliefs_by_class)),
+        )
     rels = status.available_religions or []
     return render_lines(
         f"No religion founded. Faith: {number(status.faith_balance)}",

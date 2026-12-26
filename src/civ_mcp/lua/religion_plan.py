@@ -1,7 +1,10 @@
+import re
+
+from civ_mcp.lua._local_operation import observe_local, submit_local
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row
 from civ_mcp.results import ResultText
 
-_FACTS = W_CORE + '''
+BELIEF_FACTS = '''
 local function integer(v) return wInt(v,nil,"FACT_UNAVAILABLE") end
 local function available(b,r) local gr=Game.GetReligion();assert(gr:IsInSomePantheon(b)==false and gr:IsInSomeReligion(b)==false and gr:IsTooManyForReligion(b,r)==false,"BELIEF_UNAVAILABLE") end
 local function beliefSet(owner,religion)
@@ -10,12 +13,29 @@ local function beliefSet(owner,religion)
  assert(entry and type(entry.Beliefs)=="table","RELIGION_UNCONFIRMED")
  local set={};for _,id in pairs(entry.Beliefs) do integer(id);assert(id>=0 and not set[id],"BELIEF_SET_UNAVAILABLE");set[id]=true end;return set
 end
+local function beliefCount(set)
+ local n=0
+ for _ in pairs(set) do n=n+1 end
+ return n
+end
+local function beliefSlots(owner,religion)
+ local pr=Players[owner]:GetReligion()
+ assert(religion>0 and pr:GetReligionTypeCreated()==religion,"OWN_RELIGION_REQUIRED")
+ local earned=integer(pr:GetNumBeliefsEarned())
+ local equipped=beliefSet(owner,religion)
+ local n=beliefCount(equipped)
+ assert(n>=2 and n<=earned and earned<=4,"BELIEF_SLOTS_UNAVAILABLE")
+ return earned-n,earned,equipped
+end
 local function exactSet(a,e) for id in pairs(a) do assert(e[id],"UNEXPECTED_BELIEF") end;for id in pairs(e) do assert(a[id],"BELIEF_UNCONFIRMED") end end
 local function parameters()
  assert(type(UI.RequestPlayerOperation)=="function" and PlayerOperations.PARAM_INSERT_MODE~=nil and PlayerOperations.VALUE_EXCLUSIVE~=nil,"OPERATION_UNAVAILABLE")
  return {[PlayerOperations.PARAM_INSERT_MODE]=PlayerOperations.VALUE_EXCLUSIVE}
 end
 '''
+
+
+_FACTS = W_CORE + BELIEF_FACTS
 
 
 def build_pantheon_plan(belief_type: str, token: str) -> str:
@@ -130,3 +150,113 @@ def parse_religion_confirmation(lines: list[str], kind: str, token: str, *, expe
     else:
         return None
     return ResultText(message, kind="action", status="confirmed", data={"submitted": False, "noop": True}) if suffix == "UNCHANGED" else message
+
+
+def build_evangelize(unit_id: int, token: str) -> str:
+    return submit_local(unit_id, token, tag="EVANGELIZE", kind="UNIT_APOSTLE",
+                        operation="UNITOPERATION_EVANGELIZE_BELIEF", context=BELIEF_FACTS + '''
+local function baseline(r,unit)
+ local row=GameInfo.Units[r.unitType]
+ assert(row.EvangelizeBelief==true,"EVANGELIZE_UNAVAILABLE")
+ r.charges=wInt(unit:GetSpreadCharges(),3,"INSUFFICIENT_SPREAD_CHARGES")
+ r.religion=wInt(unit:GetReligionType(),1)
+ local slots,earned,equipped=beliefSlots(r.owner,r.religion)
+ assert(earned<4,"NO_MORE_BELIEFS")
+ r.earned,r.equipped=earned,equipped
+end
+local function recheck(r,unit,owned)
+ local _,earned,equipped=beliefSlots(r.owner,r.religion)
+ assert(earned==r.earned,"BELIEFS_CHANGED")
+ exactSet(equipped,r.equipped)
+ for _,actor in ipairs({unit,owned}) do
+  assert(actor:GetSpreadCharges()==r.charges and actor:GetReligionType()==r.religion,"APOSTLE_CHANGED")
+ end
+end
+''')
+
+
+def build_evangelize_query(unit_id: int, token: str) -> str:
+    return observe_local(unit_id, token, tag="EVANGELIZE", context=BELIEF_FACTS + '''
+local function effect(r,unit,owned)
+ assert(r.removed and unit==nil and owned==nil,"CONSUMPTION_UNCONFIRMED")
+ local slots,earned,equipped=beliefSlots(r.owner,r.religion)
+ assert(earned==r.earned+1,"BELIEF_EARNED_UNCONFIRMED")
+ exactSet(equipped,r.equipped)
+ return "religion:"..r.religion.."|earned:"..r.earned.."->"..earned.."|unspent:"..slots.."|consumed:true"
+end
+''')
+
+
+def parse_evangelize(lines: list[str], unit_id: int, token: str) -> str | None:
+    row = one_row(lines, "EVANGELIZE_CONFIRMED|", 7, forbidden=("EVANGELIZE_OBSERVED|",))
+    if row and row[1:3] == [token, str(unit_id)]:
+        detail = "|".join(row[3:])
+        if re.fullmatch(r"religion:[1-9][0-9]*\|earned:(?:2->3|3->4)\|unspent:[12]\|consumed:true", detail):
+            return f"BELIEF_EARNED|unit:{unit_id}|{detail}|Use religion beliefs before religion add-belief."
+    return None
+
+
+def build_add_belief(belief_type: str, token: str) -> str:
+    return emit(f'''
+local ok,r=pcall(function()
+ assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
+ local r=wScope(nil,{{token={j(token)},beliefType={j(belief_type)}}})
+ local pr=Players[r.owner]:GetReligion()
+ r.religion=wInt(pr:GetReligionTypeCreated(),1)
+ local slots,earned,equipped=beliefSlots(r.owner,r.religion)
+ local b=GameInfo.Beliefs[r.beliefType]
+ assert(b and b.BeliefType==r.beliefType and type(b.BeliefClassType)=="string"
+        and b.BeliefClassType~="BELIEF_CLASS_PANTHEON","INVALID_BELIEF")
+ r.belief=wInt(b.Index,0)
+ r.noop=equipped[r.belief]==true
+ if not r.noop then
+  assert(slots>0,"NO_UNSPENT_BELIEF")
+  available(r.belief,r.religion)
+  r.params=parameters()
+  assert(PlayerOperations.ADD_BELIEF~=nil and PlayerOperations.PARAM_BELIEF_TYPE~=PlayerOperations.PARAM_INSERT_MODE,"OPERATION_UNAVAILABLE")
+  r.params[PlayerOperations.PARAM_BELIEF_TYPE]=integer(b.Hash)
+ end
+ local _,current,actual=beliefSlots(r.owner,r.religion)
+ assert(current==earned,"EARNED_CHANGED")
+ exactSet(actual,equipped)
+ equipped[r.belief]=true
+ r.expected,r.earned=equipped,earned
+ assert(UI.IsGameCoreBusy()==false and sameScope(r),"SCOPE_CHANGED")
+ return r
+end)
+if not ok then print("ERR:ADD_BELIEF_REFUSED|"..tostring(r));print("{SENTINEL}");return end
+__civmcpAddBelief=r
+if not r.noop then
+ r.entered=true
+ UI.RequestPlayerOperation(r.owner,PlayerOperations.ADD_BELIEF,r.params)
+ r.returned=true
+end
+print("OK:ADD_BELIEF_REQUESTED|"..r.token)''', _FACTS)
+
+
+def build_add_belief_query(token: str) -> str:
+    return emit(f'''
+local r=__civmcpAddBelief
+local ok,detail=pcall(function()
+ assert(type(r)=="table" and r.token=={j(token)} and sameScope(r),"RECEIPT_UNAVAILABLE")
+ assert(r.noop or r.entered and r.returned,"REQUEST_NOT_RETURNED")
+ assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
+ local slots,earned,actual=beliefSlots(r.owner,r.religion)
+ assert(r.earned==earned and GameInfo.Beliefs[r.beliefType].Index==r.belief,"BELIEF_CHANGED")
+ exactSet(actual,r.expected)
+ assert(sameScope(r),"SCOPE_CHANGED")
+ return r.beliefType.."|"..r.religion.."|"..slots.."|"..(r.noop and "UNCHANGED" or "ADDED")
+end)
+if ok then print("ADD_BELIEF_CONFIRMED|"..r.token.."|"..detail)
+else print("ADD_BELIEF_OBSERVED|{token}|"..tostring(detail)) end''', _FACTS)
+
+
+def parse_add_belief(lines: list[str], belief_type: str, token: str) -> str | None:
+    row = one_row(lines, "ADD_BELIEF_CONFIRMED|", 6, forbidden=("ADD_BELIEF_OBSERVED|",))
+    if (not row or row[1:3] != [token, belief_type] or row[5] not in {"ADDED", "UNCHANGED"}
+            or not re.fullmatch("[1-9][0-9]*", row[3]) or row[4] not in {"0", "1", "2"}):
+        return None
+    message = f"BELIEF_{row[5]}|religion:{row[3]}|belief:{belief_type}|unspent:{row[4]}"
+    if row[5] == "UNCHANGED":
+        return ResultText(message, kind="action", status="confirmed", data={"submitted": False, "noop": True})
+    return message

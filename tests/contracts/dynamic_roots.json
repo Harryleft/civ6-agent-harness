@@ -43,6 +43,8 @@
   ],
   "game_state_methods": [
     "activate_great_person",
+    "add_belief",
+    "air_action",
     "alert_unit",
     "allows_incoming_trade_world",
     "appoint_governor",
@@ -60,6 +62,7 @@
     "choose_pantheon",
     "city_attack",
     "close_diplomacy_session",
+    "concert",
     "condemn_heretic",
     "confirm_city_states",
     "confirm_hotseat_congress_handoff",
@@ -69,6 +72,7 @@
     "diplomacy_respond",
     "dismiss_popup",
     "end_turn",
+    "evangelize_belief",
     "excavate_unit",
     "execute_lua",
     "explicit_action_confirmation_required",
@@ -76,6 +80,7 @@
     "fortify_unit",
     "found_city",
     "found_religion",
+    "get_air_targets",
     "get_artifact_choices",
     "get_builder_tasks",
     "get_cities",
@@ -109,6 +114,7 @@
     "get_religion_defense",
     "get_religion_founding_status",
     "get_religion_status",
+    "get_rock_band_status",
     "get_settle_advisor",
     "get_spies",
     "get_strategic_map",
@@ -119,8 +125,10 @@
     "get_turn_status",
     "get_unit_formations",
     "get_unit_promotions",
+    "get_unit_status",
     "get_units",
     "get_victory_progress",
+    "get_wmd_status",
     "get_wonder_advisor",
     "get_world_congress",
     "heal_unit",
@@ -176,6 +184,7 @@
     "set_civic",
     "set_policies",
     "set_research",
+    "silo_strike",
     "skip_remaining_units",
     "skip_unit",
     "sleep_unit",
@@ -188,7 +197,8 @@
     "test_trade",
     "upgrade_unit",
     "vote_world_congress",
-    "wake_unit"
+    "wake_unit",
+    "wmd_strike"
   ],
   "lua_exports": [
     "AgendaInfo",
@@ -286,6 +296,8 @@
     "VisibleCity",
     "WonderPlacement",
     "WorldCongressStatus",
+    "build_add_belief",
+    "build_add_belief_query",
     "build_advice_query",
     "build_attack_followup_query",
     "build_attack_unit",
@@ -319,6 +331,8 @@
     "build_envoy_core_query",
     "build_envoy_preparation",
     "build_envoy_query",
+    "build_evangelize",
+    "build_evangelize_query",
     "build_fortify_unit",
     "build_found_city",
     "build_gameover_check",
@@ -418,6 +432,7 @@
     "observe_threat_scan_response",
     "observe_units_response",
     "observe_victory_progress_response",
+    "parse_add_belief",
     "parse_blocked_diagnostic",
     "parse_builder_tasks",
     "parse_cities_response",
@@ -434,6 +449,7 @@
     "parse_end_turn_blocking",
     "parse_envoy_confirmation",
     "parse_envoy_preparation",
+    "parse_evangelize",
     "parse_gameover_response",
     "parse_governor_confirmation",
     "parse_governors_response",
@@ -479,6 +495,7 @@
     "turn_event_history_lua"
   ],
   "mcp_game_state_targets": {
+    "add_belief": "add_belief",
     "appoint_governor": "appoint_governor",
     "assign_governor": "assign_governor",
     "change_government": "change_government",
@@ -490,6 +507,7 @@
     "end_turn": "end_turn",
     "form_alliance": "form_alliance",
     "found_religion": "found_religion",
+    "get_air_targets": "get_air_targets",
     "get_artifact_choices": "get_artifact_choices",
     "get_builder_tasks": "get_builder_tasks",
     "get_city_growth": "get_city_growth",
@@ -512,6 +530,7 @@
     "get_religion_beliefs": "get_religion_founding_status",
     "get_religion_defense": "get_religion_defense",
     "get_religion_spread": "get_religion_status",
+    "get_rock_band_status": "get_rock_band_status",
     "get_settle_advisor": "get_settle_advisor",
     "get_spies": "get_spies",
     "get_strategic_map": "get_strategic_map",
@@ -522,7 +541,9 @@
     "get_turn_status": "get_turn_status",
     "get_unit_formations": "get_unit_formations",
     "get_unit_promotions": "get_unit_promotions",
+    "get_unit_status": "get_unit_status",
     "get_victory_progress": "get_victory_progress",
+    "get_wmd_status": "get_wmd_status",
     "get_wonder_advisor": "get_wonder_advisor",
     "keep_envoys": "keep_envoys",
     "kill_game": "kill_game",
@@ -554,11 +575,13 @@
     "set_city_focus": "set_city_focus",
     "set_city_production": "set_city_production",
     "set_unit_formation": "change_unit_formation",
+    "silo_strike": "silo_strike",
     "skip_remaining_units": "skip_remaining_units",
     "upgrade_unit": "upgrade_unit"
   },
   "mcp_tools": [
     "ack_runtime_result",
+    "add_belief",
     "appoint_governor",
     "assign_governor",
     "change_government",
@@ -571,6 +594,7 @@
     "end_turn",
     "form_alliance",
     "found_religion",
+    "get_air_targets",
     "get_artifact_choices",
     "get_builder_tasks",
     "get_cities",
@@ -604,6 +628,7 @@
     "get_religion_beliefs",
     "get_religion_defense",
     "get_religion_spread",
+    "get_rock_band_status",
     "get_runtime_status",
     "get_settle_advisor",
     "get_spies",
@@ -615,8 +640,10 @@
     "get_turn_status",
     "get_unit_formations",
     "get_unit_promotions",
+    "get_unit_status",
     "get_units",
     "get_victory_progress",
+    "get_wmd_status",
     "get_wonder_advisor",
     "get_world_congress",
     "keep_envoys",
@@ -657,6 +684,7 @@
     "set_policies",
     "set_research",
     "set_unit_formation",
+    "silo_strike",
     "skip_remaining_units",
     "spy_action",
     "unit_action",
@@ -865,6 +893,11 @@
       "symbol": "tests/test_envoy_receipts.py::short_confirmation"
     },
     {
+      "name": "apostle",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_evangelize_belief.py::apostle"
+    },
+    {
       "name": "sparse_timelines",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_formal_domains.py::sparse_timelines"
@@ -1040,6 +1073,11 @@
       "symbol": "tests/test_restart_run.py::ready"
     },
     {
+      "name": "band",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_rock_band_actions.py::band"
+    },
+    {
       "name": "quick_confirmation",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_royal_contribution.py::quick_confirmation"
@@ -1158,6 +1196,11 @@
       "name": "quick",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_upgrade_replacement.py::quick"
+    },
+    {
+      "name": "conn",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_wmd_actions.py::conn"
     }
   ],
   "python_exports": {

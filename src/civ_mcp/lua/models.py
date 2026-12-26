@@ -377,7 +377,7 @@ GameOverStatus = _dto('GameOverStatus', (
 ReligionBeliefOption = _dto('ReligionBeliefOption', 'belief_class: str; belief_type: str; name: str; description: str')
 ReligionFoundingStatus = _dto('ReligionFoundingStatus', (
     'has_religion: bool; religion_type: str | None; religion_name: str | None; pantheon_index: int; faith_balance: float; '
-    'available_religions: list[tuple[str, str]] = []; beliefs_by_class: dict[str, list[ReligionBeliefOption]] = {}'
+    'available_religions: list[tuple[str, str]] = []; beliefs_by_class: dict[str, list[ReligionBeliefOption]] = {}; unspent_slots: int | None = None'
 ))
 CityReligionInfo = _dto('CityReligionInfo', (
     'player_id: int; civ_name: str; city_name: str; majority_religion: str; population: int; followers: dict[str, int]'

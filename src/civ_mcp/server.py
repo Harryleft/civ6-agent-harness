@@ -23,7 +23,7 @@ from civ_mcp.gate import Gate
 from civ_mcp.logger import GameLogger
 from civ_mcp.lua import religion_defense
 from civ_mcp.native_action_recovery import NativePurchaseWitness, ScopeConflict, confirm_original_purchase
-from civ_mcp.operations import operation, parse_ballot_json, parse_policy_assignments, trade_items as _trade_items, tool_annotations, validate_arguments
+from civ_mcp.operations import AIR_ACTIONS, UNIT_ACTIONS, WMD_TYPES, operation, parse_ballot_json, parse_policy_assignments, trade_items as _trade_items, tool_annotations, validate_arguments
 from civ_mcp.results import JournaledText, ResultText, government_started, query_result, result_tool
 from civ_mcp.runtime_journal import RuntimeJournal, decode_witness, runtime_directory, unresolved_without_owner
 from civ_mcp.snapshot import pending_facts, pending_requests, read_snapshot
@@ -462,9 +462,9 @@ _PLAIN_TOOLS = [
     ("get_combat_preview", "unit_id: EntityId, target_x: int, target_y: int"), ("get_settle_advisor", "unit_id: EntityId"),
     ("review_governor_idle", "expected_titles: EntityId | None = None"), ("appoint_governor", "governor_type: str"), ("promote_governor", "governor_type: str, promotion_type: str"),
     ("promote_unit", "unit_id: EntityId, promotion_type: str"), ("send_envoy", "player_id: EntityId"), ("keep_envoys", "expected_tokens: EntityId"),
-    ("choose_pantheon", "belief_type: str"), ("found_religion", "religion_type: str, follower_belief: str, founder_belief: str"),
+    ("choose_pantheon", "belief_type: str"), ("add_belief", "belief_type: str"), ("found_religion", "religion_type: str, follower_belief: str, founder_belief: str"),
     ("upgrade_unit", "unit_id: EntityId"), ("choose_dedication", "dedication_index: EntityId"), ("propose_peace", "other_player_id: EntityId"),
-    ("close_diplomacy_session", "other_player_id: EntityId"), ("get_artifact_choices", ""), ("skip_remaining_units", ""),
+    ("close_diplomacy_session", "other_player_id: EntityId"), ("get_rock_band_status", "unit_id: EntityId"), ("get_artifact_choices", ""), ("skip_remaining_units", ""),
     ("choose_artifact", "unit_id: EntityId, artifact_index: EntityId, player_id: Annotated[int, Field(ge=0, le=63, strict=True)]"),
     ("purchase_item", "city_id: EntityId, item_type: str, item_name: str, yield_type: str = 'YIELD_GOLD'"),
     ("get_turn_status", ""), ("end_turn", ""), ("change_government", "government_type: str"), ("open_world_congress", ""),
@@ -494,6 +494,10 @@ _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
     ("search_knowledge", "query: Annotated[str, Field(min_length=1)], topic: Optional[knowledge.KnowledgeTopic] = None, limit: Annotated[int, Field(ge=1, le=20, strict=True)] = 5, view: knowledge.KnowledgeSearchView = 'evidence'", {"target": knowledge.search}),
     ("search_research", 'kind: str, query: str = "", filters: Optional[list[str]] = None, match: str = "any", limit: int = 20, offset: int = 0', {"target": knowledge.research, "kw_only": "*"}),
     ("get_knowledge", "entry_id: Annotated[str, Field(min_length=1)], level: knowledge.KnowledgeLevel = 'summary', section: str | None = None", {"target": knowledge.get}),
+    ("get_unit_status", "unit_id: EntityId", {"json_dump": True}),
+    ("get_air_targets", "unit_id: EntityId, action: str", {"json_dump": True}),
+    ("get_wmd_status", "", {"json_read": True}),
+    ("silo_strike", 'city_id: EntityId, source_x: int, source_y: int, action: Literal["nuclear_strike", "thermonuclear_strike"], target_x: int, target_y: int', {"validate": "Error: "}),
     ("get_unit_formations", "unit_id: EntityId", {"json_dump": True}),
     ("set_unit_formation", "unit_id: EntityId, action: str, target_unit_id: EntityId | None = None", {"method": "change_unit_formation", "kw_only": "*"}),
     ("get_pathing_estimate", "unit_id: EntityId, target_x: int, target_y: int", {"narrator": nr.narrate_pathing_estimate}),
@@ -748,7 +752,7 @@ _UNIT_SIMPLE_ACTIONS = {
     "remove_feature": "remove_feature", "build_route": "build_route", "automate": "automate_explore", "heal": "heal_unit",
     "alert": "alert_unit", "sleep": "sleep_unit", "wake": "wake_unit", "delete": "delete_unit", "activate": "activate_great_person",
     "sacrifice_charges": "sacrifice_builder_charges", "remove_heresy": "remove_heresy", "launch_inquisition": "launch_inquisition",
-    "condemn_heretic": "condemn_heretic",
+    "condemn_heretic": "condemn_heretic", "concert": "concert", "evangelize_belief": "evangelize_belief",
 }
 _UNIT_XY_ACTIONS = {"move": "move_unit", "rebase": "rebase_unit", "attack": "attack_unit", "trade_route": "make_trade_route",
                     "religious_attack": "religious_attack", "teleport": "teleport_to_city"}
@@ -757,23 +761,26 @@ _UNIT_XY_ACTIONS = {"move": "move_unit", "rebase": "rebase_unit", "attack": "att
 @_tool("unit_action")
 async def unit_action(ctx: Context, unit_id: EntityId, action: str, target_x: Optional[int] = None,
                       target_y: Optional[int] = None, improvement: Optional[str] = None) -> str:
-    """Unit action (remove_heresy, religious_attack)."""
+    """Unit action (remove_heresy, religious_attack, concert, evangelize_belief). Use get_air_targets before airlift, paradrop,
+    move_jump, deploy, air_patrol, return_to_base or rebase. Supply the full unit ID and both target coordinates. Explicit nuclear_strike and thermonuclear_strike require a visible target and consume a device."""
     gs = _get_game(ctx)
     params = {"unit_id": unit_id, "action": action, **({"target_x": target_x} if target_x is not None else {}),
               **({"target_y": target_y} if target_y is not None else {}), **({"improvement": improvement} if improvement else {})}
 
     async def _run():
         uid, act = unit_id % 65536, action.lower()
+        if act in AIR_ACTIONS: return await gs.air_action(unit_id, act, target_x, target_y)
         if (getattr(gs, "pending_action_tool", None) != "unit_action"
                 and act not in {"move", "rebase", "attack", "found_city", "cancel_move", "pillage", "sacrifice_charges", "delete"}
                 and (getattr(gs, "pending_action_entity", None) == ("unit", uid) or getattr(gs, "pending_action_kind", None) in ("pillage", "contribution"))):
             conf = await gs.confirm_pending_action()
             if gs.pending_action_entity == ("unit", uid) or getattr(gs, "pending_action_kind", None) in ("pillage", "contribution"): return conf
+        if act in WMD_TYPES: return await gs.wmd_strike(unit_id, act, target_x, target_y)
         if act in _UNIT_SIMPLE_ACTIONS: return await getattr(gs, _UNIT_SIMPLE_ACTIONS[act])(unit_id)
         if act in _UNIT_XY_ACTIONS: return await getattr(gs, _UNIT_XY_ACTIONS[act])(unit_id, target_x, target_y)
         if act == "improve": return await (gs.improve_tile(unit_id, improvement, target_x=target_x, target_y=target_y) if target_x is not None else gs.improve_tile(unit_id, improvement))
         if act == "spread_religion": return await (gs.spread_religion(unit_id) if target_x is None and target_y is None else gs.spread_religion(unit_id, target_x, target_y))
-        return f"Error: Unknown action '{action}'. Valid: move, rebase, cancel_move, pillage, excavate, attack, fortify, skip, found_city, improve, repair, remove_improvement, remove_feature, build_route, automate, heal, alert, sleep, wake, delete, trade_route, activate, sacrifice_charges, teleport, spread_religion, launch_inquisition, condemn_heretic, remove_heresy, religious_attack"
+        return f"Error: Unknown action '{action}'. Valid: {', '.join(sorted(UNIT_ACTIONS))}"
 
     return await _logged(ctx, "unit_action", params, _run, validation_error=_validation_msg("unit_action", params, "Error: "))
 

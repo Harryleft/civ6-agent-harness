@@ -28,14 +28,14 @@ _w = lambda s: frozenset(s.split())
 _READERS = _w(
     "probe_runtime_action get_runtime_status get_game_snapshot get_decision_context get_city_yields get_city_growth get_city_workforce "
     "search_knowledge search_research get_knowledge get_public_report get_game_overview get_combat_preview get_units get_artifact_choices "
-    "get_unit_formations get_spies get_cities get_city_production get_map_area get_settle_advisor get_pathing_estimate get_global_settle_advisor "
+    "get_unit_status get_air_targets get_wmd_status get_unit_formations get_rock_band_status get_spies get_cities get_city_production get_map_area get_settle_advisor get_pathing_estimate get_global_settle_advisor "
     "get_builder_tasks get_empire_resources get_strategic_map get_diplomacy get_tech_civics get_pending_trades get_policies get_notifications "
     "get_pending_diplomacy get_governors get_unit_promotions get_city_states get_pantheon_beliefs get_religion_beliefs get_dedications "
     "get_trade_options get_turn_status get_trade_routes get_trade_destinations get_district_advisor get_wonder_advisor get_purchasable_tiles "
     "get_great_people get_gp_advisor get_world_congress get_victory_progress get_religion_defense get_religion_spread list_saves")
 _MUTATIONS = _w(
-    "ack_runtime_result set_unit_formation spy_action appoint_governor review_governor_idle assign_governor promote_governor promote_unit send_envoy keep_envoys choose_pantheon "
-    "choose_artifact found_religion upgrade_unit choose_dedication respond_to_trade negotiate_incoming_trade propose_trade propose_peace "
+    "ack_runtime_result silo_strike set_unit_formation spy_action appoint_governor review_governor_idle assign_governor promote_governor promote_unit send_envoy keep_envoys choose_pantheon "
+    "choose_artifact add_belief found_religion upgrade_unit choose_dedication respond_to_trade negotiate_incoming_trade propose_trade propose_peace "
     "set_policies respond_to_diplomacy close_diplomacy_session send_diplomatic_action form_alliance city_action unit_action skip_remaining_units "
     "set_city_production purchase_item set_research end_turn purchase_tile change_government recruit_great_person patronize_great_person "
     "reject_great_person open_world_congress queue_wc_votes set_city_focus dismiss_popup run_lua save_game load_save load_game_save "
@@ -86,6 +86,11 @@ class ActionArguments:
 
 
 _XY, _NONE = ActionArguments(("target_x", "target_y")), ActionArguments()
+AIR_ACTIONS = MappingProxyType({
+    "airlift": "AIRLIFT", "paradrop": "PARADROP", "move_jump": "MOVE_JUMP",
+    "deploy": "DEPLOY", "air_patrol": "DEPLOY", "return_to_base": "REBASE",
+})
+WMD_TYPES = MappingProxyType({"nuclear_strike": "WMD_NUCLEAR_DEVICE", "thermonuclear_strike": "WMD_THERMONUCLEAR_DEVICE"})
 _UNIT_OVERRIDES = {
     "move": _XY, "rebase": _XY, "attack": _XY, "religious_attack": _XY, "spread_religion": ActionArguments(optional_coordinates=True),
     "improve": ActionArguments(("improvement",), True, "improve requires improvement name (e.g. IMPROVEMENT_FARM). To repair a pillaged improvement, use action='repair' instead."),
@@ -94,8 +99,8 @@ _UNIT_OVERRIDES = {
 }
 UNIT_ACTIONS = MappingProxyType({n: _UNIT_OVERRIDES.get(n, _NONE) for n in (
     "move rebase cancel_move pillage attack fortify skip found_city improve repair remove_improvement remove_feature build_route "
-    "automate heal alert sleep wake delete trade_route excavate activate sacrifice_charges teleport spread_religion launch_inquisition "
-    "condemn_heretic remove_heresy religious_attack").split()})
+    "automate heal alert sleep wake delete trade_route excavate concert activate sacrifice_charges teleport spread_religion evangelize_belief launch_inquisition "
+    "condemn_heretic remove_heresy religious_attack").split()} | dict.fromkeys((*AIR_ACTIONS, *WMD_TYPES), _XY))
 CITY_ACTIONS = MappingProxyType({"attack": _XY, **{n: _NONE for n in ("keep", "reject", "raze", "liberate_founder", "liberate_previous")}})
 SPY_ESCAPE_DISTRICTS = ("DISTRICT_AERODROME", "DISTRICT_HARBOR", "DISTRICT_COMMERCIAL_HUB", "DISTRICT_CITY_CENTER")
 _NONNEG_INT_FIELDS = ("unit_id", "city_id", "target_unit_id", "individual_id", "other_player_id", "player_id", "unit_index", "dedication_index", "artifact_index", "save_index", "target_owner", "joint_war_target")
@@ -234,6 +239,18 @@ def validate_arguments(tool: str, arguments: dict) -> list[dict]:
         if (arguments.get("accept") is True or fp is not None) and (not isinstance(fp, str) or not re.fullmatch(r"[0-9a-f]{64}", fp)):
             return _issue("expected_fingerprint", "fingerprint", "No response was submitted. Run trade pending and pass its reviewed fingerprint to trade respond using --fingerprint.")
         return []
+    if tool == "get_air_targets" and arguments.get("action") not in (*AIR_ACTIONS, "rebase"):
+        return _issue("action", "enum", f"Expected one of {', '.join((*AIR_ACTIONS, 'rebase'))}.")
+    if tool == "silo_strike" or (tool == "unit_action" and str(arguments.get("action")).lower() in WMD_TYPES):
+        if tool == "silo_strike" and str(arguments.get("action")) not in WMD_TYPES:
+            return _issue("action", "enum", "Select nuclear_strike or thermonuclear_strike.")
+        if arguments.get("improvement") is not None:
+            return _issue("improvement", "unexpected", "A WMD strike does not accept an improvement.")
+        for field in (("source_x", "source_y") if tool == "silo_strike" else ()) + ("target_x", "target_y"):
+            v = arguments.get(field)
+            if type(v) is not int or not 0 <= v <= 2147483647:
+                return _issue(field, "range", f"{field} requires a nonnegative integer coordinate.")
+        return []
     actions = UNIT_ACTIONS if tool == "unit_action" else CITY_ACTIONS if tool == "city_action" else None
     if actions is None:
         return []
@@ -242,9 +259,17 @@ def validate_arguments(tool: str, arguments: dict) -> list[dict]:
     if not isinstance(action, str) or action not in actions:
         label, suffix = ("action", "Valid") if tool == "unit_action" else ("city action", "Available")
         return _issue("action", "enum", f"Unknown {label} '{raw}'. {suffix}: {', '.join(actions)}")
+    if tool == "unit_action" and action in ("concert", "evangelize_belief"):
+        for field in ("target_x", "target_y", "improvement"):
+            if arguments.get(field) is not None:
+                return _issue(field, "unexpected", f"{action} operates on the current tile and accepts only a unit ID.")
     spec = actions[action]
     if missing := [f for f in spec.required if arguments.get(f) is None or (f == "improvement" and not arguments.get(f))]:
         return [{"path": [f], "rule": "required", "message": spec.message or f"{action} requires {' and '.join(spec.required)}"} for f in missing]
+    if action in AIR_ACTIONS:
+        for key in spec.required:
+            if type(arguments[key]) is not int or not 0 <= arguments[key] <= 2147483647:
+                return _issue(key, "range", f"{key} must be a nonnegative integer coordinate.")
     if spec.optional_coordinates and ((arguments.get("target_x") is None) != (arguments.get("target_y") is None)):
         return _issue("target_x" if arguments.get("target_x") is None else "target_y", "dependentRequired", "Target coordinates must include both target_x and target_y")
     return []

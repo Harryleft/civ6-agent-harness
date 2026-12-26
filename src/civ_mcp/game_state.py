@@ -26,10 +26,10 @@ from civ_mcp.end_turn import TurnProgress
 from civ_mcp.gate import Gate
 from civ_mcp.game_lifecycle import DiplomacyViewCleanup, PopupAttempt
 from civ_mcp.lua import (
-    archaeology, cities, city_decisions, combat_preview, contribution, diplomacy_close, espionage,
+    air_actions, archaeology, cities, city_decisions, combat_preview, contribution, diplomacy_close, espionage,
     great_people, inquisition, map as map_queries, notifications, pillage, public_reports, rebase,
-    relationships, religion_defense, religious_combat, remove_heresy, spread_followers,
-    spy_assignments, tile_actions, unit_formations, unit_promotions, unit_tasks, unit_transforms, units,
+    relationships, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, spread_followers,
+    spy_assignments, tile_actions, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
 )
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
 from civ_mcp.lua.cities import observe_cities_response
@@ -55,10 +55,10 @@ UNREGISTERED_CHECKPOINT_HINT = (
     "Ordinary reload and recovery require a verified checkpoint from the current run. For an authorized historical test, use save load from the main menu with the original --source-run and --sha256."
 )
 _AUDITED_GAME_METHODS = frozenset({
-    "activate_great_person", "alert_unit", "appoint_governor", "assign_governor", "attack_unit", "automate_explore",
+    "activate_great_person", "air_action", "add_belief", "alert_unit", "appoint_governor", "assign_governor", "attack_unit", "automate_explore",
     "build_route", "cancel_unit_move", "change_government", "change_unit_formation", "choose_artifact", "choose_dedication",
-    "choose_pantheon", "city_attack", "close_diplomacy_session", "condemn_heretic", "delete_unit", "diplomacy_respond",
-    "excavate_unit", "execute_lua", "form_alliance", "fortify_unit", "found_city", "found_religion", "heal_unit",
+    "choose_pantheon", "city_attack", "close_diplomacy_session", "concert", "condemn_heretic", "delete_unit", "diplomacy_respond",
+    "evangelize_belief", "excavate_unit", "execute_lua", "form_alliance", "fortify_unit", "found_city", "found_religion", "heal_unit",
     "improve_tile", "kill_game", "launch_game", "launch_inquisition", "load_game_save", "load_save", "make_trade_route",
     "move_unit", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_unit",
     "promote_governor", "promote_unit", "propose_peace", "propose_trade", "purchase_item", "purchase_tile",
@@ -67,7 +67,7 @@ _AUDITED_GAME_METHODS = frozenset({
     "resolve_city_capture", "respond_to_deal", "return_to_main_menu", "sacrifice_builder_charges",
     "send_diplomatic_action", "send_envoy", "keep_envoys", "set_city_focus", "set_city_production", "set_civic", "set_policies",
     "set_research", "skip_remaining_units", "skip_unit", "sleep_unit", "spread_religion", "spy_escape", "spy_mission",
-    "spy_travel", "submit_congress", "teleport_to_city", "test_trade", "upgrade_unit", "vote_world_congress", "wake_unit",
+    "spy_travel", "submit_congress", "teleport_to_city", "test_trade", "upgrade_unit", "vote_world_congress", "wake_unit", "wmd_strike", "silo_strike",
 })
 
 
@@ -258,8 +258,16 @@ class GameState:
                    else f"unit improve {i} {shlex.quote(a.intent[1])} --x {a.intent[2]} --y {a.intent[3]}"
                    if a.kind == "tile_action" and a.intent is not None and len(a.intent) == 4
                    else "city list" if k == "city" else "unit list")
-            if a.kind == "set_policies" and a.intent:
+            if a.kind in ("concert", "evangelize_belief"):
+                cmd = f"unit {a.kind.replace('_', '-')} {i}"
+            elif a.kind == "add_belief" and a.intent:
+                cmd = f"religion add-belief {shlex.quote(a.intent[0])}"
+            elif a.kind == "set_policies" and a.intent:
                 cmd = "policy set " + " ".join(shlex.quote(f"{slot}={card}") for slot, card in a.intent)
+            elif a.kind == "wmd_strike" and a.intent:
+                action, x, y, silo = a.intent
+                cmd = (f"city silo-strike {i} {silo[0]} {silo[1]} {action} {x} {y}" if silo
+                       else f"unit {action.replace('_', '-')} {i} {x} {y}")
             elif a.kind == "relationship" and a.intent:
                 target, action = a.intent
                 if self._actions.tool == "form_alliance":
@@ -589,6 +597,13 @@ end
 
     async def get_public_report(self, section: str, **options) -> dict:
         return await self._guarded_report(lambda: public_reports.build(section, **options), lambda l: public_reports.parse(l, section=section), state="InGame")
+    async def get_air_targets(self, unit_id: int, action: str) -> dict:
+        return await self._guarded_report(lambda: air_actions.build_targets(unit_id, action),
+                                          lambda rows: air_actions.parse_targets(rows, unit_id, action))
+
+    async def get_wmd_status(self) -> dict:
+        return await self._guarded_report(wmd_actions.build_status, wmd_actions.parse_status)
+
     async def get_unit_formations(self, unit_id: int) -> dict: return await self._guarded_report(lambda: unit_formations.build_options(unit_id), unit_formations.parse_options)
 
     async def get_empire_resources(self) -> tuple[list[lq.ResourceStockpile], list[lq.OwnedResource], list[lq.NearbyResource], dict[str, int], bool | None]:
@@ -619,6 +634,10 @@ end
         if item_name is not None and [(o.category, o.item_name) for o in options] != [(item_type, item_name)]:
             raise ValueError("Mismatched production item")
         return options
+
+    async def get_unit_status(self, unit_id: int) -> dict:
+        return await self._guarded_report(lambda: unit_status.build(unit_id),
+                                          lambda rows: unit_status.parse(rows, unit_id), state="InGame")
 
     async def get_unit_promotions(self, unit_id: int) -> lq.UnitPromotionStatus:
         try: return unit_promotions.parse(await self.conn.execute_in_named_state("InGame", unit_promotions.build(unit_id)), unit_id)
@@ -824,6 +843,43 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
 
         return await self._submit_witness("move", ("unit", unit_index), setup=setup, intent_details={"target": details["target"]},
                                           preflight=self._dismiss_popup_preflight, present=present)
+
+    @_guard_pending_mutation
+    async def air_action(self, unit_id: int, action: str, target_x: int, target_y: int) -> str:
+        if not isinstance(action, str) or action not in air_actions.AIR_ACTIONS or _bad_ints(unit_id, target_x, target_y, hi=2147483647):
+            return "Error: INVALID_AIR_ACTION|Expected an air action, full unit ID and nonnegative integer coordinates."
+        args = (unit_id, action, target_x, target_y)
+        return await self._submit_witness(
+            action, ("unit", unit_id), tag="AIR_ACTION", tool="unit_action", entrypoint="air_action",
+            intent=(target_x, target_y), details={"target": (target_x, target_y)}, token_detail=True,
+            explicit_confirmation=True, tool_action=action,
+            build_query=lambda t: air_actions.build_query(*args, t),
+            build_submit=lambda t: air_actions.build_submit(*args, t),
+            confirm=lambda rows, t: air_actions.parse_confirmation(rows, *args, t),
+            guidance=f"Repeat {action} with the original unit and destination to confirm only. ",
+        )
+
+    @_guard_pending_mutation
+    async def wmd_strike(self, unit_id: int, action: str, target_x: int, target_y: int) -> str:
+        return await self._wmd_strike(unit_id, action, target_x, target_y)
+
+    @_guard_pending_mutation
+    async def silo_strike(self, city_id: int, source_x: int, source_y: int, action: str, target_x: int, target_y: int) -> str:
+        return await self._wmd_strike(city_id, action, target_x, target_y, (source_x, source_y))
+
+    async def _wmd_strike(self, actor_id, action, x, y, silo=None) -> str:
+        try:
+            strike = wmd_actions.Strike(actor_id, action, x, y, silo)
+        except ValueError as exc:
+            return preparation_refusal([f"ERR:INVALID_WMD_INTENT|{exc}"])
+        return await self._submit_witness(
+            "wmd_strike", ("city" if silo else "unit", actor_id), tag="WMD",
+            tool="silo_strike" if silo else "unit_action", entrypoint="silo_strike" if silo else "wmd_strike",
+            intent=strike.intent, details={"action": action, "target": (x, y), "silo": silo},
+            explicit_confirmation=True, tool_action=action, token_detail=True,
+            build_submit=strike.submit, build_query=strike.query, confirm=strike.confirm,
+            guidance="Repeat the exact original strike while pending to confirm only. ",
+        )
 
     @_guard_pending_mutation
     async def rebase_unit(self, unit_id: int, target_x: int, target_y: int) -> str:
@@ -1327,6 +1383,19 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         )
 
     @_guard_pending_mutation
+    async def add_belief(self, belief_type: str) -> str:
+        if not isinstance(belief_type, str) or not re.fullmatch(r"BELIEF_[A-Z0-9_]+", belief_type):
+            return "Error: INVALID_BELIEF|Use a full belief type from religion beliefs."
+        return await self._submit_witness(
+            "add_belief", None, tag="ADD_BELIEF", intent=(belief_type,), ack_proves_submission=False,
+            details={"belief": belief_type}, token_detail=True, explicit_confirmation=True,
+            build_query=religion_plan.build_add_belief_query,
+            build_submit=lambda t: religion_plan.build_add_belief(belief_type, t),
+            confirm=lambda rows, t: religion_plan.parse_add_belief(rows, belief_type, t),
+            guidance="Repeat add_belief with the original choice to confirm only. ",
+        )
+
+    @_guard_pending_mutation
     async def found_religion(self, religion_type: str, follower_belief: str, founder_belief: str) -> str:
         intent = (religion_type, follower_belief, founder_belief)
         return await self._submit_witness(
@@ -1526,6 +1595,35 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
     async def condemn_heretic(self, unit_index: int) -> str: return await self._unit_effect("condemn_heretic", unit_index)
     @_guard_pending_mutation
     async def launch_inquisition(self, unit_index: int) -> str: return await self._unit_effect("launch_inquisition", unit_index)
+
+    async def get_rock_band_status(self, unit_id: int) -> str:
+        if _bad_ints(unit_id, hi=0xFFFFFFFF):
+            return rock_band.parse_status([], unit_id)
+        return await self._query(rock_band.build_status(unit_id), lambda rows: rock_band.parse_status(rows, unit_id))
+
+    @_guard_pending_mutation
+    async def concert(self, unit_id: int) -> str:
+        if _bad_ints(unit_id, hi=0xFFFFFFFF): return "Error: INVALID_UNIT_ID|Expected the original full unit ID."
+        return await self._submit_witness(
+            "concert", ("unit", unit_id), tag="CONCERT", tool="unit_action", entrypoint="concert",
+            explicit_confirmation=True, tool_action="concert",
+            intent=(), token_detail=True, build_query=lambda t: rock_band.build_concert_query(unit_id, t),
+            build_submit=lambda t: rock_band.build_concert(unit_id, t),
+            confirm=lambda rows, t: rock_band.parse_concert(rows, unit_id, t),
+            guidance="Repeat concert with the original unit ID to confirm only. ",
+        )
+
+    @_guard_pending_mutation
+    async def evangelize_belief(self, unit_id: int) -> str:
+        if _bad_ints(unit_id, hi=0xFFFFFFFF): return "Error: INVALID_UNIT_ID|Expected the original full unit ID."
+        return await self._submit_witness(
+            "evangelize_belief", ("unit", unit_id), tag="EVANGELIZE", tool="unit_action", entrypoint="evangelize_belief",
+            explicit_confirmation=True, tool_action="evangelize_belief",
+            intent=(), token_detail=True, build_query=lambda t: religion_plan.build_evangelize_query(unit_id, t),
+            build_submit=lambda t: religion_plan.build_evangelize(unit_id, t),
+            confirm=lambda rows, t: religion_plan.parse_evangelize(rows, unit_id, t),
+            guidance="Repeat evangelize_belief with the original apostle ID to confirm only. ",
+        )
 
     @_guard_pending_mutation
     async def remove_heresy(self, unit_index: int) -> str:

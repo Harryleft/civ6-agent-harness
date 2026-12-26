@@ -1,0 +1,99 @@
+"""Inspect one local unit as it exists now, including engine-granted abilities."""
+import re
+
+from civ_mcp.lua._json_wire import LUA_JSON, decode_frame
+from civ_mcp.lua._query_lib import LUA_DENSE_LEN, end_lua
+from civ_mcp.lua._witness import W_CORE
+
+
+# Keep a failed expansion-only getter independent of the rest of the panel.
+_COUNTS = {
+    "attacks": "GetAttacksRemaining", "damage": "GetDamage", "max_damage": "GetMaxDamage",
+    "build_charges": "GetBuildCharges", "park_charges": "GetParkCharges",
+    "action_charges": "GetActionCharges", "spread_charges": "GetSpreadCharges",
+    "disaster_charges": "GetDisasterCharges", "heal_charges": "GetReligiousHealCharges",
+    "formation_count": "GetFormationUnitCount", "military_formation": "GetMilitaryFormation",
+    "combat": "GetCombat", "ranged_combat": "GetRangedCombat", "range": "GetRange",
+    "bombard_combat": "GetBombardCombat", "anti_air": "GetAntiAirCombat",
+    "religious_strength": "GetReligiousStrength", "air_slots": "GetAirSlots",
+}
+_MOVEMENT = {"moves": "GetMovesRemaining", "movement_moves": "GetMovementMovesRemaining",
+             "max_moves": "GetMaxMoves", "formation_moves": "GetFormationMovesRemaining"}
+_FLAGS = {"ready": "IsReadyToMove", "entered_zoc": "HasMovedIntoZOC"}
+
+
+def build(unit_id: int) -> str:
+    if type(unit_id) is not int or not 0 <= unit_id <= 2147483647:
+        raise ValueError("Expected a full native unit ID")
+    reads = "\n".join(f'd.{key}=observe(function() return {check}(u:{method}(){suffix}) end)'
+                      for group, check, suffix in ((_COUNTS, "wInt", ",0"), (_MOVEMENT, "wNonneg", ""),
+                                                   (_FLAGS, "wBool", ""))
+                      for key, method in group.items())
+    return end_lua(W_CORE + LUA_JSON + LUA_DENSE_LEN + f"\nlocal id={unit_id}\n" + '''
+local function observe(fn)
+ local ok,v=pcall(fn)
+ if ok and v~=nil then return v end
+ return NULL
+end
+local function kind(u) if u.GetUnitType then return u:GetUnitType() end;return u:GetType() end
+local ok,data=pcall(function()
+ local d=wScope(nil,{unit_id=id})
+ assert(sameScope(d) and UI.IsGameCoreBusy()==false,"WORLD_UNAVAILABLE_OR_BUSY")
+ local u=wUnit(d.owner,id,nil,true)
+ local index=wInt(kind(u),0)
+ d.x,d.y=wInt(u:GetX(),0),wInt(u:GetY(),0)
+ local info=GameInfo.Units[index]
+ assert(info and (info.Index==nil or info.Index==index) and info.UnitType,"UNIT_TYPE_UNAVAILABLE")
+ d.unit_type=info.UnitType
+''' + reads + '''
+ d.activity=observe(function() return wInt(UnitManager.GetActivityType(u)) end)
+ d.lifespan=observe(function() return wInt(u:GetProperty(UnitPropertyKeys.LifespanRemaining),0) end)
+ d.abilities=observe(function()
+  local ids=u:GetAbility():GetAbilities()
+  local values,seen=A(),{}
+  for i=1,assert(_denseLen(ids)) do
+   local key=wInt(ids[i])
+   local row=GameInfo.UnitAbilities[key]
+   local value=row.UnitAbilityType
+   assert(type(value)=="string" and value~="" and not seen[value])
+   seen[value]=true;values[i]=value
+  end
+  table.sort(values)
+  return values
+ end)
+ local other=wUnit(d.owner,id,nil,true)
+ assert(kind(other)==index and other:GetX()==d.x and other:GetY()==d.y
+  and sameScope(d) and UI.IsGameCoreBusy()==false,"UNIT_OR_WORLD_CHANGED")
+ return d
+end)
+if ok then print("UNIT_STATUS|"..encode(data)) else print("ERR:"..tostring(data)) end
+''')
+
+
+def parse(lines: list[str], unit_id: int) -> dict:
+    d = decode_frame(lines, "UNIT_STATUS")
+    identity = {"owner", "turn", "unit_id", "seed", "civ", "x", "y", "unit_type"}
+    optional = {*_COUNTS, *_MOVEMENT, *_FLAGS, "activity", "lifespan", "abilities"}
+    if (type(d) is not dict or d.keys() != identity | optional or d["unit_id"] != unit_id
+            or any(type(d[k]) is not int or d[k] < 0 for k in ("owner", "turn", "unit_id", "x", "y"))
+            or d["owner"] > 63 or type(d["seed"]) is not int
+            or not isinstance(d["civ"], str) or not re.fullmatch(r"CIVILIZATION_[A-Z0-9_]+", d["civ"])
+            or not isinstance(d["unit_type"], str) or not re.fullmatch(r"UNIT_[A-Z0-9_]+", d["unit_type"])):
+        raise ValueError("Unit or world identity unavailable")
+    for field in optional:
+        v = d[field]
+        if v is None:
+            continue
+        if field == "abilities":
+            valid = (type(v) is list and all(type(a) is str and re.fullmatch(r"[A-Z0-9_]+", a) for a in v)
+                     and len(v) == len(set(v)))
+        elif field in _FLAGS:
+            valid = type(v) is bool
+        elif field in _MOVEMENT:
+            valid = type(v) in (float, int) and v >= 0
+        else:
+            valid = type(v) is int and (field == "activity" or v >= 0)
+        if not valid:
+            raise ValueError(f"Malformed unit status field {field}")
+    missing = sorted(k for k in optional if d[k] is None)
+    return {"status": "partial" if missing else "ok", "data": d, "unknown_fields": missing}
