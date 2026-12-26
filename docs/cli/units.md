@@ -34,11 +34,12 @@ unit paradrop 851974 18 18 --dry-run
 
 | 查询 | 用途 |
 | --- | --- |
+| `unit status ID` | [侦察兵](../units/UNIT_SCOUT.md)的 `auto_exploring` 读取核心层当前探索指令。真值表示正在探索，假值表示已核实其他操作或空闲，未知时不能据此判定停用 |
 | `unit tasks` | 核对建造者位置和施工建议。收获、植树、加速奇观分别用 `unit harvest-resource ID`、`unit plant-forest ID`、`unit wonder-production ID` |
 | `trade origins ID` | 找到商人可转入的自有城市。商人已有路线时先核对在途状态 |
-| `great-person advisor ID` | 查看伟人身份、激活与转移候选。大作家另列已核实作品和待核标题 |
-| `great-person history` | 比较本方海军统帅的修正实例与持有能力的军舰。招募记录本身不能证明退役 |
-| `unit artifact-choices` | 核对待选文物、本会话出土数、入藏数和博物馆空槽。个人余量未知 |
+| `great-person advisor ID` | 查看伟人身份、激活与转移候选。[大作家](../units/UNIT_GREAT_WRITER.md)在可激活且原生作品明细无冲突时显示余次，仅余一部才确认下一件 |
+| `great-person history` | 核对[海军统帅](../units/UNIT_GREAT_ADMIRAL.md)的本方修正和逐舰启用的能力。缺少招募记录时可查匹配的本方修正，不能据此推断招募或退役经过 |
+| `unit artifact-choices` | 核对[考古学家](../units/UNIT_ARCHAEOLOGIST.md)的出土、入藏与同馆名单。单人且馆藏不受其他变化影响时，`conditional_digs` 按空槽扣除本人的待选普通文物。多人共享时不分配，独立个人次数仍未知 |
 | `unit formations ID` | 查询候选搭档。若观察到成组事件且双人身份仍吻合，另列当前护卫和成组回合 |
 | `city formation-production CITY UNIT_INFANTRY` | 查询生产和购买报价。用 `city train-formation CITY UNIT_INFANTRY corps production` 指定生产军团。排队成功后仍需等待完工 |
 | `unit mode-actions ID`、`unit scenario-actions ID` | 读取当前模式或情景提供的原生命令、条件和目标 |
