@@ -5,6 +5,7 @@ import json
 import math
 
 from civ_mcp import lua as lq
+from civ_mcp.lua.unit_support import CHANNELS as SUPPORT_CHANNELS
 from civ_mcp.render import (
     append_rows, append_section, belief_row, boost_suffix, fields, fragment, list_report, match,
     number, render_lines, research_option_row, research_turns, section, trade_suffix, yes_no_unknown,
@@ -178,10 +179,48 @@ def narrate_spies(roster: list[lq.SpyInfo | lq.CapturedSpy]) -> str:
                         section("Captured spies:", captives, captive_row))
 
 
+_SUPPORT_LABELS = {
+    "ABILITY_MEDIC_HEAL": "nearby healing",
+    "ABILITY_GRANT_MOVEMENT_BONUS": "land movement when starting nearby",
+    "ABILITY_UNOBSTRUCTED_VIEW": "unobstructed view",
+    "ABILITY_OBSERVATION_STRENGTH_BONUS": "siege range",
+    "ABILITY_DRONE_GRANT_SIEGE_BONUS": "siege bombard strength",
+}
+
+
+def _support_text(u):
+    channels = SUPPORT_CHANNELS.get(u.unit_type)
+    if not channels or u.game_over:
+        return ""
+    listed = "unknown" if u.support_abilities is None else ", ".join(
+        _SUPPORT_LABELS[name] for name in u.support_abilities if name in _SUPPORT_LABELS
+    ) or "none listed"
+    parts = [f"passive support: {listed}", f"base sight {number(u.support_base_sight)}"]
+    for key in channels:
+        rows = (u.support_candidates or {}).get(key)
+        labels = []
+        for row in rows or ():
+            label = str(row["unit_id"]) + (" adjacent" if row["distance"] else " same tile")
+            if key == "range":
+                label += f" current range {number(row['current_range'])}"
+            elif key == "bombard":
+                label += f" bombard {number(row['bombard_combat'])}"
+            labels.append(label)
+        title = {"healing": "wounded", "movement": "land"}.get(key, key)
+        parts.append(f"{title}: " + (", ".join(labels) or ("unknown" if rows is None else "none")))
+    return " [" + ". ".join(parts[:2]) + ". Own candidates, effects unverified. " + ". ".join(parts[2:]) + "]"
+
+
 def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None = None, trade_status: lq.TradeRouteStatus | None = None, *, compact: bool = False) -> str:
     if not units:
         return "No units."
     routes = {t.unit_id: t for t in (trade_status.traders if trade_status else []) if t.on_route}
+
+    def air_defense(u: lq.UnitInfo | lq.ThreatInfo) -> str:
+        if not (u.base_anti_air_strength or u.anti_air_strength or (isinstance(u, lq.UnitInfo) and u.air_cover_listed)):
+            return ""
+        cover = f" air cover listed:{yes_no_unknown(u.air_cover_listed)}" if isinstance(u, lq.UnitInfo) else ""
+        return f" base AA:{number(u.base_anti_air_strength)} current AA:{number(u.anti_air_strength)}{cover}"
 
     def unit_row(u: lq.UnitInfo):
         strength = f"{_w(u.combat_strength != 0, f' CS:{number(u.combat_strength)}')}{_w(u.ranged_strength != 0, f' RS:{number(u.ranged_strength)}')}"
@@ -237,12 +276,22 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
             reach, activity = u.air_status["attack_range"], u.air_status["intercept_activity"]
             air = (f" air attack range:{reach if reach is not None else 'unknown'}"
                    f" intercept activity:{str(activity).lower() if activity is not None else 'unknown'}")
+            air += f" base:{u.air_base or 'unknown'}"
+        if u.unit_type == "UNIT_AIRCRAFT_CARRIER":
+            planes = u.carried_aircraft
+            air = f" aircraft:{len(planes) if planes is not None else 'unknown'}/{number(u.air_slots)}"
+            if planes:
+                air += " [owner:id " + ", ".join(f"{owner}:{uid}" for owner, uid in planes) + "]"
         raider = ""
         if u.naval_raider_passives is not None:
             flags = u.naval_raider_passives
             reported = ", ".join(name.upper() for name, active in flags.items() if active)
             status = "unknown" if None in flags.values() else reported or "none reported"
             raider = f" raider passives:{status}"
+            if flags["stealth"]:
+                raider += " (enemy detection unknown)"
+        elif u.unit_type == "UNIT_DESTROYER":
+            raider = f" passive see-hidden:{yes_no_unknown(u.has_see_hidden)}"
         condition = _w(u.activity, f" activity:{u.activity}")
         if u.unit_type == "UNIT_HERO_MULAN" or (u.fortify_turns is not None and (u.fortify_turns > 0 or u.ready_to_move is False)):
             condition += f" fortify turns:{number(u.fortify_turns)}"
@@ -259,9 +308,9 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
                 condition += " ignore ZOC"
         details = (
             f"{air}{condition}{siege}"
-            f"{_w(u.base_anti_air_strength, f' base AA:{number(u.base_anti_air_strength)}')}"
+            f"{air_defense(u)}"
             f"{_w(u.build_charges > 0 or u.unit_type == 'UNIT_MILITARY_ENGINEER', f' charges:{u.build_charges}')}"
-            f"{charge_text}{heal_charges}{raider}{raid_cost}{levies}"
+            f"{charge_text}{heal_charges}{raider}{raid_cost}{levies}{_support_text(u)}"
             f"{_w(u.unit_type.startswith('UNIT_HERO_') or u.unit_type == 'UNIT_QUESTING_KNIGHT', f' lifespan:{number(u.lifespan_remaining)}')}"
 
             f"{_w(u.religion, f' [{rel}]')}"
@@ -317,7 +366,7 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
         owner_lbl = lambda oid: "Barbarian" if oid == 63 else f"{by_owner[oid][0].owner_name}{' (city-state)' if by_owner[oid][0].is_city_state else ''}"
         return ["", f"Nearby threats ({len(threats)}):", section(None, owners, lambda oid: [
             f"  {owner_lbl(oid)} ({len(by_owner[oid])} unit{_w(len(by_owner[oid]) != 1, 's')}):",
-            section(None, sorted(by_owner[oid], key=lambda t: t.distance), lambda t: f"    {t.unit_type} at ({t.x},{t.y}) — CS:{number(t.combat_strength)}{_w(t.ranged_strength != 0, f' RS:{number(t.ranged_strength)}')} HP:{t.hp}/{t.max_hp} ({t.distance} tiles away){ship_marker(t)}"),
+            section(None, sorted(by_owner[oid], key=lambda t: t.distance), lambda t: f"    {t.unit_type} at ({t.x},{t.y}) — CS:{number(t.combat_strength)}{_w(t.ranged_strength != 0, f' RS:{number(t.ranged_strength)}')}{air_defense(t)} HP:{t.hp}/{t.max_hp} ({t.distance} tiles away){ship_marker(t)}"),
         ])]
 
     legend = "JSON rows: [id,idx,name,type,[x,y],CS/RS,moves,ready,details]; HP omitted=full; upgrade:<target>=CAN UPGRADE."

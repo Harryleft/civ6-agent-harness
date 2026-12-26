@@ -6,8 +6,9 @@ import re
 
 from civ_mcp.lua._helpers import (_LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE, _LUA_UNIT_OWNER_LABEL, _LUA_VISIBLE_UNIT,
                                   SENTINEL, _bail, _bail_lua, _lua_get_unit)
-from civ_mcp.lua import national_parks
+from civ_mcp.lua import national_parks, unit_support
 from civ_mcp.lua.priority_target import LUA_PRIORITY_ADVICE
+from civ_mcp.lua.carrier import LUA_AIR_BASE, LUA_CARRIER, read_carrier
 from civ_mcp.lua.rebase import LUA_REBASE_ADVICE
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._witness import W_CORE
@@ -168,6 +169,11 @@ local function unitStat(unit,method)
  if integer(value) and value>=0 then return value end
  return nil
 end
+local function airDefense(unit,entry)
+ local base=entry and entry.AntiAirCombat
+ if not integer(base) or base<0 then base=nil end
+ return base,unitStat(unit,"GetAntiAirCombat")
+end
 """
 
 
@@ -183,7 +189,7 @@ end
 
 def build_units_query() -> str:
     from civ_mcp.lua.air_pillage import LUA_AIR_PILLAGE
-    return end_lua(LUA_JSON + LUA_BUILDER_TYPES + LUA_AIR_PILLAGE + LUA_PRIORITY_ADVICE + CONSTRUCTION_ADVICE + LUA_CITY_CENTER + LUA_SIEGE_LIVING + LUA_DISTRICT_TARGET + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + _LUA_ACTIVITIES + LUA_BASE_UNIT_UPKEEP + LUA_REBASE_ADVICE + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + LUA_IMMORTAL_ADVICE + _LUA_UNIT_READINESS + r"""
+    return end_lua(LUA_JSON + LUA_BUILDER_TYPES + LUA_AIR_PILLAGE + LUA_PRIORITY_ADVICE + CONSTRUCTION_ADVICE + LUA_CITY_CENTER + LUA_SIEGE_LIVING + LUA_DISTRICT_TARGET + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + _LUA_ACTIVITIES + LUA_BASE_UNIT_UPKEEP + LUA_REBASE_ADVICE + LUA_CARRIER + LUA_AIR_BASE + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + LUA_IMMORTAL_ADVICE + _LUA_UNIT_READINESS + LUA_COMBAT_VISIBILITY + _LUA_ATTACK_VISIBILITY + r"""
 -- Possessing a passive does not establish whether a terrain bonus was applied.
 local function passives(u)
  local ids=u:GetAbility():GetAbilities()
@@ -215,6 +221,7 @@ local function currentUpkeep(me,ut)
  return upkeep..":"..(integer(stock) and stock>=0 and stock or "?")
 end
 
+""" + unit_support.LUA_SUPPORT + r"""
 local rows,emit=rowSink(); local id=Game.GetLocalPlayer()
 local function heroStatus(u,ut)
  if ut~="UNIT_QUESTING_KNIGHT" and not ut:match("^UNIT_HERO_") then return end
@@ -284,23 +291,14 @@ for _,u in Players[id]:GetUnits():Members() do
   else charges=u:GetBuildCharges() or 0 end
   local cs,rs=unitStat(u,"GetCombat"),unitStat(u,"GetRangedCombat")
   -- Rule strength is not an effective interception result or a native attack action.
-  local baseAA=entry and entry.AntiAirCombat
-  if not integer(baseAA) or baseAA<0 then baseAA=nil end
-  -- UnitPanel exposes active ability IDs. The rule cost alone cannot prove a raid took place.
-  local extra={}
+  local baseAA,aa=airDefense(u,entry)
+  local flags=observed(function() return passives(u) end)
+  local extra={anti_air=aa}
   if ut=="UNIT_HUNGARY_BLACK_ARMY" then
    extra.levies=observed(function() return adjacentLevies(x,y) end)
-  elseif ut=="UNIT_OTTOMAN_BARBARY_CORSAIR" then
-   extra.raid_cost=observed(function()
-    local advanced,raid=false,false
-    for _,ability in ipairs(u:GetAbility():GetAbilities()) do
-     local kind=GameInfo.UnitAbilities[ability].UnitAbilityType
-     if kind=="ABILITY_CORSAIR" then advanced=true end
-     if kind=="ABILITY_COASTAL_RAID" then raid=true end
-    end
-    local cost=GlobalParameters.COASTAL_RAID_ADVANCED_MOVEMENT_COST
-    if advanced and raid and integer(cost) and cost>=0 then return cost end
-   end)
+  elseif ut=="UNIT_OTTOMAN_BARBARY_CORSAIR" and flags and flags.ABILITY_CORSAIR and flags.ABILITY_COASTAL_RAID then
+   local cost=observed(function() return GlobalParameters.COASTAL_RAID_ADVANCED_MOVEMENT_COST end)
+   if integer(cost) and cost>=0 then extra.raid_cost=cost end
   end
   local buildCharges=charges
   if (ut=="UNIT_BUILDER" or ut=="UNIT_MILITARY_ENGINEER") and u:GetMovesRemaining()>0 then
@@ -370,8 +368,10 @@ for _,u in Players[id]:GetUnits():Members() do
       if target then occupants[#occupants+1]=target end
      elseif known then
       local pu=Map.GetUnitsAt(tx,ty); if pu then for other in pu:Units() do
+       -- As in visibleCombatTarget, an unresolved escort stack is not an attack candidate.
+       if not combatUnitVisible(id,other) then occupants={}; break end
        local oo=other:GetOwner()
-       if observed(function() return PlayersVisibility[id]:IsUnitVisible(other) end)==true and oo~=id and (oo==63 or Players[id]:GetDiplomacy():IsAtWarWith(oo)) then
+       if oo~=id and (oo==63 or Players[id]:GetDiplomacy():IsAtWarWith(oo)) then
         if losOK==nil then
          if immortal then
           orders=immortalOrders(u,tx,ty,d,attackRange,mode=="RANGED" and attacksRemaining>0)
@@ -382,9 +382,10 @@ for _,u in Players[id]:GetUnits():Members() do
           losOK=op~=nil and observed(function() return UnitManager.CanStartOperation(u,op,nil,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty}) end)==true
          end
         end
+        if not losOK or attackTargetVisibility(id,tx,ty)~=true or not combatUnitVisible(id,other) then occupants={}; break end
         local eI=GameInfo.Units[other:GetType()]
         if not eI or eI.Combat~=0 then requiresAttack=true end
-        if losOK then occupants[#occupants+1]=(eI and eI.UnitType or "UNKNOWN").."@"..tx..","..ty.."("..(other:GetMaxDamage()-other:GetDamage()).."hp)" end
+        occupants[#occupants+1]=(eI and eI.UnitType or "UNKNOWN").."@"..tx..","..ty.."("..(other:GetMaxDamage()-other:GetDamage()).."hp)"
        end
       end end
      end
@@ -496,7 +497,8 @@ for _,u in Players[id]:GetUnits():Members() do
     end
    end
   end
-  emit("UNIT",uid,uid%65536,nm,ut,x,y,u:GetMovesRemaining(),u:GetMaxMoves(),u:GetMaxDamage()-u:GetDamage(),u:GetMaxDamage(),
+  local damage,maximum=u:GetDamage(),u:GetMaxDamage()
+  emit("UNIT",uid,uid%65536,nm,ut,x,y,u:GetMovesRemaining(),u:GetMaxMoves(),maximum-damage,maximum,
    cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u),actionCharges,upResource,unitStat(u,"GetReligiousHealCharges"),baseAA,spreads,canSpread)
   if #upReasons>0 then extra.upgrade_reasons=upReasons end
   if entry and entry.PromotionClass=="PROMOTION_CLASS_SIEGE" then
@@ -523,7 +525,6 @@ for _,u in Players[id]:GetUnits():Members() do
    extra.ranged={range=attackRange or NULL,base_sight_range=integer(sight) and sight>=0 and sight or NULL}
   end
   extra.upkeep=observed(function() return currentUpkeep(id,ut) end)
-  local flags=observed(function() return passives(u) end)
   if flags then
    extra.movement={clear_terrain_start=flags.ABILITY_HEAVY_CHARIOT==true,ignore_zoc=flags.ABILITY_IGNORE_ZOC==true}
   end
@@ -531,15 +532,33 @@ for _,u in Players[id]:GetUnits():Members() do
    local embarked=observed(function() return u:IsEmbarked() end)
    if type(embarked)=="boolean" then extra.embarked=embarked end
   end
+  local function listed(name)
+   if not flags then return NULL end
+   return flags[name]==true
+  end
+  if (entry and entry.FormationClass=="FORMATION_CLASS_SUPPORT") or (baseAA or 0)>0 or (aa or 0)>0 then
+   extra.air_cover_listed=listed("ABILITY_ANTI_AIR_COVER")
+  end
+  recordSupport(flags,extra,uid,ut,entry,x,y,damage,maximum,mode,attackRange)
+  if ut=="UNIT_AIRCRAFT_CARRIER" then
+   local planes=observed(function() return carrierAircraft(u) end)
+   if planes then for _,pair in ipairs(planes) do A(pair) end; A(planes) end
+   extra.carrier={slots=unitStat(u,"GetAirSlots") or NULL,aircraft=planes or NULL}
+  end
   if entry and entry.PromotionClass=="PROMOTION_CLASS_NAVAL_RAIDER" then
-   extra.raider=flags and {stealth=flags.ABILITY_STEALTH==true,see_hidden=flags.ABILITY_SEE_HIDDEN==true,
-                          ignore_zoc=flags.ABILITY_IGNORE_ZOC==true} or {stealth=NULL,see_hidden=NULL,ignore_zoc=NULL}
+   extra.raider={stealth=listed("ABILITY_STEALTH"),see_hidden=listed("ABILITY_SEE_HIDDEN"),
+                 ignore_zoc=listed("ABILITY_IGNORE_ZOC")}
+  elseif ut=="UNIT_DESTROYER" then
+   extra.see_hidden=listed("ABILITY_SEE_HIDDEN")
   end
   if entry and entry.Domain=="DOMAIN_AIR" then
    -- The current activity alone cannot predict a future interception.
    local intercept=ActivityTypes and ActivityTypes.ACTIVITY_INTERCEPT
    extra.air={attack_range=integer(attackRange) and attackRange or NULL,intercept_activity=NULL}
    if integer(activity) and integer(intercept) then extra.air.intercept_activity=activity==intercept end
+   if extra.air.intercept_activity==false then
+    extra.station=observed(function() return airBase(id,uid,x,y) end)
+   end
    extra.bases=rebaseAdvice(u,entry,x,y)
   end
   if ut=="UNIT_SPEC_OPS" or (entry and entry.Domain=="DOMAIN_AIR" and (entry.CanTargetAir==true or entry.CanTargetAir==1)) then
@@ -551,6 +570,7 @@ for _,u in Players[id]:GetUnits():Members() do
   if next(extra) then local row=rows[#rows];row[#row+1]=extra end
  end
 end
+matchSupport(id)
 print("UNITS_JSON|"..encode({schema_version=1,rows=rows}))""")
 
 
@@ -838,13 +858,18 @@ def build_attack_unit(unit_index: int, target_x: int, target_y: int, *, siege_to
     from civ_mcp.lua.siege import build_city_attack_branch
     city_branch = build_city_attack_branch(unit_index, target_x, target_y, siege_token) if siege_token else ""
     attack_witness = UNIT_ATTACK_WITNESS if siege_token else ""
+    changed = _bail("ERR:ATTACK_TARGET_CHANGED|Original target no longer identifiable; no attack submitted.")
+
     def send(op):
+        recheck = f'local current=currentEnemy(); if not current then {changed} end\n '
         if siege_token:
-            return f'''local sent,reason=trackedAttack("{siege_token}",me,unit,enemy,{target_x},{target_y},UnitOperationTypes.{op},params)
+            return recheck + f'''local sent,reason=trackedAttack("{siege_token}",me,unit,current,{target_x},{target_y},UnitOperationTypes.{op},params,currentEnemy)
  if reason=="changed" then {_bail("ERR:ATTACK_SCOPE_CHANGED|Original attacker or turn changed or unavailable; no attack submitted.")} end
+ if reason=="lost" then {changed} end
  if sent==nil then {_bail("ERR:ATTACK_OBSERVER_UNAVAILABLE|Native combat observer unavailable; no attack submitted.")} end
  if not sent then {_bail("ERR:OUTCOME_UNKNOWN|Native attack returned false after entry.")} end'''
-        return f'UnitManager.RequestOperation(unit,UnitOperationTypes.{op},params)'
+        return recheck + f'UnitManager.RequestOperation(unit,UnitOperationTypes.{op},params)'
+
     return end_lua(f"""{_lua_get_unit(unit_index)}
 {_LUA_ATTACK_VISIBILITY}{_LUA_ATTACK_MODE}{_LUA_MELEE_ELIGIBILITY}
 local targetVisible=attackTargetVisibility(me,{target_x},{target_y})
@@ -859,7 +884,12 @@ local dist=Map.GetPlotDistance(ux,uy,{target_x},{target_y})
 local enemy=visibleCombatTarget(me,{target_x},{target_y})
 if enemy==nil then {_bail(f"ERR:NO_ENEMY|No identifiable hostile target at ({target_x},{target_y})")} end
 local ei=GameInfo.Units[enemy:GetType()]; local enemyName=ei and ei.UnitType or "UNKNOWN"
-local enemyOwner=enemy:GetOwner()
+local enemyOwner,enemyID=enemy:GetOwner(),enemy:GetID()
+-- Detection on a visible tile can change during eligibility and observer setup.
+local function currentEnemy()
+ local current=attackTargetVisibility(me,{target_x},{target_y})==true and visibleCombatTarget(me,{target_x},{target_y})
+ if current and current:GetOwner()==enemyOwner and current:GetID()==enemyID then return current end
+end
 if enemyOwner~=63 and not Players[me]:GetDiplomacy():IsAtWarWith(enemyOwner) then
  local oc=PlayerConfigurations[enemyOwner]; local on=oc and Locale.Lookup(oc:GetCivilizationDescription()) or ("player "..enemyOwner)
  {_bail_lua('"ERR:NOT_AT_WAR|Cannot attack "..enemyName.." — you are at peace with "..on..". Declare war first or target a different unit."')}
@@ -869,7 +899,7 @@ local attacksRemaining=unitAttacksRemaining(unit)
 if attacksRemaining==nil then {_bail("ERR:ATTACK_AVAILABILITY_UNKNOWN|Native remaining attack count unavailable; no attack submitted.")} end
 -- Entering an undefended noncombat tile can consume only movement.
 if attacksRemaining==0 and (mode~="MELEE" or not ei or ei.Combat~=0) then {_bail("ERR:NO_ATTACKS_REMAINING|Unit has no attacks remaining; no attack submitted.")} end
-local beforeTag="|target_owner:"..enemyOwner.."|target_id:"..enemy:GetID().."|attacks_before:"..attacksRemaining
+local beforeTag="|target_owner:"..enemyOwner.."|target_id:"..enemyID.."|attacks_before:"..attacksRemaining
 local enemyInfo=GameInfo.Units[enemy:GetType()]
 if not isRanged and not isAir and enemyInfo and enemyInfo.Combat==0 then
  beforeTag=beforeTag.."|civilian_entry:1|origin_x:"..ux.."|origin_y:"..uy.."|moves_before:"..unit:GetMovesRemaining()
@@ -1039,7 +1069,8 @@ local function preview()
   params[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK
   local code,reason=meleeAttackEligibility(unit,params); {m_ref}
  end
- local enemy={"previewEnemy" if strict else f"visibleCombatTarget(me,{target_x},{target_y})"}
+ if attackTargetVisibility(me,{target_x},{target_y})~=true then return "ESTIMATE_UNKNOWN|target visibility changed" end
+ local enemy={"previewEnemy and previewFindUnitTarget()" if strict else f"visibleCombatTarget(me,{target_x},{target_y})"}
  local city={"previewCity" if strict else f"CityManager.GetCityAt({target_x},{target_y})"}
  if city and not siegeLiving(unit,unit:GetMaxDamage()-unit:GetDamage()) then return "ESTIMATE_UNKNOWN|city attacker unavailable" end
  local district={"previewDistrict" if strict else f"not city and combatDistrictAt({target_x},{target_y})"}
@@ -1114,6 +1145,12 @@ local function galleonRole(u,info)
  end)
 end
 local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local pDiplo,pVis,myPos=Players[me]:GetDiplomacy(),PlayersVisibility[me],{}
+local function detected(u,x,y)
+ if x==-9999 or pVis:IsVisible(x,y)~=true then return false end
+ local visible=pVis:IsUnitVisible(u)
+ assert(type(visible)=="boolean","Unit visibility unavailable")
+ return visible
+end
 for _,c in Players[me]:GetCities():Members() do myPos[#myPos+1]={c:GetX(),c:GetY()} end
 for _,u in Players[me]:GetUnits():Members() do local ux,uy=u:GetX(),u:GetY(); if ux~=-9999 then myPos[#myPos+1]={ux,uy} end end
 for pid=0,63 do if pid~=me and Players[pid] and Players[pid]:IsAlive() then
@@ -1121,18 +1158,15 @@ for pid=0,63 do if pid~=me and Players[pid] and Players[pid]:IsAlive() then
  if isMajor or isBarb or pDiplo:IsAtWarWith(pid) then
   local ownerName=unitOwnerLabel(pid)
   for _,bu in Players[pid]:GetUnits():Members() do local bx,by=bu:GetX(),bu:GetY()
-   if bx~=-9999 and pVis:IsVisible(bx,by)==true then
-    local visible=pVis:IsUnitVisible(bu)
-    assert(type(visible)=="boolean","Unit visibility unavailable")
-    -- A converted unit may still be enumerated under its former owner.
-    if visible and bu:GetOwner()==pid then
-     local e=GameInfo.Units[bu:GetType()]
-     local bcs,brs=unitStat(bu,"GetCombat"),unitStat(bu,"GetRangedCombat")
-     -- Passive air defense is a threat even when both offensive strengths are zero.
-     -- This rules value selects candidates; it is not a confirmed interception result.
-     if (bcs or (e and e.Combat) or 0)>0 or (brs or (e and e.RangedCombat) or 0)>0 or (e and e.AntiAirCombat or 0)>0 then
-      local minD=999; for _,pos in ipairs(myPos) do local d=Map.GetPlotDistance(pos[1],pos[2],bx,by); if d<minD then minD=d end end
-      emit("THREAT",e and e.UnitType or "UNKNOWN",bx,by,bu:GetMaxDamage()-bu:GetDamage(),bu:GetMaxDamage(),bcs,brs,minD,pid,ownerName,not isMajor and not isBarb,bu:GetID(),galleonRole(bu,e))
+   if detected(bu,bx,by) and bu:GetOwner()==pid then
+    local e=GameInfo.Units[bu:GetType()]
+    local bcs,brs=unitStat(bu,"GetCombat"),unitStat(bu,"GetRangedCombat")
+    -- Passive air defense is a threat even when both offensive strengths are zero.
+    local baseAA,aa=airDefense(bu,e)
+    if (bcs or (e and e.Combat) or 0)>0 or (brs or (e and e.RangedCombat) or 0)>0 or (baseAA or 0)>0 or (aa or 0)>0 then
+     local minD=999; for _,pos in ipairs(myPos) do local d=Map.GetPlotDistance(pos[1],pos[2],bx,by); if d<minD then minD=d end end
+     if detected(bu,bx,by) and bu:GetOwner()==pid then
+      emit("THREAT",e and e.UnitType or "UNKNOWN",bx,by,bu:GetMaxDamage()-bu:GetDamage(),bu:GetMaxDamage(),bcs,brs,minD,pid,ownerName,not isMajor and not isBarb,bu:GetID(),baseAA,aa,galleonRole(bu,e))
      end
     end
    end
@@ -1306,6 +1340,13 @@ _UNIT_SCHEMA = ("int", "int", "str", "str", "int", "int", "float", "float", "int
 _THREAT_SCHEMA = ("str", "int", "int", "int", "int", "int?", "int?", "int", "int", "str", "bool", "int")
 
 
+def _air_strength(value) -> int | None:
+    strength = _wire_value(value, "int?")
+    if strength is not None and strength < 0:
+        raise ValueError("Invalid anti-air strength")
+    return strength
+
+
 def _read_tactical_options(unit: UnitInfo, extra: dict) -> None:
     if "siege" in extra:
         siege = extra["siege"]
@@ -1347,6 +1388,13 @@ def _read_tactical_options(unit: UnitInfo, extra: dict) -> None:
         if not isinstance(flags, dict) or flags.keys() != {"clear_terrain_start", "ignore_zoc"}:
             raise ValueError("Malformed movement passives")
         unit.movement_passives = {k: _wire_value(v, "bool") for k, v in flags.items()}
+    unit.anti_air_strength = _air_strength(extra.get("anti_air"))
+    unit.air_cover_listed = _wire_value(extra.get("air_cover_listed"), "bool?")
+    unit.has_see_hidden = _wire_value(extra.get("see_hidden"), "bool?")
+    if "carrier" in extra:
+        if unit.unit_type != "UNIT_AIRCRAFT_CARRIER":
+            raise ValueError("Unexpected carrier manifest")
+        unit.air_slots, unit.carried_aircraft = read_carrier(extra["carrier"])
     if (air := extra.get("air")) is not None:
         if not isinstance(air, dict) or air.keys() != {"attack_range", "intercept_activity"}:
             raise ValueError("Invalid air status")
@@ -1355,6 +1403,11 @@ def _read_tactical_options(unit: UnitInfo, extra: dict) -> None:
             raise ValueError("Invalid air attack range")
         _wire_value(air["intercept_activity"], "bool?")
         unit.air_status = air
+        base = _wire_value(extra.get("station"), "str?")
+        if base is not None and (air["intercept_activity"] is not False or not re.fullmatch(
+                r"(?:DISTRICT|IMPROVEMENT)_[A-Z0-9_]+|carrier(?::[0-9]+)?|district|plot", base)):
+            raise ValueError("Invalid aircraft base")
+        unit.air_base = base
     if "bases" in extra:
         unit.rebase_targets_known = extra["bases"] is not None
         if unit.rebase_targets_known:
@@ -1366,6 +1419,7 @@ def _read_tactical_options(unit: UnitInfo, extra: dict) -> None:
         if not isinstance(flags, dict) or flags.keys() != {"stealth", "see_hidden", "ignore_zoc"}:
             raise ValueError("Malformed naval raider passives")
         unit.naval_raider_passives = {k: _wire_value(v, "bool?") for k, v in flags.items()}
+        unit.has_see_hidden = unit.naval_raider_passives["see_hidden"]
     if (options := extra.get("priority")) is not None:
         if not isinstance(options, list):
             raise ValueError("Invalid priority target list")
@@ -1386,7 +1440,7 @@ def _json_unit(row: list) -> UnitInfo:
     extra = {}
     if len(row) == len(_UNIT_SCHEMA) + 8:
         extra, row = row[-1], row[:-1]
-        if not isinstance(extra, dict) or extra.keys() - {"upgrade_reasons", "siege", "park", "air", "bases", "raider", "priority", "hero", "raid_cost", "levies", "condition", "ranged", "upkeep", "movement", "embarked", "construction"}:
+        if not isinstance(extra, dict) or extra.keys() - {"upgrade_reasons", "siege", "park", "air", "bases", "raider", "priority", "hero", "raid_cost", "levies", "condition", "ranged", "upkeep", "movement", "embarked", "construction", "anti_air", "air_cover_listed", "see_hidden", "support", "carrier", "station"}:
             raise ValueError("Malformed unit observation")
     resource = heal_charges = base_anti_air_strength = spread_charges = lifespan = raid_cost = levies = None
     native_can_spread = None
@@ -1414,11 +1468,9 @@ def _json_unit(row: list) -> UnitInfo:
     reasons = _wire_value(extra.get("upgrade_reasons", []), "str[]")
     if len(row) == len(_UNIT_SCHEMA) + 5:
         heal_charges = _wire_value(row[-2], "int?")
-        base_anti_air_strength = _wire_value(row[-1], "int?")
+        base_anti_air_strength = _air_strength(row[-1])
         if heal_charges is not None and heal_charges < 0:
             raise ValueError("Invalid religious heal charges")
-        if base_anti_air_strength is not None and base_anti_air_strength < 0:
-            raise ValueError("Invalid base anti-air strength")
         row = row[:-2]
     if len(row) == len(_UNIT_SCHEMA) + 3:
         if not isinstance(row[-1], str):
@@ -1454,6 +1506,8 @@ def _json_unit(row: list) -> UnitInfo:
             raise ValueError("Invalid construction actions")
         # Preserve the public engineer list while keeping the wire extension named.
         unit.valid_improvements[:0] = actions
+    if "support" in extra:
+        unit_support.read_report(unit, extra["support"])
     unit.spread_charges = spread_charges
     unit.native_can_spread = native_can_spread
     if "park" in extra:
@@ -1475,10 +1529,15 @@ def _json_unit(row: list) -> UnitInfo:
     return unit
 
 def _json_threat(row: list) -> ThreatInfo:
-    schema = _THREAT_SCHEMA
-    if len(row) == len(schema) + 2 and row[1] == "UNIT_GALLEON":
-        schema = (*schema, "str?")
-    return ThreatInfo(*_wire_row(row, "THREAT", schema))
+    role = base = current = None
+    if len(row) in (len(_THREAT_SCHEMA) + 2, len(_THREAT_SCHEMA) + 4) and row[1] == "UNIT_GALLEON":
+        role, row = _wire_value(row[-1], "str?"), row[:-1]
+    if len(row) == len(_THREAT_SCHEMA) + 3:
+        base, current = _air_strength(row[-2]), _air_strength(row[-1])
+        row = row[:-2]
+    return ThreatInfo(*_wire_row(row, "THREAT", _THREAT_SCHEMA), galleon_role=role,
+                      base_anti_air_strength=base, anti_air_strength=current)
+
 
 def parse_units_response(lines: list[str]) -> list[UnitInfo]:
     units = [_json_unit(row) for row in decode_rows(lines, "UNITS_JSON") if row[0] == "UNIT"]
@@ -1501,8 +1560,12 @@ def observe_units_response(lines: list[str]) -> Observation[list[UnitInfo]]:
 
 
 def _check_unit_slots(result):
+    roster = {u.unit_id: u for u in result.value}
     if len({u.unit_index for u in result.value}) != len(result.value):
         return Observation([], (*result.problems, "Conflicting local unit slots"))
+    for unit in result.value:
+        if unit.support_candidates is not None and not unit_support.consistent(unit, roster):
+            return Observation([], (*result.problems, "Inconsistent support identity, position or health"))
     return result
 
 

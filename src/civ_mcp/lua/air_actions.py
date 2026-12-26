@@ -1,8 +1,9 @@
 """Native plot selection, event receipts and same-turn readback for air actions."""
 
 from civ_mcp.lua._helpers import native_game_identity, native_integer
-from civ_mcp.lua._query_lib import LUA_DENSE_LEN
+from civ_mcp.lua._query_lib import LUA_DENSE_LEN, LUA_READ_SAFE
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, j, one_row
+from civ_mcp.lua.carrier import LUA_AIR_BASE, LUA_LANDING, LUA_REBASE_CARRIER
 from civ_mcp.operations import AIR_ACTIONS
 
 
@@ -131,6 +132,7 @@ local ok,r=pcall(function()
  local s,u,_,seen=options()
  local plot=Map.GetPlot(targetX,targetY)
  assert(plot and plot:GetX()==targetX and plot:GetY()==targetY and seen[plot:GetIndex()],"TARGET_NOT_ELIGIBLE")
+ if action=="return_to_base" then s.carrier=destinationCarrier(plot,s.owner) end
  local allowed,p=check(s,u,targetX,targetY)
  assert(allowed,"CANNOT_START")
  s.token,s.action,s.x,s.y,s.params=token,action,targetX,targetY,p
@@ -149,6 +151,7 @@ end)
 if not ok then print("ERR:AIR_ACTION_REFUSED|"..tostring(r));print("{SENTINEL}");return end
 local ready,actor=pcall(function()
  assert(wArm(r),"OBSERVER_UNAVAILABLE")
+ if r.carrier then assert(boundCarrier(r),"CARRIER_CHANGED_OR_UNAVAILABLE") end
  return active(r)
 end)
 if not ready then wRetire(r);print("ERR:AIR_ACTION_REFUSED|"..tostring(actor));print("{SENTINEL}");return end
@@ -156,40 +159,7 @@ __civmcpAir=r;r.entered=true
 local sent,res=pcall(r.request,actor,r.op,r.params)
 if not sent or res==false then print("ERR:OUTCOME_UNKNOWN|Air action entered without a complete return");print("{SENTINEL}");return end
 r.returned=true
-print("OK:AIR_ACTION_REQUESTED|"..action.."|"..id)''', _context(unit_id, action))
-
-
-# A base may store its roster on a plot, district (including the city center)
-# or carrier. Capacity alone does not establish that this aircraft arrived.
-_BASED = '''
-local function stationed(r)
- local function has(list)
-  if not _denseLen(list) then return false end
-  local count=0
-  for _,u in ipairs(list) do
-   if u:GetOwner()==r.owner and u:GetID()==r.id then count=count+1 end
-  end
-  return count==1
- end
- local p=Map.GetPlot(r.x,r.y)
- if has(p:GetAirUnits()) then return true end
- local districtId=p:GetDistrictID()
- if scopeIndex(districtId) and Players[p:GetOwner()] then
-  local district=Players[p:GetOwner()]:GetDistricts():FindID(districtId)
-  if district then
-   local present,units=district:GetAirUnits()
-   if present==true and has(units) then return true end
-  end
- end
- for _,carrier in ipairs(Units.GetUnitsInPlot(p)) do
-  if carrier:GetAirSlots()>0 then
-   local present,units=carrier:GetAirUnits()
-   if present==true and has(units) then return true end
-  end
- end
- return false
-end
-'''
+print("OK:AIR_ACTION_REQUESTED|"..action.."|"..id)''', _context(unit_id, action), LUA_REBASE_CARRIER if action == "return_to_base" else "")
 
 
 def build_query(unit_id: int, action: str, x: int, y: int, token: str) -> str:
@@ -206,7 +176,9 @@ local ok,left=pcall(function()
  assert(mv<r.moves or (r.ignore and mv==r.moves))
  if r.intercept~=nil then
   local current=wInt(UnitManager.GetActivityType(u),0)
-  if r.action=="return_to_base" then assert(current~=r.intercept and stationed(r))
+  if r.action=="return_to_base" then
+   assert(current~=r.intercept)
+   if r.carrier then assert(aboardBoundCarrier(r)) else assert(airBase(r.owner,r.id,r.x,r.y)) end
   else assert(current==r.intercept) end
  end
  assert(sameScope(r) and UI.IsGameCoreBusy()==false)
@@ -215,7 +187,7 @@ end)
 if ok then
  r.closed=true;wRetire(r)
  print("AIR_ACTION_CONFIRMED|"..r.token.."|"..r.id.."|"..r.action.."|"..r.fx.."|"..r.fy.."|"..r.x.."|"..r.y.."|"..r.moves.."|"..left.."|"..tostring(r.ignore).."|"..tostring(r.intercepting).."|"..(r.intercept==nil and "LANDED" or r.action=="return_to_base" and "STATIONED" or "INTERCEPT"))
-else print("AIR_ACTION_OBSERVED|{token}|UNKNOWN") end''', W_CORE, LUA_DENSE_LEN, _BASED if action == "return_to_base" else "")
+else print("AIR_ACTION_OBSERVED|{token}|UNKNOWN") end''', W_CORE, LUA_DENSE_LEN, LUA_READ_SAFE + LUA_LANDING + LUA_AIR_BASE if action == "return_to_base" else "")
 
 
 def parse_confirmation(lines: list[str], unit_id: int, action: str, x: int, y: int, token: str) -> str | None:

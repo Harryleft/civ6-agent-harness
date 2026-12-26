@@ -270,7 +270,7 @@ if not attempt.capable then retireAttempt(attempt) end
 -- Order 0 trains units and order 3 runs projects. Firaxis can repeat the
 -- same CityProductionCompleted event during playback.
 retireAttempt(__civmcpProduction)
-local production={token=REQUEST_TOKEN,scope=nextScope,byCity={},captures={},combatDeaths={},noticeIds={},handlers={}}
+local production={token=REQUEST_TOKEN,scope=nextScope,byCity={},captures={},combatDeaths={},airDefense={},interceptors={},noticeIds={},handlers={}}
 __civmcpProduction=production
 local function onProduction(owner,city,order,item,canceled)
     if __civmcpProduction~=production or not advance.entered or owner~=me or canceled~=false then return end
@@ -298,12 +298,40 @@ local function onCombatDeath(owner,id)
     local scope=turnWorld()
     if scope==advance.original or scope==nextScope then production.combatDeaths[id]=true end
 end
+-- One combat playback can identify both a ground battery and an interceptor.
+-- Preserve the participants separately, without inferring kills, damage or counts.
+local function onAirDefense(data)
+    if __civmcpProduction~=production or __civmcpAdvance~=advance or not advance.entered
+        or not advance.ended or advance.began or advance.invalid or type(data)~="table" then return end
+    local function participant(role,records)
+        local scope=turnWorld()
+        if scope~=advance.original and scope~=nextScope then return end
+        local key=CombatVisType[role]
+        if key==nil or CombatVisType.ANTI_AIR==CombatVisType.INTERCEPTOR
+            or key==CombatVisType.ATTACKER or key==CombatVisType.DEFENDER then return end
+        local side=data[key]
+        if not side or side.playerID~=me or ComponentType.UNIT==nil or side.componentType~=ComponentType.UNIT then return end
+        local id=side.componentID
+        if not integer(id) or id<0 then return end
+        local u=UnitManager.GetUnit(me,id%65536)
+        if not u or u:GetOwner()~=me or u:GetID()~=id then return end
+        local info=GameInfo.Units[u:GetType()]
+        if role=="INTERCEPTOR" and info.Domain~="DOMAIN_AIR" then return end
+        local kind=info.UnitType
+        if type(kind)=="string" and kind:match("^UNIT_[A-Z0-9_]+$") then
+            if records[id]==nil then records[id]=kind
+            elseif records[id]~=kind then records[id]=false end
+        end
+    end
+    pcall(participant,"ANTI_AIR",production.airDefense)
+    pcall(participant,"INTERCEPTOR",production.interceptors)
+end
 local function onNotice(owner,id)
     if __civmcpProduction~=production or not advance.entered or owner~=me or not integer(id) then return end
     local scope=turnWorld()
     if scope==advance.original or scope==nextScope then production.noticeIds[id]=true end
 end
-for name,handler in pairs({CityProductionCompleted=onProduction,UnitCaptured=onCapture,UnitKilledInCombat=onCombatDeath,NotificationAdded=onNotice}) do
+for name,handler in pairs({CityProductionCompleted=onProduction,UnitCaptured=onCapture,UnitKilledInCombat=onCombatDeath,CombatVisEnd=onAirDefense,NotificationAdded=onNotice}) do
     pcall(function()
         local event=Events[name]
         if type(event.Remove)=="function" then
@@ -337,6 +365,11 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
         if captor~=false then print("CAPTURED|"..r.token.."|"..id.."|"..captor) end
     end
     for id in pairs(r.combatDeaths or {{}}) do print("COMBAT_DEATH|"..r.token.."|"..id) end
+    local advance=__civmcpAdvance
+    if advance and advance.token==r.token and advance.began and not advance.invalid then
+        for id,kind in pairs(r.airDefense or {{}}) do if kind then print("AIR_DEFENSE|"..r.token.."|"..id.."|"..kind) end end
+        for id,kind in pairs(r.interceptors or {{}}) do if kind then print("INTERCEPTOR|"..r.token.."|"..id.."|"..kind) end end
+    end
     for id in pairs(r.noticeIds or {{}}) do
         pcall(function()
             local e=NotificationManager.Find({world[2]},id)

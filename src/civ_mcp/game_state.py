@@ -1978,6 +1978,10 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         events: list[lq.TurnEvent] = []
         add = lambda p, cat, msg: events.append(lq.TurnEvent(priority=p, category=cat, message=msg))
         for uid, ub in before.units.items():
+            if uid in before.air_defense_after:
+                add(2, "unit", f"Your {ub.name} ({ub.unit_type}, id:{uid}) participated in anti-air defense. Resulting damage unknown.")
+            if uid in before.interceptors_after:
+                add(2, "unit", f"Your {ub.name} ({ub.unit_type}, id:{uid}) participated in air interception.")
             if (ua := after.units.get(uid)) is None:
                 captured, plundered = uid in before.captured_after, uid in before.plundered_after
                 killed = uid in before.combat_deaths_after

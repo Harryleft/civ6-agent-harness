@@ -551,6 +551,15 @@ class TurnProgress:
                     int(unit) for _, receipt_token, unit in tagged_parts(rows, "COMBAT_DEATH|")
                     if receipt_token == token and unit.isascii() and unit.isdecimal() and int(unit) in previous.units
                 })
+                air_events = {s for s in rows if s.startswith(("AIR_DEFENSE|", "INTERCEPTOR|"))}
+                previous.air_defense_after = sorted(
+                    uid for uid, actor in previous.units.items()
+                    if f"AIR_DEFENSE|{token}|{uid}|{actor.unit_type}" in air_events
+                )
+                previous.interceptors_after = sorted(
+                    uid for uid, actor in previous.units.items()
+                    if actor.air_status is not None and f"INTERCEPTOR|{token}|{uid}|{actor.unit_type}" in air_events
+                )
                 for _, cid, item in tagged_parts(rows, "COMPLETED|"):
                     city = previous.cities.get(int(cid))
                     if city and city.owner_id == world[2] and city.currently_building == item:
@@ -560,6 +569,8 @@ class TurnProgress:
                 previous.captured_after.clear()
                 previous.plundered_after.clear()
                 previous.combat_deaths_after.clear()
+                previous.air_defense_after.clear()
+                previous.interceptors_after.clear()
         try: message = await gs.report_turn_advance(before, after, previous)
         except (OSError, TimeoutError, LuaError, ValueError): message = f"Turn {before} -> {after}\nPost-turn report unavailable; read game state to confirm changes."
         facts = {"from_turn": before, "to_turn": after, "submitted": True}

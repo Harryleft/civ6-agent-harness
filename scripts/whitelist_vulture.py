@@ -651,6 +651,7 @@ drain  # tests/fake_tuner.py::FakeWriter.drain
 is_closing  # tests/fake_tuner.py::FakeWriter.is_closing
 wait_closed  # tests/fake_tuner.py::FakeWriter.wait_closed
 no_crash_dialogs  # tests/test_action_lua_execution.py::no_crash_dialogs
+landing  # tests/test_aircraft_carrier.py::landing
 quick  # tests/test_alliance_eligibility.py::quick
 quick  # tests/test_anansi.py::quick
 drain  # tests/test_anomaly_regressions.py::Writer.drain

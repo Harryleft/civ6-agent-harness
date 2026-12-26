@@ -7,7 +7,7 @@ from civ_mcp.lua.units import LUA_CLEARED_MOVE
 from civ_mcp.lua.slinger import SLINGER_WITNESS
 
 UNIT_ATTACK_WITNESS = W_CORE + LUA_AIR_INTERCEPTOR + PRIZE_WATCH + SLINGER_WITNESS + r'''
-local function trackedAttack(token,owner,actor,defender,x,y,operation,params)
+local function trackedAttack(token,owner,actor,defender,x,y,operation,params,currentEnemy)
  wRetire(__civmcpUnitAttack)
  local r=wScope(owner,{token=token,actor=actor:GetID(),defender=defender:GetID(),targetOwner=defender:GetOwner(),x=x,y=y,preHP=defender:GetMaxDamage()-defender:GetDamage(),handlers={}})
  if GameInfo.Units[actor:GetType()].UnitType=="UNIT_VAMPIRE" then
@@ -50,6 +50,8 @@ local function trackedAttack(token,owner,actor,defender,x,y,operation,params)
   end)
   if not valid then wRetire(r);return nil,"changed" end
  end
+ local checked,contact=pcall(currentEnemy)
+ if not checked or not contact then wRetire(r);return nil,"lost" end
  r.armed,r.entered=armed,true;r.returned=UnitManager.RequestOperation(actor,operation,params)~=false;return r.returned
 end
 '''

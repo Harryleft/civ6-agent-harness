@@ -54,8 +54,11 @@ def _units(before, after):
         a, b = old[uid], new[uid]
         entry = changed(a, b, (
             "unit_type", "x", "y", "health", "max_health", "combat_strength", "ranged_strength", "siege",
+            "base_anti_air_strength", "anti_air_strength", "air_cover_listed", "has_see_hidden", "naval_raider_passives",
             "moves_remaining", "max_moves", "ready_to_move", "needs_promotion", "build_charges",
             "activity", "fortify_turns", "attacks_remaining", "ranged_attack", "movement_passives", "base_resource_upkeep",
+            "air_slots", "carried_aircraft", "air_base", "air_status",
+            "support_abilities", "support_base_sight", "support_candidates",
             "action_charges", "religion", "can_upgrade", "upgrade_target", "upgrade_cost", "upgrade_resource", "upgrade_reasons"))
         for key in ("targets", "valid_improvements"):
             if isinstance(a.get(key), list) and isinstance(b.get(key), list):

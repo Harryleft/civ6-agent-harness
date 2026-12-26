@@ -827,6 +827,11 @@
       "symbol": "tests/test_action_lua_execution.py::no_crash_dialogs"
     },
     {
+      "name": "landing",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_aircraft_carrier.py::landing"
+    },
+    {
       "name": "quick",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_alliance_eligibility.py::quick"

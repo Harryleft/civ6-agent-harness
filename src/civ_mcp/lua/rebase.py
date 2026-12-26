@@ -1,4 +1,6 @@
+from civ_mcp.lua._helpers import native_integer
 from civ_mcp.lua._query_lib import LUA_DENSE_LEN
+from civ_mcp.lua.carrier import LUA_LANDING, LUA_REBASE_CARRIER
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, j, one_row
 
 
@@ -57,22 +59,24 @@ local ok,r,aircraft=pcall(function()
  assert(_denseLen(plots),"TARGETS_UNKNOWN")
  local m=0;for _,idx in ipairs(plots) do assert(scopeIndex(idx),"TARGETS_UNKNOWN");if idx==plot:GetIndex() then m=m+1 end end
  assert(m==1,"TARGET_NOT_ELIGIBLE")
+ s.x,s.y,s.carrier={x},{y},destinationCarrier(plot,owner)
  local p={{[UnitOperationTypes.PARAM_X]={x},[UnitOperationTypes.PARAM_Y]={y}}}
  local known,allowed=pcall(UnitManager.CanStartOperation,u,op,nil,p)
  assert(known and type(allowed)=="boolean","REBASE_ELIGIBILITY_UNKNOWN")
  assert(allowed,"CANNOT_REBASE")
  -- Do not dispatch to a replacement in the same slot after querying target eligibility.
+ if s.carrier then assert(boundCarrier(s),"CARRIER_CHANGED_OR_UNAVAILABLE") end
  local actor=wUnit(owner,{unit_id},"UNIT_CHANGED_OR_UNAVAILABLE",true)
  assert(actor:GetType()==unitType and actor:GetX()==fx and actor:GetY()==fy and actor:GetMovesRemaining()==mv,"AIRCRAFT_CHANGED")
  assert(sameScope(s) and UI.IsGameCoreBusy()==false,"SCOPE_CHANGED")
- s.token,s.id,s.unitType,s.fromX,s.fromY,s.x,s.y,s.moves,s.params,s.operation=token,{unit_id},unitType,fx,fy,{x},{y},mv,p,op
+ s.token,s.id,s.unitType,s.fromX,s.fromY,s.moves,s.params,s.operation=token,{unit_id},unitType,fx,fy,mv,p,op
  return s,actor
 end)
 if not ok then print("ERR:REBASE_REFUSED|"..tostring(r));print("{SENTINEL}");return end
 __civmcpRebase=r;r.entered=true
 local sent,res=pcall(function() return UnitManager.RequestOperation(aircraft,r.operation,r.params) end)
 if not sent or res==false then print("ERR:OUTCOME_UNKNOWN|Rebase native request entered without a complete return");print("{SENTINEL}");return end
-r.returned=true;print("OK:REBASE_REQUESTED|unit:{unit_id}|at:{x},{y}")''', W_CORE, LUA_DENSE_LEN)
+r.returned=true;print("OK:REBASE_REQUESTED|unit:{unit_id}|at:{x},{y}")''', W_CORE, LUA_DENSE_LEN, LUA_REBASE_CARRIER)
 
 
 def build_rebase_query(unit_id: int, x: int, y: int, token: str) -> str:
@@ -87,15 +91,20 @@ local ok,mv=pcall(function()
  assert(u:GetX()==r.x and u:GetY()==r.y,"TRANSFER_UNCONFIRMED")
  local rem=wNonneg(u:GetMovesRemaining(),"MOVES_UNKNOWN")
  assert(rem<r.moves or (r.ignoreMoves==true and rem==r.moves),"MOVES_UNCONFIRMED")
+ if r.carrier then assert(aboardBoundCarrier(r),"LANDING_UNCONFIRMED") end
  assert(sameScope(r),"SCOPE_CHANGED");return rem
 end)
 if type(r)=="table" and r.token=={j(token)} and not sameScope(r) then ok=false end
-if ok then r.closed=true;print("REBASE_CONFIRMED|"..r.token.."|"..r.id.."|"..r.fromX.."|"..r.fromY.."|"..r.x.."|"..r.y.."|"..r.moves.."|"..mv..(r.ignoreMoves and "|IGNORE_MOVES" or "|MOVES_REQUIRED"))
-else print("REBASE_OBSERVED|{token}|"..tostring(mv)) end''', W_CORE)
+if ok then
+ r.closed=true
+ local tag=r.carrier and "REBASE_CARRIER_CONFIRMED|" or "REBASE_CONFIRMED|"
+ print(tag..r.token.."|"..r.id.."|"..r.fromX.."|"..r.fromY.."|"..r.x.."|"..r.y.."|"..r.moves.."|"..mv
+  ..(r.ignoreMoves and "|IGNORE_MOVES" or "|MOVES_REQUIRED")..(r.carrier and "|"..r.carrier or ""))
+else print("REBASE_OBSERVED|{token}|"..tostring(mv)) end''', W_CORE, LUA_DENSE_LEN, LUA_LANDING)
 
 
 def parse_rebase_confirmation(lines: list[str], unit_id: int, x: int, y: int, token: str) -> str | None:
-    row = one_row(lines, "REBASE_CONFIRMED|", (9, 10), forbidden=("REBASE_OBSERVED|",))
+    row = one_row(lines, ("REBASE_CONFIRMED|", "REBASE_CARRIER_CONFIRMED|"), (9, 10, 11), forbidden=("REBASE_OBSERVED|",))
     if not row or row[1:3] != [token, str(unit_id)] or row[5:7] != [str(x), str(y)]:
         return None
     try:
@@ -105,7 +114,18 @@ def parse_rebase_confirmation(lines: list[str], unit_id: int, x: int, y: int, to
     before, after = finite_num(row[7], minimum=0), finite_num(row[8], minimum=0)
     if min(origin) < 0 or origin == (x, y) or before is None or after is None:
         return None
-    rule = row[9] if len(row) == 10 else "MOVES_REQUIRED"
+    carrier = ""
+    if row[0] == "REBASE_CARRIER_CONFIRMED":
+        if len(row) != 11:
+            return None
+        try:
+            carrier_id = native_integer(row[10], minimum=0, maximum=2**32 - 1)
+        except ValueError:
+            return None
+        carrier = f"|carrier:{carrier_id}"
+    elif len(row) == 11:
+        return None
+    rule = row[9] if len(row) >= 10 else "MOVES_REQUIRED"
     if rule not in {"IGNORE_MOVES", "MOVES_REQUIRED"} or after > before or (after == before and rule != "IGNORE_MOVES"):
         return None
-    return f"REBASED|unit:{unit_id}|at:{x},{y}|from:{origin[0]},{origin[1]}|moves:{before:g}->{after:g}"
+    return f"REBASED|unit:{unit_id}|at:{x},{y}|from:{origin[0]},{origin[1]}|moves:{before:g}->{after:g}{carrier}"

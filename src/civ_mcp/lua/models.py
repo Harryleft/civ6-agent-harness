@@ -61,7 +61,12 @@ UnitInfo = _dto('UnitInfo', (
     "lifespan_remaining: int | None = None; "
     "advanced_coastal_raid_cost: int | None = None; adjacent_levied_units: int | None = None; "
     "activity: str | None = None; fortify_turns: int | None = None; attacks_remaining: int | None = None; "
-    "ranged_attack: dict | None = None; base_resource_upkeep: dict | None = None"
+    "ranged_attack: dict | None = None; base_resource_upkeep: dict | None = None; "
+    "anti_air_strength: int | None = None; air_cover_listed: bool | None = None; has_see_hidden: bool | None = None; "
+    "support_abilities: list[str] | None = None; support_base_sight: int | None = None; "
+    "support_candidates: dict[str, list[dict] | None] | None = None; "
+    "air_slots: int | None = None; carried_aircraft: list[tuple[int, int]] | None = None; "
+    "air_base: str | None = None"
 ))
 CapturedSpy = _dto('CapturedSpy', 'owner: int; holder: int; name: str; name_index: int; rank: int; local_player_id: int; game_over: bool = False')
 SpyInfo = _dto('SpyInfo', (
@@ -151,7 +156,7 @@ CitySnapshot = _dto('CitySnapshot', (
 ))
 TurnSnapshot = _dto('TurnSnapshot', (
     'turn: int; units: dict[int, UnitInfo]; cities: dict[int, CitySnapshot]; current_research: str; current_civic: str; '
-    'stockpiles: list[ResourceStockpile] = []; completed_after: dict[int, str] = {}; captured_after: dict[int, int] = {}; plundered_after: list[int] = []; combat_deaths_after: list[int] = []'
+    'stockpiles: list[ResourceStockpile] = []; completed_after: dict[int, str] = {}; captured_after: dict[int, int] = {}; plundered_after: list[int] = []; combat_deaths_after: list[int] = []; air_defense_after: list[int] = []; interceptors_after: list[int] = []'
 ))
 TurnEvent = _dto('TurnEvent', 'priority: int; category: str; message: str')
 GameNotification = _dto('GameNotification', (
@@ -191,7 +196,8 @@ NearbyResource = _dto('NearbyResource', (
 ))
 ThreatInfo = _dto('ThreatInfo', (
     'unit_type: str; x: int; y: int; hp: int; max_hp: int; combat_strength: int | None; ranged_strength: int | None; distance: int; '
-    "owner_id: int = 63; owner_name: str = 'Barbarian'; is_city_state: bool = False; unit_id: int = 0; galleon_role: str | None = None"
+    "owner_id: int = 63; owner_name: str = 'Barbarian'; is_city_state: bool = False; unit_id: int = 0; galleon_role: str | None = None; "
+    "base_anti_air_strength: int | None = None; anti_air_strength: int | None = None"
 ))
 VictoryPlayerProgress = _dto('VictoryPlayerProgress', (
     'player_id: int; name: str; score: int; science_vp: float | None; science_vp_needed: float | None; diplomatic_vp: float | None; '
