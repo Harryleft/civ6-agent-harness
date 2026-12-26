@@ -36,6 +36,7 @@ from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
 from civ_mcp.lua.carrier import aircraft_notice, carrier_deck_history
 from civ_mcp.lua.cities import observe_cities_response
 from civ_mcp.lua.combat_evidence import CombatEvidence
+from civ_mcp.lua.missile_cruiser import cruiser_defense_message, unknown_cruiser_share
 from civ_mcp.lua.movement_evidence import MovementEvidence
 from civ_mcp.lua.units import observe_units_response
 from civ_mcp.narrate import (
@@ -2080,8 +2081,8 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         for x, y in before.visible_wmd_after:
             add(1, "combat", f"Visible WMD detonation at ({x},{y}).")
         for uid, ub in before.units.items():
-            for damage in sorted(before.cruiser_defense_after.get(uid, ())):
-                add(2, "unit", f"Your {ub.name} ({ub.unit_type}, id:{uid}) dealt {damage} damage in air self-defense.")
+            for total, damage in before.cruiser_defense_after.get(uid, ()):
+                add(2, "unit", cruiser_defense_message(ub, total, damage))
             if uid in before.air_defense_after:
                 message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) participated in anti-air defense."
                 for ship in sorted(before.naval_defenders_after.get(uid, ())):
@@ -2095,13 +2096,18 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                     if raid.old_damage is not None and raid.new_damage is not None:
                         delta = raid.new_damage - raid.old_damage
                         source = "source unknown"
-                        if raid.anti_air_damage is not None:
+                        if raid.anti_air_damage is not None or raid.interceptor_damage is not None:
+                            aa = raid.anti_air_damage if raid.anti_air_damage is not None else "unknown"
                             fighter = raid.interceptor_damage if raid.interceptor_damage is not None else "unknown"
-                            source = f"anti_air_damage:{raid.anti_air_damage}, interceptor_damage:{fighter}"
+                            source = f"anti_air_damage:{aa}, interceptor_damage:{fighter}"
                         damage = f"took {delta} damage during playback ({raid.old_damage} to {raid.new_damage}, {source})"
                     kill = "shot down by this unit" if raid.shot_down else "kill unconfirmed"
                     details.append(f"Incoming aircraft (player {raid.owner}, id:{raid.aircraft_id}) {damage}, {kill}.")
+                    if ub.unit_type == "UNIT_MISSILE_CRUISER" and raid.anti_air_damage is None:
+                        details.append(unknown_cruiser_share("ANTI_AIR"))
                 evidence = " ".join(details) or "Resulting damage unknown."
+                if not details and ub.unit_type == "UNIT_MISSILE_CRUISER":
+                    evidence += " " + unknown_cruiser_share("ANTI_AIR")
                 add(2, "unit", f"{message} {evidence}")
             if uid in before.interceptors_after:
                 add(2, "unit", f"Your {ub.name} ({ub.unit_type}, id:{uid}) participated in air interception.")

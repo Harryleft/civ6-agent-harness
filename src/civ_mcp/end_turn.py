@@ -75,10 +75,10 @@ def _air_defense_results(rows: list[str], token: str, me: int, before: lq.TurnSn
             continue
         if old is not None or fields[8] == "1":
             result = lq.AirDefenseResult(owner, plane, old, new, fields[8] == "1")
-            if old is not None and new is not None and fields[9] != "?":
+            if old is not None and new is not None and (fields[9] != "?" or fields[3] == "UNIT_MISSILE_CRUISER"):
                 try:
-                    aa = native_integer(fields[9], minimum=0, maximum=new - old)
-                    fighter = None if fields[10] == "?" else native_integer(fields[10], minimum=0, maximum=new - old - aa)
+                    aa = None if fields[9] == "?" else native_integer(fields[9], minimum=0, maximum=new - old)
+                    fighter = None if fields[10] == "?" else native_integer(fields[10], minimum=0, maximum=new - old - (aa or 0))
                     result.anti_air_damage, result.interceptor_damage = aa, fighter
                 except ValueError:
                     pass

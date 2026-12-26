@@ -152,7 +152,6 @@ end
 reason = scopeReason()
 if reason then stop(reason); return end
 local function retireAttempt(r)
-    if r and r.retireCruiser then pcall(r.retireCruiser);r.retireCruiser=nil end
     if r and r.handlers then
         for name,handler in pairs(r.handlers) do pcall(function() Events[name].Remove(handler) end) end
         r.handlers={}
@@ -350,33 +349,54 @@ local function aircraftHistory(owner,id)
     aircraft[key]=aircraft[key] or {}
     return aircraft[key]
 end
-local pendingAir
+""" + LUA_CRUISER_DEFENSE + """
+local pendingAir,pendingCruiser
 local function onCombatResult(data)
     if not inDefenseWindow() then return end
-    if raid then raid.hit=nil;return end
+    if raid then raid.hit=nil;raid.initial=nil;raid.cruiser=nil;return end
+    if hasCruiser then
+        local ok,contact=pcall(cruiserCombat,data)
+        pendingCruiser=pendingAir==nil and ok and contact or nil
+    end
     local ok,e=pcall(airResult,data)
     if pendingAir~=nil or not ok or not e or e.actor.player==me then
         pendingAir=false
     else pendingAir=e end
 end
-local function startRaid(data,result)
+local function startRaid(data,result,direct)
     local battery,kind=participant(data,"ANTI_AIR")
-    if not battery then return end
-    local owner,id=incoming(data,battery)
-    local plane=owner and visibleAircraft(owner,id)
-    if not plane then return end
-    raid={battery=battery,kind=kind,owner=owner,id=id,history=aircraftHistory(owner,id)}
+    local cruiser
+    if hasCruiser and CombatTypes and integer(CombatTypes.AIR) and data.combatType==CombatTypes.AIR then
+        cruiser=defendingCruiser(data)
+    end
+    if not battery and not cruiser then return end
+    local owner,id=incoming(data,battery or cruiser)
+    if not owner then return end
+    local ok,plane=pcall(visibleAircraft,owner,id)
+    if not cruiser and (not ok or not plane) then return end
+    raid={owner=owner,id=id,cruiser=cruiser}
+    if direct and direct.ship==cruiser and direct.owner==owner and direct.aircraft==id then raid.direct=direct end
+    if not ok or not plane then return end
+    raid.battery,raid.kind,raid.history=battery,kind,aircraftHistory(owner,id)
+    if cruiser or kind=="UNIT_MISSILE_CRUISER" then
+        local readable,initial=pcall(visibleDamage,plane)
+        if readable then raid.initial=initial end
+    end
     local hit=matchAirResult(result,data,me)
-    if hit and hit.aa~=nil then raid.result=result;raid.hit=hit end
+    if not hit then return end
+    if hit.aa~=nil or (kind=="UNIT_MISSILE_CRUISER" and result.aa
+        and result.aa.type==ComponentType.UNIT and result.aa.player==me and result.aa.id==battery) then
+        raid.result=result;raid.hit=hit
+    end
 end
 local function onCombatBegin(data)
-    local result=pendingAir
-    pendingAir=nil
+    local result,direct=pendingAir,pendingCruiser
+    pendingAir,pendingCruiser=nil,nil
     if raid then raid=nil; return end
-    if inDefenseWindow() and type(data)=="table" then pcall(startRaid,data,result) end
+    if inDefenseWindow() and type(data)=="table" then pcall(startRaid,data,result,direct) end
 end
 local function onAircraftDamage(owner,id,new,old)
-    if not raid or owner~=raid.owner or id~=raid.id or not inDefenseWindow() then return end
+    if not raid or not raid.history or owner~=raid.owner or id~=raid.id or not inDefenseWindow() then return end
     local ok,valid=pcall(function()
         local u=visibleAircraft(owner,id)
         return u and integer(old) and integer(new) and old>=0 and old<new and new<=u:GetMaxDamage()
@@ -399,7 +419,6 @@ local function onCombatDeath(owner,id,killer,source)
     local scope=turnWorld()
     if scope==advance.original or scope==nextScope then production.combatDeaths[id]=true end
 end
-""" + LUA_CRUISER_DEFENSE + """
 local function navalDefender(data,id,kind)
     local key=CombatVisType.DEFENDER
     if key==nil or key==CombatVisType.ATTACKER or key==CombatVisType.INTERCEPTOR then return end
@@ -413,14 +432,17 @@ local function navalDefender(data,id,kind)
 end
 local function onAirDefense(data)
     local r=raid
-    raid,pendingAir=nil,nil
+    raid,pendingAir,pendingCruiser=nil,nil,nil
     if not inDefenseWindow() or type(data)~="table" then return end
     pcall(participant,data,"INTERCEPTOR",production.interceptors)
     local ok,battery,kind,domain=pcall(participant,data,"ANTI_AIR",production.airDefense)
     if ok and battery and domain=="DOMAIN_SEA" then pcall(navalDefender,data,battery,kind) end
-    if not ok or not r or battery~=r.battery or kind~=r.kind then return end
-    local matched,owner,id=pcall(incoming,data,battery)
-    if matched and owner==r.owner and id==r.id and (r.kill or r.old and not r.ambiguous) then
+    if not r then return end
+    local matched,owner,id=pcall(incoming,data,r.battery or r.cruiser)
+    if not matched or owner~=r.owner or id~=r.id then return end
+    if r.cruiser or r.initial then pcall(finishCruiserRaid,r,data,battery,kind) end
+    if not ok or not battery or battery~=r.battery or kind~=r.kind then return end
+    if r.kill or r.old and not r.ambiguous then
         if r.hit and not r.ambiguous and r.old and r.hit.total==r.new-r.old and r.hit.final==r.new then
             local valid,hit=pcall(matchAirResult,r.result,data,me)
             if valid and hit and hit.aa==r.hit.aa then
@@ -525,7 +547,6 @@ def build_interturn_receipts_query(token: str, world: tuple[str, int, int], turn
     scope = json.dumps("|".join(map(str, (*world, turn))))
     return LUA_TURN_WORLD + f'''local r=__civmcpProduction
 if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.scope then
-    if r.retireCruiser then pcall(r.retireCruiser);r.retireCruiser=nil end
     for name,handler in pairs(r.handlers) do pcall(function() Events[name].Remove(handler) end) end
     local advance=__civmcpAdvance
     if not advance or advance.token~=r.token or advance.invalid then print("{SENTINEL}");return end
@@ -535,7 +556,9 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
     for id in pairs(r.combatDeaths or {{}}) do print("COMBAT_DEATH|"..r.token.."|"..id) end
     if advance.began then
         for id,kind in pairs(r.airDefense or {{}}) do if kind then print("AIR_DEFENSE|"..r.token.."|"..id.."|"..kind) end end
-        for hit in pairs(r.cruiserDefense or {{}}) do print("CRUISER_DEFENSE|"..r.token.."|"..hit) end
+        for _,hit in ipairs(r.cruiserDefense or {{}}) do
+            print(table.concat({{"CRUISER_DEFENSE",r.token,hit.ship,hit.total or "?",hit.damage or "?"}},"|"))
+        end
         for pair in pairs(r.navalDefense or {{}}) do print("NAVAL_DEFENSE|"..r.token.."|"..pair) end
         for _,raid in ipairs(r.airResults or {{}}) do
             if r.airDefense[raid.battery]==raid.kind then

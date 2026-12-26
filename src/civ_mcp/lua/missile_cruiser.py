@@ -25,6 +25,20 @@ local function shipType(id,allowLost)
     if not ship or ship:GetOwner()~=me or ship:GetID()~=id then return end
     return warship(GameInfo.Units[ship:GetType()])
 end
+local function recordCruiser(id)
+    local hit={ship=id}
+    production.cruiserDefense=production.cruiserDefense or {}
+    table.insert(production.cruiserDefense,hit)
+    return hit
+end
+local function defendingCruiser(data,allowLost)
+    local v=CombatVisType
+    if not integer(ComponentType.UNIT) or v.DEFENDER==v.ANTI_AIR or v.DEFENDER==v.INTERCEPTOR or v.DEFENDER==v.ATTACKER then return end
+    local side=data[v.DEFENDER]
+    if type(side)~="table" or side.playerID~=me or side.componentType~=ComponentType.UNIT then return end
+    local id=side.componentID
+    if fleet[id]=="UNIT_MISSILE_CRUISER" and shipType(id,allowLost)==fleet[id] then return id end
+end
 local function cruiserCombat(data)
     local p=CombatResultParameters
     if not integer(CombatTypes.AIR) or data[p.COMBAT_TYPE]~=CombatTypes.AIR then return end
@@ -33,41 +47,93 @@ local function cruiserCombat(data)
     if not integer(ComponentType.UNIT) or defender.type~=ComponentType.UNIT or defender.player~=me
         or attacker.type~=ComponentType.UNIT or not integer(attacker.player) or attacker.player<0
         or attacker.player>63 or attacker.player==me or not integer(attacker.id) or attacker.id<0 then return end
-    local damage,received,maximum=defense[p.DAMAGE_FROM],attack[p.DAMAGE_TO],attack[p.MAX_HIT_POINTS]
-    if not integer(damage) or damage<=0 or not integer(received) or received<damage
-        or not integer(maximum) or received>maximum then return end
     local id=defender.id
     if fleet[id]~="UNIT_MISSILE_CRUISER" or shipType(id)~=fleet[id] then return end
-    production.cruiserDefense=production.cruiserDefense or {}
-    production.cruiserDefense[id.."|"..damage]=true
+    local hit=recordCruiser(id)
+    hit.owner,hit.aircraft=attacker.player,attacker.id
+    local damage,received,maximum=defense[p.DAMAGE_FROM],attack[p.DAMAGE_TO],attack[p.MAX_HIT_POINTS]
+    local final=attack[p.FINAL_DAMAGE_TO]
+    hit.received,hit.final=received,final
+    if integer(received) and received>=0 and integer(maximum) and maximum>0 and received<=maximum
+        and (final==nil or integer(final) and received<=final and final<=maximum) then
+        if integer(damage) and damage>=0 and damage<=received then hit.damage=damage end
+        local ok,plane=pcall(visibleAircraft,attacker.player,attacker.id)
+        if ok and plane then hit.total=received end
+    elseif (received==nil or maximum==nil) and integer(final) and integer(damage) and damage>=0
+        and (maximum==nil or integer(maximum) and final<=maximum) then
+        hit.candidate=damage
+    end
+    return hit
 end
-local function onCruiserCombat(data)
-    if inDefenseWindow() and type(data)=="table" then pcall(cruiserCombat,data) end
+local function visibleDamage(plane)
+    local value=plane:GetDamage()
+    if integer(value) and value>=0 and value<=plane:GetMaxDamage() then return value end
 end
-if hasCruiser then
-    pcall(function()
-        if type(Events.Combat.Remove)~="function" then return end
-        production.retireCruiser=function() Events.Combat.Remove(onCruiserCombat) end
-        Events.Combat.Add(onCruiserCombat)
-    end)
+local function finishCruiserRaid(r,data,battery,kind)
+    local self=r.cruiser and defendingCruiser(data,true)==r.cruiser
+    local cover=kind=="UNIT_MISSILE_CRUISER" and battery==r.battery
+    if not self and not cover then return end
+    local old,new=r.old,r.new
+    if not r.ambiguous and not old and r.initial then
+        local ok,value=pcall(function() return visibleDamage(visibleAircraft(r.owner,r.id)) end)
+        if ok and value then
+            if value>r.initial then
+                old,new=r.initial,value
+            elseif cover and value==r.initial and r.hit and r.hit.total>0 and value==r.hit.final
+                and matchAirResult(r.result,data,me) then
+                old,new=value-r.hit.total,value
+            end
+            if cover then r.old,r.new=old,new end
+        end
+    end
+    if not self then return end
+    local hit=r.direct or recordCruiser(r.cruiser)
+    if old and not r.ambiguous then
+        local total=new-old
+        if (hit.received~=nil and hit.received~=total) or (hit.final~=nil and hit.final~=new) then
+            hit.damage=nil
+        elseif hit.candidate and hit.candidate<=total then
+            hit.damage=hit.candidate
+        end
+        hit.total=total
+    end
 end
 """
 
 
-def cruiser_defenses(rows: list[str], token: str, previous) -> dict[int, set[int]]:
+def cruiser_defenses(rows: list[str], token: str, previous) -> dict[int, list[tuple[int | None, int | None]]]:
     results = {}
-    for row in rows:
-        if not row.startswith(f"CRUISER_DEFENSE|{token}|"):
-            continue
+    for row in dict.fromkeys(r for r in rows if r.startswith(f"CRUISER_DEFENSE|{token}|")):
         fields = row.split("|")
-        if len(fields) != 4:
+        if len(fields) != 5:
             continue
         try:
             uid = native_integer(fields[2], minimum=0, maximum=2**32 - 1)
-            damage = native_integer(fields[3], minimum=1, maximum=2**31 - 1)
+            total, damage = (None if v == "?" else native_integer(v, minimum=0, maximum=2**31 - 1) for v in fields[3:])
         except ValueError:
             continue
         ship = previous.units.get(uid)
         if ship and ship.unit_type == "UNIT_MISSILE_CRUISER":
-            results.setdefault(uid, set()).add(damage)
+            if total is not None and damage is not None and damage > total:
+                damage = None
+            results.setdefault(uid, []).append((total, damage))
     return results
+
+
+def unknown_cruiser_share(role: str) -> str:
+    return f"引擎未提供独立证据，未核实本舰的 {role}.DAMAGE_FROM，伤害份额未知。"
+
+
+def cruiser_defense_message(ship, total: int | None, damage: int | None) -> str:
+    actor = f"Your {ship.name} ({ship.unit_type}, id:{ship.unit_id})"
+    if damage:
+        message = f"{actor} dealt {damage} damage in air self-defense."
+    else:
+        message = f"{actor} defended against an air attack."
+        if damage == 0:
+            message += " defender_damage:0."
+    if total is not None:
+        message += f" Incoming aircraft took {total} damage in total."
+    if damage is None:
+        message += " " + unknown_cruiser_share("DEFENDER")
+    return message
