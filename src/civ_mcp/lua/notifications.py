@@ -326,6 +326,36 @@ local function onAirDefense(data)
     pcall(participant,"ANTI_AIR",production.airDefense)
     pcall(participant,"INTERCEPTOR",production.interceptors)
 end
+-- A normal advance can also interrupt exploration. A generic activity or
+-- missing destination cannot identify it. Keep only an ordered event pair.
+local exploring={}
+local function explorationEvent(owner,id,op,cleared)
+    if __civmcpProduction~=production or not advance.entered or not advance.ended or advance.began
+        or advance.invalid or owner~=me or not integer(id) or id<0 then return end
+    local prior=exploring[id]
+    exploring[id],production.stopped[id]=nil,nil
+    local scope=turnWorld()
+    if scope~=advance.original and scope~=nextScope then return end
+    if (cleared and not prior) or (not cleared and op~=attempt.op) then return end
+    local u=UnitManager.GetUnit(me,id%65536)
+    if not u or u:GetOwner()~=me or u:GetID()~=id then return end
+    local kind=GameInfo.Units[u:GetType()].UnitType
+    if not cleared then exploring[id]=kind
+    elseif prior==kind then production.stopped[id]=kind end
+end
+if advance.armed and integer(attempt.op) and GameInfo.Units then
+    production.stopped={}
+    for _,name in ipairs({"UnitOperationDeactivated","UnitOperationsCleared"}) do
+        local function handler(owner,id,op)
+            if production.stopped then pcall(explorationEvent,owner,id,op,name=="UnitOperationsCleared") end
+        end
+        local ok=pcall(function()
+            assert(type(Events[name].Remove)=="function" and Events[name].Add(handler)~=false)
+            production.handlers[name]=handler
+        end)
+        if not ok then production.stopped=nil;break end
+    end
+end
 local function onNotice(owner,id)
     if __civmcpProduction~=production or not advance.entered or owner~=me or not integer(id) then return end
     local scope=turnWorld()
@@ -369,6 +399,18 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
     if advance and advance.token==r.token and advance.began and not advance.invalid then
         for id,kind in pairs(r.airDefense or {{}}) do if kind then print("AIR_DEFENSE|"..r.token.."|"..id.."|"..kind) end end
         for id,kind in pairs(r.interceptors or {{}}) do if kind then print("INTERCEPTOR|"..r.token.."|"..id.."|"..kind) end end
+    end
+    local turnAttempt=__civmcpAdvance
+    if turnAttempt and turnAttempt.token==r.token and turnAttempt.returned and turnAttempt.began and not turnAttempt.invalid then
+        for id,kind in pairs(r.stopped or {{}}) do
+            pcall(function()
+                local u=UnitManager.GetUnit({world[2]},id%65536)
+                if u:GetID()==id and u:GetOwner()=={world[2]} and GameInfo.Units[u:GetType()].UnitType==kind
+                    and u:IsReadyToMove()==true and not turnAttempt.invalid and turnWorld()==r.scope then
+                    print("EXPLORE_STOP|"..r.token.."|"..id.."|"..kind)
+                end
+            end)
+        end
     end
     for id in pairs(r.noticeIds or {{}}) do
         pcall(function()

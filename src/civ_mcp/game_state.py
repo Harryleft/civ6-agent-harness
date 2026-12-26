@@ -1987,6 +1987,10 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                 add(2, "unit", f"Your {ub.name} ({ub.unit_type}, id:{uid}) participated in anti-air defense. Resulting damage unknown.")
             if uid in before.interceptors_after:
                 add(2, "unit", f"Your {ub.name} ({ub.unit_type}, id:{uid}) participated in air interception.")
+            if uid in before.exploration_stopped_after:
+                current = after.units.get(uid)
+                if current and current.unit_type == ub.unit_type and current.ready_to_move is True:
+                    add(2, "unit", f"Auto-exploration stopped for {ub.name} ({ub.unit_type}, id:{uid}). Cause unknown.")
             if (ua := after.units.get(uid)) is None:
                 captured, plundered = uid in before.captured_after, uid in before.plundered_after
                 killed = uid in before.combat_deaths_after

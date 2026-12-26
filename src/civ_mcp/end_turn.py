@@ -560,6 +560,11 @@ class TurnProgress:
                     uid for uid, actor in previous.units.items()
                     if actor.air_status is not None and f"INTERCEPTOR|{token}|{uid}|{actor.unit_type}" in air_events
                 )
+                stopped = {line for line in rows if line.startswith("EXPLORE_STOP|")}
+                previous.exploration_stopped_after = sorted(
+                    uid for uid, actor in previous.units.items()
+                    if f"EXPLORE_STOP|{token}|{uid}|{actor.unit_type}" in stopped
+                )
                 for _, cid, item in tagged_parts(rows, "COMPLETED|"):
                     city = previous.cities.get(int(cid))
                     if city and city.owner_id == world[2] and city.currently_building == item:
@@ -568,6 +573,7 @@ class TurnProgress:
                 previous.completed_after.clear()
                 previous.captured_after.clear()
                 previous.plundered_after.clear()
+                previous.exploration_stopped_after.clear()
                 previous.combat_deaths_after.clear()
                 previous.air_defense_after.clear()
                 previous.interceptors_after.clear()
