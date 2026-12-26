@@ -118,6 +118,8 @@ if any(not row.startswith(("WC_PHASE|","WC_ALLOCATION|")) for row in rows):
     raise ValueError("Unexpected World Congress phase result")
 session,stage,turn,receipt=parse_congress_phase(rows)
 if expected_turn is not None and turn!=expected_turn:
+    if pending and turn==expected_turn+1 and not session and stage=="NONE" and receipt in ("NONE","FINISHED"):
+        raise _CongressOneTurnAhead("World Congress phase belongs to the next turn")
     raise ValueError("World Congress phase belongs to another turn")
 """,
     )
@@ -375,12 +377,16 @@ return uid if str(uid)==fields[4] else None
 
 def check_loop():
     body = method("end_turn.py", "execute").body
-    protected = body[7]
+    match(body[6:8], """
+early_polls=_early_poll_delays()
+recheck_congress=False
+""")
+    protected = body[9]
     (loop,) = protected.body[0].body
     assert isinstance(loop, ast.While) and not loop.orelse and not protected.finalbody
     assert ast.unparse(body[5]).endswith("False, False)")
     match(
-        body[8:10],
+        body[10:12],
         """
 if self._scope_invalid: return self._scope_error()
 if advance_confirmed: return await self._report_advance(gs,turn_before,turn_after)
@@ -404,10 +410,16 @@ with watch_scope(self._invalidate_witness):
     turn_after,ready=status.observed_turn,status.ready
 """,
     )
-    vote, init, dialog, pop = loop.body[7:11]
+    # 国会先读到下一回合只能触发复核，不能直接确认或重发请求。
+    match(loop.body[5:7], """
+if recheck_congress and (turn_after!=turn_before+1 or status.world!=self.world or status.errors):
+    return self._congress_unavailable()
+advance_ready=turn_after is not None and turn_after>turn_before and ready is True and status.world==self.world
+""")
+    vote, init, dialog, pop = loop.body[8:12]
     match([init], "dialogue=None")
     for n, condition in [
-        (vote, "advance_ready or timing.due('congress', CONGRESS_PROBE_SECONDS)"),
+        (vote, "recheck_congress or advance_ready or timing.due('congress', CONGRESS_PROBE_SECONDS)"),
         (dialog, "advance_ready or timing.due('diplomacy', DIPLOMACY_PROBE_SECONDS)"),
         (
             pop,
@@ -415,9 +427,27 @@ with watch_scope(self._invalidate_witness):
         ),
     ]:
         assert ast.unparse(n.test) == condition and not n.orelse
-        (t,) = n.body
+        if n is vote:
+            t, reset = n.body
+            match([reset], "recheck_congress=False")
+        else:
+            (t,) = n.body
         assert isinstance(t, ast.Try) and not t.finalbody and not t.orelse
-        if n is not pop:
+        if n is vote:
+            mismatch, unavailable = t.handlers
+            assert ast.unparse(mismatch.type) == "ValueError" and mismatch.name == "exc"
+            match(mismatch.body, """
+if isinstance(exc,_CongressOneTurnAhead) and turn_after==turn_before:
+    recheck_congress=True
+    continue
+return self._congress_unavailable()
+""")
+            match(unavailable.body, """
+fail()
+if advance_ready or recheck_congress:
+    return self._outcome("World Congress status unavailable. Run congress show, then turn end to confirm.", status="unknown")
+""")
+        elif n is dialog:
             # If an advance is possible, any caught probe failure returns.
             for h in t.handlers:
                 last = h.body[-1]

@@ -30,6 +30,7 @@ class TurnContext(Protocol):
     async def report_turn_advance(self, before: int, after: int, baseline: lq.TurnSnapshot | None) -> str: ...
 
 END_TURN_TIMEOUT_SECONDS, POLL_INTERVAL_SECONDS = 180.0, 2.0
+INITIAL_POLL_SECONDS = 0.5
 DIPLOMACY_PROBE_SECONDS = POLL_INTERVAL_SECONDS
 INFORMATION_PROBE_SECONDS = CONGRESS_PROBE_SECONDS = 5.0
 LOCAL_READINESS_FACTS = (
@@ -44,6 +45,13 @@ _TURN_REFUSAL_REASONS = LOCAL_ACTION_REASONS | {
 }
 _BOOL = {"1": True, "0": False}
 _LUA_FACT = 'local function fact(fn) local ok,v=pcall(fn); return (ok and type(v)=="boolean") and (v and "1" or "0") or "?" end\n'
+
+def _early_poll_delays():
+    # 首轮查询结束后才开始计时。额外探测的耗时计入首个周期，保留原定的外交检查时间。
+    deadline = time.monotonic() + POLL_INTERVAL_SECONDS
+    yield INITIAL_POLL_SECONDS
+    yield max(0.0, deadline - time.monotonic())
+
 
 def _reopened_unit(rows: list[str], token: str, turn: int) -> int | None:
     if len(rows) != 1:
@@ -287,12 +295,18 @@ print("{lq.SENTINEL}")
     lines.append("Run diplomacy pending for a dialogue or trade pending for an offer, then choose an explicit response. After the interaction closes, run turn end to confirm the existing request.")
     return "\n".join(lines), False
 
+class _CongressOneTurnAhead(ValueError):
+    """国会已读到下一回合且没有待处理的会期或投票。"""
+
+
 async def _check_congress_phase(gs: TurnContext, *, pending: bool, expected_turn: int | None) -> str | None:
     rows = await gs.conn.execute_write(build_congress_phase_query())
     if any(not row.startswith(("WC_PHASE|", "WC_ALLOCATION|")) for row in rows):
         raise ValueError("Unexpected World Congress phase result")
     session, stage, turn, receipt = parse_congress_phase(rows)
     if expected_turn is not None and turn != expected_turn:
+        if pending and turn == expected_turn + 1 and not session and stage == "NONE" and receipt in ("NONE", "FINISHED"):
+            raise _CongressOneTurnAhead("World Congress phase belongs to the next turn")
         raise ValueError("World Congress phase belongs to another turn")
     # A deferred voter must be allowed to start the turn transition that
     # triggers it. Registration alone cannot confirm a completed transition.
@@ -466,6 +480,9 @@ class TurnProgress:
     def _scope_error(self) -> str:
         return self._outcome("ERR:OUTCOME_UNKNOWN|Pending end-turn belongs to a changed game. New-world readiness cannot confirm the original request; use explicit recovery. No request was resent.", status="unknown", code="OUTCOME_UNKNOWN")
 
+    def _congress_unavailable(self) -> ResultText:
+        return self._outcome("End-turn result unknown: World Congress phase unavailable. Run congress show; the original request is preserved and was not resent.", status="unknown")
+
     def _outcome(self, message: str, *, status: str, code: str | None = None, **facts) -> ResultText:
         return ResultText(message, kind="action", status=status, code=code,
                           data={"pending": self.pending, "from_turn": self.from_turn, "submitted": False if status == "not_submitted" else self.submission_confirmed, "next_command": "turn status", **facts})
@@ -577,6 +594,8 @@ class TurnProgress:
         if self.world is None:
             return self._outcome("ERR:OUTCOME_UNKNOWN|Pending end-turn has no original world identity; use explicit recovery. No request was resent.", status="unknown", code="OUTCOME_UNKNOWN")
         timing, turn_after, advance_confirmed, reads_failed = ObserverTiming(END_TURN_TIMEOUT_SECONDS), None, False, False
+        early_polls = _early_poll_delays()
+        recheck_congress = False
         def fail(): nonlocal reads_failed; reads_failed = True; self.read_failures += 1
         try:
             async with asyncio.timeout(END_TURN_TIMEOUT_SECONDS):
@@ -599,6 +618,8 @@ class TurnProgress:
                     if turn_after is not None and turn_after < turn_before:
                         self.invalidate_scope()
                         return self._outcome(f"End-turn result unknown: turn changed from {turn_before} to {turn_after}. Read game state or use explicit recovery; the pending request was not resent.", status="unknown")
+                    if recheck_congress and (turn_after != turn_before + 1 or status.world != self.world or status.errors):
+                        return self._congress_unavailable()
                     advance_ready = turn_after is not None and turn_after > turn_before and ready is True and status.world == self.world
                     if turn_after == turn_before and status.phase == "LOCAL_ACTION_REQUIRED" and status.has_sent_turn_complete is False:
                         if confirming and self.attempt_token is not None:
@@ -613,14 +634,20 @@ class TurnProgress:
                         return self._outcome("Turn paused — local action required while native turn completion remains unconfirmed. " + self.describe(status) + "\nThe existing request is preserved and was not resent. Run turn status; use explicit recovery if completion cannot be confirmed.", status="pending")
                     # Readiness can precede a queued interaction. A cached clear
                     # probe from the previous turn cannot authorize completion.
-                    if advance_ready or timing.due("congress", CONGRESS_PROBE_SECONDS):
+                    if recheck_congress or advance_ready or timing.due("congress", CONGRESS_PROBE_SECONDS):
                         try:
                             if congress := await _check_congress_phase(gs, pending=True, expected_turn=turn_after): return self._outcome(congress, status="pending", blocked_by="congress", next_command="congress show")
-                        except ValueError: return self._outcome("End-turn result unknown: World Congress phase unavailable. Run congress show; the original request is preserved and was not resent.", status="unknown")
+                        except ValueError as exc:
+                            # 两次查询间可能恰好换回合。只在原请求内重读一次，国会回包不能单独证明换回合成功。
+                            if isinstance(exc, _CongressOneTurnAhead) and turn_after == turn_before:
+                                recheck_congress = True
+                                continue
+                            return self._congress_unavailable()
                         except (OSError, TimeoutError, LuaError):
                             fail()
-                            if advance_ready:
+                            if advance_ready or recheck_congress:
                                 return self._outcome("World Congress status unavailable. Run congress show, then turn end to confirm.", status="unknown")
+                        recheck_congress = False
                     # A first-contact session may exist behind a stack of information popups.
                     dialogue = None
                     if advance_ready or timing.due("diplomacy", DIPLOMACY_PROBE_SECONDS):
@@ -650,7 +677,8 @@ class TurnProgress:
                         except (OSError, TimeoutError, LuaError, ValueError): fail()
                     if dialogue:
                         return self._outcome(dialogue, status="pending", blocked_by="diplomacy", next_command="diplomacy pending")
-                    if (remaining := timing.remaining) > 0: await asyncio.sleep(min(POLL_INTERVAL_SECONDS, remaining))
+                    if (remaining := timing.remaining) > 0:
+                        await asyncio.sleep(min(next(early_polls, POLL_INTERVAL_SECONDS), remaining))
         except TimeoutError: pass
         if self._scope_invalid: return self._scope_error()
         if advance_confirmed: return await self._report_advance(gs, turn_before, turn_after)

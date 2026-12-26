@@ -251,6 +251,30 @@ def test_failed_prerequisites_do_not_send_request(clock, error):
     assert not gs.conn.requests
 
 
+@pytest.mark.parametrize(("ready_at", "confirmed_at"), [(0.4, 0.5), (1.9, 2.0), (3.8, 4.0)])
+def test_early_probe_preserves_regular_turn_checks(clock, ready_at, confirmed_at):
+    gs = FakeGameState()
+    gs.conn.readiness = lambda conn: conn.turn == 50 or clock.now >= ready_at
+    assert "Turn 50 -> 51" in play(gs)
+    assert clock.now == confirmed_at
+    assert len(gs.conn.requests) == 1
+
+
+def test_early_probe_keeps_diplomacy_due_after_slow_initial_read(clock):
+    gs = FakeGameState()
+    gs.conn.advance = False
+
+    def phase(conn):
+        clock.now += 0.03
+        return [f"WC_PHASE|false|NONE|{conn.turn}|NONE"]
+
+    gs.conn.congress_phase = phase
+    gs.conn.diplomacy_probe = lambda conn: ["DIPLOMACY_QUEUED" if clock.now > 1 else "DIPLOMACY_NONE"]
+    assert "diplomacy response required" in play(gs)
+    assert 2 <= clock.now < 3
+    assert len(gs.conn.requests) == 1
+
+
 def test_timeout_budget_is_three_minutes_and_pending_is_never_resent(clock):
     gs = FakeGameState()
     gs.conn.advance = False
@@ -258,6 +282,7 @@ def test_timeout_budget_is_three_minutes_and_pending_is_never_resent(clock):
     assert "WAITING:" in first
     assert "after 180s" in first
     assert clock.now == 180
+    assert clock.sleeps[-3:-1] == [et.POLL_INTERVAL_SECONDS] * 2
     assert gs._pending_end_turn
     assert gs._pending_end_turn_from == 50
     assert len(gs.conn.requests) == 1
@@ -303,6 +328,58 @@ def test_ready_turn_requires_fresh_interaction_evidence(clock, probe, rows):
     setattr(gs.conn, probe, clear)
     assert "Turn 50 -> 51" in play(gs)
     assert not gs.turn_pending and len(gs.conn.requests) == 1
+
+
+@pytest.mark.parametrize(("fresh_phase", "status", "next_command"), [
+    ("WC_PHASE|false|NONE|51|NONE", "confirmed", "state decision"),
+    ("WC_PHASE|true|STAGE1|51|NONE", "pending", "congress show"),
+    ("WC_PHASE|false|NONE|52|NONE", "unknown", "turn status"),
+])
+def test_congress_crossing_turn_boundary_rechecks_current_turn(clock, fresh_phase, status, next_command):
+    gs = FakeGameState()
+    gs.conn.advance = False
+
+    def phase(conn):
+        if not conn.requests:
+            return ["WC_PHASE|false|NONE|50|NONE"]
+        if conn.turn == 50:
+            # 核心状态仍是旧回合，查询国会时游戏恰好进入下一回合。
+            conn.turn = 51
+            return ["WC_PHASE|false|NONE|51|NONE"]
+        return [fresh_phase]
+
+    gs.conn.congress_phase = phase
+    result = play(gs)
+    assert result.outcome["status"] == status
+    assert result.outcome["data"]["next_command"] == next_command
+    assert gs.turn_pending == (status != "confirmed")
+    assert len(gs.conn.requests) == 1 and not clock.sleeps
+    assert sum("WC_PHASE|" in code for code in gs.conn.calls) == 3
+
+
+@pytest.mark.parametrize(("condition", "status"), [
+    ("stalled", "unknown"), ("foreign_world", "unknown"), ("deadline", "pending"),
+])
+def test_congress_ahead_cannot_override_turn_evidence_or_deadline(clock, condition, status):
+    gs = FakeGameState()
+    gs.conn.advance = False
+
+    def phase(conn):
+        if not conn.requests:
+            return ["WC_PHASE|false|NONE|50|NONE"]
+        if condition == "foreign_world":
+            conn.turn, conn.seed = 51, 2
+        elif condition == "deadline":
+            conn.turn, clock.now = 51, et.END_TURN_TIMEOUT_SECONDS
+        return ["WC_PHASE|false|NONE|51|NONE"]
+
+    gs.conn.congress_phase = phase
+    result = play(gs)
+    assert result.outcome["status"] == status and gs.turn_pending
+    assert len(gs.conn.requests) == 1 and not clock.sleeps
+    assert sum("WC_PHASE|" in code for code in gs.conn.calls) == 2
+    if condition == "foreign_world":
+        assert result.outcome["code"] == "OUTCOME_UNKNOWN"
 
 
 def test_advanced_ready_turn_popup_probe_timeout_does_not_fall_through_to_confirmation(clock):
