@@ -100,7 +100,7 @@ TileInfo = _dto('TileInfo', (
     "improvement: str | None; owner_id: int | None; visibility: str = 'visible'; is_fresh_water: bool | None = False; "
     'yields: tuple[float, ...] | None = None; units: list[str] | None = None; own_units: list[str] | None = None; '
     'resource_class: str | None = None; is_pillaged: bool | None = False; district: str | None = None; owner_name: str | None = None; '
-    'route_type: int | None = -1; movement_cost: int | None = 1'
+    'route_type: int | None = -1; movement_cost: int | None = 1; is_route_pillaged: bool | None = None'
 ))
 DiplomacyModifier = _dto('DiplomacyModifier', 'score: int; text: str')
 VisibleCity = _dto('VisibleCity', (
@@ -350,7 +350,7 @@ GPAdvisorResult = _dto('GPAdvisorResult', (
 TradeDestination = _dto('TradeDestination', (
     'city_name: str; owner_name: str; x: int; y: int; is_domestic: bool; is_city_state: bool | None = False; has_quest: bool | None = False; '
     "has_trading_post: bool | None = False; origin_yields: str | None = ''; dest_yields: str | None = ''; pressure_out: float | None = None; religion_out: str = ''; "
-    "pressure_in: float | None = None; religion_in: str = ''"
+    "pressure_in: float | None = None; religion_in: str = ''; repeat_route: bool | None = None"
 ))
 TraderInfo = _dto('TraderInfo', (
     "unit_id: int; x: int; y: int; has_moves: bool; on_route: bool = False; route_origin: str = ''; route_dest: str = ''; "

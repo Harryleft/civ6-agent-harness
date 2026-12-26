@@ -134,6 +134,7 @@
     "get_tech_civics",
     "get_threat_scan",
     "get_trade_destinations",
+    "get_trade_origins",
     "get_trade_routes",
     "get_turn_status",
     "get_unit_formations",
@@ -144,6 +145,7 @@
     "get_wmd_status",
     "get_wonder_advisor",
     "get_world_congress",
+    "harvest_resource",
     "heal_unit",
     "immortal_melee",
     "improve_tile",
@@ -165,7 +167,9 @@
     "open_world_congress",
     "parse_congress",
     "patronize_great_person",
+    "pillage_route",
     "pillage_unit",
+    "plant_forest",
     "priority_target",
     "promote_governor",
     "promote_unit",
@@ -220,7 +224,8 @@
     "upgrade_unit",
     "vote_world_congress",
     "wake_unit",
-    "wmd_strike"
+    "wmd_strike",
+    "wonder_production"
   ],
   "lua_exports": [
     "AgendaInfo",
@@ -565,6 +570,7 @@
     "get_tech_civics": "get_tech_civics",
     "get_trade_destinations": "get_trade_destinations",
     "get_trade_options": "get_deal_options",
+    "get_trade_origins": "get_trade_origins",
     "get_trade_routes": "get_trade_routes",
     "get_turn_status": "get_turn_status",
     "get_unit_formations": "get_unit_formations",
@@ -671,6 +677,7 @@
     "get_tech_civics",
     "get_trade_destinations",
     "get_trade_options",
+    "get_trade_origins",
     "get_trade_routes",
     "get_turn_status",
     "get_unit_formations",
@@ -1033,6 +1040,11 @@
       "name": "hero",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_himiko.py::hero"
+    },
+    {
+      "name": "raid",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_horseman_route_pillage.py::raid"
     },
     {
       "name": "agent",

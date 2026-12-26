@@ -29,8 +29,8 @@ from civ_mcp.game_lifecycle import DiplomacyViewCleanup, PopupAttempt
 from civ_mcp.lua import (
     air_actions, archaeology, cities, city_decisions, coastal_raid, combat_preview, contribution, convert_barbarians, diplomacy_close, espionage, formation_production,
     gdr_sacrifice, great_people, inquisition, map as map_queries, mode_actions, mode_reports, national_parks, notifications, pillage, priority_target, public_reports, rebase,
-    guru, relationships, scenario_actions, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, rock_band_name, spread_followers,
-    military_engineer, spy_assignments, tile_actions, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
+    guru, relationships, scenario_actions, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, rock_band_name, route_pillage, spread_followers,
+    military_engineer, spy_assignments, tile_actions, trade_origins, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
 )
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
 from civ_mcp.lua.cities import observe_cities_response
@@ -57,12 +57,12 @@ UNREGISTERED_CHECKPOINT_HINT = (
 )
 _AUDITED_GAME_METHODS = frozenset({
     "scenario_unit_action", "sacrifice_to_gdr", "crippled_gdr_melee", "activate_great_person", "air_action", "add_belief", "air_pillage", "alert_unit", "appoint_governor", "assign_governor", "attack_unit", "automate_explore",
-    "repair_route", "clear_contamination", "district_production", "building_production",
+    "repair_route", "clear_contamination", "district_production", "building_production", "wonder_production", "harvest_resource", "plant_forest",
     "build_route", "cancel_unit_move", "change_government", "change_unit_formation", "choose_artifact", "choose_dedication",
     "choose_pantheon", "city_attack", "close_diplomacy_session", "coastal_raid_unit", "concert", "condemn_heretic", "convert_barbarians", "delete_unit", "designate_park", "diplomacy_respond",
     "evangelize_belief", "excavate_unit", "execute_lua", "form_alliance", "fortify_unit", "found_city", "found_religion", "heal_unit",
     "immortal_melee", "improve_tile", "kill_game", "launch_game", "launch_inquisition", "load_game_save", "load_save", "make_trade_route",
-    "mode_action", "move_unit", "name_rock_band", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_unit", "priority_target",
+    "mode_action", "move_unit", "name_rock_band", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_route", "pillage_unit", "priority_target",
     "promote_governor", "promote_unit", "propose_peace", "propose_trade", "purchase_item", "purchase_tile",
     "queue_wc_votes", "rebase_unit", "recruit_great_person", "reject_great_person", "religious_attack", "religious_heal", "review_governor_idle",
     "reload_game_save", "remove_feature", "remove_heresy", "remove_improvement", "repair_improvement",
@@ -576,6 +576,9 @@ end
         if final:
             decision.close_trade(status)
         return status
+
+    async def get_trade_origins(self, unit_id: int) -> dict:
+        return await self._guarded_report(lambda: trade_origins.build(unit_id), lambda rows: trade_origins.parse(rows, unit_id))
 
     async def get_trade_destinations(self, unit_index: int) -> list[lq.TradeDestination]:
         return await self._query(lq.build_trade_destinations_query(unit_index),
@@ -1113,6 +1116,17 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
         return await self._prepared_unit_action("pillage", "pillage_unit", unit_id, lq.build_pillage_preflight(unit_id),
                                                 "PILLAGE_PREPARED|", 5, "PILLAGE_REQUESTED|", build)
 
+    @_guard_pending_mutation
+    async def pillage_route(self, unit_id: int) -> str:
+        return await self._submit_witness(
+            "pillage_route", ("unit", unit_id), tag="PILLAGE_ROUTE", tool="unit_action",
+            entrypoint="pillage_route", scoped=True, token_detail=True,
+            preflight=lambda: "Error: INVALID_UNIT_ID" if _bad_ints(unit_id, hi=0xFFFFFFFF) else None,
+            build_submit=lambda t: route_pillage.build_submit(unit_id, t),
+            build_query=lambda _, t: route_pillage.build_query(unit_id, t),
+            confirm=lambda rows, s, t: route_pillage.confirm(rows, unit_id, s.owner, t),
+        )
+
     async def _set_unit_readiness(self, unit_index: int, kind: str, *, scope: _ActionScope | None = None) -> str:
         return await self._submit_witness(
             kind, ("unit", unit_index), tool="unit_action", entrypoint="skip_unit" if kind == "skip" else "fortify_unit",
@@ -1307,6 +1321,18 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
     async def clear_contamination(self, unit_id: int) -> str:
         return await self._change_unit_tile(unit_id, "clear_contamination", "clear_contamination")
 
+    @_guard_pending_mutation
+    async def harvest_resource(self, unit_id: int) -> str:
+        return await self._change_unit_tile(unit_id, "harvest_resource", "harvest_resource")
+
+    @_guard_pending_mutation
+    async def plant_forest(self, unit_id: int) -> str:
+        return await self._change_unit_tile(unit_id, "plant_forest", "plant_forest")
+
+    @_guard_pending_mutation
+    async def wonder_production(self, unit_id: int) -> str:
+        return await self._engineer_production(unit_id, "wonder_production")
+
     async def _engineer_production(self, unit_id: int, action: str) -> str:
         return await self._submit_witness(
             "engineer_production", ("unit", unit_id), tag="ENGINEER", tool="unit_action",
@@ -1315,7 +1341,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             build_submit=lambda t: military_engineer.build_submit(unit_id, action, t),
             build_query=lambda t: military_engineer.build_query(unit_id, action, t),
             confirm=lambda rows, t: military_engineer.confirm(rows, unit_id, action, t),
-            guidance=f"Repeat {action} for the same engineer to confirm only. ",
+            guidance=f"Repeat {action} for the same unit to confirm only. ",
         )
 
     @_guard_pending_mutation

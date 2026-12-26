@@ -1,4 +1,7 @@
 from civ_mcp.lua.vampire import LUA_CASTLE_COST
+import re
+
+from civ_mcp.lua.military_engineer import BUILDER_FIELD
 from civ_mcp.lua.units import _matches_unit_id
 from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, one_row
 
@@ -6,10 +9,12 @@ from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, on
 _OPERATIONS = {'improve': ('BUILD_IMPROVEMENT', 'IMPROVED'), 'repair': ('REPAIR', 'REPAIRED'),
     'remove_feature': ('REMOVE_FEATURE', 'REMOVED_FEATURE'),
     'remove_improvement': ('REMOVE_IMPROVEMENT', 'REMOVED_IMPROVEMENT'),
+    'harvest_resource': ('HARVEST_RESOURCE', 'HARVESTED'),
+    'plant_forest': ('PLANT_FOREST', 'PLANTED'),
     'repair_route': ('REPAIR_ROUTE', 'ROUTE_REPAIRED'),
     'clear_contamination': ('CLEAR_CONTAMINATION', 'CONTAMINATION_CLEARED'),
     'build_route': ('BUILD_ROUTE', 'ROUTE_BUILT')}
-_CONTEXT = W_CORE + '''
+_CONTEXT = W_CORE + BUILDER_FIELD + '''
 local function integer(v) return wInt(v,0) end
 local function unitFor(owner,id)
  local unit=wUnit(owner,id,"UNIT_ID_CHANGED")
@@ -22,6 +27,7 @@ local function buildsAdjacent(improvement)
  return expansion~=nil and expansion.BuildOnAdjacentPlot==true
 end
 local function canStart(unit,op,params,adjacent)
+ if params==nil then return UnitManager.CanStartOperation(unit,op,nil,false,OperationResultsTypes.NO_TARGETS) end
  if adjacent then return UnitManager.CanStartOperation(unit,op,nil,params) end
  return UnitManager.CanStartOperation(unit,op,nil,params,true)
 end
@@ -83,7 +89,7 @@ local ok,r=pcall(function()
  local op=GameInfo.UnitOperations["UNITOPERATION_{operation}"]
  assert(op and type(op.Hash)=="number" and type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
  local params={{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y}}
- local target,cost,routes,noop,combat=nil,nil,nil,false,false
+ local target,cost,routes,field,noop,combat=nil,nil,nil,nil,false,false
  local before=plot:GetImprovementType()
  if "{kind}"=="improve" then
   target=GameInfo.Improvements[{j(improvement)}]
@@ -101,6 +107,12 @@ local ok,r=pcall(function()
   local pillaged=plot:IsImprovementPillaged()
   assert(type(pillaged)=="boolean","PILLAGE_STATE_UNKNOWN")
   noop=not pillaged
+ elseif "{kind}"=="harvest_resource" or "{kind}"=="plant_forest" then
+  assert(unit:GetID()=={unit_id},"UNIT_ID_CHANGED")
+  local index
+  before,index,field=builderFieldTarget(owner,unit,plot,"{operation}")
+  target={{Index=index}}
+  params=nil
  elseif "{kind}"=="repair_route" then
   before=integer(plot:GetRouteType())
   noop=not wBool(plot:IsRoutePillaged(),"ROUTE_PILLAGE_UNKNOWN")
@@ -135,9 +147,7 @@ local ok,r=pcall(function()
  end
  if target.Hash then params[UnitOperationTypes.PARAM_IMPROVEMENT_TYPE]=target.Hash end
  if not noop then
-  local allowed
-  if params then allowed=canStart(unit,op.Hash,params,adjacent)
-  else allowed=UnitManager.CanStartOperation(unit,op.Hash,nil,false,OperationResultsTypes.NO_TARGETS) end
+  local allowed=canStart(unit,op.Hash,params,adjacent)
   if allowed~=true then
    local hint=""
    if "{kind}"=="improve" then
@@ -175,7 +185,7 @@ local ok,r=pcall(function()
  wCheckEv({{"UnitOperationStarted","UnitOperationAdded","UnitOperationDeactivated","UnitChargesChanged","UnitRemovedFromMap"}},"OPERATION_OBSERVER_UNAVAILABLE")
  local r={{token={j(token)},requested={unit_id},kind={j(kind)},improvement={j(improvement)},label={j(label)},
   owner=owner,id=fullId,unitType=unitType,combat=combat,noop=noop,actorX=actorX,actorY=actorY,x=x,y=y,plot=plotIndex,plotOwner=plotOwner,
-  before=before,target=target.Index,castle=castle,charges=charges,cost=cost,routes=routes,op=op.Hash,opIndex=op.Index,params=params,handlers={{}}}}
+  before=before,target=target.Index,castle=castle,field=field,charges=charges,cost=cost,routes=routes,op=op.Hash,opIndex=op.Index,params=params,handlers={{}}}}
  r.turn,r.civ,r.seed=scope.turn,scope.civ,scope.seed
  return r
 end)
@@ -209,7 +219,14 @@ local ready,current=pcall(function()
  assert(site and site:GetX()==r.x and site:GetY()==r.y and site:GetIndex()==r.plot
   and site:GetOwner()==r.plotOwner,"PLOT_CHANGED")
  if adjacent then assert(PlayersVisibility[r.owner]:IsVisible(r.x,r.y)==true,"VISIBILITY_CHANGED") end
- if r.kind=="improve" then
+ if r.field then
+  local before,target,name=builderFieldTarget(r.owner,actual,site,"{operation}")
+  assert(before==r.before and target==r.target and name==r.field,"WORK_SITE_CHANGED")
+ elseif r.kind=="repair_route" then
+  assert(site:GetRouteType()==r.before and site:IsRoutePillaged()==true,"ROAD_CHANGED")
+ elseif r.kind=="clear_contamination" then
+  assert(Game.GetFalloutManager():GetFalloutTurnsRemaining(r.plot)==r.before,"CONTAMINATION_CHANGED")
+ elseif r.kind=="improve" then
   assert(site:GetImprovementType()==r.before and site:IsImprovementPillaged()==false,"IMPROVEMENT_CHANGED")
  end
  assert(sameScope(r) and UI.IsGameCoreBusy()==false,"SCOPE_OR_CORE_CHANGED")
@@ -222,7 +239,7 @@ if r.params then
  print("ERR:OUTCOME_UNKNOWN|Tile operation returned false");print("{SENTINEL}");return
 end
  r.returned=true
-else r.returned=UnitManager.RequestOperation(unitFor(r.owner,r.id),r.op)~=false end
+else r.returned=UnitManager.RequestOperation(current,r.op)~=false end
 print("OK:TILE_ACTION_REQUESTED|"..r.id)
 ''', _CONTEXT, LUA_CASTLE_COST)
 
@@ -252,6 +269,11 @@ local ok,after=pcall(function()
   for resource,expected in pairs(route.resources) do
    assert(integer(Players[r.owner]:GetResources():GetResourceAmount(resource))==expected.before-expected.cost)
   end
+ elseif r.field then
+  if r.kind=="harvest_resource" then assert(plot:GetResourceType()==r.target)
+  else assert(plot:GetFeatureType()==r.target) end
+  assert(r.chargeBefore==r.charges and scopeIndex(r.chargeAfter) and r.chargeAfter<r.charges)
+  cost=r.charges-r.chargeAfter
  elseif r.kind=="repair_route" then
   assert(plot:GetRouteType()==r.before and plot:IsRoutePillaged()==false and (r.noop or r.ended))
  elseif r.kind=="clear_contamination" then
@@ -264,6 +286,9 @@ local ok,after=pcall(function()
  if r.castle then
   assert(not r.removed and unit and unit:GetID()==r.id and GameInfo.Units[unit:GetType()].UnitType=="UNIT_VAMPIRE")
   assert(plot:GetImprovementOwner()==r.owner)
+ end
+ if r.field and unit then
+  assert(unit:GetID()==r.id and not r.removed and GameInfo.Units[unit:GetType()].UnitType=="UNIT_BUILDER")
  end
  if unit and unit:GetID()==r.id then
   assert(wEntity(r,unit,r,{{{{"GetOwner","owner",scopePlayer}},{{"GetType","unitType",scopeIndex}},
@@ -283,7 +308,7 @@ local ok,after=pcall(function()
 end)
 if ok then
  wRetire(r)
- print("TILE_ACTION_CONFIRMED|{token}|{unit_id}|{kind}|"..r.id.."|"..(r.noop and "ALREADY_"..r.label or r.label).."|"..r.x..","..r.y.."|charges:"..r.charges.."->"..after)
+ print("TILE_ACTION_CONFIRMED|{token}|{unit_id}|{kind}|"..r.id.."|"..(r.noop and "ALREADY_"..r.label or r.label).."|"..r.x..","..r.y.."|charges:"..r.charges.."->"..after..(r.field and "|"..r.field or ""))
 else print("TILE_ACTION_OBSERVED|{token}|UNKNOWN") end
 ''', _CONTEXT)
 
@@ -291,10 +316,19 @@ else print("TILE_ACTION_OBSERVED|{token}|UNKNOWN") end
 def parse_tile_action(
     lines: list[str], unit_id: int, kind: str, token: str, coordinates: tuple[int, int] | None = None,
 ) -> str | None:
-    row = one_row(lines, 'TILE_ACTION_CONFIRMED|', 8, forbidden=("TILE_ACTION_OBSERVED|",))
+    field = kind in {"harvest_resource", "plant_forest"}
+    row = one_row(lines, 'TILE_ACTION_CONFIRMED|', 9 if field else 8, forbidden=("TILE_ACTION_OBSERVED|",))
     if row is not None:
+        if field:
+            if row[5] != _OPERATIONS[kind][1] or row[4] != str(unit_id):
+                return None
+            if not re.fullmatch("FEATURE_FOREST" if kind == "plant_forest" else r"RESOURCE_[A-Z0-9_]+", row[8]):
+                return None
+            charges = re.fullmatch(r"charges:([1-9][0-9]*)->([0-9]+)", row[7])
+            if not charges or int(charges[1]) <= int(charges[2]):
+                return None
         if coordinates is not None and row[6] != f"{coordinates[0]},{coordinates[1]}":
             return None
         if row[1:4] == [token, str(unit_id), kind] and _matches_unit_id(row[4], unit_id) and row[5] in {_OPERATIONS[kind][1], 'ALREADY_' + _OPERATIONS[kind][1]}:
-            return confirmed_effect(f'{row[5]}|unit:{row[4]}|at:{row[6]}|{row[7]}', noop=row[5].startswith('ALREADY_'))
+            return confirmed_effect(f'{row[5]}|unit:{row[4]}|at:{row[6]}|{row[7]}' + (f'|{row[8]}' if field else ''), noop=row[5].startswith('ALREADY_'))
     return None

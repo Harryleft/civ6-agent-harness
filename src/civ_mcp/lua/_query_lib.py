@@ -153,6 +153,25 @@ local function tradeParams(dx,dy,ox,oy)
  assert(n==4,"TRADE_PARAMETER_COLLISION")
  return p
 end
+-- TradeRouteChooser checks the manager again for the last city pair.
+-- A path can survive a change in diplomatic eligibility.
+local function tradeRoutePermission(tm,unit,owner,origin,target,destination)
+ local trade=unit:GetTrade()
+ local from=trade:GetLastOriginTradeCityComponentID()
+ local to=trade:GetLastDestinationTradeCityComponentID()
+ -- Invalid component IDs are negative when a new trader has no prior route.
+ -- Missing owner fields, however, cannot establish a different route.
+ for _,component in ipairs({from,to}) do
+  assert(type(component.player)=="number" and component.player%1==0 and
+         type(component.id)=="number" and component.id%1==0,"REPEAT_ROUTE_UNKNOWN")
+ end
+ if from.player~=owner or from.id~=origin or to.player~=target or to.id~=destination then
+  return true,false
+ end
+ local allowed=tm:CanStartRoute(owner,origin,target,destination)
+ assert(type(allowed)=="boolean","REPEAT_ROUTE_UNKNOWN")
+ return allowed,true
+end
 local function tradePath(tm,owner,origin,ox,oy,target,destination,dx,dy)
  local path=tm:GetTradeRoutePath(owner,origin,target,destination)
  if path==nil then return false end

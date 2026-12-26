@@ -243,6 +243,8 @@ for _,name in ipairs({"LocalPlayerTurnEnd","UnitOperationDeactivated","UnitOpera
                     attempt.spyHash,attempt.mission,attempt.finish=spy.hash,spy.mission,spy.finish
                     -- UnitPanel.lua calls this iData1. Its meaning isn't specified.
                     if integer(data1) and data1>=-2147483648 and data1<=2147483647 then attempt.data1=data1 end
+                else
+                    attempt.explorationStopped=true
                 end
                 attempt.unit=b;attempt.stage="DEACTIVATED"
             end
@@ -404,6 +406,8 @@ local ok,id,detail=pcall(function()
             local raw=r.data1 and string.format("%.0f",r.data1) or "?"
             suffix="|SPY|"..r.mission.."|"..finish.."|"..raw
         end
+    elseif r.explorationStopped==true then
+        suffix="|AUTOMATE_EXPLORE"
     end
     assert(sameAttemptScope() and not r.uncertain and r==__civmcpTurnAttempt
         and r.unit==uid and r.token=={json.dumps(token)} and r.stage=="SETTLED")

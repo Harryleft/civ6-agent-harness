@@ -40,7 +40,7 @@ plot.GetFeatureType=function(self) return self.feature end
 plot.GetRouteType=function(self) return self.route end
 plot.IsRoutePillaged=function() return false end
 Map={GetPlot=function(x,y) if x==19 and y==17 then return plot end end}
-local farm={Index=6,Hash=106,ImprovementType='IMPROVEMENT_FARM',Buildable=true}
+local farm={Index=6,Hash=106,Name='LOC_IMPROVEMENT_FARM_NAME',ImprovementType='IMPROVEMENT_FARM',Buildable=true}
 GameInfo.Improvements=rows({farm},{IMPROVEMENT_FARM=farm,[6]=farm})
 buildCost={ImprovementType='IMPROVEMENT_FARM',UnitType='UNIT_BUILDER',ConsumesCharge=true,ValidRepairOnly=false}
 GameInfo.Improvement_ValidBuildUnits=rows({buildCost})

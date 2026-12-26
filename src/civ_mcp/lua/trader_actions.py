@@ -2,9 +2,10 @@ import re
 
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
 from civ_mcp.lua._query_lib import LUA_TRADE_PATH, LUA_TRADER_ROUTES
+from civ_mcp.lua.trade_origins import LUA_TRANSFER
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, fmt_num, j, one_row
 
-_CTX = W_CORE + LUA_GAME_TERMINAL + LUA_TRADER_ROUTES + LUA_TRADE_PATH + '''
+_CTX = W_CORE + LUA_GAME_TERMINAL + LUA_TRADER_ROUTES + LUA_TRANSFER + LUA_TRADE_PATH + '''
 local function integer(v) return wInt(v,0,"IDENTITY_OR_COUNT_UNAVAILABLE") end
 -- Transfer is also available to non-traders. Recheck the hero class on
 -- readback, leaving current city-target eligibility to CanStartOperation.
@@ -81,6 +82,8 @@ local ok,r=pcall(function()
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  local owner=Game.GetLocalPlayer();local scope=wScope(owner)
  local unit=traderFor(owner,{unit_id},kind);local initial=traderIdentity(unit,kind)
+ -- An active trader can be between cities. Check its assignment before looking up the origin.
+ assert(not traderOnRoute(owner,initial.id),"TRADER_ALREADY_HAS_ROUTE")
  local origin,destination=cityAt(initial.x,initial.y),cityAt({x},{y})
  assert(origin.owner==owner,"ORIGIN_NOT_OWNED");assert(origin.owner~=destination.owner or origin.id~=destination.id,"ALREADY_AT_DESTINATION")
  local function checkRequest()
@@ -89,7 +92,6 @@ local ok,r=pcall(function()
   local current=traderFor(owner,{unit_id},kind)
   eqMap(initial,traderIdentity(current,kind),"TRADER_CHANGED")
   assert(sameCity(origin) and sameCity(destination),"CITY_CHANGED")
-  for _,rt in ipairs(routesFor(owner)) do assert(rt.TraderUnitID~={unit_id},"TRADER_ALREADY_HAS_ROUTE") end
   if kind=="trade_route" then
    local trade=Players[owner]:GetTrade()
    assert(wNum(current:GetMovesRemaining())>0,"NO_MOVES")
@@ -102,16 +104,17 @@ local ok,r=pcall(function()
    return op,tradeParams({x},{y},origin.x,origin.y)
   end
   assert(destination.owner==owner,"DESTINATION_NOT_OWNED")
-  local op=GameInfo.UnitOperations["UNITOPERATION_TELEPORT_TO_CITY"].Hash
-  assert(scopeInteger(op) and UnitOperationTypes.PARAM_X~=UnitOperationTypes.PARAM_Y,"OPERATION_UNAVAILABLE")
-  return op,{{[UnitOperationTypes.PARAM_X]={x},[UnitOperationTypes.PARAM_Y]={y}}}
+  return transferOperation({x},{y})
  end
  local operation,params=checkRequest()
  assert(type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
  local function checkOperation()
-  assert(UnitManager.CanStartOperation(traderFor(owner,initial.id,kind),operation,nil,params)==true,"CANNOT_START_OPERATION")
+  local actor=traderFor(owner,initial.id,kind)
+  assert(UnitManager.CanStartOperation(actor,operation,nil,params)==true,"CANNOT_START_OPERATION")
   if kind=="trade_route" then
-   assert(tradePath(Game.GetTradeManager(),owner,origin.id,origin.x,origin.y,destination.owner,destination.id,destination.x,destination.y),"TRADE_PATH_UNAVAILABLE")
+   local tm=Game.GetTradeManager()
+   assert(tradeRoutePermission(tm,actor,owner,origin.id,destination.owner,destination.id),"REPEAT_ROUTE_UNAVAILABLE")
+   assert(tradePath(tm,owner,origin.id,origin.x,origin.y,destination.owner,destination.id,destination.x,destination.y),"TRADE_PATH_UNAVAILABLE")
   end
  end
  checkOperation()
@@ -122,6 +125,7 @@ local ok,r=pcall(function()
  assert(scopeInteger(UI.GetInterfaceMode()),"INTERFACE_MODE_UNKNOWN")
  -- Native eligibility and path lookups can outlive the reviewed state.
  checkOperation()
+ assert(not traderOnRoute(owner,initial.id),"TRADER_ALREADY_HAS_ROUTE")
  local current,verified=checkRequest()
  assert(operation==current,"OPERATION_CHANGED")
  eqMap(verified,params,"PARAMETERS_CHANGED");eqMap(params,verified,"PARAMETERS_CHANGED")

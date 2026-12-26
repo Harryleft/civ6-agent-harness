@@ -27,6 +27,10 @@ unit.GetX=function(self) return self.x end
 unit.GetY=function(self) return self.y end
 unit.GetOwner=function(self) return self.owner end
 unit.GetType=function(self) return self.kind end
+unit.GetTrade=function()
+ local none=function() return {player=-1,id=-1} end
+ return {GetLastOriginTradeCityComponentID=none,GetLastDestinationTradeCityComponentID=none}
+end
 GameInfo.Units={[5]={MakeTradeRoute=true}}
 Players[1]={IsAlive=function() return true end}
 GameInfo.UnitOperations.UNITOPERATION_MAKE_TRADE_ROUTE={Hash=21}

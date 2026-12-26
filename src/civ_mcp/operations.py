@@ -32,7 +32,7 @@ _READERS = _w(
     "get_unit_status get_air_targets get_wmd_status get_heroes get_mode_actions get_unit_formations get_rock_band_status get_coastal_raid_targets get_scenario_unit_actions get_formation_production get_spies get_cities get_city_production get_map_area get_settle_advisor get_pathing_estimate get_global_settle_advisor "
     "get_builder_tasks get_empire_resources get_strategic_map get_diplomacy get_tech_civics get_pending_trades get_policies get_notifications "
     "get_pending_diplomacy get_governors get_unit_promotions get_city_states get_pantheon_beliefs get_religion_beliefs get_dedications "
-    "get_trade_options get_turn_status get_trade_routes get_trade_destinations get_district_advisor get_wonder_advisor get_purchasable_tiles "
+    "get_trade_options get_turn_status get_trade_routes get_trade_origins get_trade_destinations get_district_advisor get_wonder_advisor get_purchasable_tiles "
     "get_great_people get_gp_advisor get_world_congress get_victory_progress get_religion_defense get_religion_spread list_saves")
 _MUTATIONS = _w(
     "ack_runtime_result silo_strike set_unit_formation spy_action appoint_governor review_governor_idle assign_governor promote_governor promote_unit send_envoy keep_envoys choose_pantheon "
@@ -108,7 +108,7 @@ _UNIT_OVERRIDES = {
     "teleport": ActionArguments(("target_x", "target_y"), False, "teleport requires target_x and target_y of the destination city"),
 }
 UNIT_ACTIONS = MappingProxyType({n: _UNIT_OVERRIDES.get(n, _NONE) for n in (
-    "move rebase coastal_raid air_pillage cancel_move pillage attack priority_target immortal_melee fortify skip found_city improve repair remove_improvement remove_feature build_route repair_route clear_contamination district_production building_production "
+    "move rebase coastal_raid air_pillage cancel_move pillage pillage_route attack priority_target immortal_melee fortify skip found_city improve repair remove_improvement remove_feature build_route repair_route clear_contamination district_production building_production wonder_production harvest_resource plant_forest "
     "automate heal alert sleep wake delete trade_route excavate concert activate sacrifice_charges sacrifice_to_gdr crippled_gdr_melee teleport spread_religion evangelize_belief launch_inquisition "
     "condemn_heretic remove_heresy religious_attack convert_barbarians religious_heal designate_park").split()} | dict.fromkeys((*AIR_ACTIONS, *WMD_TYPES), _XY) | MODE_ACTIONS | {
     n: _XY if spec.targeted else _NONE for n, spec in SCENARIO_COMMANDS.items()

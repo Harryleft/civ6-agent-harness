@@ -51,6 +51,10 @@ PlayersVisibility={[0]={IsRevealed=function(_,x,y) return revealed[x..','..y] or
 PlayerConfigurations=setmetatable({},{__index=function(_,id) return {GetCivilizationShortDescription=function() return 'Civ'..id end} end})
 unit={GetID=function()return 65541 end,GetX=function() return 10 end,GetY=function() return 10 end,GetOwner=function() return 0 end,
  GetType=function() return 1 end,GetMovesRemaining=function() return moves end}
+unit.GetTrade=function()
+ local none=function() return {player=-1,id=-1} end
+ return {GetLastOriginTradeCityComponentID=none,GetLastDestinationTradeCityComponentID=none}
+end
 ActivityTypes={ACTIVITY_AWAKE=awake}
 UnitOperationTypes={PARAM_X0='dx',PARAM_Y0='dy',PARAM_X1='ox',PARAM_Y1='oy'}
 UnitManager={GetUnit=function() return unit end,GetActivityType=function() return activity end,

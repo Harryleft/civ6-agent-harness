@@ -181,14 +181,23 @@ for dy=-r,r do for dx=-r,r do
             local myUnitList=#myParts>0 and A(myParts) or nil
             local distIdx=visible and plot:GetDistrictType() or -1; local dInfo=distIdx>=0 and GameInfo.Districts[distIdx] or nil
             local distName=dInfo and dInfo.DistrictType or nil
-            local routeType; if visible then pcall(function() routeType=plot:GetRouteType() end) end
+            local routeType,routePillaged
+            if visible then pcall(function()
+                routeType=plot:GetRouteType()
+                if routeType and routeType>=0 then
+                    local damaged=plot:IsRoutePillaged()
+                    if type(damaged)=="boolean" then routePillaged=damaged end
+                end
+            end) end
             local moveCost=visible and 1 or nil
             if visible and terrain~="TERRAIN_OCEAN" and terrain~="TERRAIN_COAST" then
                 if plot:IsHills() then moveCost=2 end
                 if featureIdx>=0 then local fI=GameInfo.Features[featureIdx]; if fI and fI.MovementChange then moveCost=moveCost+math.max(0,fI.MovementChange) end end
-                if routeType and routeType>=0 then moveCost=1 end
+                if routeType and routeType>=0 then
+                    if routePillaged==false then moveCost=1 elseif routePillaged==nil then moveCost=nil end
+                end
             end
-            emit("TILE",x,y,terrain,feature,resource,hills,river,coastal,imp,owner,visTag,freshWater,yields,unitList,myUnitList,resourceClass,pillaged,distName,ownerName~="" and ownerName or nil,routeType,moveCost)
+            emit("TILE",x,y,terrain,feature,resource,hills,river,coastal,imp,owner,visTag,freshWater,yields,unitList,myUnitList,resourceClass,pillaged,distName,ownerName~="" and ownerName or nil,routeType,moveCost,routePillaged)
         end
     end
 end end
@@ -627,7 +636,9 @@ def _float(value) -> float | None:
 
 
 def _map_tile(values: list) -> TileInfo:
-    if len(values) != 21: raise ValueError("Malformed native map tile row")
+    if len(values) not in (21, 22): raise ValueError("Malformed native map tile row")
+    if len(values) == 22 and values[21] is not None and type(values[21]) is not bool:
+        raise ValueError("Malformed route damage flag")
     values = list(values)
     if values[12] is not None:
         try:

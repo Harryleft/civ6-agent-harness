@@ -58,14 +58,16 @@ def _parse_reopened(rows: list[str], token: str, turn: int) -> tuple[int, str | 
     if len(rows) != 1:
         return None
     fields = rows[0].split("|")
-    if len(fields) not in (5, 9) or fields[:4] != ["TURN_REOPENED", token, str(turn), "ENDTURN_BLOCKING_UNITS"]:
+    if len(fields) not in (5, 6, 9) or fields[:4] != ["TURN_REOPENED", token, str(turn), "ENDTURN_BLOCKING_UNITS"]:
         return None
     uid = native_integer(fields[4], minimum=0, maximum=2**32 - 1)
     if str(uid) != fields[4]:
         return None
-    # Legacy receipts and automated exploration have no mission evidence.
+    # The original five-field receipt identifies no specific operation.
     if len(fields) == 5:
         return uid, None, None, None
+    if len(fields) == 6:
+        return (uid, fields[5], None, None) if fields[5] == "AUTOMATE_EXPLORE" else None
     tag, mission, finish, data1 = fields[5:]
     if tag != "SPY" or mission == "TRAVEL" or mission not in SPY_OPERATIONS:
         return None
@@ -81,7 +83,13 @@ def _reopened_outcome(rows: list[str], token: str, turn: int, owner: int) -> Res
     uid, mission, due, raw = parsed
     data = {"reopened": True, "from_turn": turn, "to_turn": turn, "submitted": True, "next_command": "unit list"}
     detail = ""
-    if mission is not None:
+    if mission == "AUTOMATE_EXPLORE":
+        data["exploration_stopped"] = {
+            "player_id": owner, "unit_id": uid, "turn": turn,
+            "evidence": "native_operation_deactivated_and_cleared", "cause": "unknown",
+        }
+        detail = " Auto-exploration stopped. Cause unknown."
+    elif mission is not None:
         data["interrupted_spy"] = {
             "player_id": owner, "unit_id": uid, "mission": mission, "turn": turn, "expected_end_turn": due,
             "evidence": "native_operation_deactivated_and_cleared", "deactivation_data1": raw, "cause": "unknown",

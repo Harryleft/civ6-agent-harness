@@ -525,6 +525,7 @@ _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
     ("respond_to_diplomacy", "other_player_id: EntityId, response: str", {"method": "diplomacy_respond"}),
     ("form_alliance", 'other_player_id: EntityId, alliance_type: str = "MILITARY"', {"upper": ("alliance_type",)}),
     ("set_city_production", "city_id: EntityId, item_type: str, item_name: str, target_x: int | None = None, target_y: int | None = None", {"drop_none_xy": True, "validate": "Error: "}),
+    ("get_trade_origins", "unit_id: EntityId", {"json_read": True}),
     ("get_trade_destinations", "unit_id: EntityId", {"narrator": nr.narrate_trade_destinations}),
     ("get_district_advisor", "city_id: EntityId, district_type: str", {"narrator": nr.narrate_district_advisor, "narrate_args": ("district_type",), "str_err": True}),
     ("get_wonder_advisor", "city_id: EntityId, wonder_name: str", {"narrator": nr.narrate_wonder_advisor, "narrate_args": ("wonder_name",), "str_err": True}),
@@ -758,11 +759,12 @@ async def city_action(ctx: Context, city_id: EntityId, action: str, target_x: Op
 
 
 _UNIT_SIMPLE_ACTIONS = {
-    "cancel_move": "cancel_unit_move", "pillage": "pillage_unit", "excavate": "excavate_unit", "fortify": "fortify_unit",
+    "cancel_move": "cancel_unit_move", "pillage": "pillage_unit", "pillage_route": "pillage_route", "excavate": "excavate_unit", "fortify": "fortify_unit",
     "skip": "skip_unit", "found_city": "found_city", "repair": "repair_improvement", "remove_improvement": "remove_improvement",
     "remove_feature": "remove_feature", "build_route": "build_route", "automate": "automate_explore", "heal": "heal_unit",
     "alert": "alert_unit", "sleep": "sleep_unit", "wake": "wake_unit", "delete": "delete_unit", "activate": "activate_great_person",
     "repair_route": "repair_route", "clear_contamination": "clear_contamination",
+    "harvest_resource": "harvest_resource", "plant_forest": "plant_forest", "wonder_production": "wonder_production",
     "district_production": "district_production", "building_production": "building_production",
     "sacrifice_charges": "sacrifice_builder_charges", "remove_heresy": "remove_heresy", "launch_inquisition": "launch_inquisition",
     "condemn_heretic": "condemn_heretic", "concert": "concert", "evangelize_belief": "evangelize_belief", "convert_barbarians": "convert_barbarians", "religious_heal": "religious_heal", "designate_park": "designate_park",
@@ -792,7 +794,7 @@ async def unit_action(ctx: Context, unit_id: EntityId, action: str, target_x: Op
         if act in AIR_ACTIONS: return await gs.air_action(unit_id, act, target_x, target_y)
         if act in MODE_ACTIONS: return await gs.mode_action(unit_id, act, target_x, target_y)
         if (getattr(gs, "pending_action_tool", None) != "unit_action"
-                and act not in {"move", "rebase", "coastal_raid", "air_pillage", "attack", "priority_target", "immortal_melee", "found_city", "cancel_move", "pillage", "sacrifice_charges", "delete"}
+                and act not in {"move", "rebase", "coastal_raid", "air_pillage", "attack", "priority_target", "immortal_melee", "found_city", "cancel_move", "pillage", "pillage_route", "sacrifice_charges", "delete"}
                 and (getattr(gs, "pending_action_entity", None) == ("unit", uid) or getattr(gs, "pending_action_kind", None) in ("pillage", "contribution"))):
             conf = await gs.confirm_pending_action()
             if gs.pending_action_entity == ("unit", uid) or getattr(gs, "pending_action_kind", None) in ("pillage", "contribution"): return conf

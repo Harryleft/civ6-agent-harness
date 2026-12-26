@@ -341,3 +341,34 @@ def test_corrupt_reopen_cannot_retire_attempt(clock, damage):
     conn.execute_write = broken
     assert "REOPENED_LOCAL" not in asyncio.run(gs.end_turn())
     assert gs.turn_pending and conn.native.lua.eval("requests")==1
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_scout_reopening_reports_stopped_exploration_only_with_native_evidence(clock, legacy):
+    conn = ReopenedConn()
+    conn.native.lua.execute("""
+GameInfo.Units={[1]={UnitType='UNIT_SCOUT'}}
+unit.GetType=function() return 1 end
+""")
+    if legacy:
+        original = conn.execute_write
+
+        async def old_receipt(source):
+            rows = await original(source)
+            return [row.removesuffix("|AUTOMATE_EXPLORE") for row in rows]
+
+        conn.execute_write = old_receipt
+    state = GameState(conn)
+    asyncio.run(state.end_turn())
+    result = asyncio.run(state.end_turn())
+    assert "REOPENED_LOCAL" in result and conn.native.lua.eval("requests") == 1
+    data = result.outcome["data"]
+    assert "interrupted_spy" not in data
+    if legacy:
+        assert "exploration_stopped" not in data and "Auto-exploration" not in result
+    else:
+        assert data["exploration_stopped"] == {
+            "player_id": 0, "unit_id": 262146, "turn": 57,
+            "evidence": "native_operation_deactivated_and_cleared", "cause": "unknown",
+        }
+        assert "Auto-exploration stopped" in result

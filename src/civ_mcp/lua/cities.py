@@ -132,9 +132,11 @@ for _,c in Players[me]:GetCities():Members() do
  cityCoords[#cityCoords+1]={name=nm,x=cx2,y=cy2}; local cult=c:GetCulturalIdentity()
  local loy,loyMax,loyPT,loyFlip=(cult and cult:GetLoyalty() or 100),(cult and cult:GetMaxLoyalty() or 100),(cult and cult:GetLoyaltyPerTurn() or 0),(cult and cult:GetTurnsToConversion() or 0)
  local garrisonUnit,garUnitsAt="",Map.GetUnitsAt(cx2,cy2)
- if garUnitsAt then for gu in garUnitsAt:Units() do if garrisonUnit=="" and gu:GetOwner()==me then
+ -- The report has one slot. Keep the land garrison when a ship shares the city.
+ if garUnitsAt then for gu in garUnitsAt:Units() do if gu:GetOwner()==me then
   local guInfo=GameInfo.Units[gu:GetType()]
-  if guInfo and (guInfo.FormationClass=="FORMATION_CLASS_LAND_COMBAT" or guInfo.FormationClass=="FORMATION_CLASS_NAVAL_COMBAT") then garrisonUnit=guInfo.UnitType end
+  if guInfo and guInfo.FormationClass=="FORMATION_CLASS_LAND_COMBAT" then garrisonUnit=guInfo.UnitType; break end
+  if guInfo and guInfo.FormationClass=="FORMATION_CLASS_NAVAL" then garrisonUnit=guInfo.UnitType end
  end end end
  emit("CITY",c:GetID(),nm,cx2,cy2,c:GetPopulation(),c:GetYield(0),c:GetYield(1),c:GetYield(2),
   c:GetYield(3),c:GetYield(4),c:GetYield(5),g:GetHousing(),amTotal,g:GetTurnsUntilGrowth(),

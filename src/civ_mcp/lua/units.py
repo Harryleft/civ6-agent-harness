@@ -13,7 +13,7 @@ from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._witness import W_CORE
 from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_COMBAT_VISIBILITY, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_INT,
                                     LUA_PROMOTION_AVAILABLE, LUA_READ_SAFE, end_lua)
-from civ_mcp.lua.military_engineer import ENGINEER_SITE
+from civ_mcp.lua.military_engineer import CONSTRUCTION_ADVICE
 from civ_mcp.lua.district_target import LUA_DISTRICT_TARGET
 from civ_mcp.lua.immortal import LUA_IMMORTAL, LUA_IMMORTAL_ADVICE
 from civ_mcp.lua.models import (BuilderInfo, BuilderTask, BuilderTaskReport, CombatEstimate,
@@ -183,7 +183,7 @@ end
 
 def build_units_query() -> str:
     from civ_mcp.lua.air_pillage import LUA_AIR_PILLAGE
-    return end_lua(LUA_JSON + LUA_BUILDER_TYPES + LUA_AIR_PILLAGE + LUA_PRIORITY_ADVICE + ENGINEER_SITE + LUA_CITY_CENTER + LUA_SIEGE_LIVING + LUA_DISTRICT_TARGET + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + _LUA_ACTIVITIES + LUA_BASE_UNIT_UPKEEP + LUA_REBASE_ADVICE + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + LUA_IMMORTAL_ADVICE + _LUA_UNIT_READINESS + r"""
+    return end_lua(LUA_JSON + LUA_BUILDER_TYPES + LUA_AIR_PILLAGE + LUA_PRIORITY_ADVICE + CONSTRUCTION_ADVICE + LUA_CITY_CENTER + LUA_SIEGE_LIVING + LUA_DISTRICT_TARGET + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + _LUA_ACTIVITIES + LUA_BASE_UNIT_UPKEEP + LUA_REBASE_ADVICE + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + LUA_IMMORTAL_ADVICE + _LUA_UNIT_READINESS + r"""
 -- Possessing a passive does not establish whether a terrain bonus was applied.
 local function passives(u)
  local ids=u:GetAbility():GetAbilities()
@@ -303,6 +303,11 @@ for _,u in Players[id]:GetUnits():Members() do
    end)
   end
   local buildCharges=charges
+  if (ut=="UNIT_BUILDER" or ut=="UNIT_MILITARY_ENGINEER") and u:GetMovesRemaining()>0 then
+   local actions=A()
+   constructionOptions(u,id,ut,buildCharges,function(kind) actions[#actions+1]=kind end)
+   if #actions>0 then extra.construction=actions end
+  end
   local nm = Locale.Lookup(u:GetName())
   local gp=u:GetGreatPerson()
   if gp then
@@ -476,30 +481,6 @@ for _,u in Players[id]:GetUnits():Members() do
    end)
   end
   if u:GetMovesRemaining()>0 then
-   if ut=="UNIT_MILITARY_ENGINEER" then pcall(function()
-    local op=GameInfo.UnitOperations["UNITOPERATION_BUILD_ROUTE"]
-    if op and UnitManager.CanStartOperation(u,op.Hash,nil,{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y})==true then validImps[#validImps+1]="BUILD_ROUTE" end
-   end) end
-   if ut=="UNIT_MILITARY_ENGINEER" and buildCharges~=nil then
-    for _,kind in ipairs({ "REPAIR_ROUTE", "CLEAR_CONTAMINATION" }) do
-     pcall(function()
-      local op=GameInfo.UnitOperations["UNITOPERATION_"..kind]
-      if not op or UnitManager.CanStartOperation(u,op.Hash,nil,false,OperationResultsTypes.NO_TARGETS)~=true then return end
-      local plot=Map.GetPlot(x,y)
-      if (kind=="REPAIR_ROUTE" and plot:GetRouteType()>=0 and plot:IsRoutePillaged()==true)
-       or (kind=="CLEAR_CONTAMINATION" and buildCharges>0 and Game.GetFalloutManager():GetFalloutTurnsRemaining(plot:GetIndex())>0) then
-       validImps[#validImps+1]=kind
-      end
-     end)
-    end
-    if buildCharges>0 then
-     for _,building in ipairs({false,true}) do
-      if pcall(engineerTarget,u,id,building) then
-       validImps[#validImps+1]=building and "BUILDING_PRODUCTION" or "DISTRICT_PRODUCTION"
-      end
-     end
-    end
-   end
    if buildCharges~=nil and (buildCharges>0 or improvementActors[ut]) and GameInfo.Improvements then
     -- Expansion improvements such as solar farms can have Buildable=false.
     for imp in GameInfo.Improvements() do
@@ -1405,7 +1386,7 @@ def _json_unit(row: list) -> UnitInfo:
     extra = {}
     if len(row) == len(_UNIT_SCHEMA) + 8:
         extra, row = row[-1], row[:-1]
-        if not isinstance(extra, dict) or extra.keys() - {"upgrade_reasons", "siege", "park", "air", "bases", "raider", "priority", "hero", "raid_cost", "levies", "condition", "ranged", "upkeep", "movement", "embarked"}:
+        if not isinstance(extra, dict) or extra.keys() - {"upgrade_reasons", "siege", "park", "air", "bases", "raider", "priority", "hero", "raid_cost", "levies", "condition", "ranged", "upkeep", "movement", "embarked", "construction"}:
             raise ValueError("Malformed unit observation")
     resource = heal_charges = base_anti_air_strength = spread_charges = lifespan = raid_cost = levies = None
     native_can_spread = None
@@ -1460,6 +1441,19 @@ def _json_unit(row: list) -> UnitInfo:
         raise ValueError("Invalid upgrade resource balance")
     unit.embarked = _wire_value(extra.get("embarked"), "bool?")
     _read_tactical_options(unit, extra)
+    if "construction" in extra:
+        actions = _wire_value(extra["construction"], "str[]")
+        allowed = {"REPAIR_ROUTE", "CLEAR_CONTAMINATION", "DISTRICT_PRODUCTION"}
+        if unit.unit_type == "UNIT_BUILDER":
+            allowed.update({"HARVEST_RESOURCE", "PLANT_FOREST", "WONDER_PRODUCTION"})
+        elif unit.unit_type == "UNIT_MILITARY_ENGINEER":
+            allowed.update({"BUILD_ROUTE", "BUILDING_PRODUCTION"})
+        else:
+            raise ValueError("Invalid construction actor")
+        if not set(actions) <= allowed:
+            raise ValueError("Invalid construction actions")
+        # Preserve the public engineer list while keeping the wire extension named.
+        unit.valid_improvements[:0] = actions
     unit.spread_charges = spread_charges
     unit.native_can_spread = native_can_spread
     if "park" in extra:
@@ -1602,19 +1596,26 @@ def parse_pathing_estimate(lines: list[str]) -> PathingEstimate:
 def build_post_move_visibility_query(now_x: int, now_y: int, radius: int = 4, *, resource_lookup=_LUA_KNOWN_RESOURCE + _LUA_VISIBLE_UNIT) -> str:
     return LUA_JSON + end_lua(f"""local rows,emit=rowSink(); local cx,cy,r={now_x},{now_y},{radius}; local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]
 {resource_lookup}{_LUA_UNIT_OWNER_LABEL}
+local seen={{}}
 for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
- if plot and vis:IsRevealed(plot:GetX(),plot:GetY()) then
+ if plot and not seen[plot:GetIndex()] and vis:IsRevealed(plot:GetX(),plot:GetY())==true then
+  seen[plot:GetIndex()]=true
   local x,y=plot:GetX(),plot:GetY()
   local terrain=GameInfo.Terrains[plot:GetTerrainType()].TerrainType
-  local visible=vis:IsVisible(x,y)
+  local visible=vis:IsVisible(x,y)==true
   local fi,ri,ii=-1,nil,-1
   if visible then fi,ri,ii=plot:GetFeatureType(),knownResourceIndex(me,plot),plot:GetImprovementType() end
-  local feature=fi>=0 and GameInfo.Features[fi] or nil
-  local wonder=feature and (feature.NaturalWonder==true or feature.NaturalWonder==1)
+  local featureInfo=fi>=0 and GameInfo.Features[fi] or nil
+  local feature=featureInfo and featureInfo.FeatureType
+  local wonder=featureInfo and (featureInfo.NaturalWonder==true or featureInfo.NaturalWonder==1)
   local resource,resourceClass
   if ri and ri>=0 then local re=GameInfo.Resources[ri]; if re then resource,resourceClass=re.ResourceType,re.ResourceClassType end end
-  local hills,camp=plot:IsHills(),nil
-  if visible then camp=ii>=0 and GameInfo.Improvements[ii]~=nil and GameInfo.Improvements[ii].ImprovementType=="IMPROVEMENT_BARBARIAN_CAMP" end
+  local hills,camp,village=plot:IsHills(),nil,nil
+  if visible then
+   local imp=ii>=0 and GameInfo.Improvements[ii]
+   camp=imp and imp.ImprovementType=="IMPROVEMENT_BARBARIAN_CAMP"
+   village=imp and (imp.Goody==true or imp.Goody==1)
+  end
   local units=nil
   if visible then local uP={{}}
    for pid=0,63 do if pid~=me and Players[pid] and Players[pid]:IsAlive() then for _,u in Players[pid]:GetUnits():Members() do
@@ -1628,7 +1629,7 @@ for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
   if visible and plot:IsCity() then local co=plot:GetOwner(); if co>=0 and co~=me then pcall(function()
    for _,c in Players[co]:GetCities():Members() do if c:GetX()==x and c:GetY()==y then cityName=Locale.Lookup(c:GetName()); break end end
   end) end end
-  emit("TILE",x,y,terrain,feature and feature.FeatureType,resource,resourceClass,hills,camp,units,cityName,wonder)
+  emit("TILE",x,y,terrain,feature,resource,resourceClass,hills,camp,units,cityName,wonder,village)
  end
 end end
 print("MOVE_SIGHTINGS_JSON|"..encode({{schema_version=1,rows=rows}}))""")
@@ -1637,19 +1638,20 @@ print("MOVE_SIGHTINGS_JSON|"..encode({{schema_version=1,rows=rows}}))""")
 def parse_post_move_visibility(lines: list[str]) -> list[tuple[int, int, dict]]:
     results = []
     for row in decode_rows(lines, "MOVE_SIGHTINGS_JSON"):
-        if row[0] != "TILE" or len(row) not in (11, 12):
+        if row[0] != "TILE" or len(row) not in (11, 12, 13):
             raise ValueError("Malformed post-move tile")
         _, x, y, terrain, feature, resource, resource_class, hills, camp, units, city = row[:11]
+        wonder, village = (row[11:] + [None, None])[:2]
         results.append((x, y, dict(terrain=terrain, feature=feature, resource=resource,
                                    resource_class=resource_class.removeprefix("RESOURCECLASS_").lower() if resource_class else None,
                                    hills=hills, camp=camp, units=units, city=city,
-                                   natural_wonder=len(row) == 12 and row[11] is True)))
+                                   village=village is True, natural_wonder=wonder is True)))
     return results
 
 
 def build_builder_tasks_query() -> str:
     from civ_mcp.lua.resource_facts import LUA_CITY_TERRITORY, LUA_RESOURCE_FACTS, LUA_VISIBLE_HOSTILE
-    return end_lua(LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_VISIBLE_HOSTILE + LUA_RESOURCE_FACTS + LUA_CITY_TERRITORY + _LUA_UNIT_READINESS + _LUA_UNIT_STAT + r"""
+    return end_lua(LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_VISIBLE_HOSTILE + LUA_RESOURCE_FACTS + LUA_CITY_TERRITORY + _LUA_UNIT_READINESS + _LUA_UNIT_STAT + CONSTRUCTION_ADVICE + r"""
 local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local builders={}
 for _,u in Players[me]:GetUnits():Members() do
  local e=GameInfo.Units[u:GetType()]
@@ -1675,7 +1677,7 @@ local function prerequisiteNote(info)
  end
  return "NATIVE_ELIGIBILITY_UNCHECKED"
 end
-local function emitTask(pri,px,py,imp,res,cls,city,note)
+local function emitTask(pri,px,py,imp,res,cls,city,note,repairHash)
  if visibleHostile(me,px,py) then
   emit("TASK",pri,px,py,imp,res,cls,city,-1,999,"VISIBLE_HOSTILE_OCCUPANT")
   return
@@ -1686,6 +1688,19 @@ local function emitTask(pri,px,py,imp,res,cls,city,note)
   if b.kind=="UNIT_BUILDER" or (actors and actors[b.kind]) then
    local d=Map.GetPlotDistance(b.x,b.y,px,py)
    if d<nd then nid,nd=b.id,d end
+   if repairHash and b.x==px and b.y==py and b.ready==true and b.moves>0 then
+    local allowed=observed(function()
+     local op=GameInfo.UnitOperations.UNITOPERATION_REPAIR
+     local p=UnitOperationTypes
+     return UnitManager.CanStartOperation(b.unit,op.Hash,nil,
+      {[p.PARAM_X]=px,[p.PARAM_Y]=py,[p.PARAM_IMPROVEMENT_TYPE]=repairHash},true)
+    end)
+    if type(allowed)=="boolean" then
+     note=allowed and "NATIVE_CURRENT_TILE_ELIGIBLE" or "NATIVE_CURRENT_TILE_DENIED"
+     nid,nd=b.id,0
+     if allowed then break end
+    end
+   end
   end
  end
  emit("TASK",pri,px,py,imp,res,cls,city,nid,nd,note or prerequisiteNote(buildable[imp] and GameInfo.Improvements[imp]))
@@ -1747,8 +1762,10 @@ for _,city in Players[me]:GetCities():Members() do
     if distIdx<0 then
      if impIdx>=0 then
       local pillaged=observed(function() return plot:IsImprovementPillaged() end)
-      if pillaged then
-       local ii=GameInfo.Improvements[impIdx]; emitTask("urgent",px,py,"REPAIR",(ii and ii.ImprovementType or "UNKNOWN"):gsub("IMPROVEMENT_",""),"pillaged",cityName)
+      if pillaged==true then
+       local ii=GameInfo.Improvements[impIdx]
+       emitTask("urgent",px,py,"REPAIR",(ii and ii.ImprovementType or "UNKNOWN"):gsub("IMPROVEMENT_",""),
+        "pillaged",cityName,nil,ii and ii.Hash)
       elseif pillaged==false and resIdx and resIdx>=0 and GameInfo.Resources[resIdx] then
        currentImprovements(plot,GameInfo.Resources[resIdx],impIdx,cityName)
       end
@@ -1784,7 +1801,15 @@ for _,city in Players[me]:GetCities():Members() do
  end
 end
 emit("RESOURCE_VISIBILITY",resourceVisibilityKnown)
-for _,b in ipairs(builders) do emit("BUILDER",b.id,b.idx,b.x,b.y,b.charges,b.moves,b.ready) end
+for _,b in ipairs(builders) do
+ emit("BUILDER",b.id,b.idx,b.x,b.y,b.charges,b.moves,b.ready)
+ if b.kind=="UNIT_BUILDER" and b.ready==true and b.moves>0 then
+  constructionOptions(b.unit,me,"UNIT_BUILDER",b.charges,function(kind,target,city)
+   emit("TASK","normal",b.x,b.y,kind,target or "","builder_action",city and tostring(city) or "",
+    b.id,0,"NATIVE_CURRENT_TILE_ELIGIBLE")
+  end)
+ end
+end
 print("BUILDERS_JSON|"..encode({schema_version=2,row_count=#rows,rows=rows}))""")
 
 
@@ -1808,7 +1833,7 @@ def parse_builder_tasks(lines: list[str]) -> BuilderTaskReport:
         if min(task.x, task.y, task.distance) < 0:
             return False
         builder = roster.get(task.nearest_builder_id)
-        if task.eligibility_note == "NATIVE_CURRENT_TILE_ELIGIBLE":
+        if task.eligibility_note in {"NATIVE_CURRENT_TILE_ELIGIBLE", "NATIVE_CURRENT_TILE_DENIED"}:
             return (builder is not None and builder.ready is True and builder.moves > 0
                     and (task.x, task.y, task.distance) == (builder.x, builder.y, 0))
         if task.eligibility_note == "VISIBLE_HOSTILE_OCCUPANT":

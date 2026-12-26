@@ -82,6 +82,7 @@ get_strategic_map
 get_tech_civics
 get_trade_destinations
 get_trade_options
+get_trade_origins
 get_trade_routes
 get_turn_status
 get_unit_formations
@@ -539,6 +540,7 @@ _GameState.get_strategic_map
 _GameState.get_tech_civics
 _GameState.get_threat_scan
 _GameState.get_trade_destinations
+_GameState.get_trade_origins
 _GameState.get_trade_routes
 _GameState.get_turn_status
 _GameState.get_unit_formations
@@ -549,6 +551,7 @@ _GameState.get_victory_progress
 _GameState.get_wmd_status
 _GameState.get_wonder_advisor
 _GameState.get_world_congress
+_GameState.harvest_resource
 _GameState.heal_unit
 _GameState.immortal_melee
 _GameState.improve_tile
@@ -570,7 +573,9 @@ _GameState.observe_notifications
 _GameState.open_world_congress
 _GameState.parse_congress
 _GameState.patronize_great_person
+_GameState.pillage_route
 _GameState.pillage_unit
+_GameState.plant_forest
 _GameState.priority_target
 _GameState.promote_governor
 _GameState.promote_unit
@@ -626,6 +631,7 @@ _GameState.upgrade_unit
 _GameState.vote_world_congress
 _GameState.wake_unit
 _GameState.wmd_strike
+_GameState.wonder_production
 
 # Other explicit getattr/delegate targets.
 _Dynamic.blocks_mutations  # civ_mcp.actions.ActionLifecycle.blocks_mutations
@@ -688,6 +694,7 @@ quick_confirmation  # tests/test_great_person_pool_confirmation.py::quick_confir
 confirmation_budget  # tests/test_great_work_creation.py::confirmation_budget
 hero  # tests/test_hercules.py::hero
 hero  # tests/test_himiko.py::hero
+raid  # tests/test_horseman_route_pillage.py::raid
 agent  # tests/test_hotseat_agent.py::agent
 endurance  # tests/test_hotseat_endurance.py::endurance
 agent  # tests/test_hotseat_terminal.py::agent

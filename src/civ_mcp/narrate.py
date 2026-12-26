@@ -279,7 +279,7 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
             row += f"\n    >> designate_park here: {yes_no_unknown(u.can_designate_park)}. Candidate diamonds: {sites}"
         builds = u.valid_improvements or []
         actions = []
-        if u.unit_type == "UNIT_MILITARY_ENGINEER":
+        if u.unit_type in {"UNIT_MILITARY_ENGINEER", "UNIT_BUILDER"}:
             actions = [name.lower() for name in builds if not name.startswith("IMPROVEMENT_")]
             builds = [name for name in builds if name.startswith("IMPROVEMENT_")]
         def target_label(tgt):
@@ -339,6 +339,10 @@ def narrate_builder_tasks(report: lq.BuilderTaskReport) -> str:
     if not tasks:
         return render_lines(header, "No improvement candidates identified in your territory." if report.rows_complete and report.resource_visibility_known is True else "No confirmed improvement candidates identified; resource advice is incomplete.", fragment("", bool(builders)), builders_sec)
     def task_row(t: lq.BuilderTask) -> str:
+        if t.resource_class == "builder_action":
+            target = f" {t.resource}" if t.resource else ""
+            city = f" city:{t.city_name}" if t.city_name else ""
+            return f"  ({t.x},{t.y}): {t.improvement.lower()}{target}{city} [builder id:{t.nearest_builder_id}] {t.eligibility_note}"
         act = f"repair {t.resource}" if t.resource_class == "pillaged" else f"{_w(t.resource, f'{t.resource} — ')}build {t.improvement.removeprefix('IMPROVEMENT_')}"
         nearest = f" — nearest builder id:{t.nearest_builder_id}, hex distance {t.distance} (reachability unknown)" if t.nearest_builder_id >= 0 else ""
         return f"  ({t.x},{t.y}): {act} [city: {t.city_name}]{nearest}; {t.eligibility_note}"
@@ -532,10 +536,13 @@ def narrate_map(tiles: list[lq.TileInfo]) -> str:
             + "".join(f" {lbl}:{number(v)}" for lbl, v in zip(("S", "C", "Fa"), t.yields[3:]) if v != 0) + "}"
         ) if t.yields else None
         owner = "" if t.owner_id is None or t.owner_id < 0 else (f" (owned by {t.owner_name.replace(':CS', ' [City-State]')})" if t.owner_name else f" (owned by player {t.owner_id})")
+        route = "Railroad" if t.route_type == 4 else "Road"
+        if t.is_route_pillaged is not False:
+            route += " PILLAGED" if t.is_route_pillaged else " damage unknown"
         terrain = fields(
             t.terrain.replace("TERRAIN_", ""), fragment("Hills", t.is_hills), fragment((t.feature or "").replace("FEATURE_", ""), bool(t.feature)),
             res, fragment("River", t.is_river), fragment("Coast", t.is_coastal), fragment("FreshWater", t.is_fresh_water and not t.is_river),
-            imp, fragment(f"({'Railroad' if t.route_type == 4 else 'Road'})", t.route_type is not None and t.route_type >= 0),
+            imp, fragment(f"({route})", t.route_type is not None and t.route_type >= 0),
             fragment(f"[{(t.district or '').replace('DISTRICT_', '')}]", bool(t.district)), yields, sep=" ",
         )
         return (
@@ -1197,7 +1204,7 @@ def narrate_trade_routes(status: lq.TradeRouteStatus) -> str:
 def narrate_trade_destinations(dests: list[lq.TradeDestination]) -> str:
     if not dests:
         return "No legal trade route destinations for this ready trader (native checks completed)."
-    fmt = lambda d, own=False: f"  {d.city_name}{_w(own and d.owner_name, f' ({d.owner_name})')} at ({d.x},{d.y}){trade_suffix(d)}"
+    fmt = lambda d, own=False: f"  {d.city_name}{_w(own and d.owner_name, f' ({d.owner_name})')} at ({d.x},{d.y}){_w(d.repeat_route, ' [Repeat previous route]')}{trade_suffix(d)}"
     dom, foreign, quests = [d for d in dests if d.is_domestic], [d for d in dests if not d.is_domestic], [d.city_name for d in dests if d.has_quest]
     return render_lines(
         f"{len(dests)} trade route destinations:",
@@ -1420,9 +1427,10 @@ def narrate_move_discoveries(newly_revealed: list[tuple[int, int, dict]], total_
             fragment(f"[{_label(m.get('resource') or '', 'RESOURCE_')}{_RES_MARKERS.get(m.get('resource_class', ''), '')}]", bool(m.get("resource"))),
             *(f"**[{u}]**" for u in (m.get("units") or [])),
             fragment("**[Barbarian Camp!]**", bool(m.get("camp"))),
+            fragment("**[Tribal Village]**", bool(m.get("village"))),
             fragment(f"**[City: {m.get('city')}]**", bool(m.get("city"))), sep=" ",
         )
-        for x, y, m in newly_revealed if any(m.get(k) for k in ("resource", "units", "camp", "city", "natural_wonder"))
+        for x, y, m in newly_revealed if any(m.get(k) for k in ("resource", "units", "camp", "city", "village", "natural_wonder"))
     ]
     if not notable:
         return f"Revealed {total_new} new tiles (no notable features)"

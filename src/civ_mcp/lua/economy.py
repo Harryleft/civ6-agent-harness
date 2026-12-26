@@ -214,7 +214,7 @@ if not origCity or origCity:GetOwner() ~= me then return "UNAVAILABLE", "Trader 
 local origCID = origCity:GetID()
 assert(integer(origCID) and origCID>=0 and ux==origCity:GetX() and uy==origCity:GetY())
 local majRel, relName = routeReligion(origCity)
-local function enrichDest(i, city, cx, cy)
+local function enrichDest(i, city, cx, cy, repeatRoute)
     local isDom, civ, isCS, hasQ, hasTP = routeFacts(i, city)
     local function destinationID() return city:GetID() end
     local pOut = routePressure("Destination", me, origCID, i, destinationID, majRel)
@@ -233,7 +233,7 @@ local function enrichDest(i, city, cx, cy)
         local d3 = tm:CalculateDestinationYieldsFromModifiers(me, origCID, i, city:GetID())
         dy = fmtFlat(sumFlat(d1, d2, d3, i ~= me and i or nil))
     end)
-    emitDest("TDEST", Locale.Lookup(city:GetName()), civ, cx .. "," .. cy, isDom, isCS, hasQ, hasTP, pOut, relName, pIn, relIn, oy, dy)
+    emitDest("TDEST", Locale.Lookup(city:GetName()), civ, cx .. "," .. cy, isDom, isCS, hasQ, hasTP, pOut, relName, pIn, relIn, oy, dy, repeatRoute)
 end
 local diplo = Players[me]:GetDiplomacy()
 local visibility = PlayersVisibility[me]
@@ -249,9 +249,10 @@ for i = 0, 62 do
             if not (i == me and cid == origCID) and nativeBoolean(visibility:IsRevealed(cx, cy)) then
                 local tParams = tradeParams(cx,cy,ux,uy)
                 if nativeBoolean(UnitManager.CanStartOperation(unit, opHash, nil, tParams)) then
-                    if tradePath(tm,me,origCID,ux,uy,i,cid,cx,cy) then
-                        reviewed[#reviewed+1]={{city=city,owner=i,id=cid,x=cx,y=cy}}
-                        enrichDest(i, city, cx, cy)
+                    local permitted,repeatRoute=tradeRoutePermission(tm,unit,me,origCID,i,cid)
+                    if permitted and tradePath(tm,me,origCID,ux,uy,i,cid,cx,cy) then
+                        reviewed[#reviewed+1]={{city=city,owner=i,id=cid,x=cx,y=cy,repeatRoute=repeatRoute}}
+                        enrichDest(i, city, cx, cy, repeatRoute)
                     end
                 end
             end
@@ -264,6 +265,8 @@ for _,d in ipairs(reviewed) do
     -- Later city/yield reads can revoke an earlier candidate without changing
     -- trader identity, movement or route capacity. Do not publish that stale choice.
     assert(nativeBoolean(UnitManager.CanStartOperation(unit, opHash, nil, tradeParams(d.x,d.y,ux,uy))))
+    local permitted,repeatRoute=tradeRoutePermission(tm,unit,me,origCID,d.owner,d.id)
+    assert(permitted and repeatRoute==d.repeatRoute)
     assert(tradePath(tm,me,origCID,ux,uy,d.owner,d.id,d.x,d.y))
     assert(d.city:GetOwner()==d.owner and d.city:GetID()==d.id and d.city:GetX()==d.x and d.city:GetY()==d.y)
     assert(Players[d.owner]:IsAlive()==true and (d.owner==me or diplo:HasMet(d.owner)==true))
@@ -367,12 +370,12 @@ def _trade_facts(parts: list, start: int) -> dict:
 
 
 def _destination(parts: list) -> TradeDestination:
-    if not valid_cells(parts, "ssssbBBBNsNsSS"):
+    if not valid_cells(parts, "ssssbBBBNsNsSS") and not valid_cells(parts, "ssssbBBBNsNsSSb"):
         raise ValueError("Malformed destination row")
     x, y = _xy(parts[3])
     base = {"city_name": parts[1], "owner_name": parts[2], "x": x, "y": y}
     return TradeDestination(
-        **base, **_trade_facts(parts, 4)
+        **base, **_trade_facts(parts, 4), repeat_route=parts[14] if len(parts) == 15 else None
     )
 
 
