@@ -51,6 +51,7 @@ get_dedications
 get_diplomacy
 get_district_advisor
 get_empire_resources
+get_formation_production
 get_game_overview
 get_game_snapshot
 get_global_settle_advisor
@@ -144,6 +145,7 @@ silo_strike
 skip_remaining_units
 spy_action
 summary
+train_formation
 ungroup_records
 unit_action
 upgrade_unit
@@ -508,6 +510,7 @@ _GameState.get_diplomacy
 _GameState.get_diplomacy_sessions
 _GameState.get_district_advisor
 _GameState.get_empire_resources
+_GameState.get_formation_production
 _GameState.get_game_identity
 _GameState.get_game_overview
 _GameState.get_global_settle_scan
@@ -618,6 +621,7 @@ _GameState.spy_travel
 _GameState.submit_congress
 _GameState.teleport_to_city
 _GameState.test_trade
+_GameState.train_formation
 _GameState.upgrade_unit
 _GameState.vote_world_congress
 _GameState.wake_unit
@@ -669,7 +673,9 @@ apostle  # tests/test_evangelize_belief.py::apostle
 cannon  # tests/test_field_cannon.py::cannon
 sparse_timelines  # tests/test_formal_domains.py::sparse_timelines
 pair  # tests/test_formation_options.py::pair
+city  # tests/test_formation_production.py::city
 short_confirmation  # tests/test_friendship_confirmation_lua.py::short_confirmation
+frigate  # tests/test_frigate_targets.py::frigate
 fake_launch_seams  # tests/test_game_launcher.py::TestLaunch.fake_launch_seams
 isolated_launcher  # tests/test_game_launcher.py::isolated_launcher
 fast_confirmation  # tests/test_game_lifecycle.py::TestSaveGame.fast_confirmation

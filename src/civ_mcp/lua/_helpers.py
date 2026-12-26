@@ -103,6 +103,16 @@ local function knownResourceIndex(playerId, plot)
 end
 """
 
+_LUA_UNIT_OWNER_LABEL = """
+local function unitOwnerLabel(id)
+ if id==63 then return "Barbarian" end
+ local ok,name=pcall(function() return Locale.Lookup(PlayerConfigurations[id]:GetCivilizationShortDescription()) end)
+ if ok and type(name)=="string" and name~="" then return name end
+ return "player "..id
+end
+"""
+
+
 _LUA_VISIBLE_UNIT = """
 local function visibleMapUnit(owner,unit,x,y)
  return PlayersVisibility[Game.GetLocalPlayer()]:IsUnitVisible(unit)==true

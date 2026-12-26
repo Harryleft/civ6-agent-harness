@@ -27,7 +27,7 @@ from civ_mcp.end_turn import TurnProgress
 from civ_mcp.gate import Gate
 from civ_mcp.game_lifecycle import DiplomacyViewCleanup, PopupAttempt
 from civ_mcp.lua import (
-    air_actions, archaeology, cities, city_decisions, coastal_raid, combat_preview, contribution, convert_barbarians, diplomacy_close, espionage,
+    air_actions, archaeology, cities, city_decisions, coastal_raid, combat_preview, contribution, convert_barbarians, diplomacy_close, espionage, formation_production,
     gdr_sacrifice, great_people, inquisition, map as map_queries, mode_actions, mode_reports, national_parks, notifications, pillage, priority_target, public_reports, rebase,
     guru, relationships, scenario_actions, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, rock_band_name, spread_followers,
     military_engineer, spy_assignments, tile_actions, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
@@ -69,7 +69,7 @@ _AUDITED_GAME_METHODS = frozenset({
     "resolve_city_capture", "respond_to_deal", "return_to_main_menu", "sacrifice_builder_charges",
     "send_diplomatic_action", "send_envoy", "keep_envoys", "set_city_focus", "set_city_production", "set_civic", "set_policies",
     "set_research", "skip_remaining_units", "skip_unit", "sleep_unit", "spread_religion", "spy_escape", "spy_mission",
-    "spy_travel", "submit_congress", "teleport_to_city", "test_trade", "upgrade_unit", "vote_world_congress", "wake_unit", "wmd_strike", "silo_strike",
+    "spy_travel", "submit_congress", "teleport_to_city", "test_trade", "train_formation", "upgrade_unit", "vote_world_congress", "wake_unit", "wmd_strike", "silo_strike",
 })
 
 
@@ -271,6 +271,8 @@ class GameState:
                 cmd = f"unit {name.replace('_', '-')} {i}" + (f" {x} {y}" if x is not None else "")
             elif a.kind == "sacrifice_to_gdr" and a.intent:
                 cmd = f"unit sacrifice-to-gdr {i} {a.intent[0]} {a.intent[1]}"
+            elif a.kind == "train_formation" and a.intent:
+                cmd = f"city train-formation {i} " + " ".join(a.intent)
             elif a.kind == "set_policies" and a.intent:
                 cmd = "policy set " + " ".join(shlex.quote(f"{slot}={card}") for slot, card in a.intent)
             elif a.kind == "wmd_strike" and a.intent:
@@ -646,6 +648,12 @@ end
     async def get_global_settle_scan(self, **region) -> list[lq.SettleCandidate]:
         lines = await self._query(lq.build_global_settle_scan(**region), err_mode="raise")
         return lq.parse_settle_advisor_response(lines)
+
+    async def get_formation_production(self, city_id: int, unit_type: str) -> dict:
+        return await self._guarded_report(
+            lambda: formation_production.options(city_id, unit_type),
+            lambda rows: formation_production.parse_options(rows, city_id, unit_type),
+        )
 
     async def list_city_production(self, city_id: int, item_type: str | None = None, item_name: str | None = None) -> list[lq.ProductionOption]:
         if (_bad_ints(city_id) or (item_type is None) != (item_name is None)
@@ -1350,6 +1358,21 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
 
         details = {"item": item_name, "target": target, "item_type": kind}
         return await self._submit_witness("production", ("city", city_id), setup=setup, intent_details=details)
+
+    @_guard_pending_mutation
+    async def train_formation(self, city_id: int, unit_type: str, formation: str, method: str) -> str:
+        if (not formation_production.valid_item(city_id, unit_type) or formation not in ("corps", "army", "fleet", "armada")
+                or method not in ("production", "gold", "faith")):
+            return ResultText("Error: INVALID_FORMATION_ORDER|Expected city, UNIT_*, formation and method.",
+                              kind="action", status="not_submitted", code="INVALID_FORMATION_ORDER", data={"submitted": False})
+        args = (city_id, unit_type, formation, method)
+        return await self._submit_witness(
+            "train_formation", ("city", city_id), tag="FORMATION_ORDER", intent=args[1:], explicit_confirmation=True,
+            build_query=lambda t: formation_production.confirmation(*args, t),
+            build_submit=lambda t: formation_production.submit(*args, t),
+            confirm=lambda rows, t: formation_production.confirm(rows, *args, t),
+            guidance="Repeat train_formation with the original city, unit, formation and method to confirm only. ",
+        )
 
     @_guard_pending_mutation
     async def purchase_item(self, city_id: int, item_type: str, item_name: str, yield_type: str = "YIELD_GOLD") -> str:

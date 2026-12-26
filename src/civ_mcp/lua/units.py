@@ -4,7 +4,7 @@ from collections import Counter
 import math
 import re
 
-from civ_mcp.lua._helpers import (_LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE, _LUA_VISIBLE_UNIT,
+from civ_mcp.lua._helpers import (_LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE, _LUA_UNIT_OWNER_LABEL, _LUA_VISIBLE_UNIT,
                                   SENTINEL, _bail, _bail_lua, _lua_get_unit)
 from civ_mcp.lua import national_parks
 from civ_mcp.lua.priority_target import LUA_PRIORITY_ADVICE
@@ -108,6 +108,13 @@ local function meleeAttackEligibility(unit,params)
     if targets[i]==destination then found=true end
    end
    if not found then return "ZOC","Target not listed for attack after ZOC entry; no attack submitted." end
+   local ids=unit:GetAbility():GetAbilities()
+   local exempt=false
+   for i=1,assert(denseLen(ids)) do
+    local ability=GameInfo.UnitAbilities[ids[i]]
+    if ability and ability.UnitAbilityType=="ABILITY_IGNORE_ZOC" then exempt=true end
+   end
+   if not exempt then return "ZOC","No current exemption from zone of control." end
   end
   local path=UnitManager.GetMoveToPathEx(unit,destination)
   if type(path)~="table" then return "ATTACK_PATH_UNKNOWN","Native movement path unavailable; no attack submitted." end
@@ -417,17 +424,28 @@ for _,u in Players[id]:GetUnits():Members() do
    pcall(addAirPillageTargets,u,id,targets)
   end
   local promotable=observed(function() return promotionAvailable(u) end)
-  local canUp,upName,upCost,upResource=nil,"",0,""
+  local canUp,upName,upCost,upResource,upReasons=nil,"",0,"",A()
   -- Publish only after the entire native quote succeeds. A failed getter
   -- must never leave a partially initialized free upgrade in the roster.
   -- nil means the native quote is unknown; only an explicit refusal is false.
   pcall(function()
-   local allowed,res=UnitManager.CanStartCommand(u,UnitCommandTypes.UPGRADE,nil,true)
-   if allowed==false then canUp=false;return end
-   if allowed~=true then return end
-   local cost=u:GetUpgradeCost()
+   local allowed,res=UnitManager.CanStartCommand(u,UnitCommandTypes.UPGRADE,false,true)
+   if type(allowed)~="boolean" then return end
+   -- UnitPanel can report a price and reasons even while the command is disabled.
+   if not allowed then
+    canUp=false
+    local reasons=observed(function() return res[UnitOperationResults.FAILURE_REASONS] end)
+    if type(reasons)=="table" then
+     for _,key in ipairs(reasons) do
+      local reason=observed(function() return Locale.Lookup(key) end)
+      if type(reason)=="string" and reason~="" then upReasons[#upReasons+1]=reason end
+     end
+    end
+   end
    local tgt=type(res)=="table" and UnitCommandResults and UnitCommandResults.UNIT_TYPE and res[UnitCommandResults.UNIT_TYPE]
-   if not integer(cost) or cost<0 or not integer(tgt) or tgt<0 then return end
+   if not integer(tgt) or tgt<0 then return end
+   local cost=u:GetUpgradeCost()
+   if not integer(cost) or cost<0 then return end
    local info=GameInfo.Units[tgt]
    if not info or (info.Index~=nil and info.Index~=tgt) or type(info.UnitType)~="string"
       or not info.UnitType:match("^UNIT_[A-Z0-9_]+$") or info.UnitType==ut then return end
@@ -438,12 +456,12 @@ for _,u in Players[id]:GetUnits():Members() do
     if idx>=0 then
      local r=GameInfo.Resources[idx]
      local stock=Players[id]:GetResources():GetResourceAmount(idx)
-     if not integer(amount) or amount<0 or not integer(stock) or stock<amount or r.Index~=idx
+     if not integer(amount) or amount<0 or not integer(stock) or stock<0 or (allowed and stock<amount) or r.Index~=idx
         or not r.ResourceType:match("^RESOURCE_[A-Z0-9_]+$") then return end
      term=r.ResourceType..":"..amount..":"..stock
     end
    end
-   canUp,upName,upCost,upResource=true,info.UnitType,cost,term
+   canUp,upName,upCost,upResource=allowed,info.UnitType,cost,term
   end)
   local validImps=A()
   local actionCharges=unitStat(u,parkActorType(ut) and "GetParkCharges" or "GetActionCharges")
@@ -496,6 +514,7 @@ for _,u in Players[id]:GetUnits():Members() do
   end
   emit("UNIT",uid,uid%65536,nm,ut,x,y,u:GetMovesRemaining(),u:GetMaxMoves(),u:GetMaxDamage()-u:GetDamage(),u:GetMaxDamage(),
    cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u),actionCharges,upResource,unitStat(u,"GetReligiousHealCharges"),baseAA,spreads,canSpread)
+  if #upReasons>0 then extra.upgrade_reasons=upReasons end
   if entry and entry.PromotionClass=="PROMOTION_CLASS_SIEGE" then
    local function owned(name)
     local value=observed(function()
@@ -924,7 +943,7 @@ print("CORE_BUSY|"..coreBusyText())
 local found,visible=false,false
 pcall(function() local vis,p=PlayersVisibility[Game.GetLocalPlayer()],Map.GetPlot({target_x},{target_y}); visible=vis and p and vis:IsVisible(p:GetIndex()) end)
 if visible then for i=0,63 do if Players[i] and Players[i]:IsAlive() then
- for _,u in Players[i]:GetUnits():Members() do if u:GetX()=={target_x} and u:GetY()=={target_y} and combatUnitVisible(Game.GetLocalPlayer(),u) then
+ for _,u in Players[i]:GetUnits():Members() do if u:GetX()=={target_x} and u:GetY()=={target_y} and combatUnitVisible(Game.GetLocalPlayer(),u) and u:GetOwner()==i then
   local e=GameInfo.Units[u:GetType()]; print("UNIT|"..(e and e.UnitType or "UNKNOWN").."|"..(u:GetMaxDamage()-u:GetDamage()).."/"..u:GetMaxDamage().."|owner:"..i.."|id:"..u:GetID()); found=true
  end end
  pcall(function() for _,c in Players[i]:GetCities():Members() do if c:GetX()=={target_x} and c:GetY()=={target_y} then
@@ -1017,7 +1036,7 @@ local function preview()
  if city and not siegeLiving(unit,attHP) then return "ESTIMATE_UNKNOWN|city attacker unavailable" end
  if not fin(attCS) or not fin(defCS) or not fin(attDmg) or not fin(defDmg) or not fin(attHP) or not fin(defenderHP) or attDmg<0 or defDmg<0 then return "ESTIMATE_UNKNOWN|native preview values malformed" end
  local ui=GameInfo.Units[unit:GetType()]
- return ({"previewFinish(mode) .. '\\n'" if strict else "''"}).."NATIVE_ESTIMATE|"..(ui and ui.UnitType or "UNKNOWN").."|"..defenderType.."|"..attCS.."|"..defCS.."|"..(isRanged and "1" or "0").."|"..attHP.."|"..defenderHP.."|"..attDmg.."|"..defDmg
+ return ({"previewFinish(mode,att,def) .. '\\n'" if strict else "''"}).."NATIVE_ESTIMATE|"..(ui and ui.UnitType or "UNKNOWN").."|"..defenderType.."|"..attCS.."|"..defCS.."|"..(isRanged and "1" or "0").."|"..attHP.."|"..defenderHP.."|"..attDmg.."|"..defDmg
 end
 local ok,result=pcall(preview)
 {sc_chk}
@@ -1046,7 +1065,7 @@ def parse_combat_estimate(lines: list[str], att_cs: int, def_cs: int, *, allow_f
 
 
 def build_threat_scan_query() -> str:
-    return end_lua(LUA_JSON + _LUA_UNIT_STAT + r"""
+    return end_lua(LUA_JSON + _LUA_UNIT_STAT + _LUA_UNIT_OWNER_LABEL + r"""
 -- The same hull can carry fleet gold, be an infamous pirate, or have no scenario markers.
 local function galleonRole(u,info)
  if not info or info.UnitType~="UNIT_GALLEON" then return end
@@ -1068,12 +1087,13 @@ for _,u in Players[me]:GetUnits():Members() do local ux,uy=u:GetX(),u:GetY(); if
 for pid=0,63 do if pid~=me and Players[pid] and Players[pid]:IsAlive() then
  local isMajor,isBarb=Players[pid]:IsMajor(),(pid==63)
  if isMajor or isBarb or pDiplo:IsAtWarWith(pid) then
-  local ownerName="Barbarian"; if pid~=63 then local cfg=PlayerConfigurations[pid]; if cfg then ownerName=Locale.Lookup(cfg:GetCivilizationShortDescription()) end end
+  local ownerName=unitOwnerLabel(pid)
   for _,bu in Players[pid]:GetUnits():Members() do local bx,by=bu:GetX(),bu:GetY()
    if bx~=-9999 and pVis:IsVisible(bx,by)==true then
     local visible=pVis:IsUnitVisible(bu)
     assert(type(visible)=="boolean","Unit visibility unavailable")
-    if visible then
+    -- A converted unit may still be enumerated under its former owner.
+    if visible and bu:GetOwner()==pid then
      local e=GameInfo.Units[bu:GetType()]
      local bcs,brs=unitStat(bu,"GetCombat"),unitStat(bu,"GetRangedCombat")
      -- Passive air defense is a threat even when both offensive strengths are zero.
@@ -1334,7 +1354,7 @@ def _json_unit(row: list) -> UnitInfo:
     extra = {}
     if len(row) == len(_UNIT_SCHEMA) + 8:
         extra, row = row[-1], row[:-1]
-        if not isinstance(extra, dict) or extra.keys() - {"siege", "park", "air", "bases", "raider", "priority", "hero", "raid_cost", "levies", "condition", "ranged", "upkeep", "movement"}:
+        if not isinstance(extra, dict) or extra.keys() - {"upgrade_reasons", "siege", "park", "air", "bases", "raider", "priority", "hero", "raid_cost", "levies", "condition", "ranged", "upkeep", "movement"}:
             raise ValueError("Malformed unit observation")
     resource = heal_charges = base_anti_air_strength = spread_charges = lifespan = raid_cost = levies = None
     native_can_spread = None
@@ -1359,6 +1379,7 @@ def _json_unit(row: list) -> UnitInfo:
             raise ValueError("Invalid advanced coastal raid cost")
         if levies is not None and (row[4] != "UNIT_HUNGARY_BLACK_ARMY" or levies < 0):
             raise ValueError("Invalid adjacent levy count")
+    reasons = _wire_value(extra.get("upgrade_reasons", []), "str[]")
     if len(row) == len(_UNIT_SCHEMA) + 5:
         heal_charges = _wire_value(row[-2], "int?")
         base_anti_air_strength = _wire_value(row[-1], "int?")
@@ -1374,11 +1395,17 @@ def _json_unit(row: list) -> UnitInfo:
         row = row[:-1]
     schema = _UNIT_SCHEMA if len(row) == len(_UNIT_SCHEMA) + 1 else (*_UNIT_SCHEMA, "int?")
     unit = UnitInfo(*_wire_row(row, "UNIT", schema))
-    if unit.can_upgrade and (unit.upgrade_cost < 0 or unit.upgrade_target == unit.unit_type
-                             or unit.upgrade_target and not re.fullmatch(r"UNIT_[A-Z0-9_]+", unit.upgrade_target)):
+    if reasons and unit.can_upgrade is not False:
+        raise ValueError("Unexpected upgrade refusal reasons")
+    unit.upgrade_reasons = reasons
+    if (unit.can_upgrade or unit.upgrade_target) and (
+        unit.upgrade_cost < 0 or unit.upgrade_target == unit.unit_type
+        or unit.upgrade_target and not re.fullmatch(r"UNIT_[A-Z0-9_]+", unit.upgrade_target)
+    ):
         raise ValueError("Invalid native upgrade target or cost")
-    if resource is not None and (not unit.can_upgrade or resource["amount"] is None
-                                 or resource["available"] is None or resource["amount"] > resource["available"]):
+    if resource is not None and (unit.can_upgrade is None or not unit.upgrade_target
+                                 or resource["amount"] is None or resource["available"] is None
+                                 or (unit.can_upgrade and resource["amount"] > resource["available"])):
         raise ValueError("Invalid upgrade resource balance")
     _read_tactical_options(unit, extra)
     unit.spread_charges = spread_charges
@@ -1521,7 +1548,7 @@ def parse_pathing_estimate(lines: list[str]) -> PathingEstimate:
 
 def build_post_move_visibility_query(now_x: int, now_y: int, radius: int = 4, *, resource_lookup=_LUA_KNOWN_RESOURCE + _LUA_VISIBLE_UNIT) -> str:
     return LUA_JSON + end_lua(f"""local rows,emit=rowSink(); local cx,cy,r={now_x},{now_y},{radius}; local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]
-{resource_lookup}
+{resource_lookup}{_LUA_UNIT_OWNER_LABEL}
 for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
  if plot and vis:IsRevealed(plot:GetX(),plot:GetY()) then
   local x,y=plot:GetX(),plot:GetY()
@@ -1539,9 +1566,8 @@ for dy=-r,r do for dx=-r,r do local plot=Map.GetPlot(cx+dx,cy+dy)
   if visible then local uP={{}}
    for pid=0,63 do if pid~=me and Players[pid] and Players[pid]:IsAlive() then for _,u in Players[pid]:GetUnits():Members() do
     if u:GetX()==x and u:GetY()==y and visibleMapUnit(pid,u,x,y) then
-     local e=GameInfo.Units[u:GetType()]; local nm,ol=(e and e.UnitType or "UNKNOWN"),"Barbarian"
-     if pid~=63 then local cfg=PlayerConfigurations[pid]; if cfg then ol=Locale.Lookup(cfg:GetCivilizationShortDescription()) end end
-     uP[#uP+1]=ol.." "..nm:gsub("UNIT_","")
+     local e=GameInfo.Units[u:GetType()]; local nm=(e and e.UnitType or "UNKNOWN")
+     uP[#uP+1]=unitOwnerLabel(pid).." "..nm:gsub("UNIT_","")
     end
    end end end; if #uP>0 then units=A(uP) end
   end

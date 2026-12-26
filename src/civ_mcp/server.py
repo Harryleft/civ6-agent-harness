@@ -505,6 +505,10 @@ _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
     ("get_coastal_raid_targets", "unit_id: EntityId", {"json_dump": True}),
     ("get_heroes", "city_id: EntityId", {"json_dump": True}),
     ("get_mode_actions", "unit_id: EntityId", {"json_dump": True}),
+    ("get_formation_production", 'city_id: EntityId, unit_type: Annotated[str, Field(pattern=r"^UNIT_[A-Z0-9_]+$")]', {"json_read": True}),
+    ("train_formation", 'city_id: EntityId, unit_type: Annotated[str, Field(pattern=r"^UNIT_[A-Z0-9_]+$")], '
+     'formation: Literal["corps", "army", "fleet", "armada"], '
+     'method: Annotated[Literal["production", "gold", "faith"], Field(description="Production replaces the queue head. Gold or faith purchases immediately.")]', {}),
     ("get_unit_formations", "unit_id: EntityId", {"json_dump": True}),
     ("set_unit_formation", "unit_id: EntityId, action: str, target_unit_id: EntityId | None = None", {"method": "change_unit_formation", "kw_only": "*"}),
     ("get_pathing_estimate", "unit_id: EntityId, target_x: int, target_y: int", {"narrator": nr.narrate_pathing_estimate}),

@@ -121,16 +121,16 @@ Locale={Lookup=function(v)return v end}
 GameInfo={Units={[0]={Combat=25,RangedCombat=0,UnitType="UNIT_SPEARMAN"}}}
 Map={GetPlotDistance=function(x,y,a,b)return math.abs(x-a)+math.abs(y-b)end}
 PlayersVisibility={[0]={IsVisible=function(_,x)return x<9 end, IsUnitVisible=function(_,u)return u:GetX()~=4 end}}
-local function unit(x) return{GetX=function()return x end,GetY=function()return 0 end,
+local function unit(x,owner) return{GetOwner=function()return owner end,GetX=function()return x end,GetY=function()return 0 end,
  GetType=function()return 0 end,GetCombat=function()return 35 end,GetRangedCombat=function()return 8 end,GetMaxDamage=function()return 100 end,
  GetDamage=function()return 0 end,GetID=function()return x end}end
 local function collection(values)return{Members=function()return ipairs(values)end}end
 Players={[0]={GetDiplomacy=function()return{IsAtWarWith=function(_,id)return id==10 end}end,
- GetCities=function()return collection({})end,GetUnits=function()return collection({unit(0)})end}}
+ GetCities=function()return collection({})end,GetUnits=function()return collection({unit(0,0)})end}}
 for _,id in ipairs({1,10,63})do
  local owner=id
  Players[id]={IsAlive=function()return true end,IsMajor=function()return owner==1 end,
-  GetUnits=function()return collection({unit(2),unit(4),unit(9)})end}
+  GetUnits=function()return collection({unit(2,owner),unit(4,owner),unit(9,owner)})end}
 end
 UI={RequestPlayerOperation=function()error("No mutations")end}
 ''')

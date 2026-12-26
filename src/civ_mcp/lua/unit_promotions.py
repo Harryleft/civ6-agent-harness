@@ -6,6 +6,7 @@ import re
 
 from civ_mcp.lua._helpers import SENTINEL
 from civ_mcp.lua._json_wire import lua_json_encoder
+from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 from civ_mcp.lua.models import PromotionOption, UnitPromotionStatus
 
 
@@ -19,7 +20,7 @@ _ENCODER = lua_json_encoder(
 def build(unit_id: int) -> str:
     if type(unit_id) is not int or unit_id < 0:
         raise ValueError(_INVALID_ID)
-    return _ENCODER + r'''
+    return _ENCODER + LUA_DENSE_LEN + r'''
 local function finite(v)return type(v)=="number" and v==v and math.abs(v)<math.huge end
 local function integer(v)return finite(v) and v==math.floor(v)end
 local function index(v)return integer(v)and v>=0 end
@@ -111,6 +112,25 @@ local ok,result=pcall(function()
    seen[value]=true;acquired[#acquired+1]=row.UnitPromotionType
   end
  end
+ -- UnitPanel reads granted abilities separately from earned promotions.
+ -- Buildings or total combat strength alone cannot identify these grants.
+ local strengthAbilities
+ if info.UnitType=="UNIT_LAHORE_NIHANG" then
+  strengthAbilities=read("nihang_strength_abilities",function()
+   local ids=unit:GetAbility():GetAbilities()
+   local result,seen=A(),{}
+   assert(_denseLen(ids))
+   for _,id in ipairs(ids)do
+    assert(integer(id))
+    local kind=GameInfo.UnitAbilities[id].UnitAbilityType
+    assert(text(kind))
+    if kind:match("^ABILITY_NIHANG_[A-Z_]+_STRENGTH$") and not seen[kind]then
+     seen[kind]=true;result[#result+1]=kind
+    end
+   end
+   table.sort(result);return result
+  end,function(v)return type(v)=="table"end)
+ end
  local busy=read("core_busy",function()return UI.IsGameCoreBusy()end,boolean)
  local after=actor()
  assert(Game.GetLocalPlayer()==owner and Game.GetCurrentGameTurn()==turn
@@ -122,6 +142,7 @@ local ok,result=pcall(function()
    unit_index=requested%65536,unit_type=info.UnitType,x=x,y=y},
   can_offer_promotions=uiAllowed,can_promote_now=currentAllowed,
   ui_candidates=ui,current_candidates=current,promotions=options,
+  nihang_strength_abilities=strengthAbilities,
   moves=moves,xp=xp,xp_needed=xpNeeded,owned_promotions=acquired,core_busy=busy,unknown_fields=unknown}
 end)
 if not ok then result={schema_version=1,status="unknown",requested_unit_id=requested,error=tostring(result),unknown_fields=A({"native.report"})}end
@@ -238,6 +259,15 @@ def parse(lines: list[str], unit_id: int | None = None) -> UnitPromotionStatus:
             "ui.candidates": "ui_candidates", "current.candidates": "current_candidates",
             **{k: k for k in ("moves", "xp", "xp_needed", "owned_promotions", "core_busy")},
         }
+        abilities = value.get("nihang_strength_abilities")
+        if identity["unit_type"] == "UNIT_LAHORE_NIHANG":
+            fields["nihang_strength_abilities"] = "nihang_strength_abilities"
+        if abilities is not None and (
+            identity["unit_type"] != "UNIT_LAHORE_NIHANG" or type(abilities) is not list
+            or any(type(a) is not str or not re.fullmatch(r"ABILITY_NIHANG_[A-Z_]+_STRENGTH", a)
+                   for a in abilities) or len(set(abilities)) != len(abilities)
+        ):
+            raise ValueError("Malformed Nihang strength abilities")
         missing = {label for label, key in fields.items() if value[key] is None}
         for row in rows or []:
             missing.update(f"promotion.{int(row['index'])}.{key}" for key in ("name", "description", "has_promotion")
@@ -261,6 +291,6 @@ def parse(lines: list[str], unit_id: int | None = None) -> UnitPromotionStatus:
             status=value["status"], identity=identity, can_offer_promotions=value["can_offer_promotions"],
             can_promote_now=value["can_promote_now"], ui_candidates=value["ui_candidates"],
             current_candidates=value["current_candidates"], moves=value["moves"], core_busy=value["core_busy"],
-            unknown_fields=unknown)
+            unknown_fields=unknown, nihang_strength_abilities=abilities)
     except (ValueError, TypeError, KeyError, OverflowError) as error:
         return unavailable(unit_id, str(error))

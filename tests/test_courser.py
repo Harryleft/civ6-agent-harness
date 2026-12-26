@@ -13,6 +13,8 @@ def courser_in_zoc(patch=""):
 unitInfo.UnitType='UNIT_COURSER';unitInfo.RangedCombat=0;unitInfo.Range=0;unitInfo.Combat=46
 unit.GetName=function()return '追猎者' end
 movedIntoZOC=true
+GameInfo.UnitAbilities={[7]={UnitAbilityType="ABILITY_IGNORE_ZOC"}}
+unit.GetAbility=function() return {GetAbilities=function() return {7} end} end
 UnitManager.GetReachableTargets=function(actor)
  assert(actor==unit)
  return {16021,16019}

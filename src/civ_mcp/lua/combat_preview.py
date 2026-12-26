@@ -2,13 +2,46 @@ from __future__ import annotations
 
 import re
 
+from civ_mcp.lua._json_wire import LUA_JSON, loads
+from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 from civ_mcp.lua._witness import W_CORE, finite_num, j, one_row
+
+
+# UnitPanel.GetCombatModifierList reads these optional labels per combatant.
+# They explain the native total; never parse or add localized values to it.
+_MODIFIER_GROUPS = (
+    "interceptor", "anti_air", "health", "terrain", "opponent",
+    "modifier", "assist", "promotion", "defenses", "resources",
+)
+_MODIFIER_LUA = LUA_JSON + LUA_DENSE_LEN + r"""
+local function previewGroup(side,name)
+ local key=CombatResultParameters["PREVIEW_TEXT_"..string.upper(name)]
+ local items=key and side[key]
+ if not _denseLen(items) then return nil end
+ local labels=A()
+ for i,item in ipairs(items) do
+  local text=Locale.Lookup(item)
+  if type(text)~="string" or not text:find("%S") then return nil end
+  labels[i]=text
+ end
+ return labels
+end
+local function previewLabels(side)
+ local groups={}
+ for _,name in ipairs(__GROUPS__) do
+  -- Missing or partial groups are unknown. An explicit empty list is evidence.
+  local ok,texts=pcall(previewGroup,side,name)
+  if ok then groups[name]=texts end
+ end
+ return groups
+end
+""".replace("__GROUPS__", "{" + ",".join(map(j, _MODIFIER_GROUPS)) + "}")
 
 
 def binding_context(unit_id: int, x: int, y: int, scope: tuple, token: str) -> str:
     civ, seed, turn, owner = scope
     tok = j(token)
-    return W_CORE + f'''
+    return W_CORE + _MODIFIER_LUA + f'''
 local previewScope={{civ={j(civ)},seed={seed},turn={turn},owner={owner}}}
 local previewActorFacts,previewTargetFacts,previewTargetKind,previewEnemy,previewCity,previewDistrict,previewMode
 local function previewFinite(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
@@ -84,7 +117,14 @@ local function previewBind(enemy,city,district,defHP)
  local facts,kind=previewFacts(enemy,city,district);assert(kind==previewTargetKind,"target kind changed")
  previewSame(facts,previewTargetFacts);assert(defHP==previewTargetFacts[6],"target HP changed before simulation")
 end
-local function previewFinish(mode)
+local function previewFinish(mode,att,def)
+ local labels
+ if att and def then
+  local actor,target=previewLabels(att),previewLabels(def)
+  if next(actor) or next(target) then
+   labels=encode({{attacker=actor,target=target}}):gsub("|","\\\\u007c")
+  end
+ end
  assert(sameScope(previewScope),"world or turn changed or unavailable");assert(UI.IsGameCoreBusy()==false,"core state changed or unavailable")
  assert(attackTargetVisibility({owner},{x},{y})==true,"target visibility changed or unavailable")
  local actor=UnitManager.GetUnit({owner},{unit_id});assert(actor,"original actor unavailable")
@@ -92,13 +132,13 @@ local function previewFinish(mode)
  local enemy,city,district=previewFindTarget();previewBind(enemy,city,district,previewTargetFacts[6])
  previewCheckWar();assert(sameScope(previewScope),"world or turn changed or unavailable")
  local a,t=previewActorFacts,previewTargetFacts
- return table.concat({{"COMBAT_PREVIEW_BINDING",{tok},mode,a[1],a[2],a[3],a[4],a[7],a[8],a[9],previewTargetKind,t[1],t[2],t[3],t[4],t[7],t[8],t[9],a[6],t[6]}},"|")
+ return table.concat({{"COMBAT_PREVIEW_BINDING",{tok},mode,a[1],a[2],a[3],a[4],a[7],a[8],a[9],previewTargetKind,t[1],t[2],t[3],t[4],t[7],t[8],t[9],a[6],t[6],labels}},"|")
 end
 '''
 
 
 def parse_binding(lines: list[str], token: str, unit_id: int, x: int, y: int, owner: int) -> dict | None:
-    p = one_row(lines, 'COMBAT_PREVIEW_BINDING|', 20)
+    p = one_row(lines, 'COMBAT_PREVIEW_BINDING|', (20, 21))
     if not p or p[1] != token or p[2] not in {'MELEE', 'RANGED', 'BOMBARD', 'AIR'} or p[10] not in {'unit', 'city', 'district'}:
         return None
     idx = (3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17)
@@ -111,7 +151,26 @@ def parse_binding(lines: list[str], token: str, unit_id: int, x: int, y: int, ow
     ahp, thp = finite_num(p[18]), finite_num(p[19])
     if ahp is None or thp is None or ahp <= 0 or thp < 0 or (thp == 0 and p[10] == "unit"):
         return None
-    return {'mode': p[2], 'attacker': ent(3, 7) | {'hp': ahp}, 'target': ent(11, 15) | {'kind': p[10], 'hp': thp}}
+    binding = {'mode': p[2], 'attacker': ent(3, 7) | {'hp': ahp}, 'target': ent(11, 15) | {'kind': p[10], 'hp': thp}}
+    if len(p) == 21:
+        if any(line.startswith("COMBAT_PREVIEW_INELIGIBLE|") for line in lines):
+            return None
+        try:
+            labels = loads(p[20])
+        except ValueError:
+            return None
+        if not isinstance(labels, dict) or set(labels) != {"attacker", "target"}:
+            return None
+        for side, groups in labels.items():
+            if not isinstance(groups, dict) or any(
+                name not in _MODIFIER_GROUPS or not isinstance(values, list)
+                or any(not isinstance(text, str) or not text.strip() for text in values)
+                for name, values in groups.items()
+            ):
+                return None
+            if groups:
+                binding[side]["modifier_text"] = groups
+    return binding
 
 
 def parse_refusal(line: str, token: str) -> str | None:

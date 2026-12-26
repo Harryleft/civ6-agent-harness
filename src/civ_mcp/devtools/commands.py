@@ -165,6 +165,8 @@ _SPECS: dict[str, tuple] = {
                  ("growth", "get_city_growth", "Explain native growth turns, housing/amenities and modifier units; no city ID reads all owned cities."),
                  ("yields", "get_city_yields", "Read built-district native yields and current Rationalism conditions; no city ID reads all owned cities."))),
              ("production", "get_city_production", "Read production and currency-specific purchase prices, eligibility and reasons.", (_ECID, _A("--item-type", choices=("UNIT", "BUILDING"), default=S), _A("--item", dest="item_name", default=S, help="Inspect this exact item, including currently unavailable items; pair with --item-type"), _A("--view", choices=("brief", "structured"), default=S))),
+             ("formation-production", "get_formation_production", "Read native training and purchase quotes for one UNIT_* and its formations.", (_ECID, _A("unit_type"))),
+             ("train-formation", "train_formation", "Replace the queue head for production, or spend gold or faith immediately.", (_ECID, _A("unit_type"), _A("formation", choices=("corps", "army", "fleet", "armada")), _A("method", choices=("production", "gold", "faith")))),
              ("set-production", "set_city_production", "Choose one production item.", (_ECID, _A("item_type", choices=("UNIT", "BUILDING", "DISTRICT", "PROJECT")), _A("item_name", help="Native item ID from city production"), _COORDS)),
              ("attack", "city_action", "Fire once at a visible target; requires eligible city defenses.", (_ECID, _ACT("city_action", "attack")), {"action": "attack"}),
              ("silo-strike", "silo_strike", "Use the specified city and silo plot for one explicit strike. No new wars.",

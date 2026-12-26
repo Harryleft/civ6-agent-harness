@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import re
 
-from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, _LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE, _LUA_VISIBLE_UNIT, SENTINEL, _bail, _bail_lua, _lua_get_city, _lua_get_unit
+from civ_mcp.lua._helpers import LUA_GAME_TERMINAL, _LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE, _LUA_UNIT_OWNER_LABEL, _LUA_VISIBLE_UNIT, SENTINEL, _bail, _bail_lua, _lua_get_city, _lua_get_unit
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, valid_cells
 from civ_mcp.lua._query_lib import _BOOL, LUA_CLEAN_BAR, LUA_DENSE_LEN, LUA_INT, end_lua
 from civ_mcp.lua.cities import _production_head
@@ -137,7 +137,7 @@ end
 def build_map_area_query(center_x: int, center_y: int, radius: int = 2, *, resource_lookup=_LUA_KNOWN_RESOURCE + _LUA_VISIBLE_UNIT) -> str:
     return LUA_JSON + end_lua(f"""local cx,cy,r={center_x},{center_y},{radius}
 local me=Game.GetLocalPlayer(); local vis=PlayersVisibility[me]; local rows,emit=rowSink()
-{resource_lookup}
+{resource_lookup}{_LUA_UNIT_OWNER_LABEL}
 local seen={{}}
 for dy=-r,r do for dx=-r,r do
     local plot=Map.GetPlotXYWithRangeCheck(cx,cy,dx,dy,r)
@@ -168,7 +168,7 @@ for dy=-r,r do for dx=-r,r do
                     local units=Players[i]:GetUnits()
                     if units then for _,u in units:Members() do if u:GetX()==x and u:GetY()==y and visibleMapUnit(i,u,x,y) then
                         local e=GameInfo.Units[u:GetType()]; local ut=e and e.UnitType or "UNKNOWN"
-                        local lbl=i==63 and "Barbarian" or Locale.Lookup(PlayerConfigurations[i]:GetCivilizationShortDescription())
+                        local lbl=unitOwnerLabel(i)
                         uParts[#uParts+1]=lbl.." "..ut:gsub("UNIT_","")
                     end end end
                 end end

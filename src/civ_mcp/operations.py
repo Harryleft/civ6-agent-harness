@@ -29,7 +29,7 @@ _w = lambda s: frozenset(s.split())
 _READERS = _w(
     "probe_runtime_action get_runtime_status get_game_snapshot get_decision_context get_city_yields get_city_growth get_city_workforce "
     "search_knowledge search_research get_knowledge get_public_report get_game_overview get_combat_preview get_units get_artifact_choices "
-    "get_unit_status get_air_targets get_wmd_status get_heroes get_mode_actions get_unit_formations get_rock_band_status get_coastal_raid_targets get_scenario_unit_actions get_spies get_cities get_city_production get_map_area get_settle_advisor get_pathing_estimate get_global_settle_advisor "
+    "get_unit_status get_air_targets get_wmd_status get_heroes get_mode_actions get_unit_formations get_rock_band_status get_coastal_raid_targets get_scenario_unit_actions get_formation_production get_spies get_cities get_city_production get_map_area get_settle_advisor get_pathing_estimate get_global_settle_advisor "
     "get_builder_tasks get_empire_resources get_strategic_map get_diplomacy get_tech_civics get_pending_trades get_policies get_notifications "
     "get_pending_diplomacy get_governors get_unit_promotions get_city_states get_pantheon_beliefs get_religion_beliefs get_dedications "
     "get_trade_options get_turn_status get_trade_routes get_trade_destinations get_district_advisor get_wonder_advisor get_purchasable_tiles "
@@ -38,7 +38,7 @@ _MUTATIONS = _w(
     "ack_runtime_result silo_strike set_unit_formation spy_action appoint_governor review_governor_idle assign_governor promote_governor promote_unit send_envoy keep_envoys choose_pantheon "
     "name_rock_band choose_artifact add_belief found_religion upgrade_unit choose_dedication respond_to_trade negotiate_incoming_trade propose_trade propose_peace "
     "set_policies respond_to_diplomacy close_diplomacy_session send_diplomatic_action form_alliance city_action unit_action skip_remaining_units "
-    "set_city_production purchase_item set_research end_turn purchase_tile change_government recruit_great_person patronize_great_person "
+    "set_city_production train_formation purchase_item set_research end_turn purchase_tile change_government recruit_great_person patronize_great_person "
     "reject_great_person open_world_congress queue_wc_votes set_city_focus dismiss_popup run_lua save_game load_save load_game_save "
     "reload_game_save kill_game return_to_main_menu launch_game load_save_from_menu restart_and_load restart_run")
 _DESTRUCTIVE = _w("end_turn run_lua load_save load_game_save reload_game_save kill_game return_to_main_menu launch_game load_save_from_menu restart_and_load restart_run")

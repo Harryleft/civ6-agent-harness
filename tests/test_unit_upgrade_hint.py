@@ -30,7 +30,7 @@ Locale={Lookup=function(value)return value end}
 Map={GetPlotDistance=function()return 99 end}
 UnitCommandTypes={UPGRADE=7};UnitCommandResults={UNIT_TYPE=8}
 UnitManager={CanStartCommand=function(u,command,ui,results)
- assert(u==unit and command==7 and ui==nil and results==true)
+ assert(u==unit and command==7 and ui==false and results==true)
  checks=checks+1;return allowed,{[8]=target}
  end,RequestCommand=function()requests=requests+1;error('hint must not submit')end}
 ''' + patch)

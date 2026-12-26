@@ -23,7 +23,7 @@ end
 
 LUA_PURCHASE_FACTS = LUA_TRADER_CAPACITY + r'''
 local function purchaseNumber(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
-local function purchaseFacts(city,kind,item,currency,withVis,capacity)
+local function purchaseFacts(city,kind,item,currency,withVis,capacity,formation)
  local q={currency=currency,reasons={}}
  local function addR(v,localized)
   table.insert(q.reasons,tostring(v))
@@ -32,7 +32,7 @@ local function purchaseFacts(city,kind,item,currency,withVis,capacity)
  local yr=GameInfo.Yields[currency];if not yr then addR("CURRENCY_UNAVAILABLE");return q end
  q.params={[CityCommandTypes.PARAM_YIELD_TYPE]=yr.Index}
  if kind=="UNIT" then
-  q.formation=MilitaryFormationTypes.STANDARD_MILITARY_FORMATION
+  q.formation=formation or MilitaryFormationTypes.STANDARD_MILITARY_FORMATION
   if q.formation==nil then addR("FORMATION_UNAVAILABLE");return q end
   q.params[CityCommandTypes.PARAM_UNIT_TYPE],q.params[CityCommandTypes.PARAM_MILITARY_FORMATION_TYPE]=item.Hash,q.formation
  else q.params[CityCommandTypes.PARAM_BUILDING_TYPE]=item.Hash end

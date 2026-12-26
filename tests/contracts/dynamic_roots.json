@@ -105,6 +105,7 @@
     "get_diplomacy_sessions",
     "get_district_advisor",
     "get_empire_resources",
+    "get_formation_production",
     "get_game_identity",
     "get_game_overview",
     "get_global_settle_scan",
@@ -215,6 +216,7 @@
     "submit_congress",
     "teleport_to_city",
     "test_trade",
+    "train_formation",
     "upgrade_unit",
     "vote_world_congress",
     "wake_unit",
@@ -541,6 +543,7 @@
     "get_dedications": "get_dedications",
     "get_diplomacy": "get_diplomacy",
     "get_district_advisor": "get_district_advisor",
+    "get_formation_production": "get_formation_production",
     "get_governors": "get_governors",
     "get_great_people": "get_great_people_report",
     "get_heroes": "get_heroes",
@@ -603,6 +606,7 @@
     "set_unit_formation": "change_unit_formation",
     "silo_strike": "silo_strike",
     "skip_remaining_units": "skip_remaining_units",
+    "train_formation": "train_formation",
     "upgrade_unit": "upgrade_unit"
   },
   "mcp_tools": [
@@ -636,6 +640,7 @@
     "get_diplomacy",
     "get_district_advisor",
     "get_empire_resources",
+    "get_formation_production",
     "get_game_overview",
     "get_game_snapshot",
     "get_global_settle_advisor",
@@ -718,6 +723,7 @@
     "silo_strike",
     "skip_remaining_units",
     "spy_action",
+    "train_formation",
     "unit_action",
     "upgrade_unit"
   ],
@@ -954,9 +960,19 @@
       "symbol": "tests/test_formation_options.py::pair"
     },
     {
+      "name": "city",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_formation_production.py::city"
+    },
+    {
       "name": "short_confirmation",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_friendship_confirmation_lua.py::short_confirmation"
+    },
+    {
+      "name": "frigate",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_frigate_targets.py::frigate"
     },
     {
       "name": "fake_launch_seams",

@@ -108,7 +108,8 @@ allowed=false
     state = GameState(conn)
     unit, = asyncio.run(state.get_units())
     assert unit.can_upgrade is False and unit.upgrade_resource is None
-    assert conn.lua.eval('costReads') == 0
+    # A disabled command may still advertise a price. Its optional quote is separate from upkeep.
+    assert conn.lua.eval('costReads') == 1 and conn.lua.eval('requests') == 0
     for compact in (False, True):
         assert 'base upkeep:1 RESOURCE_OIL/turn' in narrate.narrate_units([unit], compact=compact)
     assert unit.base_resource_upkeep == dict(resource='RESOURCE_OIL', amount=1, available=None)

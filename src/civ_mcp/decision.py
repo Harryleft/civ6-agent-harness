@@ -34,6 +34,7 @@ def close_units(units):
         unit.ready_to_move = unit.can_upgrade = unit.needs_promotion = False
         if unit.unit_type == "UNIT_MISSIONARY":
             unit.native_can_spread = False
+        unit.upgrade_target, unit.upgrade_cost, unit.upgrade_resource, unit.upgrade_reasons = "", 0, None, []
         unit.targets, unit.valid_improvements = [], []
         unit.attacks_remaining = unit.ranged_attack = None
         if unit.unit_type in ("UNIT_NATURALIST", "UNIT_CANADA_MOUNTIE"):

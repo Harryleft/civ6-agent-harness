@@ -194,11 +194,17 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
             upgrade = (f" upgrade:{tgt} ({u.upgrade_cost}g)" if tgt else f" upgrade:(target unknown; {u.upgrade_cost}g)") if compact else (
                 f" **CAN UPGRADE to {tgt} ({u.upgrade_cost}g)**" if tgt else f" **CAN UPGRADE (target unknown; {u.upgrade_cost}g)**"
             )
-            if u.upgrade_resource:
-                cost = u.upgrade_resource
-                upgrade += f" [{cost['amount']} {cost['resource']}, stock {cost['available']}]"
         elif u.can_upgrade is None:
             upgrade = " upgrade:unknown"
+        elif u.upgrade_target or u.upgrade_reasons:
+            upgrade = " upgrade blocked"
+            if u.upgrade_target:
+                upgrade += f" to {u.upgrade_target} ({u.upgrade_cost}g)"
+            if u.upgrade_reasons:
+                upgrade += " [" + " / ".join(u.upgrade_reasons) + "]"
+        if u.upgrade_resource:
+            cost = u.upgrade_resource
+            upgrade += f" [{cost['amount']} {cost['resource']}, stock {cost['available']}]"
         moves = f"{number(u.moves_remaining)}/{number(u.max_moves)}"
         rel = (u.religion or "").replace("RELIGION_", "")
         charge_text = (f" park charges:{u.action_charges if u.action_charges is not None else 'unknown'}"
@@ -932,6 +938,8 @@ def narrate_unit_promotions(status: lq.UnitPromotionStatus) -> str:
         return f"Promotion observation unknown (requested unit id:{status.unit_id}): {status.error or 'native facts unavailable'}."
     flag, identity = yes_no_unknown, status.identity or {}
     val = lambda v: "unknown" if v is None else v
+    abilities = status.nihang_strength_abilities
+    strength = "unknown" if abilities is None else ", ".join(abilities) or "none"
     idx_str = lambda vals: "unknown" if vals is None else (",".join(map(str, vals)) if vals else "none (known empty)")
     return render_lines(
         f"Native promotions for {status.unit_type} (id:{status.unit_id}, owner:{identity.get('player_id', 'unknown')}, turn:{identity.get('turn', 'unknown')}):",
@@ -939,6 +947,7 @@ def narrate_unit_promotions(status: lq.UnitPromotionStatus) -> str:
         f"  UI candidate indices: {idx_str(status.ui_candidates)}.",
         f"  Current candidate indices: {idx_str(status.current_candidates)}.",
         f"  References: moves:{val(status.moves)}; XP:{val(status.xp)}/{val(status.xp_needed)}; owned promotions:{val(status.promotion_count)}.",
+        fragment(f"  Nihang strength abilities: {strength}.", status.unit_type == "UNIT_LAHORE_NIHANG"),
         fragment(f"  Acquired: {', '.join(status.owned_promotions or [])}.", bool(status.owned_promotions)),
         section(None, status.promotions or [], lambda p: f"  {p.name or p.promotion_type} ({p.promotion_type}, index:{p.index}): UI candidate:{flag(p.ui_candidate)}, current candidate:{flag(p.current_candidate)}, owned:{flag(p.has_promotion)}, selectable now:{flag(p.can_select_now)}; {p.description or 'description unknown'}"),
         fragment(f"  Unknown fields: {', '.join(status.unknown_fields or [])}.", bool(status.unknown_fields)),
