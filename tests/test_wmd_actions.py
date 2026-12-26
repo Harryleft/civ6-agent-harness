@@ -301,6 +301,21 @@ end
     assert conn.lua.eval("#submissions") == 0
 
 
+def test_disabled_jet_bomber_keeps_identity_but_cannot_select_a_device_or_target(conn):
+    conn.lua.execute("""
+GameInfo.Units[15].UnitType='UNIT_JET_BOMBER'
+UnitManager.CanStartOperation=function(a,op,n,p) return p==true,{} end
+UnitManager.GetOperationTargets=function() error("disabled") end
+""")
+    report = json.loads(asyncio.run(server.get_wmd_status(conn.ctx)))
+    actor, = report["units"]
+    assert report["status"] == "observed" and actor["unit_type"] == "UNIT_JET_BOMBER"
+    assert actor["can_start"] == {"nuclear_strike": False, "thermonuclear_strike": False}
+    assert actor["visible_targets"] == {"nuclear_strike": [], "thermonuclear_strike": []}
+    assert "TYPE_INELIGIBLE" in conn.strike()
+    assert conn.lua.eval("#submissions") == 0
+
+
 def test_unreadable_target_list_preserves_the_other_device_and_eligibility(conn):
     conn.lua.execute("""
 UnitManager.GetOperationTargets=function(a,op,p)

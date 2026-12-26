@@ -176,6 +176,13 @@ def test_unit_launched_icbm_without_started_event_reconciles_after_lost_reply(co
     assert conn.game.pending_action_summary is None and conn.lua.eval("#submissions==1")
 
 
+def test_matched_queue_receipt_works_when_started_listener_is_unavailable(conn):
+    report = launch(conn, "Events.UnitOperationStarted=nil", unit=True)
+    assert "WMD_INTERCEPTED|nuclear_strike|unit:196608" in report
+    assert "delivery:UNIT_ICBM|anti_air_damage:67" in report
+    assert conn.lua.eval("#submissions") == 1
+
+
 def test_jet_bomber_damaged_by_sam_can_still_detonate_without_started(conn):
     report = launch(conn, """
 GameInfo.Units[15].UnitType='UNIT_JET_BOMBER'

@@ -4,7 +4,7 @@
 
 首批单位　·　支援与末日机甲　·　`UNIT_MOBILE_SAM`
 
-防空导弹车随陆军机动，为一格内的单位提供防空与防核掩护。回合报告分别记录参战、敌机受损、击落、洲际导弹拦截和可见爆点。
+防空导弹车随陆军机动，为一格内的单位提供防空与防核掩护。回合报告区分防空参战、敌机受损、击落、导弹拦截、空投受阻和可见爆点。
 
 **确认边界**
 
@@ -14,9 +14,11 @@
 - 实机 T186（phaseD #109–144）中，本方发射井普通核攻击在动画期间待核，结束后复查原请求返回 `WMD_INTERCEPTED`。同井热核攻击（#147–162）由同车拦截，库存 3→2，目标辐射仍为 0。防守方跨回合路径仅经离线验证。
 - phaseE #16 库存 2→1 后仍报未知。phaseF #49–64 复测中，热核导弹受阻时防空输出为 91，`WMD_STATUS` 为 `WMDStatus.WMD_FAIL_ATTACKER_LOW_HEALTH`。这一状态与此前 100 点拦截一致，两格外引爆时则为 `WMD_OK`。
 - 修复后在原存档复测（phaseG #34–73）。防空导弹车 10747935 先后造成 91、100 点防空输出。热核与普通核发射均直接确认拦截，辐射维持 0。车辆移到两格外，同一井再次发射后确认引爆，辐射变为 10。
-- 核对 `Combat`、`CombatVisBegin` 的洲际导弹类型、普通核或热核装置、目标和双方身份，结束事件仅核对角色。仅当结算为攻击方生命不足、本车防空输出为正且未超上限、目标可见、前后无辐射且未见引爆时才报告拦截。本方发射还核对发射井、城市命令中的区域编号、库存减少一枚和可见拦截车，返回 `WMD_INTERCEPTED`。
-- 默认拦截提示缺少单位编号。仅有提示、库存减少或缺少爆点时，单车战果未知。其他投送方式和已有辐射的目标缺少同等证据。
-- 缺少逐格防空覆盖清单。邻格就位不能证明本车参战。普通空袭的 `CombatVisEnd.wmdType` 也可能为 0，不能据此认定核攻击。
+- `unit wmd-status` 按单位及装置列出 `can_start` 和 `visible_targets`。坐标对只包含当前可见、地块资格通过且不会触发新战争的目标。空列表表示没有符合条件的地块，`null` 表示读取不完整。phaseH #22–49、#97、#115–136 核实了原生资格的多返回值、同一目标的射程差异及受伤后的资格变化。
+- 实机 T186（phaseH #58–67、#103–109）中，核潜艇发射普通核与热核导弹，`ICBM` 的攻击方为单位，导弹车均输出 67，装置各消耗一枚，目标辐射为 0。井射攻击方为城市区域，两者分别核对单位编号和发射井位置。
+- 空投使用 `AIR` 角色。phaseH #73–85 喷气式轰炸机受损 42 点仍引爆。#145–157 轰炸机遭 61 点防空输出，投送失败且阵亡。#163–175 喷气式轰炸机遭 41 点防空输出，热核投送失败但剩余 14 点生命。阵亡另需同场击杀来源、移除事件和原槽为空。
+- `Combat` 与 `CombatVisBegin` 核对投送类型、装置、目标和双方身份，结束事件仅核对角色。拦截要求攻击方生命不足、防空输出有效、目标可见、前后无辐射且未引爆。本方另核对库存减少一枚及操作回执。单位缺少开始事件时须有对应入队索引及结束哈希。`WMD_INTERCEPTED` 报告拦截者、投送方式与防空输出，`WMD_CONFIRMED` 报告引爆或辐射增加。
+- 默认拦截提示没有单位编号，逐格防空覆盖清单也未见独立回执，**引擎未提供独立证据**。仅凭邻格就位、库存减少、回放结束时的 `wmdType` 或缺少爆点均不能判定拦截。已有辐射目标的拦截样本不足，保留未知。
 
 实线为离线验证或实机观测，虚线为静态规则或引擎结算，粗线为证据不足。实机范围见确认边界。
 
@@ -41,10 +43,15 @@ flowchart TD
     s16["本车击落来袭飞机"]
     s17["本车输出未知"]
     s18["本车防空伤害已核实"]
-    s19["普通核或热核导弹<br/>与防空车匹配"]
+    s19["核武投送与防空车匹配"]
     s20["本车拦截洲际导弹"]
     s21["本方发射受阻"]
     s22["等待拦截动画结束"]
+    s23["可见单位投送目标"]
+    s24["本车阻止空投"]
+    s25["投送受阻，飞机存活"]
+    s26["投送受阻，飞机阵亡"]
+    s27["逐格掩护范围未知"]
     s0 -->|"本方名册或防空炮升级<br/>已核实"| s1
     s0 -->|"外军可见且有防空能力"| s2
     s1 -->|"护卫事件与双方状态匹配"| s3
@@ -61,16 +68,24 @@ flowchart TD
     s8 -->|"无匹配回执，不推定成败"| s10
     s1 -->|"回合间精确匹配战报"| s13
     s1 -->|"引爆时地块可见"| s14
-    s13 -->|"仅提示，无单位编号"| s10
+    s13 ==>|"战报无车辆编号<br/>引擎未提供独立证据"| s10
+    s8 ==>|"逐格覆盖清单<br/>引擎未提供独立证据"| s27
     s8 -->|"核结算与回放起始匹配"| s19
-    s19 -->|"攻击方生命不足，防空伤害有效<br/>回放结束且无引爆或辐射"| s20
-    s2 -->|"核结算匹配可见敌车"| s19
+    s19 -->|"井射或潜射导弹受阻<br/>核实无引爆或辐射"| s20
+    s19 -->|"空投失败且本车防空有效<br/>核实无引爆或辐射"| s24
+    s2 -->|"井射结算匹配可见敌车"| s19
+    s2 -->|"单位、装置、地块获准"| s23
+    s23 -->|"潜射或空投匹配敌车"| s19
     s19 -->|"本方已发射，动画未结束"| s22
     s22 -->|"复查原请求，敌车拦截<br/>库存减一且无爆点或辐射"| s21
     s19 -->|"井与命令匹配，敌车拦截已核实"| s21
     s19 -->|"角色冲突或结算状态缺失"| s10
     s22 -->|"结束后证据不足"| s10
-    s8 ==>|"其他投送方式待证"| s10
+    s19 -->|"单位入队与结束匹配<br/>消耗且未引爆，拦截已核实"| s21
+    s21 -->|"空投后原机仍在册"| s25
+    s21 -->|"击杀来源、移除与空槽匹配"| s26
+    s19 -->|"空投受损仍引爆"| s14
+    s8 ==>|"已有辐射，拦截样本不足"| s10
     s14 -->|"仅记录爆点，不判本车成败"| s10
     s9 -->|"同次回放可见敌机受损"| s15
     s9 -->|"阵亡来源匹配且原槽为空"| s16
@@ -81,6 +96,6 @@ flowchart TD
     s11 -->|"独立阵亡事件匹配且无冲突"| s12
 ```
 
-游戏规则与界面　`Units.xml:747–748,839` · `UnitAbilities.xml:432,531` · `Vanilla_zh_Hans_CN.xml:47315–47316` · `UnitPanel.lua:3193–3199` · `UnitFlagManager.lua:1558,1739–1745` · `StatusMessagePanel.lua:35–42,227–229` · `Combat_Text.xml:122–123` · `CivRoyaleScenario_Announcer.lua:93,131`
+游戏规则与界面　`WorldInput.lua:2134–2144,2183–2190` · `UnitPanel.lua:638–645` · `Units.xml:747–748,839` · `UnitAbilities.xml:432,531` · `Vanilla_zh_Hans_CN.xml:47315–47316` · `UnitPanel.lua:3193–3199` · `UnitFlagManager.lua:1558,1739–1745` · `StatusMessagePanel.lua:35–42,227–229` · `Combat_Text.xml:122–123` · `CivRoyaleScenario_Announcer.lua:93,131`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [icbm.py](../../src/civ_mcp/lua/icbm.py) · [wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_defence.py](../../tests/test_air_defence.py) · [test_sam_interturn.py](../../tests/test_sam_interturn.py) · [test_sam_icbm.py](../../tests/test_sam_icbm.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [icbm.py](../../src/civ_mcp/lua/icbm.py) · [wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_defence.py](../../tests/test_air_defence.py) · [test_sam_interturn.py](../../tests/test_sam_interturn.py) · [test_sam_icbm.py](../../tests/test_sam_icbm.py) · [test_wmd_actions.py](../../tests/test_wmd_actions.py)
