@@ -5,6 +5,7 @@ import re
 
 from civ_mcp.lua._helpers import _LUA_KNOWN_RESOURCE, SENTINEL
 from civ_mcp.lua._json_wire import valid_cells
+from civ_mcp.lua.admiral_effects import LUA_HISTORY
 from civ_mcp.lua.government_conditions import LUA_GOVERNMENT_CONDITIONS
 from civ_mcp.lua.installments import LUA_INSTALLMENTS, installments
 from civ_mcp.lua.query_support import json_query_header, parse_json_observation
@@ -210,7 +211,7 @@ if type(moments)=="table" and moments~=NULL then
  data.moments=rows
 else data.moments=NULL end
 ''',
-    "great-people-history": r'''
+    "great-people-history": LUA_HISTORY + r'''
 local timeline=read("great_people.past_timeline",function()return Game.GetGreatPeople():GetPastTimeline()end)
 if type(timeline)=="table" and timeline~=NULL then
  for _,entry in ipairs(timeline)do
@@ -222,6 +223,7 @@ if type(timeline)=="table" and timeline~=NULL then
         payment_method=NULL,payment_amount=NULL})
   end
  end
+ if not pcall(admiralHistory) then missing("admiral.rules") end
  data.people=rows;data.payment_history="The native past timeline does not establish currency or actual historical payment"
 else data.people=NULL end
 ''',

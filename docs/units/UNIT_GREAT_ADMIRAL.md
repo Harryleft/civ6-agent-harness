@@ -4,11 +4,14 @@
 
 首批单位　·　伟人　·　`UNIT_GREAT_ADMIRAL`
 
-海军统帅可按许可转往己方城市或港口。退役后另查舰队编制、经验、新舰、科技、使者与资源变化。
+海军统帅可按许可转往己方城市或港口。退役后可查舰队编制、经验、新舰、科技、使者与资源变化，也可跨回合核对本方修正和军舰能力。
 
 **确认边界**
 
-- 资源读数上升不能单独证明收益来源或未来到账金额。舰船被动收益、全军长期修正与延迟变化仍未知。
+- `great-person history` 按当前页本方统帅的主动规则查长期修正。招募记录不能证明已退役。以雷夫的视野增益为例，`instances` 记录本方修正的启用状态、归属对象类型、作用对象总数及本方对象。`naval_unit_ids` 独立列出持有对应能力的本方军舰完整编号。
+- 同一会话再次查询时，`previous` 保留同局同人物上一个有完整读数的回合。停用、未见实例和读取失败分别表示为 `active=false`、`[]` 和 `null`。一次授予后实例未见，舰船仍可能持有能力。
+- 引擎对象编号不能直接对应军舰编号。两次读数不能证明期间持续生效或最终战斗收益。资源上升也不能单独证明收益来源或未来到账金额。
+- 秦岛局 `games/2026-12-24-qin-island/runs/2026-12-24-first/evidence/contestant/evidence.jsonl` 第 717、2022 行分别记录 T104 雷夫、T198 鲍勃里斯激活且次数归零，均未测量奖励。
 
 实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。图中结论未经实机验证。
 
@@ -26,9 +29,14 @@ flowchart TD
     s9["身份或回合失效，停止确认"]
     s10["激活及最后一次消耗已确认"]
     s11["同格军舰编队或经验变化"]
-    s12["长期加成归因未知"]
+    s12["连续生效与实际收益未知"]
     s13["核对新舰、科技或使者"]
     s14["读回资源变化"]
+    s15["核对本方人物的长期修正"]
+    s16["本方实例和作用对象"]
+    s17["持有能力的军舰编号"]
+    s18["比较不同回合的读数"]
+    s19["保留已知项，其余待查"]
     s0 -.->|"引擎分配个人与出现位置"| s1
     s1 -->|"读取完整单位编号、<br/>个人与类别"| s2
     s2 -->|"单独读取被动范围与<br/>退役高亮"| s3
@@ -46,11 +54,18 @@ flowchart TD
     s7 -->|"个人激活、移除及双重缺席"| s10
     s8 -->|"补齐原个人事件，<br/>无重复提交"| s10
     s10 -->|"同一军舰组成舰队、<br/>无敌舰队或经验增加"| s11
-    s10 ==>|"缺少长期加成的独立证据"| s12
+    s10 -->|"另查伟人历史"| s15
+    s15 -->|"按主动修正和所属玩家查实例"| s16
+    s15 -->|"按授予的能力查现役军舰"| s17
+    s15 -->|"回合变化或一侧缺读"| s19
+    s19 -->|"重新查询同一人物"| s15
+    s16 -->|"区分启用、停用和未见"| s18
+    s17 -->|"核对新增或不再持有"| s18
+    s18 ==>|"缺逐舰归因或结算证据"| s12
     s10 -->|"人物奖励匹配且有可比读数"| s13
     s10 -->|"按人物核对积累速率或<br/>可见资源数量"| s14
 ```
 
-游戏规则与界面　`GreatPeople_Admirals.xml` · `SelectedUnit.lua` · `UnitPanel.lua`
+游戏规则与界面　`GreatPeople_Admirals.xml` · `Expansion2_GreatPeople_Admirals.xml` · `UnitSupport.lua` · `SelectedUnit.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[great_person_rewards.py](../../src/civ_mcp/lua/great_person_rewards.py) · [great_person_pool.py](../../src/civ_mcp/lua/great_person_pool.py) · [test_master_actions.py](../../tests/test_master_actions.py)
+仓库实现与验证　[great_person_rewards.py](../../src/civ_mcp/lua/great_person_rewards.py) · [great_person_pool.py](../../src/civ_mcp/lua/great_person_pool.py) · [test_master_actions.py](../../tests/test_master_actions.py) · [admiral_effects.py](../../src/civ_mcp/lua/admiral_effects.py) · [test_admiral_history.py](../../tests/test_admiral_history.py)

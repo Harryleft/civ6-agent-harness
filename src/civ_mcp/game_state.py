@@ -27,7 +27,7 @@ from civ_mcp.end_turn import TurnProgress
 from civ_mcp.gate import Gate
 from civ_mcp.game_lifecycle import DiplomacyViewCleanup, PopupAttempt
 from civ_mcp.lua import (
-    air_actions, archaeology, cities, city_decisions, coastal_raid, combat_preview, contribution, convert_barbarians, diplomacy_close, espionage, formation_production,
+    admiral_effects, air_actions, archaeology, cities, city_decisions, coastal_raid, combat_preview, contribution, convert_barbarians, diplomacy_close, espionage, formation_production,
     gdr_sacrifice, great_people, inquisition, map as map_queries, mode_actions, mode_reports, national_parks, notifications, pillage, priority_target, public_reports, rebase,
     guru, relationships, scenario_actions, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, rock_band_name, route_pillage, spread_followers,
     military_engineer, spy_assignments, tile_actions, trade_origins, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
@@ -162,6 +162,7 @@ class GameState:
 
     def _clear_world_caches(self) -> None:
         self._archaeology_history = archaeology.SessionHistory()
+        self._admiral_samples = {}
         self._last_snapshot: lq.TurnSnapshot | None = None
         self._game_identity: tuple[str, int] | None = None
         self._local_player_id = 0
@@ -630,7 +631,10 @@ end
         except (LuaError, OSError, TimeoutError, ValueError) as error: return {"status": "unknown", "data": None, "error": str(error)}
 
     async def get_public_report(self, section: str, **options) -> dict:
-        return await self._guarded_report(lambda: public_reports.build(section, **options), lambda l: public_reports.parse(l, section=section), state="InGame")
+        report = await self._guarded_report(lambda: public_reports.build(section, **options), lambda l: public_reports.parse(l, section=section), state="InGame")
+        if section == "great-people-history" and report.get("data"):
+            await admiral_effects.observe(self, report)
+        return report
     async def get_air_targets(self, unit_id: int, action: str) -> dict:
         return await self._guarded_report(lambda: air_actions.build_targets(unit_id, action),
                                           lambda rows: air_actions.parse_targets(rows, unit_id, action))
