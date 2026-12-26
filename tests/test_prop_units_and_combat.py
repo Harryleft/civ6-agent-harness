@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import math
 
-from hypothesis import given, settings, strategies as st
+from hypothesis import example, given, settings, strategies as st
 from lupa.lua51 import LuaRuntime
 
 from civ_api import combat_preview, pillage, tile_actions, unit_promotions
@@ -20,23 +20,26 @@ from civ_api import combat_preview, pillage, tile_actions, unit_promotions
 @given(
     token=st.sampled_from(["tok1", "tok2"]),
     row_token=st.sampled_from(["tok1", "tok2", "bad"]),
-    mode=st.sampled_from(["MELEE", "RANGED", "BOMBARD", "INVALID"]),
+    mode=st.sampled_from(["MELEE", "RANGED", "BOMBARD", "AIR", "INVALID"]),
     owner=st.integers(min_value=0, max_value=10),
     row_owner=st.integers(min_value=0, max_value=10),
     unit_id=st.integers(min_value=1, max_value=200),
     target_owner=st.integers(min_value=0, max_value=70),
-    target_kind=st.sampled_from(["unit", "city", "district"]),
+    target_kind=st.sampled_from(["unit", "city", "district", "building"]),
     x=st.integers(min_value=0, max_value=40),
     y=st.integers(min_value=0, max_value=40),
     actor_hp=st.sampled_from(["100", "50.5", "0", "-1", "nan", "inf"]),
     target_hp=st.sampled_from(["100", "12.5", "0", "-5", "nan"]),
     duplicate=st.booleans(),
 )
+@example("tok1", "tok1", "MELEE", 0, 0, 1, 1, "district", 0, 0, "100", "100", False)
+@example("tok1", "tok1", "AIR", 0, 0, 1, 1, "district", 0, 0, "100", "0", False)
+@example("tok1", "tok1", "MELEE", 0, 0, 1, 1, "unit", 0, 0, "100", "0", False)
+@example("tok1", "tok1", "MELEE", 0, 0, 1, 1, "building", 0, 0, "100", "100", False)
 @settings(max_examples=150, deadline=None)
-def test_combat_preview_parse_binding_enforces_exact_scope_and_positive_finite_hp(
+def test_combat_preview_parse_binding_enforces_exact_scope_and_target_hp(
     token, row_token, mode, owner, row_owner, unit_id, target_owner, target_kind, x, y, actor_hp, target_hp, duplicate
 ):
-    """parse_binding accepts only a unique binding row matching token, owner, unit_id, hostile target, coords, and positive finite HP."""
     line = "|".join([
         "COMBAT_PREVIEW_BINDING", row_token, mode,
         str(row_owner), str(unit_id), "1", "1", str(row_owner), "10", "1",
@@ -57,17 +60,18 @@ def test_combat_preview_parse_binding_enforces_exact_scope_and_positive_finite_h
     valid = (
         not duplicate
         and row_token == token
-        and mode in {"MELEE", "RANGED", "BOMBARD"}
-        and target_kind in {"unit", "city"}
+        and mode in {"MELEE", "RANGED", "BOMBARD", "AIR"}
+        and target_kind in {"unit", "city", "district"}
         and row_owner == owner
         and target_owner != owner
         and 0 <= target_owner <= 63
         and pos_finite(actor_hp)
-        and pos_finite(target_hp)
+        and (pos_finite(target_hp) or (target_kind in {"city", "district"} and target_hp == "0"))
     )
     if valid:
         assert parsed is not None
         assert parsed["mode"] == mode
+        assert parsed["target"]["kind"] == target_kind
         assert parsed["attacker"]["id"] == unit_id
         assert (parsed["target"]["x"], parsed["target"]["y"]) == (x, y)
     else:
