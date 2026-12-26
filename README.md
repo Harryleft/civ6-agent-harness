@@ -58,7 +58,7 @@ https://github.com/Harryleft/civ6-agent-harness
 
 想试试截图里的开局？选 **2**。你也可以直接查看[基准存档说明](fixtures/saves/README.md)。
 
-用 `uv run --locked civ6 debug --offline` 离线查看[命令指南](docs/cli.md)。单位行动的前提与结果见[回执说明](docs/cli/units.md)和[状态图册](docs/units/README.md)。
+用 `uv run --locked civ6 debug --offline` 离线查看[命令指南](docs/cli.md)。排产、区域购买与维修见[城市状态图](docs/cli/cities.md)。单位行动的前提与结果见[回执说明](docs/cli/units.md)和[状态图册](docs/units/README.md)。
 
 ## 已跑过的 AI 对局
 

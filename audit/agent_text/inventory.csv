@@ -3,8 +3,8 @@ path,bytes,content_bytes,sha256,role,symlink_to,restates_code,mechanically_enfor
 AGENTS.md,49,49,bb818301c7e313770d652c5e9954294b0bbb56829f5e7e26f3d811a249c4207d,operational,,0,1,0
 CLAUDE.md,9,49,bb818301c7e313770d652c5e9954294b0bbb56829f5e7e26f3d811a249c4207d,operational,AGENTS.md,0,0,0
 GEMINI.md,9,49,bb818301c7e313770d652c5e9954294b0bbb56829f5e7e26f3d811a249c4207d,operational,AGENTS.md,0,0,0
-README.en.md,6333,6333,2d4a7c502bc9138259eb3fb766c7682101eff11dd0dc9cdbc00a10ab9818d4dd,reference,,21,4,26
-README.md,6140,6140,84cd2ec7b68d04df8c6f2b8c55d6914f3257e572bdcc10b75f0de68cfd28ede1,reference,,19,3,31
+README.en.md,6400,6400,ec76eaccec75908a39ba31d553211bd2bb4b8e3f9d15b3bbf06ab8ccd7d8b750,reference,,21,4,26
+README.md,6213,6213,e4ec267c2f177ea0aeecbe908c7018b2b47bdc81ae0838bdd7ad5877b56d0e85,reference,,20,3,31
 docs/acceptance/2026-10-17-architecture-deepening.md,4669,4669,6cf17bbf572bfb77c22d096f800e0d93f9e8b34ecac61a63eec7152ee2f793e4,historical_evidence,,4,10,18
 docs/acceptance/2026-10-17-civ6-knowledge.md,5158,5158,4098fdafe90cbd4c4d0b62f72a3337ea02ca2f26166aa898ff2e39a1472aece1,historical_evidence,,11,9,28
 docs/acceptance/2026-10-17-knowledge-expansion.md,3359,3359,60545514d9177b5af2dd7a3fb70cf34eef7d2bf1fb86474a62e9fd717f00eedc,historical_evidence,,12,2,15
@@ -47,9 +47,10 @@ docs/acceptance/2026-12-12-prince-seven/runtime.md,3134,3134,3b2976b94b27c5a3e2a
 docs/acceptance/2026-12-12-prince-seven/sampling.md,7784,7784,f7860c00ef98f501053c10a1ade71883d96883e97e0bac082492da6b06fc916c,historical_evidence,,31,1,12
 docs/acceptance/2026-12-13-planning-live/README.md,2926,2926,4fd94fb8db8cfa525ad288a7b343422bd003b999b8272a2e4969511850c82da2,historical_evidence,,7,2,21
 docs/acceptance/README.md,4213,4213,4f10698d2a6b59cfdb3d1623b2de8c77eae4f18d87348034153fe6368d9e6816,historical_evidence,,17,9,2
-docs/cli.md,3157,3157,a83fdbfc0f5203502f4d1881e4b3785e608c286fb80683c80ef7105a99839764,reference,,27,2,10
+docs/cli.md,3498,3498,a8b040103d8c24bb412683122061d73f7e5d59f14bc4174d56e18764a7cb78fa,reference,,30,2,10
+docs/cli/cities.md,5669,5669,a03134213112c75f0e2b2af7406b1af283720ad01bab365cf5d1246e755f0323,reference,,20,7,16
 docs/cli/spies.md,10703,10703,6255555f3b4abcf6018b555537f0d393ad6392e80da6b84954b9ebc3bae86cc1,reference,,50,16,44
-docs/cli/units.md,12861,12861,d15e1b1e8ba9316774da9be9792b8bfe3b2c05b7f2a9534df3716fdeefa219aa,reference,,23,27,39
+docs/cli/units.md,12946,12946,157d95afeeade7c495bee511d1193d516168deac931f37342ef5db37bcd97062,reference,,22,28,39
 docs/installation.md,3757,3757,94991a4231cc43b4343cc62a6e378c15ed4f4099260f27213dcfb90f70ee716a,reference,,17,7,10
 docs/planning/README.md,14562,14562,11819026fd1d05eb1e09f14413c81f916be92fc15c8173ce019a6b0f5914d0fb,architecture_spec,,45,15,70
 docs/planning/victory.md,9709,9709,f0a719cebd41d2a6c711198c09f61eab9ecfd494ff42373dddb827618eb5fc08,architecture_spec,,18,12,40

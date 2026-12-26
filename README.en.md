@@ -60,7 +60,7 @@ Once the game starts, tell me where you'd settle the first city and why.
 
 Want the same start as the game above? Pick **2**. [Starting saves (in Chinese)](fixtures/saves/README.md)
 
-Explore commands offline with `uv run --locked civ6 debug --offline`. See the [CLI guide](docs/cli.md), [unit actions and receipts](docs/cli/units.md) and [unit state diagrams](docs/units/README.md) (in Chinese).
+Explore commands offline with `uv run --locked civ6 debug --offline`. See the [CLI guide](docs/cli.md), [city queues, repairs and district purchases](docs/cli/cities.md), [unit actions and receipts](docs/cli/units.md) and [unit state diagrams](docs/units/README.md) (in Chinese).
 
 ## AI victories
 

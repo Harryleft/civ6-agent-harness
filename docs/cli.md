@@ -28,11 +28,15 @@ quit
 | `game decision --include research` | 读取决策事实和研究选项，不启动求解器 |
 | `game plan --focus tech --nodes 2000` | 重新读取局面，在本地比较可选科技 |
 | `game plan --focus city:65536` | 比较指定城市的生产选择，请换成本局的城市 ID |
+| `city queue 65536` | 查看生产队列与版本，编辑时保留其他订单 |
+| `city district 65536 DISTRICT_CAMPUS` | 先看学院候选地块，再用 `city district-quote` 按币种核价 |
 | `spy status` | 读取间谍名册、去向、任务和可用名额 |
 | `spy history` | 查看当前分支里的派遣、逃脱、晋升、被俘和结算证据 |
 | `spy plan` | 列出可选任务，给出估值后比较多人分配方案 |
 
 模型可自行决定是否求解和采纳。查看返回事件的 `plan` 字段，默认按较早完成评分。求解器不提交操作。离线复算使用 `civ6 plan 文件路径`，参数见[按需比较](planning/README.md#按需比较)。
+
+[城市生产与购买状态图](cli/cities.md)说明整队编辑、区域选址、金币与信仰购买、续建和修复的确认条件。
 
 在[单位状态图](units/README.md)里按单位查行动条件、失败分支和结果。命令用法见[单位查询、行动与确认](cli/units.md)。
 

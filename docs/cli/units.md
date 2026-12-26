@@ -87,7 +87,7 @@ unit paradrop 851974 18 18 --dry-run
 | `great-person history` | 核对[海军统帅](../units/UNIT_GREAT_ADMIRAL.md)的本方修正和逐舰启用的能力。缺少招募记录时可查匹配的本方修正，不能据此推断招募或退役经过 |
 | `unit artifact-choices` | 核对[考古学家](../units/UNIT_ARCHAEOLOGIST.md)的出土、入藏与同馆名单。单人且馆藏不受其他变化影响时，`conditional_digs` 按空槽扣除本人的待选普通文物。多人共用 `museum_unreserved`，扣除待选预留且不分摊个人次数。满馆时 `removed_peers` 列出同次确认离场的其他同馆人 |
 | `unit formations ID` | 查询候选搭档。若观察到成组事件且双人身份仍吻合，另列当前护卫和成组回合 |
-| `city formation-production CITY UNIT_INFANTRY` | 查询生产和购买报价。用 `city train-formation CITY UNIT_INFANTRY corps production` 指定生产军团。排队成功后仍需等待完工 |
+| `city formation-production CITY UNIT_INFANTRY` | 查询生产和购买报价。用 `city train-formation CITY UNIT_INFANTRY corps production` 指定生产军团。只替换队首并核对编制与队尾，排队成功后仍需等待完工。参见[城市生产与购买](cities.md) |
 | `unit mode-actions ID`、`unit scenario-actions ID` | 读取当前模式或情景提供的原生命令、条件和目标 |
 | `city heroes CITY` | 读取已发现英雄、奉献项目和起源城市召回条件 |
 
