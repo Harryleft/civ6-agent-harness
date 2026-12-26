@@ -161,6 +161,7 @@ class GameState:
         self.reset_session()
 
     def _clear_world_caches(self) -> None:
+        self._archaeology_history = archaeology.SessionHistory()
         self._last_snapshot: lq.TurnSnapshot | None = None
         self._game_identity: tuple[str, int] | None = None
         self._local_player_id = 0
@@ -584,7 +585,25 @@ end
     async def get_trade_destinations(self, unit_index: int) -> list[lq.TradeDestination]:
         return await self._query(lq.build_trade_destinations_query(unit_index),
                                  lambda rows: lq.parse_trade_destinations_response(rows, expected_unit=unit_index))
-    async def get_artifact_choices(self) -> str: return "\n".join(await self._query(archaeology.build_choices()))
+    async def get_artifact_choices(self) -> str:
+        lines = await self._query(archaeology.build_choices(_scope_probe("ARCHAEOLOGY_SCOPE")))
+        scope_rows = [line for line in lines if line.startswith("ARCHAEOLOGY_SCOPE|")]
+        if len(scope_rows) != 2 or scope_rows[0] != scope_rows[1]:
+            return "ERR:ARTIFACT_CHOICES_UNKNOWN|Scope changed or incomplete"
+        try:
+            scope = _ActionScope.from_fields(*scope_rows[0].split("|")[1:])
+        except (TypeError, ValueError):
+            return "ERR:ARTIFACT_CHOICES_UNKNOWN|Scope unavailable"
+        self._archaeology_history.observe(scope)
+        report = []
+        for line in lines:
+            if line.startswith("ARCHAEOLOGY_SCOPE|"):
+                continue
+            if match := re.match(r"ARCHAEOLOGIST\|unit:([0-9]+)\|", line):
+                line += self._archaeology_history.summary(int(match[1]))
+            report.append(line)
+        return "\n".join(report)
+
     async def get_dedications(self) -> lq.DedicationStatus: return await self._query(lq.build_dedications_query(), lq.parse_dedications_response)
     async def get_district_advisor(self, city_id: int, district_type: str) -> list[lq.DistrictPlacement] | str:
         return await self._action_advice(lq.build_district_advisor_query(city_id, district_type), lq.parse_district_advisor_response, city_id)
@@ -672,8 +691,15 @@ end
         return options
 
     async def get_unit_status(self, unit_id: int) -> dict:
-        return await self._guarded_report(lambda: unit_status.build(unit_id),
-                                          lambda rows: unit_status.parse(rows, unit_id), state="InGame")
+        report = await self._guarded_report(lambda: unit_status.build(unit_id),
+                                            lambda rows: unit_status.parse(rows, unit_id), state="InGame")
+        data = report["data"]
+        if data and data["unit_type"] == "UNIT_ARCHAEOLOGIST":
+            self._archaeology_history.observe(_ActionScope(data["civ"], data["seed"], data["turn"], data["owner"]))
+            data.update(self._archaeology_history.counts(unit_id))
+            report["unknown_fields"].append("remaining_digs")
+            report["status"] = "partial"
+        return report
 
     async def get_unit_promotions(self, unit_id: int) -> lq.UnitPromotionStatus:
         try: return unit_promotions.parse(await self.conn.execute_in_named_state("InGame", unit_promotions.build(unit_id)), unit_id)
@@ -1753,9 +1779,10 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             kind, ("unit", unit_id), tag="ARCHAEOLOGY", tool="unit_action" if is_excavate else "choose_artifact",
             entrypoint="excavate_unit" if is_excavate else "choose_artifact", intent=(artifact_index, player_id),
             token_detail=True, explicit_confirmation=True, tool_action="excavate" if is_excavate else None,
-            build_query=lambda t: archaeology.build_confirm(kind, unit_id, t),
+            scoped=True, build_query=lambda scope, t: archaeology.build_confirm(kind, unit_id, t),
             build_submit=lambda t: archaeology.build_submit(kind, unit_id, t, artifact_index, player_id),
-            confirm=lambda r, t: archaeology.parse_confirmation(r, kind, unit_id, t, artifact_index, player_id),
+            confirm=lambda r, scope, t: self._archaeology_history.confirm(
+                scope, r, kind, unit_id, t, artifact_index, player_id),
             guidance="Repeat the identical excavation or artifact choice only to confirm; never resubmit an unknown request. ",
         )
 

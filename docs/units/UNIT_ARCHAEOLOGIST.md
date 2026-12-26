@@ -8,7 +8,9 @@
 
 **确认边界**
 
-- 静态接口未证实个人挖掘余量或消耗原因，只能核对所属馆空槽与实际移除。
+- `unit artifact-choices` 显示所属馆空槽 `museum_free`。启用英格兰双考古学家特性时，两人可共用一馆。空槽随馆藏变化。通用建造和行动次数也不能证明个人挖掘余量。
+- `unit status`、考古查询和动作回执按完整单位 ID 分列本会话已确认出土数 `session_digs` 与入藏数 `session_deposits`。只确认归属时仅增加入藏数。未确认、重复回读均不加计。重置会话、观察到换局、换玩家或回合倒退时清空计数。
+- 苏美尔历史对局中，单位 `5242907` 在 T195、T197、T199 分别出土并入藏作品 84、89、92，T201 名册已无该单位。该样本不能证明固定上限或消失原因。个人剩余次数 `remaining_digs` 保留未知。
 
 实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。图中结论未经实机验证。
 
@@ -27,6 +29,8 @@ flowchart TD
     s10["结果未知，保留回执"]
     s11["身份或回合已失效"]
     s12["个人剩余挖掘次数未知"]
+    s13["会话已确认出土数"]
+    s14["会话已确认入藏数"]
     s0 -.->|"满足训练条件后出现"| s1
     s1 -->|"读取原生高亮，<br/>过滤未揭示地块"| s2
     s2 -.->|"兵马俑可授予跨境通行"| s2
@@ -45,9 +49,16 @@ flowchart TD
     s10 -->|"旧回执跨回合，禁止采信"| s11
     s7 -->|"移除事件与两处名册缺<br/>席一致"| s9
     s7 -->|"原单位仍在，重新检查资格"| s1
-    s1 ==>|"馆内空槽无法证明个人余量"| s12
+    s4 -->|"挖掘回执首次确认"| s13
+    s7 -->|"普通文物入藏回执确认"| s14
+    s8 -->|"英雄信物入藏回执确认"| s14
+    s1 ==>|"共享空槽无法换算"| s12
+    s13 ==>|"缺少个人总次数"| s12
+    s14 ==>|"入藏历史可能不全"| s12
 ```
 
-游戏规则与界面　`Units.xml` · `UnitFlagManager.lua` · `SelectedUnit_Expansion2.lua`
+游戏规则与界面　`Units.xml:933` · `Civilizations.xml:847` · `UnitFlagManager.lua:875` · `SelectedUnit_Expansion2.lua:50` · `ChooseArtifact.lua:18` · `GreatWorkShowcase.lua:268` · `UnitPanel.lua:2256`
+
+历史回读　`games/benchmark-sumeria-719665280/runs/2026-11-30-refactor-live/evidence/cli-terminal-resume-pause/debug.jsonl` 第 7221、7239、7469、7499、7731、7771、7965 行。
 
 仓库实现与验证　[archaeology.py](../../src/civ_mcp/lua/archaeology.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_archaeology.py](../../tests/test_archaeology.py)

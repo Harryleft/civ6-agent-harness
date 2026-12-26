@@ -108,6 +108,7 @@ def test_incomplete_or_wrong_native_artifact_evidence_remains_pending(change):
     assert 'OUTCOME_UNKNOWN' in asyncio.run(state.choose_artifact(196608, 8, 1))
     assert state.pending_action_summary is not None
     assert conn.lua.eval('#submissions') == 1
+    assert 'session_deposits:0' in asyncio.run(state.get_artifact_choices())
 
 
 @pytest.mark.parametrize('change,restore', [('u.id=262144', 'u.id=196608'), ('turn=42', 'turn=41'), ('seed=9', 'seed=719665280')])
@@ -391,6 +392,7 @@ end
     assert conn.lua.eval('#submissions') == 1
     if work_type == 'GREATWORK_HERO_SYMBOL_ANANSI':
         assert result.startswith('HEROIC_SYMBOL_CHOSEN|unit:196608|artifact:8|player:0|work:900|')
+        assert 'session_digs:0|session_deposits:1' in result
     else:
         assert 'OUTCOME_UNKNOWN' in result
 
@@ -428,3 +430,96 @@ Events.GreatWorkCreated.Add=function(handler) add(handler);storedWork=700 end'''
     result = asyncio.run(GameState(conn).choose_artifact(196608, 8, 1))
     assert 'HOME_MUSEUM_FULL' in result
     assert conn.lua.eval('#submissions') == 0
+
+
+def test_session_digs_and_deposits_follow_confirmed_receipts_not_museum_contents():
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('''
+local b=city:GetBuildings()
+city.GetBuildings=function()return b end
+works={[0]=700,[1]=-1,[2]=-1}
+b.GetNumGreatWorkSlots=function()return 3 end
+b.GetGreatWorkInSlot=function(_,_,slot)return works[slot] end
+b.GetGreatWorkTypeFromIndex=function()return 5 end
+Game.GetGreatWorkPlayer=function()return selectedPlayer end
+nextArtifact=8
+u.GetArchaeology=function()return {GetArtifactIndex=function()return nextArtifact end}end
+Game.GetArtifactByIndex=function(i)assert(i==nextArtifact);return artifact end
+function applyChoice()
+ extracting=false
+ local work=nextArtifact+900
+ works[nextArtifact-7]=work
+ Events.GreatWorkCreated.Fire(0,u.id,city.x,city.y,20,work)
+ if consume then removeUnit() end
+end
+''')
+    report = asyncio.run(state.get_artifact_choices())
+    assert 'museum_free:2/3' in report
+    assert 'session_digs:0|session_deposits:0|remaining_digs:unknown' in report
+    conn.lose_reply = True
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.excavate_unit(196608))
+    assert 'session_digs:0' in asyncio.run(state.get_artifact_choices())
+    assert 'session_digs:1|session_deposits:0' in asyncio.run(state.confirm_pending_action())
+    assert 'session_digs:1|session_deposits:0' in asyncio.run(state.get_artifact_choices())
+    assert 'session_digs:1|session_deposits:1' in asyncio.run(state.choose_artifact(196608, 8, 0))
+    conn.lua.execute('turn=42;nextArtifact=9;consume=true')
+    report = asyncio.run(state.get_artifact_choices())
+    assert 'museum_free:1/3' in report
+    assert 'session_digs:1|session_deposits:1|remaining_digs:unknown' in report
+    assert 'session_digs:2|session_deposits:1' in asyncio.run(state.excavate_unit(196608))
+    conn.lose_reply = True
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.choose_artifact(196608, 9, 1))
+    result = asyncio.run(state.choose_artifact(196608, 9, 1))
+    assert 'unit_state:removed|session_digs:2|session_deposits:2|remaining_digs:unknown' in result
+    assert conn.lua.eval('#submissions') == 4
+
+
+@pytest.mark.parametrize('change', [
+    'turn=40', 'seed=123', 'u.id=262144;units={[262144]=u}', 'reset',
+    'Game.GetLocalPlayer=function()return 1 end;Players[1]=Players[0];'
+    'PlayerConfigurations[1]=PlayerConfigurations[0];u.owner=1;city.owner=1',
+])
+def test_session_history_does_not_cross_world_rewind_unit_generation_or_reset(change):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('extracting=true')
+    result = asyncio.run(state.choose_artifact(196608, 8, 0))
+    assert 'session_digs:0|session_deposits:1' in result
+    if change == 'reset':
+        state.reset_session()
+    else:
+        conn.lua.execute(change)
+    report = asyncio.run(state.get_artifact_choices())
+    assert 'museum_free:0/1' in report
+    assert 'session_digs:0|session_deposits:0|remaining_digs:unknown' in report
+
+
+def test_personal_status_separates_confirmed_dig_from_native_charge_fields():
+    class StatusConn(ArchaeologyConn):
+        async def execute_in_named_state(self, state, code):
+            assert state == 'InGame'
+            return await self.execute_write(code)
+
+    conn = StatusConn()
+    state = GameState(conn)
+    conn.lua.execute('u.GetBuildCharges=function()return 0 end;u.GetActionCharges=function()return 4 end')
+    assert 'EXCAVATED|' in asyncio.run(state.excavate_unit(196608))
+    conn.lua.execute('deferred=true')
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.choose_artifact(196608, 8, 0))
+    report = asyncio.run(state.get_unit_status(196608))
+    data = report['data']
+    assert data['build_charges'] == 0 and data['action_charges'] == 4
+    assert data['session_digs'] == 1 and data['session_deposits'] == 0
+    assert data['remaining_digs'] is None and 'remaining_digs' in report['unknown_fields']
+    assert state.pending_action_summary is not None
+    assert conn.lua.eval('#submissions') == 2
+
+
+def test_roster_cannot_attach_history_across_an_in_read_world_change():
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    assert 'EXCAVATED|' in asyncio.run(state.excavate_unit(196608))
+    conn.lua.execute('u.GetGreatWorkIndex=function()seed=123;return -1 end')
+    report = asyncio.run(state.get_artifact_choices())
+    assert 'ARTIFACT_CHOICES_UNKNOWN' in report and 'session_digs' not in report

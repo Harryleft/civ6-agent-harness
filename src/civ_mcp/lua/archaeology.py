@@ -1,7 +1,47 @@
 import re
+from typing import TYPE_CHECKING
 
 from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row
+
+if TYPE_CHECKING:
+    from civ_mcp.actions import _ActionScope
+
+
+class SessionHistory:
+    def __init__(self):
+        self._scope: _ActionScope | None = None
+        self._digs: dict[int, set[str]] = {}
+        self._deposits: dict[int, set[str]] = {}
+
+    def observe(self, scope: "_ActionScope") -> None:
+        last = self._scope
+        if last and (last.identity != scope.identity or last.owner != scope.owner or scope.turn < last.turn):
+            self._digs.clear()
+            self._deposits.clear()
+        self._scope = scope
+
+    def counts(self, unit_id: int) -> dict[str, int | None]:
+        return {
+            "session_digs": len(self._digs.get(unit_id, ())),
+            "session_deposits": len(self._deposits.get(unit_id, ())),
+            "remaining_digs": None,
+        }
+
+    def summary(self, unit_id: int) -> str:
+        return "".join(f"|{key}:{value if value is not None else 'unknown'}"
+                       for key, value in self.counts(unit_id).items())
+
+    def confirm(self, scope: "_ActionScope", rows: list[str], kind: str, unit_id: int,
+                token: str, artifact_index: int, player_id: int) -> str | None:
+        result = parse_confirmation(rows, kind, unit_id, token, artifact_index, player_id)
+        if result is None:
+            return None
+        self.observe(scope)
+        seen = self._digs if kind == "excavate" else self._deposits
+        seen.setdefault(unit_id, set()).add(token)
+        return result + self.summary(unit_id)
+
 
 _CTX = W_CORE + '''
 local actorSpec={{"GetID","id",scopeIndex},{"GetOwner","owner",scopeIndex},{"GetType","unitType",scopeIndex},{"GetX","x",scopeIndex},{"GetY","y",scopeIndex}}
@@ -60,7 +100,7 @@ end
 '''
 
 
-def build_choices() -> str:
+def build_choices(scope_probe: str = "") -> str:
     return emit('''
 local owner=Game.GetLocalPlayer()
 local ok,s=pcall(selection,owner)
@@ -109,7 +149,7 @@ local known=pcall(function()
   if GameInfo.Units[u:GetType()].UnitType=="UNIT_ARCHAEOLOGIST" then report(u) end
  end
 end)
-if not known then print("ARCHAEOLOGIST_ROSTER_UNKNOWN") end''', _CTX, LUA_DENSE_LEN)
+if not known then print("ARCHAEOLOGIST_ROSTER_UNKNOWN") end''' + scope_probe, scope_probe, _CTX, LUA_DENSE_LEN)
 
 
 def build_submit(kind: str, unit_id: int, token: str, artifact_index: int = -1, player_id: int = -1) -> str:
