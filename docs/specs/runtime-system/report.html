@@ -17,8 +17,8 @@ figure{margin:1.3em 0}.flow td:nth-child(2){font-variant-numeric:tabular-nums}.f
 <main>
 <small>Civ6 Agent Harness</small>
 <h1>系统级工程正确性验证</h1>
-<p class="lead"><strong>单位行动扩展后的回放覆盖 224 条规约，完整实现等价性为 0 / 224。</strong> 117 个公开工具和 3 个热座专用操作共用这份<a href="contracts.tsv">入口清单</a>。其中 <code>unit_action</code> 分为 90 个动作。逐条查看<a href="obligations.csv">已核对的判断、条件及待证事项</a>。</p>
-<p>离线核对 768 种参数组合。SDK 接口允许的 527 个样例和应当拒绝的 527 个样例均符合预期。Lean 检查了 580 条定理的公理依赖及全部 224 条规约引用的定理。<a href="../../units/README.md">单位状态图</a>另列条件、回读结果和无法直接观测的变化。实际游戏中的事件顺序和结果未经实机验证。</p>
+<p class="lead"><strong>单位行动扩展后的回放覆盖 225 条规约，完整实现等价性为 0 / 225。</strong> 117 个公开工具和 3 个热座专用操作共用这份<a href="contracts.tsv">入口清单</a>。其中 <code>unit_action</code> 分为 91 个动作。逐条查看<a href="obligations.csv">已核对的判断、条件及待证事项</a>。</p>
+<p>离线核对 776 种参数组合。SDK 接口允许的 529 个样例和应当拒绝的 529 个样例均符合预期。Lean 检查了 581 条定理的公理依赖及全部 225 条规约引用的定理。<a href="../../units/README.md">单位状态图</a>另列条件、回读结果和无法直接观测的变化。部分单位在独立测试局中做了实机对照，适用范围见各单位页。</p>
 <h2>此前验证记录</h2>
 <p>以下为基线 <code>474f3136</code> 加当时本地修复的记录。文中的 149 条规约和各项统计使用当时的范围，源码链接指向当前版本。</p>
 <p class="lead"><strong>政体变更已连通带前提的确认路径。完整实现等价性仍为 0 / 149。</strong> 149 条规约均已检查公开工具名、实参和入口判断。<a href="#families">按业务族查看</a>已有条件证明和未完成的规约。</p>
