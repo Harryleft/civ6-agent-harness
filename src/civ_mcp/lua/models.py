@@ -174,6 +174,7 @@ TurnSnapshot = _dto('TurnSnapshot', (
     'captured_after: dict[int, int] = {}; '
     'plundered_after: list[int] = []; '
     'combat_deaths_after: list[int] = []; '
+    'deck_removals_after: dict[int, int] = {}; deck_notices_after: dict[int, set[str]] = {}; '
     'air_defense_after: list[int] = []; '
     'interceptors_after: list[int] = []; '
     'local_player_id: int | None = None; '

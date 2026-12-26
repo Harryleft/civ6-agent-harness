@@ -187,3 +187,32 @@ def test_sinking_preserves_independently_observed_target_damage(sortie):
     result = asyncio.run(state_for(sortie).attack_unit(1245192, 19, 16))
     assert "carrier_sunk:0:1245192" in result
     assert "damage dealt:13" in result and "UNIT_MISSILE_CRUISER 87/100" in result
+
+
+@pytest.mark.parametrize("change,expected", [
+    ("", "0:851974:present:25:16:forced_rebase_reported"),
+    ("target=917510", "0:851974:present:25:16"),
+    ("noticeTurn=112", "0:851974:present:25:16"),
+    ("valid=false", "0:851974:present:25:16"),
+    ("kind='BASE_OVERRUN'", "0:851974:present:25:16"),
+    ("kind='BASE_OVERRUN';missing=true", "0:851974:absent:base_overrun_reported"),
+])
+def test_sortie_reports_independent_aircraft_notices_and_final_position(sortie, change, expected):
+    sortie.lua.execute("""
+register("NotificationAdded")
+PlayerComponentTypes={UNIT=1}
+target,noticeTurn,valid,kind=851974,113,true,"FORCED_REBASE"
+NotificationManager={Find=function() return {
+ GetTypeName=function() return "NOTIFICATION_AIRCRAFT_"..kind end,
+ GetAddedTurn=function() return noticeTurn end, IsTargetValid=function() return valid end,
+ GetTarget=function() return 0,target,1 end} end}
+function removePlanes()
+ if missing then roster[851974]=nil
+ else first.GetX=function() return 25 end;Events.UnitTeleported.Fire(0,851974) end
+ Events.NotificationAdded.Fire(0,18)
+ roster[196615]=nil
+ Events.UnitRemovedFromMap.Fire(0,196615)
+end
+""" + change)
+    result = asyncio.run(state_for(sortie).attack_unit(1245192, 19, 16))
+    assert f"deck:{expected},0:196615:removed_with_carrier" in result, result

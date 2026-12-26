@@ -4,20 +4,23 @@
 
 首批单位　·　海军　·　`UNIT_AIRCRAFT_CARRIER`
 
-按机主与完整机号确认登舰。航母主动近战战沉时，逐架核对战前甲板名单、战斗内移除顺序和战后存活情况。
+按机主与完整机号确认登舰。主动出击或跨回合受击战沉时，逐架核对战前甲板名单、战斗内移除顺序和战后去向。
 
 **确认边界**
 
-- 复测同一满载存档，目标在战后离开视野。回执确认航母 6029339 战沉，6094862、6160412 随舰移除，敌舰状态保持未知。
+- 实机 T186（`phaseD/debug.jsonl` #22）复测同一满载存档，目标在战后离开视野。回执确认航母 6029339 战沉，6094862、6160412 随舰移除，敌舰状态保持未知。
 - 实机 T186（`phaseA/debug.jsonl` #208–250、#288）同格生成的飞机未上舰，转场出去再飞回后，`GetAirUnits()` 才列出两机。航母为标准编队，`GetMilitaryFormation()` 与护航数量分开读取。舰队和无敌舰队的界面后缀不能代替完整舰号。
 - 主动近战只认原请求的交战双方、目标格与战斗起止事件。`Combat` 致命伤害、舰体伤害封顶、移除、由原守方击杀及战后缺席一致时，失去敌方视野仍可确认 `carrier_sunk`。不据此报告敌舰战果。
 - T186 两次满载出击（#291–306、#324–360），航母 6029339 和 6225949 各有两架原甲板机在致命伤后、舰体移除前连续移除，战后均缺席，记作 `removed_with_carrier`。同格同目标的空载舰 6422560 仅自身移除（#378–393）。三次均无飞机独立战死或转场回执。
-- 缺名册、移除不连续、另有飞机动作或身份冲突时不认定随舰移除。跨回合仅在原舰缺席且独立战死回执匹配舰主和完整舰号时确认战沉，按原甲板名单另查飞机去向。
-- 仅当通知目标有效、机主和机号匹配、回合与名册一致，才标出被迫转场或基地失守损毁。两条战死回执不能证明飞机因舰沉而毁。
+- 实机 T186（`phaseH/debug.jsonl` #214–244）6553634 出击时，邻舰 6619171 有两个空位。两机仍先于舰体移除，邻舰战后仍为空。**引擎未提供独立证据**，这几场战斗只有舰体收到战死回执，不能把随舰移除解释成逐机击杀或自动转场。
+- 实机 T187→188（`phaseH/debug.jsonl` #397、#400、#421、#424）战斗机 6750244 登上 6619171。敌舰 2/10485776 攻击后，事件 306–309 依次为舰伤封顶、飞机移除、舰体移除、舰体战死。事件 381 才结束战斗显示。原报告只知飞机缺席，离线回放可确认随舰移除。
+- 跨回合只在原舰缺席且战死回执匹配舰主和完整舰号时确认战沉。要报告 `removed_with_carrier`，还要两次战前名册一致、原舰为守方、致命伤与攻击者匹配、原机紧邻舰体先移除且战后缺席。其他战斗、独立机损、机号复用或移动冲突不能补齐这条证据。
+- 主动攻击回执按机号报告 `present:x:y` 或 `absent_cause_unknown` 等去向。跨回合报告另查幸存飞机的新驻地，战后新舰名册与位置必须同时匹配。
+- 强制转场和基地失守通知描述基地被占后的飞机去向。只有通知目标有效、机主和机号匹配、送达回合与战后存亡一致才采用。原回合通知还要在交接期间收到新增事件。两种通知都不能单独证明舰沉因果。
 - 历史对局 T216→217 中，航母 5701647 移至 (36,21) 后消失，通知称航母被击杀。四架轰炸机仍在，旧日志缺甲板名册，无法认定它们曾在舰上。
 - 原生转场只接受坐标，城市与航母同格时无法指定降落对象。
 
-实线为离线验证或实机对照，虚线为静态规则或引擎结算，粗线为证据不足。已复测满载战沉回执。
+实线为离线验证或实机对照，虚线为静态规则或引擎结算，粗线为证据不足。主动战沉回执已实机对照。被动战沉已用实机事件离线回放，定向飞机通知仅经离线模拟，尚无舰沉触发这类通知的实机样本。
 
 ```mermaid
 flowchart TD
@@ -42,6 +45,8 @@ flowchart TD
     s18["出击航母战沉"]
     s19["原机随舰移除"]
     s20["空载，仅舰体损失"]
+    s21["原舰防守受致命伤"]
+    s22["原机存活，位置可读"]
     s0 -.->|"单位进入己方名单"| s1
     s1 -->|"按完整 ID 读取原舰"| s2
     s2 -.->|"飞行甲板等晋升被动扩容"| s2
@@ -62,7 +67,8 @@ flowchart TD
     s18 -->|"原甲板机紧邻舰体先移除<br/>且战后缺席"| s19
     s18 -->|"战前甲板确认为空"| s20
     s18 -->|"原机仍在或移除证据不足"| s15
-    s19 ==>|"无逐机击杀或转场事件"| s15
+    s18 -->|"原机完整 ID 仍在，读取坐标"| s22
+    s19 ==>|"引擎未提供独立证据<br/>无逐机击杀或转场回执"| s15
     s1 -->|"原生路径和目标获准"| s7
     s7 -->|"原舰到达目标格"| s1
     s7 -->|"原舰消失，移动结果未明"| s9
@@ -70,6 +76,9 @@ flowchart TD
     s8 -->|"下一回合重新读取就绪状态"| s1
     s10 -->|"原舰战死回执无冲突"| s11
     s10 -->|"同玩家相邻回合，原名单可读"| s12
+    s11 -->|"原舰为守方，攻击者与战死回执一致"| s21
+    s21 -->|"两次名册匹配，原机连续先移除<br/>且战后缺席"| s19
+    s21 -->|"战斗交叠或机号冲突，逐机核对"| s12
     s12 -->|"原机号仍在，核对新基地"| s13
     s12 -->|"原机缺席且有独立战死回执"| s14
     s12 -->|"原机缺席且有定向失守通知"| s14
@@ -77,9 +86,9 @@ flowchart TD
     s13 -->|"同回合定向强制转场通知"| s13
     s11 -->|"原机另有损失证据"| s16
     s14 -->|"原舰另有战死证据"| s16
-    s16 ==>|"同回合战损不能证明因果"| s15
+    s16 ==>|"引擎未提供独立证据<br/>同回合不等于同一战斗"| s15
 ```
 
-游戏规则与界面　`Units.xml` · `UnitFlagManager.lua` · `UnitPanel.lua` · `WorldInput.lua` · `Notifications.xml` · `NotificationPanel.lua`
+游戏规则与界面　`Units.xml` · `UnitFlagManager.lua` · `UnitPanel.lua` · `WorldInput.lua` · `Notifications.xml` · `NotificationPanel.lua` · `Vanilla_zh_Hans_CN.xml` 52604–52608
 
-仓库实现与验证　[carrier.py](../../src/civ_mcp/lua/carrier.py) · [units.py](../../src/civ_mcp/lua/units.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [test_aircraft_carrier.py](../../tests/test_aircraft_carrier.py) · [test_carrier_interturn.py](../../tests/test_carrier_interturn.py) · [combat_evidence.py](../../src/civ_mcp/lua/combat_evidence.py) · [战斗监听](../../src/civ_mcp/lua/crash_effects.py) · [回复恢复](../../src/civ_mcp/crash_effects.py) · [test_carrier_attack.py](../../tests/test_carrier_attack.py)
+仓库实现与验证　[carrier.py](../../src/civ_mcp/lua/carrier.py) · [units.py](../../src/civ_mcp/lua/units.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [test_aircraft_carrier.py](../../tests/test_aircraft_carrier.py) · [test_carrier_interturn.py](../../tests/test_carrier_interturn.py) · [combat_evidence.py](../../src/civ_mcp/lua/combat_evidence.py) · [战斗监听](../../src/civ_mcp/lua/crash_effects.py) · [回复恢复](../../src/civ_mcp/crash_effects.py) · [test_carrier_attack.py](../../tests/test_carrier_attack.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [models.py](../../src/civ_mcp/lua/models.py)

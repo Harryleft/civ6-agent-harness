@@ -33,7 +33,7 @@ from civ_mcp.lua import (
     military_engineer, scout_cancel, spy_assignments, tile_actions, trade_origins, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
 )
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
-from civ_mcp.lua.carrier import aircraft_notice, carrier_deck_history
+from civ_mcp.lua.carrier import aircraft_evidence, carrier_deck_history
 from civ_mcp.lua.cities import observe_cities_response
 from civ_mcp.lua.combat_evidence import CombatEvidence
 from civ_mcp.lua.missile_cruiser import cruiser_defense_message, unknown_cruiser_share
@@ -2132,13 +2132,14 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                 captured, plundered = uid in before.captured_after, uid in before.plundered_after
                 killed = uid in before.combat_deaths_after
                 evidence = sum((captured, plundered, killed))
+                ship, air_notice = aircraft_evidence(before, after, uid, notices) if ub.air_status is not None else (None, None)
                 if not evidence and (notice := _spy_loss_notice(ub, before, after, notices)):
                     identity = "unit ID verified" if hasattr(notice, "spy_unit_id") else "unit ID unverified"
                     message = (f"Your {ub.name} ({ub.unit_type}, id:{uid}) no longer appears in the unit snapshot. "
                                f"Same name and location in {notice.type_name} ({identity}): {notice.summary}")
-                elif (not evidence and ub.air_status is not None and before.turn + 1 == after.turn
-                      and before.local_player_id is not None and before.local_player_id == after.local_player_id
-                      and aircraft_notice(before.local_player_id, uid, after.turn, notices) == "NOTIFICATION_AIRCRAFT_BASE_OVERRUN"):
+                elif not evidence and ship is not None:
+                    message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) was removed with carrier {ship} in the same battle."
+                elif not evidence and air_notice == "NOTIFICATION_AIRCRAFT_BASE_OVERRUN":
                     message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) is absent. Base overrun notice reports destruction."
                 elif evidence != 1:
                     message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) no longer appears in the unit snapshot; cause unknown."

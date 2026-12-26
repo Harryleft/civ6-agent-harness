@@ -7,6 +7,7 @@ import uuid
 from civ_mcp.observation import Observation
 from civ_mcp.lua._helpers import SENTINEL
 from civ_mcp.lua.air_damage import LUA_AIR_DAMAGE
+from civ_mcp.lua.carrier import LUA_CARRIER_TURN
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua.great_engineer import LUA_ENGINEER_TURN
 from civ_mcp.lua.icbm import LUA_ICBM
@@ -203,7 +204,7 @@ local readable=pcall(function()
 end)
 attempt.capable=readable
 ENGINEER_TURN_WATCH
-""" + LUA_NAVAL_ROSTER + """
+""" + LUA_NAVAL_ROSTER + LUA_CARRIER_TURN + """
 -- A mission can be cancelled by the engine during activation. Travel uses
 -- an off-map roster and is not evidence that the original unit has returned.
 local missions,spyOps={KNOWN_SPY_MISSIONS},{}
@@ -211,6 +212,7 @@ pcall(function()
     for _,u in Players[me]:GetUnits():Members() do
         local info=GameInfo.Units[u:GetType()]
         if info and info.Domain=="DOMAIN_SEA" then pcall(trackShip,u,info) end
+        if info and info.UnitType=="UNIT_AIRCRAFT_CARRIER" then pcall(trackCarrier,u) end
         if info and info.UnitType=="UNIT_GREAT_ENGINEER" then pcall(trackEngineer,u) end
         if info and info.UnitType=="UNIT_SPY" and u:GetOwner()==me then
             local index=u:GetSpyOperation()
@@ -479,7 +481,7 @@ local function explorationEvent(name,owner,id,op,index)
 end
 if advance.armed and integer(attempt.op) and GameInfo.Units then
     production.exploration={}
-    for _,name in ipairs({"UnitOperationDeactivated","UnitOperationsCleared","UnitOperationAdded","UnitOperationStarted"}) do
+    for _,name in ipairs({"UnitOperationDeactivated","UnitOperationsCleared","UnitOperationStarted"}) do
         local function handler(...)
             if production.exploration then pcall(explorationEvent,name,...) end
         end
@@ -518,7 +520,11 @@ end
 local receiptHandlers={CityProductionCompleted=onProduction,UnitCaptured=onCapture,UnitKilledInCombat=onCombatDeath,
     Combat=onCombatResult,CombatVisBegin=onCombatBegin,UnitDamageChanged=onAircraftDamage,CombatVisEnd=onAirDefense,
     StatusMessage=onCombatMessage,WMDDetonated=onDetonation,NotificationAdded=onNotice,UnitTeleported=production.engineerTeleport}
+if production.exploration then
+    receiptHandlers.UnitOperationAdded=function(...) pcall(explorationEvent,"UnitOperationAdded",...) end
+end
 production.icbm=watchIcbm(receiptHandlers,me,inDefenseWindow)
+watchCarriers(receiptHandlers,production,inDefenseWindow)
 for name,handler in pairs(receiptHandlers) do
     pcall(function()
         local event=Events[name]
@@ -577,6 +583,7 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
     end
     local turnAttempt=__civmcpAdvance
     if turnAttempt and turnAttempt.token==r.token and turnAttempt.returned and turnAttempt.began and not turnAttempt.invalid then
+        if r.carrierReceipts then pcall(r.carrierReceipts) end
         if r.icbmNotice then print("ICBM_NOTICE|"..r.token) end
         if r.icbm and r.handlers.WMDDetonated then pcall(r.icbm,function(v)
             print(table.concat({{"SAM_ICBM",r.token,v.id,v.x,v.y,v.device,v.delivery}},"|"))

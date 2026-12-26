@@ -10,6 +10,7 @@ from civ_mcp._runtime_helpers import tagged_parts, tagged_values
 from civ_mcp.connection import GameConnection, LuaError
 from civ_mcp.game_lifecycle import visible_information_popups
 from civ_mcp.lua._helpers import native_integer
+from civ_mcp.lua.carrier import carrier_receipts
 from civ_mcp.lua.congress import build_congress_phase_query, parse_congress_phase
 from civ_mcp.lua.espionage import SPY_OPERATIONS
 from civ_mcp.lua.great_engineer import engineer_relocations
@@ -607,6 +608,7 @@ class TurnProgress:
                     int(unit) for _, receipt_token, unit in tagged_parts(rows, "COMBAT_DEATH|")
                     if receipt_token == token and unit.isascii() and unit.isdecimal() and int(unit) in previous.units
                 })
+                previous.deck_removals_after, previous.deck_notices_after = carrier_receipts(rows, token, world[2], previous)
                 air_events = {s for s in rows if s.startswith(("AIR_DEFENSE|", "INTERCEPTOR|"))}
                 previous.air_defense_after = sorted(
                     uid for uid, actor in previous.units.items()
@@ -645,6 +647,8 @@ class TurnProgress:
                 previous.plundered_after.clear()
                 previous.exploration_after.clear()
                 previous.combat_deaths_after.clear()
+                previous.deck_removals_after.clear()
+                previous.deck_notices_after.clear()
                 previous.air_defense_after.clear()
                 previous.cruiser_defense_after.clear()
                 previous.naval_defenders_after.clear()
