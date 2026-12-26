@@ -367,18 +367,20 @@ def test_writer_command_preview_is_fresh_and_independent_of_slot_history():
     state, ctx = public_state(conn)
     before = asyncio.run(state.get_gp_advisor(196608))
     assert before.charges == 0 and before.writer_remaining == 2
-    assert before.writer_next_work is None
+    assert before.writer_next_work is None and before.writer_next_candidate == 'GREATWORK_TEST_1'
     assert before.writer_preview == ('GREATWORK_TEST_1', 'GREATWORK_TEST_2')
     assert 'GREAT_WORK_CREATED|' in asyncio.run(server.unit_action(ctx, 196608, 'activate'))
     conn.lua.execute('u.allowed=false;details=nil')
     after = asyncio.run(state.get_gp_advisor(196608))
     assert after.writer_preview is None and after.can_create_now is False
     assert after.writer_remaining is None and after.writer_next_work is None
+    assert after.writer_next_candidate is None
     assert after.writer_works['GREATWORK_TEST_1'] == (98, 41)
     conn.lua.execute('turn=42;u.allowed=true;slots[0]=-1;workData[98]=nil;details={b}')
     result = asyncio.run(state.get_gp_advisor(196608))
     assert result.writer_preview == ('GREATWORK_TEST_2',)
     assert result.writer_remaining == 1 and result.writer_next_work == 'GREATWORK_TEST_2'
+    assert result.writer_next_candidate is None
     report = asyncio.run(server.get_gp_advisor(ctx, 196608))
     assert 'created count unknown' in report
     assert 'action charges:0; remaining creations:1' in report
@@ -399,16 +401,43 @@ end
     assert conn.lua.eval('#submissions') == 2
 
 
-def test_writer_command_order_is_not_title_or_catalog_order():
+def test_writer_one_free_slot_does_not_make_the_first_preview_a_unique_next_work():
+    conn = writer_with_preview()
+    conn.lua.execute("""
+slots[0]=97
+workData[97]={GreatWorkType=37,CreatorName='OTHER',TurnCreated=41}
+""")
+    state, ctx = public_state(conn)
+    result = asyncio.run(state.get_gp_advisor(196608))
+    city, = result.cities
+    assert (city.slots_free, city.slots_total) == (1, 2)
+    assert result.writer_remaining == 2 and result.writer_next_work is None
+    assert result.writer_next_candidate == 'GREATWORK_TEST_1'
+    report = asyncio.run(server.get_gp_advisor(ctx, 196608))
+    assert '1/2 writing-compatible' in report and 'next work unknown' in report
+    assert 'Native command preview: GREATWORK_TEST_1, GREATWORK_TEST_2' in report
+
+
+def test_writer_first_listed_candidate_cannot_override_actual_creation():
     conn = writer_with_preview()
     conn.lua.execute("details={b..'[NEWLINE]'..a}")
     state, ctx = public_state(conn)
     result = asyncio.run(state.get_gp_advisor(196608))
     assert result.writer_preview == ('GREATWORK_TEST_2', 'GREATWORK_TEST_1')
+    assert result.writer_next_candidate == 'GREATWORK_TEST_2' and result.writer_next_work is None
     report = asyncio.run(server.get_gp_advisor(ctx, 196608))
     assert 'Native command preview: GREATWORK_TEST_2, GREATWORK_TEST_1' in report
     assert 'remaining creations:2' in report and 'next work unknown' in report
+    assert 'Unconfirmed next candidate (first listed): GREATWORK_TEST_2' in report
     assert conn.lua.eval('#submissions') == 0
+    receipt = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert 'work:GREATWORK_TEST_1 index:98' in receipt
+    assert conn.lua.eval('submissions[1].params == nil')
+    conn.lua.execute('turn=42;details={b};u.moves=5')
+    after = asyncio.run(server.get_gp_advisor(ctx, 196608))
+    assert 'Verified titles: GREATWORK_TEST_1 #98 T41' in after
+    assert 'next work GREATWORK_TEST_2' in after and 'Unconfirmed next candidate' not in after
+    assert conn.lua.eval('#submissions') == 1
 
 
 @pytest.mark.parametrize('change', [
@@ -422,6 +451,7 @@ def test_writer_invalid_preview_does_not_erase_independent_evidence(change):
     state, ctx = public_state(conn)
     result = asyncio.run(state.get_gp_advisor(196608))
     assert result.writer_preview is None and result.can_create_now is True
+    assert result.writer_next_candidate is None
     assert result.writer_works == {'GREATWORK_TEST_1': None, 'GREATWORK_TEST_2': None}
     report = asyncio.run(server.get_gp_advisor(ctx, 196608))
     assert 'remaining creations unknown' in report and 'next work unknown' in report
@@ -457,6 +487,7 @@ workData[98]={GreatWorkType=38,CreatorName='LOC_CREATOR',TurnCreated=41}
     state, ctx = public_state(conn)
     result = asyncio.run(state.get_gp_advisor(196608))
     assert result.writer_remaining is None and result.writer_next_work is None
+    assert result.writer_next_candidate is None
     report = asyncio.run(server.get_gp_advisor(ctx, 196608))
     assert 'remaining creations unknown' in report and 'next work unknown' in report
     assert 'GREATWORK_TEST_1 #98 T41' in report

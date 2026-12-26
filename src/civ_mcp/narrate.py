@@ -1219,12 +1219,14 @@ def narrate_gp_advisor(result: lq.GPAdvisorResult) -> str:
     def writing_progress():
         works = result.writer_works or {}
         preview = result.writer_preview or ()
+        candidate = result.writer_next_candidate
         confirmed = [f"{key} #{proof[0]} T{proof[1]}" for key, proof in works.items() if proof]
         missing = [key for key, proof in works.items() if proof is None and key not in preview]
         count = f"at least {len(confirmed)} created" if confirmed else "created count unknown"
         return render_lines(
             f"Writer {number(result.individual_id)}: {count}, next work {result.writer_next_work or 'unknown'}.",
-            fragment("Native command preview: " + ", ".join(preview), len(preview) > 1),
+            fragment("Native command preview: " + ", ".join(preview), candidate is not None),
+            fragment(f"Unconfirmed next candidate (first listed): {candidate}", candidate is not None),
             fragment("Verified titles: " + ", ".join(confirmed), bool(confirmed)),
             fragment("Unverified titles: " + ", ".join(missing), bool(missing)),
         )
