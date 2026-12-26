@@ -58,6 +58,8 @@ https://github.com/Harryleft/civ6-agent-harness
 
 想试试截图里的开局？选 **2**。你也可以直接查看[基准存档说明](fixtures/saves/README.md)。
 
+用 `uv run --locked civ6 debug --offline` 离线查看[命令指南](docs/cli.md)。单位行动的前提与结果见[回执说明](docs/cli/units.md)和[状态图册](docs/units/README.md)。
+
 ## 已跑过的 AI 对局
 
 下面是 7 场胜局，其中 5 场是神级难度。点击胜利方式查看战报。
@@ -76,4 +78,4 @@ https://github.com/Harryleft/civ6-agent-harness
 
 遇到动作超时，先用 `pending` 查原请求，避免重复执行。运行时会核对 SQLite 中的回执，并用随包提供的查询逻辑复核外部知识库结果。
 
-[验证报告源码](docs/specs/runtime-system/report.html) · [149 条规约逐项进度](docs/specs/runtime-system/obligations.csv)。580 条 Lean 定理已通过依赖检查，覆盖 149 条规约的入口判断及部分操作路径。完整实现级等价证明为 **0/149**。
+2026 年 12 月 26 日的[运行时核验](docs/specs/runtime-system/report.html)覆盖 [225 条规约](docs/specs/runtime-system/obligations.csv)的入口判断及部分操作路径。581 条 Lean 定理通过公理依赖检查，完整实现等价证明为 **0/225**。

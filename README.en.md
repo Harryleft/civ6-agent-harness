@@ -60,6 +60,8 @@ Once the game starts, tell me where you'd settle the first city and why.
 
 Want the same start as the game above? Pick **2**. [Starting saves (in Chinese)](fixtures/saves/README.md)
 
+Explore commands offline with `uv run --locked civ6 debug --offline`. See the [CLI guide](docs/cli.md), [unit actions and receipts](docs/cli/units.md) and [unit state diagrams](docs/units/README.md) (in Chinese).
+
 ## AI victories
 
 The AI won five of these seven games on Deity. Click a victory type to read the game report in Chinese.
@@ -78,4 +80,4 @@ The AI won five of these seven games on Deity. Click a victory type to read the 
 
 If an action times out, inspect the original request with `pending` before trying again. The runtime checks receipts in SQLite and validates external knowledge queries against the bundled query logic.
 
-[Verification report source](docs/specs/runtime-system/report.html) · [Progress by contract](docs/specs/runtime-system/obligations.csv). Dependency checks passed for 580 Lean theorems covering entry conditions for 149 contracts and selected operation paths. Full implementation equivalence remains at **0/149**.
+On December 26, 2026, [runtime verification](docs/specs/runtime-system/report.html) covered entry conditions for [225 contracts](docs/specs/runtime-system/obligations.csv) and selected operation paths. Axiom dependency checks passed for 581 Lean theorems. Full implementation equivalence remains at **0/225**.

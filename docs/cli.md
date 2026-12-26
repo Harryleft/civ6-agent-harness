@@ -40,12 +40,14 @@ quit
 
 ## 登记本次新局的受信原件
 
-在游戏里新建对局，从同一 debug 会话读取文明标识、种子和当前回合。保留一份独立原始存档，核对其 SHA-256，并将相同字节的文件放入游戏 `Saves/Single`。在终端登记时，将下面的参数替换成实测值。
+新建对局后，在同一 debug 会话运行 `game snapshot`。将 `tool_result` 的 `result.content[0].text` 解析为 JSON，确认 `status` 为 `ready`。从快照的 `data` 读取 `overview.civilization_type`、`identity.seed` 和 `identity.turn`。`--seed` 填游戏种子，误填地图种子会导致读档身份校验失败。
+
+保留一份独立原始存档，核对其 SHA-256，并将相同字节的文件放入游戏 `Saves/Single`。在终端登记时，将下面的参数替换成实测值。
 
 ```sh
-civ6 checkpoint register-original "本次开局.Civ6Save" \
-  --sha256 "$ORIGINAL_SHA256" --civilization CIVILIZATION_AZTEC \
-  --seed "$OBSERVED_SEED" --turn "$OBSERVED_TURN"
+uv run --locked civ6 checkpoint register-original "本次开局.Civ6Save" \
+  --sha256 "$ORIGINAL_SHA256" --civilization "$OBSERVED_CIVILIZATION" \
+  --seed "$OBSERVED_GAME_SEED" --turn "$OBSERVED_TURN"
 ```
 
 登记校验文件指纹和存档中的回合，支持高级时代的首回合。相同参数可重复使用。登记后的文件名与原件字节受覆盖保护。登记本身不改变当前轮次。在主菜单的 debug 会话中使用 `save load "本次开局"`；原生读回文明、种子和回合均吻合后会建立新轮次，之后可以正常保存和恢复本轮检查点。正在进行的对局按已有 `game restart-run` 语义显式切换。历史存档按原有的 `--source-run` 和 `--sha256` 流程载入。

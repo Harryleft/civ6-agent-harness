@@ -194,14 +194,15 @@ def test_matched_queue_receipt_works_when_started_listener_is_unavailable(conn):
 
 
 @pytest.mark.parametrize("defense", ["", "mixed()"])
-def test_jet_bomber_damaged_by_sam_can_still_detonate_without_started(conn, defense):
-    report = launch(conn, """
-GameInfo.Units[15].UnitType='UNIT_JET_BOMBER'
+@pytest.mark.parametrize("aircraft", ["UNIT_BOMBER", "UNIT_JET_BOMBER"])
+def test_bomber_damaged_by_sam_can_still_detonate_without_started(conn, defense, aircraft):
+    report = launch(conn, f"""
+GameInfo.Units[15].UnitType='{aircraft}'
 shot[11]=CombatTypes.AIR;start.combatType=CombatTypes.AIR
 shot[19]=WMDStatus.WMD_OK;shot[14][16]=42;exploded=true
 """ + defense, unit=True)
     assert report.startswith("WMD_CONFIRMED|nuclear_strike|unit:196608") and "effect:WMDDetonated" in report
-    assert "INTERCEPTED" not in report
+    assert "INTERCEPTED" not in report and "aircraft:" not in report
 
 
 @pytest.mark.parametrize("change", [
@@ -232,8 +233,9 @@ shot[14][16]=61;shotDown=true
 """
 
 
-def test_fatal_bomber_strike_confirmed_by_both_ids_removal_and_empty_slot(conn):
-    report = launch(conn, BOMBER, unit=True)
+@pytest.mark.parametrize("aircraft", ["UNIT_BOMBER", "UNIT_JET_BOMBER"])
+def test_fatal_bomber_strike_confirmed_by_both_ids_removal_and_empty_slot(conn, aircraft):
+    report = launch(conn, BOMBER.replace("UNIT_BOMBER", aircraft), unit=True)
     assert report.startswith("WMD_INTERCEPTED|nuclear_strike|unit:196608")
     assert "aircraft:destroyed" in report and "anti_air_damage:61" in report
     assert conn.game.pending_action_summary is None

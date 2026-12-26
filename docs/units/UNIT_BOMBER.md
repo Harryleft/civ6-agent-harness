@@ -8,9 +8,10 @@
 
 **确认边界**
 
-「原生请求返回否或证据不足」时，状态从「已请求轰炸城中心」转为「结果未知，保留原请求」。
+- 实机 T186，phaseI 和 phaseL 分别从同一存档复测。轰炸机 6291486 两次空投普通核武受阻。phaseI #37 防空输出 61 点，回执为 `aircraft:destroyed`。phaseL #46 防空输出 49 点，回执为 `aircraft:survived`。
+- 本机型成功引爆仅经离线模拟。`WMD_INTERCEPTED` 区分本机生还与阵亡，单凭飞机消失不能确认击落。引爆、拦截和待核的判据见[投送回执](../cli/units.md#演出战斗和核武)。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证或实机对照，虚线为静态规则或引擎结算。实机范围见确认边界。
 
 ```mermaid
 flowchart TD
@@ -27,7 +28,9 @@ flowchart TD
     s10["已获得远程晋升"]
     s11["升级为喷气式轰炸机"]
     s12["核投送待确认"]
-    s13["核投送已确认"]
+    s13["核武已引爆"]
+    s15["空投受阻，本机生还"]
+    s16["空投受阻，本机阵亡"]
     s14["空袭无人设施"]
     s0 -.->|"满足训练条件或<br/>金币购买条件"| s1
     s1 -->|"名册读到完整编号和坐标"| s2
@@ -48,8 +51,10 @@ flowchart TD
     s2 -->|"原生提供远程晋升并回<br/>读已获得"| s10
     s2 -->|"回读新机型和升级扣款"| s11
     s2 -->|"核对载荷库存与<br/>指定目标许可"| s12
-    s12 -->|"同次事件、库存减少与<br/>目标效果吻合"| s13
-    s12 -->|"缺少消耗或地块效果证据"| s8
+    s12 -->|"操作已核实，库存减一<br/>目标引爆已核实"| s13
+    s12 -->|"库存减一，拦截证据吻合<br/>原机仍在"| s15
+    s12 -->|"库存减一，拦截证据吻合<br/>击杀、移除与空槽一致"| s16
+    s12 -->|"缺少消耗证据或<br/>无法判定引爆与拦截"| s8
     s2 -->|"可见、已交战且原生目<br/>标获准"| s14
     s14 -->|"同一设施出现新损坏"| s7
     s14 -->|"只有消耗，无损坏证据"| s8
@@ -57,4 +62,4 @@ flowchart TD
 
 游戏规则与界面　`Units.xml` · `UnitOperations.xml` · `UnitAbilities.xml`
 
-仓库实现与验证　[wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [rebase.py](../../src/civ_mcp/lua/rebase.py) · [test_wmd_actions.py](../../tests/test_wmd_actions.py)
+仓库实现与验证　[wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [rebase.py](../../src/civ_mcp/lua/rebase.py) · [test_wmd_actions.py](../../tests/test_wmd_actions.py) · [test_sam_icbm.py](../../tests/test_sam_icbm.py)

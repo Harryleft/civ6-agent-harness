@@ -96,7 +96,7 @@ def parser() -> Parser:
     registration.add_argument("name", help="Exact file name in the Single save directory")
     registration.add_argument("--sha256", required=True, help="Independently obtained SHA-256 of the original")
     registration.add_argument("--civilization", required=True, help="Observed native CIVILIZATION_* identifier")
-    registration.add_argument("--seed", required=True, type=int, help="Observed native map seed")
+    registration.add_argument("--seed", required=True, type=int, help="Game seed from game snapshot (identity.seed)")
     registration.add_argument("--turn", required=True, type=int, help="Observed native turn of this original, including advanced-era starts")
     tuner = commands.add_parser("tuner", help="Inspect the local FireTuner socket and CLI/MCP processes; no game I/O",
         description="Read the tuner port state and local civ-mcp/CLI processes that could own the single FireTuner client slot.")

@@ -8,9 +8,10 @@
 
 **确认边界**
 
-- 飞机消失时，仅凭缺席不能区分击落、拦截与观测中断。
+- 实机 T186，phaseI 和 phaseL 分别从同一存档复测。喷气式轰炸机 5963789 空投热核装置受阻，回执为 `aircraft:survived`（phaseI #46）。同机投送普通核武两次确认引爆（phaseI #58、phaseL #16），均返回 `effect:WMDDetonated`，未列 `aircraft`。本机型空投受阻后阵亡仅经离线模拟。
+- `WMD_INTERCEPTED` 区分本机生还与阵亡，单凭飞机消失不能确认击落。引爆、拦截和待核的判据见[投送回执](../cli/units.md#演出战斗和核武)。
 
-实线为离线验证，虚线为静态规则或引擎结算。图中结论未经实机验证。
+实线为离线验证或实机对照，虚线为静态规则或引擎结算。实机范围见确认边界。
 
 ```mermaid
 flowchart TD
@@ -26,7 +27,9 @@ flowchart TD
     s9["本回合攻击耗尽"]
     s10["目标失效或许可不足"]
     s11["核投送待确认"]
-    s12["核投送已确认"]
+    s12["核武已引爆"]
+    s13["空投受阻，本机生还"]
+    s14["空投受阻，本机阵亡"]
     s0 -->|"取得本方喷气式轰炸机<br/>完整 ID"| s1
     s1 -->|"原生基地列表和调动许<br/>可匹配"| s2
     s2 -->|"回读原机新坐标，重查资格"| s1
@@ -45,10 +48,12 @@ flowchart TD
     s8 -->|"剩余攻击次数归零"| s9
     s9 -->|"下一回合回读攻击恢复"| s1
     s1 -.->|"规则允许携带核武"| s11
-    s11 -->|"消耗或目标效果证据不足"| s7
-    s11 -->|"同次事件、库存减少与<br/>目标效果吻合"| s12
+    s11 -->|"缺少消耗证据或<br/>无法判定引爆与拦截"| s7
+    s11 -->|"操作已核实，库存减一<br/>目标引爆已核实"| s12
+    s11 -->|"库存减一，拦截证据吻合<br/>原机仍在"| s13
+    s11 -->|"库存减一，拦截证据吻合<br/>击杀、移除与空槽一致"| s14
 ```
 
 游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `WorldInput.lua`
 
-仓库实现与验证　[wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [air_pillage.py](../../src/civ_mcp/lua/air_pillage.py) · [test_wmd_actions.py](../../tests/test_wmd_actions.py)
+仓库实现与验证　[wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [air_pillage.py](../../src/civ_mcp/lua/air_pillage.py) · [test_wmd_actions.py](../../tests/test_wmd_actions.py) · [test_sam_icbm.py](../../tests/test_sam_icbm.py)

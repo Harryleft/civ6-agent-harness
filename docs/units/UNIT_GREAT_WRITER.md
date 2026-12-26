@@ -9,7 +9,7 @@
 **确认边界**
 
 - T186 实机复测（`phaseI/debug.jsonl` #190、193、220、223），普希金预告两部，《奥涅金》入槽，回执为 `first_candidate:hit`、`actual_position:1/2`，作家仍在。莎士比亚只预告《哈姆雷特》，入槽后为 `sole_title:hit`、`actual_position:1/1`，作家离场。两人通用行动次数均为零。
-- 当前位置允许激活时，读取同一次命令检查的附加说明。用游戏本地化模板逐行匹配本人著作，整份明细唯一匹配且与已核实的实例无重叠，才按列出的作品数报告余次。只剩一部时，`writer_next_work` 给出唯一下一件。多部时保留原生顺序，`writer_next_candidate` 只标记首项候选，`writer_next_work` 仍未知。
+- 当前位置允许激活时，读取同一次命令检查的附加说明。用游戏本地化模板逐行匹配本人著作，整份明细唯一匹配且与已核实的实例无重叠，才按列出的作品数报告余次。只剩一部时，顾问的 `next work` 给出唯一下一件。多部时，`Native command preview` 按原生顺序列出全部作品，`Unconfirmed next candidate (first listed)` 标出首项候选，`next work` 仍未知。
 - 多部时哪一部先生成，**引擎未提供独立证据**。已核对的 `UnitOperationResults.ADDITIONAL_DESCRIPTION` 只列出作品，未标记下一部。样本中的首项命中无法证明固定顺序，也不能说明引擎采用随机顺序。
 - `unit_action` 激活前按同一单位和人物复查许可，保留最后一次检查的原生顺序。无需先查顾问，激活命令不指定书名。确认入槽后，`GREAT_WORK_CREATED` 才附上 `writer_preview`。多部用 `first_candidate` 对照首项，单部用 `sole_title` 对照唯一预告。命中为 `hit`，偏离为 `miss`。离线反例中第二部先入槽，回执给出 `first_candidate:miss` 和 `actual_position:2/2`，作品不在清单时位置为 `not_listed`。
 - 预告不可用或与已核实作品冲突时，`writer_preview:unavailable` 仍可与创作成功同时出现。重试只回读原请求，按请求标识、单位、人物和作品实例核对。重载丢失原请求证据时保留效果未知，不拿新预告补证。
@@ -101,7 +101,7 @@ flowchart TD
 
 两名作家都先生成预告首项，`GetGreatWorkIndex()` 均为 `-1`。威尔斯激活前该馆只余一个空槽，命令仍预告两部。界面中的 `OnNextGreatWork` 只切换馆藏展示。上述样本支持把首项列为候选，无法证明所有作家都按预告顺序创作。
 
-历史对局　奥斯汀 T142、T144 分别创作实例 32、33，T143 原地激活被拒。苏美尔 T153 记录歌德通用次数为 0，首都同馆陈列《浮士德》和议和所得《哀郢》。[成交记录](../../games/benchmark-sumeria-719665280/runs/2026-10-18-t233/reports/2026-10-19-incoming-counteroffer.md#L18)可核对实例 5。离馆后继续回读仅经离线模拟。
+历史对局　奥斯汀 T142、T144 分别创作实例 32、33，T143 原地激活被拒。苏美尔 T153 记录歌德通用次数为 0，首都同馆陈列《浮士德》和议和所得《哀郢》。[成交记录](../../games/benchmark-sumeria-719665280/runs/2026-10-18-t233/reports/2026-10-19-incoming-counteroffer.md)的「成交价值」一行可核对实例 5。离馆后继续回读仅经离线模拟。
 
 游戏规则与界面　`GreatPeople_Writers.xml:46–47` · `GreatWorks.xml:274–277` · `CivilopediaPage_GreatPerson.lua:48–50` · `GreatWorkShowcase.lua:268,286,324–335` · `GreatWorksSupport.lua:16–20` · `UnitPanel.lua:471,508–511,2282` · `GreatPeople_Text.xml:126–127` · `Vanilla_zh_Hans_CN.xml:50288–50289`
 

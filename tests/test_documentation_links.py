@@ -9,7 +9,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 ENTRY_PAGES = (
-    "README.md", "fixtures/README.md", "fixtures/saves/README.md",
+    "README.md", "README.en.md", "fixtures/README.md", "fixtures/saves/README.md",
+    *(path.relative_to(ROOT).as_posix()
+      for folder in ("docs", "docs/cli", "docs/units", "docs/acceptance")
+      for path in sorted((ROOT / folder).glob("*.md"))),
 )
 # Start at each closing label. An image nested in a badge link has two destinations.
 DEST = re.compile(r'(?<!\\)\]\(\s*(?:<([^>]+)>|((?:[^\s()]|\([^()\s]*\))+))'

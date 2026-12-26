@@ -44,7 +44,7 @@ Spec 的 P1 可经公开 GameState 与实际 Lua 复现：神学攻击提交后�
 
 ## 尚未执行的原生验收
 
-**原生动作未执行，离线 adapter 通过不等于实机通过。** 本机第一方 UI／XML 只用于核对[调用契约](../specs/2026-10-20-religion-defense/native-contracts.md)。真实 `REMOVE_HERESY` 目标返回形状、最后 charge 的销毁与事件顺序，以及神学战 `CombatVisEnd` 的实际投递仍需后续获授权实机验证。本次不为验收重开、加载或回放。
+**原生动作未执行，离线 adapter 通过不等于实机通过。** 本机第一方 UI／XML 只用于核对调用契约（`git show 41dc5269:docs/specs/2026-10-20-religion-defense/native-contracts.md`）。真实 `REMOVE_HERESY` 目标返回形状、最后 charge 的销毁与事件顺序，以及神学战 `CombatVisEnd` 的实际投递仍需后续获授权实机验证。本次不为验收重开、加载或回放。
 
 后续获授权存档测试按下列有界清单执行，保留存档身份、世界／回合、完整实体 ID、工具请求、原生事件和动作回读。仅使用当次授权基准或该轮已确认检查点，不覆盖本局终局证据。
 

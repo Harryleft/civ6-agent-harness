@@ -16,7 +16,7 @@ def help_for(command):
     ("city list", ["majority religion ID/name", "-1=none", "0=valid ID", "null/unknown=unknown", "InGame", "GameCore freshness is unverified"]),
     ("map area", ["GameCore_Tuner Plot:GetYield", "native decimals and negative", "InGame city workforce", "F/P zeros", "G/S/C/Fa=0", "no yield block=unknown"]),
     ("government list", ["can_change_at_all", "can_change_now", "can_select_now/refusal_reasons", "Keep-current ACK", "Paid policy unlock"]),
-    ("unit combat-preview", ["Runtime preflight", "before CanStartOperation", "theology and AIR are unsupported", "do not guarantee actual damage", "resources, queues and pending", "hidden state/RNG"]),
+    ("unit combat-preview", ["Runtime preflight", "before CanStartOperation", "eligible AIR attacks", "Theological combat is unsupported", "do not guarantee actual damage", "resources, queues and pending", "hidden state/RNG"]),
     ("save reload", ["active-game reload", "current run", "Save verification results separately", "state overview, unit list, city list", "then pending", "transport_unknown"]),
     ("save load", ["Menu-only load", "--source-run/--sha256", "creates a new run", "then pending"]),
     ("game recover", ["explicit authorized fault recovery", "slow turn alone", "registered checkpoints", "then pending"]),

@@ -2,7 +2,7 @@
 
 2026-10-19；基线 `d3450a3`，按[批准规格](https://github.com/Harryleft/civ6-agent-harness/blob/cf90091222488eaec0eaf8246446d62005717c01/docs/specs/2026-10-19-mutation-lifecycle/spec.md)和[18 票任务图](https://github.com/Harryleft/civ6-agent-harness/blob/cf90091222488eaec0eaf8246446d62005717c01/docs/specs/2026-10-19-mutation-lifecycle/map.md)完成全部实施。最终离线回归 **3856 passed in 127.55s**；冻结集成 `c64201e` 的 Standards／Spec 独立复核均为 **No material issues found**。18 票及规格已 resolved，18 个实施工作树已安全清理，分支保留。
 
-[原始审计](../specs/2026-10-19-mutation-audit.md)保留迁移前的事实；本页记录迁移后的覆盖和证据，不用历史实机记录代替本次验证。
+迁移前的审计见 `git show 41dc5269:docs/specs/2026-10-19-mutation-audit.md`。本页记录迁移后的覆盖和证据，不用历史实机记录代替本次验证。
 
 ## 入口口径与所有者
 
