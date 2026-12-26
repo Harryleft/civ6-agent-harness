@@ -7,7 +7,7 @@ import sys
 
 
 CATALOG = "docs/units/README.md"
-GUIDES = {"README.md", "README.en.md", "docs/cli.md", "docs/cli/units.md", "docs/cli/spies.md"}
+GUIDES = {"README.md", "README.en.md", "docs/cli.md", "docs/cli/units.md", "docs/cli/spies.md", "docs/cli/cities.md"}
 PAGE = re.compile(r"docs/units/UNIT_[A-Z0-9_]+\.md")
 LINK = re.compile(r"\]\((?:\./)?(UNIT_[A-Z0-9_]+\.md)(?:#[^)]*)?\)")
 ENTRY = re.compile(r"\b\d+\s+\[[^\]]*" + LINK.pattern)
