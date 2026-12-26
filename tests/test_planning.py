@@ -397,7 +397,7 @@ def test_observations_reject_branch_changes_and_compare_projected_finish(tmp_pat
     new["identity"]["turn"] += 1
     for key in ("overview", "victory"):
         new["sections"][key]["data"]["turn"] += 1
-    new["sections"]["cities"]["data"]["cities"][0].update(production=1, loyalty=7.671875, loyalty_per_turn=2.609375)
+    new["sections"]["cities"]["data"]["cities"][0].update(queue_size=3, production=1, loyalty=7.671875, loyalty_per_turn=2.609375)
 
     def decision(seq, frame):
         return dict(event="tool_result", tool="get_decision_context", run_id="run", sequence=seq,
@@ -414,6 +414,7 @@ def test_observations_reject_branch_changes_and_compare_projected_finish(tmp_pat
     assert main(["plan", str(log), "--sequence", "3", "--previous-sequence", "1",
                  "--output", str(tmp_path/"out")]) == 0
     observations = json.loads(capsys.readouterr().out)["data"]["observations"]
+    assert observations["cities"]["65536"]["queue_size"] == [None, 3]
     assert observations["cities"]["65536"]["projected_finish_shift_turns"] == 1
     delta = observations["cities"]["65536"]
     assert delta["loyalty_error_vs_frozen_rate"] == 7.671875
@@ -732,3 +733,23 @@ def test_replan_explains_how_to_keep_the_rest_of_a_queue():
     warnings = " ".join(plan["context"]["warnings"])
     assert "city queue 65536" in warnings and "city queue-replace 65536 1" in warnings and "--expect" in warnings
     assert "city queue-replace 131073" not in warnings
+
+
+@pytest.mark.parametrize("name,limit,stock", [
+    ("PROJECT_MANHATTAN_PROJECT", 1, None),
+    ("PROJECT_ORBITAL_LASER", None, 30),
+])
+def test_native_project_limit_or_starting_stock_is_shared(name, limit, stock):
+    frame = Egypt().read()
+    sections = frame["sections"]
+    for cid in (65536, 131073):
+        item = next(i for i in sections[f"production_{cid}"]["data"] if i["category"] == "PROJECT")
+        item.update(item_name=name, turns=6, can_produce=True, max_player_instances=limit)
+        if stock is not None:
+            item["strategic_cost"] = dict(resource="RESOURCE_ALUMINUM", amount=30, available=stock)
+    prefs = dict(replan=True, values={name: 10, "UNIT_BUILDER": 1})
+    plan = planning.optimize(frame, preferences=prefs, focus="city:65536")
+    assert plan["lower"] == plan["upper"] == 11
+    assert set(plan["proven_best"]) == {"produce:PROJECT:"+name, "produce:UNIT:UNIT_BUILDER"}
+    prefs["caps"] = {name: 0}
+    assert planning.optimize(frame, preferences=prefs)["upper"] == 2
