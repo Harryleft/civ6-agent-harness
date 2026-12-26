@@ -387,13 +387,30 @@ local function confirm(r)
   local after=gold(r)
   assert(after>=b.gold+b.bonus and u:GetMovesRemaining()==0,"PRIVATEER_UNCONFIRMED")
   delta("gold",b.gold,after)
-  -- Alternate spawns cannot be tied to this tile with enough confidence.
   local delivered
   for id,atTarget in pairs(r.prizes) do
    local v=UnitManager.GetUnit(b.patron,id%65536)
    if v and PlayersVisibility[r.owner]:IsUnitVisible(v)==true and v:GetID()==id and v:GetOwner()==b.patron
      and v:GetType()==b.targetType and v:GetDamage()==b.damage and v:GetMovesRemaining()==0 then
-    assert(atTarget and v:GetX()==r.tx and v:GetY()==r.ty and not delivered,"AMBIGUOUS_DELIVERY")
+    assert(not delivered,"AMBIGUOUS_DELIVERY")
+    if atTarget then
+     assert(v:GetX()==r.tx and v:GetY()==r.ty,"DELIVERY_MOVED")
+    else
+     local a=r.alternate
+     assert(a and a.stage=="complete" and id==a.id and (a.x~=r.tx or a.y~=r.ty),"ALTERNATE_DELIVERY_UNCONFIRMED")
+     assert(Players[r.owner]:GetProperty("PrivateerPatron")==b.patron and b.patron~=r.to,"PATRON_CHANGED")
+     assert(PlayersVisibility[r.owner]:IsVisible(a.x,a.y)==true,"UNSEEN_DELIVERY")
+     local p=location(a.x,a.y)
+     assert(p:IsWater()==true and p:IsImpassable()==false,"INVALID_BERTH")
+     if wBool(p:IsOwned()) then
+      local owner=wInt(p:GetOwner(),0)
+      assert(owner==b.patron or Players[b.patron]:GetDiplomacy():IsAtWarWith(owner)==true,"INVALID_TERRITORY")
+     end
+     local listed=Players[b.patron]:GetUnits():FindID(id)
+     assert(listed and wEntity(r,v,a,unitFields) and wEntity(r,listed,a,unitFields)
+      and listed:GetDamage()==b.damage and listed:GetMovesRemaining()==0,"PATRON_SHIP_CHANGED")
+     field("alternate_spawn",a.x..","..a.y)
+    end
     delivered=id
    end
   end
@@ -421,6 +438,77 @@ local function confirm(r)
  actor(r,removed)
  assert(#detail>0,"EFFECT_UNCONFIRMED")
  return table.concat(detail,"|")
+end
+'''
+
+
+_PATRON = '''
+local function watchAlternate(r)
+ local b=r.before
+ local ok,reason,text,existing=pcall(function()
+  wCheckEv({"UnitDamageChanged","UnitMovementPointsCleared","WorldTextMessage","UnitMoved","UnitTeleported"})
+  wInt(RevealedState.VISIBLE);wInt(PlayerTypes.NONE)
+  local reason=wInt(DB.MakeHash("BRING_HER_HOME_TARGET"))
+  local label=Locale.Lookup("LOC_PRIVATEER_ACTIVE_ACTIVATED_WORLDTEXT")
+  assert(type(label)=="string" and label~="" and label~="LOC_PRIVATEER_ACTIVE_ACTIVATED_WORLDTEXT")
+  local ids={}
+  for _,v in Players[b.patron]:GetUnits():Members() do ids[wInt(v:GetID(),0)]=true end
+  return reason,label,ids
+ end)
+ if not ok then return end
+ local a={stage="waiting",owner=b.patron,unitType=b.targetType}
+ r.alternate=a
+ local function active()
+  return __civmcpScenario==r and r.entered and sameScope(r)
+ end
+ local function advance(from,to)
+  a.stage=a.stage==from and to or "conflict"
+ end
+ local activate,added,removed=r.handlers.UnitActivate,r.handlers.UnitAddedToMap,r.handlers.UnitRemovedFromMap
+ r.handlers.UnitActivate=function(o,id,x,y,why)
+  if active() then
+   if why==reason and o==r.to and id==r.tid and x==r.tx and y==r.ty and r.started then advance("waiting","target") end
+   if why==r.reason and o==r.owner and id==r.id and x==r.x and y==r.y then advance("message","complete") end
+  end
+  activate(o,id,x,y,why)
+ end
+ r.handlers.UnitRemovedFromMap=function(o,id)
+  if active() then
+   if o==r.to and id==r.tid then advance("target","removed") end
+   if o==b.patron and id==a.id then a.stage="conflict" end
+  end
+  removed(o,id)
+ end
+ r.handlers.UnitAddedToMap=function(o,id,x,y)
+  if o~=b.patron or not active() then return end
+  if not scopeIndex(id) then a.stage="conflict";return end
+  if not r.targetRemoved then existing[id]=true;return end
+  if r.activated and id~=a.id then return end
+  if existing[id] or not scopeIndex(x) or not scopeIndex(y) then a.stage="conflict";return end
+  if a.id and a.id~=id then r.invalid=true;return end
+  added(o,id,x,y)
+  advance("removed","created")
+  a.id,a.x,a.y=id,x,y
+ end
+ r.handlers.UnitDamageChanged=function(o,id,damage,prior)
+  if o~=b.patron or id~=a.id or not active() then return end
+  advance("created",prior==0 and damage==b.damage and damage>0 and "damaged" or "conflict")
+ end
+ r.handlers.UnitMovementPointsCleared=function(o,id)
+  if not active() then return end
+  if o==b.patron and id==a.id then advance("damaged","stopped")
+  elseif o==r.owner and id==r.id then advance("stopped","spent") end
+ end
+ r.handlers.WorldTextMessage=function(_,_,x,y,label,visibility,target)
+  if label==text and x==r.x and y==r.y and active() and visibility==RevealedState.VISIBLE
+   and (target==PlayerTypes.NONE or target==r.owner) then advance("spent","message") end
+ end
+ local function moved(o,id)
+  if not active() then return end
+  if o==b.patron and id==a.id or o==r.to and id==r.tid or o==r.owner and id==r.id then a.stage="conflict" end
+ end
+ r.handlers.UnitMoved=moved
+ r.handlers.UnitTeleported=moved
 end
 '''
 
@@ -485,6 +573,7 @@ local ok,r=pcall(function()
   if o==r.owner and id==r.id then r.removed=true end
   if o==r.to and id==r.tid then r.targetRemoved=true end
  end
+ if b.patron then watchAlternate(r) end
  for event in pairs(r.handlers) do wCheckEv({{event}}) end
  assert(type(UnitManager.RequestCommand)=="function","COMMAND_UNAVAILABLE")
  return r
@@ -503,7 +592,7 @@ end)
 if not ready then wRetire(r);print("ERR:SCENARIO_REFUSED|"..tostring(u));print("{SENTINEL}");return end
 r.entered=true
 r.returned=UnitManager.RequestCommand(u,r.command,r.params)~=false
-if r.returned then print("OK:SCENARIO_REQUESTED|"..r.token) else print("MAYBE:SCENARIO_REQUEST") end''', _CORE, _STATE)
+if r.returned then print("OK:SCENARIO_REQUESTED|"..r.token) else print("MAYBE:SCENARIO_REQUEST") end''', _CORE, _STATE, _PATRON if name == "privateer_active" else "")
 
 
 def build_query(uid: int, name: str, token: str, x: int | None = None, y: int | None = None) -> str:

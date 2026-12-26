@@ -8,7 +8,9 @@
 
 **确认边界**
 
-- 赞助国在备用格接船时，新船没有可与原船关联的标识。后来驶入目标格或收到金币均不足以确认交付。
+- 原格建船失败后，脚本按顺序检查目标周围五格内地块的通行、水域、区域与领地条件。占用检查传入的是 `pTargetPlot`，该函数没有给它赋值。不能据此预测哪一格会接船。
+- 原船标记并移除后，赞助国新增的唯一一艘船须继承原伤害。新船和执行船依次耗尽移动力，执行船所在地出现交船提示，随后执行船激活。回读还要核对出生格、当前可见位置与赞助国名册。
+- 缺事件、同一时段多船入列、移船或编号冲突时保留未知，只复查原请求。建船失败也可能收到金币。历史日志未找到可核对事件顺序的实战样本。
 
 实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。图中结论未经实机验证。
 
@@ -27,6 +29,8 @@ flowchart TD
     s10["证据不足，暂停重发"]
     s11["原船退出或被移除"]
     s12["赞助国在原格接船"]
+    s13["脚本另选出生格"]
+    s14["赞助国在备用格接船"]
     s0 -->|"可见且运金标记、<br/>舰队编号齐全"| s1
     s0 -->|"可见且有海盗编号与<br/>恶名分值"| s2
     s0 -->|"己方完整编号、位置与<br/>行动状态可读"| s3
@@ -44,11 +48,13 @@ flowchart TD
     s7 -.->|"攻后可移动，<br/>后续晋升增加攻击"| s3
     s3 -->|"酒馆增员、浅水修船或<br/>扣员登陆"| s8
     s3 -->|"冷却就绪，毁船、交船、<br/>锁船或加速"| s9
-    s9 ==>|"赞助国改在异格接船，<br/>归属难核"| s10
+    s9 -.->|"原格建船失败"| s13
+    s13 -->|"新船承伤、两船停航，<br/>提示与名册吻合"| s14
+    s13 ==>|"事件缺失、移船或<br/>多个新编号"| s10
     s3 -.->|"破产叛变选中该船，<br/>原身份终止"| s11
     s9 -->|"原船移除，新船出生格与<br/>现位置吻合"| s12
 ```
 
-游戏规则与界面　`PiratesScenario_Units.xml` · `PiratesScenario_PropKeys.lua` · `PiratesScenario_StartScript.lua`
+游戏规则与界面　`PiratesScenario_Units.xml` · `PiratesScenario_PropKeys.lua` · `PiratesScenario_StartScript.lua` · `PiratesScenario_UnitCommands.lua:532–617` · `UnitFlagManager.lua:2047–2064` · `WorldViewPlotMessages.lua:197–234`
 
 仓库实现与验证　[scenario_actions.py](../../src/civ_mcp/lua/scenario_actions.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_scenario_actions.py](../../tests/test_scenario_actions.py)

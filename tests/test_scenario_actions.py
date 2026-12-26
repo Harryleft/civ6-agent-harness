@@ -384,3 +384,95 @@ end
     conn.lua.execute("perform()")
     assert "OUTCOME_UNKNOWN" in act(ctx, "privateer_active", 20, 17)
     assert conn.lua.eval("#submissions==1")
+
+
+def alternate_delivery(conn):
+    fleet(conn)
+    conn.lua.execute("""
+local baseHash=DB.MakeHash
+DB.MakeHash=function(name)if name=="BRING_HER_HOME_TARGET" then return 15 end;return baseHash(name)end
+local label="LOC_PRIVATEER_ACTIVE_ACTIVATED_WORLDTEXT"
+Locale.Lookup=function(key)if key==label then return "Patron received ship" end;return key end
+PlayerTypes={NONE=-1};RevealedState={VISIBLE=1}
+for _,name in ipairs({"UnitDamageChanged","UnitMovementPointsCleared","UnitMoved","UnitTeleported","WorldTextMessage"}) do
+ Events[name]=event()
+end
+local roster=Players[2]:GetUnits()
+roster.Members=function()return ipairs(existing and {existing} or {})end
+Players[2].GetUnits=function()return roster end
+local nativePlot=Map.GetPlot
+berth=makePlot(22,18)
+berth.IsWater=function()return true end
+berth.IsImpassable=function()return false end
+berth.IsOwned=function()return false end
+Map.GetPlot=function(x,y) if x==22 and y==18 then return berth end;return nativePlot(x,y)end
+function performOther(name)
+ assert(name=="ScenarioCommand_PrivateerActive")
+ Events.UnitAddedToMap.Fire(2,131079,24,18)
+ Events.UnitActivate.Fire(1,marked or 131077,20,17,15,true)
+ if displaced then Events.UnitMoved.Fire(1,131077,21,17) end
+ if early then Events.UnitAddedToMap.Fire(2,131078,22,18) end
+ enemy=nil;Events.UnitRemovedFromMap.Fire(1,131077)
+ prize=setmetatable({id=131078,x=22,y=18,owner=2,damage=70,kind=8,moves=0},{__index=u})
+ if not early and not late then Events.UnitAddedToMap.Fire(2,131078,22,18) end
+ if another then Events.UnitAddedToMap.Fire(2,131080,23,18) end
+ Events.UnitDamageChanged.Fire(2,hurt or 131078,70,oldDamage or 0)
+ Events.UnitMovementPointsCleared.Fire(2,131078)
+ u.moves=0;Events.UnitMovementPointsCleared.Fire(0,196608)
+ Events.WorldTextMessage.Fire(0,0,atX or 19,17,message or Locale.Lookup(label),1,-1)
+ u.LastPrivateerActive=turn;gold=1100
+ Events.UnitActivate.Fire(0,196608,19,17,14,true)
+ if late then Events.UnitAddedToMap.Fire(2,131078,22,18) end
+ Events.UnitAddedToMap.Fire(2,131080,25,18)
+end
+""")
+
+
+def test_privateer_alternate_delivery_requires_the_original_order(scenario):
+    conn, ctx, _ = scenario
+    alternate_delivery(conn)
+    assert [20, 17] in menu(ctx)["actions"]["privateer_active"]["targets"]
+    assert "OUTCOME_UNKNOWN" in act(ctx, "privateer_active", 20, 17)
+    conn.lua.execute("perform()")
+    result = act(ctx, "privateer_active", 20, 17)
+    assert result.startswith("SCENARIO_CONFIRMED|"), result
+    assert "removed:1:131077" in result and "patron:2|patron_ship:131078" in result
+    assert "alternate_spawn:22,18" in result and conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("setup,after", [
+    ("Events.UnitMovementPointsCleared.Fire=function()end", ""), ("Events.WorldTextMessage.Fire=function()end", ""),
+    ("berth.IsOwned=function()return true end;berth.GetOwner=function()return 1 end;Players[2].GetDiplomacy=function()return {IsAtWarWith=function()return false end}end", ""),
+    ("berth.IsWater=function()return false end", ""), ("berth.IsImpassable=function()return true end", ""),
+    ("displaced=true", ""), ("marked=196613", ""), ("early=true", ""), ("late=true", ""), ("another=true", ""),
+    ("hurt=196614", ""), ("oldDamage=10", ""), ("atX=22", ""), ("message='unrelated'", ""),
+    ("existing={GetID=function()return 131078 end}", ""),
+    ("", "Events.UnitMoved.Fire(2,131078,23,18);Events.UnitMoved.Fire(2,131078,22,18)"),
+    ("", "Events.UnitTeleported.Fire(2,131078,22,18)"),
+    ("", "Events.UnitRemovedFromMap.Fire(2,131078)"),
+    ("", "prize.x=20;prize.y=17"), ("", "prize.id=196614"), ("", "prize.damage=60"),
+    ("", "Players[0].PrivateerPatron=3"), ("", "hidden=true"), ("", "turn=turn+1"),
+])
+def test_privateer_alternate_delivery_does_not_guess_from_another_ship(scenario, setup, after):
+    conn, ctx, _ = scenario
+    alternate_delivery(conn)
+    conn.lua.execute(setup)
+    assert "OUTCOME_UNKNOWN" in act(ctx, "privateer_active", 20, 17)
+    conn.lua.execute("perform();" + after)
+    assert "OUTCOME_UNKNOWN" in act(ctx, "privateer_active", 20, 17)
+    assert conn.lua.eval("#submissions") == 1
+
+@pytest.mark.parametrize("change,expected", [
+    (None, "confirmed"),
+    ("Events.UnitMoved.Fire(2,131078,21,18)", "unknown"),
+])
+def test_privateer_alternate_recovery_does_not_resend(tmp_path, scenario, change, expected):
+    from test_crash_gameplay_effects import run_restarted
+
+    conn, _, _ = scenario
+    alternate_delivery(conn)
+    conn.lua.execute("deferred=false")
+    result = run_restarted(tmp_path, conn, lambda ctx: server.unit_action(ctx, 196608, "privateer_active", 20, 17),
+                           lambda: conn.lua.eval("#submissions"), change, expected=expected)
+    if expected == "confirmed":
+        assert "patron_ship:131078" in result and "alternate_spawn:22,18" in result
