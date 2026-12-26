@@ -1,0 +1,113 @@
+import argparse
+from collections import Counter
+import io
+import re
+import subprocess
+import sys
+
+
+CATALOG = "docs/units/README.md"
+GUIDES = {"README.md", "README.en.md", "docs/cli.md", "docs/cli/units.md", "docs/cli/spies.md"}
+PAGE = re.compile(r"docs/units/UNIT_[A-Z0-9_]+\.md")
+LINK = re.compile(r"\]\((?:\./)?(UNIT_[A-Z0-9_]+\.md)(?:#[^)]*)?\)")
+ENTRY = re.compile(r"\b\d+\s+\[[^\]]*" + LINK.pattern)
+GRAPH = re.compile(r"^\s*```mermaid\s*\n(.*?)^\s*```\s*$", re.M | re.S)
+NODE = re.compile(r"^\s*(s\d+)\s*[\[(]", re.M)
+EDGE = re.compile(r"^\s*(s\d+)\s*(-->|-\.->|==>)\s*(?:\|.*\|\s*)?(s\d+)\s*$", re.M)
+
+
+def paths(command, *args):
+    return set(subprocess.check_output(["git", command, "-z", *args]).decode("utf-8", "surrogateescape").split("\0")) - {""}
+
+
+def snapshot():
+    pages = sorted(p for p in paths("ls-files", "--cached", "--", "docs/units") if p == CATALOG or PAGE.fullmatch(p))
+    requests = "".join(f":{p}\n" for p in pages).encode()
+    output = io.BytesIO(subprocess.check_output(["git", "cat-file", "--batch"], input=requests))
+    for page in pages:
+        size = int(output.readline().split()[-1])
+        yield page, output.read(size).decode("utf-8")
+        output.read(1)
+
+
+def inspect_page(path, text, errors):
+    graphs = GRAPH.findall(text)
+    if not graphs:
+        errors.append(f"{path} 缺少完整的 Mermaid 状态图")
+    totals = Counter()
+    for graph in graphs:
+        nodes = Counter(NODE.findall(graph))
+        edges = EDGE.findall(graph)
+        duplicates = sorted(k for k, n in nodes.items() if n > 1)
+        missing = sorted({v for a, _, b in edges for v in (a, b)} - nodes.keys())
+        if duplicates:
+            errors.append(f"{path} 重复声明状态 {', '.join(duplicates)}")
+        if missing:
+            errors.append(f"{path} 转移引用未声明的状态 {', '.join(missing)}")
+        if not nodes or not edges:
+            errors.append(f"{path} 未识别到图册格式的状态或转移")
+        totals["状态"] += len(nodes)
+        totals["转移"] += len(edges)
+        totals.update(arrow for _, arrow, _ in edges)
+    return totals
+
+
+def check_catalog(docs):
+    errors = []
+    catalog = docs.get(CATALOG, "")
+    pages = {p for p in docs if p != CATALOG}
+    indexed = {"docs/units/" + name for name in ENTRY.findall(catalog) or LINK.findall(catalog)}
+    if not catalog or not pages:
+        errors.append(f"{CATALOG} 或单位页缺失")
+    for path in sorted(pages - indexed):
+        errors.append(f"{CATALOG} 未收录 {path}")
+    totals = Counter()
+    for path, text in docs.items():
+        for name in sorted(set(LINK.findall(text))):
+            if "docs/units/" + name not in pages:
+                errors.append(f"{path} 引用了不存在的 {name}")
+        if path in pages:
+            totals.update(inspect_page(path, text, errors))
+    actual = (len(pages), totals["状态"], totals["转移"], totals["-->"], totals["-.->"], totals["==>"])
+    print("暂存图册 %d 个单位，%d 个状态，%d 条转移，实线 %d、虚线 %d、粗线 %d" % actual)
+    for label, pattern, count in zip(("单位", "状态", "转移", "实线", "虚线", "粗线"), (
+        r"^([\d,]+) 个单位", r"图册有 ([\d,]+) 个状态", r"个状态和 ([\d,]+) 条转移",
+        r"其中 ([\d,]+) 条有离线", r"([\d,]+) 条来自规则", r"\[([\d,]+) 条转移缺少",
+    ), actual):
+        stated = re.search(pattern, catalog, re.M)
+        if stated and int(stated[1].replace(",", "")) != count:
+            errors.append(f"{CATALOG} 的{label}数为 {stated[1]}，暂存图册为 {count}")
+    if errors:
+        sys.exit("\n".join(errors[:10]) + f"\n共 {len(errors)} 处，请检查暂存版本。")
+
+
+def remind(changed, docs):
+    source = {p for p in changed if p.startswith("src/civ_mcp/") and p.endswith((".py", ".lua"))}
+    related = [p for p, text in docs.items() if p not in changed and
+               source.intersection(re.findall(r"\]\(\.\./\.\./(src/[^)#]+)", text))]
+    if related:
+        print(f"提示：有 {len(related)} 张状态图引用了本次变更的源码，请按行为变化核对，如 " +
+              "、".join(related[:3]), file=sys.stderr)
+    cli = {"src/civ_mcp/cli.py", "src/civ_mcp/devtools/commands.py", "pyproject.toml"}
+    units = any(re.search(r"/(?:units?|military|combat|spy|air)(?:_|\.)", p) for p in source)
+    diagram = any(PAGE.fullmatch(p) for p in changed) and subprocess.check_output([
+        "git", "diff", "--cached", "--name-only", "-G(-->|-\\.->|==>)", "--", "docs/units"
+    ])
+    if (related or units or changed & cli or diagram) and not changed & GUIDES:
+        print("提示：请按影响核对项目说明 README.md、docs/cli.md 和相关单位命令。内部重构无需改文档。", file=sys.stderr)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="检查 Git 暂存区中的 Civ6 单位图册")
+    parser.add_argument("--all", action="store_true", help="无论改动范围，核对整个暂存图册")
+    args = parser.parse_args()
+    changed = paths("diff", "--cached", "--no-renames", "--name-only")
+    docs = dict(snapshot())
+    if args.all or any(p == CATALOG or PAGE.fullmatch(p) for p in changed):
+        check_catalog(docs)
+    if not args.all:
+        remind(changed, docs)
+
+
+if __name__ == "__main__":
+    main()

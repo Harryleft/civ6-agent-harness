@@ -1,13 +1,15 @@
 #!/bin/sh
 set -eu
 
-if [ -x .venv/bin/python ]; then
-    exec .venv/bin/python scripts/runtime_lint.py --staged
-elif [ -x .venv/Scripts/python.exe ]; then
-    exec .venv/Scripts/python.exe scripts/runtime_lint.py --staged
+for candidate in .venv/bin/python .venv/Scripts/python.exe python3 python; do
+    if "$candidate" --version >/dev/null 2>&1; then
+        python=$candidate
+        break
+    fi
+done
+: "${python:?提交检查需要 Python 3，请先创建项目虚拟环境。}"
+
+"$python" -X utf8 scripts/runtime_lint.py --staged
+if ! git diff --cached --quiet -- src/civ_mcp docs/units docs/cli docs/cli.md README.md README.en.md pyproject.toml; then
+    exec "$python" -X utf8 .githooks/check-unit-docs
 fi
-# Windows 的应用执行别名可被找到，但不一定有可运行的解释器。
-if python3 --version >/dev/null 2>&1; then
-    exec python3 scripts/runtime_lint.py --staged
-fi
-exec python scripts/runtime_lint.py --staged

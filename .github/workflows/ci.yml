@@ -24,6 +24,7 @@ jobs:
       - name: Check Civ6 Git hooks in a temporary repository
         shell: bash
         run: sh tests/commit-msg.sh
+      - run: python .githooks/check-unit-docs --all
       - run: python scripts/runtime_lint.py
       - run: python audit/context/verify_evaluation.py
       - uses: astral-sh/setup-uv@v6
