@@ -368,3 +368,82 @@ def test_foreign_district_cannot_certify_city_output_or_policy_conditions(change
     assert all(site[key]["YIELD_SCIENCE"] is None for key in ("adjacency", "plot_adjacency", "yields"))
     assert all(condition["native_effect_confirmed"] is None for condition in city["policy_conditions"])
     assert city["buildings"][0]["yields"]["YIELD_SCIENCE"] == 2
+
+
+def lab_city():
+    conn = NativeConn()
+    conn.lua.execute("""
+population=16; adjacency=8; nativeMet[10]=true; nativeMet[11]=true
+Map.GetPlot=function()return {GetAdjacencyYield=function(_,me,id,kind,idx)return idx==3 and 4 or 0 end}end
+GameInfo.Buildings=rows({
+ {Index=1,BuildingType='BUILDING_LIBRARY',PrereqDistrict='DISTRICT_CAMPUS'},
+ {Index=2,BuildingType='BUILDING_UNIVERSITY',PrereqDistrict='DISTRICT_CAMPUS'},
+ {Index=3,BuildingType='BUILDING_RESEARCH_LAB',PrereqDistrict='DISTRICT_CAMPUS'}})
+GameInfo.Buildings_XP2=rows({{BuildingType='BUILDING_RESEARCH_LAB',RequiredPower=3}},'BuildingType')
+GameInfo.Building_YieldChangesBonusWithPower=rows({
+ {BuildingType='BUILDING_RESEARCH_LAB',YieldType='YIELD_SCIENCE',YieldChange=5}})
+buildingPillaged={}
+city.GetBuildings=function()return {HasBuilding=function()return true end,
+ IsPillaged=function(_,idx)return buildingPillaged[idx]==true end}end
+city.GetBuildingYield=function(_,idx,key)return key=='YIELD_SCIENCE' and ({6,12,16})[idx] or 0 end
+city.GetYield=function(_,idx)return ({24,31,11,92,8,5})[idx+1] end
+city.GetYieldToolTip=function(_,idx)return 'source|'..idx end
+city.GetGrowth=function()return {GetFoodSurplus=function()return 12 end,
+ GetHappinessNonFoodYieldModifier=function()return 20 end}end
+power={GetRequiredPower=function()return 3 end,GetFreePower=function()return 0 end,
+ GetTemporaryPower=function()return 0 end,IsFullyPowered=function()return true end,
+ IsFullyPoweredByActiveProject=function()return true end}
+city.GetPower=function()return power end
+""")
+    return conn
+
+
+def test_actual_building_yields_already_include_bonuses_and_project_power():
+    conn = lab_city()
+    result, _, _ = read(conn, view='evidence')
+    city, = result['cities']
+    lab = city['buildings'][2]
+    assert city['power'] == dict(free=0, temporary=0, required=3, fully_powered=True, by_project=True)
+    assert lab['required_power'] == 3 and lab['bonus_with_power'] == {'YIELD_SCIENCE': 5}
+    assert lab['power_bonus_status'] == 'powered' and lab['yields']['YIELD_SCIENCE'] == 16
+    assert city['campus_building_science'] == 34
+    assert city['rationalism_active_percent'] == 100
+    assert city['districts'][0]['adjacency']['YIELD_SCIENCE'] == 8
+    assert city['districts'][0]['plot_adjacency']['YIELD_SCIENCE'] == 4
+    assert city['yields']['YIELD_SCIENCE'] == city['science'] == 92
+    assert city['happiness_nonfood_yield_percent'] == 20
+    assert city['yield_tooltips']['YIELD_PRODUCTION'] == 'source|1'
+    assert city['science_tooltip'] == 'source|3'
+
+
+def test_pillaged_campus_has_no_target_even_if_the_policy_condition_is_met():
+    conn = lab_city()
+    conn.lua.execute("pillaged=true;buildingPillaged={true,true,true}")
+    city, = read(conn, view='structured')[0]['cities']
+    assert city['campus_building_science'] == 0
+    assert city['buildings'][2]['power_bonus_status'] == 'pillaged'
+    assert all(c['native_conditions_met'] for c in city['policy_conditions'])
+    conn.lua.execute("city.GetBuildingYield=function()return 0 end")
+    report = read(conn)[0]['report']
+    assert 'native all six yields 0' in report and 'intact campus buildings 0 science' in report
+
+
+def test_power_bonus_uses_live_rules_and_excludes_only_damaged_buildings():
+    conn = lab_city()
+    conn.lua.execute("""
+buildingPillaged[2]=true
+power.IsFullyPowered=function()return false end
+power.IsFullyPoweredByActiveProject=function()return false end
+GameInfo.Building_YieldChangesBonusWithPower[1].YieldChange=7
+city.GetBuildingYield=function(_,idx,key)return key=='YIELD_SCIENCE' and ({6,0,6})[idx] or 0 end
+""")
+    city, = read(conn, view='structured')[0]['cities']
+    assert city['campus_building_science'] == 12
+    lab = city['buildings'][2]
+    assert lab['bonus_with_power'] == {'YIELD_SCIENCE': 7}
+    assert lab['power_bonus_status'] == 'unpowered'
+    assert 'unpowered' in read(conn)[0]['report']
+    conn.lua.execute("city.GetPower=nil")
+    result = read(conn, view='structured')[0]
+    assert result['status'] == 'unknown'
+    assert result['cities'][0]['buildings'][2]['power_bonus_status'] == 'unknown'
