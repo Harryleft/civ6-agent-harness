@@ -20,7 +20,7 @@ ram={GetAbility=function()return {GetAbilities=function()return abilities end}en
  GetOwner=function()return 0 end,GetID=function()return 131073 end,
  GetX=function()return 18 end,GetY=function()return 16 end,GetType=function()return 3 end}
 roster={unit,ram}
-Players[0].GetUnits=function()return {Members=function()return ipairs(roster)end}end
+Players[0].GetUnits=function()return {Members=function()return ipairs(roster)end,GetCount=function()return #roster end}end
 Map.GetPlotDistance=function(ax,ay,bx,by)return math.abs(ax-bx) end
 GameInfo.Buildings={BUILDING_WALLS={Index=10,OuterDefenseHitPoints=100},
  BUILDING_CASTLE={Index=11},BUILDING_STAR_FORT={Index=12}}
@@ -200,8 +200,9 @@ UnitManager.RequestOperation=function(...)
  request(...)
 end
 """ + setup)
+    before = conn.lua.eval("wallHP")
     result = asyncio.run(state_for(conn).attack_unit(1245192, 19, 16))
-    assert "UNIT_CITY_ATTACK_CONFIRMED" in result and "wall:100->70" in result
+    assert "UNIT_CITY_ATTACK_CONFIRMED" in result and f"wall:{before}->{before-30}" in result
     assert len(conn.operations) == 1
     return result
 
@@ -265,3 +266,134 @@ end
     result = asyncio.run(game.attack_unit(1245192, 19, 16))
     assert 'ram_candidates_at_submit:131073' in result and 'wall_damage_event:30' in result
     assert len(conn.operations) == 1 and conn.lua.eval('observe') is None
+
+
+def test_no_ram_control_retains_native_estimate_and_outer_event_without_a_bonus_claim():
+    result = wall_attack(setup="ram.GetX=function()return 17 end;outer=6;PlayerManager={GetAliveMinorIDs=function()return {}end}")
+    assert 'adjacent_rams_at_submit:none' in result
+    assert 'adjacent_siege_towers_at_submit:none' in result
+    assert 'akkad_suzerain_at_submit:false' in result
+    assert 'wall_damage_estimate:6|wall_damage_event:30' in result
+    assert 'ram_candidates_at_submit' not in result and 'ram_bonus' not in result
+
+
+MIXED_SUPPORT = """
+GameInfo.Units[4]={UnitType='UNIT_SIEGE_TOWER'}
+local tower=setmetatable({GetID=function()return 65540 end,GetType=function()return 4 end},{__index=ram})
+local other=setmetatable({GetID=function()return 65539 end,GetAbility=function()return nil end},{__index=ram})
+roster={unit,ram,other,tower}
+PlayerManager={GetAliveMinorIDs=function()return {7}end}
+local diplo=Players[0]:GetDiplomacy()
+Players[0].GetDiplomacy=function()return diplo end
+diplo.HasMet=function()return true end
+Players[7]={GetInfluence=function()return {GetSuzerain=function()return 0 end}end}
+PlayerConfigurations[7]={GetLeaderTypeName=function()return 'LEADER_MINOR_CIV_AKKAD' end}
+"""
+
+
+def test_preview_and_receipt_keep_other_possible_sources_separate_from_qualified_rams():
+    conn = siege()
+    conn.lua.execute(MIXED_SUPPORT)
+    support = preview(conn)['battering_ram']
+    assert support['adjacent_unit_ids'] == [65539, 131073]
+    assert support['units_with_wall_attack_ability'] == [131073]
+    assert support['adjacent_siege_tower_ids'] == [65540]
+    assert support['akkad_suzerain'] is True
+    result = wall_attack(setup=MIXED_SUPPORT)
+    assert 'adjacent_rams_at_submit:65539,131073' in result
+    assert 'adjacent_siege_towers_at_submit:65540' in result
+    assert 'akkad_suzerain_at_submit:true' in result
+    assert 'ram_candidates_at_submit:131073|' in result
+    assert 'ram_bonus:unknown|ram_contribution:unknown' in result
+
+
+def test_unmet_minor_is_not_inspected_and_incomplete_roster_is_not_a_no_ram_control():
+    conn = siege()
+    setup = MIXED_SUPPORT + """
+diplo.HasMet=function()return false end
+PlayerConfigurations[7].GetLeaderTypeName=function()leaked=true end
+roster={}
+"""
+    conn.lua.execute(setup)
+    support = preview(conn)['battering_ram']
+    assert support['adjacent_unit_ids'] is None and support['adjacent_siege_tower_ids'] is None
+    assert support['akkad_suzerain'] is None and conn.lua.eval('leaked') is None
+    assert 'adjacent_rams_at_submit:none' not in wall_attack(setup=setup)
+
+
+@pytest.mark.parametrize('change', ['table.remove(roster)', 'diplo.HasMet=function()return false end'])
+def test_changed_competing_support_invalidates_preview_and_final_source_snapshot(change):
+    conn = siege()
+    conn.lua.execute(MIXED_SUPPORT + 'change=function() ' + change + ' end')
+    assert preview(conn)['status'] == 'unknown'
+    setup = MIXED_SUPPORT + 'local n=0;change=function() n=n+1;if n==3 then ' + change + ' end end'
+    assert 'ram_candidates_at_submit' not in wall_attack(setup=setup)
+
+
+def test_missing_member_cannot_be_mistaken_for_an_empty_support_list():
+    setup = """
+roster={unit}
+Players[0].GetUnits=function()return {Members=function()return ipairs(roster)end,GetCount=function()return 2 end}end
+"""
+    conn = siege()
+    conn.lua.execute(setup)
+    assert preview(conn)['battering_ram']['adjacent_unit_ids'] is None
+    result = wall_attack(setup=setup)
+    assert 'adjacent_rams_at_submit:unknown' in result
+    assert 'wall_damage_event:30' in result
+
+
+COMBAT_WALL = """
+wallHP=75
+CombatResultParameters.FINAL_DEFENSE_DAMAGE_TO='final'
+CombatResultParameters.MAX_DEFENSE_HIT_POINTS='cap'
+Events.Combat={Add=function(h)combat=h end,Remove=function(h)if h==combat then combat=nil end end}
+function hit(edit)
+ local attacker={id=unit:GetComponentID()}
+ local defender={id=center:GetComponentID(),outer=30,final=55,cap=100}
+ if edit then edit(attacker,defender) end
+ if combat then combat({attacker=attacker,defender=defender}) end
+end
+"""
+
+
+@pytest.mark.parametrize("support", ["", "roster={unit}"])
+def test_combat_wall_damage_is_the_increment_on_an_already_damaged_wall(support):
+    result = wall_attack("hit();emit(2,7,1,55,25)", COMBAT_WALL + support)
+    assert 'wall_damage_estimate:27|wall_damage_event:30|combat_wall_damage:30' in result
+    assert 'wall:75->45' in result
+    assert ('ram_contribution:unknown' in result) == (not support)
+
+
+@pytest.mark.parametrize('event', [
+    'hit(function(a,d)a.id.id=8 end)', 'hit(function(a,d)d.id.player=1 end)',
+    'hit(function(a,d)d.outer=29 end)', 'hit(function(a,d)d.final=30 end)',
+    'hit(function(a,d)d.cap=105 end)', 'hit();hit()',
+])
+def test_mismatched_combat_event_does_not_replace_district_or_hp_evidence(event):
+    result = wall_attack(event + ";emit(2,7,1,55,25)", COMBAT_WALL)
+    assert 'wall_damage_event:30|combat_wall_damage:unknown' in result
+    assert 'ram_bonus:unknown|ram_contribution:unknown' in result
+
+
+def test_combat_wall_damage_survives_missing_district_callback():
+    result = wall_attack("hit()", COMBAT_WALL + 'Events.DistrictDamageChanged=nil')
+    assert 'wall_damage_event:unknown|combat_wall_damage:30' in result
+
+
+def test_combat_can_confirm_zero_outer_damage_when_only_the_garrison_is_hit():
+    conn = siege()
+    conn.lua.execute(COMBAT_WALL + """
+outer=0
+local attack=UnitManager.RequestOperation
+UnitManager.RequestOperation=function(...)
+ hit(function(a,d)d.outer=0;d.final=25 end)
+ attack(...)
+ wallHP=75;cityHP=cityHP-17
+end
+""")
+    result = asyncio.run(state_for(conn).attack_unit(1245192, 19, 16))
+    assert 'wall:75->75|garrison:200->183' in result
+    assert 'wall_damage_estimate:0|wall_damage_event:unknown|combat_wall_damage:0' in result
+    assert 'ram_contribution:unknown' in result
+    assert len(conn.operations) == 1 and conn.lua.eval('combat') is None

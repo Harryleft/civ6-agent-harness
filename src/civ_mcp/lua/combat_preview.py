@@ -13,7 +13,7 @@ _MODIFIER_GROUPS = (
     "interceptor", "anti_air", "health", "terrain", "opponent",
     "modifier", "assist", "promotion", "defenses", "resources",
 )
-_MODIFIER_LUA = LUA_JSON + LUA_DENSE_LEN + r"""
+_MODIFIER_LUA = LUA_JSON + r"""
 local function previewGroup(side,name)
  local key=CombatResultParameters["PREVIEW_TEXT_"..string.upper(name)]
  local items=key and side[key]
@@ -39,10 +39,27 @@ end
 
 
 # Keep siege observations in the same actor/target binding as the native simulation.
-# Only inspect an already visible hostile city and the local player's roster.
-LUA_SIEGE_FACTS = r'''
+LUA_SIEGE_FACTS = LUA_DENSE_LEN + r'''
 local siegeBefore
-local function siegeFacts(owner,actorType,city)
+local function akkadSuzerain(owner)
+ local ids=PlayerManager.GetAliveMinorIDs()
+ assert(_denseLen(ids))
+ local diplo,absent=Players[owner]:GetDiplomacy(),"false"
+ for _,id in ipairs(ids) do
+  assert(scopePlayer(id) and id~=owner)
+  if diplo:HasMet(id)==true then
+   local leader=PlayerConfigurations[id]:GetLeaderTypeName()
+   assert(type(leader)=="string" and leader:match("^LEADER_"))
+   if leader=="LEADER_MINOR_CIV_AKKAD" then
+    local suzerain=Players[id]:GetInfluence():GetSuzerain()
+    assert(suzerain==-1 or scopePlayer(suzerain) and suzerain~=id)
+    return tostring(suzerain==owner)
+   end
+  else absent="-" end
+ end
+ return absent
+end
+local function siegeFacts(owner,actorID,actorType,city)
  local x,y=city:GetX(),city:GetY()
  assert(attackTargetVisibility(owner,x,y)==true,"city visibility changed")
  local hp,cap,building,ancient="-","-","-","-"
@@ -66,29 +83,40 @@ local function siegeFacts(owner,actorType,city)
  end)
  local class=GameInfo.Units[actorType].PromotionClass
  if type(class)~="string" or not class:match("^PROMOTION_CLASS_[A-Z0-9_]+$") then class="-" end
- local ok,rams=pcall(function()
-  local ids={}
-  for _,u in Players[owner]:GetUnits():Members() do
-   local info=GameInfo.Units[u:GetType()]
-   assert(info and info.UnitType)
-   if info.UnitType=="UNIT_BATTERING_RAM" then
-    local id,ux,uy=u:GetID(),u:GetX(),u:GetY()
-    assert(u:GetOwner()==owner and scopeIndex(id) and scopeIndex(ux) and scopeIndex(uy))
+ local ok,rams,towers=pcall(function()
+  local ids,others,seen,actor={},{},{},false
+  local units,count=Players[owner]:GetUnits(),0
+  for _,u in units:Members() do
+   local id,kind=u:GetID(),u:GetType()
+   local info=GameInfo.Units[kind]
+   assert(info and info.UnitType and u:GetOwner()==owner and scopeIndex(id) and not seen[id])
+   seen[id]=true;count=count+1
+   if id==actorID then assert(kind==actorType);actor=true end
+   if info.UnitType=="UNIT_BATTERING_RAM" or info.UnitType=="UNIT_SIEGE_TOWER" then
+    local ux,uy=u:GetX(),u:GetY()
+    assert(scopeIndex(ux) and scopeIndex(uy))
     local distance=Map.GetPlotDistance(ux,uy,x,y);assert(scopeIndex(distance))
     if distance==1 then
-     -- UnitPanel reads ability indexes. The base ram has different restrictions.
-     local ok,known=pcall(function()
-      for _,index in ipairs(u:GetAbility():GetAbilities()) do
-       if GameInfo.UnitAbilities[index].UnitAbilityType=="ABILITY_ENABLE_WALL_ATTACK_PROMOTION_CLASS" then return true end
-      end
-     end)
-     ids[#ids+1]=id..(ok and known and "+" or "?")
+     if info.UnitType=="UNIT_SIEGE_TOWER" then
+      others[#others+1]=id
+     else
+      local read,known=pcall(function()
+       for _,index in ipairs(u:GetAbility():GetAbilities()) do
+        if GameInfo.UnitAbilities[index].UnitAbilityType=="ABILITY_ENABLE_WALL_ATTACK_PROMOTION_CLASS" then return true end
+       end
+      end)
+      ids[#ids+1]=id..(read and known and "+" or "?")
+     end
     end
    end
   end
-  table.sort(ids);return #ids==0 and "none" or table.concat(ids,",")
+  assert(actor and count==units:GetCount())
+  table.sort(ids);table.sort(others)
+  return #ids==0 and "none" or table.concat(ids,","),#others==0 and "none" or table.concat(others,",")
  end)
- return table.concat({hp,cap,building,ancient,class,ok and rams or "-"},"|"),ok and rams~="none"
+ local known,akkad=pcall(akkadSuzerain,owner)
+ return table.concat({hp,cap,building,ancient,class,ok and rams or "-",ok and towers or "-",known and akkad or "-"},"|"),
+  class=="PROMOTION_CLASS_MELEE" or class=="PROMOTION_CLASS_ANTI_CAVALRY"
 end
 '''
 
@@ -96,7 +124,7 @@ end
 def binding_context(unit_id: int, x: int, y: int, scope: tuple, token: str) -> str:
     civ, seed, turn, owner = scope
     tok = j(token)
-    return W_CORE + _MODIFIER_LUA + LUA_SIEGE_FACTS + f'''
+    return W_CORE + LUA_SIEGE_FACTS + _MODIFIER_LUA + f'''
 local previewScope={{civ={j(civ)},seed={seed},turn={turn},owner={owner}}}
 local previewActorFacts,previewTargetFacts,previewTargetKind,previewEnemy,previewCity,previewDistrict,previewMode
 local function previewFinite(v) return type(v)=="number" and v==v and math.abs(v)<math.huge end
@@ -170,7 +198,7 @@ local function previewAir(unit,range,params)
 end
 local function previewBind(enemy,city,district,defHP)
 
- if city and not siegeBefore then siegeBefore=siegeFacts({owner},previewActorFacts[5],city) end
+ if city and not siegeBefore then siegeBefore=siegeFacts({owner},previewActorFacts[2],previewActorFacts[5],city) end
  local facts,kind=previewFacts(enemy,city,district);assert(kind==previewTargetKind,"target kind changed")
  previewSame(facts,previewTargetFacts);assert(defHP==previewTargetFacts[6],"target HP changed before simulation")
 end
@@ -190,7 +218,7 @@ local function previewFinish(mode,att,def)
  previewCheckWar();assert(sameScope(previewScope),"world or turn changed or unavailable")
  local extra=""
  if siegeBefore and def then
-  assert(siegeBefore==siegeFacts({owner},af[5],city),"siege context changed")
+  assert(siegeBefore==siegeFacts({owner},af[2],af[5],city),"siege context changed")
   assert(sameScope(previewScope) and UI.IsGameCoreBusy()==false and attackTargetVisibility({owner},{x},{y})==true,"siege scope changed")
   local damage=def[CombatResultParameters.DEFENSE_DAMAGE_TO]
   extra="|"..siegeBefore.."|"..(previewFinite(damage) and damage>=0 and damage or "-")
@@ -202,7 +230,7 @@ end
 
 
 def parse_binding(lines: list[str], token: str, unit_id: int, x: int, y: int, owner: int) -> dict | None:
-    p = one_row(lines, 'COMBAT_PREVIEW_BINDING|', (20, 21, 27, 28))
+    p = one_row(lines, 'COMBAT_PREVIEW_BINDING|', (20, 21, 29, 30))
     if not p or p[1] != token or p[2] not in {'MELEE', 'RANGED', 'BOMBARD', 'AIR'} or p[10] not in {'unit', 'city', 'district'}:
         return None
     idx = (3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17)
@@ -216,7 +244,7 @@ def parse_binding(lines: list[str], token: str, unit_id: int, x: int, y: int, ow
     if ahp is None or thp is None or ahp <= 0 or thp < 0 or (thp == 0 and p[10] == "unit"):
         return None
     binding = {'mode': p[2], 'attacker': ent(3, 7) | {'hp': ahp}, 'target': ent(11, 15) | {'kind': p[10], 'hp': thp}}
-    if len(p) in (21, 28):
+    if len(p) in (21, 30):
         if any(line.startswith("COMBAT_PREVIEW_INELIGIBLE|") for line in lines):
             return None
         try:
@@ -234,18 +262,20 @@ def parse_binding(lines: list[str], token: str, unit_id: int, x: int, y: int, ow
                 return None
             if groups:
                 binding[side]["modifier_text"] = groups
-    if len(p) in (27, 28) and (p[10] != "city" or not bind_siege(binding, *p[-7:])):
+    if len(p) in (29, 30) and (p[10] != "city" or not bind_siege(binding, *p[-9:])):
         return None
     return binding
 
 
 def bind_siege(binding: dict, hp: str, cap: str, building: str, ancient: str,
-                promotion: str, rams: str, damage: str) -> bool:
+                promotion: str, rams: str, towers: str, akkad: str, damage: str) -> bool:
     """A '+' pins an observed XP2 ability to a ram ID. '?' only establishes adjacency."""
     if (any(v != "-" and not v.isdecimal() for v in (hp, cap, ancient))
             or (hp == "-") != (cap == "-") or (hp != "-" and int(hp) > int(cap))
             or building not in {"-", "none", "BUILDING_WALLS", "BUILDING_CASTLE", "BUILDING_STAR_FORT"}
             or promotion != "-" and not re.fullmatch(r"PROMOTION_CLASS_[A-Z0-9_]+", promotion)
+            or akkad not in {"-", "true", "false"} or (rams == "-") != (towers == "-")
+            or towers not in {"-", "none"} and not re.fullmatch(r"[0-9]+(?:,[0-9]+)*", towers)
             or rams not in {"-", "none"} and not re.fullmatch(r"[0-9]+[+?](?:,[0-9]+[+?])*", rams)):
         return False
     wall_damage = None if damage == "-" else finite_num(damage, minimum=0)
@@ -254,7 +284,9 @@ def bind_siege(binding: dict, hp: str, cap: str, building: str, ancient: str,
     rows = [] if rams in {"-", "none"} else rams.split(",")
     ids = None if rams == "-" else sorted(int(row[:-1]) for row in rows)
     xp2_ids = sorted(int(row[:-1]) for row in rows if row.endswith("+"))
-    if ids and (len(ids) != len(set(ids)) or binding["attacker"]["id"] in ids):
+    tower_ids = None if towers == "-" else [] if towers == "none" else sorted(map(int, towers.split(",")))
+    nearby = (ids or []) + (tower_ids or [])
+    if len(nearby) != len(set(nearby)) or binding["attacker"]["id"] in nearby:
         return False
     eligibility = "unknown"
     if ids == [] or hp == "0":
@@ -273,6 +305,7 @@ def bind_siege(binding: dict, hp: str, cap: str, building: str, ancient: str,
     binding["damage_to_walls"] = wall_damage
     binding["battering_ram"] = {
         "adjacent_unit_ids": ids, "units_with_wall_attack_ability": xp2_ids,
+        "adjacent_siege_tower_ids": tower_ids, "akkad_suzerain": None if akkad == "-" else akkad == "true",
         "attacker_promotion_class": None if promotion == "-" else promotion,
         "eligibility": eligibility,
         "limitations": "Local Expansion 2 candidates only. Urban Defenses negate support. "

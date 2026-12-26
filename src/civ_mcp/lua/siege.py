@@ -100,10 +100,10 @@ local function siegeTargetReady(r,actor,a)
 end
 local function ramAtCity(r)
  if not r.melee or r.city.district or r.city.wall==0 then return end
- local ok,facts,near=pcall(function()
-  return siegeFacts(r.owner,r.actor.unitType,CityManager.GetCityAt(r.x,r.y))
+ local ok,facts,relevant=pcall(function()
+  return siegeFacts(r.owner,r.actor.id,r.actor.unitType,CityManager.GetCityAt(r.x,r.y))
  end)
- if ok and near then return facts end
+ if ok and relevant then return facts end
 end
 local function siegeEligible(r,actor,final)
  assert(sameScope(r) and UI.IsGameCoreBusy()==false,"SCOPE_OR_CORE_UNKNOWN");assert(PlayersVisibility[r.owner]:IsVisible(r.x,r.y)==true,"TARGET_NOT_VISIBLE")
@@ -181,6 +181,21 @@ __CONTEXT__
  if armed and r.air then pcall(watchAirDamage,r,unit,function() return __civmcpSiege==r and sameScope(r) end) end
  if armed and r.watchWall then
   pcall(function()
+   wCheckEv({"Combat"})
+   local k=CombatResultParameters
+   local function observe(data)
+    if __civmcpSiege~=r or not r.entered or r.closed or not sameScope(r) or type(data)~="table" then return end
+    local a,d=data[k.ATTACKER],data[k.DEFENDER]
+    if type(a)~="table" or type(d)~="table" or not siegeSame(a[k.ID],r.actor.component) or not siegeSame(d[k.ID],r.city.center) then return end
+    local damage=d[k.DEFENSE_DAMAGE_TO]
+    if r.combatWall~=nil or not scopeIndex(damage) or damage>r.city.wall or d[k.MAX_DEFENSE_HIT_POINTS]~=r.city.wallMax
+      or d[k.FINAL_DEFENSE_DAMAGE_TO]~=r.city.wallMax-r.city.wall+damage then r.combatWall=false
+    else r.combatWall=damage end
+   end
+   r.handlers.Combat=observe
+   r.combatObserver=Events.Combat.Add(observe)~=false
+  end)
+  pcall(function()
    wCheckEv({"DistrictDamageChanged"})
    local center=_cityCenter(siegeTarget)
    local districtID=center:GetID()
@@ -252,7 +267,8 @@ __CONTEXT__
   local ram=""
   if r.ramFacts and not captured and completion=="" and s.wallMax==r.city.wallMax then
    local event=r.wallObserver and r.wallEvent==r.city.wall-s.wall and r.wallEvent
-   ram="|ram_context:"..r.actor.id..":"..r.ramFacts..":"..(event or "-")
+   local combat=r.combatObserver and r.combatWall==r.city.wall-s.wall and r.combatWall
+   ram="|ram_context:"..r.actor.id..":"..r.ramFacts..":"..(event or "-")..":"..(combat or "-")
   end
   return "target:"..r.city.owner..":"..r.city.id.."|wall:"..r.city.wall.."->"..s.wall.."|garrison:"..r.city.garrison.."->"..s.garrison.."|owner:"..r.city.owner.."->"..s.owner.."|attacker_hp:"..r.actor.hp.."->"..(a and a.hp or 0)..vampire..(s.district and "|district:"..s.district.."|pillaged:"..tostring(s.pillaged) or completion)..ram
  end)
@@ -277,27 +293,36 @@ def parse_city_attack(lines: list[str], unit_id: int, token: str) -> str | None:
         if len(row) not in (9, 10) or len(row) == 10 and not valid_vampire_state(row[8], unit_id):
             return None
         fields = row.pop().split(":")
-        if len(fields) != 10 or not fields[1].isdecimal():
+        if len(fields) != 13 or not fields[1].isdecimal():
             return None
         actor = int(fields[1])
         if (actor if unit_id >= 65536 else actor % 65536) != unit_id:
             return None
         binding = {"attacker": {"id": actor}, "target": {}, "mode": "MELEE"}
-        if not bind_siege(binding, *fields[2:-1]):
+        if not bind_siege(binding, *fields[2:-2]):
             return None
         before, after = map(int, row[4][5:].split("->"))
-        event = fields[-1]
-        if binding["target"]["wall_hp"] not in (None, before) or (
-                event != "-" and (before <= after or event != str(before - after))):
+        event, combat = fields[-2:]
+        if (binding["target"]["wall_hp"] not in (None, before)
+                or event != "-" and (before <= after or event != str(before - after))
+                or combat != "-" and (before < after or combat != str(before - after))):
             return None
         support = binding["battering_ram"]
+
+        def roster(ids):
+            return "unknown" if ids is None else ",".join(map(str, ids)) or "none"
+
+        value = binding["damage_to_walls"]
+        estimate = f"{value:g}" if value is not None else "unknown"
+        akkad = support["akkad_suzerain"]
+        ram = (f"|adjacent_rams_at_submit:{roster(support['adjacent_unit_ids'])}"
+               f"|adjacent_siege_towers_at_submit:{roster(support['adjacent_siege_tower_ids'])}"
+               f"|akkad_suzerain_at_submit:{str(akkad).lower() if akkad is not None else 'unknown'}"
+               f"|wall_damage_estimate:{estimate}|wall_damage_event:{event if event != '-' else 'unknown'}"
+               f"|combat_wall_damage:{combat if combat != '-' else 'unknown'}")
         if support["eligibility"] == "candidate":
-            candidates = ",".join(map(str, support["units_with_wall_attack_ability"]))
-            value = binding["damage_to_walls"]
-            estimate = f"{value:g}" if value is not None else "unknown"
-            ram = (f"|ram_candidates_at_submit:{candidates}|wall_damage_estimate:{estimate}"
-                   f"|wall_damage_event:{event if event != '-' else 'unknown'}"
-                   "|ram_bonus:unknown|ram_contribution:unknown")
+            ram += (f"|ram_candidates_at_submit:{roster(support['units_with_wall_attack_ability'])}"
+                    "|ram_bonus:unknown|ram_contribution:unknown")
     air = ""
     if row[-1] in {"interceptor:observed", "interceptor:unknown"}:
         before, after = map(int, row[7].removeprefix("attacker_hp:").split("->"))
