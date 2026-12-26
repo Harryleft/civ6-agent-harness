@@ -288,3 +288,90 @@ def test_existing_foreign_or_unrelated_units_are_not_grants(setup, change):
     result = asyncio.run(state.activate_great_person(196608))
     assert result.startswith("GP_ACTIVATED|") and "unit:196609" not in result
     assert conn.lua.eval("#submissions") == 1
+
+
+def retire_with_change(conn, after):
+    game = GameState(conn)
+    assert "OUTCOME_UNKNOWN" in asyncio.run(game.activate_great_person(196608))
+    conn.lua.execute("applyEffect(30);" + after)
+    result = asyncio.run(game.activate_great_person(196608))
+    assert result.startswith("GP_ACTIVATED|") and conn.lua.eval("#submissions") == 1
+    return result
+
+
+@pytest.mark.parametrize("family,extra,observed", [
+    ("GENERAL", "", True), ("ADMIRAL", "", True),
+    ("GENERAL", "soldier.id=262145", False),
+    ("GENERAL", "soldier.GetX=function()return 20 end", False),
+    ("GENERAL", "GameInfo.Units[4].Domain='DOMAIN_SEA'", False),
+    ("GENERAL", "xp=10;bonus=0;promotions={}", False),
+])
+def test_retirement_observes_recipient_experience_and_declared_ability(family, extra, observed):
+    conn = reward(family, "AbilityType", "ABILITY_TEST")
+    conn.lua.execute("""
+local person=GameInfo.GreatPersonIndividuals[42]
+person.ActionRequiresMilitaryUnitDomain=family=='GENERAL' and 'DOMAIN_LAND' or 'DOMAIN_SEA'
+person.ActionRequiresUnitCanGainExperience=true
+GameInfo.GreatPersonIndividualActionModifiers=records({
+ {GreatPersonIndividualType=person.GreatPersonIndividualType,ModifierId='XP'},
+ {GreatPersonIndividualType=person.GreatPersonIndividualType,ModifierId='GIFT'}})
+GameInfo.Modifiers=records({
+ {ModifierId='XP',ModifierType='MODIFIER_PLAYER_UNIT_ADJUST_GRANT_EXPERIENCE'},
+ {ModifierId='GIFT',ModifierType='MODIFIER_PLAYER_UNIT_GRANT_ABILITY'}})
+GameInfo.Units[4]={Domain=person.ActionRequiresMilitaryUnitDomain,UnitType='UNIT_TEST',
+ FormationClass=family=='GENERAL' and 'FORMATION_CLASS_LAND_COMBAT' or 'FORMATION_CLASS_NAVAL_COMBAT'}
+spawn(196609)
+soldier=units[196609]
+xp=10;bonus=0;promotions={}
+soldier.GetExperience=function()return {GetExperiencePoints=function()return xp end,
+ GetPromotions=function()return promotions end}end
+soldier.GetAbility=function()return {GetAbilityCount=function(_,k)assert(k=='ABILITY_TEST');return bonus end}end
+""")
+    result = retire_with_change(conn, "xp=25;bonus=1;promotions={7};" + extra)
+    if observed:
+        assert "xp:10->25" in result and "unit:196609 ABILITY_TEST:0->1" in result, result
+        assert "unit:196609 promotions:0->1" in result and "attribution unverified" in result
+    else:
+        assert "Observed gains" not in result
+
+
+@pytest.mark.parametrize("extra,expected", [
+    ("", "city:65539 loyalty_per_turn:-2.5->1"),
+    ("city.owner=1", None), ("city.id=131075", None), ("rate=-3", None),
+])
+def test_retirement_loyalty_is_owned_city_rate_only(extra, expected):
+    conn = reward("GENERAL", "Amount", "4")
+    conn.lua.execute("""
+GameInfo.Modifiers=records({{ModifierId='GIFT',ModifierType='MODIFIER_SINGLE_CITY_ADJUST_IDENTITY_PER_TURN'}})
+rate=-2.5
+city.GetCulturalIdentity=function()return {GetLoyaltyPerTurn=function()return rate end}end
+""")
+    result = retire_with_change(conn, "rate=1;" + extra)
+    assert (expected in result if expected else "Observed gains" not in result), result
+
+
+@pytest.mark.parametrize("plot,extra,expected", [
+    (False, "", "RESOURCE_TEST accumulation_per_turn:1->2"),
+    (False, "rate=nil", None), (False, "rate=1", None),
+    (True, "", "RESOURCE_TEST amount:0->1"),
+    (True, "visible=false", None), (True, "resource=8", None),
+])
+def test_retirement_resource_observes_only_declared_metric(plot, extra, expected):
+    conn = reward("ADMIRAL", "ResourceType", "RESOURCE_TEST")
+    conn.lua.globals().fromPlot = plot
+    conn.lua.execute("""
+GameInfo.Modifiers=records({{ModifierId='GIFT',ModifierType=fromPlot
+ and 'MODIFIER_PLAYER_GRANT_FREE_RESOURCE_FROM_UNIT_PLOT' or 'MODIFIER_PLAYER_ADJUST_FREE_RESOURCE_EXTRACTION'}})
+resource=7;visible=true;rate=1;amount=0
+local info={ResourceType='RESOURCE_TEST',Index=7,Hash=87}
+GameInfo.Resources={[7]=info,RESOURCE_TEST=info}
+local plot=Map.GetPlot(19,17)
+plot.GetResourceType=function()return resource end
+Map.GetPlot=function()return plot end
+Players[0].GetResources=function()return {
+ IsResourceVisible=function(_,hash)assert(hash==87);return visible end,
+ GetResourceAccumulationPerTurn=function(_,key)assert(key=='RESOURCE_TEST');return rate end,
+ GetResourceAmount=function(_,key)assert(key=='RESOURCE_TEST');return amount end}end
+""")
+    result = retire_with_change(conn, "amount=1;rate=2;" + extra)
+    assert (expected in result if expected else "Observed gains" not in result), result

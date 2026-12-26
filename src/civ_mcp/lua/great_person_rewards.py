@@ -7,6 +7,8 @@ from civ_mcp.lua._witness import W_NUM_RE, finite_num, one_row
 
 LUA_GRANTS = '''
 local grantFields={
+ MODIFIER_PLAYER_UNIT_GRANT_ABILITY="AbilityType",
+ MODIFIER_PLAYER_ADJUST_FREE_RESOURCE_EXTRACTION="ResourceType",
  MODIFIER_PLAYER_UNIT_GRANT_UNIT_WITH_EXPERIENCE="UnitType",
  MODIFIER_SINGLE_CITY_GRANT_UNIT_IN_CITY="UnitType",
  MODIFIER_SINGLE_CITY_GRANT_BUILDING_IN_CITY_IGNORE="BuildingType"
@@ -62,6 +64,65 @@ local function spaceChange(r,before)
  local progress=wNonneg(queue:GetProjectProgress(before.index))
  if progress>before.progress then return label..string.format(" progress:%.17g->%.17g",before.progress,progress) end
 end
+-- Each optional metric is independent. Keep scalar identities and readers,
+-- never units or city handles that may expire after submission.
+local function trackGain(g,label,read)
+ local ok,before=pcall(read)
+ if ok then g.metrics[label]={before=before,read=read} end
+end
+local function militaryRecipient(r,person)
+ local domain=person.ActionRequiresMilitaryUnitDomain
+ local land=person.GreatPersonClassType=="GREAT_PERSON_CLASS_GENERAL" and domain=="DOMAIN_LAND"
+ assert(land or (person.GreatPersonClassType=="GREAT_PERSON_CLASS_ADMIRAL" and domain=="DOMAIN_SEA"))
+ local formation=land and "FORMATION_CLASS_LAND_COMBAT" or "FORMATION_CLASS_NAVAL_COMBAT"
+ local id,kind
+ for _,u in Players[r.owner]:GetUnits():Members() do
+  if u:GetID()~=r.id and u:GetOwner()==r.owner and u:GetX()==r.x and u:GetY()==r.y then
+   local row=GameInfo.Units[u:GetType()]
+   if row.Domain==domain and row.FormationClass==formation then
+    assert(not id)
+    id,kind=count(u:GetID()),count(u:GetType())
+   end
+  end
+ end
+ assert(id)
+ return "unit:"..id.." ",function()
+  local u=effectUnit(r.owner,id)
+  local row=GameInfo.Units[kind]
+  assert(u:GetType()==kind and u:GetX()==r.x and u:GetY()==r.y and row.Domain==domain and row.FormationClass==formation)
+  return u
+ end
+end
+local function trackLoyalty(g,r)
+ local function ownedCity()
+  local plot=grantPlot(r)
+  local city=Cities.GetPlotPurchaseCity(plot)
+  assert(plot:GetOwner()==r.owner and city:GetOwner()==r.owner)
+  return city
+ end
+ local id=count(ownedCity():GetID())
+ trackGain(g,"city:"..id.." loyalty_per_turn",function()
+  local city=ownedCity()
+  assert(city:GetID()==id)
+  return wNum(city:GetCulturalIdentity():GetLoyaltyPerTurn())
+ end)
+end
+local function trackResource(g,r,key)
+ local fromPlot=key==nil
+ local index=fromPlot and count(grantPlot(r):GetResourceType()) or count(GameInfo.Resources[key].Index)
+ key=key or GameInfo.Resources[index].ResourceType
+ assert(key:match("^RESOURCE_[A-Z0-9_]+$"))
+ trackGain(g,key..(fromPlot and " amount" or " accumulation_per_turn"),function()
+  local resources=Players[r.owner]:GetResources()
+  local row=GameInfo.Resources[index]
+  assert(row.ResourceType==key and GameInfo.Resources[key].Index==index)
+  if fromPlot then
+   assert(grantPlot(r):GetResourceType()==index and resources:IsResourceVisible(row.Hash)==true)
+   return wNonneg(resources:GetResourceAmount(key))
+  end
+  return wNum(resources:GetResourceAccumulationPerTurn(key))
+ end)
+end
 local function grantBaseline(r)
  local person=GameInfo.GreatPersonIndividuals[r.individual]
  assert(person.Index==nil or person.Index==r.individual)
@@ -78,7 +139,34 @@ local function grantBaseline(r)
    modifiers[row.ModifierType]=true
   end
  end
- local g={units={},buildings={}}
+ local g={units={},buildings={},metrics={}}
+ if modifiers.MODIFIER_SINGLE_CITY_ADJUST_IDENTITY_PER_TURN then pcall(trackLoyalty,g,r) end
+ if modifiers.MODIFIER_PLAYER_GRANT_FREE_RESOURCE_FROM_UNIT_PLOT then pcall(trackResource,g,r) end
+ local label,recipient
+ if modifiers.MODIFIER_PLAYER_UNIT_ADJUST_GRANT_EXPERIENCE or modifiers.MODIFIER_PLAYER_UNIT_GRANT_ABILITY then
+  local ok
+  ok,label,recipient=pcall(militaryRecipient,r,person)
+  local eligible=person.ActionRequiresUnitCanGainExperience
+  if ok and modifiers.MODIFIER_PLAYER_UNIT_ADJUST_GRANT_EXPERIENCE and (eligible==true or eligible==1) then
+   -- The existing ship receipt already records XP. Promotion ownership
+   -- changes separately from an XP increase or an opportunity to promote.
+   if not (r.admiralShip and r.admiralShip.xp) then
+    trackGain(g,label.."xp",function()return count(recipient():GetExperience():GetExperiencePoints())end)
+   end
+   trackGain(g,label.."promotions",function()
+    local list=recipient():GetExperience():GetPromotions()
+    assert(type(list)=="table")
+    local seen,n={},0
+    for i,index in pairs(list) do
+     assert(count(i)>0 and i<=#list and not seen[count(index)])
+     seen[index]=true
+     n=n+1
+    end
+    assert(n==#list)
+    return n
+   end)
+  end
+ end
  if modifiers.MODIFIER_PLAYER_GRANT_SPECIFIC_TECH_BOOST or modifiers.MODIFIER_PLAYER_GRANT_RANDOM_TECHNOLOGY_BOOST_BY_ERA then
   g.tech=true
  end
@@ -97,7 +185,11 @@ local function grantBaseline(r)
  for row in GameInfo.ModifierArguments() do
   if fields[row.ModifierId] and fields[row.ModifierId]==row.Name then
    local key=row.Value
-   if row.Name=="UnitType" and key:match("^UNIT_[A-Z0-9_]+$") then
+   if row.Name=="ResourceType" then
+    if type(key)=="string" then pcall(trackResource,g,r,key) end
+   elseif row.Name=="AbilityType" and recipient and type(key)=="string" and key:match("^ABILITY_[A-Z0-9_]+$") then
+    trackGain(g,label..key,function()return count(recipient():GetAbility():GetAbilityCount(key))end)
+   elseif row.Name=="UnitType" and key:match("^UNIT_[A-Z0-9_]+$") then
     g.units[key]=true
    elseif row.Name=="BuildingType" and key:match("^BUILDING_[A-Z0-9_]+$") then
     local info=GameInfo.Buildings[key]
@@ -121,6 +213,12 @@ local function grantBaseline(r)
 end
 local function grantChanges(r)
  local g,facts=r.grants,{}
+ for label,metric in pairs(g.metrics) do
+  local ok,after=pcall(metric.read)
+  if ok and after>metric.before then
+   facts[#facts+1]=label..string.format(":%.17g->%.17g",metric.before,after)
+  end
+ end
  if g.project then facts[#facts+1]=spaceChange(r,g.project) end
  if g.envoys then
   local after=count(Players[r.owner]:GetInfluence():GetTokensToGive())
@@ -156,6 +254,21 @@ def grant_note(lines: list[str], token: str, actor: int, individual: str) -> str
     if not row or row[1:4] != [token, str(actor), individual]:
         return ""
     for item in row[4].split("; "):
+        gain = re.fullmatch(
+            r"(city:[0-9]+ loyalty_per_turn|RESOURCE_[A-Z0-9_]+ (?:amount|accumulation_per_turn))"
+            rf":({W_NUM_RE})->({W_NUM_RE})", item,
+        )
+        if gain:
+            floor = 0 if gain[1].endswith(" amount") else None
+            before, after = (finite_num(v, minimum=floor) for v in gain.groups()[1:])
+            if before is None or after is None or after <= before:
+                return ""
+            continue
+        recipient = re.fullmatch(r"unit:([0-9]+) (?:xp|promotions|ABILITY_[A-Z0-9_]+):([0-9]+)->([0-9]+)", item)
+        if recipient:
+            if int(recipient[1]) == actor or int(recipient[2]) >= int(recipient[3]):
+                return ""
+            continue
         project = re.fullmatch(
             rf"city:[0-9]+ PROJECT_[A-Z0-9_]+ (?:completed:event|progress:({W_NUM_RE})->({W_NUM_RE}))", item,
         )

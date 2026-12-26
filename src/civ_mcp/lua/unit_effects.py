@@ -781,7 +781,7 @@ def parse_unit_effect_confirmation(lines: list[str], kind: str, unit_id: int, to
                     if (not location or row[6] != "charges_remaining:0" or int(location[1]) == unit_id
                             or location[2] and int(location[3]) <= int(location[2])):
                         return None
-                    summary = "Retirement and ship change observed. Other rewards unmeasured."
+                    summary = "Retirement and ship change observed. Reward attribution unverified."
                 elif not (summary := formation_receipt(row[7], unit_id) or engineer_observation(row[7])):
                     return None
                 return f"{activated}|{summary}{grants}"
