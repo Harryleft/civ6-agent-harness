@@ -269,3 +269,28 @@ def test_interturn_settler_loss_requires_a_matching_capture(cause):
         event, = events
         assert "UNIT_SETTLER, id:851974" in event.message
         assert ("Barbarians captured" if cause == "captured" else "cause unknown") in event.message
+
+
+@pytest.mark.parametrize("delayed,off_map,owner,confirmed", [
+    (True, True, 0, True), (False, True, 0, False), (True, False, 0, False), (True, True, 1, False)
+])
+def test_founder_retained_by_gamecore_requires_delayed_death_and_both_off_map_coordinates(delayed, off_map, owner, confirmed):
+    conn = FoundingConn("city_only")
+    conn.lua.globals().delayed = delayed
+    conn.lua.globals().offMap = off_map
+    conn.lua.globals().owner = owner
+    conn.lua.execute("""
+unit.IsDelayedDeath=function()return delayed end
+local request=UnitManager.RequestOperation
+UnitManager.RequestOperation=function(...)
+ request(...)
+ unit.GetX=function()return -9999 end
+ unit.GetY=function()return offMap and -9999 or 17 end
+ unit.GetOwner=function()return owner end
+end
+""")
+    state, result = found(conn)
+    assert ("original_unit:delayed_death_off_map" in result) == confirmed
+    assert (result.outcome["status"] == "confirmed") == confirmed
+    assert bool(state.pending_action_summary) != confirmed
+    assert conn.lua.globals().submissions == 1

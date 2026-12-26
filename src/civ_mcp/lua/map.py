@@ -936,7 +936,14 @@ local originalID=original and original:GetID()
 if original and (not integer(originalID) or originalID<0) then
  {_bail("ERR:FOUND_UNIT_ID_UNKNOWN")}
 end
-print("FOUND_UNIT|{unit_id}|"..((originalID=={unit_id}) and "present" or "absent"))''')
+local state=originalID=={unit_id} and "present" or "absent"
+if state=="present" and cityID~=nil then
+ local ok,consumed=pcall(function()
+  return original:GetOwner()==me and original:IsDelayedDeath()==true and original:GetX()==-9999 and original:GetY()==-9999
+ end)
+ if ok and consumed then state="delayed_death_off_map" end
+end
+print("FOUND_UNIT|{unit_id}|"..state)''')
 
 
 def confirm_founded_city(rows: list[str], receipt: str, owner: int) -> str | None:
@@ -944,7 +951,9 @@ def confirm_founded_city(rows: list[str], receipt: str, owner: int) -> str | Non
     if not match or _observed_city_owner(rows) != owner: return None
     units = [r for r in rows if r.startswith("FOUND_UNIT|")]
     cities = [r.removeprefix("OK:") for r in rows if r.removeprefix("OK:").startswith("CITY_EXISTS|")]
-    if units != [f"FOUND_UNIT|{match[3]}|absent"] or len(cities) != 1: return None
+    if len(units) != 1 or len(cities) != 1: return None
+    unit = re.fullmatch(rf"FOUND_UNIT\|{match[3]}\|(absent|delayed_death_off_map)", units[0])
+    if unit is None: return None
     city = re.fullmatch(r"CITY_EXISTS\|owner:[0-9]+\|city:([0-9]+)", cities[0])
     if city is None: return None
-    return f"FOUNDED|{match[1]},{match[2]}|unit:{match[3]}|city:{city[1]}|original_unit:absent"
+    return f"FOUNDED|{match[1]},{match[2]}|unit:{match[3]}|city:{city[1]}|original_unit:{unit[1]}"
