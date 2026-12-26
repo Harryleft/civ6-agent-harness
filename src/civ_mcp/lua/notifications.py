@@ -9,6 +9,7 @@ from civ_mcp.lua._helpers import SENTINEL
 from civ_mcp.lua.air_damage import LUA_AIR_DAMAGE
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua.great_engineer import LUA_ENGINEER_TURN
+from civ_mcp.lua.icbm import LUA_ICBM
 from civ_mcp.lua.models import GameNotification
 from civ_mcp.lua.missile_cruiser import LUA_CRUISER_DEFENSE, LUA_NAVAL_ROSTER
 from civ_mcp.lua.espionage import SPY_OPERATIONS
@@ -101,7 +102,7 @@ def build_end_turn(expected_turn: int | None = None, expected_world: tuple[str, 
     missions = ",".join(f"{op}={json.dumps(action)}" for action, op in SPY_OPERATIONS.items() if action != "TRAVEL")
     expected = "Game.GetCurrentGameTurn()" if expected_turn is None else str(int(expected_turn))
     world = "nil" if expected_world is None else repr("|".join(map(str, expected_world)))
-    return (LUA_TURN_WORLD + LUA_TURN_READINESS + LUA_AIR_DAMAGE + """
+    return (LUA_TURN_WORLD + LUA_TURN_READINESS + LUA_AIR_DAMAGE + LUA_ICBM + """
 local expected = EXPECTED_TURN
 local expectedWorld = EXPECTED_WORLD
 local function scopeReason()
@@ -492,14 +493,15 @@ local function onNotice(owner,id)
         if production.engineerNotice then pcall(production.engineerNotice,owner,id) end
     end
 end
-for name,handler in pairs({CityProductionCompleted=onProduction,UnitCaptured=onCapture,UnitKilledInCombat=onCombatDeath,
+local receiptHandlers={CityProductionCompleted=onProduction,UnitCaptured=onCapture,UnitKilledInCombat=onCombatDeath,
     Combat=onCombatResult,CombatVisBegin=onCombatBegin,UnitDamageChanged=onAircraftDamage,CombatVisEnd=onAirDefense,
-    StatusMessage=onCombatMessage,WMDDetonated=onDetonation,NotificationAdded=onNotice,UnitTeleported=production.engineerTeleport}) do
+    StatusMessage=onCombatMessage,WMDDetonated=onDetonation,NotificationAdded=onNotice,UnitTeleported=production.engineerTeleport}
+production.icbm=watchIcbm(receiptHandlers,me,inDefenseWindow)
+for name,handler in pairs(receiptHandlers) do
     pcall(function()
         local event=Events[name]
         if type(event.Remove)=="function" then
-            event.Add(handler)
-            production.handlers[name]=handler
+            if event.Add(handler)~=false then production.handlers[name]=handler end
         end
     end)
 end
@@ -553,6 +555,9 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
     local turnAttempt=__civmcpAdvance
     if turnAttempt and turnAttempt.token==r.token and turnAttempt.returned and turnAttempt.began and not turnAttempt.invalid then
         if r.icbmNotice then print("ICBM_NOTICE|"..r.token) end
+        if r.icbm and r.handlers.WMDDetonated then pcall(r.icbm,function(v)
+            print(table.concat({{"SAM_ICBM",r.token,v.id,v.x,v.y}},"|"))
+        end) end
         for plot in pairs(r.detonations or {{}}) do print("VISIBLE_WMD|"..r.token.."|"..plot) end
         if r.reportEngineers then pcall(r.reportEngineers) end
         for id,record in pairs(r.exploration or {{}}) do

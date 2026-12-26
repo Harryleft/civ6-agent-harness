@@ -1,0 +1,129 @@
+import asyncio
+
+import pytest
+
+from civ_api import GameState
+from test_end_turn import clock
+from test_sam_interturn import sam_turn
+from test_wmd_actions import conn
+
+
+ICBM = """
+CombatTypes={ICBM=83,AIR=28}
+ComponentType.DISTRICT=3
+CombatVisType={ATTACKER=0,DEFENDER=1,INTERCEPTOR=2,ANTI_AIR=3}
+CombatResultParameters={COMBAT_TYPE=11,WMD_TYPE=12,ATTACKER=13,ANTI_AIR=14,ID=15,
+ DAMAGE_FROM=16,LOCATION=17,ALT_SOURCE_LOCATION=18}
+GlobalParameters={COMBAT_MAX_HIT_POINTS=100}
+function listen()
+ local h={}
+ return {Add=function(f) h[f]=true end,Remove=function(f) h[f]=nil end,
+  fire=function(...) for f in pairs(h) do f(...) end end}
+end
+Events.Combat=listen()
+Events.CombatVisBegin=listen()
+Events.CombatVisEnd=listen()
+function missile(attacker,battery,id,x,y)
+ shot={[11]=83,[12]=0,[13]={[15]={player=attacker,id=65546,type=3}},
+ [14]={[15]={player=battery,id=id,type=ComponentType.UNIT},[16]=100},
+ [17]={x=x,y=y},[18]={x=4,y=5}}
+ start={combatType=83,wmdType=0,x=x,y=y,
+ [0]={playerID=attacker,componentID=65546,componentType=3},
+ [3]={playerID=battery,componentID=id,componentType=ComponentType.UNIT}}
+ stop={combatType=0,wmdType=-1,x=-9999,y=-9999,[0]=start[0],[3]=start[3]}
+end
+"""
+
+
+def defend(event, setup=""):
+    game = sam_turn(event)
+    game.native.lua.execute(ICBM + """
+GameInfo.WMDs={WMD_NUCLEAR_DEVICE={Index=0}}
+Map={GetPlot=function(x,y) return {GetIndex=function() return 24 end,
+ GetX=function()return x end,GetY=function()return y end} end}
+fallout=0
+Game.GetFalloutManager=function()return {GetFalloutTurnsRemaining=function()return fallout end}end
+missile(2,0,262146,35,18)
+function intercept()
+ Events.Combat.fire(shot)
+ Events.CombatVisBegin.fire(start)
+ Events.CombatVisEnd.fire(stop)
+end
+""" + setup)
+    return asyncio.run(GameState(game).end_turn())
+
+
+def test_sam_interception_requires_no_status_message(clock):
+    report = defend("intercept()")
+    assert "UNIT_MOBILE_SAM" in report and "id:262146" in report
+    assert "intercepted an ICBM at (35,18)" in report
+
+
+@pytest.mark.parametrize("event", [
+    "shot[14][15].id=-1;intercept()", "shot[13][15].type=ComponentType.UNIT;intercept()",
+    "shot[11]=28;intercept()", "shot[12]=-1;intercept()", "shot[14][16]=20;intercept()",
+    "shot[14][15].player=-1;intercept()", "shot[14][15].id=327682;intercept()",
+    "start.x=34;intercept()", "stop[3]={playerID=0,componentType=7,componentID=327682};intercept()",
+    "intercept();unit.id=327682", "intercept();GameInfo.Units[8].UnitType='UNIT_ANTIAIR_GUN'",
+    "intercept();fallout=10", "intercept();detonate(35,18,2,0)", "intercept();Events.LocalPlayerChanged.Fire()",
+    "Events.Combat.fire(shot);Events.CombatVisEnd.fire(stop)",
+])
+def test_sam_rejects_partial_or_conflicting_evidence(event, clock):
+    assert "intercepted an ICBM" not in defend(event)
+
+
+def launch(conn, change=""):
+    conn.lua.execute(ICBM + """
+local lookup=UnitManager.GetUnit
+local vehicle={GetID=function()return 262146 end,GetOwner=function()return 2 end,
+ GetType=function()return 19 end,GetX=function()return 9 end,GetY=function()return 7 end}
+GameInfo.Units={[19]={UnitType="UNIT_MOBILE_SAM"}}
+UnitManager.GetUnit=function(o,i)if o==2 and i==2 then return vehicle end return lookup(o,i) end
+PlayersVisibility[0].IsUnitVisible=function(_,u)return u==vehicle end
+missile(0,2,262146,9,8)
+district=65546
+function finish()
+ Events.Combat.fire(shot)
+ Events.CombatVisBegin.fire(start)
+ if not unspent then stock[0]=stock[0]-1 end
+ if exploded then Events.WMDDetonated.fire(9,8,0,0);fallout=10 end
+ Events.CityCommandStarted.fire(0,131075,0,district,99,0)
+ if not delayed then Events.CombatVisEnd.fire(stop) end
+end
+""" + change)
+    return conn.strike("silo")
+
+
+def test_silo_interception_binds_district_not_city_and_reconciles_once(conn):
+    assert "OUTCOME_UNKNOWN" in launch(conn, "delayed=true")
+    conn.lua.execute("Events.CombatVisEnd.fire(stop)")
+    result = conn.strike("silo")
+    assert "WMD_INTERCEPTED" in result and "stock:3->2" in result
+    assert "UNIT_MOBILE_SAM" in result and "262146" in result and "WMD_CONFIRMED" not in result
+    assert conn.game.pending_action_summary is None and conn.lua.eval("#submissions")==1
+
+
+@pytest.mark.parametrize("change", [
+    "delayed=true", "unspent=true", "district=131075", "shot[18].x=6", "shot[17].y=7", "shot[12]=5",
+    "shot[14][16]=0", "shot[14][15].id=327682", "fallout=12",
+    "PlayersVisibility[0].IsUnitVisible=function()return false end", "GameInfo.Units[19].UnitType='UNIT_ANTIAIR_GUN'",
+])
+def test_consumption_alone_does_not_confirm_interception(conn, change):
+    assert "OUTCOME_UNKNOWN" in launch(conn, change)
+
+
+def test_two_tiles_away_unassigned_anti_air_does_not_override_detonation(conn):
+    result = launch(conn, """
+shot[14][15]={player=-1,id=-1,type=0}
+shot[14][16]=0
+start[3]={playerID=-1,componentID=-1,componentType=0}
+stop[3]=start[3]
+exploded=true
+""")
+    assert result.startswith("WMD_CONFIRMED|") and "effect:WMDDetonated" in result
+    assert "UNIT_MOBILE_SAM" not in result and conn.game.pending_action_summary is None
+
+
+def test_missing_detonation_observer_preserves_only_participation(clock):
+    report = defend("intercept()", "Events.WMDDetonated.Add=function()return false end")
+    assert "participated in anti-air defense" in report and "intercepted an ICBM" not in report

@@ -4,16 +4,18 @@
 
 首批单位　·　支援与末日机甲　·　`UNIT_MOBILE_SAM`
 
-防空导弹车随陆军机动，为一格内的单位提供防空与防核掩护。回合报告分别记录本车参战、敌机受损、击落、洲际导弹拦截提示和可见爆点。
+防空导弹车随陆军机动，为一格内的单位提供防空与防核掩护。回合报告分别记录参战、敌机受损、击落、洲际导弹拦截和可见爆点。
 
 **确认边界**
 
-- `CombatVisEnd` 的 `ANTI_AIR` 角色可确认本车参战。`INTERCEPTOR` 是独立角色。回放起止匹配本车与可见来袭飞机后，受损量和击落各自核实。击落还要求阵亡事件的双方玩家与完整编号匹配、来源无冲突且原机槽为空。受损量没有分来源明细。
-- 回合间仅当默认战报完整匹配 `LOC_COMBAT_ICBM_DESTROYED` 时记录洲际导弹拦截提示。`WMDDetonated` 只记录当时可见的爆点。两者均无拦截者编号，同回合或同格不能证明本车造成伤害、击落目标或拦截成败。
-- 安装包记录了默认战报入口和情景模式的引爆回调。历史对局仅核实 T213 出现及后续在册，未核实普通对局是否派发这两条信号。
-- 缺少原生逐格防空覆盖清单，未收到战斗可视化事件时无法确认是否参战。
+- 实机 T186（phaseA #70、#124、#130–151）中，同格防空炮与邻格导弹车同时在场时，`Events.Combat` 将 29 点防空伤害记在炮上。移走炮后，邻格导弹车的 `ANTI_AIR.ID` 匹配，`DAMAGE_FROM` 为 33，来袭机生命从 100 降至 67。
+- 结算先于回放。仅有 `CombatVisEnd` 防空角色或敌机受损时，保留本车输出未知。`INTERCEPTOR` 是独立角色。击落另需阵亡事件双方编号匹配、来源无冲突且原机槽为空。
+- 实机 T186（phaseA #402–435、#453–483、#489–519）从同一发射井攻击同一目标。车辆在本格、邻格时防空输出均为 100，库存 8→7→6，目标辐射仍为 0，未见引爆或拦截战报。移到两格外后防空角色为空，库存 6→5，收到 `WMDDetonated`，辐射升至 10。
+- 离线回放核对 `Combat`、`CombatVisBegin` 的洲际导弹类型、普通核装置、目标和双方身份，结束事件仅核对角色。只有本车输出匹配满值、目标可见、前后无辐射且未见引爆时才报告拦截。本方发射还核对发射井、城市命令中的区域编号、库存减少一枚和可见拦截车，返回 `WMD_INTERCEPTED`。发射方为实机样本，防守方跨回合路径只做离线验证。
+- 默认拦截提示缺少单位编号。仅有提示、库存减少或缺少爆点时，单车战果未知。热核装置、其他投送方式和已有辐射的目标缺少同等证据。
+- 缺少逐格防空覆盖清单。邻格就位不能证明本车参战。普通空袭的 `CombatVisEnd.wmdType` 也可能为 0，不能据此认定核攻击。
 
-实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。图中结论未经实机验证。
+实线为离线验证或实机观测，虚线为静态规则或引擎结算，粗线为证据不足。实机范围见确认边界。
 
 ```mermaid
 flowchart TD
@@ -34,7 +36,11 @@ flowchart TD
     s14["可见核爆点"]
     s15["来袭飞机受损"]
     s16["本车击落来袭飞机"]
-    s17["本车伤害份额待核"]
+    s17["本车输出未知"]
+    s18["本车防空伤害已核实"]
+    s19["核导弹与防空车匹配"]
+    s20["本车拦截洲际导弹"]
+    s21["本方发射受阻"]
     s0 -->|"本方名册或防空炮升级<br/>已核实"| s1
     s0 -->|"外军可见且有防空能力"| s2
     s1 -->|"护卫事件与双方状态匹配"| s3
@@ -51,11 +57,18 @@ flowchart TD
     s8 -->|"无匹配回执，不推定成败"| s10
     s1 -->|"回合间精确匹配战报"| s13
     s1 -->|"引爆时地块可见"| s14
-    s13 ==>|"核拦截提示缺少拦截者编号"| s10
+    s13 -->|"仅提示，无单位编号"| s10
+    s8 -->|"核结算与回放起始匹配"| s19
+    s19 -->|"回放结束，满值防空<br/>无引爆且辐射保持为零"| s20
+    s2 -->|"核结算匹配可见敌车"| s19
+    s19 -->|"敌车拦截，井与命令匹配<br/>库存减一，无爆点或辐射"| s21
+    s19 -->|"角色冲突或结束未回读"| s10
+    s8 ==>|"热核或其他投送待证"| s10
     s14 -->|"仅记录爆点，不判本车成败"| s10
     s9 -->|"同次回放可见敌机受损"| s15
     s9 -->|"阵亡来源匹配且原槽为空"| s16
-    s15 ==>|"缺少本车单独造成的伤害值"| s17
+    s9 -->|"常规结算匹配本车与输出值"| s18
+    s15 -->|"仅有敌机受损量"| s17
     s9 -->|"下一回合本车仍在册"| s1
     s9 -->|"下一回合原编号缺席"| s11
     s11 -->|"独立阵亡事件匹配且无冲突"| s12
@@ -63,4 +76,4 @@ flowchart TD
 
 游戏规则与界面　`Units.xml:747–748,839` · `UnitAbilities.xml:432,531` · `Vanilla_zh_Hans_CN.xml:47315–47316` · `UnitPanel.lua:3193–3199` · `UnitFlagManager.lua:1558,1739–1745` · `StatusMessagePanel.lua:35–42,227–229` · `Combat_Text.xml:122–123` · `CivRoyaleScenario_Announcer.lua:93,131`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_defence.py](../../tests/test_air_defence.py) · [test_sam_interturn.py](../../tests/test_sam_interturn.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_transforms.py](../../src/civ_mcp/lua/unit_transforms.py) · [icbm.py](../../src/civ_mcp/lua/icbm.py) · [wmd_actions.py](../../src/civ_mcp/lua/wmd_actions.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_air_defence.py](../../tests/test_air_defence.py) · [test_sam_interturn.py](../../tests/test_sam_interturn.py) · [test_sam_icbm.py](../../tests/test_sam_icbm.py)

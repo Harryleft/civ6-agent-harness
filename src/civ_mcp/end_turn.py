@@ -566,6 +566,17 @@ class TurnProgress:
             try:
                 rows = await gs.conn.execute_write(build_interturn_receipts_query(token, world, after))
                 previous.icbm_notice_after = f"ICBM_NOTICE|{token}" in rows
+                interceptions = set()
+                for row in tagged_parts(rows, "SAM_ICBM|"):
+                    if len(row) != 5 or row[1] != token:
+                        continue
+                    try:
+                        uid, x, y = (native_integer(field, minimum=0, maximum=2**31 - 1) for field in row[2:])
+                    except ValueError:
+                        continue
+                    if uid in previous.units and previous.units[uid].unit_type == "UNIT_MOBILE_SAM":
+                        interceptions.add((uid, x, y))
+                previous.sam_interceptions = sorted(interceptions)
                 detonations = set()
                 for row in tagged_parts(rows, "VISIBLE_WMD|"):
                     if len(row) != 4 or row[1] != token:

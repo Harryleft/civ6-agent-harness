@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from civ_mcp.lua._json_wire import LUA_JSON, decode_frame
 from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row
+from civ_mcp.lua.icbm import LUA_ICBM
 from civ_mcp.lua.resource_facts import LUA_CITY_TERRITORY
 from civ_mcp.operations import WMD_TYPES
 
@@ -141,13 +142,13 @@ class Strike:
                 f'x={self.x},y={self.y},sx={sx},sy={sy}}}\n')
 
     def submit(self, token: str) -> str:
-        return emit(self._expected(token) + _SUBMIT, _CONTEXT, _SOURCE)
+        return emit(self._expected(token) + _SUBMIT, _CONTEXT, _SOURCE, LUA_ICBM)
 
     def query(self, token: str) -> str:
         return emit(self._expected(token) + _QUERY, _CONTEXT, _SOURCE)
 
     def confirm(self, lines: list[str], token: str) -> str | None:
-        row = one_row(lines, "WMD_CONFIRMED|", 11, forbidden=("WMD_OBSERVED|",))
+        row = one_row(lines, ("WMD_CONFIRMED|", "WMD_INTERCEPTED|"), (11, 12), forbidden=("WMD_OBSERVED|",))
         sx, sy = self.silo or ("nil", "nil")
         if not row or row[1:8] != [token, str(self.actor_id), WMD_TYPES[self.action], str(self.x), str(self.y), str(sx), str(sy)]:
             return None
@@ -155,9 +156,17 @@ class Strike:
             before, after = map(int, row[8:10])
         except ValueError:
             return None
-        if before - after != 1 or after < 0 or row[10] not in ("WMDDetonated", "fallout_increased"):
+        if before - after != 1 or after < 0:
             return None
         source = f"city:{self.actor_id}|silo:{sx},{sy}" if self.silo else f"unit:{self.actor_id}"
+        if row[0] == "WMD_INTERCEPTED" and self.silo and self.action == "nuclear_strike" and len(row) == 12:
+            if (not all(s.isascii() and s.isdecimal() and len(s) <= 10 for s in row[10:])
+                    or int(row[10]) > 63 or int(row[11]) > 2**31 - 1):
+                return None
+            return (f"WMD_INTERCEPTED|{self.action}|{source}|at:{self.x},{self.y}|stock:{before}->{after}"
+                    f"|interceptor:UNIT_MOBILE_SAM|player:{row[10]}|id:{row[11]}")
+        if row[0] != "WMD_CONFIRMED" or len(row) != 11 or row[10] not in ("WMDDetonated", "fallout_increased"):
+            return None
         return f"WMD_CONFIRMED|{self.action}|{source}|at:{self.x},{self.y}|stock:{before}->{after}|effect:{row[10]}"
 
 
@@ -232,11 +241,14 @@ local ok,request,source,params=pcall(function()
  local n=0;for _ in pairs(p)do n=n+1 end
  assert(n==(r.sx and 5 or 3) and type(send)=="function","REQUEST_UNAVAILABLE")
  wCheckEv({eventName})
- local function started(o,id,op)
-  if op==r.op and wEvent(r,__civmcpWmd,o,id) then r.started=true end
+ local function started(o,id,op,district)
+  if op==r.op and wEvent(r,__civmcpWmd,o,id) then
+   if r.sx and r.started and r.district~=district then r.invalid=true end
+   r.started=true;r.district=district
+  end
  end
  r.handlers={}
- if r.sx then r.handlers.CityCommandStarted=function(o,id,doID,dID,cmd)started(o,id,cmd)end
+ if r.sx then r.handlers.CityCommandStarted=function(o,id,doID,dID,cmd)started(o,id,cmd,dID)end
  else r.handlers.UnitOperationStarted=started end
  -- The scenario documents this event. If unavailable, require a visible change on the exact plot.
  if Events.WMDDetonated then
@@ -245,6 +257,9 @@ local ok,request,source,params=pcall(function()
    if wOwnerEvent(r,__civmcpWmd,o) and x==r.x and y==r.y and k==r.k then r.detonated=true end
   end
  else r.fallout=fallout(r) end
+ if r.sx then
+  r.icbm=watchIcbm(r.handlers,r.owner,function() return wOwnerEvent(r,__civmcpWmd,r.owner) end,r)
+ end
  assert(wArm(r),"OBSERVER_UNAVAILABLE")
  if not r.sx then
   assert(UnitManager.CanStartOperation(a,r.op,nil,true)==true,"UNIT_INELIGIBLE")
@@ -288,6 +303,17 @@ local ok,observation=pcall(function()
   target(r)
   if fallout(r)>r.fallout then effect="fallout_increased" end
  elseif r.detonated then effect="WMDDetonated" end
+ if not effect and r.icbm then
+  local sam
+  r.icbm(function(v)
+   if v.district==r.district then assert(not sam,"AMBIGUOUS_INTERCEPTION");sam=v end
+  end)
+  if sam then
+   target(r)
+   assert(sameScope(r) and UI.IsGameCoreBusy()==false,"SCOPE_OR_CORE_CHANGED")
+   return table.concat({"WMD_INTERCEPTED",r.token,r.id,r.name,r.x,r.y,r.sx,r.sy,r.before,now,sam.owner,sam.id},"|")
+  end
+ end
  assert(effect,"EFFECT_UNCONFIRMED:stock="..balance)
  actor(r)
  assert(sameScope(r) and UI.IsGameCoreBusy()==false,"SCOPE_OR_CORE_CHANGED")

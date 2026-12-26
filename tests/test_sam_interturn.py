@@ -3,7 +3,7 @@ import asyncio
 import pytest
 
 from civ_api import GameState
-from test_air_defence import AirDefenseTurn
+from test_air_defence import AirDefenseTurn, raid
 from test_end_turn import clock
 
 
@@ -79,3 +79,22 @@ def test_missing_interception_channel_does_not_turn_a_blast_into_a_sam_failure(c
     assert "participated in anti-air defense" in report and "cause unknown" in report
     assert "Visible WMD detonation at (35,18)." in report
     assert "ICBM" not in report and "killed in combat" not in report
+
+
+@pytest.mark.parametrize("vehicle", [True, False])
+def test_normal_air_raid_neither_proves_nuclear_interception_nor_credits_nearby_sam(vehicle, clock):
+    conn = raid("""
+local battery=vehicle and aa or {playerID=0,componentType=7,componentID=327689}
+local data={[1]=attacker,[5]=battery,wmdType=-1,x=34,y=18}
+begin(data)
+damage(2,589832,33,0)
+data.wmdType=0
+data.x=-9999
+data.y=-9999
+combat(data)
+""", "UNIT_MOBILE_SAM")
+    conn.native.lua.globals().vehicle = vehicle
+    report = asyncio.run(GameState(conn).end_turn())
+    assert ("UNIT_MOBILE_SAM, id:262146) participated in anti-air defense" in report) is vehicle
+    assert ("took 33 damage" in report) is vehicle
+    assert "ICBM" not in report and "WMD" not in report
