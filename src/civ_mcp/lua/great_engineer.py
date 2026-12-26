@@ -141,7 +141,7 @@ local function watchEngineers(production)
    end
   end
  end
- production.reportEngineers=function()
+ production.reportEngineers=function(emit)
   for id,before in pairs(engineers) do
    pcall(function()
     if production.combatDeaths[id] then return end
@@ -151,7 +151,7 @@ local function watchEngineers(production)
     local visible,enemy=pcall(enemyAt,before)
     if UI.IsGameCoreBusy()~=false or advance.invalid or __civmcpAdvance~=advance or turnWorld()~=nextScope then return end
     local landed=not before.conflict and before.tx==after.x and before.ty==after.y
-    print(table.concat({"ENGINEER_RELOCATED",production.token,id,before.person,before.x,before.y,after.x,after.y,
+    emit(table.concat({"ENGINEER_RELOCATED",production.token,id,before.person,before.x,before.y,after.x,after.y,
      before.charges,after.charges,before.retreat and 1 or 0,landed and 1 or 0,known and city or "unknown",visible and enemy or "unknown"},"|"))
    end)
   end

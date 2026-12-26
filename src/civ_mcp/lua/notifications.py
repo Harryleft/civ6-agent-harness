@@ -606,7 +606,7 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
             print(table.concat({{"SAM_ICBM",r.token,v.id,v.x,v.y,v.device,v.delivery,v.damage,v.fighterDamage}},"|"))
         end) end
         for plot in pairs(r.detonations or {{}}) do print("VISIBLE_WMD|"..r.token.."|"..plot) end
-        if r.reportEngineers then pcall(r.reportEngineers) end
+        if r.reportEngineers then pcall(r.reportEngineers,print) end
         for id,record in pairs(r.exploration or {{}}) do
             pcall(function()
                 local u=UnitManager.GetUnit({world[2]},id%65536)

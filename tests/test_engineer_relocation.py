@@ -51,6 +51,11 @@ NotificationManager.Find=function(p,i)if p==0 and i==8 then return notice end en
 """)
         self.change = change
 
+    async def run_request(self, lua):
+        self.native.rows.clear()
+        self.native.lua.execute(lua)
+        return [line for line in self.native.rows if line != "---END---"]
+
     async def execute_write(self, lua):
         if lua == lq.build_units_query():
             native = self.native.lua
@@ -64,9 +69,8 @@ NotificationManager.Find=function(p,i)if p==0 and i==8 then return notice end en
             return unit_frame([row + [charges if charges is not None and charges >= 0 else None]])
         if "ACTION_ENDTURN" in lua or "CAPTURED|" in lua:
             self.calls.append(lua)
-            self.native.rows.clear()
-            self.native.lua.execute(lua)
-            if "END_TURN|SUBMITTED" in self.native.rows:
+            rows = await self.run_request(lua)
+            if "END_TURN|SUBMITTED" in rows:
                 self.native.lua.execute("""
 Events.LocalPlayerTurnEnd.Fire()
 unit.GetX=function()return 12 end
@@ -76,7 +80,7 @@ turn=51
 Events.LocalPlayerTurnBegin.Fire()
 """)
                 self.turn = 51
-            return [line for line in self.native.rows if line != "---END---"]
+            return rows
         return await super().execute_write(lua)
 
 
@@ -201,3 +205,31 @@ def test_lost_reply_only_reads_the_original_interturn_observation():
     report = asyncio.run(state.end_turn())
     assert "individual:0 (20,16)->(12,9)" in report and "activation charges:2->2" in report
     assert conn.native.lua.eval("requests") == 1
+
+
+def test_relocation_is_emitted_in_the_readback_request():
+    from civ_api import GameConnection
+    from fake_tuner import FakeWriter, frame, make_reader
+
+    async def scenario():
+        conn = EngineerTurn("Events.UnitTeleported.Fire(0,131073,12,9)")
+        reader = make_reader()
+
+        class Wire(FakeWriter):
+            def write(self, data):
+                super().write(data)
+                tag, request = self.messages()[-1]
+                conn.native.rows.clear()
+                conn.native.lua.execute(request.split(":", 2)[2])
+                for line in conn.native.rows:
+                    reader.feed_data(frame(tag, "O\x00Game: " + line))
+
+        wire = GameConnection()
+        wire._reader, wire._writer = reader, Wire()
+        conn.run_request = lambda lua: wire._locked_execute(1, lua, 1)
+        report = await GameState(conn).end_turn()
+        assert wire.send_attempts == 2 and conn.native.lua.eval("requests") == 1
+        assert report.count("Great Engineer id:131073 individual:0 (20,16)->(12,9)") == 1, report
+        assert "activation charges:2->2" in report and "teleport destination verified" in report
+
+    asyncio.run(scenario())
