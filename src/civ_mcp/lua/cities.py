@@ -451,6 +451,18 @@ _ORDER_FIELDS = {"UNIT": ("TRAIN", "UnitType"), "BUILDING": ("CONSTRUCT", "Build
                  "DISTRICT": ("ZONE", "DistrictType"), "PROJECT": ("PROJECT", "ProjectType")}
 
 
+_PRODUCTION_SITE = """
+local function productionSite(x,y,cityId)
+ if not Map or not Map.GetPlot then return true end
+ local plot=Map.GetPlot(x,y)
+ if not plot or plot:GetX()~=x or plot:GetY()~=y or plot:GetOwner()~=me then return false end
+ local city=Cities and Cities.GetPlotPurchaseCity and Cities.GetPlotPurchaseCity(plot)
+ if city and (city:GetOwner()~=me or city:GetID()~=cityId) then return false end
+ return true,plot,city
+end
+"""
+
+
 def build_produce_item(city_id: int, item_type: str, item_name: str, target_x: int | None = None,
                        target_y: int | None = None, *, token: str) -> str:
     itype = item_type.upper()
@@ -468,12 +480,15 @@ end
 tParams[xKey]={target_x}; tParams[yKey]={target_y}"""
     field = _ORDER_FIELDS[itype][1]
     site = ""
-    if itype == "BUILDING" and target_x is not None and target_y is not None:
-        site = f"""if item.IsWonder==true or item.IsWonder==1 then
- pcall(function()
-  local plot=Map.GetPlot({target_x},{target_y})
-  placement.emptySite=plot:GetOwner()==me and plot:GetDistrictType()==-1
- end)
+    coords = ""
+    if positioned:
+        coords = f" --x {target_x} --y {target_y}"
+        site = f"""{_PRODUCTION_SITE}
+local known,validPlot,plot=pcall(productionSite,{target_x},{target_y},{city_id})
+if not known then {_bail("ERR:PREFLIGHT_UNAVAILABLE|Cannot check production plot")} end
+if not validPlot then {_bail("ERR:INVALID_TARGET|Production plot does not match the requested city or coordinates")} end
+if plot and (item.IsWonder==true or item.IsWonder==1) then
+ pcall(function() placement.emptySite=plot:GetDistrictType()==-1 end)
 end"""
     trader_check = ""
     if item_name == "UNIT_TRADER":
@@ -486,7 +501,7 @@ end"""
  local ok,size=pcall(function() return CityManager.GetCity(me,{city_id}%65536):GetBuildQueue():GetSize() end)
  if not ok or not integer(size) or size<0 then {_bail(f"ERR:PREFLIGHT_UNAVAILABLE|Queue size unknown. Check city queue {city_id}")} end
  if size>1 then
-  {_bail(f"ERR:QUEUE_REPLACEMENT_REQUIRED|Exclusive production would clear the remaining orders. Read city queue {city_id} then use city queue-replace {city_id} 1 {item_name} --expect <revision>")}
+  {_bail(f"ERR:QUEUE_REPLACEMENT_REQUIRED|Exclusive production would clear the remaining orders. Read city queue {city_id} then use city queue-replace {city_id} 1 {item_name}{coords} --expect <revision>")}
  end
 end"""
     submit = f"""{site}
@@ -624,6 +639,7 @@ def _production_receipt(city_id: int, kind: str, name: str, token: str, check: s
 local request=__civmcpProduction
 {W_CORE}
 {_production_head(kind, name)}
+{_PRODUCTION_SITE if placed or kind == "DISTRICT" else ""}
 local function matches(head)
  {check}
 end
@@ -655,17 +671,13 @@ def build_verify_building_at(city_id: int, item_name: str, position: tuple[int, 
     check = f"""
  if item.IsWonder~=true and item.IsWonder~=1 then return false end
  if head.Location and (head.Location.x~={x} or head.Location.y~={y}) then return false end
- local plot=Map.GetPlot({x},{y})
- if not plot or plot:GetX()~={x} or plot:GetY()~={y} or plot:GetOwner()~=me then return false end
+ local valid,plot,city=productionSite({x},{y},request.city)
+ if not valid or not plot then return false end
  local typeKnown,placed=pcall(function() return GameInfo.Buildings[plot:GetWonderType()] end)
  if not typeKnown then placed=nil end
  if placed and placed.BuildingType~={json.dumps(item_name)} then return false end
  if not placed and request.emptySite~=true then return false end
- local cityKnown,city=pcall(function() return Cities.GetPlotPurchaseCity(plot) end)
- if cityKnown and city then
-  if city:GetOwner()~=me or city:GetID()~=pCity:GetID() then return false end
-  if placed then return true end
- end
+ if city and placed then return true end
  local districtInfo=GameInfo.Districts and GameInfo.Districts.DISTRICT_WONDER
  if districtInfo then for _,district in pCity:GetDistricts():Members() do
   if district:GetType()==districtInfo.Index and district:GetOwner()==me and district:GetX()=={x} and district:GetY()=={y} then return true end
@@ -682,6 +694,7 @@ def build_verify_production(city_id: int, kind: str, item_name: str, target: tup
         x, y = target
         check = f"""
  if not head.Location or head.Location.x~={x} or head.Location.y~={y} then return false end
+ if not productionSite({x},{y},request.city) then return false end
  for _,d in pCity:GetDistricts():Members() do
   if d:GetType()==item.Index and d:GetX()=={x} and d:GetY()=={y} then
    if d:GetOwner()~=me then return false end

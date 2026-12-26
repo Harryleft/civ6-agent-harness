@@ -451,3 +451,68 @@ def test_exclusive_production_requires_readable_queue_size(size):
     reply = asyncio.run(game.set_city_production(65537, "UNIT", "UNIT_WARRIOR"))
     assert reply.outcome["status"] == "not_submitted" and game.pending_action_summary is None
     assert "PREFLIGHT_UNAVAILABLE" in reply and conn.lua.eval("#submissions") == 0
+
+
+def placement_engine(kind):
+    if kind == "BUILDING":
+        from test_wonder_production import WonderConn
+        conn = WonderConn(old_site=10, fault=None)
+        item = "BUILDING_PYRAMIDS"
+    else:
+        conn = production_engine()
+        conn.lua.execute("""
+GameInfo.Districts={DISTRICT_CAMPUS={DistrictType="DISTRICT_CAMPUS",Index=2,Hash=22}}
+CityOperationTypes.PARAM_DISTRICT_TYPE="district"
+CityOperationTypes.PARAM_X="x";CityOperationTypes.PARAM_Y="y"
+city:GetBuildQueue().GetAt=function()return {DistrictType=2,Directive=2,Location={x=11,y=15}} end
+local d={GetType=function()return 2 end,GetX=function()return 11 end,GetY=function()return 15 end,
+ GetOwner=function()return 0 end,GetCity=function()return city end}
+city.GetDistricts=function()return {Members=function()return ipairs({d})end}end
+production_deferred=true
+""")
+        item = "DISTRICT_CAMPUS"
+    conn.lua.execute("""
+owner,assigned,px=0,65537,11
+Map={GetPlot=function(x,y)return {GetX=function()return px end,GetY=function()return y end,
+ GetOwner=function()return owner end,GetWonderType=function()return x==site and 4 or -1 end}end}
+Cities={GetPlotPurchaseCity=function()return {GetOwner=function()return 0 end,GetID=function()return assigned end}end}
+""")
+    return conn, (65537, kind, item, 11, 15)
+
+
+@pytest.mark.parametrize("kind", ["DISTRICT", "BUILDING"])
+@pytest.mark.parametrize("change", ["owner=1", "assigned=131073", "px=10"])
+def test_foreign_or_wrapped_production_plot_never_submits(kind, change, fast_action_confirmation):
+    conn, args = placement_engine(kind)
+    conn.lua.execute("CityManager.CanStartOperation=function() " + change + ";return true end")
+    reply = asyncio.run(GameState(conn).set_city_production(*args))
+    assert reply.outcome["status"] == "not_submitted" and conn.lua.eval("#submissions") == 0
+
+
+@pytest.mark.parametrize("kind", ["DISTRICT", "BUILDING"])
+def test_native_refusal_precedes_plot_conflict(kind):
+    conn, args = placement_engine(kind)
+    conn.lua.execute("assigned=131073;CityManager.CanStartOperation=function()return false end")
+    reply = asyncio.run(GameState(conn).set_city_production(*args))
+    assert "CANNOT_START" in reply and conn.lua.eval("#submissions") == 0
+
+
+@pytest.mark.parametrize("kind", ["DISTRICT", "BUILDING"])
+def test_plot_city_change_during_eta_retains_original_request(kind, fast_action_confirmation):
+    conn, args = placement_engine(kind)
+    conn.lua.execute("city:GetBuildQueue().GetTurnsLeft=function()assigned=131073;return 3 end")
+    state = GameState(conn)
+    for _ in range(2):
+        assert "OUTCOME_UNKNOWN" in asyncio.run(state.set_city_production(*args))
+    conn.lua.execute("assigned=65537;city:GetBuildQueue().GetTurnsLeft=function()return 3 end")
+    assert asyncio.run(state.set_city_production(*args)).outcome["status"] == "confirmed"
+    assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("kind", ["DISTRICT", "BUILDING"])
+def test_queue_replacement_hint_keeps_site(kind):
+    conn, args = placement_engine(kind)
+    conn.lua.execute("city:GetBuildQueue().GetSize=function()return 2 end")
+    reply = asyncio.run(GameState(conn).set_city_production(*args))
+    assert f"city queue-replace 65537 1 {args[2]} --x 11 --y 15 --expect <revision>" in reply
+    assert conn.lua.eval("#submissions") == 0
