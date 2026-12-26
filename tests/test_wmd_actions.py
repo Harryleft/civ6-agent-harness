@@ -104,7 +104,7 @@ CityManager.RequestCommand=submit;UnitManager.RequestOperation=submit
 
 @pytest.fixture
 def conn(monkeypatch):
-    patch_runtime(monkeypatch, "game_state.ACTION_CONFIRM_TIMEOUT", .02)
+    patch_runtime(monkeypatch, "game_state.WMD_CONFIRM_TIMEOUT", .02)
     patch_runtime(monkeypatch, "game_state.ACTION_CONFIRM_INTERVAL", .001)
     return StrikeConn()
 

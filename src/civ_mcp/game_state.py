@@ -52,6 +52,7 @@ from civ_mcp.submission import audited_observation, begin_preparation, checkpoin
 
 log = logging.getLogger(__name__)
 LOAD_TIMEOUT, ACTION_CONFIRM_TIMEOUT, ACTION_CONFIRM_INTERVAL, VICTORY_REPORT_TIMEOUT = 180.0, 5.0, 0.15, 5.0
+WMD_CONFIRM_TIMEOUT = 20.0
 UNREGISTERED_CHECKPOINT_HINT = (
     "Native game autosaves (AutoSave_*) are never CLI-registered and cannot be loaded or recovered. "
     "Ordinary reload and recovery require a verified checkpoint from the current run. For an authorized historical test, use save load from the main menu with the original --source-run and --sha256."
@@ -332,8 +333,9 @@ class GameState:
 
     async def _execute_action(self, intent, prepare, **domain_options) -> str:
         self._actions.record_native_action = self.record_native_action
+        timeout = WMD_CONFIRM_TIMEOUT if intent.kind == "wmd_strike" else ACTION_CONFIRM_TIMEOUT
         return await self._actions.execute(intent, prepare, gate=self._action_gate, known_identity=lambda: self._game_identity,
-                                           timeout=ACTION_CONFIRM_TIMEOUT, interval=ACTION_CONFIRM_INTERVAL, **domain_options)
+                                           timeout=timeout, interval=ACTION_CONFIRM_INTERVAL, **domain_options)
 
     async def _run_witness_action(self, kind: str, entity: tuple[str, int] | None, prepare, *,
                                   intent: tuple | None = None, details: dict | None = None, preflight=None, **domain_options) -> str:
