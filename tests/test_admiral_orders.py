@@ -153,7 +153,7 @@ def ship_retirement():
     conn = EffectConn()
     conn.lua.execute("""
 GameInfo.Units[1].UnitType='UNIT_GREAT_ADMIRAL'
-GameInfo.Units[8]={UnitType='UNIT_FRIGATE',Domain='DOMAIN_SEA',FormationClass='FORMATION_CLASS_NAVAL_COMBAT'}
+GameInfo.Units[8]={UnitType='UNIT_FRIGATE',Domain='DOMAIN_SEA',FormationClass='FORMATION_CLASS_NAVAL'}
 u.charges=1;deferred=true
 GameInfo.GreatPersonIndividuals={[42]={GreatPersonClassType='GREAT_PERSON_CLASS_ADMIRAL',
  ActionRequiresMilitaryUnitDomain='DOMAIN_SEA',ActionRequiresUnitMilitaryFormation='STANDARD_MILITARY_FORMATION'}}

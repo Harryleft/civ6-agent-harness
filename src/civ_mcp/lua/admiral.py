@@ -64,7 +64,7 @@ local function shipBeforeRetirement(r)
  for _,u in Players[r.owner]:GetUnits():Members() do
   if u:GetX()==r.x and u:GetY()==r.y and u:GetOwner()==r.owner then
    local row=GameInfo.Units[u:GetType()]
-   if row.Domain=="DOMAIN_SEA" and row.FormationClass=="FORMATION_CLASS_NAVAL_COMBAT" then
+   if row.Domain=="DOMAIN_SEA" and row.FormationClass=="FORMATION_CLASS_NAVAL" then
     assert(not ship)
     ship={id=count(u:GetID()),unitType=count(u:GetType())}
     if info.ActionRequiresUnitMilitaryFormation=="STANDARD_MILITARY_FORMATION" then

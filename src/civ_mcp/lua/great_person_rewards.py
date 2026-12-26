@@ -2,10 +2,11 @@
 
 import re
 
+from civ_mcp.lua._query_lib import LUA_DENSE_LEN
 from civ_mcp.lua._witness import W_NUM_RE, finite_num, one_row
 
 
-LUA_GRANTS = '''
+LUA_GRANTS = LUA_DENSE_LEN + '''
 local grantFields={
  MODIFIER_PLAYER_UNIT_GRANT_ABILITY="AbilityType",
  MODIFIER_PLAYER_ADJUST_FREE_RESOURCE_EXTRACTION="ResourceType",
@@ -74,7 +75,7 @@ local function militaryRecipient(r,person)
  local domain=person.ActionRequiresMilitaryUnitDomain
  local land=person.GreatPersonClassType=="GREAT_PERSON_CLASS_GENERAL" and domain=="DOMAIN_LAND"
  assert(land or (person.GreatPersonClassType=="GREAT_PERSON_CLASS_ADMIRAL" and domain=="DOMAIN_SEA"))
- local formation=land and "FORMATION_CLASS_LAND_COMBAT" or "FORMATION_CLASS_NAVAL_COMBAT"
+ local formation=land and "FORMATION_CLASS_LAND_COMBAT" or "FORMATION_CLASS_NAVAL"
  local id,kind
  for _,u in Players[r.owner]:GetUnits():Members() do
   if u:GetID()~=r.id and u:GetOwner()==r.owner and u:GetX()==r.x and u:GetY()==r.y then
@@ -92,6 +93,16 @@ local function militaryRecipient(r,person)
   assert(u:GetType()==kind and u:GetX()==r.x and u:GetY()==r.y and row.Domain==domain and row.FormationClass==formation)
   return u
  end
+end
+local function shipHasAbility(abilities,key)
+ local ids=abilities:GetAbilities()
+ local present=0
+ for i=1,assert(_denseLen(ids)) do
+  local row=GameInfo.UnitAbilities[count(ids[i])]
+  assert(type(row.UnitAbilityType)=="string" and row.UnitAbilityType~="")
+  if row.UnitAbilityType==key then present=1 end
+ end
+ return present
 end
 local function trackLoyalty(g,r)
  local function ownedCity()
@@ -188,7 +199,12 @@ local function grantBaseline(r)
    if row.Name=="ResourceType" then
     if type(key)=="string" then pcall(trackResource,g,r,key) end
    elseif row.Name=="AbilityType" and recipient and type(key)=="string" and key:match("^ABILITY_[A-Z0-9_]+$") then
-    trackGain(g,label..key,function()return count(recipient():GetAbility():GetAbilityCount(key))end)
+    local admiral=person.GreatPersonClassType=="GREAT_PERSON_CLASS_ADMIRAL"
+    trackGain(g,label..key,function()
+     local abilities=recipient():GetAbility()
+     if admiral then return shipHasAbility(abilities,key) end
+     return count(abilities:GetAbilityCount(key))
+    end)
    elseif row.Name=="UnitType" and key:match("^UNIT_[A-Z0-9_]+$") then
     g.units[key]=true
    elseif row.Name=="BuildingType" and key:match("^BUILDING_[A-Z0-9_]+$") then

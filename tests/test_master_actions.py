@@ -301,6 +301,9 @@ def retire_with_change(conn, after):
 
 @pytest.mark.parametrize("family,extra,observed", [
     ("GENERAL", "", True), ("ADMIRAL", "", True),
+    ("ADMIRAL", "soldier.id=262145", False),
+    ("ADMIRAL", "soldier.GetX=function()return 20 end", False),
+    ("ADMIRAL", "soldier.GetOwner=function()return 1 end", False),
     ("GENERAL", "soldier.id=262145", False),
     ("GENERAL", "soldier.GetX=function()return 20 end", False),
     ("GENERAL", "GameInfo.Units[4].Domain='DOMAIN_SEA'", False),
@@ -319,13 +322,18 @@ GameInfo.Modifiers=records({
  {ModifierId='XP',ModifierType='MODIFIER_PLAYER_UNIT_ADJUST_GRANT_EXPERIENCE'},
  {ModifierId='GIFT',ModifierType='MODIFIER_PLAYER_UNIT_GRANT_ABILITY'}})
 GameInfo.Units[4]={Domain=person.ActionRequiresMilitaryUnitDomain,UnitType='UNIT_TEST',
- FormationClass=family=='GENERAL' and 'FORMATION_CLASS_LAND_COMBAT' or 'FORMATION_CLASS_NAVAL_COMBAT'}
+ FormationClass=family=='GENERAL' and 'FORMATION_CLASS_LAND_COMBAT' or 'FORMATION_CLASS_NAVAL'}
 spawn(196609)
 soldier=units[196609]
 xp=10;bonus=0;promotions={}
 soldier.GetExperience=function()return {GetExperiencePoints=function()return xp end,
  GetPromotions=function()return promotions end}end
-soldier.GetAbility=function()return {GetAbilityCount=function(_,k)assert(k=='ABILITY_TEST');return bonus end}end
+if family=='ADMIRAL' then
+ GameInfo.UnitAbilities={[7]={Index=7,UnitAbilityType='ABILITY_TEST'},[8]={Index=8,UnitAbilityType='ABILITY_OTHER'}}
+ soldier.GetAbility=function()return {GetAbilities=function()return bonus==1 and {8,7} or {8} end}end
+else
+ soldier.GetAbility=function()return {GetAbilityCount=function(_,k)assert(k=='ABILITY_TEST');return bonus end}end
+end
 """)
     result = retire_with_change(conn, "xp=25;bonus=1;promotions={7};" + extra)
     if observed:
@@ -333,6 +341,36 @@ soldier.GetAbility=function()return {GetAbilityCount=function(_,k)assert(k=='ABI
         assert "unit:196609 promotions:0->1" in result and "attribution unverified" in result
     else:
         assert "Observed gains" not in result
+
+
+@pytest.mark.parametrize("before,after,observed", [
+    ("other.GetX=function()return 20 end", "held={7}", True),
+    ("other.GetOwner=function()return 1 end", "held={7}", True),
+    ("", "held={7}", False),
+    ("units[196610]=nil;held={7}", "held={7}", False),
+    ("units[196610]=nil;held=nil", "held={7}", False),
+    ("units[196610]=nil", "held={[2]=7}", False),
+    ("units[196610]=nil", "held={8}", False),
+    ("units[196610]=nil", "held={7};soldier.id=262145", False),
+    ("units[196610]=nil;GameInfo.Units[4].FormationClass='FORMATION_CLASS_CIVILIAN'", "held={7}", False),
+])
+def test_admiral_ability_requires_a_unique_same_tile_ship_and_a_new_matching_ability(before, after, observed):
+    key = "ABILITY_LASKARINA_BOUBOULINA_BONUS_EXPERIENCE"
+    conn = reward("ADMIRAL", "AbilityType", key)
+    conn.lua.execute("""
+GameInfo.GreatPersonIndividuals[42].ActionRequiresMilitaryUnitDomain='DOMAIN_SEA'
+GameInfo.Modifiers=records({{ModifierId='GIFT',ModifierType='MODIFIER_PLAYER_UNIT_GRANT_ABILITY'}})
+GameInfo.Units[4]={Domain='DOMAIN_SEA',UnitType='UNIT_FRIGATE',FormationClass='FORMATION_CLASS_NAVAL'}
+GameInfo.UnitAbilities={[7]={Index=7,UnitAbilityType=reward},[8]={Index=8,UnitAbilityType='ABILITY_GREAT_ADMIRAL_MOVEMENT'}}
+spawn(196609);spawn(196610)
+soldier=units[196609];other=units[196610]
+held={}
+soldier.GetAbility=function()return {GetAbilities=function()return held end}end
+other.GetAbility=soldier.GetAbility
+""" + before)
+    result = retire_with_change(conn, after)
+    assert (f"unit:196609 {key}:0->1" in result) is observed
+    assert "unit:196610" not in result
 
 
 @pytest.mark.parametrize("extra,expected", [

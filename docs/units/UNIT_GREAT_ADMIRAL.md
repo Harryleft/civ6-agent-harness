@@ -10,11 +10,13 @@
 
 - `great-person history` 分开列出在役光环和退役修正。查询首屏时，即使没有招募记录，也能从 `admiral_modifier_matches` 查看本方命中的规则。匹配不补写招募人或退役事件。
 - `naval_unit_ids` 表示军舰持有能力。`ability_modifiers[].active_naval_unit_ids` 还要求能力实例启用，归属对象与作用对象一致，且完整单位编号、玩家、舰种、坐标和能力哈希均可核对。全军授予实例可包含陆军，不能用其对象数计算受益军舰数。
+- 同格退役只跟踪唯一的己方海军战斗单位（`FORMATION_CLASS_NAVAL`），按完整编号、舰种和位置回读。能力从未持有变为持有、经验增加和已获晋升分别核对。
 - `admiral_ships` 分舰读取移动上限、剩余移动力、经验和已获晋升。经验增加不能证明已晋升。移动光环按关联表查 `GREAT_GENERAL_MOVEMENT`。同代统帅可能共用光环，信息时代移动规则缺少明确能力参数时保留未知。
-- `previous` 保留同会话上次完整的跨回合读数。换局、换玩家或回合倒退清除记录。停用、未见实例和读取失败分别为 `active=false`、`[]` 和 `null`。两次读数不能证明期间连续生效或最终收益，资源上升也不能单独证明来源。
-- 专项实机 T186，雷夫退役后轻快帆船 6029339 的移动上限从 7 变为 6，移动与战力光环消失。该舰和退役后新造的 6160412 均获视野能力，T187、T188 仍有各自启用的视野修正。未测得逐舰实际可见格数或该光环对移动变化的独立贡献。
+- `previous` 保留同会话上次完整的跨回合读数。换局、换玩家或回合倒退清除记录。停用、未见实例和读取失败分别为 `active=false`、`[]` 和 `null`。离散读数不能证明每一时刻都生效，资源上升也不能单独证明来源。
+- 专项实机 T186，雷夫退役后轻快帆船 6029339 的移动上限从 7 变为 6，移动与战力光环消失。该舰和退役后新造的 6160412 均获视野能力，T187、T188 仍有各自启用的视野修正。尚未单独测量光环对移动变化的贡献。
+- 独立重载对照 T186，海面 (0,7) 周围四圈共 61 格，放舰前均不可见。轻快帆船 6094862 入场后可见 37 格。雷夫在 (24,10) 退役后，第四圈新增 24 格可见，第五圈仍不可见。公开查询同时确认该舰的视野修正已启用。这次对照只验证了该海面上的视野变化。
 
-实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。实机样本仅覆盖文中注明的读数。
+实线为离线验证或标明的实机对照，虚线为静态规则或引擎结算。
 
 ```mermaid
 flowchart TD
@@ -29,8 +31,8 @@ flowchart TD
     s8["结果未知，按原请求回读"]
     s9["身份或回合失效，停止确认"]
     s10["激活及最后一次消耗已确认"]
-    s11["同格军舰编队或经验变化"]
-    s12["连续生效与实际收益未知"]
+    s11["核对同格军舰退役收益"]
+    s12["海面可见格由 37 增至 61"]
     s13["核对新舰、科技或使者"]
     s14["读回资源变化"]
     s15["核对本方人物的长期修正"]
@@ -61,7 +63,7 @@ flowchart TD
     s8 -->|"同次传送补齐到达证据"| s6
     s7 -->|"个人激活、移除及双重缺席"| s10
     s8 -->|"补齐原个人事件，<br/>无重复提交"| s10
-    s10 -->|"同一军舰组成舰队、<br/>无敌舰队或经验增加"| s11
+    s10 -->|"同舰编队、经验、晋升<br/>或指定能力变化"| s11
     s10 -->|"另查伟人历史"| s15
     s15 -->|"按主动修正和所属玩家查实例"| s16
     s15 -->|"视野或经验能力"| s20
@@ -76,11 +78,11 @@ flowchart TD
     s22 -->|"身份或位置不一致"| s19
     s17 -->|"完整编号和舰种匹配"| s21
     s21 -->|"比较能力和晋升变化"| s18
-    s18 ==>|"缺连续观测或实际可见格证据"| s12
+    s22 -->|"实机对照，雷夫退役后<br/>第四圈新增 24 格"| s12
     s10 -->|"人物奖励匹配且有可比读数"| s13
     s10 -->|"按人物核对积累速率或<br/>可见资源数量"| s14
 ```
 
 游戏规则与界面　`GreatPeople_Admirals.xml` · `Expansion2_GreatPeople_Admirals.xml` · `Units.xml` · `UnitAbilities.xml` · `Expansion2_UnitAbilities.xml` · `UnitSupport.lua` · `SelectedUnit.lua` · `UnitPanel.lua`
 
-仓库实现与验证　[great_person_rewards.py](../../src/civ_mcp/lua/great_person_rewards.py) · [great_person_pool.py](../../src/civ_mcp/lua/great_person_pool.py) · [test_master_actions.py](../../tests/test_master_actions.py) · [admiral_effects.py](../../src/civ_mcp/lua/admiral_effects.py) · [test_admiral_history.py](../../tests/test_admiral_history.py)
+仓库实现与验证　[admiral.py](../../src/civ_mcp/lua/admiral.py) · [test_admiral_orders.py](../../tests/test_admiral_orders.py) · [great_person_rewards.py](../../src/civ_mcp/lua/great_person_rewards.py) · [great_person_pool.py](../../src/civ_mcp/lua/great_person_pool.py) · [test_master_actions.py](../../tests/test_master_actions.py) · [admiral_effects.py](../../src/civ_mcp/lua/admiral_effects.py) · [test_admiral_history.py](../../tests/test_admiral_history.py)
