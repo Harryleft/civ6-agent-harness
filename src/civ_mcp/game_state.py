@@ -26,10 +26,10 @@ from civ_mcp.end_turn import TurnProgress
 from civ_mcp.gate import Gate
 from civ_mcp.game_lifecycle import DiplomacyViewCleanup, PopupAttempt
 from civ_mcp.lua import (
-    air_actions, archaeology, cities, city_decisions, combat_preview, contribution, convert_barbarians, diplomacy_close, espionage,
-    great_people, inquisition, map as map_queries, notifications, pillage, public_reports, rebase,
+    air_actions, archaeology, cities, city_decisions, coastal_raid, combat_preview, contribution, convert_barbarians, diplomacy_close, espionage,
+    great_people, inquisition, map as map_queries, national_parks, notifications, pillage, public_reports, rebase,
     guru, relationships, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, rock_band_name, spread_followers,
-    spy_assignments, tile_actions, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
+    military_engineer, spy_assignments, tile_actions, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
 )
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
 from civ_mcp.lua.cities import observe_cities_response
@@ -56,8 +56,9 @@ UNREGISTERED_CHECKPOINT_HINT = (
 )
 _AUDITED_GAME_METHODS = frozenset({
     "activate_great_person", "air_action", "add_belief", "alert_unit", "appoint_governor", "assign_governor", "attack_unit", "automate_explore",
+    "repair_route", "clear_contamination", "district_production", "building_production",
     "build_route", "cancel_unit_move", "change_government", "change_unit_formation", "choose_artifact", "choose_dedication",
-    "choose_pantheon", "city_attack", "close_diplomacy_session", "concert", "condemn_heretic", "convert_barbarians", "delete_unit", "diplomacy_respond",
+    "choose_pantheon", "city_attack", "close_diplomacy_session", "coastal_raid_unit", "concert", "condemn_heretic", "convert_barbarians", "delete_unit", "designate_park", "diplomacy_respond",
     "evangelize_belief", "excavate_unit", "execute_lua", "form_alliance", "fortify_unit", "found_city", "found_religion", "heal_unit",
     "improve_tile", "kill_game", "launch_game", "launch_inquisition", "load_game_save", "load_save", "make_trade_route",
     "move_unit", "name_rock_band", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_unit",
@@ -254,6 +255,8 @@ class GameState:
         if (a := self._actions.view) is not None:
             k, i = a.entity
             cmd = (f"unit excavate {i}" if a.kind == "excavate"
+                   else f"unit action {i} designate_park" if a.kind == "designate_park"
+                   else f"unit {a.intent[0].replace('_', '-')} {i}" if a.kind == "engineer_production" and a.intent
                    else f"unit choose-artifact {i} {a.intent[0]} {a.intent[1]}" if a.kind == "choose_artifact" and a.intent is not None
                    else f"unit improve {i} {shlex.quote(a.intent[1])} --x {a.intent[2]} --y {a.intent[3]}"
                    if a.kind == "tile_action" and a.intent is not None and len(a.intent) == 4
@@ -604,6 +607,10 @@ end
     async def get_wmd_status(self) -> dict:
         return await self._guarded_report(wmd_actions.build_status, wmd_actions.parse_status)
 
+    async def get_coastal_raid_targets(self, unit_id: int) -> dict:
+        return await self._guarded_report(lambda: coastal_raid.build_targets(unit_id),
+                                          lambda rows: coastal_raid.parse_targets(rows, unit_id))
+
     async def get_unit_formations(self, unit_id: int) -> dict: return await self._guarded_report(lambda: unit_formations.build_options(unit_id), unit_formations.parse_options)
 
     async def get_empire_resources(self) -> tuple[list[lq.ResourceStockpile], list[lq.OwnedResource], list[lq.NearbyResource], dict[str, int], bool | None]:
@@ -882,6 +889,20 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             explicit_confirmation=True, tool_action=action, token_detail=True,
             build_submit=strike.submit, build_query=strike.query, confirm=strike.confirm,
             guidance="Repeat the exact original strike while pending to confirm only. ",
+        )
+
+    @_guard_pending_mutation
+    async def coastal_raid_unit(self, unit_id: int, target_x: int, target_y: int) -> str:
+        if _bad_ints(unit_id, target_x, target_y, hi=0xFFFFFFFF):
+            return "Error: INVALID_RAID_INTENT|Expected a full unit ID and nonnegative integer coordinates."
+        target = (target_x, target_y)
+        return await self._submit_witness(
+            "coastal_raid", ("unit", unit_id), tag="COASTAL_RAID", tool="unit_action", entrypoint="coastal_raid_unit",
+            intent=target, details={"target": target}, token_detail=True, scoped=True,
+            build_query=lambda _, t: coastal_raid.build_query(unit_id, *target, t),
+            build_submit=lambda t: coastal_raid.build_submit(unit_id, *target, t),
+            confirm=lambda rows, s, t: coastal_raid.confirm(rows, s.owner, unit_id, target, t),
+            guidance="Repeat the original coastal raid with the same unit and target to confirm only. ",
         )
 
     @_guard_pending_mutation
@@ -1172,7 +1193,47 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
     @_guard_pending_mutation
     async def remove_improvement(self, unit_index: int) -> str: return await self._change_unit_tile(unit_index, "remove_improvement", "remove_improvement")
     @_guard_pending_mutation
+    async def designate_park(self, unit_id: int) -> str:
+        if _bad_ints(unit_id, hi=0xFFFFFFFF):
+            raise ValueError("A full native unit ID is required")
+        return await self._submit_witness(
+            "designate_park", ("unit", unit_id), tag="PARK", tool="unit_action", entrypoint="designate_park",
+            intent=(), token_detail=True, explicit_confirmation=True, tool_action="designate_park",
+            build_query=lambda t: national_parks.build_confirm(unit_id, t),
+            build_submit=lambda t: national_parks.build_submit(unit_id, t),
+            confirm=lambda rows, t: national_parks.parse_confirmation(rows, unit_id, t),
+            guidance="Repeat designate_park with the original unit ID to confirm only. ",
+        )
+
+    @_guard_pending_mutation
     async def build_route(self, unit_index: int) -> str: return await self._change_unit_tile(unit_index, "build_route", "build_route")
+
+    @_guard_pending_mutation
+    async def repair_route(self, unit_id: int) -> str:
+        return await self._change_unit_tile(unit_id, "repair_route", "repair_route")
+
+    @_guard_pending_mutation
+    async def clear_contamination(self, unit_id: int) -> str:
+        return await self._change_unit_tile(unit_id, "clear_contamination", "clear_contamination")
+
+    async def _engineer_production(self, unit_id: int, action: str) -> str:
+        return await self._submit_witness(
+            "engineer_production", ("unit", unit_id), tag="ENGINEER", tool="unit_action",
+            entrypoint=action, tool_action=action, intent=(action,), explicit_confirmation=True,
+            preflight=lambda: "Error: INVALID_UNIT_ID|Expected a full native ID" if _bad_ints(unit_id) else None,
+            build_submit=lambda t: military_engineer.build_submit(unit_id, action, t),
+            build_query=lambda t: military_engineer.build_query(unit_id, action, t),
+            confirm=lambda rows, t: military_engineer.confirm(rows, unit_id, action, t),
+            guidance=f"Repeat {action} for the same engineer to confirm only. ",
+        )
+
+    @_guard_pending_mutation
+    async def district_production(self, unit_id: int) -> str:
+        return await self._engineer_production(unit_id, "district_production")
+
+    @_guard_pending_mutation
+    async def building_production(self, unit_id: int) -> str:
+        return await self._engineer_production(unit_id, "building_production")
 
     @_guard_pending_mutation
     async def sacrifice_builder_charges(self, unit_id: int) -> str:

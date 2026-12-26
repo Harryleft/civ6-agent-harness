@@ -499,6 +499,7 @@ _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
     ("get_air_targets", "unit_id: EntityId, action: str", {"json_dump": True}),
     ("get_wmd_status", "", {"json_read": True}),
     ("silo_strike", 'city_id: EntityId, source_x: int, source_y: int, action: Literal["nuclear_strike", "thermonuclear_strike"], target_x: int, target_y: int', {"validate": "Error: "}),
+    ("get_coastal_raid_targets", "unit_id: EntityId", {"json_dump": True}),
     ("get_unit_formations", "unit_id: EntityId", {"json_dump": True}),
     ("set_unit_formation", "unit_id: EntityId, action: str, target_unit_id: EntityId | None = None", {"method": "change_unit_formation", "kw_only": "*"}),
     ("get_pathing_estimate", "unit_id: EntityId, target_x: int, target_y: int", {"narrator": nr.narrate_pathing_estimate}),
@@ -752,18 +753,20 @@ _UNIT_SIMPLE_ACTIONS = {
     "skip": "skip_unit", "found_city": "found_city", "repair": "repair_improvement", "remove_improvement": "remove_improvement",
     "remove_feature": "remove_feature", "build_route": "build_route", "automate": "automate_explore", "heal": "heal_unit",
     "alert": "alert_unit", "sleep": "sleep_unit", "wake": "wake_unit", "delete": "delete_unit", "activate": "activate_great_person",
+    "repair_route": "repair_route", "clear_contamination": "clear_contamination",
+    "district_production": "district_production", "building_production": "building_production",
     "sacrifice_charges": "sacrifice_builder_charges", "remove_heresy": "remove_heresy", "launch_inquisition": "launch_inquisition",
-    "condemn_heretic": "condemn_heretic", "concert": "concert", "evangelize_belief": "evangelize_belief", "convert_barbarians": "convert_barbarians", "religious_heal": "religious_heal",
+    "condemn_heretic": "condemn_heretic", "concert": "concert", "evangelize_belief": "evangelize_belief", "convert_barbarians": "convert_barbarians", "religious_heal": "religious_heal", "designate_park": "designate_park",
 }
-_UNIT_XY_ACTIONS = {"move": "move_unit", "rebase": "rebase_unit", "attack": "attack_unit", "trade_route": "make_trade_route",
+_UNIT_XY_ACTIONS = {"move": "move_unit", "rebase": "rebase_unit", "coastal_raid": "coastal_raid_unit", "attack": "attack_unit", "trade_route": "make_trade_route",
                     "religious_attack": "religious_attack", "teleport": "teleport_to_city"}
 
 
 @_tool("unit_action")
 async def unit_action(ctx: Context, unit_id: EntityId, action: str, target_x: Optional[int] = None,
                       target_y: Optional[int] = None, improvement: Optional[str] = None) -> str:
-    """Unit action (remove_heresy, religious_attack, concert, evangelize_belief, convert_barbarians for Apostles with Heathen Conversion). Use get_air_targets before airlift, paradrop,
-    move_jump, deploy, air_patrol, return_to_base or rebase. Supply the full unit ID and both target coordinates. Explicit nuclear_strike and thermonuclear_strike require a visible target and consume a device. religious_heal spends one Guru charge on self and adjacent friendly religious units. heal orders rest."""
+    """Unit action (remove_heresy, religious_attack, concert, evangelize_belief, convert_barbarians for Apostles with Heathen Conversion, designate_park on the current tile). Use get_air_targets before airlift, paradrop,
+    move_jump, deploy, air_patrol, return_to_base or rebase. Supply the full unit ID and both target coordinates. Explicit nuclear_strike and thermonuclear_strike require a visible target and consume a device. religious_heal spends one Guru charge on self and adjacent friendly religious units. heal orders rest. For coastal_raid use x/y from get_coastal_raid_targets."""
     gs = _get_game(ctx)
     params = {"unit_id": unit_id, "action": action, **({"target_x": target_x} if target_x is not None else {}),
               **({"target_y": target_y} if target_y is not None else {}), **({"improvement": improvement} if improvement else {})}
@@ -772,7 +775,7 @@ async def unit_action(ctx: Context, unit_id: EntityId, action: str, target_x: Op
         uid, act = unit_id % 65536, action.lower()
         if act in AIR_ACTIONS: return await gs.air_action(unit_id, act, target_x, target_y)
         if (getattr(gs, "pending_action_tool", None) != "unit_action"
-                and act not in {"move", "rebase", "attack", "found_city", "cancel_move", "pillage", "sacrifice_charges", "delete"}
+                and act not in {"move", "rebase", "coastal_raid", "attack", "found_city", "cancel_move", "pillage", "sacrifice_charges", "delete"}
                 and (getattr(gs, "pending_action_entity", None) == ("unit", uid) or getattr(gs, "pending_action_kind", None) in ("pillage", "contribution"))):
             conf = await gs.confirm_pending_action()
             if gs.pending_action_entity == ("unit", uid) or getattr(gs, "pending_action_kind", None) in ("pillage", "contribution"): return conf

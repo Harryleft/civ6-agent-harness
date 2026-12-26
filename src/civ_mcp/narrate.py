@@ -202,7 +202,7 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
         moves = f"{number(u.moves_remaining)}/{number(u.max_moves)}"
         rel = (u.religion or "").replace("RELIGION_", "")
         charge_text = (f" park charges:{u.action_charges if u.action_charges is not None else 'unknown'}"
-                       if u.unit_type == "UNIT_NATURALIST" else _w(u.action_charges, f" action charges:{u.action_charges}"))
+                       if u.unit_type in ("UNIT_NATURALIST", "UNIT_CANADA_MOUNTIE") else _w(u.action_charges, f" action charges:{u.action_charges}"))
         if u.unit_type == "UNIT_MISSIONARY":
             charge_text += f" spread charges:{u.spread_charges if u.spread_charges is not None else 'unknown'}"
             allowed = "unknown" if u.native_can_spread is None else str(u.native_can_spread).lower()
@@ -213,7 +213,7 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
             heal_charges = f" religious heal charges:{remaining if remaining is not None else 'unknown'}"
         details = (
             f"{_w(u.base_anti_air_strength, f' base AA:{number(u.base_anti_air_strength)}')}"
-            f"{_w(u.build_charges > 0, f' charges:{u.build_charges}')}"
+            f"{_w(u.build_charges > 0 or u.unit_type == 'UNIT_MILITARY_ENGINEER', f' charges:{u.build_charges}')}"
             f"{charge_text}{heal_charges}"
             f"{_w(u.religion, f' [{rel}]')}"
             f"{_w(u.health < u.max_health, f' [HP: {u.health}/{u.max_health}]')}{_w(u.moves_remaining == 0, ' (no moves)')}"
@@ -222,7 +222,20 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
         row = _compact_row(u.unit_id, u.unit_index, u.name, u.unit_type, [u.x, u.y], f"{number(u.combat_strength)}/{number(u.ranged_strength)}", moves, ready, details.strip()) if compact else (
             f"  {u.name} ({u.unit_type}) at ({u.x},{u.y}) —{strength} moves {moves}{details} [id:{u.unit_id}, idx:{u.unit_index}]"
         )
-        return [row, section(None, u.targets or [], lambda tgt: f"    >> ATTACKABLE TILE (visible hostile occupants): {tgt}"), fragment(f"    >> Can build: {', '.join(u.valid_improvements or [])}", bool(u.valid_improvements))]
+        if u.unit_type in ("UNIT_NATURALIST", "UNIT_CANADA_MOUNTIE") and not u.game_over:
+            sites = "unknown" if u.park_candidates is None else "none"
+            if u.park_candidates:
+                sites = " / ".join(f"city {s['city_id']} " + " ".join(f"({x},{y})" for x,y in s['tiles'])
+                                    for s in u.park_candidates)
+            row += f"\n    >> designate_park here: {yes_no_unknown(u.can_designate_park)}. Candidate diamonds: {sites}"
+        builds = u.valid_improvements or []
+        actions = []
+        if u.unit_type == "UNIT_MILITARY_ENGINEER":
+            actions = [name.lower() for name in builds if not name.startswith("IMPROVEMENT_")]
+            builds = [name for name in builds if name.startswith("IMPROVEMENT_")]
+        return [row, section(None, u.targets or [], lambda tgt: f"    >> ATTACKABLE TILE (visible hostile occupants): {tgt}"),
+                fragment(f"    >> Can build: {', '.join(builds)}", bool(builds)),
+                fragment(f"    >> unit_action: {', '.join(actions)}", bool(actions))]
 
     def threat_blocks():
         if not threats:

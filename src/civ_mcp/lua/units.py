@@ -6,10 +6,12 @@ import re
 
 from civ_mcp.lua._helpers import (_LUA_ACTION_SCOPE, _LUA_KNOWN_RESOURCE, _LUA_VISIBLE_UNIT,
                                   SENTINEL, _bail, _bail_lua, _lua_get_unit)
+from civ_mcp.lua import national_parks
 from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
 from civ_mcp.lua._witness import W_CORE
 from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_COMBAT_VISIBILITY, LUA_DENSE_LEN, LUA_FINITE_NN, LUA_INT,
                                     LUA_PROMOTION_AVAILABLE, LUA_READ_SAFE, end_lua)
+from civ_mcp.lua.military_engineer import ENGINEER_SITE
 from civ_mcp.lua.models import (BuilderInfo, BuilderTask, BuilderTaskReport, CombatEstimate,
                                 PathingEstimate, ThreatInfo, UnitInfo)
 from civ_mcp.lua.resource_facts import parse_resource_cost
@@ -118,7 +120,7 @@ end
 
 
 def build_units_query() -> str:
-    return end_lua(LUA_JSON + LUA_CITY_CENTER + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + _LUA_UNIT_READINESS + r"""
+    return end_lua(LUA_JSON + ENGINEER_SITE + LUA_CITY_CENTER + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + national_parks.LUA_PARK_REPORT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + _LUA_UNIT_READINESS + r"""
 local rows,emit=rowSink(); local id=Game.GetLocalPlayer()
 local improvementActors={}
 if GameInfo.Improvement_ValidBuildUnits then
@@ -133,7 +135,7 @@ for _,u in Players[id]:GetUnits():Members() do
   local ut=(entry and entry.UnitType or "UNKNOWN")
   local charges
   -- An unreadable builder is incomplete evidence, not a spent builder.
-  if ut=="UNIT_BUILDER" then charges=unitStat(u,"GetBuildCharges")
+  if ut=="UNIT_BUILDER" or ut=="UNIT_MILITARY_ENGINEER" then charges=unitStat(u,"GetBuildCharges")
   else charges=u:GetBuildCharges() or 0 end
   local cs,rs=unitStat(u,"GetCombat"),unitStat(u,"GetRangedCombat")
   -- Rule strength is not an effective interception result or a native attack action.
@@ -247,13 +249,32 @@ for _,u in Players[id]:GetUnits():Members() do
    canUp,upName,upCost,upResource=true,info.UnitType,cost,term
   end)
   local validImps=A()
-  local actionCharges=unitStat(u,"GetActionCharges")
-  if ut=="UNIT_NATURALIST" then actionCharges=unitStat(u,"GetParkCharges") end
+  local actionCharges=unitStat(u,parkActorType(ut) and "GetParkCharges" or "GetActionCharges")
   if u:GetMovesRemaining()>0 then
    if ut=="UNIT_MILITARY_ENGINEER" then pcall(function()
     local op=GameInfo.UnitOperations["UNITOPERATION_BUILD_ROUTE"]
     if op and UnitManager.CanStartOperation(u,op.Hash,nil,{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y})==true then validImps[#validImps+1]="BUILD_ROUTE" end
    end) end
+   if ut=="UNIT_MILITARY_ENGINEER" and buildCharges~=nil then
+    for _,kind in ipairs({ "REPAIR_ROUTE", "CLEAR_CONTAMINATION" }) do
+     pcall(function()
+      local op=GameInfo.UnitOperations["UNITOPERATION_"..kind]
+      if not op or UnitManager.CanStartOperation(u,op.Hash,nil,false,OperationResultsTypes.NO_TARGETS)~=true then return end
+      local plot=Map.GetPlot(x,y)
+      if (kind=="REPAIR_ROUTE" and plot:GetRouteType()>=0 and plot:IsRoutePillaged()==true)
+       or (kind=="CLEAR_CONTAMINATION" and buildCharges>0 and Game.GetFalloutManager():GetFalloutTurnsRemaining(plot:GetIndex())>0) then
+       validImps[#validImps+1]=kind
+      end
+     end)
+    end
+    if buildCharges>0 then
+     for _,building in ipairs({false,true}) do
+      if pcall(engineerTarget,u,id,building) then
+       validImps[#validImps+1]=building and "BUILDING_PRODUCTION" or "DISTRICT_PRODUCTION"
+      end
+     end
+    end
+   end
    if buildCharges~=nil and (buildCharges>0 or improvementActors[ut]) and GameInfo.Improvements then
     -- Expansion improvements such as solar farms can have Buildable=false.
     for imp in GameInfo.Improvements() do
@@ -267,6 +288,11 @@ for _,u in Players[id]:GetUnits():Members() do
   end
   emit("UNIT",uid,uid%65536,nm,ut,x,y,u:GetMovesRemaining(),u:GetMaxMoves(),u:GetMaxDamage()-u:GetDamage(),u:GetMaxDamage(),
    cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u),actionCharges,upResource,unitStat(u,"GetReligiousHealCharges"),baseAA,spreads,canSpread)
+  local extra={}
+  if parkActorType(ut) then
+   extra.park=observed(function() return parkReport(u,id,actionCharges) end) or {}
+  end
+  if next(extra) then local row=rows[#rows];row[#row+1]=extra end
  end
 end
 print("UNITS_JSON|"..encode({schema_version=1,rows=rows}))""")
@@ -940,6 +966,13 @@ _THREAT_SCHEMA = ("str", "int", "int", "int", "int", "int?", "int?", "int", "int
 
 def _json_unit(row: list) -> UnitInfo:
     # Optional trailing observations preserve older readiness/action-charge frames.
+    # Unit-specific observations share one named extension. Positional tails
+    # would silently collide when a unit qualifies for multiple abilities.
+    extra = {}
+    if len(row) == len(_UNIT_SCHEMA) + 8:
+        extra, row = row[-1], row[:-1]
+        if not isinstance(extra, dict) or extra.keys() - {"park"}:
+            raise ValueError("Malformed unit observation")
     resource = heal_charges = base_anti_air_strength = spread_charges = None
     native_can_spread = None
     if len(row) == len(_UNIT_SCHEMA) + 7:
@@ -971,6 +1004,8 @@ def _json_unit(row: list) -> UnitInfo:
         raise ValueError("Invalid upgrade resource balance")
     unit.spread_charges = spread_charges
     unit.native_can_spread = native_can_spread
+    if "park" in extra:
+        national_parks.read_report(unit, extra["park"])
     unit.religious_heal_charges = heal_charges
     unit.upgrade_resource = resource
     unit.base_anti_air_strength = base_anti_air_strength

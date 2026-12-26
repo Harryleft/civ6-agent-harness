@@ -4,9 +4,9 @@ from civ_mcp.lua._helpers import _bail
 from civ_mcp.lua._witness import W_CORE, emit, j, one_row
 
 
-_LUA_PILLAGE_STATE = W_CORE + '''
-local function pillageState(unit)
-    local x,y=unit:GetX(),unit:GetY()
+_LUA_PILLAGE_PLOT = W_CORE + '''
+local function pillageState(location,allowEmpty)
+    local x,y=location:GetX(),location:GetY()
     assert(type(x)=="number" and type(y)=="number" and x>=0 and y>=0)
     local plot=Map.GetPlot(x,y)
     assert(plot)
@@ -50,14 +50,30 @@ local function pillageState(unit)
     for key in pairs(states) do
         table.insert(keys,key)
     end
-    assert(#keys>0)
+    assert(allowEmpty or #keys>0)
     table.sort(keys)
     local target=table.concat({owner,index,cityOwner,cityID,improvement,district},",")
     local encoded={target}
     for _,key in ipairs(keys) do table.insert(encoded,key..":"..tostring(states[key])) end
-    return {x=x,y=y,owner=owner,target=target,states=states,keys=keys,
+    return {x=x,y=y,owner=owner,index=index,improvement=improvement,district=district,
+            target=target,states=states,keys=keys,
             fingerprint=table.concat(encoded,";")}
 end
+local function pillageDamage(before,now)
+    assert(now.target==before.target and #now.keys==#before.keys)
+    local damaged={}
+    for _,key in ipairs(before.keys) do
+        assert(type(now.states[key])=="boolean")
+        if before.states[key]==false and now.states[key]==true then
+            table.insert(damaged,key)
+        else assert(now.states[key]==before.states[key]) end
+    end
+    assert(#damaged==1)
+    return damaged[1]
+end
+'''
+
+_LUA_PILLAGE_STATE = _LUA_PILLAGE_PLOT + '''
 local function pillageEligibility(unit,me)
     local scope=wScope(me)
     scope.id,scope.unitType=unit:GetID(),wInt(unit:GetType(),0)
@@ -132,20 +148,12 @@ local known,state=pcall(function()
     assert(UI.IsGameCoreBusy()==false)
     local now=pillageState(unit)
     assert(now.x==record.before.x and now.y==record.before.y)
-    assert(now.target==record.before.target and #now.keys==#record.before.keys)
-    local damaged={{}}
-    for _,key in ipairs(record.before.keys) do
-        assert(type(now.states[key])=="boolean")
-        if record.before.states[key]==false and now.states[key]==true then
-            table.insert(damaged,key)
-        else assert(now.states[key]==record.before.states[key]) end
-    end
-    assert(#damaged==1)
+    local damage=pillageDamage(record.before,now)
     -- Target getters can re-enter the engine; the snapshot must still bind the same actor and scope.
     unit=wUnit(me,record.id,"UNIT_ID_CHANGED",true)
     assert(unit:GetType()==record.unitType and unit:GetX()==record.before.x and unit:GetY()==record.before.y)
     assert(UI.IsGameCoreBusy()==false and sameScope(record),"SCOPE_CHANGED_OR_UNKNOWN")
-    return damaged[1]
+    return damage
 end)
 if known then
     print("PILLAGE_DAMAGE|"..record.token.."|"..record.owner.."|"..record.id

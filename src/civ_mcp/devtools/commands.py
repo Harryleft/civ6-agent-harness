@@ -80,6 +80,7 @@ _EU, _ECID, _EP = _E("unit_id"), _E("city_id"), _E("other_player_id")
 _VIEW3, _LEVEL4 = ("brief", "structured", "evidence"), ("summary", "brief", "rule", "evidence")
 _SAVE_HELP = "Exact save name; keep baselines and retained checkpoints unchanged"
 _EXTRA_ACTS = ("cancel-move", "pillage", "excavate", "found-city", "repair", "remove-improvement", "remove-feature", "build-route",
+               "repair-route", "clear-contamination", "district-production", "building-production",
                "automate", "alert", "sleep", "wake", "delete", "activate", "sacrifice-charges", "spread-religion", "launch-inquisition",
                "condemn-heretic", "remove-heresy", "trade-route", "teleport", "religious-attack")
 _TRADE_PROPOSE_ARGS = (_EP, _A("--mode", choices=("test", "send"), action="append", default=S, help="Required for captive trades. Other trades default to send."),
@@ -119,9 +120,12 @@ _SPECS: dict[str, tuple] = {
              ("wmd-status", "get_wmd_status", "Read owned device counts, supported units and silo plots. Target permission is checked on submission."),
              *(_ua(action.replace("_", "-"), f"Explicit {action} on a visible plot. Consumes one device. No new wars.") for action in WMD_TYPES),
              _ua("religious-heal", "Spend a Guru charge to heal self and adjacent friendly religious units. No target coordinates."),
+             ("coastal-raid-targets", "get_coastal_raid_targets", "List visible native raid targets for this unit without starting a war.", (_EU,)),
+             _ua("coastal-raid", "Raid a visible target from coastal-raid-targets. Confirm the effect before another order."),
              _ua("attack", "Attack a visible hostile unit or city; city combat confirms defense damage or capture."),
              *((n, "unit_action", f"{n.capitalize()} one unit." if n != "heal" else "Fortify one unit until healed.", (_EU, _ACT("unit_action", n)), {"action": n}) for n in ("skip", "fortify", "heal")),
              _ua("improve", "Build on the unit's tile, or supply --x and --y for adjacent construction such as a mountain tunnel."),
+             _ua("designate-park", "Designate a National Park from a current legal candidate on this tile."),
              ("skip-remaining", "skip_remaining_units", "Skip current ready units; preserve standing orders and inspect each native outcome."),
              ("status", "get_unit_status", "Read active abilities, charges, lifespan, combat and movement for one unit.", (_EU,)),
              _ua("convert-barbarians", "Spend one Apostle charge with Heathen Conversion to convert adjacent barbarians."),

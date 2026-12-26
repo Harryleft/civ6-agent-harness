@@ -5,6 +5,8 @@ from civ_mcp.lua._witness import confirmed_effect, SENTINEL, W_CORE, emit, j, on
 _OPERATIONS = {'improve': ('BUILD_IMPROVEMENT', 'IMPROVED'), 'repair': ('REPAIR', 'REPAIRED'),
     'remove_feature': ('REMOVE_FEATURE', 'REMOVED_FEATURE'),
     'remove_improvement': ('REMOVE_IMPROVEMENT', 'REMOVED_IMPROVEMENT'),
+    'repair_route': ('REPAIR_ROUTE', 'ROUTE_REPAIRED'),
+    'clear_contamination': ('CLEAR_CONTAMINATION', 'CONTAMINATION_CLEARED'),
     'build_route': ('BUILD_ROUTE', 'ROUTE_BUILT')}
 _CONTEXT = W_CORE + '''
 local function integer(v) return wInt(v,0) end
@@ -95,6 +97,17 @@ local ok,r=pcall(function()
   local pillaged=plot:IsImprovementPillaged()
   assert(type(pillaged)=="boolean","PILLAGE_STATE_UNKNOWN")
   noop=not pillaged
+ elseif "{kind}"=="repair_route" then
+  before=integer(plot:GetRouteType())
+  noop=not wBool(plot:IsRoutePillaged(),"ROUTE_PILLAGE_UNKNOWN")
+  target={{Index=before}}
+  params=nil
+ elseif "{kind}"=="clear_contamination" then
+  before=integer(Game.GetFalloutManager():GetFalloutTurnsRemaining(plot:GetIndex()))
+  noop=before==0
+  assert(noop or charges>0,"NO_BUILD_CHARGES")
+  target={{Index=0}}
+  params=nil
  elseif "{kind}"=="build_route" then
   before=plot:GetRouteType()
   assert(type(before)=="number" and before>=-1 and before==math.floor(before),"ROUTE_UNAVAILABLE")
@@ -113,7 +126,9 @@ local ok,r=pcall(function()
  end
  if target.Hash then params[UnitOperationTypes.PARAM_IMPROVEMENT_TYPE]=target.Hash end
  if not noop then
-  local allowed=canStart(unit,op.Hash,params,adjacent)
+  local allowed
+  if params then allowed=canStart(unit,op.Hash,params,adjacent)
+  else allowed=UnitManager.CanStartOperation(unit,op.Hash,nil,false,OperationResultsTypes.NO_TARGETS) end
   if allowed~=true then
    local hint=""
    if "{kind}"=="improve" then
@@ -169,8 +184,10 @@ r.handlers.UnitRemovedFromMap=function(owner,id) if matches(owner,id) then r.rem
 local armed=wArm(r)
 if not armed then wRetire(r);print("ERR:TILE_ACTION_REFUSED|OPERATION_OBSERVER_UNAVAILABLE");print("{SENTINEL}");return end
 r.entered=true
-UnitManager.RequestOperation(unitFor(r.owner,r.id),r.op,r.params)
-r.returned=true
+if r.params then
+ UnitManager.RequestOperation(unitFor(r.owner,r.id),r.op,r.params)
+ r.returned=true
+else r.returned=UnitManager.RequestOperation(unitFor(r.owner,r.id),r.op)~=false end
 print("OK:TILE_ACTION_REQUESTED|"..r.id)
 ''', _CONTEXT)
 
@@ -200,6 +217,11 @@ local ok,after=pcall(function()
   for resource,expected in pairs(route.resources) do
    assert(integer(Players[r.owner]:GetResources():GetResourceAmount(resource))==expected.before-expected.cost)
   end
+ elseif r.kind=="repair_route" then
+  assert(plot:GetRouteType()==r.before and plot:IsRoutePillaged()==false and (r.noop or r.ended))
+ elseif r.kind=="clear_contamination" then
+  assert(Game.GetFalloutManager():GetFalloutTurnsRemaining(r.plot)==0)
+  if not r.noop then cost=1 end
  elseif r.kind=="remove_feature" then assert(plot:GetFeatureType()==-1)
  elseif r.kind=="remove_improvement" then assert(plot:GetImprovementType()==-1)
  else assert(plot:GetImprovementType()==r.target and plot:IsImprovementPillaged()==false) end

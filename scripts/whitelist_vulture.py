@@ -44,6 +44,7 @@ get_city_production
 get_city_states
 get_city_workforce
 get_city_yields
+get_coastal_raid_targets
 get_combat_preview
 get_decision_context
 get_dedications
@@ -451,6 +452,7 @@ _GameState.assign_governor
 _GameState.attack_unit
 _GameState.automate_explore
 _GameState.build_route
+_GameState.building_production
 _GameState.cancel_unit_move
 _GameState.capture_turn_snapshot
 _GameState.change_government
@@ -460,7 +462,9 @@ _GameState.choose_artifact
 _GameState.choose_dedication
 _GameState.choose_pantheon
 _GameState.city_attack
+_GameState.clear_contamination
 _GameState.close_diplomacy_session
+_GameState.coastal_raid_unit
 _GameState.concert
 _GameState.condemn_heretic
 _GameState.confirm_city_states
@@ -469,8 +473,10 @@ _GameState.confirm_pending_action
 _GameState.congress_gate
 _GameState.convert_barbarians
 _GameState.delete_unit
+_GameState.designate_park
 _GameState.diplomacy_respond
 _GameState.dismiss_popup
+_GameState.district_production
 _GameState.end_turn
 _GameState.evangelize_belief
 _GameState.excavate_unit
@@ -488,6 +494,7 @@ _GameState.get_city_growth
 _GameState.get_city_states
 _GameState.get_city_workforce
 _GameState.get_city_yields
+_GameState.get_coastal_raid_targets
 _GameState.get_combat_preview
 _GameState.get_deal_options
 _GameState.get_decision_context
@@ -569,6 +576,7 @@ _GameState.remove_feature
 _GameState.remove_heresy
 _GameState.remove_improvement
 _GameState.repair_improvement
+_GameState.repair_route
 _GameState.report_turn_advance
 _GameState.reset_session
 _GameState.resolve_city_capture
@@ -661,6 +669,7 @@ agent  # tests/test_hotseat_terminal.py::agent
 patcher  # tests/test_hotseat_tuner_patch.py::patcher
 quick_confirmation  # tests/test_item_purchase_confirmation.py::quick_confirmation
 quick_confirmation  # tests/test_launch_inquisition.py::quick_confirmation
+quick_confirmation  # tests/test_military_engineer.py::quick_confirmation
 short_confirmation  # tests/test_move_target_lua.py::short_confirmation
 process_adapter  # tests/test_mutation_entry_audit.py::process_adapter
 quick_confirmation  # tests/test_mutation_entry_audit.py::quick_confirmation
