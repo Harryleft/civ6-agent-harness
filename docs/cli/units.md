@@ -20,15 +20,17 @@ unit paradrop 851974 18 18 --dry-run
 | [战斗机](../units/UNIT_FIGHTER.md)巡逻 | `unit air-targets ID air-patrol` | `unit air-patrol ID X Y` 和 `unit deploy ID X Y` 共用部署操作，须核对坐标与拦截活动 |
 | 返航或转场 | `unit air-targets ID return-to-base` 或 `unit air-targets ID rebase` | 核对基地及驻机信息。返航还需确认结束拦截。城市和航母重叠时，单凭坐标无法确认登舰 |
 
+用 `unit combat-preview ID X Y` 查看[防空炮](../units/UNIT_ANTIAIR_GUN.md)等单位的预估角色 `air_defense.estimated_anti_air`、原生修正说明和其他可见候选 `visible_candidates`。实战的 `anti_air_strength_modifier` 是总修正，`visible_anti_air_candidates` 不代表逐台输出。
+
 主动空袭用 `defender_damage`、`anti_air_damage`、`interceptor_damage` 区分直接守军、防空单位与拦截机的输出。对应的 `*_source` 仅在可见且身份匹配时给出玩家、完整编号和单位类型。跨回合报告分别列出防空单位和拦截机。可见敌机在同一场回放中的受损量单独报告。只有阵亡事件中的双方玩家与完整编号都吻合、来源无冲突且原机槽为空，才向防空单位记一次击落。即使确认击落，也不能把所有伤害算给它。洲际导弹拦截提示和可见核爆点都不提供拦截者编号。
 
-[导弹巡洋舰](../units/UNIT_MISSILE_CRUISER.md)可区分自卫和掩护友舰。[航母](../units/UNIT_AIRCRAFT_CARRIER.md)消失后，按上一回合的甲板名单核对各机的机主、完整编号、现驻地与损毁通知。舰机同回合消失不能证明连带损失。主动近战的战沉证据齐全时返回 `carrier_sunk`，并用 `removed_with_carrier` 标出同场连续移除且战后缺席的甲板机。
+[导弹巡洋舰](../units/UNIT_MISSILE_CRUISER.md)可区分自卫和掩护友舰。角色输出缺失时，只报告能确认的参战身份和可见总损伤。[航母](../units/UNIT_AIRCRAFT_CARRIER.md)消失后，按上一回合的甲板名单核对各机的机主、完整编号、现驻地与损毁通知。舰机同回合消失不能证明连带损失。主动近战的战沉证据齐全时返回 `carrier_sunk`。主动近战与跨回合受击均可用 `removed_with_carrier` 标出战前在舰、同场紧邻舰体移除且战后缺席的飞机。逐机击杀或转场须另查。
 
 ## 演出、战斗和核武
 
 - [摇滚乐队](../units/UNIT_ROCK_BAND.md)先查 `unit rock-band ID`，确认当前场地允许演出。需要命名时用 `unit name-rock-band ID "乐队名"`。用 `unit concert ID` 演出后，核对旅游业绩及乐队存续或解散的证据。总旅游业绩不能按文明拆分。
-- `unit combat-preview ID X Y` 读取原生预估。攻城时分开显示城墙和目标伤害。波斯长生军近战预览加 `--immortal-melee`，实际近战使用 `unit immortal-melee ID X Y`。战后分别读取血量、移动力和剩余攻击次数。近战攻城另列[破城槌](../units/UNIT_BATTERING_RAM.md)候选、预计墙伤和与实际变化吻合的外防事件。用 `wall_damage_event` 与 `combat_wall_damage` 核对城防和战斗两类事件，单场总量无法拆出支援贡献。选择下一次行动时重新检查资格。
-- `unit wmd-status` 读取游戏内两类库存、投送单位和发射井。只有明确选择来源、类型和可见目标才会提交。普通攻击不会自动改用核武，可能引发新战争时拒绝。单位指令为 `unit nuclear-strike ID X Y` 或 `unit thermonuclear-strike ID X Y`。发射井指令为 `city silo-strike CITY SX SY ACTION X Y`，其中 `SX SY` 是井的位置，`ACTION` 用 `nuclear_strike` 或 `thermonuclear_strike`。核实同次启动、对应库存减少一件和目标效果。[防空导弹车](../units/UNIT_MOBILE_SAM.md)的拦截事件和发射井请求、实际消耗、目标状态匹配时返回 `WMD_INTERCEPTED`。仅见库存减少仍为未知。若返回待核，先查 `pending`，按提示复查同一请求。
+- `unit combat-preview ID X Y` 读取原生预估。攻城时分开显示城墙和目标伤害。波斯长生军近战预览加 `--immortal-melee`，实际近战使用 `unit immortal-melee ID X Y`。战后分别读取血量、移动力和剩余攻击次数。近战攻城另列[破城槌](../units/UNIT_BATTERING_RAM.md)候选、预计墙伤和与实际变化吻合的外防事件。用 `candidate_context` 和 `ram_context_at_submit` 区分单台、多台或混合支援。用 `wall_damage_event` 与 `combat_wall_damage` 核对城防和战斗两类事件，单场总量无法拆出支援贡献。选择下一次行动时重新检查资格。
+- `unit wmd-status` 读取游戏内两类库存、投送单位和发射井。各单位按 `unit_type` 列出两种装置的 `can_start` 和 `visible_targets`。只有明确选择来源、类型和可见目标才会提交。普通攻击不会自动改用核武，可能引发新战争时拒绝。单位指令为 `unit nuclear-strike ID X Y` 或 `unit thermonuclear-strike ID X Y`。发射井指令为 `city silo-strike CITY SX SY ACTION X Y`，其中 `SX SY` 是井的位置，`ACTION` 用 `nuclear_strike` 或 `thermonuclear_strike`。核实同次启动、对应库存减少一件和目标效果。[防空导弹车](../units/UNIT_MOBILE_SAM.md)的拦截事件和发射井、核潜艇或轰炸机的请求、实际消耗、目标状态匹配时返回 `WMD_INTERCEPTED`。空投核武另核对 `aircraft:destroyed` 或 `aircraft:survived`。成功引爆返回 `WMD_CONFIRMED`。仅见库存减少仍为未知。若返回待核，先查 `pending`，按提示复查同一请求。
 
 ## 其他常用入口
 
@@ -38,7 +40,7 @@ unit paradrop 851974 18 18 --dry-run
 | `unit cancel-explore ID` | 定向取消无排队目的地的本方侦察兵自动探索。核对活动、原生取消事件和核心层停止状态，已停用或改做其他任务时拒绝提交 |
 | `unit tasks` | 核对建造者位置和施工建议。收获、植树、加速奇观分别用 `unit harvest-resource ID`、`unit plant-forest ID`、`unit wonder-production ID` |
 | `trade origins ID` | 找到商人可转入的自有城市。商人已有路线时先核对在途状态 |
-| `great-person advisor ID` | 查看伟人身份、激活与转移候选。[大作家](../units/UNIT_GREAT_WRITER.md)在可激活且原生作品明细无冲突时显示余次，多部时只列首项候选 `writer_next_candidate`，仅余一部才确认下一件 |
+| `great-person advisor ID` | 查看伟人身份、激活与转移候选。[大作家](../units/UNIT_GREAT_WRITER.md)在可激活且原生作品明细无冲突时显示余次，多部时只列首项候选 `writer_next_candidate`，仅余一部才确认下一件。`unit activate ID` 确认入槽后，用 `writer_preview`、`first_candidate` 或 `sole_title` 及 `actual_position` 对照本次结果 |
 | `great-person history` | 核对[海军统帅](../units/UNIT_GREAT_ADMIRAL.md)的本方修正和逐舰启用的能力。缺少招募记录时可查匹配的本方修正，不能据此推断招募或退役经过 |
 | `unit artifact-choices` | 核对[考古学家](../units/UNIT_ARCHAEOLOGIST.md)的出土、入藏与同馆名单。单人且馆藏不受其他变化影响时，`conditional_digs` 按空槽扣除本人的待选普通文物。多人共用 `museum_unreserved`，扣除待选预留且不分摊个人次数。满馆时 `removed_peers` 列出同次确认离场的其他同馆人 |
 | `unit formations ID` | 查询候选搭档。若观察到成组事件且双人身份仍吻合，另列当前护卫和成组回合 |
