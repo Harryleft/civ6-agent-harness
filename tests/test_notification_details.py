@@ -259,6 +259,7 @@ entry.GetEndTurnBlocking=function() return 0 end
 entry.IsTargetValid=function() return true end
 entry.GetTarget=function() return 0,1900555,1 end
 local u={GetID=function() return 1900555 end,GetOwner=function() return 0 end}
+u.GetExperience=function()return {HasPromotion=function()return false end}end
 Players[0].GetUnits=function() return {FindID=function() return u end} end
 UnitCommandTypes={PROMOTE=2}
 UnitCommandResults={PROMOTIONS=4}

@@ -175,3 +175,141 @@ def test_corrupt_survivor_keeps_original_army_pending_until_precise_readback():
     conn.corrupt = False
     assert asyncio.run(state.change_unit_formation(0, 'army', 196609)) == 'FORMATION_CONFIRMED|army|unit:196609'
     assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('native_id', [0, 17, 196608])
+@pytest.mark.parametrize('action', ['link', 'unlink', 'corps', 'army'])
+@pytest.mark.parametrize('recycled', [False, True])
+def test_actor_identity_is_bound_after_observer_registration(native_id, action, recycled):
+    conn = FormationConn()
+    conn.lua.execute(f"""
+local original=units[196608];units[196608]=nil;original.id={native_id};units[{native_id}]=original
+candidateList=function()return{{{{player=0,id=196609}}}}end
+""")
+    if action == 'army':
+        conn.lua.execute(f'units[{native_id}].military=1')
+    elif action == 'unlink':
+        conn.lua.execute(f'units[{native_id}].count=2;units[196609].count=2')
+    if recycled:
+        conn.lua.execute(f"""
+local add=Events.UnitCommandStarted.Add
+Events.UnitCommandStarted.Add=function(handler)
+ add(handler)
+ local replacement={{}};for k,v in pairs(units[{native_id}])do replacement[k]=v end
+ units[{native_id}]=nil;replacement.id={native_id + 65536};units[replacement.id]=replacement
+end
+""")
+    state = GameState(conn)
+    target = None if action == 'unlink' else 196609
+    result = asyncio.run(state.change_unit_formation(native_id, action, target))
+    if recycled:
+        assert conn.lua.eval('#submissions') == 0, result
+        assert 'UNIT_FORMATION_REFUSED' in result
+        assert conn.lua.eval('units[196609]~=nil')
+    else:
+        assert result == f'FORMATION_CONFIRMED|{action}|unit:{native_id}'
+        assert conn.lua.eval('#submissions') == 1
+    assert state.pending_action_summary is None
+
+
+@pytest.mark.parametrize('event', ['UnitCommandStarted', 'UnitFormCorps', 'UnitRemovedFromMap'])
+def test_failed_observer_registration_never_consumes_formation_partner(event):
+    conn = FormationConn()
+    conn.lua.execute(f'Events.{event}.Add=function()return false end')
+    state = GameState(conn)
+    result = asyncio.run(state.change_unit_formation(196608, 'corps', 196609))
+    assert 'UNIT_FORMATION_REFUSED' in result, result
+    assert conn.lua.eval('#submissions') == 0
+    assert conn.lua.eval('units[196609] ~= nil')
+    assert state.pending_action_summary is None
+
+
+@pytest.mark.parametrize('busy_value', ['true', 'nil', '"false"'])
+def test_formation_rechecks_core_after_observer_installation(busy_value):
+    conn = FormationConn()
+    conn.lua.execute("""
+local add=Events.UnitFormCorps.Add
+Events.UnitFormCorps.Add=function(handler)
+ add(handler)
+ busy=BUSY
+end
+""".replace('BUSY', busy_value))
+    state = GameState(conn)
+    result = asyncio.run(state.change_unit_formation(196608, 'corps', 196609))
+    assert 'UNIT_FORMATION_REFUSED' in result, result
+    assert conn.lua.eval('#submissions') == 0
+    assert conn.lua.eval('units[196609] ~= nil')
+    assert state.pending_action_summary is None
+
+
+@pytest.mark.parametrize('action,change', [
+    ('link', 'units[196608].kind=32'),
+    ('link', 'units[196609].kind=32'),
+    ('link', 'units[196608].military=1'),
+    ('unlink', 'units[196608].kind=32'),
+    ('unlink', 'units[196608].military=1'),
+])
+def test_escort_confirmation_requires_original_unit_state(action, change):
+    conn = FormationConn()
+    target = 196609 if action == 'link' else None
+    if action == 'unlink':
+        conn.lua.execute('units[196608].count=2;units[196609].count=2')
+    conn.lua.execute('deferred=true')
+    state = GameState(conn)
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.change_unit_formation(196608, action, target))
+    command = 10 if action == 'link' else 11
+    conn.lua.execute(f'applyFormation(units[196608],{command},{{target=196609}});' + change)
+    result = asyncio.run(state.change_unit_formation(196608, action, target))
+    assert 'OUTCOME_UNKNOWN' in result, result
+    assert state.pending_action_summary is not None
+    assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('change', [
+    'u.kind=32', 'units[196609].kind=32', 'u.military=1',
+    'u.count=2', 'busy=true',
+])
+def test_final_native_permission_cannot_change_source_or_target(change):
+    conn = FormationConn()
+    conn.lua.execute('''
+local check=UnitManager.CanStartCommand
+permissionCalls=0
+UnitManager.CanStartCommand=function(u,...)
+ permissionCalls=permissionCalls+1
+ local allowed,results=check(u,unpack(arg))
+ if permissionCalls==3 then CHANGE end
+ return allowed,results
+end
+'''.replace('CHANGE', change))
+    state = GameState(conn)
+    result = asyncio.run(state.change_unit_formation(196608, 'link', 196609))
+    assert result.outcome['status'] == 'not_submitted', result
+    assert conn.lua.eval('#submissions') == 0
+    assert state.pending_action_summary is None
+
+
+
+
+@pytest.mark.parametrize('action,changed', [('link', 196608), ('link', 196609), ('unlink', 196608)])
+@pytest.mark.parametrize('changed_type', ['2', 'nil'])
+def test_known_escort_type_conflict_cannot_revive_but_unreadable_type_can_recover(action, changed, changed_type):
+    conn = FormationConn()
+    if action == 'unlink':
+        conn.lua.execute('units[196608].count=2;units[196609].count=2')
+    conn.lua.execute('deferred=true')
+    state = GameState(conn)
+    target = 196609 if action == 'link' else None
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.change_unit_formation(196608, action, target))
+    command = 10 if action == 'link' else 11
+    conn.lua.execute(f'applyFormation(units[196608],{command},{{target=196609}});units[{changed}].kind={changed_type}')
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(state.change_unit_formation(196608, action, target))
+    assert state.pending_action_summary is not None
+    conn.lua.execute(f'units[{changed}].kind=1')
+    result = asyncio.run(state.change_unit_formation(196608, action, target))
+    if changed_type == 'nil':
+        assert result == f'FORMATION_CONFIRMED|{action}|unit:196608'
+        assert state.pending_action_summary is None
+    else:
+        assert 'OUTCOME_UNKNOWN' in result, result
+        assert state.pending_action_summary is not None
+    assert conn.lua.eval('#submissions') == 1

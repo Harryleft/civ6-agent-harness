@@ -34,6 +34,14 @@ def refuse(conn):
     "GameInfo.Units[48]={UnitType='UNIT_MUSKETMAN'};targetType=48",
     "cost=cost+5", "balance=balance+5", "amount=amount+1", "stock=stock+1", "material=1",
     "makeReplacement(1245193)",
+    "Game.GetWinningTeam=function()return 0 end",
+    "Players[0].IsAlive=function()return false end",
+    "GameConfiguration.IsPaused=function()return true end",
+    "GameConfiguration.IsPaused=function()return nil end",
+    "GameConfiguration.IsPaused=function()error('pause unknown') end",
+    "Players[0].IsTurnActive=function()return false end",
+    "Players[0].IsTurnActive=function()return nil end",
+    "Players[0].IsTurnActive=function()error('turn unknown') end",
 ])
 def test_final_upgrade_gate_after_observers_are_installed(change):
     conn = ReplacementConn()
@@ -109,3 +117,44 @@ def test_damaged_material_receipt_requires_readback_without_repeating_upgrade(ba
     conn.corrupt = False
     assert asyncio.run(state.upgrade_unit(655363)).startswith("UPGRADED|unit:1245193")
     assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("interruption", [
+    '', 'return true', 'return false', 'return 1', "return 'true'", 'return {}',
+    "local get=Players[0].GetResources;Players[0].GetResources=function()local r=get();r.GetResourceAmount=function()busy=true;return stock end;return r end",
+])
+@pytest.mark.parametrize("factory,unit_id", [(ReplacementConn, 655363), (TransformConn, 196608)])
+def test_upgrade_requires_nonrejected_return_and_stable_final_readback(interruption, factory, unit_id):
+    conn = factory()
+    conn.lua.execute(IRON)
+    if factory is TransformConn:
+        conn.lua.execute("local apply=applyUpgrade;applyUpgrade=function()apply();stock=stock-amount end")
+    conn.lua.execute("local submit=UnitManager.RequestCommand;UnitManager.RequestCommand=function(...)submit(...);" + interruption + " end")
+    state = GameState(conn)
+    result = asyncio.run(state.upgrade_unit(unit_id))
+    if interruption not in {"", "return true"}:
+        assert "OUTCOME_UNKNOWN" in result, result
+        assert state.pending_action_summary is not None
+        assert "OUTCOME_UNKNOWN" in asyncio.run(state.upgrade_unit(unit_id))
+    else:
+        assert result.startswith("UPGRADED|"), result
+        assert state.pending_action_summary is None
+    assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("permission,reason", [
+    ("false", "CANNOT_UPGRADE"),
+    ("nil", "UPGRADE_ELIGIBILITY_UNKNOWN"),
+    ('"true"', "UPGRADE_ELIGIBILITY_UNKNOWN"),
+    ("1", "UPGRADE_ELIGIBILITY_UNKNOWN"),
+    ("{}", "UPGRADE_ELIGIBILITY_UNKNOWN"),
+])
+def test_unknown_upgrade_eligibility_is_distinct_from_native_refusal(permission, reason):
+    conn = ReplacementConn()
+    conn.lua.execute("UnitManager.CanStartCommand=function()return " + permission + ",{} end")
+    state = GameState(conn)
+    result = asyncio.run(state.upgrade_unit(655363))
+    assert reason in result, result
+    assert result.outcome["status"] == "not_submitted"
+    assert conn.lua.eval("#submissions") == 0
+    assert state.pending_action_summary is None

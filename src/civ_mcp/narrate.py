@@ -197,13 +197,22 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
             if u.upgrade_resource:
                 cost = u.upgrade_resource
                 upgrade += f" [{cost['amount']} {cost['resource']}, stock {cost['available']}]"
-        moves = f"{int(u.moves_remaining)}/{int(u.max_moves)}" if u.moves_remaining == int(u.moves_remaining) else f"{u.moves_remaining:.1f}/{int(u.max_moves)}"
+        elif u.can_upgrade is None:
+            upgrade = " upgrade:unknown"
+        moves = f"{number(u.moves_remaining)}/{number(u.max_moves)}"
         rel = (u.religion or "").replace("RELIGION_", "")
+        charge_text = (f" park charges:{u.action_charges if u.action_charges is not None else 'unknown'}"
+                       if u.unit_type == "UNIT_NATURALIST" else _w(u.action_charges, f" action charges:{u.action_charges}"))
+        heal_charges = ""
+        if u.unit_type == "UNIT_GURU":
+            remaining = u.religious_heal_charges
+            heal_charges = f" religious heal charges:{remaining if remaining is not None else 'unknown'}"
         details = (
+            f"{_w(u.base_anti_air_strength, f' base AA:{number(u.base_anti_air_strength)}')}"
             f"{_w(u.build_charges > 0, f' charges:{u.build_charges}')}"
-            f"{_w(u.action_charges, f' action charges:{u.action_charges}')}"
+            f"{charge_text}{heal_charges}"
             f"{_w(u.religion, f' [{rel}]')}"
-            f"{_w(u.health < u.max_health, f' [HP: {u.health}/{u.max_health}]')}{_w(u.moves_remaining < 0.01, ' (no moves)')}"
+            f"{_w(u.health < u.max_health, f' [HP: {u.health}/{u.max_health}]')}{_w(u.moves_remaining == 0, ' (no moves)')}"
             f"{_w(not compact, f' [ready:{ready}]')}{route}{_w(u.needs_promotion, ' **NEEDS PROMOTION**')}{upgrade}"
         )
         row = _compact_row(u.unit_id, u.unit_index, u.name, u.unit_type, [u.x, u.y], f"{number(u.combat_strength)}/{number(u.ranged_strength)}", moves, ready, details.strip()) if compact else (
@@ -224,7 +233,10 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
             section(None, sorted(by_owner[oid], key=lambda t: t.distance), lambda t: f"    {t.unit_type} at ({t.x},{t.y}) — CS:{number(t.combat_strength)}{_w(t.ranged_strength != 0, f' RS:{number(t.ranged_strength)}')} HP:{t.hp}/{t.max_hp} ({t.distance} tiles away)"),
         ])]
 
-    return render_lines(fragment("GAME OVER", units[0].game_over), f"{len(units)} units:", fragment("JSON rows: [id,idx,name,type,[x,y],CS/RS,moves,ready,details]; HP omitted=full; upgrade=CAN UPGRADE.", compact), section(None, units, unit_row), threat_blocks)
+    legend = "JSON rows: [id,idx,name,type,[x,y],CS/RS,moves,ready,details]; HP omitted=full; upgrade:<target>=CAN UPGRADE."
+    if compact and any(u.can_upgrade is None for u in units):
+        legend += " upgrade:unknown=unverified."
+    return render_lines(fragment("GAME OVER", units[0].game_over), f"{len(units)} units:", fragment(legend, compact), section(None, units, unit_row), threat_blocks)
 
 
 def narrate_builder_tasks(report: lq.BuilderTaskReport) -> str:
@@ -900,7 +912,7 @@ def narrate_religion_founding_status(status: lq.ReligionFoundingStatus) -> str:
         f"Pantheon: index {status.pantheon_index}" if status.pantheon_index >= 0 else "No pantheon selected.",
         section(f"\nAvailable religions ({len(rels)}):", rels, lambda r: f"  {r[1]} ({r[0]})", when=bool(rels)),
         section(None, status.beliefs_by_class.items(), lambda g: section(f"\n{g[0].replace('BELIEF_CLASS_', '').title()} beliefs ({len(g[1])}):", g[1], belief_row)),
-        fragment("\nUse found_religion(religion_type, follower_belief, founder_belief) after your Great Prophet has activated on a Holy Site.", bool(rels and status.beliefs_by_class)),
+        fragment("\nUse found_religion(religion_type, follower_belief, founder_belief) after confirmed Great Prophet activation on a Holy Site or Stonehenge.", bool(rels and status.beliefs_by_class)),
     )
 
 
@@ -1017,17 +1029,23 @@ def narrate_great_people(gp: list[lq.GreatPersonInfo], *, report=None) -> str:
 
 def narrate_gp_advisor(result: lq.GPAdvisorResult) -> str:
     artistic = result.gp_class in {"GREAT_PERSON_CLASS_WRITER", "GREAT_PERSON_CLASS_ARTIST", "GREAT_PERSON_CLASS_MUSICIAN"}
+    writer = result.gp_class == "GREAT_PERSON_CLASS_WRITER"
+    charges = "charges unknown" if result.charges < 0 else f"{result.charges} charge(s)"
+    charge_note = (f" [action charges:{result.charges if result.charges >= 0 else 'unknown'}; remaining creations unknown]"
+                   if writer else f" [{charges}]")
+    slot_label = "writing-compatible great work slots" if writer else "great work slots"
     return render_lines(
-        f"Activation city observations for {result.gp_name} ({_label(result.gp_class, 'GREAT_PERSON_CLASS_')} -> {_label(result.target_district, 'DISTRICT_')}):{_w(result.charges > 0, f' [{result.charges} charge(s)]')}",
+        f"Activation city observations for {result.gp_name} ({_label(result.gp_class, 'GREAT_PERSON_CLASS_')} -> {_label(result.target_district, 'DISTRICT_')}):{charge_note}",
         "Revealed native activation highlights: " + ("unknown" if result.activation_plots is None else
             ", ".join(f"({x},{y})" for x,y in result.activation_plots) or "none"),
         "City observations use the individual's required district when available, otherwise the class district. Check readiness and effects separately.",
+        fragment("Great work slots count compatibility with this individual's full collection; they do not measure remaining creations or current activation eligibility.", artistic),
         fragment("City scan: unknown or incomplete.", result.cities_known is not True),
         fragment("  No matching city confirmed in this observation.", not result.cities),
         section(None, enumerate(result.cities or [], 1), lambda ic: (
             f"  {ic[0]}. {ic[1].city_name} ({ic[1].district_x},{ic[1].district_y}) — native highlight {yes_no_unknown(ic[1].can_activate)}; "
             f"distance {ic[1].distance}, current city yield {number(ic[1].city_yield)}"
-            f"{f', {ic[1].slots_free}/{ic[1].slots_total} great work slots free' if ic[1].slots_free >= 0 else _w(artistic, ', great work slots unknown')}"
+            f"{f', {ic[1].slots_free}/{ic[1].slots_total} {slot_label} free' if ic[1].slots_free >= 0 else _w(artistic, ', great work slots unknown')}"
         )),
     )
 

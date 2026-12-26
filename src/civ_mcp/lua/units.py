@@ -17,6 +17,11 @@ from civ_mcp.lua.turn_readiness import LUA_TURN_READINESS
 from civ_mcp.observation import Observation
 
 _LUA_ATTACK_MODE = """
+local function unitAttacksRemaining(unit)
+ local ok,value=pcall(function() return unit:GetAttacksRemaining() end)
+ if ok and type(value)=="number" and value>=0 and value<math.huge and value==math.floor(value) then return value end
+ return nil
+end
 local function classifyUnitAttack(unit)
  local info=GameInfo and GameInfo.Units and GameInfo.Units[unit:GetType()]
  if not info or (info.Domain~="DOMAIN_AIR" and info.Domain~="DOMAIN_LAND" and info.Domain~="DOMAIN_SEA") then return nil end
@@ -25,7 +30,10 @@ local function classifyUnitAttack(unit)
   local base=info[field]; local ok,nat=pcall(function() return unit[method](unit) end)
   if ok and valid(nat) then return valid(base) and math.max(base,nat) or nat end; if valid(base) then return base end
  end
- local combat,ranged,bombard,range=strength("GetCombat","Combat"),strength("GetRangedCombat","RangedCombat"),strength("GetBombardCombat","Bombard"),strength("GetRange","Range")
+ local combat,ranged,bombard=strength("GetCombat","Combat"),strength("GetRangedCombat","RangedCombat"),strength("GetBombardCombat","Bombard")
+ -- Current native range includes support and modifiers; a base value is not its upper bound.
+ local rangeOK,range=pcall(function() return unit:GetRange() end)
+ if not rangeOK or not valid(range) then range=nil end
  if info.Domain=="DOMAIN_AIR" then if (combat and combat>0) or (ranged and ranged>0) or (bombard and bombard>0) then return "AIR",info,range end
  elseif ranged~=nil and bombard~=nil then
   if bombard>ranged and bombard>0 then return "BOMBARD",info,range end
@@ -110,7 +118,7 @@ end
 
 
 def build_units_query() -> str:
-    return end_lua(LUA_JSON + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + _LUA_UNIT_READINESS + r"""
+    return end_lua(LUA_JSON + LUA_CITY_CENTER + LUA_PROMOTION_AVAILABLE + _LUA_UNIT_STAT + _LUA_ATTACK_MODE + _LUA_MELEE_ELIGIBILITY + _LUA_UNIT_READINESS + r"""
 local rows,emit=rowSink(); local id=Game.GetLocalPlayer()
 local improvementActors={}
 if GameInfo.Improvement_ValidBuildUnits then
@@ -122,8 +130,15 @@ for _,u in Players[id]:GetUnits():Members() do
  local x,y=u:GetX(),u:GetY()
  if x~=-9999 then
   local uid,entry=u:GetID(),GameInfo.Units[u:GetType()]
-  local ut,charges=(entry and entry.UnitType or "UNKNOWN"),(u:GetBuildCharges() or 0)
+  local ut=(entry and entry.UnitType or "UNKNOWN")
+  local charges
+  -- An unreadable builder is incomplete evidence, not a spent builder.
+  if ut=="UNIT_BUILDER" then charges=unitStat(u,"GetBuildCharges")
+  else charges=u:GetBuildCharges() or 0 end
   local cs,rs=unitStat(u,"GetCombat"),unitStat(u,"GetRangedCombat")
+  -- Rule strength is not an effective interception result or a native attack action.
+  local baseAA=entry and entry.AntiAirCombat
+  if not integer(baseAA) or baseAA<0 then baseAA=nil end
   local buildCharges=charges
   local nm = Locale.Lookup(u:GetName())
   local gp=u:GetGreatPerson()
@@ -135,35 +150,70 @@ for _,u in Players[id]:GetUnits():Members() do
   if rIdx and rIdx>=0 then for row in GameInfo.Religions() do if row.Index==rIdx then relName=row.ReligionType; break end end end
   local targets=A()
   local mode,_,attackRange=classifyUnitAttack(u)
+  local attacksRemaining=unitAttacksRemaining(u)
   local rng=mode=="MELEE" and 1 or attackRange
-  if mode and rng and rng>0 and (mode=="AIR" or u:GetMovesRemaining()>0) then
+  if mode and attacksRemaining~=nil and rng and rng>0 and (mode=="AIR" or u:GetMovesRemaining()>0) then
    for dy=-rng,rng do for dx=-rng,rng do
     local tx,ty=x+dx,y+dy; local d=Map.GetPlotDistance(x,y,tx,ty)
     if d>=1 and d<=rng and PlayersVisibility[id]:IsVisible(tx,ty)==true then
-     local occupants,losOK={},nil
-     local pu=Map.GetUnitsAt(tx,ty); if pu then for other in pu:Units() do
-      local oo=other:GetOwner()
-      if observed(function() return PlayersVisibility[id]:IsUnitVisible(other) end)==true and oo~=id and (oo==63 or Players[id]:GetDiplomacy():IsAtWarWith(oo)) then
-       if losOK==nil then
-        if mode=="MELEE" then losOK=meleeAttackEligibility(u,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty,[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK})==nil
-        else
-         local op=mode=="AIR" and UnitOperationTypes.AIR_ATTACK or UnitOperationTypes.RANGE_ATTACK
-         losOK=observed(function() return UnitManager.CanStartOperation(u,op,nil,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty}) end)==true
-        end
+     local occupants,losOK,requiresAttack={},nil,false
+     local city=observed(function() return CityManager.GetCityAt(tx,ty) end)
+     if city then
+      -- City combat targets the center district, even with no unit garrison.
+      -- Keep the two defense pools separate and ask native permission each read.
+      local target=observed(function()
+       local owner,cid=city:GetOwner(),city:GetID()
+       if not integer(owner) or owner<0 or owner>63 or owner==id or not integer(cid) or cid<0
+        or city:GetX()~=tx or city:GetY()~=ty or Players[id]:GetDiplomacy():IsAtWarWith(owner)~=true then return end
+       local center=_cityCenter(city)
+       if not center or center:GetOwner()~=owner then return end
+       local function hp(kind)
+        local max,damage=center:GetMaxDamage(kind),center:GetDamage(kind)
+        if integer(max) and integer(damage) and max>=0 and damage>=0 and damage<=max then return max-damage end
        end
-       if losOK then local eI=GameInfo.Units[other:GetType()]; occupants[#occupants+1]=(eI and eI.UnitType or "UNKNOWN").."@"..tx..","..ty.."("..(other:GetMaxDamage()-other:GetDamage()).."hp)" end
-      end
-     end end
-     if #occupants>0 then targets[#targets+1]=table.concat(occupants,", ") end
+       local wall,garrison=hp(DefenseTypes.DISTRICT_OUTER),hp(DefenseTypes.DISTRICT_GARRISON)
+       if not wall or not garrison or attacksRemaining<=0
+        or (mode~="MELEE" and wall==0 and garrison==0) then return end
+       local params={[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty}
+       if mode=="MELEE" then
+        params[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK
+        if meleeAttackEligibility(u,params)~=nil then return end
+       else
+        local op=UnitOperationTypes.RANGE_ATTACK; if mode=="AIR" then op=UnitOperationTypes.AIR_ATTACK end
+        if op==nil or UnitManager.CanStartOperation(u,op,nil,params)~=true then return end
+       end
+       return "DISTRICT_CITY_CENTER@"..tx..","..ty.."(wall:"..wall..",garrison:"..garrison..",owner:"..owner..",id:"..cid..")"
+      end)
+      if target then occupants[#occupants+1]=target end
+     else
+      local pu=Map.GetUnitsAt(tx,ty); if pu then for other in pu:Units() do
+       local oo=other:GetOwner()
+       if observed(function() return PlayersVisibility[id]:IsUnitVisible(other) end)==true and oo~=id and (oo==63 or Players[id]:GetDiplomacy():IsAtWarWith(oo)) then
+        if losOK==nil then
+         if mode=="MELEE" then losOK=meleeAttackEligibility(u,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty,[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK})==nil
+         else
+          local op=UnitOperationTypes.RANGE_ATTACK; if mode=="AIR" then op=UnitOperationTypes.AIR_ATTACK end
+          losOK=op~=nil and observed(function() return UnitManager.CanStartOperation(u,op,nil,{[UnitOperationTypes.PARAM_X]=tx,[UnitOperationTypes.PARAM_Y]=ty}) end)==true
+         end
+        end
+        local eI=GameInfo.Units[other:GetType()]
+        if not eI or eI.Combat~=0 then requiresAttack=true end
+        if losOK then occupants[#occupants+1]=(eI and eI.UnitType or "UNKNOWN").."@"..tx..","..ty.."("..(other:GetMaxDamage()-other:GetDamage()).."hp)" end
+       end
+      end end
+     end
+     if #occupants>0 and (attacksRemaining>0 or (mode=="MELEE" and not requiresAttack)) then targets[#targets+1]=table.concat(occupants,", ") end
     end
    end end
   end
   local promotable=observed(function() return promotionAvailable(u) end)
-  local canUp,upName,upCost,upResource=false,"",0,""
+  local canUp,upName,upCost,upResource=nil,"",0,""
   -- Publish only after the entire native quote succeeds. A failed getter
   -- must never leave a partially initialized free upgrade in the roster.
+  -- nil means the native quote is unknown; only an explicit refusal is false.
   pcall(function()
    local allowed,res=UnitManager.CanStartCommand(u,UnitCommandTypes.UPGRADE,nil,true)
+   if allowed==false then canUp=false;return end
    if allowed~=true then return end
    local cost=u:GetUpgradeCost()
    local tgt=type(res)=="table" and UnitCommandResults and UnitCommandResults.UNIT_TYPE and res[UnitCommandResults.UNIT_TYPE]
@@ -186,12 +236,14 @@ for _,u in Players[id]:GetUnits():Members() do
    canUp,upName,upCost,upResource=true,info.UnitType,cost,term
   end)
   local validImps=A()
+  local actionCharges=unitStat(u,"GetActionCharges")
+  if ut=="UNIT_NATURALIST" then actionCharges=unitStat(u,"GetParkCharges") end
   if u:GetMovesRemaining()>0 then
    if ut=="UNIT_MILITARY_ENGINEER" then pcall(function()
     local op=GameInfo.UnitOperations["UNITOPERATION_BUILD_ROUTE"]
-    if op and UnitManager.CanStartOperation(u,op.Hash,nil,{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y}) then validImps[#validImps+1]="BUILD_ROUTE" end
+    if op and UnitManager.CanStartOperation(u,op.Hash,nil,{[UnitOperationTypes.PARAM_X]=x,[UnitOperationTypes.PARAM_Y]=y})==true then validImps[#validImps+1]="BUILD_ROUTE" end
    end) end
-   if (buildCharges>0 or improvementActors[ut]) and GameInfo.Improvements then
+   if buildCharges~=nil and (buildCharges>0 or improvementActors[ut]) and GameInfo.Improvements then
     -- Expansion improvements such as solar farms can have Buildable=false.
     for imp in GameInfo.Improvements() do
      pcall(function()
@@ -203,7 +255,7 @@ for _,u in Players[id]:GetUnits():Members() do
    end
   end
   emit("UNIT",uid,uid%65536,nm,ut,x,y,u:GetMovesRemaining(),u:GetMaxMoves(),u:GetMaxDamage()-u:GetDamage(),u:GetMaxDamage(),
-   cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u),unitStat(u,"GetActionCharges"),upResource)
+   cs,rs,charges,targets,promotable,canUp,upName,upCost,validImps,relName,unitReady(u),actionCharges,upResource,unitStat(u,"GetReligiousHealCharges"),baseAA)
  end
 end
 print("UNITS_JSON|"..encode({schema_version=1,rows=rows}))""")
@@ -343,7 +395,9 @@ if tgtUnits then for other in tgtUnits:Units() do if other:GetOwner()==me then
  local oi=GameInfo.Units[other:GetType()]; local oc=(oi and oi.FormationClass=="FORMATION_CLASS_CIVILIAN")
  local sepAir=oi and oi.Domain=="DOMAIN_AIR" and unitInfo and (unitInfo.Domain=="DOMAIN_LAND" or unitInfo.Domain=="DOMAIN_SEA")
  local sepSup=unitInfo and oi and unitInfo.Domain=="DOMAIN_LAND" and oi.Domain=="DOMAIN_LAND" and ((unitInfo.FormationClass=="FORMATION_CLASS_LAND_COMBAT" and oi.FormationClass=="FORMATION_CLASS_SUPPORT") or (unitInfo.FormationClass=="FORMATION_CLASS_SUPPORT" and oi.FormationClass=="FORMATION_CLASS_LAND_COMBAT"))
- if isCivilian==oc and not religiousMover and not sepAir and not sepSup then
+ -- A land escort and a ship can share a tile if the target and path checks below allow entry.
+ local sepNaval=unitInfo and oi and ((unitInfo.Domain=="DOMAIN_SEA" and oi.Domain=="DOMAIN_LAND") or (unitInfo.Domain=="DOMAIN_LAND" and oi.Domain=="DOMAIN_SEA"))
+ if isCivilian==oc and not religiousMover and not sepAir and not sepNaval and not sepSup then
   {_bail_lua(f'"ERR:STACKING_CONFLICT|Friendly "..(oi and oi.UnitType or "unit").." already on ({target_x},{target_y}). Cannot stack same formation class."')}
  end
 end end end
@@ -396,10 +450,11 @@ def build_unit_position_query(unit_index: int, move_target_x: int | None = None,
         diag_block = f"""pcall(function()
  local plot=Map.GetPlot({move_target_x},{move_target_y}); if not plot then print("DIAG|UNKNOWN|tile does not exist"); return end
  if plot:IsWater() then
-  local hs=false; pcall(function() local t=GameInfo.Technologies["TECH_SHIPBUILDING"]; if t then hs=Players[me]:GetTechs():HasTech(t.Index) end end)
-  print(hs and "DIAG|WATER_OK|water tile (can embark)" or "DIAG|WATER|water tile - land units need Shipbuilding tech to embark")
- elseif plot:IsMountain() then moveImpassable=true; print("DIAG|MOUNTAIN|impassable mountain")
- elseif plot:IsImpassable() then moveImpassable=true; print("DIAG|IMPASSABLE|impassable terrain (ice or natural wonder)")
+  local info=u and GameInfo.Units[u:GetType()]
+  local access=info and info.Domain=="DOMAIN_SEA" and "naval entry" or "crossing"
+  print("DIAG|WATER|water tile - "..access.." eligibility unconfirmed")
+ elseif plot:IsMountain() then print("DIAG|MOUNTAIN|mountain tile - this unit's entry and path eligibility unconfirmed")
+ elseif plot:IsImpassable() then print("DIAG|IMPASSABLE|terrain marked impassable - this unit's path eligibility unconfirmed")
  else local owner=plot:GetOwner()
   if owner>=0 and owner~=me then
    local atWar=false; pcall(function() atWar=Players[me]:GetDiplomacy():IsAtWarWith(owner) end)
@@ -437,7 +492,7 @@ end)"""
  local moved,reached=(u:GetX()~=q.fromX or u:GetY()~=q.fromY),(u:GetX()==q.targetX and u:GetY()==q.targetY)
  local ns=u:GetMovesRemaining()<=0; pcall(function() ns=ns or u:GetMovementMovesRemaining()<=0 end); pcall(function() ns=ns or u:HasMovedIntoZOC() end)
  local sz=false; pcall(function() sz=not moved and u:HasMovedIntoZOC()==true end)
- if reached or u:GetMovesRemaining()<=0 or (ns and moved) or (q.done and qm and (moved or sz)) or (moveImpassable and not moved) then
+ if reached or u:GetMovesRemaining()<=0 or (ns and moved) or (q.done and qm and (moved or sz)) then
   q.closed=true; pcall(function() Events.UnitOperationSegmentComplete.Remove(q.handler) end)
  end
 end)
@@ -456,7 +511,7 @@ end)"""
     sc_guard = (f'local original=__civmcpMoveSegment; if original and original.token=="{witness_token}" then sameScope(original); if original.invalid then print("MOVE_SCOPE_INVALID|{witness_token}"); print("{SENTINEL}"); return end end'
                 if witness_token is not None else "")
     return end_lua(_LUA_CORE_BUSY + f"""{_LUA_ACTION_SCOPE}
-local moveImpassable,me=false,Game.GetLocalPlayer()
+local me=Game.GetLocalPlayer()
 local u=Players[me]:GetUnits():FindID({unit_index}); if u and {unit_index}>=65536 and u:GetID()~={unit_index} then u=nil end
 {id_guard}
 {sc_guard}
@@ -479,7 +534,9 @@ def build_attack_unit(unit_index: int, target_x: int, target_y: int, *, siege_to
     attack_witness = UNIT_ATTACK_WITNESS if siege_token else ""
     def send(op):
         if siege_token:
-            return f'if not trackedAttack("{siege_token}",me,unit,enemy,{target_x},{target_y},UnitOperationTypes.{op},params) then {_bail("ERR:OUTCOME_UNKNOWN|Native attack returned false after entry.")} end'
+            return f'''local sent=trackedAttack("{siege_token}",me,unit,enemy,{target_x},{target_y},UnitOperationTypes.{op},params)
+ if sent==nil then {_bail("ERR:ATTACK_OBSERVER_UNAVAILABLE|Native combat observer unavailable; no attack submitted.")} end
+ if not sent then {_bail("ERR:OUTCOME_UNKNOWN|Native attack returned false after entry.")} end'''
         return f'UnitManager.RequestOperation(unit,UnitOperationTypes.{op},params)'
     return end_lua(f"""{_lua_get_unit(unit_index)}
 {_LUA_ATTACK_VISIBILITY}{_LUA_ATTACK_MODE}{_LUA_MELEE_ELIGIBILITY}
@@ -501,7 +558,11 @@ if enemyOwner~=63 and not Players[me]:GetDiplomacy():IsAtWarWith(enemyOwner) the
  {_bail_lua('"ERR:NOT_AT_WAR|Cannot attack "..enemyName.." — you are at peace with "..on..". Declare war first or target a different unit."')}
 end
 local enemyHP,enemyMaxHP,myHP=(enemy:GetMaxDamage()-enemy:GetDamage()),enemy:GetMaxDamage(),(unit:GetMaxDamage()-unit:GetDamage())
-local beforeTag="|target_owner:"..enemyOwner.."|target_id:"..enemy:GetID().."|attacks_before:"..unit:GetAttacksRemaining()
+local attacksRemaining=unitAttacksRemaining(unit)
+if attacksRemaining==nil then {_bail("ERR:ATTACK_AVAILABILITY_UNKNOWN|Native remaining attack count unavailable; no attack submitted.")} end
+-- Entering an undefended noncombat tile can consume only movement.
+if attacksRemaining==0 and (mode~="MELEE" or not ei or ei.Combat~=0) then {_bail("ERR:NO_ATTACKS_REMAINING|Unit has no attacks remaining; no attack submitted.")} end
+local beforeTag="|target_owner:"..enemyOwner.."|target_id:"..enemy:GetID().."|attacks_before:"..attacksRemaining
 local enemyInfo=GameInfo.Units[enemy:GetType()]
 if not isRanged and not isAir and enemyInfo and enemyInfo.Combat==0 then
  beforeTag=beforeTag.."|civilian_entry:1|origin_x:"..ux.."|origin_y:"..uy.."|moves_before:"..unit:GetMovesRemaining()
@@ -512,13 +573,19 @@ if isRanged then
  if unit:GetMovesRemaining()<=0 then {_bail("ERR:NO_MOVES|Unit has no movement points for ranged attack. Ranged attacks require movement. Move and attack on separate turns, or attack before moving.")} end
  local rng=attackRange; if not rng or rng<=0 then {_bail("ERR:ATTACK_CAPABILITY_UNKNOWN|Attack range unavailable")} end
  if dist>rng then {_bail_lua('"ERR:OUT_OF_RANGE|Target at distance "..dist.." but range is "..rng..". Move closer first."')} end
- if UnitManager.CanStartOperation(unit,UnitOperationTypes.RANGE_ATTACK,nil,params) then
+ if UnitOperationTypes.RANGE_ATTACK==nil then {_bail("ERR:ATTACK_CAPABILITY_UNKNOWN|Native ranged attack operation unavailable")} end
+ local known,eligible=pcall(function() return UnitManager.CanStartOperation(unit,UnitOperationTypes.RANGE_ATTACK,nil,params) end)
+ if not known or type(eligible)~="boolean" then {_bail("ERR:ATTACK_ELIGIBILITY_UNKNOWN|Native ranged eligibility unavailable; no attack submitted.")} end
+ if eligible==true then
   {send("RANGE_ATTACK")}; print("OK:RANGE_ATTACK|target:"..enemyName.." at ({target_x},{target_y})|pre_hp:"..enemyHP.."/"..enemyMaxHP.."|your HP:"..myHP.."|range:"..rng.." dist:"..dist..beforeTag)
- else {_bail_lua(f'"ERR:NO_LOS|Cannot ranged-attack target at ({target_x},{target_y}) from ("..ux..","..uy.."). LOS blocked or unit already attacked this turn."')} end
+ else {_bail("ERR:RANGED_TARGET_UNAVAILABLE|Native ranged target unavailable; cause not reported. No attack submitted.")} end
 elseif isAir then
  local rng=attackRange; if not rng or rng<=0 then {_bail("ERR:ATTACK_CAPABILITY_UNKNOWN|Attack range unavailable")} end
  if dist>rng then {_bail_lua('"ERR:OUT_OF_RANGE|Target at distance "..dist.." but air range is "..rng..". Rebase closer first."')} end
- if not UnitManager.CanStartOperation(unit,UnitOperationTypes.AIR_ATTACK,nil,params) then {_bail("ERR:AIR_ATTACK_BLOCKED|Native air target unavailable")} end
+ if UnitOperationTypes.AIR_ATTACK==nil then {_bail("ERR:ATTACK_CAPABILITY_UNKNOWN|Native air attack operation unavailable")} end
+ local known,eligible=pcall(function() return UnitManager.CanStartOperation(unit,UnitOperationTypes.AIR_ATTACK,nil,params) end)
+ if not known or type(eligible)~="boolean" then {_bail("ERR:AIR_ATTACK_ELIGIBILITY_UNKNOWN|Native air eligibility unavailable; no attack submitted.")} end
+ if not eligible then {_bail("ERR:AIR_ATTACK_BLOCKED|Native air target unavailable")} end
  {send("AIR_ATTACK")}; print("OK:AIR_ATTACK|target:"..enemyName.." at ({target_x},{target_y})|pre_hp:"..enemyHP.."/"..enemyMaxHP.."|aircraft HP:"..myHP.."|range:"..rng.." dist:"..dist..beforeTag)
 else
  local myCS=unitInfo and unitInfo.Combat or 0; params[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK
@@ -532,8 +599,20 @@ def build_attack_followup_query(target_x: int, target_y: int, attacker_index: in
     siege_probe = build_city_attack_observation(attacker_index, siege_token) if attacker_index is not None and siege_token else ""
     attacker_probe = ""
     if attacker_index is not None:
+        # A short slot is only a selector; evidence belongs to the submitted full ID.
+        identity_guard = ""
+        if siege_token is not None:
+            identity_guard = _LUA_ACTION_SCOPE + f"""
+local original=__civmcpUnitAttack
+if not original or original.token~="{siege_token}" or original.entered~=true or original.returned~=true
+ or original.x~={target_x} or original.y~={target_y} or not sameScope(original)
+ or original.actor%65536~={attacker_index}%65536 or ({attacker_index}>=65536 and original.actor~={attacker_index}) then
+ print("ATTACK_WITNESS_UNAVAILABLE");print("{SENTINEL}");return
+end
+if attacker and (attacker:GetOwner()~=me or attacker:GetID()~=original.actor) then attacker=nil end"""
         attacker_probe = f"""local me=Game.GetLocalPlayer(); local attacker=Players[me]:GetUnits():FindID({attacker_index})
 if attacker and {attacker_index}>=65536 and attacker:GetID()~={attacker_index} then attacker=nil end
+{identity_guard}
 if attacker then local busy=coreBusyText()
  print("ATTACKER|hp:"..(attacker:GetMaxDamage()-attacker:GetDamage()).."|moves:"..attacker:GetMovesRemaining().."|attacks:"..attacker:GetAttacksRemaining().."|busy:"..busy.."|x:"..attacker:GetX().."|y:"..attacker:GetY())
 else print("ATTACKER|gone") end"""
@@ -570,8 +649,10 @@ def build_combat_estimate_query(unit_index: int, target_x: int, target_y: int, *
     if strict:
         from civ_mcp.lua.combat_preview import binding_context
         binding = binding_context(unit_index, target_x, target_y, preview_scope, preview_token)
-    r_chk = ('local el=UnitManager.CanStartOperation(unit,UnitOperationTypes.RANGE_ATTACK,nil,params); if type(el)~="boolean" then return "ESTIMATE_UNKNOWN|native ranged eligibility unavailable" end; if not el then return previewRefusal("RANGED_TARGET_UNAVAILABLE") end'
-             if strict else 'if not UnitManager.CanStartOperation(unit,UnitOperationTypes.RANGE_ATTACK,nil,params) then return "ESTIMATE_UNKNOWN|ranged target unavailable" end')
+    r_refusal = 'previewRefusal("RANGED_TARGET_UNAVAILABLE")' if strict else '"ESTIMATE_UNKNOWN|ranged target unavailable"'
+    r_chk = f'''local el=UnitOperationTypes.RANGE_ATTACK and UnitManager.CanStartOperation(unit,UnitOperationTypes.RANGE_ATTACK,nil,params)
+ if type(el)~="boolean" then return "ESTIMATE_UNKNOWN|native ranged eligibility unavailable" end
+ if not el then return {r_refusal} end'''
     m_ref = ('if code then if code=="ATTACK_PATH_UNKNOWN" then return "ESTIMATE_UNKNOWN|"..code.."|"..reason end; return previewRefusal(code,reason) end'
              if strict else 'if code then return "ESTIMATE_UNKNOWN|"..reason end')
     sc_chk = (r"""if not ok and tostring(result):match("ambiguous unit target$") then ok=true; result="ESTIMATE_UNKNOWN|ambiguous unit target" end
@@ -594,6 +675,7 @@ local function preview()
  if mode=="AIR" then return "ESTIMATE_UNKNOWN|air preview mode unverified" end
  {"local blocked=previewAvailability(mode); if blocked then return blocked end" if strict else ""}
  if unit:GetMovesRemaining()<=0 then return "ESTIMATE_UNKNOWN|unit has no moves" end
+ local attacksRemaining=unitAttacksRemaining(unit); if attacksRemaining==nil or attacksRemaining<=0 then return "ESTIMATE_UNKNOWN|native remaining attacks unavailable or exhausted" end
  local isRanged,combatType=(mode=="RANGED" or mode=="BOMBARD"),nil
  if isRanged then
   if not range or range<=0 or Map.GetPlotDistance(unit:GetX(),unit:GetY(),{target_x},{target_y})>range then return "ESTIMATE_UNKNOWN|ranged target out of known range" end
@@ -641,7 +723,9 @@ def parse_combat_estimate(lines: list[str], att_cs: int, def_cs: int, *, allow_f
             ea, ed, mh, eh, ad, dd = ((float(p[i]) if allow_fractional else int(p[i])) for i in (3, 4, 6, 7, 8, 9))
         except ValueError:
             return None
-        if (allow_fractional and not all(math.isfinite(v) for v in (ea, ed, mh, eh, ad, dd))) or mh <= 0 or eh <= 0 or ad < 0 or dd < 0:
+        # A city with a depleted garrison still exists and can be captured.
+        if ((allow_fractional and not all(math.isfinite(v) for v in (ea, ed, mh, eh, ad, dd)))
+                or mh <= 0 or eh < 0 or (eh == 0 and p[2] != "DISTRICT_CITY_CENTER") or ad < 0 or dd < 0):
             return None
         return CombatEstimate(attacker_type=p[1], defender_type=p[2], attacker_cs=ea, defender_cs=ed, is_ranged=p[5] == "1",
                               modifiers=["native rules; individual modifiers not listed"], attacker_hp=mh, defender_hp=eh,
@@ -665,7 +749,9 @@ for pid=0,63 do if pid~=me and Players[pid] and Players[pid]:IsAlive() then
     if visible then
      local e=GameInfo.Units[bu:GetType()]
      local bcs,brs=unitStat(bu,"GetCombat"),unitStat(bu,"GetRangedCombat")
-     if (bcs or (e and e.Combat) or 0)>0 or (brs or (e and e.RangedCombat) or 0)>0 then
+     -- Passive air defense is a threat even when both offensive strengths are zero.
+     -- This rules value selects candidates; it is not a confirmed interception result.
+     if (bcs or (e and e.Combat) or 0)>0 or (brs or (e and e.RangedCombat) or 0)>0 or (e and e.AntiAirCombat or 0)>0 then
       local minD=999; for _,pos in ipairs(myPos) do local d=Map.GetPlotDistance(pos[1],pos[2],bx,by); if d<minD then minD=d end end
       emit("THREAT",e and e.UnitType or "UNKNOWN",bx,by,bu:GetMaxDamage()-bu:GetDamage(),bu:GetMaxDamage(),bcs,brs,minD,pid,ownerName,not isMajor and not isBarb,bu:GetID())
      end
@@ -734,7 +820,7 @@ for _,unit in Players[me]:GetUnits():Members() do if unit:GetX()~=-9999 then
  if ready then
   local id=unit:GetID()
   if type(id)~="number" or id<0 or id>4294967295 or id%1~=0 or unit:GetOwner()~=me then {_bail("ERR:READINESS_UNKNOWN|Invalid unit identity; no units submitted")} end
-  local ok,allowed=pcall(function() return UnitManager.CanStartOperation(unit,op.Hash,nil,true) end)
+  local ok,allowed=pcall(function() return UnitManager.CanStartOperation(unit,op.Hash,nil,false) end)
   if not ok or type(allowed)~="boolean" then {_bail("ERR:READINESS_UNKNOWN|Cannot verify skip eligibility; no units submitted")} end
   if not allowed then blocked[#blocked+1]=id else candidates[#candidates+1]=id end
  end
@@ -766,10 +852,10 @@ if not ready then
 end
 if not UnitManager.CanStartOperation or not UnitManager.RequestOperation then {_bail("ERR:OPERATION_UNAVAILABLE|Native unit operation API unavailable")} end
 local op,label=GameInfo.UnitOperations["UNITOPERATION_{op}"],"{res}"
-local ok,allowed=pcall(function() return op and UnitManager.CanStartOperation(unit,op.Hash,nil,true) end)
+local ok,allowed=pcall(function() return op and UnitManager.CanStartOperation(unit,op.Hash,nil,false) end)
 if "{kind}"=="fortify" and ok and allowed==false then
  op,label=GameInfo.UnitOperations["UNITOPERATION_SLEEP"],"SLEEPING"
- ok,allowed=pcall(function() return op and UnitManager.CanStartOperation(unit,op.Hash,nil,true) end)
+ ok,allowed=pcall(function() return op and UnitManager.CanStartOperation(unit,op.Hash,nil,false) end)
 end
 if not op then {_bail("ERR:OPERATION_UNAVAILABLE|Native unit operation missing")} end
 if not ok or type(allowed)~="boolean" then {_bail("ERR:ELIGIBILITY_UNKNOWN|Native operation eligibility unavailable")} end
@@ -837,13 +923,21 @@ def _wire_row(row, tag, schema):
 
 
 _UNIT_SCHEMA = ("int", "int", "str", "str", "int", "int", "float", "float", "int", "int", "int?", "int?",
-                "int", "str[]", "bool?", "bool", "str", "int", "str[]", "str", "bool?")
+                "int", "str[]", "bool?", "bool?", "str", "int", "str[]", "str", "bool?")
 _THREAT_SCHEMA = ("str", "int", "int", "int", "int", "int?", "int?", "int", "int", "str", "bool", "int")
 
 
 def _json_unit(row: list) -> UnitInfo:
-    # Earlier roster frames ended with readiness and carry no action-charge observation.
-    resource = None
+    # Optional trailing observations preserve older readiness/action-charge frames.
+    resource = heal_charges = base_anti_air_strength = None
+    if len(row) == len(_UNIT_SCHEMA) + 5:
+        heal_charges = _wire_value(row[-2], "int?")
+        base_anti_air_strength = _wire_value(row[-1], "int?")
+        if heal_charges is not None and heal_charges < 0:
+            raise ValueError("Invalid religious heal charges")
+        if base_anti_air_strength is not None and base_anti_air_strength < 0:
+            raise ValueError("Invalid base anti-air strength")
+        row = row[:-2]
     if len(row) == len(_UNIT_SCHEMA) + 3:
         if not isinstance(row[-1], str):
             raise ValueError("Malformed upgrade resource")
@@ -857,7 +951,9 @@ def _json_unit(row: list) -> UnitInfo:
     if resource is not None and (not unit.can_upgrade or resource["amount"] is None
                                  or resource["available"] is None or resource["amount"] > resource["available"]):
         raise ValueError("Invalid upgrade resource balance")
+    unit.religious_heal_charges = heal_charges
     unit.upgrade_resource = resource
+    unit.base_anti_air_strength = base_anti_air_strength
     if unit.unit_id < 0 or unit.unit_index != unit.unit_id % 65536:
         raise ValueError("Invalid unit identity or slot")
     if min(unit.x, unit.y, unit.moves_remaining, unit.max_moves, unit.build_charges) < 0:
@@ -1030,12 +1126,18 @@ def parse_post_move_visibility(lines: list[str]) -> list[tuple[int, int, dict]]:
 
 def build_builder_tasks_query() -> str:
     from civ_mcp.lua.resource_facts import LUA_CITY_TERRITORY, LUA_RESOURCE_FACTS, LUA_VISIBLE_HOSTILE
-    return end_lua(LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_VISIBLE_HOSTILE + LUA_RESOURCE_FACTS + LUA_CITY_TERRITORY + _LUA_UNIT_READINESS + LUA_READ_SAFE + r"""
+    return end_lua(LUA_JSON + _LUA_KNOWN_RESOURCE + LUA_VISIBLE_HOSTILE + LUA_RESOURCE_FACTS + LUA_CITY_TERRITORY + _LUA_UNIT_READINESS + _LUA_UNIT_STAT + r"""
 local rows,emit=rowSink(); local me=Game.GetLocalPlayer(); local builders={}
 for _,u in Players[me]:GetUnits():Members() do
  local e=GameInfo.Units[u:GetType()]
- if e and e.UnitType=="UNIT_BUILDER" and u:GetBuildCharges()>0 and u:GetX()~=-9999 then
-  builders[#builders+1]={unit=u,id=u:GetID(),idx=u:GetID()%65536,x=u:GetX(),y=u:GetY(),charges=u:GetBuildCharges(),moves=u:GetMovesRemaining(),ready=unitReady(u)}
+ if e and e.UnitType=="UNIT_BUILDER" and u:GetX()~=-9999 then
+  local charges=unitStat(u,"GetBuildCharges")
+  if charges==nil then
+   -- Retain a null charge row so the parser marks the roster incomplete.
+   emit("BUILDER",u:GetID(),u:GetID()%65536,u:GetX(),u:GetY(),nil,u:GetMovesRemaining(),unitReady(u))
+  elseif charges>0 then
+   builders[#builders+1]={unit=u,id=u:GetID(),idx=u:GetID()%65536,x=u:GetX(),y=u:GetY(),charges=charges,moves=u:GetMovesRemaining(),ready=unitReady(u)}
+  end
  end
 end
 local function emitTask(pri,px,py,imp,res,cls,city,note)

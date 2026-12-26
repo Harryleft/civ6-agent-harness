@@ -164,9 +164,15 @@ class Connection:
         pass
     async def execute_write(self, code):
         print(json.dumps({"lua": code}), flush=True)
+        if kind == "attack":
+            # Drop the native reply before the runtime can observe it, independent
+            # of how the Lua caller spells or wraps the attack operation.
+            rows = json.loads(input())
+            if phase == "crash" and any(r.startswith("OK:RANGE_ATTACK|") for r in rows):
+                os._exit(73)
+            return rows
         entry = {"tile": "local ok,r,targetCity=pcall",
                  "move": "UnitManager.RequestOperation(unit,UnitOperationTypes.MOVE_TO,",
-                 "attack": "if not trackedAttack",
                  "turn": "advance.returned=UI.RequestAction"}[kind]
         if phase == "crash" and entry in ("".join(code.split()) if kind == "move" else code):
             input()  # The parent has executed the submitted Lua, but no Python receipt is consumed.

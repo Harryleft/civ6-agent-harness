@@ -107,6 +107,50 @@ def test_fortify_uses_native_sleep_when_fortify_is_explicitly_ineligible():
     assert conn.lua.eval('submissions[1].op') == 12
 
 
+@pytest.mark.usefixtures('fast_action_confirmation')
+@pytest.mark.parametrize('fortify,sleep,expected,operation', [
+    (False, True, 'SLEEPING', 12),
+    (False, False, 'Error: CANNOT_OPERATE', None),
+    (False, None, 'Error: ELIGIBILITY_UNKNOWN', None),
+    (None, True, 'Error: ELIGIBILITY_UNKNOWN', None),
+])
+def test_readiness_checks_execution_permission_instead_of_button_visibility(fortify, sleep, expected, operation):
+    conn = ReadyConn()
+    conn.lua.globals().fortifyAllowed = fortify
+    conn.lua.globals().sleepAllowed = sleep
+    conn.lua.execute('''
+UnitManager.CanStartOperation=function(_,op,_,testVisible)
+ if testVisible==true then return true end
+ if op==11 then return fortifyAllowed end
+ if op==12 then return sleepAllowed end
+ return false
+end
+local request=UnitManager.RequestOperation
+UnitManager.RequestOperation=function(u,op)
+ if UnitManager.CanStartOperation(u,op,nil,false)==true then return request(u,op) end
+ table.insert(submissions,{id=u.id,op=op})
+end
+''')
+    state = GameState(conn)
+    result = asyncio.run(state.fortify_unit(196608))
+    assert result.startswith(expected), result
+    assert conn.lua.eval('#submissions') == (operation is not None)
+    if operation is not None:
+        assert conn.lua.eval('submissions[1].op') == operation
+    assert state.pending_action_summary is None
+
+
+def test_batch_skip_checks_strict_eligibility_before_first_submission():
+    conn = ReadyConn()
+    conn.lua.execute('''
+addUnit(196609,true,0)
+UnitManager.CanStartOperation=function(u,op,_,testVisible) return testVisible==true or u.id==196608 end
+''')
+    result = asyncio.run(GameState(conn).skip_remaining_units())
+    assert result.outcome['status'] == 'not_submitted'
+    assert conn.lua.eval('#submissions') == 0
+
+
 def test_visible_skip_refusal_does_not_consume_earlier_units():
     conn = ReadyConn()
     conn.lua.execute("""

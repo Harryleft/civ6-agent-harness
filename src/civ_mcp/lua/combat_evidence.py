@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
+from civ_mcp.lua._witness import finite_num
 from civ_mcp.lua.siege import parse_city_attack
 
 
@@ -20,7 +21,7 @@ class CombatEvidence:
         pre_hp = _extract_pre_hp(receipt)
         metadata_before = {}
         for name in ("target_owner", "target_id", "attacks_before", "civilian_entry",
-                     "origin_x", "origin_y", "moves_before"):
+                     "origin_x", "origin_y"):
             match = re.search(rf"\|{name}:(\d+)", receipt)
             if match:
                 metadata_before[name] = int(match[1])
@@ -45,30 +46,44 @@ class CombatEvidence:
         attacker = next((line for line in rows if line.startswith("ATTACKER|")), "")
         metadata = dict(field.split(":", 1) for field in attacker.split("|")[1:] if ":" in field)
         attacks_before = metadata_before.get("attacks_before")
-        consumed = (attacks_before is not None and "attacks" in metadata
-                    and int(metadata["attacks"]) < attacks_before and metadata.get("busy") == "false")
-        changed = pre_hp is not None and post_hp is not None and pre_hp != post_hp
+        remaining = metadata.get("attacks", "")
+        consumed = (attacks_before is not None and remaining.isdecimal()
+                    and int(remaining) < attacks_before and metadata.get("busy") == "false")
+        damaged = pre_hp is not None and post_hp is not None and 0 <= post_hp < pre_hp
         core_status = next((line.split("|", 1)[1] for line in rows if line.startswith("CORE_BUSY|")), metadata.get("busy", "unknown"))
         core_rows = [line for line in rows if line.startswith("CORE_BUSY|")]
         city_started = core_rows == ["CORE_BUSY|false"] and self._city_attack_witness(rows, metadata_before)
         civilian_entry = False
+        moves_match = re.search(r"\|moves_before:([^|]+)", receipt)
+        # Native road movement can leave fractional MP; IDs and counters remain integers.
+        moves_before = finite_num(moves_match[1], minimum=0) if moves_match else None
         if (self.entity[0] == "unit" and receipt.startswith("MELEE_ATTACK|")
-                and metadata_before.get("civilian_entry") == 1 and metadata.get("busy") == "false"
+                and metadata_before.get("civilian_entry") == 1 and moves_before is not None
+                and metadata.get("busy") == "false"
                 and core_rows == ["CORE_BUSY|false"]):
             try:
                 origin = (metadata_before["origin_x"], metadata_before["origin_y"])
                 position = (int(metadata["x"]), int(metadata["y"]))
                 civilian_entry = (origin != self.target
                                   and position == self.target
-                                  and 0 <= float(metadata["moves"]) < metadata_before["moves_before"])
+                                  and 0 <= float(metadata["moves"]) < moves_before)
             except (KeyError, ValueError):
                 pass
         if civilian_entry:
             return receipt + "|CIVILIAN_TILE_ENTERED|Target fate unknown; no kill or capture reward measured."
-        if (changed or consumed or city_started) and core_status == "false":
-            damage = f"|damage dealt:{pre_hp-post_hp}" if pre_hp is not None and post_hp is not None else ""
+        if (damaged or consumed or city_started) and core_status == "false":
+            damage = ""
+            if pre_hp is not None and post_hp is not None and 0 <= post_hp <= pre_hp:
+                damage = f"|damage dealt:{pre_hp-post_hp}"
+            health = ""
+            if self.entity[0] == "unit":
+                before = re.search(r"\|(?:your|aircraft) HP:(\d+)(?:\|| CS:)", receipt)
+                hp = metadata.get("hp", "")
+                health = "|attacker_hp:unknown"
+                if before and hp.isdecimal() and metadata.get("busy") == "false":
+                    health = f"|attacker_hp:{before[1]}->{hp}"
             observed = _format_attack_followup([target_line] if target_line else [], attacker_owner=self.owner)
-            return receipt + damage + "\n  Post-combat: " + observed
+            return receipt + damage + health + "\n  Post-combat: " + observed
         return None
 
     def _city_attack_witness(self, rows: list[str], metadata_before: dict[str, int]) -> bool:

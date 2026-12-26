@@ -52,6 +52,37 @@ def short_confirmation(monkeypatch):
     patch_runtime(monkeypatch, "game_state.ACTION_CONFIRM_INTERVAL", 0.001)
 
 
+@pytest.mark.parametrize("allowed", [True, False])
+def test_naval_move_to_land_escort_requires_native_path_and_target_permission(allowed):
+    conn = TargetMovementConn()
+    conn.lua.globals().can_target = allowed
+    conn.lua.execute("""
+GameInfo.Units[1]={UnitType='UNIT_GALLEY',Domain='DOMAIN_SEA',FormationClass='FORMATION_CLASS_NAVAL'}
+GameInfo.Units[2]={UnitType='UNIT_WARRIOR',Domain='DOMAIN_LAND',FormationClass='FORMATION_CLASS_LAND_COMBAT'}
+local other={GetOwner=function() return 0 end,GetType=function() return 2 end}
+Map.GetUnitsAt=function() return {Units=function()
+ local seen=false;return function() if not seen then seen=true;return other end end
+end} end
+""")
+    result = run(GameState(conn).move_unit(6, 20, 17))
+    assert ("now_at:20,17" if allowed else "CANNOT_MOVE_TARGET") in result
+    assert conn.lua.eval("submissions") == int(allowed)
+
+
+def test_terrain_alone_does_not_explain_an_unconfirmed_naval_move(short_confirmation):
+    conn = TargetMovementConn()
+    conn.lua.execute("""
+GameInfo.Units[1].Domain='DOMAIN_SEA';can_target=true;perform_move=false
+local get=Map.GetPlot
+Map.GetPlot=function(x,y) local p=get(x,y);p.IsWater=function()return true end;return p end
+""")
+    state = GameState(conn)
+    result = run(state.move_unit(6, 20, 17))
+    assert "OUTCOME_UNKNOWN" in result and state.pending_action_summary is not None
+    assert "water tile" in result and "Shipbuilding" not in result and "can embark" not in result
+    assert conn.lua.eval("submissions") == 1
+
+
 @pytest.mark.parametrize("owner, at_war, modifier", [(0, False, 16384), (3, False, 16384), (2, True, 16400)])
 def test_only_a_native_war_target_adds_attack_and_the_final_parameters_are_validated(owner, at_war, modifier):
     conn = TargetMovementConn()

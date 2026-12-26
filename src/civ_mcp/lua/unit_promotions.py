@@ -47,8 +47,12 @@ local ok,result=pcall(function()
   assert(unit and unit:GetOwner()==owner and unit:GetID()==requested,"UNIT_ID_CHANGED")
   return unit
  end
+ local function typeIndex(u)
+  if type(u.GetType)=="function" then return u:GetType() end
+  return u:GetUnitType()
+ end
  local unit=actor()
- local x,y,unitType=unit:GetX(),unit:GetY(),unit:GetUnitType()
+ local x,y,unitType=unit:GetX(),unit:GetY(),typeIndex(unit)
  assert(index(x)and index(y)and index(unitType),"UNIT_IDENTITY_UNAVAILABLE")
  local info=GameInfo.Units[unitType]
  assert(info and text(info.UnitType),"UNIT_TYPE_UNAVAILABLE")
@@ -112,7 +116,7 @@ local ok,result=pcall(function()
  assert(Game.GetLocalPlayer()==owner and Game.GetCurrentGameTurn()==turn
   and GameConfiguration.GetValue("GAME_SYNC_RANDOM_SEED")==seed
   and PlayerConfigurations[owner]:GetCivilizationTypeName()==civ
-  and after:GetX()==x and after:GetY()==y and after:GetUnitType()==unitType,"WORLD_OR_UNIT_CHANGED_DURING_READ")
+  and after:GetX()==x and after:GetY()==y and typeIndex(after)==unitType,"WORLD_OR_UNIT_CHANGED_DURING_READ")
  return {schema_version=1,status=#unknown==0 and "ready"or "partial",requested_unit_id=requested,
   identity={player_id=owner,turn=turn,seed=seed,civilization=civ,unit_id=requested,
    unit_index=requested%65536,unit_type=info.UnitType,x=x,y=y},

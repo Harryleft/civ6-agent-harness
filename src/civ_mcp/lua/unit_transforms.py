@@ -21,6 +21,7 @@ end
 local function quote(owner,unit)
  local command=wInt(UnitCommandTypes.UPGRADE)
  local allowed,results=UnitManager.CanStartCommand(unit,command,false,true)
+ assert(type(allowed)=="boolean","UPGRADE_ELIGIBILITY_UNKNOWN")
  assert(allowed==true,"CANNOT_UPGRADE")
  local target,before=wInt(results[UnitCommandResults.UNIT_TYPE],0),wInt(unit:GetType(),0)
  local info=GameInfo.Units[target]
@@ -81,15 +82,22 @@ local armed,source=pcall(function()
  local unit=unitFor(r.owner,r.id,nil,true)
  for k,v in pairs(quote(r.owner,unit)) do assert(r[k]==v,"UPGRADE_QUOTE_CHANGED") end
  assert(unit:GetID()==r.id and unit:GetOwner()==r.owner and unit:GetX()==r.x and unit:GetY()==r.y,"UPGRADE_SOURCE_CHANGED")
- assert(type(UnitManager.RequestCommand)=="function" and UI.IsGameCoreBusy()==false and sameScope(r),"UPGRADE_CONTEXT_CHANGED")
+ -- Observer registration and quote getters can outlive the local permission.
+ -- Recheck immediately before entry, even when native CanStartCommand stayed true.
+ assert(type(UnitManager.RequestCommand)=="function" and not gameTerminal(r.owner)
+  and GameConfiguration.IsPaused()==false and Players[r.owner]:IsTurnActive()==true
+  and UI.IsGameCoreBusy()==false and sameScope(r),"UPGRADE_CONTEXT_CHANGED")
  return unit
 end)
 if not armed then
  wRetire(r);__civmcpUpgrade=nil
  print("ERR:UNIT_UPGRADE_REFUSED|"..tostring(source));print("{SENTINEL}");return
 end
-r.entered=true;UnitManager.RequestCommand(source,r.command,{{}});r.returned=true
-print("OK:UNIT_UPGRADE_REQUESTED|"..r.id)''', _CTX)
+r.entered=true
+local result=UnitManager.RequestCommand(source,r.command,{{}})
+-- A rejected or unreadable return cannot certify this request, even if later state matches.
+r.returned=result==nil or result==true
+print("OK:UNIT_UPGRADE_REQUESTED|"..r.id)''', _CTX, LUA_GAME_TERMINAL)
 
 
 def build_upgrade_query(unit_id: int, token: str) -> str:
@@ -114,7 +122,7 @@ local ok,id,details=pcall(function()
   if replaced then details=details..",resource_quote:"..r.resourceCost..",resource_net_change:"..(stock-r.stock)
   else assert(stock==r.stock-r.resourceCost) end
  end
- assert(sameScope(r));if replaced then assert(r.stage=="UPGRADED" and not r.chainInvalid and not r.uncertain) end
+ assert(UI.IsGameCoreBusy()==false and sameScope(r));if replaced then assert(r.stage=="UPGRADED" and not r.chainInvalid and not r.uncertain) end
  return id,details
 end)
 if ok then wRetire(r);print("UNIT_TRANSFORM_CONFIRMED|{token}|{unit_id}|UPGRADED|"..id.."|"..details)

@@ -50,6 +50,24 @@ end
 ''')
 
 
+@pytest.mark.parametrize("setup,submitted", [("", True), ("attacks=0", False), ("allowed[3]=false", False)])
+def test_air_strike_on_city_with_no_movement_needs_attacks_and_native_permission(setup, submitted):
+    conn = SiegeConn()
+    conn.lua.execute("unitInfo.Domain='DOMAIN_AIR';unitInfo.UnitType='UNIT_BOMBER';moves=0;" + setup)
+    result = asyncio.run(state_for(conn).attack_unit(8, 19, 16))
+    assert ("UNIT_CITY_ATTACK_CONFIRMED" in result) == submitted, result
+    assert [op for op, _ in conn.operations] == ([3] if submitted else [])
+
+
+def test_absent_air_operation_never_substitutes_a_ranged_city_strike():
+    conn = SiegeConn()
+    conn.lua.execute("unitInfo.Domain='DOMAIN_AIR';unitInfo.UnitType='UNIT_BOMBER';UnitOperationTypes.AIR_ATTACK=nil")
+    state = state_for(conn)
+    result = asyncio.run(state.attack_unit(8, 19, 16))
+    assert not conn.operations and state.pending_action_summary is None
+    assert 'OPERATION_UNKNOWN' in result
+
+
 def terminal_capture_conn():
     """Native T237 pattern: a sea capture ends the game before final entry."""
     conn = SiegeConn()
@@ -68,6 +86,60 @@ UnitManager.RequestOperation=function(_,op,params)
 end
 ''')
     return conn
+
+
+def city_roster_conn():
+    conn = SiegeConn()
+    conn.lua.execute('''
+unitInfo.UnitType='UNIT_BOMBARD';unitInfo.RangedCombat=0;unitInfo.Bombard=55
+unit.GetName=function() return 'Bombard' end
+unit.GetBuildCharges=function() return 0 end
+unit.GetGreatPerson=function() return nil end
+unit.GetMaxMoves=function() return 2 end
+Map.GetPlotDistance=function(_,_,tx,ty) if tx==19 and ty==16 then return 1 end return 99 end
+''')
+    return conn
+
+
+@pytest.mark.parametrize('defenses', ['wallHP=100;cityHP=200', 'wallHP=0;cityHP=200', 'wallHP=100;cityHP=0'])
+def test_ungarrisoned_hostile_city_is_advertised_with_separate_defense_pools(defenses):
+    conn = city_roster_conn()
+    conn.lua.execute(defenses)
+    targets = asyncio.run(state_for(conn).get_units())[0].targets
+    wall, garrison = conn.lua.eval('wallHP'), conn.lua.eval('cityHP')
+    assert targets == [f'DISTRICT_CITY_CENTER@19,16(wall:{wall},garrison:{garrison},owner:2,id:65536)']
+    assert conn.operations == []
+
+
+@pytest.mark.parametrize('setup', [
+    'allowed[2]=false', 'UnitManager.CanStartOperation=function() return nil end',
+    'UnitManager.CanStartOperation=function() error("unknown") end',
+    'wallHP=0;cityHP=0', 'center.GetDamage=function() return nil end',
+    'cityOwner=0', 'atPeace=true', 'PlayersVisibility[0].IsVisible=function() return false end',
+])
+def test_city_advice_needs_native_permission_visibility_and_readable_defenses(setup):
+    conn = city_roster_conn()
+    conn.lua.execute(setup)
+    assert asyncio.run(state_for(conn).get_units())[0].targets == []
+    assert conn.operations == []
+
+
+@pytest.mark.usefixtures('fast_action_confirmation')
+def test_city_range_unknown_is_distinct_from_proven_out_of_range():
+    conn = city_roster_conn()
+    conn.lua.execute('unit.GetRange=nil')
+    state = state_for(conn)
+    assert asyncio.run(state.get_units())[0].targets == []
+    result = asyncio.run(state.attack_unit(1245192, 19, 16))
+    assert 'ATTACK_RANGE_UNKNOWN' in result, result
+    assert conn.operations == [] and state.pending_action_summary is None
+
+
+def test_air_city_advice_does_not_substitute_ranged_operation_for_missing_enum():
+    conn = city_roster_conn()
+    conn.lua.execute('unitInfo.Domain="DOMAIN_AIR";UnitOperationTypes.AIR_ATTACK=nil')
+    assert asyncio.run(state_for(conn).get_units())[0].targets == []
+    assert conn.checks == [] and conn.operations == []
 
 
 @pytest.mark.usefixtures('fast_action_confirmation')
@@ -105,6 +177,21 @@ def test_city_preflight_refusals_never_submit(setup):
     result = asyncio.run(state.attack_unit(8, 19, 16))
     assert result.startswith('Error:'), result
     assert conn.operations == [] and state.pending_action_summary is None
+
+
+@pytest.mark.usefixtures('fast_action_confirmation')
+@pytest.mark.parametrize('ranged', [False, True], ids=['melee', 'ranged'])
+def test_explicit_native_city_attack_refusal_remains_pending_despite_damage_and_event(ranged):
+    conn = SiegeConn()
+    if not ranged:
+        conn.lua.execute('unitInfo.RangedCombat=0;unitInfo.Range=0')
+    conn.lua.execute('local request=UnitManager.RequestOperation;UnitManager.RequestOperation=function(...) request(...);return false end')
+    state = state_for(conn)
+    for _ in range(2):
+        result = asyncio.run(state.attack_unit(8, 19, 16))
+        assert 'OUTCOME_UNKNOWN' in result, result
+        assert result.outcome['status'] == 'unknown'
+    assert len(conn.operations) == 1 and state.pending_action_summary is not None
 
 
 @pytest.mark.usefixtures('fast_action_confirmation')

@@ -195,6 +195,7 @@ local ok,after=pcall(function()
   local actual=integer(plot:GetRouteType())
   local route=r.routes[actual]
   assert(actual~=r.before and route,"ROUTE_EFFECT_UNCONFIRMED")
+  assert(plot:IsRoutePillaged()==false,"ROUTE_PILLAGE_STATE_UNCONFIRMED")
   cost=route.cost
   for resource,expected in pairs(route.resources) do
    assert(integer(Players[r.owner]:GetResources():GetResourceAmount(resource))==expected.before-expected.cost)

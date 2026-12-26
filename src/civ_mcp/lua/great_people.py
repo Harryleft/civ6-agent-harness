@@ -264,7 +264,10 @@ local ok,required = pcall(function()
 end)
 if ok and type(required)=="string" and required~="" then targetDist=required end
 local charges = -1
-if gp then pcall(function() charges = gp:GetActionCharges() end) end
+pcall(function()
+    local value=gp:GetActionCharges()
+    if type(value)=="number" and value>=0 and value<math.huge and value%1==0 then charges=value end
+end)
 emit("GP_INFO",Locale.Lookup(unit:GetName()),gpClass,targetDist,unit:GetX(),unit:GetY(),charges)
 local validPlotSet = {{}}
 local highlightKnown = pcall(function()
@@ -297,10 +300,35 @@ local citiesKnown=true
 local yieldIdx = -1
 if yieldType then pcall(function() yieldIdx = GameInfo.Yields[yieldType].Index end) end
 local isCultural = gpClass == "GREAT_PERSON_CLASS_WRITER" or gpClass == "GREAT_PERSON_CLASS_ARTIST" or gpClass == "GREAT_PERSON_CLASS_MUSICIAN"
+-- Capacity is compatibility with this individual's collection, not readiness
+-- or a remaining-work count. Native highlights remain separate evidence.
+local compatibleSlotsKnown,compatibleSlots=false,{{}}
+if isCultural then
+    compatibleSlotsKnown,compatibleSlots=pcall(function()
+        local individual=GameInfo.GreatPersonIndividuals[gp:GetIndividual()]
+        assert(individual and individual.GreatPersonClassType==gpClass)
+        assert(type(individual.GreatWorkCollection)=="table")
+        local objects,matched,allowed={{}},{{}},{{}}
+        for _,work in pairs(individual.GreatWorkCollection) do
+            assert(type(work.GreatWorkObjectType)=="string" and work.GreatWorkObjectType~="")
+            objects[work.GreatWorkObjectType]=true
+        end
+        assert(next(objects))
+        for rule in GameInfo.GreatWork_ValidSubTypes() do
+            if objects[rule.GreatWorkObjectType] then
+                assert(type(rule.GreatWorkSlotType)=="string" and rule.GreatWorkSlotType~="")
+                allowed[rule.GreatWorkSlotType]=true;matched[rule.GreatWorkObjectType]=true
+            end
+        end
+        for object in pairs(objects) do assert(matched[object]) end
+        return allowed
+    end)
+end
 local targetDistInfo = GameInfo.Districts[targetDist]
 if not targetDistInfo then {_bail("ERR:DISTRICT_NOT_FOUND")} end
 for i, city in Players[me]:GetCities():Members() do
     local cityOK = pcall(function()
+        assert(city:GetOwner()==me, "CITY_OWNER_CHANGED")
         -- HasDistrict(base) is false for a replacement such as Mali's Suguba.
         -- Resolve the actual site and keep the native highlight independent.
         for _,dObj in city:GetDistricts():Members() do
@@ -324,6 +352,7 @@ for i, city in Players[me]:GetCities():Members() do
                     local slotsTotal = -1
                     if isCultural then
                         pcall(function()
+                            assert(compatibleSlotsKnown, "GREAT_WORK_COMPATIBILITY_UNKNOWN")
                             local bldgs = city:GetBuildings()
                             local free = 0
                             local total = 0
@@ -338,8 +367,12 @@ for i, city in Players[me]:GetCities():Members() do
                                         local work=bldgs:GetGreatWorkInSlot(bld.Index,slot)
                                         assert(type(typ)=="number" and typ>=0 and typ<math.huge and typ==math.floor(typ), "GREAT_WORK_SLOT_TYPE_UNKNOWN")
                                         assert(type(work)=="number" and work>=-1 and work<math.huge and work==math.floor(work), "GREAT_WORK_SLOT_UNKNOWN")
-                                        total=total+1
-                                        if work==-1 then free=free+1 end
+                                        local slotInfo=GameInfo.GreatWorkSlotTypes[typ]
+                                        assert(slotInfo and type(slotInfo.GreatWorkSlotType)=="string", "GREAT_WORK_SLOT_TYPE_UNKNOWN")
+                                        if compatibleSlots[slotInfo.GreatWorkSlotType] then
+                                            total=total+1
+                                            if work==-1 then free=free+1 end
+                                        end
                                     end
                                 end
                             end
@@ -347,6 +380,7 @@ for i, city in Players[me]:GetCities():Members() do
                             slotsTotal = total
                         end)
                     end
+                    assert(city:GetOwner()==me, "CITY_OWNER_CHANGED")
                     emit("GP_CITY",Locale.Lookup(city:GetName()),city:GetID(),dx,dy,canAct,dist,cityYield,slotsFree,slotsTotal)
                 end
             end

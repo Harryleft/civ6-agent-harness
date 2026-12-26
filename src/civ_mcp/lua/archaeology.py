@@ -6,7 +6,7 @@ _CTX = W_CORE + '''
 local actorSpec={{"GetID","id",scopeIndex},{"GetOwner","owner",scopeIndex},{"GetType","unitType",scopeIndex},{"GetX","x",scopeIndex},{"GetY","y",scopeIndex}}
 local function actor(owner,id) local u=wUnit(owner,id,"UNIT_ID_CHANGED",true);assert(GameInfo.Units[u:GetType()].UnitType=="UNIT_ARCHAEOLOGIST","NOT_ARCHAEOLOGIST");return u end
 local function selection(owner)
- local u=Players[owner]:GetUnits():GetNextExtractingArchaeologist();if not u then return nil end;assert(u:GetOwner()==owner,"EXTRACTOR_OWNER_CHANGED")
+ local u=Players[owner]:GetUnits():GetNextExtractingArchaeologist();if u==nil then return nil end;assert(u:GetOwner()==owner,"EXTRACTOR_OWNER_CHANGED")
  local index=u:GetArchaeology():GetArtifactIndex();assert(scopeIndex(index),"ARTIFACT_INDEX_UNKNOWN")
  local a=Game.GetArtifactByIndex(index);assert(a and scopePlayer(a.ActingPlayerID) and scopeIndex(a.Type) and scopeIndex(a.ActingPlayerEra),"ARTIFACT_UNKNOWN")
  local single=a.Type==1 or a.Type==2 or a.Type==5;assert(single or scopePlayer(a.TargetPlayerID),"ARTIFACT_TARGET_UNKNOWN")
@@ -48,9 +48,11 @@ local ok,r=pcall(function()
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN");local u=actor(owner,id)
  local r=wScope(owner,{{token={j(token)},kind=kind,id=id,x=u:GetX(),y=u:GetY(),unitType=u:GetType(),handlers={{}},entered=false,returned=false}})
  if kind=="excavate" then
+  assert(type(UnitManager.RequestOperation)=="function","EXCAVATE_REQUEST_UNAVAILABLE")
   assert(selection(owner)==nil,"ARTIFACT_CHOICE_ALREADY_PENDING");local op=GameInfo.UnitOperations.UNITOPERATION_EXCAVATE
   assert(op and scopeInteger(op.Hash),"EXCAVATE_OPERATION_UNAVAILABLE");assert(UnitManager.CanStartOperation(u,op.Hash,nil,false)==true,"CANNOT_EXCAVATE");r.operation=op.Hash
  else
+  assert(type(UI.RequestPlayerOperation)=="function","ARTIFACT_REQUEST_UNAVAILABLE")
   local s=selection(owner);assert(s and s.id==id and s.index=={artifact_index},"ARTIFACT_CHOICE_CHANGED")
   assert(s.kind<=4,"HEROIC_RELIC_NOT_SUPPORTED");assert({player_id}==s.acting or (s.target>=0 and {player_id}==s.target),"INVALID_ARTIFACT_PLAYER")
   assert(scopeInteger(PlayerOperations.CHOOSE_ARTIFACT_PLAYER) and PlayerOperations.PARAM_PLAYER_ONE~=nil,"ARTIFACT_OPERATION_UNAVAILABLE")
@@ -70,9 +72,11 @@ if not armed then wRetire(r);print("ERR:ARCHAEOLOGY_REFUSED|"..tostring(reason))
 local ready,prepared=pcall(function()
  assert(sameScope(r) and sameActor(r),"PRE_SUBMIT_SCOPE_OR_ACTOR_CHANGED");assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN");local u=actor(owner,id)
  if kind=="excavate" then
+  assert(type(UnitManager.RequestOperation)=="function","EXCAVATE_REQUEST_UNAVAILABLE")
   local op=GameInfo.UnitOperations.UNITOPERATION_EXCAVATE;assert(op and op.Hash==r.operation,"EXCAVATE_OPERATION_CHANGED")
   assert(UnitManager.CanStartOperation(u,r.operation,nil,false)==true,"CANNOT_EXCAVATE");assert(selection(owner)==nil,"ARTIFACT_CHOICE_ALREADY_PENDING")
  else
+  assert(type(UI.RequestPlayerOperation)=="function","ARTIFACT_REQUEST_UNAVAILABLE")
   assert(PlayerOperations.CHOOSE_ARTIFACT_PLAYER==r.operation,"ARTIFACT_OPERATION_CHANGED")
   local cur=selection(owner);assert(cur,"ARTIFACT_CHOICE_CHANGED");for _,k in ipairs({{"id","index","acting","target","era","kind","x","y"}}) do assert(cur[k]==r.selection[k],"ARTIFACT_CHOICE_CHANGED") end
  end
@@ -90,8 +94,10 @@ local r=__civmcpArchaeology
 local ok,result=pcall(function()
  assert(type(r)=="table" and r.token=={j(token)} and r.kind=={j(kind)} and r.id=={unit_id},"RECEIPT_MISMATCH")
  assert(sameScope(r) and sameActor(r) and not r.invalid,"SCOPE_OR_ACTOR_UNKNOWN");assert(r.entered and r.returned,"REQUEST_NOT_RETURNED")
+ assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  if r.kind=="excavate" then
   assert(r.started,"EXCAVATE_EVENT_UNCONFIRMED");local s=selection(r.owner);assert(s and s.id==r.id and s.x==r.x and s.y==r.y,"EXCAVATION_SELECTION_UNCONFIRMED")
+  assert(sameScope(r) and sameActor(r),"SCOPE_OR_ACTOR_UNKNOWN");assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
   return "EXCAVATED|"..selectionText(s).."|artifact selection still required"
  end
  local s=selection(r.owner);assert(not s or s.id~=r.id or s.index~=r.artifact,"ARTIFACT_SELECTION_STILL_PENDING")
@@ -106,6 +112,7 @@ local ok,result=pcall(function()
  local info=GameInfo.GreatWorks[city:GetBuildings():GetGreatWorkTypeFromIndex(w.index)]
  assert(info and info.GreatWorkObjectType=="GREATWORKOBJECT_ARTIFACT","NOT_ARTIFACT");assert(Game.GetGreatWorkPlayer(w.index)==r.player,"ARTIFACT_PLAYER_UNCONFIRMED")
  assert(GameInfo.Eras[r.era] and info.EraType==GameInfo.Eras[r.era].EraType,"ARTIFACT_ERA_UNCONFIRMED");assert(sameScope(r) and sameActor(r),"SCOPE_OR_ACTOR_UNKNOWN")
+ assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  return "ARTIFACT_CHOSEN|unit:"..r.id.."|artifact:"..r.artifact.."|player:"..r.player.."|work:"..w.index.."|city:"..found.city.."|building:"..found.building.."|slot:"..found.slot
 end)
 if ok then wRetire(r);print("ARCHAEOLOGY_CONFIRMED|"..r.token.."|"..r.kind.."|"..r.id.."|"..result)

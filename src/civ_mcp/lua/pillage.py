@@ -59,6 +59,8 @@ local function pillageState(unit)
             fingerprint=table.concat(encoded,";")}
 end
 local function pillageEligibility(unit,me)
+    local scope=wScope(me)
+    scope.id,scope.unitType=unit:GetID(),wInt(unit:GetType(),0)
     assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
     assert(unit:GetOwner()==me,"UNIT_OWNER_CHANGED")
     local state=pillageState(unit)
@@ -71,7 +73,16 @@ local function pillageEligibility(unit,me)
     local allowed=UnitManager.CanStartOperation(unit,operation.Hash,nil,false,true)
     assert(type(allowed)=="boolean","ELIGIBILITY_UNKNOWN")
     assert(allowed,"CANNOT_PILLAGE")
-    return state,operation
+    -- Do not carry the pre-query actor and target snapshot across the native
+    -- eligibility boundary without checking that the same facts still hold.
+    local current=wUnit(me,scope.id,"UNIT_ID_CHANGED",true)
+    local now=pillageState(current)
+    current=wUnit(me,scope.id,"UNIT_ID_CHANGED",true)
+    assert(current:GetType()==scope.unitType and current:GetX()==state.x and current:GetY()==state.y,"PILLAGE_ACTOR_CHANGED")
+    assert(now.x==state.x and now.y==state.y and now.fingerprint==state.fingerprint,"PILLAGE_TARGET_CHANGED")
+    assert(Players[me]:GetDiplomacy():IsAtWarWith(now.owner)==true,"NOT_AT_WAR")
+    assert(sameScope(scope) and UI.IsGameCoreBusy()==false,"PILLAGE_CONTEXT_CHANGED")
+    return state,operation,scope
 end
 '''
 
@@ -93,7 +104,7 @@ def build_pillage_unit(unit_id: int, x: int, y: int, fingerprint: str, token: st
     return emit(f'''
 local me=Game.GetLocalPlayer()
 local unit
-local known,state,operation=pcall(function()
+local known,state,operation,request=pcall(function()
     unit=wUnit(me,{unit_id},"PILLAGE_TARGET_CHANGED",true)
     assert(unit:GetX()=={x} and unit:GetY()=={y},"PILLAGE_TARGET_CHANGED")
     return pillageEligibility(unit,me)
@@ -102,7 +113,8 @@ if not known then {_bail('ERR:PILLAGE_REFUSED|Atomic eligibility or target unava
 if state.fingerprint ~= {j(fingerprint)} then
     {_bail("ERR:PILLAGE_TARGET_CHANGED|Original target changed; no action submitted")}
 end
-__civmcpPillageRequest=wScope(me,{{token={j(token)},id=unit:GetID(),before=state,entered=true}})
+request.token,request.before,request.entered={j(token)},state,true
+__civmcpPillageRequest=request
 UnitManager.RequestOperation(unit,operation.Hash)
 print("OK:PILLAGE_REQUESTED|unit:"..unit:GetID())
 ''', _LUA_PILLAGE_STATE)
@@ -116,6 +128,7 @@ local known,state=pcall(function()
     assert(record and record.token=={j(token)} and record.id=={unit_id} and record.entered==true)
     assert(sameScope(record),"SCOPE_CHANGED_OR_UNKNOWN")
     local unit=wUnit(me,{unit_id},"UNIT_ID_CHANGED",true)
+    assert(unit:GetType()==record.unitType,"UNIT_TYPE_CHANGED")
     assert(UI.IsGameCoreBusy()==false)
     local now=pillageState(unit)
     assert(now.x==record.before.x and now.y==record.before.y)
@@ -128,6 +141,10 @@ local known,state=pcall(function()
         else assert(now.states[key]==record.before.states[key]) end
     end
     assert(#damaged==1)
+    -- Target getters can re-enter the engine; the snapshot must still bind the same actor and scope.
+    unit=wUnit(me,record.id,"UNIT_ID_CHANGED",true)
+    assert(unit:GetType()==record.unitType and unit:GetX()==record.before.x and unit:GetY()==record.before.y)
+    assert(UI.IsGameCoreBusy()==false and sameScope(record),"SCOPE_CHANGED_OR_UNKNOWN")
     return damaged[1]
 end)
 if known then

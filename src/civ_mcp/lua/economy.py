@@ -239,6 +239,10 @@ end
 -- A preview is not a reservation. Re-read the shared facts even for an
 -- empty list, so a stale trader is not reported as having no destinations.
 for _,d in ipairs(reviewed) do
+    -- Later city/yield reads can revoke an earlier candidate without changing
+    -- trader identity, movement or route capacity. Do not publish that stale choice.
+    assert(nativeBoolean(UnitManager.CanStartOperation(unit, opHash, nil, tradeParams(d.x,d.y,ux,uy))))
+    assert(tradePath(tm,me,origCID,ux,uy,d.owner,d.id,d.x,d.y))
     assert(d.city:GetOwner()==d.owner and d.city:GetID()==d.id and d.city:GetX()==d.x and d.city:GetY()==d.y)
     assert(Players[d.owner]:IsAlive()==true and (d.owner==me or diplo:HasMet(d.owner)==true))
     assert(visibility:IsRevealed(d.x,d.y)==true)

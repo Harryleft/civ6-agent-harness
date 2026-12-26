@@ -18,7 +18,11 @@ local function visibleTarget(owner,x,y)
   local other=u:GetOwner();assert(scopePlayer(other),"TARGET_OWNER_UNKNOWN")
   if other~=owner and vis:IsUnitVisible(u)==true then
    local info=GameInfo.Units[u:GetType()];assert(info and type(info.TrackReligion)=="boolean","TARGET_TYPE_UNKNOWN")
-   if info.TrackReligion then assert(not target,"AMBIGUOUS_RELIGIOUS_TARGET");target=snapshot(u);assert(target.x==x and target.y==y,"TARGET_POSITION_CHANGED") end
+   if info.TrackReligion then
+    -- Warrior Monks track religion but fight on the military layer.
+    assert(type(info.ReligiousStrength)=="number" and info.ReligiousStrength>=0 and info.ReligiousStrength<math.huge,"TARGET_TYPE_UNKNOWN")
+    if info.ReligiousStrength>0 then assert(not target,"AMBIGUOUS_RELIGIOUS_TARGET");target=snapshot(u);assert(target.x==x and target.y==y,"TARGET_POSITION_CHANGED") end
+   end
   end
  end
  assert(target,"NO_VISIBLE_RELIGIOUS_TARGET");return target

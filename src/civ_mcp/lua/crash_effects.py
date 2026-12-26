@@ -9,6 +9,8 @@ local function trackedAttack(token,owner,actor,defender,x,y,operation,params)
  local r=wScope(owner,{token=token,actor=actor:GetID(),defender=defender:GetID(),targetOwner=defender:GetOwner(),x=x,y=y,preHP=defender:GetMaxDamage()-defender:GetDamage(),handlers={}})
  __civmcpUnitAttack=r
  local armed=pcall(function()
+  wCheckEv({"CombatVisEnd"},"ATTACK_OBSERVER_UNAVAILABLE")
+  assert(CombatVisType.ATTACKER~=nil and CombatVisType.DEFENDER~=nil)
   local a,b=actor:GetComponentID(),defender:GetComponentID()
   assert(a.type==ComponentType.UNIT and a.player==owner and b.type==ComponentType.UNIT and b.player==r.targetOwner and scopeIndex(a.id) and scopeIndex(b.id))
   r.handler=function(data)
@@ -18,8 +20,9 @@ local function trackedAttack(token,owner,actor,defender,x,y,operation,params)
     if type(dst)=="table" and dst.componentType==b.type and dst.playerID==b.player and dst.componentID==b.id then r.combat=true else r.invalid=true end
    end
   end
-  r.handlers.CombatVisEnd=r.handler;Events.CombatVisEnd.Add(r.handler)
+  r.handlers.CombatVisEnd=r.handler;assert(wArm(r))
  end)
+ if not armed then wRetire(r);return nil end
  r.armed,r.entered=armed,true;r.returned=UnitManager.RequestOperation(actor,operation,params)~=false;return r.returned
 end
 '''
@@ -65,6 +68,8 @@ local ok,damage=pcall(function()
  {source}
  assert(PlayersVisibility[r.owner]:IsVisible({x},{y})==true and r.targetOwner~=r.owner)
  local tgt=Players[r.targetOwner]:GetUnits():FindID({defender});assert(tgt and tgt:GetOwner()==r.targetOwner and tgt:GetID()=={defender} and tgt:GetX()=={x} and tgt:GetY()=={y})
+ -- A visible tile can still contain an undetected submarine.
+ assert(PlayersVisibility[r.owner]:IsUnitVisible(tgt)==true)
  local after=tgt:GetMaxDamage()-tgt:GetDamage();assert(scopeIndex(after) and scopeIndex(r.preHP) and after<r.preHP and sameScope(r));return r.preHP-after
 end)
 if ok then {close};print("DETACHED_DAMAGE|{token}|{actor}|{x}|{y}|"..damage) end'''

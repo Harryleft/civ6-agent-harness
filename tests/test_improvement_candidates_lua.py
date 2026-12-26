@@ -89,3 +89,22 @@ end
 """)
     assert asyncio.run(state_for(conn).get_units())[0].valid_improvements == [improvement]
     assert conn.operations == []
+
+
+@pytest.mark.parametrize("permission,advertised", [
+    ("true", True), ("false", False), ("nil", False),
+    ("1", False), ('"true"', False), ("{}", False),
+])
+def test_route_candidate_requires_native_boolean_permission(permission, advertised):
+    conn = builder_conn("UNIT_MILITARY_ENGINEER")
+    conn.lua.execute(f"""
+GameInfo.UnitOperations={{UNITOPERATION_BUILD_ROUTE={{Hash=35}}}}
+UnitManager.CanStartOperation=function(_,op)
+ if op==35 then return {permission} end
+ return false
+end
+""")
+    unit = asyncio.run(state_for(conn).get_units())[0]
+    assert ("BUILD_ROUTE" in unit.valid_improvements) is advertised
+    assert unit.build_charges == 3
+    assert conn.operations == []

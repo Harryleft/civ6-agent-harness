@@ -26,15 +26,20 @@ local function promotionAvailable(u)
    local candidates=result and result[UnitCommandResults.PROMOTIONS]
    if type(candidates)~="table" then return nil end
    -- Match the detailed promotion query even when one valid option comes first.
-   local seen={}
+   local seen,available={},false
    for _,index in pairs(candidates) do
     if type(index)~="number" or index<0 or index%1~=0 or seen[index] then return nil end
     local promotion=GameInfo.UnitPromotions[index]
     if not promotion or promotion.Index~=index or type(promotion.UnitPromotionType)~="string"
      or promotion.UnitPromotionType=="" then return nil end
     seen[index]=true
+    -- Native candidate sets may still contain acquired choices (e.g. rock bands).
+    -- Match detailed promotion observations: unknown ownership is not permission.
+    local owned=u:GetExperience():HasPromotion(index)
+    if type(owned)~="boolean" then return nil end
+    if not owned then available=true end
    end
-   return next(seen)~=nil
+   return available
 end
 """
 LUA_CURRENT_RESEARCH = """

@@ -6,35 +6,44 @@ from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, fmt_num, j,
 
 _CTX = W_CORE + LUA_GAME_TERMINAL + LUA_TRADER_ROUTES + LUA_TRADE_PATH + '''
 local function integer(v) return wInt(v,0,"IDENTITY_OR_COUNT_UNAVAILABLE") end
-local function traderFor(owner,id) local u=wUnit(owner,id,"TRADER_ID_CHANGED",true);local row=GameInfo.Units[u:GetType()];assert(row and row.MakeTradeRoute==true,"NOT_A_TRADER");return u end
+-- Admirals need no trade-route capability for transfer. Keep native
+-- CanStartOperation as the authority for current city-target eligibility.
+local function actionUnitType(row,kind)
+ return row and (row.MakeTradeRoute==true or kind=="teleport" and row.UnitType=="UNIT_GREAT_ADMIRAL")
+end
+local function traderFor(owner,id,kind) local u=wUnit(owner,id,"TRADER_ID_CHANGED",true);assert(actionUnitType(GameInfo.Units[u:GetType()],kind),"NOT_A_TRADER");return u end
 local function cityAt(x,y) local c=CityManager.GetCityAt(x,y);assert(c and c:GetX()==x and c:GetY()==y,"CITY_UNAVAILABLE");return {id=integer(c:GetID()),owner=integer(c:GetOwner()),x=x,y=y} end
 local function sameCity(c) local now=cityAt(c.x,c.y);return now.id==c.id and now.owner==c.owner end
-local function traderIdentity(u)
+local function traderIdentity(u,kind)
  assert(u,"SELECTED_TRADER_UNAVAILABLE")
  local s={owner=integer(u:GetOwner()),id=integer(u:GetID()),unitType=integer(u:GetType()),x=integer(u:GetX()),y=integer(u:GetY())}
- assert(scopePlayer(s.owner),"SELECTED_OWNER_UNAVAILABLE");local row=GameInfo.Units[s.unitType];assert(row and row.MakeTradeRoute==true,"SELECTED_NOT_A_TRADER");return s
+ assert(scopePlayer(s.owner),"SELECTED_OWNER_UNAVAILABLE");local row=GameInfo.Units[s.unitType];assert(actionUnitType(row,kind),"SELECTED_NOT_A_TRADER")
+ if row.UnitType=="UNIT_GREAT_ADMIRAL" then
+  local gp=u:GetGreatPerson();s.individual=integer(gp:GetIndividual());s.class=integer(gp:GetClass())
+ end
+ return s
 end
-local function selectedTrader(u)
- local s=traderIdentity(u);s.moves,s.activity=u:GetMovesRemaining(),UnitManager.GetActivityType(u)
+local function selectedTrader(u,kind)
+ local s=traderIdentity(u,kind);s.moves,s.activity=u:GetMovesRemaining(),UnitManager.GetActivityType(u)
  assert(type(s.moves)=="number" and s.moves>0 and s.moves<math.huge and scopeInteger(ActivityTypes.ACTIVITY_AWAKE) and s.activity==ActivityTypes.ACTIVITY_AWAKE,"SELECTED_TRADER_NOT_READY")
  return s
 end
 local function eqMap(a,b,err) for k,v in pairs(a) do assert(b[k]==v,err) end end
 local function anotherTraderOwnsChooser(r)
- local s=selectedTrader(UI.GetHeadSelectedUnit());assert(s.owner==r.owner and s.id~=r.unit,"CHOOSER_NOT_ANOTHER_OWNED_TRADER")
- eqMap(s,selectedTrader(UnitManager.GetUnit(s.owner,s.id%65536)),"SELECTED_TRADER_INCONSISTENT")
- eqMap(s,selectedTrader(Players[s.owner]:GetUnits():FindID(s.id)),"SELECTED_TRADER_INCONSISTENT")
+ local s=selectedTrader(UI.GetHeadSelectedUnit(),r.kind);assert(s.owner==r.owner and s.id~=r.unit,"CHOOSER_NOT_ANOTHER_OWNED_TRADER")
+ eqMap(s,selectedTrader(UnitManager.GetUnit(s.owner,s.id%65536),r.kind),"SELECTED_TRADER_INCONSISTENT")
+ eqMap(s,selectedTrader(Players[s.owner]:GetUnits():FindID(s.id),r.kind),"SELECTED_TRADER_INCONSISTENT")
  assert(cityAt(s.x,s.y).owner==r.owner,"SELECTED_TRADER_CITY_NOT_OWNED")
  for _,rt in ipairs(routesFor(r.owner)) do assert(rt.TraderUnitID~=s.id,"SELECTED_TRADER_HAS_ROUTE") end
- eqMap(s,selectedTrader(UI.GetHeadSelectedUnit()),"SELECTION_CHANGED");assert(UI.GetInterfaceMode()==r.chooser,"CHOOSER_CHANGED");return true
+ eqMap(s,selectedTrader(UI.GetHeadSelectedUnit(),r.kind),"SELECTION_CHANGED");assert(UI.GetInterfaceMode()==r.chooser,"CHOOSER_CHANGED");return true
 end
 local function currentChooserOwner(r)
- local sel=traderIdentity(UI.GetHeadSelectedUnit())
+ local sel=traderIdentity(UI.GetHeadSelectedUnit(),r.kind)
  if sel.owner==r.owner and sel.id==r.unit then
-  assert(sel.unitType==r.unitType,"ORIGINAL_SELECTED_TYPE_CHANGED")
-  eqMap(sel,traderIdentity(UnitManager.GetUnit(r.owner,r.unit%65536)),"ORIGINAL_SELECTION_INCONSISTENT")
-  eqMap(sel,traderIdentity(Players[r.owner]:GetUnits():FindID(r.unit)),"ORIGINAL_SELECTION_INCONSISTENT")
-  eqMap(sel,traderIdentity(UI.GetHeadSelectedUnit()),"ORIGINAL_SELECTION_INCONSISTENT")
+  assert(sel.unitType==r.unitType and sel.individual==r.individual and sel.class==r.class,"ORIGINAL_SELECTED_TYPE_CHANGED")
+  eqMap(sel,traderIdentity(UnitManager.GetUnit(r.owner,r.unit%65536),r.kind),"ORIGINAL_SELECTION_INCONSISTENT")
+  eqMap(sel,traderIdentity(Players[r.owner]:GetUnits():FindID(r.unit),r.kind),"ORIGINAL_SELECTION_INCONSISTENT")
+  eqMap(sel,traderIdentity(UI.GetHeadSelectedUnit(),r.kind),"ORIGINAL_SELECTION_INCONSISTENT")
   return "original"
  end
  assert(anotherTraderOwnsChooser(r));return "other"
@@ -47,7 +56,11 @@ local function originalRouteEntities(r)
  local unit=obs(function() return UnitManager.GetUnit(r.owner,r.unit%65536) end,{id=r.unit,owner=r.owner,unitType=r.unitType},uSpec)
  for _,c in ipairs({r.origin,r.destination}) do obs(function() return CityManager.GetCityAt(c.x,c.y) end,c,cSpec) end
  assert(known and not r.invalid,"ORIGINAL_IDENTITY_CHANGED_OR_UNAVAILABLE")
- local row=GameInfo.Units[r.unitType];assert(row and row.MakeTradeRoute==true,"NOT_A_TRADER");return unit
+ assert(actionUnitType(GameInfo.Units[r.unitType],r.kind),"NOT_A_TRADER")
+ if r.individual~=nil then
+  local gp=unit:GetGreatPerson();assert(integer(gp:GetIndividual())==r.individual and integer(gp:GetClass())==r.class,"GREAT_PERSON_ID_CHANGED")
+ end
+ return unit
 end
 '''
 
@@ -59,14 +72,14 @@ local ok,r=pcall(function()
  assert(__civmcpTraderAction==nil or type(__civmcpTraderAction)=="table","RECEIPT_STORAGE_UNAVAILABLE")
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  local owner=Game.GetLocalPlayer();local scope=wScope(owner)
- local unit=traderFor(owner,{unit_id});local initial=traderIdentity(unit)
+ local unit=traderFor(owner,{unit_id},kind);local initial=traderIdentity(unit,kind)
  local origin,destination=cityAt(initial.x,initial.y),cityAt({x},{y})
  assert(origin.owner==owner,"ORIGIN_NOT_OWNED");assert(origin.owner~=destination.owner or origin.id~=destination.id,"ALREADY_AT_DESTINATION")
  local function checkRequest()
   assert(not gameTerminal(owner),"GAME_OVER")
   assert(GameConfiguration.IsPaused()==false and Players[owner]:IsTurnActive()==true,"INACTIVE_TURN")
-  local current=traderFor(owner,{unit_id})
-  eqMap(initial,traderIdentity(current),"TRADER_CHANGED")
+  local current=traderFor(owner,{unit_id},kind)
+  eqMap(initial,traderIdentity(current,kind),"TRADER_CHANGED")
   assert(sameCity(origin) and sameCity(destination),"CITY_CHANGED")
   for _,rt in ipairs(routesFor(owner)) do assert(rt.TraderUnitID~={unit_id},"TRADER_ALREADY_HAS_ROUTE") end
   if kind=="trade_route" then
@@ -88,7 +101,7 @@ local ok,r=pcall(function()
  local operation,params=checkRequest()
  assert(type(UnitManager.RequestOperation)=="function","OPERATION_UNAVAILABLE")
  local function checkOperation()
-  assert(UnitManager.CanStartOperation(traderFor(owner,initial.id),operation,nil,params)==true,"CANNOT_START_OPERATION")
+  assert(UnitManager.CanStartOperation(traderFor(owner,initial.id,kind),operation,nil,params)==true,"CANNOT_START_OPERATION")
   if kind=="trade_route" then
    assert(tradePath(Game.GetTradeManager(),owner,origin.id,origin.x,origin.y,destination.owner,destination.id,destination.x,destination.y),"TRADE_PATH_UNAVAILABLE")
   end
@@ -107,13 +120,14 @@ local ok,r=pcall(function()
  assert(UI.IsGameCoreBusy()==false and sameScope(scope),"SCOPE_CHANGED_OR_BUSY")
  scope.token,scope.kind,scope.unit,scope.unitType=token,kind,{unit_id},initial.unitType
  scope.chooser,scope.selection,scope.origin,scope.destination=chooser,selection,origin,destination
+ scope.individual,scope.class=initial.individual,initial.class
  scope.params,scope.operation=verified,operation
  return scope
 end)
 if not ok then print("ERR:TRADER_REFUSED|"..tostring(r));print("{SENTINEL}");return end
 if not (__civmcpTraderAction and __civmcpTraderAction.token==token) then
  __civmcpTraderAction=r;r.entered=true
- local response=UnitManager.RequestOperation(traderFor(r.owner,r.unit),r.operation,r.params)
+ local response=UnitManager.RequestOperation(traderFor(r.owner,r.unit,r.kind),r.operation,r.params)
  r.returned=response==nil or response==true
  if not r.returned then print("MAYBE:TRADER_RESPONSE_UNCONFIRMED");print("{SENTINEL}");return end
  r.cleanupOK,r.cleanupError=pcall(function()
@@ -206,4 +220,4 @@ def parse_trader_confirmation(lines: list[str], token: str, kind: str, unit_id: 
     suffix = f"|moves_remaining:{moves}"
     if kind == "trade_route":
         return f"TRADE_ROUTE_STARTED|unit:{unit_id}|{row[4]}|{row[6]}|Route established; future yields not yet earned.{suffix}|route_eligibility:confirmed_at_submission"
-    return f"TELEPORTED|unit:{unit_id}|{row[4]}|{row[5]}|Trader relocated; no trade route started.{suffix}|route_eligibility:unchecked"
+    return f"TELEPORTED|unit:{unit_id}|{row[4]}|{row[5]}|Unit relocated; no trade route started.{suffix}|route_eligibility:unchecked"

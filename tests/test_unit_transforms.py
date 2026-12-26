@@ -13,6 +13,8 @@ class TransformConn(ReadyConn):
         super().__init__()
         self.lose_reply = False
         self.lua.execute('''
+GameConfiguration.IsPaused=function()return false end
+Players[0].IsTurnActive=function()return true end
 balance,cost,targetType=100,25,2
 u=units[196608];u.type=1;u.damage=30
 u.GetType=function(self) return self.type end

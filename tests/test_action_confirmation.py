@@ -49,11 +49,11 @@ async def no_dismiss():
 
 
 def test_found_city_waits_for_owned_city_without_resending():
-    engine = Engine(writes=[["OK:FOUNDED|19,17"]], reads=[["OK:NO_CITY"], ["CITY_EXISTS|owner:0|city:65536"]])
+    engine = Engine(writes=[["OK:FOUND_REQUESTED|19,17|unit:851968"]], reads=[["OK:NO_CITY", "FOUND_UNIT|851968|present"], ["CITY_EXISTS|owner:0|city:65536", "FOUND_UNIT|851968|absent"]])
     state = GameState(engine)
     state.dismiss_popup = no_dismiss
     result = asyncio.run(state.found_city(0))
-    assert result == "FOUNDED|19,17"
+    assert result == "FOUNDED|19,17|unit:851968|city:65536|original_unit:absent"
     assert len(engine.submissions) == 1
 
 
@@ -118,7 +118,7 @@ def test_identity_refresh_does_not_clear_unknown_lifecycle_or_action():
 
 
 def test_wrong_owner_city_does_not_confirm_founding():
-    engine = Engine(writes=[["OK:FOUNDED|19,17"]], reads=[["CITY_EXISTS|owner:1"], ConnectionError("lost")])
+    engine = Engine(writes=[["OK:FOUND_REQUESTED|19,17|unit:851968"]], reads=[["CITY_EXISTS|owner:1"], ConnectionError("lost")])
     state = GameState(engine)
     state.dismiss_popup = no_dismiss
     assert "OUTCOME_UNKNOWN" in asyncio.run(state.found_city(0))
@@ -235,7 +235,7 @@ def test_stopped_receipt_keeps_all_native_facts_once(native, marker):
     ["diagnostic: expected CITY_EXISTS|owner:0 but lookup failed"],
 ])
 def test_founding_observation_must_unambiguously_identify_our_city(rows):
-    engine = Engine(writes=[["OK:FOUNDED|19,17"]], reads=[rows, ConnectionError("no further observation")])
+    engine = Engine(writes=[["OK:FOUND_REQUESTED|19,17|unit:851968"]], reads=[rows, ConnectionError("no further observation")])
     state = GameState(engine)
     state.dismiss_popup = no_dismiss
     result = asyncio.run(state.found_city(0))

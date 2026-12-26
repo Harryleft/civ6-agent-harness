@@ -3,7 +3,7 @@ import asyncio
 import pytest
 
 from test_unit_readiness import ReadyConn
-from civ_api import GameState
+from civ_api import GameState, patch_runtime
 
 
 class PillageConn(ReadyConn):
@@ -11,6 +11,7 @@ class PillageConn(ReadyConn):
         super().__init__()
         self.lua.execute('''
 units[196608].x=19;units[196608].y=17
+units[196608].GetType=function() return 1 end
 units[196608].GetX=function(self) return self.x end
 units[196608].GetY=function(self) return self.y end
 GameInfo.UnitOperations.UNITOPERATION_PILLAGE={Hash=13}
@@ -105,3 +106,94 @@ def test_native_failure_after_entry_preserves_owned_attempt_until_damage_is_obse
     conn.lua.execute('fail_request=false;improvement_pillaged=true')
     assert (asyncio.run(state.confirm_pending_action())).startswith('PILLAGED')
     assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize("change", [
+    "improvement=5", "improvement_pillaged=true", "plot_owner=2",
+    "units[196608].x=20", "units[196608].id=262144",
+    "units[196608].GetType=function() return 2 end", "units[196608].GetOwner=function()return 1 end",
+    "units[196608]=nil;addUnit(262144,true,0,0)",
+    "turn=turn+1", "seed=seed+1", "busy=true", "at_war=false", "at_war=nil",
+])
+def test_pillage_rechecks_target_after_native_eligibility(change, monkeypatch):
+    patch_runtime(monkeypatch, "game_state.ACTION_CONFIRM_TIMEOUT", .01)
+    patch_runtime(monkeypatch, "game_state.ACTION_CONFIRM_INTERVAL", .001)
+    conn = PillageConn()
+    conn.lua.execute("""
+local check=UnitManager.CanStartOperation
+local calls=0
+UnitManager.CanStartOperation=function(...)
+ calls=calls+1
+ if calls==2 then CHANGE end
+ return check(...)
+end
+""".replace('CHANGE', change))
+    state = GameState(conn)
+    result = asyncio.run(state.pillage_unit(196608))
+    assert conn.lua.eval("#submissions") == 0, result
+    assert "PILLAGE_REFUSED" in result
+    assert result.outcome["status"] == "not_submitted"
+    assert state.pending_action_summary is None
+
+
+@pytest.mark.parametrize('change', [
+    'turn=42', 'seed=99', 'busy=true',
+    'units[196608].id=262144',
+    'units[196608].x=20',
+    'units[196608].GetOwner=function() return 1 end',
+    'units[196608]=nil',
+    'units[196608].GetType=function() return 72 end',
+])
+def test_damage_read_cannot_confirm_after_actor_or_scope_changes(change, monkeypatch):
+    patch_runtime(monkeypatch, "game_state.ACTION_CONFIRM_TIMEOUT", .01)
+    patch_runtime(monkeypatch, "game_state.ACTION_CONFIRM_INTERVAL", .001)
+    conn = PillageConn()
+    conn.lua.execute('deferred=true')
+    game = GameState(conn)
+    submitted = asyncio.run(game.pillage_unit(196608))
+    assert submitted.outcome['status'] == 'unknown'
+    conn.lua.execute('plot.IsImprovementPillaged=function() ' + change + ';return true end')
+    result = asyncio.run(game.confirm_pending_action(wait=False))
+    assert result.outcome['status'] == 'unknown', result
+    assert game.pending_action_summary is not None
+    assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('layer', ['improvement', 'district', 'building'])
+def test_pillage_confirms_exact_damage_layer_without_consuming_actor_or_claiming_yields(layer):
+    conn = PillageConn()
+    if layer == 'district':
+        conn.lua.execute("improvement=-1;district_type=2;pillage_layer='district'")
+    elif layer == 'building':
+        conn.lua.execute('improvement=-1;district_type=2;buildings[9]=false;pillage_layer=9')
+    game = GameState(conn)
+    result = asyncio.run(game.pillage_unit(196608))
+    assert result.outcome['status'] == 'confirmed'
+    assert f'damaged:{layer}:' in result and 'yields not measured' in result
+    assert game.pending_action_summary is None
+    assert conn.lua.eval('#submissions==1 and units[196608]:GetType()==1 and units[196608].moves==0')
+
+
+@pytest.mark.parametrize('change', [
+    'units[196608].GetType=function()return 2 end',
+    'units[196608].x=20',
+])
+def test_final_pillage_target_getter_cannot_rebind_actor(change, monkeypatch):
+    patch_runtime(monkeypatch, "game_state.ACTION_CONFIRM_TIMEOUT", .01)
+    patch_runtime(monkeypatch, "game_state.ACTION_CONFIRM_INTERVAL", .001)
+    conn = PillageConn()
+    conn.lua.execute("""
+local read=plot.IsImprovementPillaged
+local calls=0
+plot.IsImprovementPillaged=function(...)
+ calls=calls+1
+ local damaged=read(...)
+ if calls==4 then CHANGE end
+ return damaged
+end
+""".replace('CHANGE', change))
+    state = GameState(conn)
+    result = asyncio.run(state.pillage_unit(196608))
+    assert result.outcome['status'] == 'not_submitted', result
+    assert conn.lua.eval('#submissions') == 0
+    assert state.pending_action_summary is None

@@ -129,11 +129,12 @@ def test_invalid_or_reused_actor_identity_cannot_get_bound_estimate(args):
     assert result['status']=='unknown' and conn.previews==[] and conn.operations==[]
 
 
-def test_original_city_center_component_is_bound_for_native_into_preview():
+@pytest.mark.parametrize("hp", [175, 0])
+def test_original_city_center_component_is_bound_for_native_into_preview(hp):
     conn=PreviewConn();conn.lua.execute('''
 GameInfo.Districts.DISTRICT_CITY_CENTER={Index=7};DefenseTypes={DISTRICT_GARRISON=0}
 local district={GetType=function()return 7 end,GetComponentID=function()return {player=2,id=9,type=1}end,
- GetMaxDamage=function()return 200 end,GetDamage=function()return 25 end}
+ GetMaxDamage=function()return 200 end,GetDamage=function()return 200-cityHP end}
 city={GetOwner=function()return 2 end,GetID=function()return 65539 end,GetX=function()return 19 end,GetY=function()return 16 end,
  GetDistricts=function()return {Members=function()local done=false;return function()if not done then done=true;return 1,district end end end}end}
 CityManager.GetCityAt=function()return city end
@@ -144,9 +145,10 @@ CombatManager.SimulateAttackInto=function(a,mode,tx,ty)
   defender={id={player=2,id=9,type=1},strength=40,modifier=2,damage=31}}
 end
 ''')
+    conn.lua.globals().cityHP = hp
     result,state=preview(conn)
     assert result['status']=='estimated' and result['target']['kind']=='city'
-    assert result['target']['id']==65539 and result['target']['hp']==175
+    assert result['target']['id']==65539 and result['target']['hp']==hp
     assert result['target']['component']=={'player':2,'id':9,'type':1}
     assert conn.previews==['CityMelee'] and conn.operations==[] and state.pending_action_summary is None
 

@@ -76,6 +76,15 @@ def observe(conn, unit_id=1441796):
     return result, state
 
 
+def test_promotion_identity_uses_the_standard_unit_type_accessor():
+    result, _ = observe(PromotionReadConn("""
+unit.GetType=unit.GetUnitType;unit.GetUnitType=nil
+GameInfo.Units[7].UnitType='UNIT_LAHORE_NIHANG'
+"""))
+    assert result.unit_type == "UNIT_LAHORE_NIHANG"
+    assert result.current_candidates == [14, 15, 16]
+
+
 def test_owned_promotion_is_shown_without_claiming_it_is_selectable():
     result, _ = observe(PromotionReadConn("has[14]=true"))
     assert result.promotions[0].has_promotion is True

@@ -151,6 +151,21 @@ end
     return conn
 
 
+@pytest.mark.parametrize("wake", [True, False])
+def test_task_refuses_reused_slot_at_registration_before_entry(wake):
+    conn = wake_connection() if wake else TaskConn()
+    event = "UnitCommandStarted" if wake else "UnitOperationStarted"
+    conn.lua.execute(f"""
+u.id=0
+local add=Events.{event}.Add
+Events.{event}.Add=function(f) add(f);u.id=65536 end
+""")
+    state = GameState(conn)
+    result = asyncio.run(state.wake_unit(0) if wake else state.heal_unit(0))
+    assert "UNIT_TASK_REFUSED" in result and result.outcome["status"] == "not_submitted"
+    assert conn.lua.eval("#submissions") == 0 and state.pending_action_summary is None
+
+
 def test_wake_uses_native_command_and_confirms_selected_units_activity():
     conn=wake_connection();state=GameState(conn);ctx=make_ctx();app_of(ctx).game=state
     result=asyncio.run(server.unit_action(ctx,196608,'wake'))
@@ -159,6 +174,41 @@ def test_wake_uses_native_command_and_confirms_selected_units_activity():
     result=asyncio.run(server.unit_action(ctx,196608,'wake'))
     assert result.startswith('ALREADY_AWAKE|') and result.outcome['data']['submitted'] is False
     assert conn.lua.eval('#submissions')==1
+
+
+@pytest.mark.parametrize('wake', [False, True], ids=['explore', 'wake'])
+@pytest.mark.parametrize('fault', ['native_false', 'generation_zero_recycled'])
+def test_task_confirmation_preserves_native_refusal_and_exact_generation(wake, fault):
+    conn = wake_connection() if wake else TaskConn()
+    method = 'RequestCommand' if wake else 'RequestOperation'
+    if fault == 'native_false':
+        conn.lua.execute(f'local submit=UnitManager.{method};UnitManager.{method}=function(...) submit(...);return false end')
+        unit_id = 196608
+    else:
+        conn.lua.execute('u.id=0;deferred=true')
+        unit_id = 0
+    state = GameState(conn)
+    async def action():
+        return await (state.wake_unit(unit_id) if wake else state.automate_explore(unit_id))
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(action())
+    if fault == 'generation_zero_recycled':
+        conn.lua.execute(('completeWake()' if wake else 'applyTask(20)') + ';u.id=65536')
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(action())
+    assert conn.lua.eval('#submissions') == 1
+    assert state.pending_action_summary is not None
+
+
+@pytest.mark.parametrize('wake', [False, True], ids=['explore', 'wake'])
+@pytest.mark.parametrize('answer', ['nil', '0', '"false"', '{}'])
+def test_task_unknown_eligibility_is_distinct_from_native_refusal(wake, answer):
+    conn = wake_connection() if wake else TaskConn()
+    method = 'CanStartCommand' if wake else 'CanStartOperation'
+    conn.lua.execute(f'UnitManager.{method}=function() return {answer} end')
+    state = GameState(conn)
+    result = asyncio.run(state.wake_unit(196608) if wake else state.automate_explore(196608))
+    assert 'ELIGIBILITY_UNKNOWN' in result, result
+    assert result.outcome['status'] == 'not_submitted'
+    assert conn.lua.eval('#submissions') == 0 and state.pending_action_summary is None
 
 
 def test_wake_ignores_other_unit_events_and_does_not_grant_exhausted_unit_moves():

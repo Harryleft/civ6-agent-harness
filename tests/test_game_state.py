@@ -531,11 +531,12 @@ class TestMoveUnit:
     the unit actually moved, stopped mid-path, or never left — and why."""
 
 
-    def test_unit_that_never_moved_gets_a_blocked_diagnosis(self):
+    def test_terrain_hint_does_not_finalize_a_move_before_position_changes(self):
         gs, _ = _gs(
             [
                 ("write", ["OK:MOVING_TO|12,20|from:10,20"]),
                 ("write", ["POS|10|20|moves:2|busy:false", "DIAG|MOUNTAIN|impassable mountain"]),
+                ("write", ["POS|12|20|moves:1|busy:false"]),
             ]
         )
         gs.dismiss_popup = _no_dismiss
@@ -544,7 +545,8 @@ class TestMoveUnit:
             return await gs.move_unit(1, 12, 20)
 
         result = run(go())
-        assert "|BLOCKED (impassable mountain)" in result
+        assert "now_at:12,20" in result and "BLOCKED" not in result
+        assert gs.pending_action_summary is None
 
     def test_popup_dismiss_failure_does_not_block_the_move(self):
         gs, _ = _gs(

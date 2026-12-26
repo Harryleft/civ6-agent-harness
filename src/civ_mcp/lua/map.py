@@ -247,9 +247,17 @@ if not allowed then
  if readMoves and moves==0 then reason=reason.." The unit has 0 movement points. Recheck this tile next turn." end
  {_bail_lua('"ERR:CANNOT_FOUND|"..reason')}
 end
-local x,y=unit:GetX(),unit:GetY()
-UnitManager.RequestOperation(unit,UnitOperationTypes.FOUND_CITY)
-print("OK:FOUNDED|"..x..","..y)""")
+local x,y,originalID=unit:GetX(),unit:GetY(),unit:GetID()
+local plot=Map.GetPlot(x,y)
+local readCity,isCity=pcall(function() return plot:IsCity() end)
+if not readCity or type(isCity)~="boolean" then
+ {_bail("ERR:FOUND_ELIGIBILITY_UNKNOWN|Could not establish the founding tile has no city. No founding request was submitted.")}
+end
+if isCity then {_bail("ERR:FOUND_CITY_ALREADY_EXISTS|No founding request was submitted.")} end
+if UnitManager.RequestOperation(unit,UnitOperationTypes.FOUND_CITY)==false then
+ {_bail("ERR:OUTCOME_UNKNOWN|Native founding request returned false after entry.")}
+end
+print("OK:FOUND_REQUESTED|"..x..","..y.."|unit:"..originalID)""")
 
 
 def build_verify_city_at(x: int, y: int) -> str:
@@ -834,10 +842,37 @@ def parse_revealed_tiles_seed(lines: list[str]) -> set[tuple[int, int]]:
 
 
 def founded_city_query(receipt: str) -> str:
-    match = re.fullmatch(r"FOUNDED\|(-?\d+),(-?\d+)", receipt)
-    if not match: raise ValueError("founding position unconfirmed")
-    return build_verify_city_at(int(match[1]), int(match[2]))
+    match = re.fullmatch(r"FOUND_REQUESTED\|([0-9]+),([0-9]+)\|unit:([0-9]+)", receipt)
+    if not match: raise ValueError("founding position or original unit identity unconfirmed")
+    x, y, unit_id = map(int, match.groups())
+    # One GameCore read verifies the destination and the exact original unit.
+    # An empty city plot or an absent unit alone never proves founding.
+    return end_lua(LUA_INT + f'''local me=Game.GetLocalPlayer()
+local plot=Map.GetPlot({x},{y})
+local cityID=nil
+if plot and plot:IsCity()==true and plot:GetOwner()==me then
+ for _,city in Players[me]:GetCities():Members() do
+  if city:GetX()=={x} and city:GetY()=={y} and city:GetOwner()==me then
+   if cityID~=nil then {_bail("ERR:FOUND_CITY_AMBIGUOUS")} end
+   cityID=city:GetID()
+  end
+ end
+end
+if cityID~=nil then print("CITY_EXISTS|owner:"..me.."|city:"..cityID) else print("NO_CITY") end
+local original=Players[me]:GetUnits():FindID({unit_id})
+local originalID=original and original:GetID()
+if original and (not integer(originalID) or originalID<0) then
+ {_bail("ERR:FOUND_UNIT_ID_UNKNOWN")}
+end
+print("FOUND_UNIT|{unit_id}|"..((originalID=={unit_id}) and "present" or "absent"))''')
 
 
 def confirm_founded_city(rows: list[str], receipt: str, owner: int) -> str | None:
-    return receipt if receipt and _observed_city_owner(rows) == owner else None
+    match = re.fullmatch(r"FOUND_REQUESTED\|([0-9]+),([0-9]+)\|unit:([0-9]+)", receipt)
+    if not match or _observed_city_owner(rows) != owner: return None
+    units = [r for r in rows if r.startswith("FOUND_UNIT|")]
+    cities = [r.removeprefix("OK:") for r in rows if r.removeprefix("OK:").startswith("CITY_EXISTS|")]
+    if units != [f"FOUND_UNIT|{match[3]}|absent"] or len(cities) != 1: return None
+    city = re.fullmatch(r"CITY_EXISTS\|owner:[0-9]+\|city:([0-9]+)", cities[0])
+    if city is None: return None
+    return f"FOUNDED|{match[1]},{match[2]}|unit:{match[3]}|city:{city[1]}|original_unit:absent"

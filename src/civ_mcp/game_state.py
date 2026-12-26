@@ -911,7 +911,7 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             setup=lambda scope, _t: (_plan(
                 "found", ("unit", unit_index), lq.build_unit_position_query(unit_index),
                 lambda rows, receipt: map_queries.confirm_founded_city(rows, receipt, scope.owner),
-                context="read", tool="unit_action", entrypoint="found_city", accepted=("FOUNDED|",),
+                context="read", tool="unit_action", entrypoint="found_city", accepted=("FOUND_REQUESTED|",),
                 prepare_confirmation=lambda receipt, _: map_queries.founded_city_query(receipt), probe_without_ack=False,
             ), lq.build_found_city(unit_index)),
         )

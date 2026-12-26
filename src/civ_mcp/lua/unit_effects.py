@@ -65,12 +65,15 @@ local function condemnTarget(owner,x,y)
    assert(entry,"TARGET_TYPE_UNAVAILABLE")
    assert(type(entry.TrackReligion)=="boolean","TARGET_TYPE_UNAVAILABLE")
    if entry.TrackReligion==true then
-    assert(type(entry.ReligiousStrength)=="number" and entry.ReligiousStrength>0
+    -- Tracking religion does not make a Warrior Monk a condemnable unit.
+    assert(type(entry.ReligiousStrength)=="number" and entry.ReligiousStrength>=0
      and entry.ReligiousStrength<math.huge,"TARGET_TYPE_UNAVAILABLE")
-    assert(target==nil,"AMBIGUOUS_RELIGIOUS_TARGET")
-    target={owner=other,id=count(unit:GetID()),unitType=count(unit:GetType()),religion=count(unit:GetReligionType()),
-     x=unit:GetX(),y=unit:GetY()}
-    assert(target.religion>0 and target.x==x and target.y==y,"TARGET_IDENTITY_UNAVAILABLE")
+    if entry.ReligiousStrength>0 then
+     assert(target==nil,"AMBIGUOUS_RELIGIOUS_TARGET")
+     target={owner=other,id=count(unit:GetID()),unitType=count(unit:GetType()),religion=count(unit:GetReligionType()),
+      x=unit:GetX(),y=unit:GetY()}
+     assert(target.religion>0 and target.x==x and target.y==y,"TARGET_IDENTITY_UNAVAILABLE")
+    end
    end
   end
  end
@@ -200,6 +203,7 @@ local ok,r=pcall(function()
   local info=GameInfo.Units[r.unitType]
   assert(info and info.UnitType=="UNIT_APOSTLE" and info.LaunchInquisition==true,"NOT_AN_ELIGIBLE_APOSTLE")
   r.religion=count(unit:GetReligionType())
+  r.charges=count(unit:GetSpreadCharges());assert(r.charges>0,"NO_CHARGES")
   local religion=Players[owner]:GetReligion()
   r.created={core_religion if core_religion is not None else 'nil'}
   assert(scopeIndex(r.created) and r.created>0 and r.religion==r.created
@@ -245,7 +249,9 @@ local ok,r=pcall(function()
  else
   local gp=unit:GetGreatPerson()
   r.individual=count(gp:GetIndividual());r.class=count(gp:GetClass())
-  r.charges=count(gp:GetActionCharges());r.mode="great_person"
+  -- Cultural creation uses work evidence; ActionCharges is not a creation count.
+  if not culturalUnits[GameInfo.Units[r.unitType].UnitType] then r.charges=count(gp:GetActionCharges()) end
+  r.mode="great_person"
   if GameInfo.Units[r.unitType].UnitType=="UNIT_GREAT_PROPHET" then
    r.mode="prophet"
    local religion=Players[owner]:GetReligion()
@@ -322,7 +328,7 @@ end
 local armed=wArm(r)
 if not armed then wRetire(r);print("ERR:UNIT_EFFECT_REFUSED|OBSERVER_UNAVAILABLE");print("{SENTINEL}");return end
 local resolvedUnit
-if r.mode=="condemn" or r.mode=="spread" or r.mode=="inquisition" or r.mode=="great_work" then
+if r.mode=="condemn" or r.mode=="spread" or r.mode=="inquisition" or r.mode=="great_work" or r.mode=="great_person" or r.mode=="prophet" then
  local entryOK,actor=pcall(function()
   if r.mode=="inquisition" then
    local known,current,owned=inquisitionFacts(r)
@@ -331,6 +337,7 @@ if r.mode=="condemn" or r.mode=="spread" or r.mode=="inquisition" or r.mode=="gr
    known,current,owned=inquisitionFacts(r)
    local scopeKnown=sameScope(r)
    assert(known and current and owned and scopeKnown)
+   assert(current:GetSpreadCharges()==r.charges and owned:GetSpreadCharges()==r.charges,"CHARGES_CHANGED_OR_UNKNOWN")
    return current
   end
   local actor=effectUnit(r.owner,r.id)
@@ -339,15 +346,40 @@ if r.mode=="condemn" or r.mode=="spread" or r.mode=="inquisition" or r.mode=="gr
    local gp=actor:GetGreatPerson()
    assert(gp:GetIndividual()==r.individual and gp:GetClass()==r.class,"GREAT_WORK_ACTOR_CHANGED")
    assert(UnitManager.CanStartCommand(actor,r.command,false,true)==true,"CANNOT_ACTIVATE")
+  elseif r.mode=="great_person" then
+   -- Observer registration and permission reads can outlive the initial facts.
+   -- Bind the submitted command to the same individual and unspent charges.
+   assert(UnitManager.CanStartCommand(actor,r.command,false,true)==true,"CANNOT_ACTIVATE")
+   actor=effectUnit(r.owner,r.id)
+   assert(sameEffectEntity(r,actor,r))
+   local gp=actor:GetGreatPerson()
+   assert(gp:GetIndividual()==r.individual and gp:GetClass()==r.class
+    and count(gp:GetActionCharges())==r.charges,"GREAT_PERSON_ACTOR_CHANGED")
+   assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
+  end
+  if r.mode=="prophet" then
+   -- Founding uses the current plot, including native alternatives to a Holy Site.
+   -- Recheck after observers are installed; the preflight actor may have changed.
+   assert(actor:GetMovesRemaining()>0 and UnitManager.CanStartOperation(actor,r.operation,nil,r.params,true)==true,"CANNOT_OPERATE")
+   local gp=actor:GetGreatPerson()
+   assert(sameEffectEntity(r,actor,r) and gp:GetIndividual()==r.individual
+    and gp:GetClass()==r.class and gp:GetActionCharges()==r.charges,"PROPHET_IDENTITY_CHANGED")
+   local religion=Players[r.owner]:GetReligion()
+   assert(religion:GetReligionTypeCreated()==r.created and religion:GetNumBeliefsEarned()==r.beliefs,"FOUNDING_STATE_CHANGED")
   end
   if r.mode=="spread" then
    local city=CityManager.GetCityAt(r.city.x,r.city.y)
-   assert(city and sameEffectEntity(r,city,r.city) and pressure(city,r.religion)==r.pressure)
+   assert(city and sameEffectEntity(r,city,r.city))
    if r.expectedTarget then
     local target=boundSpreadTarget(actor,r.operation,r.expectedTarget.x,r.expectedTarget.y)
     assert(sameEffectEntity(r,target,r.city))
    end
-   assert(sameEffectEntity(r,actor,r) and sameEffectEntity(r,city,r.city))
+   -- Eligibility and charges can change while the receipt observers are armed.
+   -- Bind the submitted action to the same spread baseline used for confirmation.
+   assert(UnitManager.CanStartOperation(actor,r.operation,nil,false,OperationResultsTypes.NO_TARGETS)==true,"CANNOT_OPERATE")
+   assert(count(actor:GetSpreadCharges())==r.charges,"SPREAD_CHARGES_CHANGED")
+   assert(actor:GetMovesRemaining()>0 and UI.IsGameCoreBusy()==false,"CANNOT_OPERATE")
+   assert(sameEffectEntity(r,actor,r) and sameEffectEntity(r,city,r.city) and pressure(city,r.religion)==r.pressure)
   end
   assert(sameScope(r))
   return actor
@@ -387,10 +419,21 @@ local ok,detail,target=pcall(function()
   reason="INGAME_UNIT_OR_RELIGION_UNKNOWN";assert(known)
   reason="CORE_BUSY_OR_UNKNOWN";assert(busyOK and busy==false)
   reason="REQUEST_NOT_RETURNED";assert(r.entered==true and r.returned==true)
-  reason="STARTED_OR_REMOVED_EVENT_MISSING";assert(r.started==true and r.removed==true)
-  reason="DUAL_UNIT_ABSENCE_UNCONFIRMED";assert(native==nil and owned==nil)
-  print("INQUISITION_INGAME_WITNESS|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.created.."|"..r.civ.."|"..string.format("%.0f",r.seed).."|"..string.format("%.0f",r.turn).."|events+absent")
-  return "apostle:removed","at:"..r.x..","..r.y
+  reason="STARTED_EVENT_MISSING";assert(r.started==true)
+  local detail,witness="apostle:removed","events+absent"
+  if native==nil and owned==nil then
+   reason="REMOVED_EVENT_MISSING";assert(r.removed==true)
+  else
+   -- POLICY_INQUISITION can spend one charge while leaving the apostle alive.
+   -- Keep dual identity checks and the GameCore false->true flag proof.
+   reason="DUAL_UNIT_CHARGE_UNCONFIRMED"
+   assert(native and owned and not r.removed and r.charges>1)
+   local remaining=count(native:GetSpreadCharges())
+   assert(remaining==r.charges-1 and owned:GetSpreadCharges()==remaining)
+   detail="charges:"..r.charges.."->"..remaining;witness="event+"..detail
+  end
+  print("INQUISITION_INGAME_WITNESS|"..r.token.."|"..r.id.."|"..r.owner.."|"..r.created.."|"..r.civ.."|"..string.format("%.0f",r.seed).."|"..string.format("%.0f",r.turn).."|"..witness)
+  return detail,"at:"..r.x..","..r.y
  end
  reason="SCOPE_CHANGED";assert(scopeKnown)
  reason="REQUEST_NOT_RETURNED";assert(r.entered==true and r.returned==true)
@@ -411,6 +454,16 @@ local ok,detail,target=pcall(function()
   reason="CITY_ID_CHANGED"
   local city=CityManager.GetCityAt(r.city.x,r.city.y)
   assert(city and sameEffectEntity(r,city,r.city))
+ elseif r.mode=="great_person" then
+  reason="GREAT_PERSON_ACTOR_UNKNOWN"
+  local actor=UnitManager.GetUnit(r.owner,r.id%65536)
+  if actor then
+   assert(sameEffectEntity(r,actor,r))
+   local gp=actor:GetGreatPerson()
+   local individualKnown=wField(r,function() return gp:GetIndividual() end,scopeIndex,r.individual)
+   local classKnown=wField(r,function() return gp:GetClass() end,scopeIndex,r.class)
+   assert(individualKnown and classKnown and not r.invalid)
+  end
  elseif r.mode=="great_work" then
   reason="GREAT_WORK_ACTOR_UNKNOWN";observeGreatWorkActor(r)
   if r.createdWork then reason="GREAT_WORK_CITY_UNKNOWN";observeGreatWorkCity(r) end
@@ -450,11 +503,14 @@ local ok,detail,target=pcall(function()
  end
  if r.mode=="great_person" then return "charges_remaining:"..remaining,"at:"..r.x..","..r.y end
  if r.mode=="prophet" then
+  reason="PROPHET_CONSUMPTION_UNCONFIRMED"
+  assert(unit==nil)
   reason="FOUNDING_READINESS_UNCONFIRMED"
   local religion=Players[r.owner]:GetReligion()
   local earned=count(religion:GetNumBeliefsEarned())
-  assert(earned>r.beliefs and religion:GetReligionTypeCreated()==r.created and religion:HasReligiousFoundingUnit()==true)
-  return "beliefs_earned:"..r.beliefs.."->"..earned,"at:"..r.x..","..r.y
+  assert(earned>=2 and earned>r.beliefs and religion:GetReligionTypeCreated()==r.created and religion:HasReligiousFoundingUnit()==true)
+  assert(sameScope(r))
+  return "beliefs_earned:"..r.beliefs.."->"..earned.." prophet:removed","at:"..r.x..","..r.y
  end
  reason="CITY_ID_CHANGED"
  local city=CityManager.GetCityAt(r.city.x,r.city.y)
@@ -496,9 +552,17 @@ def parse_unit_effect_confirmation(lines: list[str], kind: str, unit_id: int, to
                 if not (len(native) == len(core) == 1 and len(native[0]) == len(core[0]) == 9
                         and native[0][1:8] == core[0][1:8]
                         and native[0][1:3] == [token, str(unit_id)] and native[0][4] == row[5]
-                        and native[0][8] == 'events+absent' and core[0][8] == 'false->true'):
+                        and core[0][8] == 'false->true'):
                     return None
-                return f"INQUISITION_LAUNCHED|unit:{unit_id}|religion:{row[5]}|launched:false->true|{row[7]}|Apostle consumption confirmed."
+                if row[6] == 'apostle:removed' and native[0][8] == 'events+absent':
+                    effect = "Apostle consumption confirmed."
+                else:
+                    charges = re.fullmatch(r"charges:([0-9]+)->([0-9]+)", row[6])
+                    if (not charges or int(charges[1]) <= 1 or int(charges[2]) != int(charges[1]) - 1
+                            or native[0][8] != 'event+' + row[6]):
+                        return None
+                    effect = f"{row[6]}|Apostle retained; one charge spent."
+                return f"INQUISITION_LAUNCHED|unit:{unit_id}|religion:{row[5]}|launched:false->true|{row[7]}|{effect}"
             if row[4] == "condemn" and kind == "condemn_heretic":
                 return f"HERETIC_CONDEMNED|unit:{unit_id}|target:{row[5]}|{row[6]}|{row[7]}|Target removal confirmed; rewards not measured."
             if row[4] == "spread" and kind == "spread_religion":
@@ -548,7 +612,11 @@ def parse_unit_effect_confirmation(lines: list[str], kind: str, unit_id: int, to
                     return None
                 return f"RELIGION_SPREAD|unit:{unit_id}|religion:{row[5]}|{row[6]}|{row[7]}|Pressure increase confirmed."
             if row[4] == "prophet" and kind == "activate_great_person":
-                return f"RELIGION_FOUNDING_READY|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}|Choose religion and beliefs separately."
+                change = re.fullmatch(r"beliefs_earned:([0-9]+)->([0-9]+) prophet:removed", row[6])
+                if (not change or int(change[2]) < 2 or int(change[2]) <= int(change[1])
+                        or not re.fullmatch(r"at:[0-9]+,[0-9]+", row[7])):
+                    return None
+                return f"RELIGION_FOUNDING_READY|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}|Prophet consumption confirmed. Choose religion and beliefs separately."
             if row[4] == "great_person" and kind == "activate_great_person":
                 return f"GP_ACTIVATED|unit:{unit_id}|individual:{row[5]}|{row[6]}|{row[7]}|Activation confirmed; rewards not measured."
             if row[4] == "great_work" and kind == "activate_great_person":

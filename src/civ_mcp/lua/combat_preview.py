@@ -22,7 +22,7 @@ local function previewCityFacts(city)
  for _,d in city:GetDistricts():Members() do
   if d:GetType()==ctr.Index then assert(not c,"ambiguous city center");c=previewComponent(d:GetComponentID());hp=d:GetMaxDamage(DefenseTypes.DISTRICT_GARRISON)-d:GetDamage(DefenseTypes.DISTRICT_GARRISON) end
  end
- assert(c and previewFinite(hp) and hp>0,"city defense unavailable");local f={{city:GetOwner(),city:GetID(),city:GetX(),city:GetY(),ctr.Index,hp,c[1],c[2],c[3]}}
+ assert(c and previewFinite(hp) and hp>=0,"city defense unavailable");local f={{city:GetOwner(),city:GetID(),city:GetX(),city:GetY(),ctr.Index,hp,c[1],c[2],c[3]}}
  assert(scopePlayer(f[1]) and scopeIndex(f[2]) and scopeIndex(f[3]) and scopeIndex(f[4]) and scopeIndex(f[5]) and f[1]==c[1],"city identity unavailable");return f
 end
 local function previewSame(a,e) for i=1,#e do assert(a[i]==e[i],"actor or target changed during preview") end end
@@ -79,7 +79,7 @@ def parse_binding(lines: list[str], token: str, unit_id: int, x: int, y: int, ow
         return None
     ent = lambda s, c: {'owner': n[s], 'id': n[s + 1], 'x': n[s + 2], 'y': n[s + 3], 'component': {'player': n[c], 'id': n[c + 1], 'type': n[c + 2]}}
     ahp, thp = finite_num(p[18]), finite_num(p[19])
-    if ahp is None or thp is None or ahp <= 0 or thp <= 0:
+    if ahp is None or thp is None or ahp <= 0 or thp < 0 or (thp == 0 and p[10] != "city"):
         return None
     return {'mode': p[2], 'attacker': ent(3, 7) | {'hp': ahp}, 'target': ent(11, 15) | {'kind': p[10], 'hp': thp}}
 

@@ -1,0 +1,141 @@
+"""大作家只用离线规则和实际 Lua，经公开 GameState 检查观测与动作。"""
+import asyncio
+from functools import lru_cache
+import json
+from pathlib import Path
+import pytest
+from civ_api import GameState, narrate_gp_advisor, server
+from test_gp_advisor_native import cultural_connection
+from test_great_work_creation import CulturalConn, public_state
+
+
+@lru_cache
+def writing_slot_rules():
+    rules = json.loads((Path(__file__).resolve().parents[1] /
+                       'civ6_knowledge/rules/victory.json').read_text())
+    # 使用已提交规则的关系，不复制生产代码的兼容判定。
+    def find(value):
+        if isinstance(value, dict):
+            if value.get('id') == 'GREATWORKOBJECT_WRITING':
+                return value
+            for child in value.values():
+                match = find(child)
+                if match:
+                    return match
+        elif isinstance(value, list):
+            for child in value:
+                match = find(child)
+                if match:
+                    return match
+    return [row['facts'] for row in find(rules)['rule']['related_records']
+            if row['source_ref']['table'] == 'GreatWork_ValidSubTypes']
+
+
+def advisor_connection():
+    conn = cultural_connection()
+    conn.lua.globals().writingRules = conn.lua.table_from(writing_slot_rules(), recursive=True)
+    conn.lua.execute('''
+GameInfo.GreatWork_ValidSubTypes=rows(writingRules)
+GameInfo.GreatWorkSlotTypes={
+ [4]={GreatWorkSlotType='GREATWORKSLOT_WRITING'},
+ [5]={GreatWorkSlotType='GREATWORKSLOT_PALACE'},
+ [6]={GreatWorkSlotType='GREATWORKSLOT_MUSIC'},
+ [7]={GreatWorkSlotType='GREATWORKSLOT_RELIC'},
+ [8]={GreatWorkSlotType='GREATWORKSLOT_ARTIFACT'}}
+local person=unit:GetGreatPerson()
+person.GetActionCharges=function()return 0 end
+slotTypes={4,5,6,7,8};storedWorks={-1,77,-1,-1,-1}
+city.GetBuildings=function()return {HasBuilding=function()return true end,
+ GetNumGreatWorkSlots=function()return #slotTypes end,
+ GetGreatWorkSlotType=function(_,building,slot)return slotTypes[slot+1]end,
+ GetGreatWorkInSlot=function(_,building,slot)return storedWorks[slot+1]end}end
+''')
+    return conn
+
+
+def advisor(conn):
+    return asyncio.run(GameState(conn).get_gp_advisor(5))
+
+
+def test_writer_counts_only_writing_compatible_slots_including_palace():
+    result = advisor(advisor_connection())
+    city, = result.cities
+    assert (city.slots_free, city.slots_total) == (1, 2)
+    assert 'writing-compatible' in narrate_gp_advisor(result)
+
+
+@pytest.mark.parametrize('change', [
+    'GameInfo.GreatWork_ValidSubTypes=nil',
+    'GameInfo.GreatWorkSlotTypes[4]=nil',
+    'slotTypes[1]=999',
+])
+def test_writer_slot_compatibility_unreadable_is_unknown(change):
+    conn = advisor_connection()
+    conn.lua.execute(change)
+    result = advisor(conn)
+    assert (result.cities[0].slots_free, result.cities[0].slots_total) == (-1, -1)
+
+
+def test_writer_remaining_creations_are_not_inferred_from_zero_action_charges():
+    result = advisor(advisor_connection())
+    assert result.charges == 0
+    assert 'remaining creations unknown' in narrate_gp_advisor(result)
+
+
+def test_foreign_city_cannot_supply_writer_capacity():
+    conn = advisor_connection()
+    conn.lua.execute('cityOwner=1')
+    result = advisor(conn)
+    assert result.cities == [] and result.cities_known is False
+
+
+pytestmark = pytest.mark.usefixtures("fast_action_confirmation")
+
+
+@pytest.mark.parametrize('kind', ['WRITER', 'ARTIST', 'MUSICIAN'])
+@pytest.mark.parametrize('final', [False, True])
+def test_cultural_creation_does_not_require_irrelevant_action_charge_getter(kind, final):
+    conn = CulturalConn(kind=kind, final=final)
+    conn.lua.execute('''
+local original=u.GetGreatPerson
+u.GetGreatPerson=function(self)
+ local p=original(self)
+ p.GetActionCharges=function()error('ordinary action charges unavailable')end
+ return p
+end
+''')
+    state, ctx = public_state(conn)
+    result = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert result.startswith('GREAT_WORK_CREATED|')
+    assert conn.lua.eval('#submissions') == 1
+    assert state.pending_action_summary is None
+
+
+@pytest.mark.parametrize('value', ['nil', 'false', "'0'", '-2', '0/0', 'math.huge'])
+def test_writer_unreadable_action_count_does_not_destroy_independent_slot_advice(value):
+    conn = advisor_connection()
+    conn.lua.execute('unit:GetGreatPerson().GetActionCharges=function()return ' + value + ' end')
+    result = advisor(conn)
+    assert result.charges == -1
+    assert (result.cities[0].slots_free, result.cities[0].slots_total) == (1, 2)
+    assert 'action charges:unknown; remaining creations unknown' in narrate_gp_advisor(result)
+
+
+@pytest.mark.parametrize('change,expected', [
+    ('storedWorks={70,71,-1,-1,-1}', (0, 2)),
+    ('slotTypes={6,7,8};storedWorks={-1,-1,-1}', (0, 0)),
+])
+def test_writer_known_full_or_incompatible_capacity_differs_from_unknown(change, expected):
+    conn = advisor_connection()
+    conn.lua.execute(change)
+    result = advisor(conn)
+    assert (result.cities[0].slots_free, result.cities[0].slots_total) == expected
+    # Highlight remains a native observation, not a deduction from slot totals.
+    assert result.cities[0].can_activate is True
+
+
+def test_writer_city_changing_owner_during_read_cannot_publish_capacity():
+    conn = advisor_connection()
+    conn.lua.execute('city.GetYield=function()cityOwner=1;return 4.5 end')
+    result = advisor(conn)
+    assert result.cities == [] and result.cities_known is False

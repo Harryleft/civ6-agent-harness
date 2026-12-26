@@ -78,6 +78,9 @@ for pid=0,63 do
        emit('RD_UNIT',id,pid,typ,read(function() return ent.UnitType end),x,y,religionID(read(function() return u:GetReligionType() end)),
         integer(read(function() return u:GetSpreadCharges() end)),number(read(function() return u:GetMovesRemaining() end)),
         boolean(read(function() return u:IsReadyToMove() end)),number(read(function() return ent.ReligiousStrength end)),war)
+       if ent.UnitType=="UNIT_GURU" then
+        emit("RD_GURU",id,pid,integer(read(function() return u:GetReligiousHealCharges() end)))
+       end
        if pid~=owner then foreign[#foreign+1]={id=id,owner=pid,x=x,y=y} end
       end
      end
@@ -179,7 +182,8 @@ def narrate(report: ReligionDefense) -> str:
         elif fmaj != c[6]: conflicts.append(f'city={c[0]} native majority={c[6]} disagrees with follower majority={fmaj}')
     lines.extend(f'  city={c[0]} pressure_records={c[1]}' for c in recs('RD_CITY_PRESSURE') if len(c) == 2)
     lines.append(f'visible_religious_units_scan={"complete" if recs("RD_UNIT_SCAN") == [["complete"]] else "partial"}; hidden units not inspected')
-    lines.extend(f'unit={u[0]} owner={u[1]} type={u[3]} type_id={u[2]} plot={u[4]},{u[5]} religion={u[6]} charges={u[7]} moves={u[8]} ready={u[9]} base_religious_strength={u[10]} at_war={u[11]}' for u in recs('RD_UNIT') if len(u) == 12)
+    heals = {(r[0], r[1]): r[2] for r in recs("RD_GURU") if len(r) == 3}
+    lines.extend(f'unit={u[0]} owner={u[1]} type={u[3]} type_id={u[2]} plot={u[4]},{u[5]} religion={u[6]} spread_charges={u[7]} moves={u[8]} ready={u[9]} base_religious_strength={u[10]} at_war={u[11]}' + (f" religious_heal_charges={heals.get((u[0], u[1]), 'unknown')}" if u[3] == "UNIT_GURU" else "") for u in recs('RD_UNIT') if len(u) == 12)
     condemns = [c for c in recs('RD_CONDEMN') if len(c) == 6]
     lines.extend(f'condemn: actor={c[0]} target={c[1]} native_can_condemn={c[2]} binding={c[3]} permission_source={c[4]} expiry={c[5]}' for c in condemns)
     lines.extend(f'condemn: actor={r[0]} failure_reason={r[1]} (raw native reason)' for r in recs('RD_CONDEMN_REASON') if len(r) == 2)

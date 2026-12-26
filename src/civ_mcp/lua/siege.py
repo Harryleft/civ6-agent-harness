@@ -57,10 +57,14 @@ local function siegeEligible(r,actor)
  assert(sameScope(r) and UI.IsGameCoreBusy()==false,"SCOPE_OR_CORE_UNKNOWN");assert(PlayersVisibility[r.owner]:IsVisible(r.x,r.y)==true,"TARGET_NOT_VISIBLE")
  local a=siegeActor(actor);eqFields(a,r.actor,{"owner","id","unitType","x","y","attacks","hp"},"ACTOR_CHANGED");assert(siegeSame(a.component,r.actor.component),"ACTOR_COMPONENT_CHANGED")
  local s=siegeCity(r.x,r.y);eqFields(s,r.city,{"owner","id","wall","garrison"},"CITY_CHANGED");assert(siegeSame(s.center,r.city.center),"CENTER_CHANGED")
- assert(s.owner~=r.owner and Players[r.owner]:GetDiplomacy():IsAtWarWith(s.owner)==true,"NOT_AT_WAR");assert(actor:GetMovesRemaining()>0 and actor:GetAttacksRemaining()>0,"NO_ATTACKS_OR_MOVES")
+ assert(s.owner~=r.owner and Players[r.owner]:GetDiplomacy():IsAtWarWith(s.owner)==true,"NOT_AT_WAR")
+ assert(actor:GetAttacksRemaining()>0 and (r.operation==UnitOperationTypes.AIR_ATTACK or actor:GetMovesRemaining()>0),"NO_ATTACKS_OR_MOVES")
  local war=CombatManager.IsAttackChangeWarState(a.component,r.x,r.y);assert(war==nil or type(war)=="table" and next(war)==nil,"WAR_STATE_CHANGE")
  if r.melee then local code,reason=meleeAttackEligibility(actor,r.params);assert(code==nil,reason or code)
- else assert(type(r.range)=="number" and r.range>0 and Map.GetPlotDistance(a.x,a.y,r.x,r.y)<=r.range,"OUT_OF_RANGE") end
+ else
+  assert(type(r.range)=="number" and r.range>0,"ATTACK_RANGE_UNKNOWN")
+  assert(Map.GetPlotDistance(a.x,a.y,r.x,r.y)<=r.range,"OUT_OF_RANGE")
+ end
  assert(UnitManager.CanStartOperation(actor,r.operation,nil,r.params)==true,"NATIVE_TARGET_REFUSED")
  local pv=CombatManager.SimulateAttackInto(a.component,r.combatType,r.x,r.y);assert(type(pv)=="table","PREVIEW_UNKNOWN")
  local atk,def=pv[CombatResultParameters.ATTACKER],pv[CombatResultParameters.DEFENDER]
@@ -84,7 +88,10 @@ __CONTEXT__
   r.actor=siegeActor(unit);assert(r.actor.id%65536==__UNIT__%65536 and (__UNIT__<65536 or r.actor.id==__UNIT__),"ACTOR_CHANGED");r.city=siegeCity(r.x,r.y)
   if unitInfo.UnitType=="UNIT_GIANT_DEATH_ROBOT" and r.city.wall==0 and r.city.garrison==0 and Map.GetPlotDistance(r.actor.x,r.actor.y,r.x,r.y)==1 then r.melee=true end
   assert(r.melee or r.city.wall>0 or r.city.garrison>0,"CITY_ALREADY_DEFEATED")
-  r.operation=r.melee and UnitOperationTypes.MOVE_TO or isAir and UnitOperationTypes.AIR_ATTACK or UnitOperationTypes.RANGE_ATTACK;assert(r.operation~=nil,"OPERATION_UNKNOWN")
+  if r.melee then r.operation=UnitOperationTypes.MOVE_TO
+  elseif isAir then r.operation=UnitOperationTypes.AIR_ATTACK
+  else r.operation=UnitOperationTypes.RANGE_ATTACK end
+  assert(r.operation~=nil,"OPERATION_UNKNOWN")
   r.params={[UnitOperationTypes.PARAM_X]=r.x,[UnitOperationTypes.PARAM_Y]=r.y}
   if r.melee then r.params[UnitOperationTypes.PARAM_MODIFIERS]=UnitOperationMoveModifiers.ATTACK end
   if not r.melee and (mode=="RANGED" or mode=="BOMBARD") then r.combatType=CombatTypes[mode];assert(r.combatType~=nil,"COMBAT_TYPE_UNKNOWN") end
@@ -105,7 +112,7 @@ __CONTEXT__
  local armed=wArm(r)
  local final,reason=pcall(function() assert(armed,"OBSERVER_UNKNOWN");local known,w=pcall(function() return Game.GetWinningTeam() end);r.activeBefore=known and scopeInteger(w) and w==-1;siegeEligible(r,unit) end)
  if not final then r.closed=true;wRetire(r);print("ERR:UNIT_CITY_ATTACK_REFUSED|"..tostring(reason));print("__END__");return end
- r.entered=true;local requested,reason=pcall(function() UnitManager.RequestOperation(unit,r.operation,r.params) end);r.returned=requested and reason~=false
+ r.entered=true;local requested,reason=pcall(function() return UnitManager.RequestOperation(unit,r.operation,r.params) end);r.returned=requested and reason~=false
  if r.returned then print("OK:UNIT_CITY_ATTACK_REQUESTED|"..r.token) else print("ERR:OUTCOME_UNKNOWN|CITY_ATTACK_ENTERED|"..tostring(reason)) end
  print("__END__");return
 end

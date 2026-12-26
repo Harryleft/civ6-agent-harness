@@ -38,6 +38,7 @@ plot.GetImprovementType=function(self) return self.improvement end
 plot.IsImprovementPillaged=function(self) return self.pillaged end
 plot.GetFeatureType=function(self) return self.feature end
 plot.GetRouteType=function(self) return self.route end
+plot.IsRoutePillaged=function() return false end
 Map={GetPlot=function(x,y) if x==19 and y==17 then return plot end end}
 local farm={Index=6,Hash=106,ImprovementType='IMPROVEMENT_FARM',Buildable=true}
 GameInfo.Improvements=rows({farm},{IMPROVEMENT_FARM=farm,[6]=farm})
@@ -321,3 +322,21 @@ end
     result = asyncio.run(GameState(conn).improve_tile(196608, "IMPROVEMENT_FARM"))
     assert "can build here: IMPROVEMENT_SOLAR_FARM" in result
     assert conn.lua.eval("#submissions") == 0
+
+
+@pytest.mark.parametrize("pillage", ["true", "nil", "1", '"false"', "error('unknown')"])
+def test_railroad_requires_observed_unpillaged_route(pillage):
+    conn = RouteConn()
+    body = pillage if pillage.startswith("error") else "return " + pillage
+    conn.lua.execute("plot.IsRoutePillaged=function() " + body + " end")
+    state = GameState(conn)
+    result = asyncio.run(state.build_route(196608))
+    assert result.outcome["status"] == "unknown"
+    assert state.pending_action_summary
+    assert conn.lua.eval("plot.route") == 17
+    assert conn.lua.eval("u.charges") == 3
+    assert conn.lua.eval("stock[81]==4 and stock[82]==4")
+    conn.lua.execute("plot.IsRoutePillaged=function() return false end")
+    assert asyncio.run(state.build_route(196608)).startswith("ROUTE_BUILT|")
+    assert state.pending_action_summary is None
+    assert conn.lua.eval("#submissions") == 1

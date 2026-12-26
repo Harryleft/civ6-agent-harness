@@ -103,17 +103,23 @@ UnitManager.RequestOperation=function(...)
  submit(...)
  combatListener({[0]={componentType=0,playerID=0,componentID=unit:GetID()},
   [1]={componentType=0,playerID=2,componentID=fault=="other_defender" and 123 or enemy:GetID()}})
+ if fault=="conflicting_defender" then
+  combatListener({[0]={componentType=0,playerID=0,componentID=unit:GetID()},
+   [1]={componentType=0,playerID=2,componentID=123}})
+ end
  if fault=="false" then return false end
 end
 ''')
     return conn
 
 
-@pytest.mark.parametrize("fault", [None, "other_defender", "restored_hp", "false"])
+@pytest.mark.parametrize("fault", [None, "other_defender", "conflicting_defender", "restored_hp", "hidden", "false"])
 def test_detached_unit_combat_requires_original_participants_and_damage(tmp_path, fault):
     conn = attack_connection(fault)
+    change = {"restored_hp": "enemyHP=6",
+              "hidden": "PlayersVisibility[0].IsUnitVisible=function() return false end"}.get(fault)
     result = run_restarted(tmp_path, conn, lambda ctx: server.unit_action(ctx, 1245192, "attack", 19, 16),
-                           lambda: len(conn.operations), "enemyHP=6" if fault == "restored_hp" else None,
+                           lambda: len(conn.operations), change,
                            expected="confirmed" if fault is None else "unknown")
     if fault is None:
         assert result.outcome["data"]["damage"] == 5
@@ -140,7 +146,7 @@ def test_detached_move_cleared_without_displacement(tmp_path, change):
         assert "now_at:27,30" in result
 
 
-@pytest.mark.parametrize("fault", [None, "missing_target", "no_event"])
+@pytest.mark.parametrize("fault", [None, "missing_target", "no_event", "undetected_submarine"])
 def test_detached_city_shot_does_not_infer_a_defender_kill(tmp_path, fault):
     conn = AttackConn()
     conn.lua.globals().fault = fault
@@ -165,7 +171,10 @@ CityManager.RequestCommand=function(_,op,params)
  if fault~="no_event" then targetEvent(0,65537,0,56,44,0) end
 end
 ''')
-    change = "Players[2].GetUnits=function()return {FindID=function()return nil end} end" if fault == "missing_target" else None
+    change = {"missing_target": "Players[2].GetUnits=function()return {FindID=function()return nil end} end",
+              "undetected_submarine": "PlayersVisibility[0].IsUnitVisible=function() return false end"}.get(fault)
+    if fault == "undetected_submarine":
+        conn.lua.execute("enemyInfo.UnitType='UNIT_SUBMARINE';enemyInfo.Domain='DOMAIN_SEA'")
     result = run_restarted(tmp_path, conn, lambda ctx: server.city_action(ctx, 65537, "attack", 19, 16),
                            lambda: len(conn.operations), change, expected="confirmed" if fault is None else "unknown")
     if fault is None:

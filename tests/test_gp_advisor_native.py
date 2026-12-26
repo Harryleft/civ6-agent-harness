@@ -42,6 +42,12 @@ GameInfo.GreatPersonClasses[3].GreatPersonClassType='GREAT_PERSON_CLASS_WRITER'
 GameInfo.Districts[0].DistrictType="DISTRICT_THEATER"
 GameInfo.Districts.DISTRICT_THEATER=GameInfo.Districts[0]
 city.GetYield=function()return 4.5 end
+unit:GetGreatPerson().GetIndividual=function()return 42 end
+GameInfo.GreatPersonIndividuals={[42]={GreatPersonClassType='GREAT_PERSON_CLASS_WRITER',
+ GreatWorkCollection={{GreatWorkObjectType='GREATWORKOBJECT_WRITING'}}}}
+GameInfo.GreatWorkSlotTypes={[4]={GreatWorkSlotType='GREATWORKSLOT_WRITING'}}
+GameInfo.GreatWork_ValidSubTypes=rows({{GreatWorkObjectType='GREATWORKOBJECT_WRITING',
+ GreatWorkSlotType='GREATWORKSLOT_WRITING'}})
 ''')
     return conn
 

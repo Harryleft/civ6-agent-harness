@@ -5,7 +5,6 @@ import math
 import re
 
 from civ_mcp.lua._helpers import native_game_identity, native_integer
-from civ_mcp.lua.units import parse_blocked_diagnostic
 
 
 @dataclass(frozen=True)
@@ -79,9 +78,8 @@ class MovementEvidence:
                 return (receipt + suffix
                         + "|STOPPED_MID_PATH (native segment complete)"
                         + "|" + "|".join(witness[2]))
-            impassable = any(line.startswith(("DIAG|MOUNTAIN|", "DIAG|IMPASSABLE|")) for line in rows)
-            if (x, y) == origin and busy == "false" and impassable:
-                return receipt + suffix + f"|BLOCKED ({parse_blocked_diagnostic(rows)})"
+            # Terrain describes a plot, not completion of this native request.
+            # Without movement or a matching stop witness, keep the outcome pending.
         return None
 
     def _interrupted_move_witness(

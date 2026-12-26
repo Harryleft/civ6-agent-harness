@@ -125,7 +125,7 @@ local ok,r,u,params=pcall(function()
  r.handlers,r.removed,r.formed={{}},{{}},{{}};assert(sameScope(r),"WORLD_CHANGED");return r,u,params
 end)
 if not ok then print("ERR:UNIT_FORMATION_REFUSED|"..tostring(r));print("{SENTINEL}");return end
-local function bind(name,fn) wCheckEv({{name}},"EVENT_UNAVAILABLE:"..name);r.handlers[name]=function(...) if __civmcpFormation==r and r.entered and sameScope(r)then fn(...)end end;Events[name].Add(r.handlers[name]) end
+local function bind(name,fn) wCheckEv({{name}},"EVENT_UNAVAILABLE:"..name);r.handlers[name]=function(...) if __civmcpFormation==r and r.entered and sameScope(r)then fn(...)end end;assert(Events[name].Add(r.handlers[name])~=false,"EVENT_UNAVAILABLE:"..name) end
 wRetire(__civmcpFormation);__civmcpFormation=r
 local armed,reason=pcall(function()
  bind("UnitCommandStarted",function(owner,id,command) if owner==r.owner and id==r.actor.id and command==r.command then r.started=true end end)
@@ -142,10 +142,14 @@ local armed,reason=pcall(function()
 end)
 if not armed then wRetire(r);print("ERR:UNIT_FORMATION_REFUSED|"..tostring(reason));print("{SENTINEL}");return end
 local valid,actorOrError=pcall(function()
- local actor=ownUnit(r.owner,r.actor.id);local f=facts(actor)
- assert(f.type==r.actor.type and f.x==r.actor.x and f.y==r.actor.y and f.military==r.actor.military and f.count==r.actor.count,"ACTOR_CHANGED")
+ local actor=ownUnit(r.owner,r.actor.id)
+ -- Native permission calls may re-enter the engine; validate facts afterwards.
+ assert(UnitManager.CanStartCommand(actor,r.command,params)==true,"CANNOT_START_COMMAND")
+ local f=facts(ownUnit(r.owner,r.actor.id))
+ -- The captured ID may be generation zero; do not rebind a reused low slot.
+ assert(f.id==r.actor.id and f.type==r.actor.type and f.x==r.actor.x and f.y==r.actor.y and f.military==r.actor.military and f.count==r.actor.count,"ACTOR_CHANGED")
  if r.target then local tf=facts(ownUnit(r.owner,r.target.id));for _,k in ipairs({{"id","type","x","y","military","count"}})do assert(tf[k]==r.target[k],"TARGET_CHANGED")end end
- assert(UnitManager.CanStartCommand(actor,r.command,params)==true,"CANNOT_START_COMMAND");assert(sameScope(r),"WORLD_CHANGED");return actor
+ assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN");assert(sameScope(r),"WORLD_CHANGED");return actor
 end)
 if not valid then wRetire(r);print("ERR:UNIT_FORMATION_REFUSED|"..tostring(actorOrError));print("{SENTINEL}");return end
 r.entered=true;r.returned=UnitManager.RequestCommand(actorOrError,r.command,params)~=false
@@ -160,17 +164,27 @@ local r=__civmcpFormation
 local ok,survivor=pcall(function()
  assert(r and r.token=={j(token)} and r.requested=={unit_id} and r.action=={j(action)} and r.target_requested=={target})
  assert(sameScope(r) and r.entered and r.returned and r.started and UI.IsGameCoreBusy()==false)
- local function current(id) local u=UnitManager.GetUnit(r.owner,id%65536);if u and u:GetID()==id and u:GetOwner()==r.owner then return u end end
- local actor=current(r.actor.id)
+ local function current(expected)
+  local u=UnitManager.GetUnit(r.owner,expected.id%65536)
+  if u and u:GetID()==expected.id and u:GetOwner()==r.owner then
+   -- An in-place upgrade invalidates the old escort witness even if its type later returns.
+   local kind=u:GetType();assert(scopeIndex(kind),"UNIT_TYPE_UNKNOWN")
+   if kind~=expected.type then r.invalid=true end;assert(not r.invalid,"UNIT_TYPE_CHANGED")
+   return u
+  end
+ end
+ local actor=current(r.actor)
  if r.action=="link"then
-  local other=current(r.target.id);assert(actor and other and r.linked)
+  local other=current(r.target);assert(actor and other and r.linked)
+  -- Escort membership must belong to the originally observed unit kinds/levels.
+  assert(actor:GetMilitaryFormation()==r.actor.military and other:GetMilitaryFormation()==r.target.military)
   local expected=math.max(1,r.actor.count)+math.max(1,r.target.count)
   assert(actor:GetFormationUnitCount()==expected and other:GetFormationUnitCount()==expected and actor:GetX()==other:GetX() and actor:GetY()==other:GetY())
   assert(sameScope(r));return r.actor.id
  elseif r.action=="unlink"then
-  assert(actor and r.linked);local count=actor:GetFormationUnitCount();assert(scopeIndex(count) and count<=1);assert(sameScope(r));return r.actor.id
+  assert(actor and r.linked and actor:GetMilitaryFormation()==r.actor.military);local count=actor:GetFormationUnitCount();assert(scopeIndex(count) and count<=1);assert(sameScope(r));return r.actor.id
  else
-  local other=current(r.target.id);assert((actor~=nil)~=(other~=nil))
+  local other=current(r.target);assert((actor~=nil)~=(other~=nil))
   local survivor,consumed=actor or other,actor and r.target.id or r.actor.id
   assert(r.removed[consumed] and r.formed[survivor:GetID()] and survivor:GetType()==r.actor.type and survivor:GetMilitaryFormation()==r.expected)
   assert(sameScope(r));return survivor:GetID()

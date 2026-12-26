@@ -26,6 +26,18 @@ def test_unit_compact_distinguishes_readiness_and_keeps_qualification_details():
     assert nr.narrate_units(units) == nr.narrate_units(units, compact=False)
 
 
+def test_unit_reports_preserve_fractional_movement_and_distinguish_zero():
+    for compact in (False, True):
+        scout = UnitInfo(65537, 1, "Scout", "UNIT_SCOUT", 2, 3, 0.25, 3.5, 100, 100)
+        report = nr.narrate_units([scout], compact=compact)
+        assert "0.25/3.5" in report and "no moves" not in report
+        scout.moves_remaining = 0.005
+        assert "no moves" not in nr.narrate_units([scout], compact=compact)
+        scout.moves_remaining = 0
+        report = nr.narrate_units([scout], compact=compact)
+        assert "0/3.5" in report and "no moves" in report
+
+
 def test_victory_compact_preserves_zero_unknown_and_statistic_scope():
     player = VictoryPlayerProgress(0, 'Player|"\nName', 80, 0, None, None, 12, 33,
                                    20, 15, 7, science_yield=123.5,

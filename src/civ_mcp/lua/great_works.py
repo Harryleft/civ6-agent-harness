@@ -46,6 +46,7 @@ local function observeGreatWorkActor(r)
  end
  assert(known and not r.invalid,"GREAT_WORK_ACTOR_CHANGED_OR_UNKNOWN")
  assert((unit and owned) or (unit==nil and owned==nil and r.removed==true),"GREAT_WORK_ACTOR_UNKNOWN")
+ return unit~=nil and "present" or "removed"
 end
 local function observeGreatWorkCity(r)
  local w=r.createdWork
@@ -70,8 +71,8 @@ local function confirmGreatWork(r)
  local exp,info,data=r.workTypes[wt],GameInfo.GreatWorks[wt],Game.GetGreatWorkDataFromIndex(w.index)
  assert(exp and info and info.GreatWorkType==exp and info.GreatPersonIndividualType==r.individualType,"GREAT_WORK_CREATOR_MISMATCH")
  assert(data and data.GreatWorkType==wt and data.CreatorName==r.creatorName and data.TurnCreated==r.turn,"GREAT_WORK_DATA_UNCONFIRMED")
- observeGreatWorkActor(r)
+ local actorState=observeGreatWorkActor(r)
  assert(sameEffectEntity(r,city,before) and sameScope(r),"GREAT_WORK_SCOPE_OR_CITY_CHANGED")
- return "work:"..exp.." index:"..w.index,"city:"..before.id.." building:"..w.building.." slot:"..slotFound
+ return "work:"..exp.." index:"..w.index,"city:"..before.id.." building:"..w.building.." slot:"..slotFound.." unit_state:"..actorState
 end
 '''

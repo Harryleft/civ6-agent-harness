@@ -52,8 +52,9 @@ GameOverview = _dto('GameOverview', (
 UnitInfo = _dto('UnitInfo', (
     'unit_id: int; unit_index: int; name: str; unit_type: str; x: int; y: int; moves_remaining: float; max_moves: float; health: int; '
     'max_health: int; combat_strength: int | None = 0; ranged_strength: int | None = 0; build_charges: int = 0; targets: list[str] = []; '
-    "needs_promotion: bool | None = None; can_upgrade: bool = False; upgrade_target: str = ''; upgrade_cost: int = 0; "
-    "valid_improvements: list[str] = []; religion: str = ''; ready_to_move: bool | None = None; action_charges: int | None = None; game_over: bool = False; upgrade_resource: dict | None = None"
+    "needs_promotion: bool | None = None; can_upgrade: bool | None = False; upgrade_target: str = ''; upgrade_cost: int = 0; "
+    "valid_improvements: list[str] = []; religion: str = ''; ready_to_move: bool | None = None; action_charges: int | None = None; game_over: bool = False; upgrade_resource: dict | None = None; "
+    "religious_heal_charges: int | None = None; base_anti_air_strength: int | None = None"
 ))
 CapturedSpy = _dto('CapturedSpy', 'owner: int; holder: int; name: str; name_index: int; rank: int; local_player_id: int; game_over: bool = False')
 SpyInfo = _dto('SpyInfo', (

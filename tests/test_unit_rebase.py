@@ -60,6 +60,43 @@ def action(state, x=18, y=18):
     return asyncio.run(server.unit_action(ctx, 851974, 'rebase', x, y))
 
 
+@pytest.mark.parametrize("setup,reason", [
+    ("allowed=nil", "REBASE_ELIGIBILITY_UNKNOWN"),
+    ("allowed=1", "REBASE_ELIGIBILITY_UNKNOWN"),
+    ("allowed=false", "CANNOT_REBASE"),
+    ("targets={[2]=18018}", "TARGETS_UNKNOWN"),
+    ("targets={fake=18018}", "TARGETS_UNKNOWN"),
+])
+def test_rebase_requires_a_complete_target_list_and_explicit_permission(setup, reason):
+    conn = RebaseConn()
+    conn.lua.execute(setup)
+    state = GameState(conn)
+    assert reason in action(state)
+    assert conn.lua.eval("submissions") == 0 and state.pending_action_summary is None
+
+
+@pytest.mark.parametrize("ignore,allowed,confirmed", [(1, True, True), (0, True, False), (1, False, False)])
+def test_aircraft_ignoring_moves_still_require_native_rebase_permission(ignore, allowed, confirmed):
+    conn = RebaseConn()
+    conn.lua.globals().allowed = allowed
+    conn.lua.execute(f"GameInfo.Units[1].IgnoreMoves={ignore};moves=0")
+    result = action(GameState(conn))
+    assert result.startswith("REBASED|") == confirmed, result
+    assert conn.lua.eval("submissions") == int(confirmed)
+
+
+def test_rebase_identity_conflict_cannot_be_erased_by_a_later_read():
+    conn = RebaseConn()
+    state = GameState(conn)
+    conn.lua.execute("deferred=true")
+    assert "OUTCOME_UNKNOWN" in action(state)
+    conn.lua.execute("applyRebase();old=unit.GetID;unit.GetID=function() return 917510 end")
+    assert "OUTCOME_UNKNOWN" in action(state)
+    conn.lua.execute("unit.GetID=old")
+    assert "OUTCOME_UNKNOWN" in action(state)
+    assert conn.lua.eval("submissions") == 1
+
+
 def test_lost_reply_confirms_original_without_replaying():
     conn = RebaseConn()
     state = GameState(conn)
@@ -67,6 +104,31 @@ def test_lost_reply_confirms_original_without_replaying():
     assert 'OUTCOME_UNKNOWN' in action(state)
     assert action(state).startswith('REBASED|')
     assert conn.lua.eval('submissions') == 1
+
+
+def test_aircraft_lookup_uses_slot_but_transfer_is_bound_to_full_id():
+    conn = RebaseConn()
+    conn.lua.execute('UnitManager.GetUnit=function(owner,slot) if owner==0 and slot==6 then return unit end end')
+    assert action(GameState(conn)).startswith('REBASED|unit:851974|')
+    assert conn.lua.eval('submissions') == 1
+
+
+@pytest.mark.parametrize('change', [
+    'unit.GetID=function() return 917510 end',
+    'unit.GetType=function() return 2 end', 'x=22', 'moves=0',
+])
+def test_rebase_does_not_dispatch_to_a_changed_aircraft_after_target_check(change):
+    conn = RebaseConn()
+    conn.lua.execute('''
+local check=UnitManager.CanStartOperation
+UnitManager.CanStartOperation=function(...)
+ local ok=check(...)
+ ''' + change + '''
+ return ok
+end''')
+    result = action(GameState(conn))
+    assert conn.lua.eval('submissions') == 0
+    assert 'REBASE_REFUSED' in result
 
 
 @pytest.mark.parametrize('change', [

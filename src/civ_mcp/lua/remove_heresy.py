@@ -101,6 +101,7 @@ if ok then print("REMOVE_HERESY_CONFIRMED|"..r.token.."|"..r.id.."|"..detail) el
 
 
 def parse_remove_heresy_confirmation(lines: list[str], unit_id: int, token: str) -> str | None:
-    if (row := one_row(lines, f"REMOVE_HERESY_CONFIRMED|{token}|{unit_id}|")) is not None:
+    row = one_row(lines, "REMOVE_HERESY_CONFIRMED|", 7, forbidden=("REMOVE_HERESY_OBSERVED|",))
+    if row is not None and row[1:3] == [token, str(unit_id)]:
         return f"HERESY_REMOVED|unit:{unit_id}|" + "|".join(row[3:]) + "|Foreign accumulated pressure decreased; conversion not inferred."
     return None

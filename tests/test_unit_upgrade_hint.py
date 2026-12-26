@@ -1,7 +1,7 @@
 """Upgrade hints must use the target already returned by the native command."""
 import asyncio
 from lupa.lua51 import LuaRuntime
-from civ_api import GameState, server
+from civ_api import GameState, narrate, server
 from test_server import make_ctx
 
 
@@ -50,6 +50,24 @@ def read(conn):
     return result[0]
 
 
+def test_unknown_upgrade_quote_is_distinct_from_explicit_refusal():
+    for patch, expected in [("allowed=nil", None), ("unit.GetUpgradeCost=nil", None), ("allowed=false", False)]:
+        conn = UpgradeHintConn(patch)
+        unit, = asyncio.run(GameState(conn).get_units())
+        assert unit.can_upgrade is expected
+        for compact in (True, False):
+            assert ("upgrade:unknown" in narrate.narrate_units([unit], compact=compact)) == (expected is None)
+        assert conn.lua.eval("requests") == 0
+
+
+def test_roster_distinguishes_passive_anti_air_from_active_offense():
+    conn = UpgradeHintConn("GameInfo.Units[21]={UnitType='UNIT_ANTIAIR_GUN',AntiAirCombat=65}")
+    unit = read(conn)
+    assert unit.base_anti_air_strength == 65 and unit.targets == []
+    for compact in (True, False):
+        assert "base AA:65" in narrate.narrate_units([unit], compact=compact)
+
+
 def test_native_zero_reference_is_not_treated_as_absent():
     value = read(UpgradeHintConn("target=0"))
     assert value.upgrade_target == "UNIT_NATIVE_ZERO"
@@ -59,6 +77,7 @@ def test_unit_roster_reports_only_native_promotions_available_now():
     conn=UpgradeHintConn("""
 UnitCommandTypes.PROMOTE=8;UnitCommandResults.PROMOTIONS='promotions'
 GameInfo.UnitPromotions={[3]={Index=3,UnitPromotionType='PROMOTION_BATTLECRY'}}
+unit.GetExperience=function()return {HasPromotion=function()return false end}end
 local base=UnitManager.CanStartCommand
 choices={3};available=true
 UnitManager.CanStartCommand=function(u,command,loose,details)

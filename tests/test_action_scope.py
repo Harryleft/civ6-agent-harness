@@ -45,7 +45,7 @@ class ScopeEngine:
         if "CityManager.RequestOperation" in code and "UnitOperationTypes" not in code:
             return ["OK:PRODUCING|UNIT_TRADER"]
         if "UnitOperationTypes.FOUND_CITY" in code:
-            return ["OK:FOUNDED|19,17"]
+            return ["OK:FOUND_REQUESTED|19,17|unit:851974"]
         if "OK:MOVING_TO|" in code:
             return ["OK:MOVING_TO|18,18|from:19,17"]
         attack = "CITY_RANGE_ATTACK" if "CityManager.RequestCommand" in code else "RANGE_ATTACK"
@@ -56,7 +56,7 @@ class ScopeEngine:
             raise self.confirm_error
         identity = "ACTION_IDENTITY|" + "|".join(map(str, self.scope))
         return [identity, "CONFIRMED|queue verified", f"CITY_EXISTS|owner:{self.scope[3]}|city:65536",
-                "POS|18|18|moves:1|busy:false", "UNIT|UNIT_SCOUT|55/100|owner:63|id:123", "CORE_BUSY|false"]
+                "FOUND_UNIT|851974|absent", "POS|18|18|moves:1|busy:false", "UNIT|UNIT_SCOUT|55/100|owner:63|id:123", "CORE_BUSY|false"]
 
 
 def current_state(engine):

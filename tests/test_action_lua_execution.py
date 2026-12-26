@@ -71,7 +71,7 @@ local function plot(px,py)
     return {GetIndex=function() return px+1000*py end,
             GetX=function() return px end,GetY=function() return py end,
             GetOwner=function() return plot_owner end,
-            IsWater=function() return false end,IsMountain=function() return false end,
+            IsCity=function() return false end,IsWater=function() return false end,IsMountain=function() return false end,
             IsImpassable=function() return false end}
 end
 Map = {GetUnitsAt=function() return nil end, GetPlot=plot,
@@ -165,7 +165,7 @@ Locale={Lookup=function(value) return value end}
 """)
     conn.lua.execute(lua.build_found_city(851974))
     assert conn.lua.globals().submissions == int(eligible)
-    assert any(line.startswith("OK:FOUNDED|" if eligible else "ERR:CANNOT_FOUND|") for line in conn.rows)
+    assert any(line.startswith("OK:FOUND_REQUESTED|" if eligible else "ERR:CANNOT_FOUND|") for line in conn.rows)
 
 
 @pytest.mark.parametrize(("native_result", "expected"), [

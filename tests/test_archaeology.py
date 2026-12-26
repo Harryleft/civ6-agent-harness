@@ -1,12 +1,24 @@
 """Public archaeology operations execute Lua 5.1 against native API fixtures."""
+
+
 from civ_api import patch_runtime
+
+
 import asyncio
+
 
 import pytest
 
+
 from civ_api import server
+
+
 from civ_api import GameState
+
+
 from test_server import make_ctx
+
+
 from test_unit_effect_confirmation import EffectConn
 
 
@@ -187,3 +199,91 @@ def test_damaged_confirmation_keeps_original_artifact_request_pending(kind, alte
         assert "OUTCOME_UNKNOWN" in asyncio.run(action(*args))
         assert state.pending_action_summary is not None
     assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize('kind', ['excavate', 'choose'])
+@pytest.mark.parametrize('busy_value', ['true', 'nil', '"false"'])
+def test_archaeology_confirmation_waits_for_known_idle_core_without_resubmitting(kind, busy_value):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('deferred=true' + (';extracting=true' if kind == 'choose' else ''))
+    action, args = ((state.excavate_unit, (196608,)) if kind == 'excavate'
+                    else (state.choose_artifact, (196608, 8, 1)))
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(action(*args))
+    conn.lua.execute(('applyExcavation()' if kind == 'excavate' else 'applyChoice()')
+                     + ';UI.IsGameCoreBusy=function() return ' + busy_value + ' end')
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(action(*args))
+    assert state.pending_action_summary is not None
+    assert conn.lua.eval('#submissions') == 1
+    conn.lua.execute('UI.IsGameCoreBusy=function() return false end')
+    assert asyncio.run(action(*args)).startswith('EXCAVATED|' if kind == 'excavate' else 'ARTIFACT_CHOSEN|')
+    assert state.pending_action_summary is None
+    assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('kind,missing', [
+    ('excavate', 'UnitManager.RequestOperation'),
+    ('choose', 'UI.RequestPlayerOperation'),
+])
+def test_missing_archaeology_request_api_is_refused_before_submission(kind, missing):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute(missing + '=nil' + (';extracting=true' if kind == 'choose' else ''))
+    result = asyncio.run(state.excavate_unit(196608) if kind == 'excavate'
+                         else state.choose_artifact(196608, 8, 1))
+    assert 'REFUSED' in result
+    assert state.pending_action_summary is None
+    assert conn.lua.eval('#submissions') == 0
+
+
+def test_false_extractor_is_unknown_instead_of_no_artifact_choice():
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('''local base=Players[0].GetUnits
+Players[0].GetUnits=function()
+ local result=base();result.GetNextExtractingArchaeologist=function()return false end;return result
+end''')
+    result = asyncio.run(state.get_artifact_choices())
+    assert 'ARTIFACT_CHOICES_UNKNOWN' in result
+    assert 'NO_ARTIFACT_CHOICE' not in result
+    assert conn.lua.eval('#submissions') == 0
+
+
+@pytest.mark.parametrize('kind,missing', [
+    ('excavate', 'UnitManager.RequestOperation'),
+    ('choose', 'UI.RequestPlayerOperation'),
+])
+def test_request_api_disappearing_during_observer_installation_refuses_cleanly(kind, missing):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('''local add=Events.GreatWorkCreated.Add
+Events.GreatWorkCreated.Add=function(handler) add(handler);''' + missing + '=nil end'
+                     + (';extracting=true' if kind == 'choose' else ''))
+    result = asyncio.run(state.excavate_unit(196608) if kind == 'excavate'
+                         else state.choose_artifact(196608, 8, 1))
+    assert result.outcome['status'] == 'not_submitted'
+    assert state.pending_action_summary is None
+    assert conn.lua.eval('#submissions') == 0
+    for name in ('GreatWorkCreated', 'UnitOperationStarted', 'UnitRemovedFromMap'):
+        assert conn.lua.eval('Events.' + name + '.Count()') == 0
+
+
+@pytest.mark.parametrize('kind', ['excavate', 'choose'])
+def test_core_becoming_busy_during_result_readback_keeps_receipt_pending(kind):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('deferred=true' + (';extracting=true' if kind == 'choose' else ''))
+    action, args = ((state.excavate_unit, (196608,)) if kind == 'excavate'
+                    else (state.choose_artifact, (196608, 8, 1)))
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(action(*args))
+    conn.lua.execute(('applyExcavation()' if kind == 'excavate' else 'applyChoice()') + '''
+local base=Players[0].GetUnits
+Players[0].GetUnits=function()
+ local result=base();local nextExtractor=result.GetNextExtractingArchaeologist
+ result.GetNextExtractingArchaeologist=function(...)
+  UI.IsGameCoreBusy=function()return true end;return nextExtractor(...)
+ end;return result
+end''')
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(action(*args))
+    assert state.pending_action_summary is not None
+    assert conn.lua.eval('#submissions') == 1
