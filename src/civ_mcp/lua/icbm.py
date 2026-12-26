@@ -23,6 +23,8 @@ local function watchIcbm(handlers,me,active,launch)
  local function candidate(data)
   local t=CombatResultParameters
   if type(CombatTypes.ICBM)~="number" or data[t.COMBAT_TYPE]~=CombatTypes.ICBM then return end
+  local failed=WMDStatus and WMDStatus.WMD_FAIL_ATTACKER_LOW_HEALTH
+  if type(failed)~="number" or failed==WMDStatus.WMD_OK or data[t.WMD_STATUS]~=failed then return end
   local weapon=data[t.WMD_TYPE]
   if not index(weapon) then return end
   local device
@@ -36,8 +38,8 @@ local function watchIcbm(handlers,me,active,launch)
   if not device then return end
   local a,b=data[t.ATTACKER][t.ID],data[t.ANTI_AIR]
   local id,pos=b[t.ID],data[t.LOCATION]
-  local damage=b[t.DAMAGE_FROM]
-  if not index(damage) or damage==0 or damage~=tonumber(GlobalParameters.COMBAT_MAX_HIT_POINTS) then return end
+  local damage,limit=b[t.DAMAGE_FROM],tonumber(GlobalParameters.COMBAT_MAX_HIT_POINTS)
+  if not index(limit) or type(damage)~="number" or not (damage>0 and damage<=limit) then return end
   if not index(a.player) or a.player>63 or not index(a.id) or not index(id.player) or id.player>63
    or id.player==a.player or not index(id.id) or not index(pos.x) or not index(pos.y)
    or not index(a.type) or a.type~=ComponentType.DISTRICT or not index(id.type) or id.type~=ComponentType.UNIT then return end

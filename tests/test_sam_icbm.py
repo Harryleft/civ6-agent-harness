@@ -13,7 +13,8 @@ CombatTypes={ICBM=83,AIR=28}
 ComponentType.DISTRICT=3
 CombatVisType={ATTACKER=0,DEFENDER=1,INTERCEPTOR=2,ANTI_AIR=3}
 CombatResultParameters={COMBAT_TYPE=11,WMD_TYPE=12,ATTACKER=13,ANTI_AIR=14,ID=15,
- DAMAGE_FROM=16,LOCATION=17,ALT_SOURCE_LOCATION=18}
+ DAMAGE_FROM=16,LOCATION=17,ALT_SOURCE_LOCATION=18,WMD_STATUS=19}
+WMDStatus={WMD_FAIL_ATTACKER_LOW_HEALTH=-9,WMD_OK=34,WMD_FAIL_NOT_CAPABLE=41}
 GlobalParameters={COMBAT_MAX_HIT_POINTS=100}
 function listen()
  local h={}
@@ -26,7 +27,7 @@ Events.CombatVisEnd=listen()
 function missile(attacker,battery,id,x,y)
  shot={[11]=83,[12]=0,[13]={[15]={player=attacker,id=65546,type=3}},
  [14]={[15]={player=battery,id=id,type=ComponentType.UNIT},[16]=100},
- [17]={x=x,y=y},[18]={x=4,y=5}}
+ [17]={x=x,y=y},[18]={x=4,y=5},[19]=WMDStatus.WMD_FAIL_ATTACKER_LOW_HEALTH}
  start={combatType=83,wmdType=0,x=x,y=y,
  [0]={playerID=attacker,componentID=65546,componentType=3},
  [3]={playerID=battery,componentID=id,componentType=ComponentType.UNIT}}
@@ -62,7 +63,10 @@ def test_sam_interception_requires_no_status_message(clock):
 @pytest.mark.parametrize("event", [
     "shot[14][15].id=-1;intercept()", "shot[13][15].type=ComponentType.UNIT;intercept()",
     "shot[12]=7;intercept()", "shot[12]=11;start.wmdType=11;intercept()",
-    "shot[11]=28;intercept()", "shot[12]=-1;intercept()", "shot[14][16]=20;intercept()",
+    "shot[11]=28;intercept()", "shot[12]=-1;intercept()", "shot[14][16]=101;intercept()",
+    "shot[14][16]=math.huge;intercept()", "shot[14][16]=0/0;intercept()", "shot[14][16]=-1;intercept()",
+    "WMDStatus=nil;intercept()", "WMDStatus.WMD_FAIL_ATTACKER_LOW_HEALTH=nil;shot[19]=nil;intercept()",
+    "shot[19]=WMDStatus.WMD_OK;intercept()", "shot[19]=WMDStatus.WMD_FAIL_NOT_CAPABLE;intercept()",
     "shot[14][15].player=-1;intercept()", "shot[14][15].id=327682;intercept()",
     "start.x=34;intercept()", "stop[3]={playerID=0,componentType=7,componentID=327682};intercept()",
     "intercept();unit.id=327682", "intercept();GameInfo.Units[8].UnitType='UNIT_ANTIAIR_GUN'",
@@ -74,7 +78,7 @@ def test_sam_rejects_partial_or_conflicting_evidence(event, clock):
 
 
 def test_interturn_distinguishes_two_device_types_with_same_sam_and_target(clock):
-    report = defend("intercept();shot[12]=7;start.wmdType=7;intercept()")
+    report = defend("intercept();shot[12]=7;start.wmdType=7;shot[14][16]=91;intercept()")
     assert report.count("intercepted an ICBM at (35,18)") == 2
     assert "WMD_NUCLEAR_DEVICE" in report and "WMD_THERMONUCLEAR_DEVICE" in report
 
@@ -104,7 +108,8 @@ end
 
 @pytest.mark.parametrize("action,k,balance", [("nuclear_strike", 0, "3->2"), ("thermonuclear_strike", 5, "2->1")])
 def test_silo_interception_binds_district_not_city_and_reconciles_once(conn, action, k, balance):
-    assert "OUTCOME_UNKNOWN" in launch(conn, f"delayed=true;shot[12]={k};start.wmdType={k}", action)
+    damage = 91 if k else 100
+    assert "OUTCOME_UNKNOWN" in launch(conn, f"delayed=true;shot[12]={k};start.wmdType={k};shot[14][16]={damage}", action)
     conn.lua.execute("Events.CombatVisEnd.fire(stop)")
     result = conn.strike("silo", action)
     assert f"WMD_INTERCEPTED|{action}|" in result and f"stock:{balance}" in result
@@ -114,6 +119,7 @@ def test_silo_interception_binds_district_not_city_and_reconciles_once(conn, act
 
 @pytest.mark.parametrize("change", [
     "delayed=true", "unspent=true", "district=131075", "shot[18].x=6", "shot[17].y=7", "shot[12]=5;start.wmdType=5",
+    "shot[19]=WMDStatus.WMD_OK", "shot[19]=nil", "shot[11]=CombatTypes.AIR",
     "shot[14][16]=0", "shot[14][15].id=327682", "fallout=12",
     "PlayersVisibility[0].IsUnitVisible=function()return false end", "GameInfo.Units[19].UnitType='UNIT_ANTIAIR_GUN'",
 ])
@@ -123,6 +129,7 @@ def test_consumption_alone_does_not_confirm_interception(conn, change):
 
 def test_two_tiles_away_unassigned_anti_air_does_not_override_detonation(conn):
     result = launch(conn, """
+shot[19]=WMDStatus.WMD_OK
 shot[14][15]={player=-1,id=-1,type=0}
 shot[14][16]=0
 start[3]={playerID=-1,componentID=-1,componentType=0}
