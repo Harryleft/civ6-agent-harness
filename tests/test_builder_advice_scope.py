@@ -286,3 +286,37 @@ end
         assert next(t.eligibility_note for t in repairs if t.x == 3) == "NATIVE_ELIGIBILITY_UNCHECKED"
         assert "build REPAIR_ROUTE" not in narrate_builder_tasks(report)
         assert any(t.x == 3 and t.improvement == "REPAIR" for t in report.tasks)
+
+
+@pytest.mark.parametrize("feature,improvement,hills", [
+    ("FEATURE_FOREST", "IMPROVEMENT_LUMBER_MILL", True),
+    ("FEATURE_JUNGLE", "IMPROVEMENT_LUMBER_MILL", False),
+    ("FEATURE_GEOTHERMAL_FISSURE", "IMPROVEMENT_GEOTHERMAL_PLANT", True),
+    ("FEATURE_FLOODPLAINS", "IMPROVEMENT_FARM", False),
+    ("FEATURE_FLOODPLAINS_GRASSLAND", "IMPROVEMENT_FARM", False),
+    ("FEATURE_FLOODPLAINS_PLAINS", "IMPROVEMENT_FARM", False),
+])
+def test_remote_feature_advice_reads_loaded_links_and_feature_unlocks(feature, improvement, hills):
+    conn = advice_conn("2")
+    g = conn.lua.globals()
+    g.feature, g.imp, g.hills = feature, improvement, hills
+    conn.lua.execute("""
+GameInfo.Features[4]={FeatureType=feature}
+plots[1].GetFeatureType=function()return 4 end
+plots[1].IsHills=function()return hills end
+GameInfo.Improvements=rows({{Index=1,Hash=10,ImprovementType=imp,Domain='DOMAIN_LAND'}})
+GameInfo.Improvement_ValidBuildUnits=rows({{UnitType='UNIT_BUILDER',ImprovementType=imp}})
+GameInfo.Improvement_ValidFeatures=rows({{ImprovementType=imp,FeatureType=feature,
+ PrereqCivic=feature=='FEATURE_JUNGLE' and 'CIVIC_MERCANTILISM' or nil}})
+GameInfo.Civics={CIVIC_MERCANTILISM={Index=5}}
+Players[0].GetCulture=function()return {HasCivic=function(_,id)return id~=5 or unlocked end} end
+""")
+    game = GameState(conn)
+    for g.unlocked in (False, True):
+        report = asyncio.run(game.get_builder_tasks())
+        expected = ("PREREQUISITE_CIVIC_LOCKED" if feature == "FEATURE_JUNGLE" and not g.unlocked
+                    else "NATIVE_ELIGIBILITY_UNCHECKED")
+        assert [(t.improvement, t.eligibility_note) for t in report.tasks if t.x == 1] == [(improvement, expected)]
+    conn.lua.execute("GameInfo.Improvement_ValidFeatures=rows({})")
+    assert not any(t.x == 1 for t in asyncio.run(game.get_builder_tasks()).tasks)
+    assert g.native_requests == 0
