@@ -581,8 +581,20 @@ def narrate_city_production(options: list[lq.ProductionOption]) -> str:
             prod += f", {subject} requires {number(cost['amount'])} {cost['resource']} (stock {number(cost['available'])})"
         if o.max_player_instances is not None:
             prod += f", player limit {o.max_player_instances}"
-        if o.rule_prerequisites:
-            prod += ", rule prerequisites (check status) " + " / ".join(o.rule_prerequisites)
+        rules = o.production_rules or {}
+        if rules.get("prerequisites"):
+            prod += ", rule prerequisites (check status) " + " + ".join(rules["prerequisites"])
+        if rules.get("any_building"):
+            prod += ", requires one of " + " or ".join(rules["any_building"])
+        if rules.get("excludes"):
+            prod += ", mutually exclusive with " + " / ".join(rules["excludes"])
+        if rules.get("consumes_building"):
+            prod += ", completion removes matching buildings " + " / ".join(rules["consumes_building"])
+        for yield_type, percent in rules.get("production_to_yield_percent", {}).items():
+            prod += f", conversion rule {percent}% of production to {yield_type}"
+        for key in ("name", "description"):
+            if rules.get(key):
+                prod += ", " + rules[key].replace("[NEWLINE]", " / ").replace("\n", " / ")
         if o.resource_upkeep:
             prod += f", upkeep {o.resource_upkeep['amount']} {o.resource_upkeep['resource']}/turn"
         if o.population_rule:

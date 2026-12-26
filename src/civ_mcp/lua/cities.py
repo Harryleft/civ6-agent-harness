@@ -8,7 +8,7 @@ from urllib.parse import unquote
 
 from civ_mcp.lua._helpers import (LUA_GAME_TERMINAL, _ITEM_PARAM_MAP, _ITEM_TABLE_MAP, _LUA_KNOWN_RESOURCE, SENTINEL,
                                   _bail, _bail_lua, _lua_get_city)
-from civ_mcp.lua._json_wire import LUA_JSON, decode_rows
+from civ_mcp.lua._json_wire import LUA_JSON, decode_rows, loads
 from civ_mcp.lua._query_lib import (LUA_CITY_CENTER, LUA_COMBAT_TARGET, LUA_CLEAN_BAR, LUA_FINITE_NN, LUA_INT,
                                     LUA_READ_SAFE, end_lua)
 from civ_mcp.lua._witness import W_CORE
@@ -333,7 +333,7 @@ end
 
 def build_city_production_query(city_id: int, item_type: str | None = None, item_name: str | None = None) -> str:
     return end_lua(f"""{_lua_get_city(city_id)}
-{LUA_PURCHASE_FACTS}{LUA_PRODUCTION_ELIGIBILITY}{LUA_FINITE_NN}{LUA_INT}
+{LUA_JSON}{LUA_PURCHASE_FACTS}{LUA_PRODUCTION_ELIGIBILITY}{LUA_FINITE_NN}{LUA_INT}
 if pCity:GetOwner()~=me then print("ERR:CITY_NOT_OWNED"); print("{SENTINEL}"); return end
 local bq,filterKind,filterName,productionReadUnknown=pCity:GetBuildQueue(),{json.dumps(item_type) if item_type else 'nil'},{json.dumps(item_name) if item_name else 'nil'},false
 {LUA_UNIT_MATERIALS}{LUA_JANISSARY_POPULATION}
@@ -379,15 +379,59 @@ local function projectFacts(item)
  end
  return facts
 end
-local function rulePrerequisites(kind,item)
- if not filterName then return "" end
- local ids={{}}
- local function add(key) if key and key~="" then ids[#ids+1]=key end end
- add(item.PrereqTech);add(item.PrereqCivic);add(item.PrereqDistrict)
- if kind=="PROJECT" and GameInfo.ProjectPrereqs then
-  for row in GameInfo.ProjectPrereqs() do if row.ProjectType==item.ProjectType then add(row.PrereqProjectType) end end
+local function productionRules(kind,item)
+ if not filterName and kind~="PROJECT" then return "" end
+ local rules={{}}
+ local function add(field,id)
+  if not id or id=="" then return end
+  rules[field]=rules[field] or A()
+  table.insert(rules[field],id)
  end
- return #ids>0 and "|PREREQS="..table.concat(ids,",") or ""
+ if filterName then
+  add("prerequisites",item.PrereqTech);add("prerequisites",item.PrereqCivic);add("prerequisites",item.PrereqDistrict)
+  local function localized(key)
+   if not key or key=="" then return end
+   local ok,text=pcall(Locale.Lookup,key)
+   if ok and type(text)=="string" and text~=key and text~="" then return text end
+  end
+  rules.name=localized(item.Name)
+  rules.description=localized(item.Description)
+  if kind=="BUILDING" and GameInfo.BuildingPrereqs then
+   for row in GameInfo.BuildingPrereqs() do
+    if row.Building==item.BuildingType then add("any_building",row.PrereqBuilding) end
+   end
+   if GameInfo.MutuallyExclusiveBuildings then
+    for row in GameInfo.MutuallyExclusiveBuildings() do
+     if row.Building==item.BuildingType then add("excludes",row.MutuallyExclusiveBuilding) end
+    end
+   end
+  elseif kind=="DISTRICT" and GameInfo.MutuallyExclusiveDistricts then
+   for row in GameInfo.MutuallyExclusiveDistricts() do
+    if row.District==item.DistrictType then add("excludes",row.MutuallyExclusiveDistrict) end
+   end
+  elseif kind=="PROJECT" then
+   add("prerequisites",item.RequiredBuilding)
+   local xp=GameInfo.Projects_XP2 and GameInfo.Projects_XP2[item.ProjectType]
+   if xp then add("prerequisites",xp.RequiredBuilding) end
+   if GameInfo.ProjectPrereqs then
+    for row in GameInfo.ProjectPrereqs() do if row.ProjectType==item.ProjectType then add("prerequisites",row.PrereqProjectType) end end
+   end
+  end
+ end
+ if kind=="PROJECT" then
+  if GameInfo.Project_BuildingCosts then
+   for row in GameInfo.Project_BuildingCosts() do
+    if row.ProjectType==item.ProjectType then add("consumes_building",row.ConsumedBuildingType) end
+   end
+  end
+  if GameInfo.Project_YieldConversions then
+   for row in GameInfo.Project_YieldConversions() do if row.ProjectType==item.ProjectType then
+    rules.production_to_yield_percent=rules.production_to_yield_percent or {{}}
+    rules.production_to_yield_percent[row.YieldType]=row.PercentOfProductionRate
+   end end
+  end
+ end
+ return next(rules) and "|RULES="..purchaseEscape(encode(rules)) or ""
 end
 local function printProduction(kind,item,canProduce,goldCost,repair,x,y)
  optionCount=optionCount+1
@@ -416,7 +460,7 @@ local function printProduction(kind,item,canProduce,goldCost,repair,x,y)
    if ok and type(placed)=='boolean' then placement=placed and '|placed' or '|unplaced' end
   end
  end
- print('PRODUCTION_FACTS|'..kind..'|'..name..'|'..productionWire(base)..'|'..productionWire(progress)..placement..rulePrerequisites(kind,item))
+ print('PRODUCTION_FACTS|'..kind..'|'..name..'|'..productionWire(base)..'|'..productionWire(progress)..placement..productionRules(kind,item))
 end
 local function candidate(kind,item)
  local name=kind=="UNIT" and item.UnitType or item.BuildingType
@@ -1081,6 +1125,23 @@ def _check_production_rows(lines):
     return count
 
 
+def _production_rules(kind, rules):
+    if not isinstance(rules, dict):
+        raise ValueError("Invalid production rules")
+    for key, value in rules.items():
+        if key in ("name", "description"):
+            if isinstance(value, str):
+                continue
+        elif key == "production_to_yield_percent" and kind == "PROJECT":
+            if isinstance(value, dict) and all(re.fullmatch(r"YIELD_[A-Z0-9_]+", k) and type(v) is int for k, v in value.items()):
+                continue
+        elif key in ("prerequisites", "any_building", "excludes", "consumes_building"):
+            if isinstance(value, list) and all(isinstance(v, str) and re.fullmatch(r"(?:TECH|CIVIC|PROJECT|DISTRICT|BUILDING)_[A-Z0-9_]+", v) for v in value):
+                continue
+        raise ValueError("Invalid production rule field")
+    return rules
+
+
 def parse_city_production_response(lines: list[str], *, expected_city: int | None = None) -> list[ProductionOption]:
     lines = [line for line in lines if line != SENTINEL]
     if expected_city is not None or any(line.startswith("PRODUCTION_COUNT|") for line in lines):
@@ -1107,15 +1168,14 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
         if line.startswith(("UNITS:", "BUILDINGS:", "DISTRICTS:", "PROJECTS:", "REPAIRS:")): continue
         parts = line.split("|")
         if parts[0] == "PRODUCTION_FACTS":
-            prerequisites = parts.pop().removeprefix("PREREQS=").split(",") if parts[-1].startswith("PREREQS=") else []
+            rules = loads(unquote(parts.pop()[6:])) if parts[-1].startswith("RULES=") else None
             materials = parts.pop().removeprefix("MATERIALS=") if parts[-1].startswith("MATERIALS=") else None
             limit = parts.pop().removeprefix("LIMIT=") if parts[-1].startswith("LIMIT=") else None
             population = parts.pop().removeprefix("POPULATION=") if parts[-1].startswith("POPULATION=") else None
             if len(parts) not in (5, 6) or not options or (options[-1].category, options[-1].item_name) != (parts[1], parts[2]):
                 raise ValueError("Malformed or unbound production facts")
-            if any(not re.fullmatch(r"(?:TECH|CIVIC|PROJECT|DISTRICT)_[A-Z0-9_]+", key) for key in prerequisites):
-                raise ValueError("Invalid production prerequisite")
-            options[-1].rule_prerequisites = prerequisites
+            if rules is not None:
+                options[-1].production_rules = _production_rules(parts[1], rules)
             if limit is not None:
                 if parts[1] != "PROJECT" or not re.fullmatch(r"[1-9][0-9]*", limit):
                     raise ValueError("Invalid project limit")
