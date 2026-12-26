@@ -54,6 +54,7 @@
     "automate_explore",
     "build_route",
     "building_production",
+    "cancel_explore",
     "cancel_unit_move",
     "capture_turn_snapshot",
     "change_government",
@@ -869,6 +870,11 @@
       "symbol": "tests/test_barbary_corsair.py::corsair"
     },
     {
+      "name": "sortie",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_carrier_attack.py::sortie"
+    },
+    {
       "name": "fast_confirmation",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_city_attack_confirmation.py::fast_confirmation"
@@ -1222,6 +1228,11 @@
       "name": "quick_confirmation",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_scope_observation_recovery.py::quick_confirmation"
+    },
+    {
+      "name": "game",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_scout_cancel.py::game"
     },
     {
       "name": "log_tool_call",

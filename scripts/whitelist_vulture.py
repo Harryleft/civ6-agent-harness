@@ -462,6 +462,7 @@ _GameState.attack_unit
 _GameState.automate_explore
 _GameState.build_route
 _GameState.building_production
+_GameState.cancel_explore
 _GameState.cancel_unit_move
 _GameState.capture_turn_snapshot
 _GameState.change_government
@@ -661,6 +662,7 @@ is_closing  # tests/test_anomaly_regressions.py::Writer.is_closing
 wait_closed  # tests/test_anomaly_regressions.py::Writer.wait_closed
 fast  # tests/test_archaeology.py::fast
 corsair  # tests/test_barbary_corsair.py::corsair
+sortie  # tests/test_carrier_attack.py::sortie
 fast_confirmation  # tests/test_city_attack_confirmation.py::fast_confirmation
 quick_confirmation  # tests/test_city_decisions.py::quick_confirmation
 quick_focus  # tests/test_city_focus.py::quick_focus
@@ -732,6 +734,7 @@ band  # tests/test_rock_band_actions.py::band
 quick_confirmation  # tests/test_royal_contribution.py::quick_confirmation
 scenario  # tests/test_scenario_actions.py::scenario
 quick_confirmation  # tests/test_scope_observation_recovery.py::quick_confirmation
+game  # tests/test_scout_cancel.py::game
 log_tool_call  # tests/test_server.py::FakeLogger.log_tool_call
 isolated_server  # tests/test_server.py::isolated_server
 tower_pair  # tests/test_siege_tower.py::tower_pair
