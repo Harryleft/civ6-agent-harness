@@ -56,7 +56,7 @@ raise SystemExit(main())
         text=True, encoding='utf-8')
 
 
-def run_fake(tmp_path, text, timeout=5, scenario=None, *, startup_delay=0, drop_reply=None,
+def run_fake(tmp_path, text, timeout=None, scenario=None, *, startup_delay=0, drop_reply=None,
              drop_occurrence=1, ack_fault=None, corrupt_delivery=None, **options):
     receipt = tmp_path / "engine.json"
     evidence = Evidence(ROOT, ["debug-test"], str(tmp_path / "evidence"))
@@ -83,6 +83,8 @@ runpy.run_path({str(fixture)!r},run_name="__main__")
     params = StdioServerParameters(command=sys.executable,
         args=[str(fixture), "--receipt", str(receipt),
               *(["--snapshot", scenario] if scenario else [])], cwd=str(ROOT))
+    dropped = "entire RPC reply discarded after Runtime returned"
+
     class FixtureSession(ClientSession):
         matching_calls = 0
         ack_interrupted = False
@@ -94,13 +96,15 @@ runpy.run_path({str(fixture)!r},run_name="__main__")
                 self.ack_interrupted = True
                 if ack_fault == "before":
                     raise TimeoutError("ack request never reached Runtime")
-            result = await super().call_tool(name, arguments,
-                read_timeout_seconds=(timedelta(seconds=timeout) if read_timeout_seconds is None else read_timeout_seconds),
+            # 普通调用沿用会话时限，仅在专测超时时缩短单次请求的等待时间。
+            if timeout is not None and read_timeout_seconds is None:
+                read_timeout_seconds = timedelta(seconds=timeout)
+            result = await super().call_tool(name, arguments, read_timeout_seconds=read_timeout_seconds,
                 progress_callback=progress_callback, meta=meta)
             if name == drop_reply:
                 self.matching_calls += 1
                 if self.matching_calls == drop_occurrence:
-                    raise TimeoutError("entire RPC reply discarded after Runtime returned")
+                    raise TimeoutError(dropped)
             if interrupt_ack and ack_fault == "after":
                 raise TimeoutError("ack reply discarded after SQLite committed")
             if name == "get_runtime_status" and corrupt_delivery is not None:
@@ -111,12 +115,13 @@ runpy.run_path({str(fixture)!r},run_name="__main__")
                     result.content[0].text = json.dumps(status)
             return result
 
-    # Bootstrap is setup, not the intentionally short tool RPC under test.
-    # The SDK's public per-call budget preserves that original RPC deadline;
-    # patch only this fixture's session factory, restoring it even on errors.
     with patch('mcp.ClientSession', FixtureSession):
-        status = asyncio.run(serve(evidence, state, offline=False, timeout=max(30, timeout),
+        status = asyncio.run(serve(evidence, state, offline=False, timeout=30,
                                   source=StringIO(text), emit=events.append, server=params, **options))
+    if drop_reply is not None:
+        # 前置写入若意外超时，不能把它当作指定的查询丢包。
+        lost = next((e for e in events if e["event"] == "tool_outcome_unknown"), None)
+        assert lost and lost["tool"] == drop_reply and lost["error"] == f"TimeoutError: {dropped}", lost
     return status, state, events, json.loads(receipt.read_text()), evidence
 
 
@@ -139,11 +144,10 @@ def test_real_pending_owner_survives_queries_and_confirms_without_new_submission
 
 
 def test_popup_unknown_survives_stdio_status_blocks_mutation_and_quit(tmp_path):
-    # 此用例验证门禁语义；Windows 替身冷启动实测超过 5 秒，单独给足初始化预算。
     status, state, events, engine, _ = run_fake(tmp_path,
         "popup dismiss --dry-run\npopup dismiss\npending\n"
         "research set TECH_MINING\npopup dismiss\npending\nquit\n",
-        scenario="popup-unknown", timeout=30)
+        scenario="popup-unknown")
     pending = [event["runtime"] for event in events if event["event"] == "pending"]
     assert len(pending) == 2
     assert all(row["pending"]["popup"] and row["has_pending"] for row in pending)
