@@ -22,7 +22,8 @@ local function watchIcbm(handlers,me,active,launch)
  end
  local function candidate(data)
   local t=CombatResultParameters
-  if type(CombatTypes.ICBM)~="number" or data[t.COMBAT_TYPE]~=CombatTypes.ICBM then return end
+  local mode=data[t.COMBAT_TYPE]
+  if type(mode)~="number" or (mode~=CombatTypes.ICBM and mode~=CombatTypes.AIR) then return end
   local failed=WMDStatus and WMDStatus.WMD_FAIL_ATTACKER_LOW_HEALTH
   if type(failed)~="number" or failed==WMDStatus.WMD_OK or data[t.WMD_STATUS]~=failed then return end
   local weapon=data[t.WMD_TYPE]
@@ -42,20 +43,34 @@ local function watchIcbm(handlers,me,active,launch)
   if not index(limit) or type(damage)~="number" or not (damage>0 and damage<=limit) then return end
   if not index(a.player) or a.player>63 or not index(a.id) or not index(id.player) or id.player>63
    or id.player==a.player or not index(id.id) or not index(pos.x) or not index(pos.y)
-   or not index(a.type) or a.type~=ComponentType.DISTRICT or not index(id.type) or id.type~=ComponentType.UNIT then return end
+   or not index(a.type) or not index(id.type) or id.type~=ComponentType.UNIT then return end
+  local delivery
+  if a.type==ComponentType.DISTRICT and mode==CombatTypes.ICBM then delivery="SILO"
+  elseif a.type==ComponentType.UNIT then delivery=mode==CombatTypes.ICBM and "UNIT_ICBM" or "AIR"
+  else return end
   if launch then
-   local src=data[t.ALT_SOURCE_LOCATION]
-   if a.player~=me or device~=launch.name or weapon~=launch.k or pos.x~=launch.x or pos.y~=launch.y
-    or src.x~=launch.sx or src.y~=launch.sy then return end
+   if a.player~=me or device~=launch.name or weapon~=launch.k or pos.x~=launch.x or pos.y~=launch.y then return end
+   if launch.sx then
+    local src=data[t.ALT_SOURCE_LOCATION]
+    if delivery~="SILO" or src.x~=launch.sx or src.y~=launch.sy then return end
+   else
+    local src=data[t.ATTACKER][t.LOCATION]
+    if a.id~=launch.id or a.id~=launch.component or src.x~=launch.ax or src.y~=launch.ay then return end
+    local kind=GameInfo.Units[launch.actorType].UnitType
+    if delivery=="UNIT_ICBM" then
+     if kind~="UNIT_NUCLEAR_SUBMARINE" then return end
+    elseif delivery~="AIR" or (kind~="UNIT_BOMBER" and kind~="UNIT_JET_BOMBER") then return end
+   end
   elseif id.player~=me then return end
-  local v={attacker=a.player,district=a.id,owner=id.player,id=id.id,x=pos.x,y=pos.y,weapon=weapon,device=device}
+  local v={attacker=a.player,source=a.id,sourceType=a.type,mode=mode,delivery=delivery,damage=damage,
+   owner=id.player,id=id.id,x=pos.x,y=pos.y,weapon=weapon,device=device}
   if not vehicle(v) then return end
   v.plot=clearPlot(v.x,v.y)
   if v.plot then return v end
  end
  local function matches(data,v)
   local a,b=data[CombatVisType.ATTACKER],data[CombatVisType.ANTI_AIR]
-  return a.playerID==v.attacker and a.componentType==ComponentType.DISTRICT and a.componentID==v.district
+  return a.playerID==v.attacker and a.componentType==v.sourceType and a.componentID==v.source
    and b.playerID==v.owner and b.componentType==ComponentType.UNIT and b.componentID==v.id
  end
  local function hook(name,fn)
@@ -76,12 +91,23 @@ local function watchIcbm(handlers,me,active,launch)
  hook("CombatVisBegin",function(data)
   local v=pending
   pending=nil
-  if v and not v.began and matches(data,v) and data.combatType==CombatTypes.ICBM
+  if v and not v.began and matches(data,v) and data.combatType==v.mode
    and data.wmdType==v.weapon and data.x==v.x and data.y==v.y then v.began=true;pending=v end
  end)
  hook("WMDDetonated",function(x,y)
   blasts[x.."|"..y]=true
  end)
+ if launch and not launch.sx and Events.UnitKilledInCombat and Events.UnitRemovedFromMap then
+  hook("UnitRemovedFromMap",function(owner,id)
+   if pending and pending.began and pending.delivery=="AIR" and owner==me and id==launch.id then pending.removed=true end
+  end)
+  hook("UnitKilledInCombat",function(owner,id,killer,source)
+   if owner~=me or id~=launch.id then return end
+   if pending and pending.began and pending.delivery=="AIR" and killer==pending.owner and source==pending.id then
+    pending.killed=true
+   else launch.invalid=true end
+  end)
+ end
  hook("CombatVisEnd",function(data)
   local v=pending
   pending=nil

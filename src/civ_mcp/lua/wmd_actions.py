@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from civ_mcp.lua._json_wire import LUA_JSON, decode_frame
 from civ_mcp.lua._query_lib import LUA_DENSE_LEN
-from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, j, one_row
+from civ_mcp.lua._witness import SENTINEL, W_CORE, emit, finite_num, j, one_row
 from civ_mcp.lua.icbm import LUA_ICBM
 from civ_mcp.lua.resource_facts import LUA_CITY_TERRITORY
 from civ_mcp.operations import WMD_TYPES
@@ -186,7 +186,7 @@ class Strike:
         return emit(self._expected(token) + _QUERY, _CONTEXT, _SOURCE)
 
     def confirm(self, lines: list[str], token: str) -> str | None:
-        row = one_row(lines, ("WMD_CONFIRMED|", "WMD_INTERCEPTED|"), (11, 12), forbidden=("WMD_OBSERVED|",))
+        row = one_row(lines, ("WMD_CONFIRMED|", "WMD_INTERCEPTED|"), (11, 15), forbidden=("WMD_OBSERVED|",))
         sx, sy = self.silo or ("nil", "nil")
         if not row or row[1:8] != [token, str(self.actor_id), WMD_TYPES[self.action], str(self.x), str(self.y), str(sx), str(sy)]:
             return None
@@ -197,12 +197,18 @@ class Strike:
         if before - after != 1 or after < 0:
             return None
         source = f"city:{self.actor_id}|silo:{sx},{sy}" if self.silo else f"unit:{self.actor_id}"
-        if row[0] == "WMD_INTERCEPTED" and self.silo and len(row) == 12:
-            if (not all(s.isascii() and s.isdecimal() and len(s) <= 10 for s in row[10:])
-                    or int(row[10]) > 63 or int(row[11]) > 2**31 - 1):
+        if row[0] == "WMD_INTERCEPTED" and len(row) == 15:
+            delivery, damage, fate = row[12:]
+            if (not all(s.isascii() and s.isdecimal() and len(s) <= 10 for s in row[10:12])
+                    or int(row[10]) > 63 or int(row[11]) > 2**31 - 1
+                    or delivery not in ({"SILO"} if self.silo else {"UNIT_ICBM", "AIR"})
+                    or (finite_num(damage) or 0) <= 0
+                    or fate not in ({"destroyed", "survived"} if delivery == "AIR" else {"-"})):
                 return None
+            aircraft = f"|aircraft:{fate}" if delivery == "AIR" else ""
             return (f"WMD_INTERCEPTED|{self.action}|{source}|at:{self.x},{self.y}|stock:{before}->{after}"
-                    f"|interceptor:UNIT_MOBILE_SAM|player:{row[10]}|id:{row[11]}")
+                    f"|interceptor:UNIT_MOBILE_SAM|player:{row[10]}|id:{row[11]}"
+                    f"|delivery:{delivery}|anti_air_damage:{damage}{aircraft}")
         if row[0] != "WMD_CONFIRMED" or len(row) != 11 or row[10] not in ("WMDDetonated", "fallout_increased"):
             return None
         return f"WMD_CONFIRMED|{self.action}|{source}|at:{self.x},{self.y}|stock:{before}->{after}|effect:{row[10]}"
@@ -278,7 +284,11 @@ local ok,request,source,params=pcall(function()
  end
  local n=0;for _ in pairs(p)do n=n+1 end
  assert(n==(r.sx and 5 or 3) and type(send)=="function","REQUEST_UNAVAILABLE")
- wCheckEv({eventName})
+ local operation=not r.sx and GameInfo.UnitOperations.UNITOPERATION_WMD_STRIKE
+ local queued=operation and operation.Hash==r.op and scopeIndex(operation.Index)
+  and Events.UnitOperationAdded and Events.UnitOperationDeactivated
+ if queued then wCheckEv({"UnitOperationAdded","UnitOperationDeactivated"}) end
+ if not queued or Events[eventName] then wCheckEv({eventName}) end
  local function started(o,id,op,district)
   if op==r.op and wEvent(r,__civmcpWmd,o,id) then
    if r.sx and r.started and r.district~=district then r.invalid=true end
@@ -287,7 +297,17 @@ local ok,request,source,params=pcall(function()
  end
  r.handlers={}
  if r.sx then r.handlers.CityCommandStarted=function(o,id,doID,dID,cmd)started(o,id,cmd,dID)end
- else r.handlers.UnitOperationStarted=started end
+ else
+  if Events.UnitOperationStarted then r.handlers.UnitOperationStarted=started end
+  if queued then
+   r.handlers.UnitOperationAdded=function(o,id,slot,idx)
+    if wEvent(r,__civmcpWmd,o,id) and slot==0 and idx==operation.Index then r.added=true end
+   end
+   r.handlers.UnitOperationDeactivated=function(o,id,op)
+    if r.added and op==r.op and wEvent(r,__civmcpWmd,o,id) then r.ended=true end
+   end
+  end
+ end
  -- The scenario documents this event. If unavailable, require a visible change on the exact plot.
  if Events.WMDDetonated then
   wCheckEv({"WMDDetonated"})
@@ -295,9 +315,7 @@ local ok,request,source,params=pcall(function()
    if wOwnerEvent(r,__civmcpWmd,o) and x==r.x and y==r.y and k==r.k then r.detonated=true end
   end
  else r.fallout=fallout(r) end
- if r.sx then
-  r.icbm=watchIcbm(r.handlers,r.owner,function() return wOwnerEvent(r,__civmcpWmd,r.owner) end,r)
- end
+ r.icbm=watchIcbm(r.handlers,r.owner,function() return wOwnerEvent(r,__civmcpWmd,r.owner) end,r)
  assert(wArm(r),"OBSERVER_UNAVAILABLE")
  if not r.sx then
   assert(UnitManager.CanStartOperation(a,r.op,nil,true)==true,"UNIT_INELIGIBLE")
@@ -328,13 +346,14 @@ local ok,observation=pcall(function()
  for _,key in ipairs({"id","name","x","y","sx","sy"})do assert(r[key]==expected[key],"REQUEST_MISMATCH") end
  assert(sameScope(r) and UI.IsGameCoreBusy()==false,"SCOPE_OR_CORE_CHANGED")
  assert(r.returned==true,"REQUEST_NOT_RETURNED")
- actor(r)
+ local absent=not r.sx and UnitManager.GetUnit(r.owner,r.id%65536)==nil
+ if not absent then actor(r) end
  if device(r.name)~=r.k then r.invalid=true;error("TYPE_CHANGED") end
  local now=count(r.owner,r.k)
  local balance=tostring(r.before).."->"..tostring(now)
  if now>r.before or now<r.before-1 then r.invalid=true end
  assert(now==r.before-1,"CONSUMPTION_UNCONFIRMED:"..balance)
- assert(r.started,"START_UNCONFIRMED:stock="..balance)
+ assert(r.started or r.ended,"START_UNCONFIRMED:stock="..balance)
  local effect
  if r.fallout then
   target(r)
@@ -343,12 +362,20 @@ local ok,observation=pcall(function()
  if not effect and r.icbm then
   local sam
   r.icbm(function(v)
-   if v.district==r.district then assert(not sam,"AMBIGUOUS_INTERCEPTION");sam=v end
+   if not r.sx or v.source==r.district then assert(not sam,"AMBIGUOUS_INTERCEPTION");sam=v end
   end)
   if sam then
    target(r)
+   if absent then
+    assert(sam.delivery=="AIR" and sam.killed and sam.removed,"AIRCRAFT_LOSS_UNCONFIRMED")
+   else
+    assert(not sam.killed and not sam.removed,"AIRCRAFT_LOSS_CONFLICT")
+    actor(r)
+   end
+   local fate=sam.delivery=="AIR" and (absent and "destroyed" or "survived") or "-"
    assert(sameScope(r) and UI.IsGameCoreBusy()==false,"SCOPE_OR_CORE_CHANGED")
-   return table.concat({"WMD_INTERCEPTED",r.token,r.id,r.name,r.x,r.y,r.sx,r.sy,r.before,now,sam.owner,sam.id},"|")
+   return table.concat({"WMD_INTERCEPTED",r.token,r.id,r.name,r.x,r.y,tostring(r.sx),tostring(r.sy),r.before,now,
+    sam.owner,sam.id,sam.delivery,sam.damage,fate},"|")
   end
  end
  assert(effect,"EFFECT_UNCONFIRMED:stock="..balance)

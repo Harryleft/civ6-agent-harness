@@ -83,27 +83,48 @@ def test_interturn_distinguishes_two_device_types_with_same_sam_and_target(clock
     assert "WMD_NUCLEAR_DEVICE" in report and "WMD_THERMONUCLEAR_DEVICE" in report
 
 
-def launch(conn, change="", action="nuclear_strike"):
+def launch(conn, change="", action="nuclear_strike", unit=False):
+    conn.lua.globals().unitLaunch = unit
     conn.lua.execute(ICBM + """
 local lookup=UnitManager.GetUnit
 local vehicle={GetID=function()return 262146 end,GetOwner=function()return 2 end,
  GetType=function()return 19 end,GetX=function()return 9 end,GetY=function()return 7 end}
-GameInfo.Units={[19]={UnitType="UNIT_MOBILE_SAM"}}
+GameInfo.Units[19]={UnitType="UNIT_MOBILE_SAM"}
 UnitManager.GetUnit=function(o,i)if o==2 and i==2 then return vehicle end return lookup(o,i) end
 PlayersVisibility[0].IsUnitVisible=function(_,u)return u==vehicle end
 missile(0,2,262146,9,8)
 district=65546
+if unitLaunch then
+ Events.UnitOperationAdded=listen()
+ Events.UnitRemovedFromMap=listen()
+ Events.UnitKilledInCombat=listen()
+ Events.UnitOperationDeactivated=listen()
+ GameInfo.UnitOperations.UNITOPERATION_WMD_STRIKE={Index=15,Hash=88}
+ shot[13]={[15]=u:GetComponentID(),[17]={x=u:GetX(),y=u:GetY()}}
+ shot[18]={x=-9999,y=-9999}
+ shot[14][16]=67
+ start[0]={playerID=0,componentID=u.id,componentType=ComponentType.UNIT}
+ stop[0]=start[0]
+end
 function finish()
+ if unitLaunch and not noAdd then Events.UnitOperationAdded.fire(0,u.id,0,addedIndex or 15) end
  Events.Combat.fire(shot)
  Events.CombatVisBegin.fire(start)
  local k=submissions[1].weapon
+ if shotDown then
+  units[196608]=nil
+  if not noRemoval then Events.UnitRemovedFromMap.fire(0,196608) end
+  if not noKill then Events.UnitKilledInCombat.fire(0,196608,2,killer or 262146) end
+  if replaced then addUnit(262144,true,0) end
+ end
  if not unspent then stock[k]=stock[k]-1 end
- if exploded then Events.WMDDetonated.fire(9,8,0,0);fallout=10 end
- Events.CityCommandStarted.fire(0,131075,0,district,99,0)
+ if exploded then Events.WMDDetonated.fire(9,8,0,k);fallout=10 end
+ if not unitLaunch then Events.CityCommandStarted.fire(0,131075,0,district,99,0)
+ elseif not noEnd then Events.UnitOperationDeactivated.fire(0,endID or u.id,endHash or 88,1) end
  if not delayed then Events.CombatVisEnd.fire(stop) end
 end
 """ + change)
-    return conn.strike("silo", action)
+    return conn.strike("unit" if unit else "silo", action)
 
 
 @pytest.mark.parametrize("action,k,balance", [("nuclear_strike", 0, "3->2"), ("thermonuclear_strike", 5, "2->1")])
@@ -143,3 +164,82 @@ exploded=true
 def test_missing_detonation_observer_preserves_only_participation(clock):
     report = defend("intercept()", "Events.WMDDetonated.Add=function()return false end")
     assert "participated in anti-air defense" in report and "intercepted an ICBM" not in report
+
+
+@pytest.mark.parametrize("action,k", [("nuclear_strike", 0), ("thermonuclear_strike", 5)])
+def test_unit_launched_icbm_without_started_event_reconciles_after_lost_reply(conn, action, k):
+    conn.lost = True
+    assert "OUTCOME_UNKNOWN" in launch(conn, f"shot[12]={k};start.wmdType={k}", action, unit=True)
+    report = conn.strike("unit", action)
+    assert f"WMD_INTERCEPTED|{action}|unit:196608|at:9,8" in report
+    assert "interceptor:UNIT_MOBILE_SAM|player:2|id:262146" in report
+    assert conn.game.pending_action_summary is None and conn.lua.eval("#submissions==1")
+
+
+def test_jet_bomber_damaged_by_sam_can_still_detonate_without_started(conn):
+    report = launch(conn, """
+GameInfo.Units[15].UnitType='UNIT_JET_BOMBER'
+shot[11]=CombatTypes.AIR;start.combatType=CombatTypes.AIR
+shot[19]=WMDStatus.WMD_OK;shot[14][16]=42;exploded=true
+""", unit=True)
+    assert report.startswith("WMD_CONFIRMED|nuclear_strike|unit:196608") and "effect:WMDDetonated" in report
+    assert "INTERCEPTED" not in report
+
+
+@pytest.mark.parametrize("change", [
+    "noAdd=true", "noEnd=true", "addedIndex=16", "endHash=89", "endID=262144",
+    "shot[13][15].id=262144", "shot[13][15].type=ComponentType.DISTRICT",
+    "shot[13][17].x=1", "shot[11]=CombatTypes.AIR;start.combatType=CombatTypes.AIR",
+    "GameInfo.Units[15].UnitType='UNIT_JET_BOMBER'", "delayed=true", "unspent=true",
+])
+def test_unbound_unit_nuclear_events_do_not_prove_interception(conn, change):
+    assert "OUTCOME_UNKNOWN" in launch(conn, change, unit=True)
+
+
+def test_unit_issued_icbm_can_be_defended_without_disclosing_hidden_source(clock):
+    report = defend("""
+shot[13][15].type=ComponentType.UNIT
+start[0].componentType=ComponentType.UNIT
+shot[14][16]=67
+intercept()
+""")
+    assert "intercepted an ICBM at (35,18)" in report
+    assert "65546" not in report
+
+
+BOMBER = """
+GameInfo.Units[15].UnitType="UNIT_BOMBER"
+shot[11]=CombatTypes.AIR;start.combatType=CombatTypes.AIR
+shot[14][16]=61;shotDown=true
+"""
+
+
+def test_fatal_bomber_strike_confirmed_by_both_ids_removal_and_empty_slot(conn):
+    report = launch(conn, BOMBER, unit=True)
+    assert report.startswith("WMD_INTERCEPTED|nuclear_strike|unit:196608")
+    assert "aircraft:destroyed" in report and "anti_air_damage:61" in report
+    assert conn.game.pending_action_summary is None
+
+
+@pytest.mark.parametrize("change", ["noKill=true", "noRemoval=true", "killer=327682", "replaced=true"])
+def test_missing_bomber_cannot_be_inferred_killed_by_position_or_stock(conn, change):
+    assert "OUTCOME_UNKNOWN" in launch(conn, BOMBER + change, unit=True)
+
+
+def test_surviving_jet_bomber_can_fail_a_thermonuclear_strike(conn):
+    report = launch(conn, BOMBER + """
+GameInfo.Units[15].UnitType="UNIT_JET_BOMBER"
+shotDown=false;shot[14][16]=41;shot[12]=5;start.wmdType=5
+""", "thermonuclear_strike", unit=True)
+    assert report.startswith("WMD_INTERCEPTED|thermonuclear_strike|unit:196608")
+    assert "aircraft:survived" in report and "anti_air_damage:41" in report
+
+
+def test_air_delivery_is_distinct_from_missile_and_does_not_assume_a_kill(clock):
+    report = defend("""
+shot[13][15].type=ComponentType.UNIT;start[0].componentType=ComponentType.UNIT
+shot[11]=CombatTypes.AIR;start.combatType=CombatTypes.AIR
+shot[14][16]=41;intercept()
+""")
+    assert "stopped an air-delivered WMD" in report
+    assert "ICBM" not in report and "shot down" not in report

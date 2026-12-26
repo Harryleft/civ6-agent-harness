@@ -179,7 +179,7 @@ TurnSnapshot = _dto('TurnSnapshot', (
     'local_player_id: int | None = None; '
     'cruiser_defense_after: dict[int, set[int]] = {}; '
     'naval_defenders_after: dict[int, set[int]] = {}; '
-    'icbm_notice_after: bool = False; sam_interceptions: list[tuple[int, int, int, str]] = []; '
+    'icbm_notice_after: bool = False; sam_interceptions: list[tuple[int, int, int, str, str]] = []; '
     'visible_wmd_after: list[tuple[int, int]] = []; '
     'air_defense_results: dict[int, list[AirDefenseResult]] = {}; '
     'exploration_after: dict[int, str] = {}'

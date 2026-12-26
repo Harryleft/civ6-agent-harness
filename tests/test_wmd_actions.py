@@ -272,6 +272,11 @@ def test_query_does_not_confirm_pending_or_resend(conn):
 def test_wmd_status_lists_only_visible_permitted_unit_targets_without_new_war(conn, kind):
     conn.lua.globals().GameInfo.Units[15].UnitType = kind
     conn.lua.execute("""
+local rawAssert=assert
+assert=function(condition,message)
+ if message~=nil and type(message)~="string" then error("bad argument #2 to assert: string expected") end
+ return rawAssert(condition,message)
+end
 local lookup=Map.GetPlotByIndex
 Map.GetPlotByIndex=function(i) return lookup(i) or tile(i,8,i,-1) end
 UnitManager.GetOperationTargets=function(a,op,p)
@@ -279,7 +284,7 @@ UnitManager.GetOperationTargets=function(a,op,p)
 end
 PlayersVisibility[0].IsVisible=function(_,x,y)return x~=51 end
 UnitManager.CanStartOperation=function(a,op,n,p)
- if p==true then return true end
+ if p==true then return true,{} end
  assert(p.x~=51)
  return p.x~=13,{}
 end
