@@ -270,7 +270,7 @@ if not attempt.capable then retireAttempt(attempt) end
 -- Order 0 trains units and order 3 runs projects. Firaxis can repeat the
 -- same CityProductionCompleted event during playback.
 retireAttempt(__civmcpProduction)
-local production={token=REQUEST_TOKEN,scope=nextScope,byCity={},captures={},combatDeaths={},airDefense={},interceptors={},noticeIds={},handlers={}}
+local production={token=REQUEST_TOKEN,scope=nextScope,byCity={},captures={},combatDeaths={},airDefense={},airResults={},interceptors={},noticeIds={},handlers={}}
 __civmcpProduction=production
 local function onProduction(owner,city,order,item,canceled)
     if __civmcpProduction~=production or not advance.entered or owner~=me or canceled~=false then return end
@@ -293,8 +293,83 @@ local function onCapture(owner,id,originalOwner,captor)
     if seen==nil then production.captures[id]=captor
     elseif seen~=captor then production.captures[id]=false end
 end
-local function onCombatDeath(owner,id)
-    if __civmcpProduction~=production or not advance.entered or owner~=me or not integer(id) or id<0 then return end
+local function inDefenseWindow()
+    if __civmcpProduction~=production or __civmcpAdvance~=advance or not advance.entered
+        or not advance.ended or advance.began or advance.invalid then return false end
+    local scope=turnWorld()
+    return scope==advance.original or scope==nextScope
+end
+local function participant(data,role,records)
+    local key=CombatVisType[role]
+    if key==nil or CombatVisType.ANTI_AIR==CombatVisType.INTERCEPTOR
+        or key==CombatVisType.ATTACKER or key==CombatVisType.DEFENDER then return end
+    local side=data[key]
+    if type(side)~="table" or side.playerID~=me or ComponentType.UNIT==nil or side.componentType~=ComponentType.UNIT then return end
+    local id=side.componentID
+    if not integer(id) or id<0 then return end
+    local u=UnitManager.GetUnit(me,id%65536)
+    if not u or u:GetOwner()~=me or u:GetID()~=id then return end
+    local info=GameInfo.Units[u:GetType()]
+    if role=="INTERCEPTOR" and info.Domain~="DOMAIN_AIR" then return end
+    local kind=info.UnitType
+    if type(kind)~="string" or not kind:match("^UNIT_[A-Z0-9_]+$") then return end
+    if records then
+        if records[id]==nil then records[id]=kind
+        elseif records[id]~=kind then records[id]=false end
+    end
+    return id,kind,info.Domain
+end
+local function incoming(data,battery)
+    local key=CombatVisType.ATTACKER
+    if key==nil or key==CombatVisType.DEFENDER or key==CombatVisType.INTERCEPTOR then return end
+    local side,other=data[key],data[CombatVisType.INTERCEPTOR]
+    if type(side)~="table" or side.componentType~=ComponentType.UNIT then return end
+    if other and other.playerID==me and other.componentID==battery then return end
+    local owner,id=side.playerID,side.componentID
+    if integer(owner) and owner>=0 and owner<=63 and owner~=me and integer(id) and id>=0 then return owner,id end
+end
+local function visibleAircraft(owner,id)
+    local u=UnitManager.GetUnit(owner,id%65536)
+    local vis=PlayersVisibility[me]
+    if u and vis:IsUnitVisible(u)==true and vis:IsVisible(u:GetX(),u:GetY())==true and u:GetID()==id
+        and u:GetOwner()==owner and GameInfo.Units[u:GetType()].Domain=="DOMAIN_AIR" then return u end
+end
+local raid,aircraft=nil,{}
+local function startRaid(data)
+    local battery,kind=participant(data,"ANTI_AIR")
+    if not battery then return end
+    local owner,id=incoming(data,battery)
+    local plane=owner and visibleAircraft(owner,id)
+    if not plane then return end
+    local key=owner..":"..id
+    aircraft[key]=aircraft[key] or {}
+    raid={battery=battery,kind=kind,owner=owner,id=id,history=aircraft[key]}
+end
+local function onCombatBegin(data)
+    if raid then raid=nil; return end
+    if inDefenseWindow() and type(data)=="table" then pcall(startRaid,data) end
+end
+local function onAircraftDamage(owner,id,new,old)
+    if not raid or owner~=raid.owner or id~=raid.id or not inDefenseWindow() then return end
+    local ok,valid=pcall(function()
+        local u=visibleAircraft(owner,id)
+        return u and integer(old) and integer(new) and old>=0 and old<new and new<=u:GetMaxDamage()
+    end)
+    if not ok or not valid or (raid.old and (raid.old~=old or raid.new~=new)) then
+        raid.ambiguous=true
+    else raid.old,raid.new=old,new end
+end
+local function onCombatDeath(owner,id,killer,source)
+    if __civmcpProduction~=production or not advance.entered or not integer(id) or id<0 then return end
+    if owner~=me then
+        local history=integer(owner) and aircraft[owner..":"..id]
+        if not history or not inDefenseWindow() then return end
+        if killer~=me or not integer(source) or (history.source~=nil and history.source~=source) then
+            history.source=false
+        else history.source=source end
+        if raid and raid.history==history and history.source==raid.battery then raid.kill=true end
+        return
+    end
     local scope=turnWorld()
     if scope==advance.original or scope==nextScope then production.combatDeaths[id]=true end
 end
@@ -312,34 +387,18 @@ local function navalDefender(data,id,kind)
     production.navalDefense=production.navalDefense or {}
     production.navalDefense[id.."|"..kind.."|"..target.."|"..info.UnitType]=true
 end
--- One combat playback can identify both a ground battery and an interceptor.
--- Preserve the participants separately, without inferring kills, damage or counts.
 local function onAirDefense(data)
-    if __civmcpProduction~=production or __civmcpAdvance~=advance or not advance.entered
-        or not advance.ended or advance.began or advance.invalid or type(data)~="table" then return end
-    local function participant(role,records)
-        local scope=turnWorld()
-        if scope~=advance.original and scope~=nextScope then return end
-        local key=CombatVisType[role]
-        if key==nil or CombatVisType.ANTI_AIR==CombatVisType.INTERCEPTOR
-            or key==CombatVisType.ATTACKER or key==CombatVisType.DEFENDER then return end
-        local side=data[key]
-        if not side or side.playerID~=me or ComponentType.UNIT==nil or side.componentType~=ComponentType.UNIT then return end
-        local id=side.componentID
-        if not integer(id) or id<0 then return end
-        local u=UnitManager.GetUnit(me,id%65536)
-        if not u or u:GetOwner()~=me or u:GetID()~=id then return end
-        local info=GameInfo.Units[u:GetType()]
-        if role=="INTERCEPTOR" and info.Domain~="DOMAIN_AIR" then return end
-        local kind=info.UnitType
-        if type(kind)=="string" and kind:match("^UNIT_[A-Z0-9_]+$") then
-            if records[id]==nil then records[id]=kind
-            elseif records[id]~=kind then records[id]=false end
-            if role=="ANTI_AIR" and info.Domain=="DOMAIN_SEA" then navalDefender(data,id,kind) end
-        end
+    local r=raid
+    raid=nil
+    if not inDefenseWindow() or type(data)~="table" then return end
+    pcall(participant,data,"INTERCEPTOR",production.interceptors)
+    local ok,battery,kind,domain=pcall(participant,data,"ANTI_AIR",production.airDefense)
+    if ok and battery and domain=="DOMAIN_SEA" then pcall(navalDefender,data,battery,kind) end
+    if not ok or not r or battery~=r.battery or kind~=r.kind then return end
+    local matched,owner,id=pcall(incoming,data,battery)
+    if matched and owner==r.owner and id==r.id and (r.kill or r.old and not r.ambiguous) then
+        production.airResults[#production.airResults+1]=r
     end
-    pcall(participant,"ANTI_AIR",production.airDefense)
-    pcall(participant,"INTERCEPTOR",production.interceptors)
 end
 -- A normal advance can also interrupt exploration. A generic activity or
 -- missing destination cannot identify it. Keep only an ordered event pair.
@@ -371,12 +430,6 @@ if advance.armed and integer(attempt.op) and GameInfo.Units then
         if not ok then production.stopped=nil;break end
     end
 end
-local function inDefenseWindow()
-    if __civmcpProduction~=production or __civmcpAdvance~=advance or not advance.entered
-        or not advance.ended or advance.began or advance.invalid then return false end
-    local scope=turnWorld()
-    return scope==advance.original or scope==nextScope
-end
 local function onCombatMessage(message,_,kind)
     if production.icbmNotice or type(message)~="string" or not message:find("%S") or not inDefenseWindow() then return end
     local key="LOC_COMBAT_ICBM_DESTROYED"
@@ -399,7 +452,8 @@ local function onNotice(owner,id)
     local scope=turnWorld()
     if scope==advance.original or scope==nextScope then production.noticeIds[id]=true end
 end
-for name,handler in pairs({CityProductionCompleted=onProduction,UnitCaptured=onCapture,UnitKilledInCombat=onCombatDeath,CombatVisEnd=onAirDefense,
+for name,handler in pairs({CityProductionCompleted=onProduction,UnitCaptured=onCapture,UnitKilledInCombat=onCombatDeath,
+    CombatVisBegin=onCombatBegin,UnitDamageChanged=onAircraftDamage,CombatVisEnd=onAirDefense,
     StatusMessage=onCombatMessage,WMDDetonated=onDetonation,NotificationAdded=onNotice}) do
     pcall(function()
         local event=Events[name]
@@ -438,6 +492,19 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
     if advance and advance.token==r.token and advance.began and not advance.invalid then
         for id,kind in pairs(r.airDefense or {{}}) do if kind then print("AIR_DEFENSE|"..r.token.."|"..id.."|"..kind) end end
         for pair in pairs(r.navalDefense or {{}}) do print("NAVAL_DEFENSE|"..r.token.."|"..pair) end
+        for _,raid in ipairs(r.airResults or {{}}) do
+            if r.airDefense[raid.battery]==raid.kind then
+                local killed=false
+                if raid.kill and raid.history.source==raid.battery then
+                    local ok,unit=pcall(UnitManager.GetUnit,raid.owner,raid.id%65536)
+                    killed=ok and unit==nil
+                end
+                local damage=raid.old and not raid.ambiguous
+                if killed or damage then
+                    print(table.concat({{"AIR_RESULT",r.token,raid.battery,raid.kind,raid.owner,raid.id,damage and raid.old or "?",damage and raid.new or "?",killed and "1" or "0"}},"|"))
+                end
+            end
+        end
         for id,kind in pairs(r.interceptors or {{}}) do if kind then print("INTERCEPTOR|"..r.token.."|"..id.."|"..kind) end end
     end
     local turnAttempt=__civmcpAdvance

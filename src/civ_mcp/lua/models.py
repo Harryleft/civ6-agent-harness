@@ -154,6 +154,7 @@ CitySnapshot = _dto('CitySnapshot', (
     'pillaged_buildings: list[str] | None = None; project_conversion: tuple[str, str] | None = None; growth_multiplier: float | None = None; '
     'damaged_district_sites: list[str] | None = None'
 ))
+AirDefenseResult = _dto('AirDefenseResult', 'owner: int; aircraft_id: int; old_damage: int | None; new_damage: int | None; shot_down: bool')
 TurnSnapshot = _dto('TurnSnapshot', (
     'turn: int; units: dict[int, UnitInfo]; cities: dict[int, CitySnapshot]; current_research: str; current_civic: str; '
     'stockpiles: list[ResourceStockpile] = []; '
@@ -167,7 +168,8 @@ TurnSnapshot = _dto('TurnSnapshot', (
     'local_player_id: int | None = None; '
     'naval_defenders_after: dict[int, set[int]] = {}; '
     'icbm_notice_after: bool = False; '
-    'visible_wmd_after: list[tuple[int, int]] = []'
+    'visible_wmd_after: list[tuple[int, int]] = []; '
+    'air_defense_results: dict[int, list[AirDefenseResult]] = {}'
 ))
 TurnEvent = _dto('TurnEvent', 'priority: int; category: str; message: str')
 GameNotification = _dto('GameNotification', (

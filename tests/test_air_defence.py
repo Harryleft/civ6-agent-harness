@@ -68,24 +68,27 @@ enemy.GetAntiAirCombat=function() reads=reads+1;return 97 end
 
 
 class AirDefenseTurn(ReopenedConn):
-    def __init__(self, event):
+    def __init__(self, event, kind="UNIT_MOBILE_SAM"):
         super().__init__()
+        self.kind = kind
         self.event = event
         self.native.lua.execute("""
 ComponentType={UNIT=7};CombatVisType={ANTI_AIR=5,INTERCEPTOR=4}
 Events.CombatVisEnd={Add=function(f) combatEnd=f end,Remove=function(f) if combatEnd==f then combatEnd=nil end end}
-GameInfo.Units={[8]={UnitType='UNIT_MOBILE_SAM',AntiAirCombat=91}}
+GameInfo.Units={[8]={AntiAirCombat=91}}
 unit.GetType=function()return 8 end
 Events.UnitKilledInCombat={Add=function(f) killed=f end,Remove=function() killed=nil end}
 aa={playerID=0,componentType=7,componentID=262146}
 function combat(data) if combatEnd then combatEnd(data) end end
 """)
 
+        self.native.lua.globals().GameInfo.Units[8].UnitType = kind
+
     async def execute_write(self, source):
         if source == lua.build_units_query():
             if self.turn == 58 and self.native.lua.eval("gone"):
                 return unit_frame([])
-            return unit_frame([["UNIT", 262146, 2, "SAM", "UNIT_MOBILE_SAM", 35, 18, 0, 3,
+            return unit_frame([["UNIT", 262146, 2, "Battery", self.kind, 35, 18, 0, 3,
                                 100, 100, 0, 0, 0, [], False, False, "", 0, [], "", False, None, "", None, 91]])
         if "ACTION_ENDTURN" in source:
             rows = self.run_native(source)
@@ -185,3 +188,105 @@ unit.GetAntiAirCombat=function() return aa end
     for section in ("overview", "victory"):
         after["sections"][section]["data"]["turn"] += 1
     assert observation_changes(before, after)["units"]["changed"]["1245192"] == {"anti_air_strength": [112, 115]}
+
+
+def raid(event, kind="UNIT_ANTIAIR_GUN"):
+    conn = AirDefenseTurn(event, kind)
+    conn.native.lua.execute("""
+CombatVisType.ATTACKER=1;CombatVisType.DEFENDER=2
+Events.CombatVisBegin={Add=function(f) onBegin=f end,Remove=function() onBegin=nil end}
+Events.UnitDamageChanged={Add=function(f) onDamage=f end,Remove=function() onDamage=nil end}
+function begin(data) if onBegin then onBegin(data) end end
+function damage(...) if onDamage then onDamage(...) end end
+GameInfo.Units[9]={UnitType="UNIT_BOMBER",Domain="DOMAIN_AIR"}
+plane={GetType=function()return 9 end,GetOwner=function() return 2 end,
+ GetID=function() return 589832 end,GetMaxDamage=function()return 100 end,
+ GetX=function()return 34 end,GetY=function()return 18 end}
+local lookup=UnitManager.GetUnit
+UnitManager.GetUnit=function(owner,id)
+ if owner==2 and id==8 then return plane end
+ return lookup(owner,id)
+end
+PlayersVisibility={[0]={IsUnitVisible=function(_,u)return u==plane and not hidden end,IsVisible=function() return true end}}
+attacker={playerID=2,componentType=7,componentID=589832}
+fighter={playerID=0,componentType=7,componentID=327689}
+strike={[1]=attacker,[5]=aa}
+function hit() damage(2,589832,57,21) end
+function down() killed(2,589832,0,262146);plane=nil end
+""")
+    return conn
+
+
+@pytest.mark.parametrize("kind", ["UNIT_ANTIAIR_GUN", "UNIT_MOBILE_SAM", "UNIT_MISSILE_CRUISER"])
+def test_anti_air_results_require_separate_damage_and_kill_evidence(kind, clock):
+    conn = raid("begin(strike);hit();hit();down();combat(strike);combat(strike)", kind)
+    conn.send_error = ConnectionError("lost reply")
+    state = GameState(conn)
+    assert "result unknown" in asyncio.run(state.end_turn())
+    report = asyncio.run(state.end_turn())
+    assert kind in report and report.count("Incoming aircraft") == 1, report
+    assert "took 36 damage" in report and "source unknown" in report
+    assert "shot down by this unit" in report
+    assert conn.native.lua.eval("requests==1 and onBegin==nil and onDamage==nil and combatEnd==nil")
+
+
+@pytest.mark.parametrize("event", [
+    "strike[4]=fighter;begin(strike);hit();killed(2,589832,0,327689);plane=nil;combat(strike)",
+    "begin(strike);hit();killed(2,589832,0,327682);plane=nil;combat(strike)",
+    "begin(strike);hit();killed(2,589832,1,262146);plane=nil;combat(strike)",
+    "begin(strike);hit();killed(2,589832,0,262146);combat(strike)",
+    "begin(strike);hit();killed(2,589832,0,327689);down();combat(strike)",
+    "begin(strike);hit();combat(strike);down()",
+])
+def test_aircraft_damage_is_not_credit_for_a_kill(event, clock):
+    report = asyncio.run(GameState(raid(event)).end_turn())
+    assert "took 36 damage" in report and "source unknown" in report, report
+    assert "shot down" not in report
+
+
+def test_anti_air_kill_can_be_witnessed_without_a_damage_value(clock):
+    report = asyncio.run(GameState(raid("begin(strike);down();combat(strike)")).end_turn())
+    assert "shot down by this unit" in report and "damage unknown" in report
+
+
+@pytest.mark.parametrize("event", [
+    "begin(strike);damage(2,655368,57,21);killed(2,655368,0,262146);combat(strike)",
+    "begin(strike);hit();attacker.componentID=655368;down();combat(strike)",
+    "hidden=true;begin(strike);hit();down();combat(strike)",
+    "begin(strike);hidden=true;hit();combat(strike)",
+    "GameInfo.Units[9].Domain='DOMAIN_LAND';begin(strike);hit();down();combat(strike)",
+    "begin(strike);hit();damage(2,589832,60,57);combat(strike)",
+    "begin(strike);damage(2,589832,21,57);combat(strike)",
+    "begin(strike);damage(2,589832,125,32);combat(strike)",
+    "begin(strike);begin(strike);hit();down();combat(strike);combat(strike)",
+    "begin(strike);seed=99;hit();down();seed=-1896272000;combat(strike)",
+    "hit();combat(strike);down()",
+])
+def test_unbound_air_events_prove_only_participation(event, clock):
+    report = asyncio.run(GameState(raid(event)).end_turn())
+    assert "participated in anti-air defense" in report and "damage unknown" in report
+    assert "Incoming aircraft" not in report and "shot down" not in report
+
+
+def test_later_conflicting_kill_receipt_withholds_credit_but_preserves_damage(clock):
+    conn = raid("begin(strike);hit();down();combat(strike);killed(2,589832,0,327689)")
+    report = asyncio.run(GameState(conn).end_turn())
+    assert "took 36 damage" in report and "shot down" not in report
+
+
+def test_distinct_damage_steps_survive_repeated_playback_without_counting_replays(clock):
+    conn = raid("""
+begin(strike);hit();combat(strike)
+begin(strike);hit();combat(strike)
+begin(strike);damage(2,589832,93,57);combat(strike)
+""")
+    report = asyncio.run(GameState(conn).end_turn())
+    assert report.count("took 36 damage") == 2, report
+    assert "shot down" not in report
+
+
+def test_result_without_matching_participation_cannot_claim_a_kill(clock):
+    conn = raid("begin(strike);hit();down();combat(strike)")
+    conn.kind = "UNIT_MOBILE_SAM"
+    report = asyncio.run(GameState(conn).end_turn())
+    assert "anti-air defense" not in report and "shot down" not in report

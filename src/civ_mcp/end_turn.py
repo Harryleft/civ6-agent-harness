@@ -54,6 +54,27 @@ def _early_poll_delays():
     yield max(0.0, deadline - time.monotonic())
 
 
+def _air_defense_results(rows: list[str], token: str, me: int, before: lq.TurnSnapshot) -> dict[int, list[lq.AirDefenseResult]]:
+    results: dict[int, list[lq.AirDefenseResult]] = {}
+    for row in dict.fromkeys(r for r in rows if r.startswith(f"AIR_RESULT|{token}|")):
+        fields = row.split("|")
+        if len(fields) != 9 or fields[8] not in {"0", "1"}:
+            continue
+        try:
+            uid, owner, plane = (native_integer(fields[i], minimum=0, maximum=2**32 - 1) for i in (2, 4, 5))
+            old = new = None
+            if fields[6:8] != ["?", "?"]:
+                old = native_integer(fields[6], minimum=0, maximum=2**31 - 1)
+                new = native_integer(fields[7], minimum=old + 1, maximum=2**31 - 1)
+        except ValueError:
+            continue
+        if uid not in before.air_defense_after or before.units[uid].unit_type != fields[3] or owner == me or owner > 63:
+            continue
+        if old is not None or fields[8] == "1":
+            results.setdefault(uid, []).append(lq.AirDefenseResult(owner, plane, old, new, fields[8] == "1"))
+    return results
+
+
 def _parse_reopened(rows: list[str], token: str, turn: int) -> tuple[int, str | None, int | None, int | None] | None:
     if len(rows) != 1:
         return None
@@ -576,6 +597,7 @@ class TurnProgress:
                     if (battery and defender and battery.unit_id in previous.air_defense_after
                             and battery.unit_type == pair[3] and defender.unit_type == pair[5]):
                         previous.naval_defenders_after.setdefault(battery.unit_id, set()).add(defender.unit_id)
+                previous.air_defense_results = _air_defense_results(rows, token, world[2], previous)
                 previous.interceptors_after = sorted(
                     uid for uid, actor in previous.units.items()
                     if actor.air_status is not None and f"INTERCEPTOR|{token}|{uid}|{actor.unit_type}" in air_events
@@ -597,6 +619,7 @@ class TurnProgress:
                 previous.combat_deaths_after.clear()
                 previous.air_defense_after.clear()
                 previous.naval_defenders_after.clear()
+                previous.air_defense_results.clear()
                 previous.interceptors_after.clear()
         try: message = await gs.report_turn_advance(before, after, previous)
         except (OSError, TimeoutError, LuaError, ValueError): message = f"Turn {before} -> {after}\nPost-turn report unavailable; read game state to confirm changes."

@@ -2022,7 +2022,16 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                         message += " This ship was also the defender."
                     else:
                         message += f" It covered {before.units[ship].unit_type} (id:{ship})."
-                add(2, "unit", message + " Resulting damage unknown.")
+                details = []
+                for raid in before.air_defense_results.get(uid, []):
+                    damage = "damage unknown"
+                    if raid.old_damage is not None and raid.new_damage is not None:
+                        delta = raid.new_damage - raid.old_damage
+                        damage = f"took {delta} damage during playback ({raid.old_damage} to {raid.new_damage}, source unknown)"
+                    kill = "shot down by this unit" if raid.shot_down else "kill unconfirmed"
+                    details.append(f"Incoming aircraft (player {raid.owner}, id:{raid.aircraft_id}) {damage}, {kill}.")
+                evidence = " ".join(details) or "Resulting damage unknown."
+                add(2, "unit", f"{message} {evidence}")
             if uid in before.interceptors_after:
                 add(2, "unit", f"Your {ub.name} ({ub.unit_type}, id:{uid}) participated in air interception.")
             if uid in before.exploration_stopped_after:
