@@ -166,7 +166,7 @@ def new_trader_slots(trade, cities):
     return max(0, integer(trade["capacity"]) - occupied - (len(roster) - active) - reserved)
 
 
-def new_spy_slots(overview, roster, cities, units):
+def spy_capacity(overview, roster, cities, units):
     # EspionageOverview counts travelling agents and our captives abroad.
     # A foreign agent held here consumes the other player's slot.
     player = overview["player_id"]
@@ -184,8 +184,14 @@ def new_spy_slots(overview, roster, cities, units):
         else:
             require(spy["unit_id"] is not None or spy["status"] == "in_transit", "Invalid travelling spy")
             owned += 1
-    reserved = sum(c["currently_building"] == "UNIT_SPY" for c in cities)
-    return max(0, integer(overview["spy_capacity"]) - owned - reserved)
+    reserved = [c["city_id"] for c in cities if c["currently_building"] == "UNIT_SPY"]
+    limit = overview.get("spy_capacity")
+    return dict(owned=owned, training_city_ids=reserved, limit=limit,
+                available=None if limit is None else max(0, integer(limit) - owned - len(reserved)))
+
+
+def new_spy_slots(overview, roster, cities, units):
+    return integer(spy_capacity(overview, roster, cities, units)["available"])
 
 
 def turn_model(frame, config, *, focus=None):

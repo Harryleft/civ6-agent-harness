@@ -19,6 +19,8 @@ SPY_OPERATIONS = {
     )
 }
 
+# GP47–79: neutralizing a governor excludes another attempt, not unrest.
+EXCLUSIVE_SPY_OPERATIONS = ("COUNTERSPY", "LISTENING_POST", "NEUTRALIZE_GOVERNOR")
 _RANK_NAMES = {1: "Recruit", 2: "Agent", 3: "Special Agent", 4: "Senior Agent"}
 
 
@@ -123,6 +125,38 @@ if not captiveOK then print("SPY_CAPTIVE_QUERY_UNKNOWN") end
 """
 
 
+_SPY_REPORTS = """
+-- Match EspionageOverview.AddMissionHistoryInstance. Do not send an unresolved
+-- escape result to the client, even in the raw query frame.
+local history=observed(function()
+ local codes,missions={},{}
+ for _,key in ipairs({"NO_RESULT","KILLED","CAPTURED","FAIL_MUST_ESCAPE","FAIL_UNDETECTED",
+                       "SUCCESS_MUST_ESCAPE","SUCCESS_UNDETECTED"}) do
+  local code=spyInteger(EspionageResultTypes[key],-1)
+  assert(not codes[code])
+  codes[code]=key
+ end
+ for name,key in pairs(SPY_OPS) do missions[key]=name end
+ local recent=Players[me]:GetDiplomacy():GetRecentMissions(me,10,0)
+ assert(_denseLen(recent)<=10)
+ local reports=A()
+ for _,m in ipairs(recent) do
+  local initial,escape=assert(codes[m.InitialResult]),assert(codes[m.EscapeResult])
+  if not ((initial=="SUCCESS_MUST_ESCAPE" or initial=="FAIL_MUST_ESCAPE") and escape=="NO_RESULT") then
+   local op=GameInfo.UnitOperations[m.Operation]
+   local plot=Map.GetPlotByIndex(m.PlotIndex)
+   assert(op.Index==m.Operation and plot:GetIndex()==m.PlotIndex)
+   reports[#reports+1]={name=Locale.Lookup(m.Name),city_name=Locale.Lookup(m.CityName),
+    mission=assert(missions[op.OperationType]),x=plot:GetX(),y=plot:GetY(),
+    turn=m.CompletionTurn,initial=initial,escape=escape}
+  end
+ end
+ return reports
+end)
+if history then emit("SPY_REPORTS",history) end
+"""
+
+
 def build_get_spies_query() -> str:
     op_entries = ", ".join(
         f"{name}={json.dumps(key)}" for name, key in SPY_OPERATIONS.items()
@@ -185,6 +219,10 @@ for i, u in Players[me]:GetUnits():Members() do
                 if pCity then
                     cityName = Locale.Lookup(pCity:GetName())
                     cityOwner = pCity:GetOwner()
+                    pcall(function()
+                        local turns=Players[me]:GetDiplomacy():GetSourceTurnsRemaining(pCity)
+                        emit("SPY_SOURCE",uid,spyInteger(pCity:GetID(),0),spyInteger(turns,0))
+                    end)
                 end
                 if not (escapeGate.status=="ACTIVE" and uid==escapeGate.id) then
                     local ok_op, opIdx = pcall(function() return u:GetSpyOperation() end)
@@ -256,12 +294,33 @@ else
   end
  end
 end
-{_CAPTIVES}print("SPY_JSON|"..encode({{schema_version=2,row_count=#rows,rows=rows}}))
+{_CAPTIVES}{_SPY_REPORTS}print("SPY_JSON|"..encode({{schema_version=2,row_count=#rows,rows=rows}}))
 print("{sentinel}")
 """
 
 
 _SPY_UNKNOWN_MARKERS = {"SPY_ESCAPE_QUERY_UNKNOWN", "SPY_TRAVEL_QUERY_UNKNOWN", "SPY_ONMAP_QUERY_UNKNOWN"}
+
+
+def _resolved_mission(report, turn):
+    if (not isinstance(report, dict) or set(report) != {
+            "name", "city_name", "mission", "x", "y", "turn", "initial", "escape"}
+            or not all(isinstance(report[k], str) and report[k].strip()
+                       for k in ("name", "city_name", "mission", "initial", "escape"))
+            or not all(type(report[k]) is int and report[k] >= 0 for k in ("x", "y", "turn"))
+            or report["turn"] > turn or report["mission"] not in SPY_OPERATIONS or report["mission"] == "TRAVEL"):
+        return False
+    if report["initial"] in ("FAIL_MUST_ESCAPE", "SUCCESS_MUST_ESCAPE"):
+        return report["escape"] in ("FAIL_MUST_ESCAPE", "CAPTURED", "KILLED")
+    return (report["initial"] in ("FAIL_UNDETECTED", "SUCCESS_UNDETECTED", "CAPTURED", "KILLED")
+            and report["escape"] == "NO_RESULT")
+
+
+def _spy_history(records, turn):
+    reports = [r for r in records if r[0] == "SPY_REPORTS"]
+    if (len(reports) == 1 and len(reports[0]) == 2 and isinstance(reports[0][1], list)
+            and len(reports[0][1]) <= 10 and all(_resolved_mission(r, turn) for r in reports[0][1])):
+        return reports[0][1]
 
 
 def _string_list(value):
@@ -272,8 +331,6 @@ def _string_list(value):
 
 def _validate_spies(records, owner):
     slots = set()
-    # GP47–79: neutralizing a governor excludes another attempt, not unrest.
-    exclusive = ("COUNTERSPY", "LISTENING_POST", "NEUTRALIZE_GOVERNOR")
     occupied = set()
     offered = set()
     stations = {}
@@ -286,7 +343,7 @@ def _validate_spies(records, owner):
             raise ValueError("Conflicting spy station on the same plot")
 
     for row in records:
-        if row[0] == "SPY_OWNER":
+        if row[0] in ("SPY_OWNER", "SPY_REPORTS", "SPY_SOURCE"):
             continue
         if row[0] == "OFFMAP_SPY":
             # The native reader omits ReturnTurn=-1 (not travelling).
@@ -324,7 +381,7 @@ def _validate_spies(records, owner):
         # Multiple spies may share a city, but two generations cannot
         # occupy the same local unit slot at one instant.
         slots.add(row[1] % 65536)
-        if row[11] in exclusive:
+        if row[11] in EXCLUSIVE_SPY_OPERATIONS:
             assignment = (row[11], row[3], row[4])
             if assignment in occupied:
                 raise ValueError("Duplicate exclusive spy mission on one plot")
@@ -360,7 +417,7 @@ def _validate_spies(records, owner):
             # assigned there removes it from every other agent's choices.
             # GA133/152: a listening post blocks another listening
             # post at this site, but GAIN_SOURCES remains available.
-            for op in exclusive:
+            for op in EXCLUSIVE_SPY_OPERATIONS:
                 offered.update((op, x, y) for x, y in targets.get(op, ()))
     if occupied & offered:
         raise ValueError("Occupied spy assignment still offered")

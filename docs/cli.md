@@ -28,8 +28,13 @@ quit
 | `game decision --include research` | 读取决策事实和研究选项，不启动求解器 |
 | `game plan --focus tech --nodes 2000` | 重新读取局面，在本地比较可选科技 |
 | `game plan --focus city:65536` | 比较指定城市的生产选择，请换成本局的城市 ID |
+| `spy status` | 读取间谍名册、去向、任务和可用名额 |
+| `spy history` | 查看当前分支里的派遣、逃脱、晋升、被俘和结算证据 |
+| `spy plan` | 列出可选任务，给出估值后比较多人分配方案 |
 
 模型可自行决定是否求解和采纳。查看返回事件的 `plan` 字段，默认按较早完成评分。求解器不提交操作。离线复算使用 `civ6 plan 文件路径`，参数见[按需比较](planning/README.md#按需比较)。
+
+间谍专用命令把结果放在 `spy_lifecycle`。见[间谍状态、换俘和历史回放](cli/spies.md)，包含如何区分下令、任务结算和人员去向。
 
 ## 登记本次新局的受信原件
 

@@ -136,10 +136,13 @@ def _spy_loss_notice(unit, before, after, notices):
     if unit.unit_type != "UNIT_SPY" or not unit.name.strip() or after.turn != before.turn + 1:
         return None
     candidates = [n for n in notices if n.type_name in {"NOTIFICATION_SPY_KILLED", "NOTIFICATION_SPY_CAPTURED"}
-                  and n.turn == after.turn and (n.x, n.y) == (unit.x, unit.y)]
+                  and n.turn == after.turn and (n.x, n.y) == (unit.x, unit.y)
+                  and getattr(n, "spy_unit_id", unit.unit_id) == unit.unit_id]
     if len(candidates) != 1 or min(unit.x, unit.y) < 0:
         return None
     notice, = candidates
+    if hasattr(notice, "spy_unit_id"):
+        return notice if unit.name in notice.summary else None
     names = [u for u in before.units.values() if u.unit_type == "UNIT_SPY"
              and u.name.strip() and u.name in notice.summary]
     if names != [unit] or any(u.unit_type == "UNIT_SPY" and u.name == unit.name for u in after.units.values()):
@@ -1614,8 +1617,9 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
                 killed = uid in before.combat_deaths_after
                 evidence = sum((captured, plundered, killed))
                 if not evidence and (notice := _spy_loss_notice(ub, before, after, notices)):
+                    identity = "unit ID verified" if hasattr(notice, "spy_unit_id") else "unit ID unverified"
                     message = (f"Your {ub.name} ({ub.unit_type}, id:{uid}) no longer appears in the unit snapshot. "
-                               f"Same name and location in {notice.type_name} (unit ID unverified): {notice.summary}")
+                               f"Same name and location in {notice.type_name} ({identity}): {notice.summary}")
                 elif evidence != 1:
                     message = f"Your {ub.name} ({ub.unit_type}, id:{uid}) no longer appears in the unit snapshot; cause unknown."
                 elif killed:

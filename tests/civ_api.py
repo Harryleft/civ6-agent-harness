@@ -25,6 +25,10 @@ from civ_mcp import (
     version,
 )
 from civ_mcp.planning.observations import changes as observation_changes
+from civ_mcp.spy_advice import advise as advise_spies
+from civ_mcp.spy_evidence import mission_evidence
+from civ_mcp.spy_lifecycle import SpyTimeline
+from civ_mcp.devtools.spy_history import read_spy_log
 from civ_mcp.actions import (
     ActionIntent,
     ActionLifecycle,

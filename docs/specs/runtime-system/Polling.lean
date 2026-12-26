@@ -63,13 +63,25 @@ def noPopup (rows : List String) :=
   let packet := if rows.getLast? == some "---END---" then rows.dropLast else rows
   packet.getLast? == some "INFORMATION_POPUPS|DONE" && packet.dropLast.isEmpty
 
+-- A spy receipt carries a non-travel operation and two optional native
+-- integers. The signed event payload has no documented causal meaning.
+def reopenSuffix (signed : String → Option Int) (missions : List String) : List String → Bool
+  | [] => true
+  | [tag,op,due,raw] =>
+    tag == "SPY" && op != "TRAVEL" && missions.contains op &&
+      (due == "?" || (signed due).any fun i => decide (0 ≤ i ∧ i ≤ 2147483647)) &&
+      (raw == "?" || (signed raw).any fun i => decide (-2147483648 ≤ i ∧ i ≤ 2147483647))
+  | _ => false
+
 -- The lexer splits the sole row at every pipe. An unreadable or
--- non-native integer is none. A decimal rendering must round-trip.
-def reopened (number : String → Option Nat) (token turn : String)
+-- non-native integer is none. The unit ID must round-trip.
+def reopened (number : String → Option Nat) (signed : String → Option Int)
+    (missions : List String) (token turn : String)
     (rows : List (List String)) : Option Nat :=
   match rows with
-  | [[tag,t,n,reason,unit]] =>
-    if [tag,t,n,reason] != ["TURN_REOPENED",token,turn,"ENDTURN_BLOCKING_UNITS"] then none
+  | [tag :: t :: n :: reason :: unit :: extra] =>
+    if [tag,t,n,reason] != ["TURN_REOPENED",token,turn,"ENDTURN_BLOCKING_UNITS"] ||
+       !reopenSuffix signed missions extra then none
     else (number unit).filter fun i => decide (i ≤ 4294967295) && toString i == unit
   | _ => none
 

@@ -696,11 +696,14 @@ async def propose_trade(ctx: Context, other_player_id: EntityId, offer_gold: int
                         offer_resources: str = "", offer_favor: int = 0, offer_open_borders: bool = False,
                         request_gold: int = 0, request_gold_per_turn: int = 0, request_resources: str = "",
                         request_favor: int = 0, request_open_borders: bool = False, joint_war_target: EntityId | None = None,
-                        mode: Literal["test", "send"] = "send", joint_war_type: int | None = None) -> str:
+                        mode: Literal["test", "send", "send_non_captive"] = "send_non_captive", joint_war_type: int | None = None,
+                        offer_captive: EntityId | None = None, request_captive: EntityId | None = None) -> str:
+    # Existing ordinary trades still send by default. Schema-filled defaults
+    # must never authorize a transfer of a captive.
     if error := _validation_msg("propose_trade", locals(), "Error: "):
         return ResultText(error, kind="action", status="not_submitted", code="INVALID_TOOL_ARGUMENT", data={"submitted": False})
-    offer_items = _trade_items(offer_gold, offer_gold_per_turn, offer_resources, offer_favor, offer_open_borders)
-    request_items = _trade_items(request_gold, request_gold_per_turn, request_resources, request_favor, request_open_borders)
+    offer_items = _trade_items(offer_gold, offer_gold_per_turn, offer_resources, offer_favor, offer_open_borders, offer_captive)
+    request_items = _trade_items(request_gold, request_gold_per_turn, request_resources, request_favor, request_open_borders, request_captive)
     if joint_war_target is not None:
         request_items.append({"type": "WAR_AGREEMENT", "target": joint_war_target, **({"war_type": joint_war_type} if joint_war_type is not None else {})})
     if not offer_items and not request_items:

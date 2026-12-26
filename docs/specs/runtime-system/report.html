@@ -124,7 +124,7 @@ figure{margin:1.3em 0}.flow td:nth-child(2){font-variant-numeric:tabular-nums}.f
 <li><strong>提交之前。</strong> <a href="../../../src/civ_mcp/lua/notifications.py">Lua 入口</a>在切换界面和安装事件监听器前后各检查一次。<a href="Poll.lean">nativeSend</a> 证明在所提取的控制路径上，任一次检查失败都无法到达提交点。后一次还要求处于选择模式。<a href="../../../src/civ_mcp/lua/turn_readiness.py">队列扫描</a>遇到半缺失坐标或无限移动点时保留不确定性。</li>
 <li><strong>普通推进。</strong> <a href="polling.py">提取程序</a>核对 Python 语法树和实际生成的 Lua，生成<a href="Polling.lean">提交与轮询判断</a>。<code>sameReadExact</code> 对照核心、界面、回合标签、本地事实及其摘要。<code>confirmationWindow</code> 要求推进前的两次就绪观察各自有效。<code>coherentPrefix</code> 定位任意有限序列中第一轮满足条件的证据，<code>traceEvidence</code> 把这轮的世界和回合核对到解码后的分组读数。新回合有本地决策待做，仍可表示上一回合已经结束。</li>
 <li><strong>议会登记。</strong> 未开会时，已登记的投票计划可以等待这次结束回合触发。<code>registrationOnly</code> 证明登记本身不能确认为推进。<a href="../../../tests/test_congress_confirmation.py">议会回归</a>覆盖同步触发原生投票和继续回合的路径。</li>
-<li><strong>同回合重开。</strong> <a href="../../../tests/test_turn_reopened.py">原生事件回放</a>覆盖单位、世界、监听器和回执受损。<code>reopenExact</code> 对分列结果证明只能接受唯一一行、原令牌、原回合、单位阻塞标签和规范十进制单位编号。原生事件的实际出处和先后顺序还需进一步证明。</li>
+<li><strong>同回合重开。</strong> <a href="../../../tests/test_turn_reopened.py">原生事件回放</a>覆盖单位、世界、监听器和回执受损。<code>reopenExact</code> 对分列结果证明只能接受唯一一行、原令牌、原回合、单位阻塞标签和规范十进制单位编号。可选的 <code>SPY</code> 后缀须有完整四列，任务须有效且不含旅行，预计结束回合与事件参数须各自在取值范围内或明确标为未知。原生事件的实际出处和先后顺序还需进一步证明。</li>
 </ul>
 <p><a href="../../../tests/test_end_turn_native.py">Lua 5.1 回调测试</a>与<a href="../../../tests/test_end_turn.py">Python 回合回归</a>等先复现 32 项失败，另补两项议会登记用例。相关测试共 364 项通过。另在切换模式和安装监听器时分别改变 6 个原生标志，每个取真、假、空值或数字 0，共 8,192 组，只有两组允许发送。交叉组合 8 种议会、6 种外交、7 种弹窗和 9 种末次状态，共 3,024 组单轮复查，4 组确认，全部未重发。计算组合数时区分弹窗回复是否保留传输结束符。</p>
 <p><strong>证明边界。</strong> 二次读取增加了提交前的原生检查和候选推进时的读取开销。模型以按协议分列的值、原生返回值及异常分类为输入。部分词法解码、探测是否完成、监听器执行、持久写入和取消时点仍未证明。两次相同的观察不能排除中间发生过未被观察到的变化。轮询定理只处理普通确认，终局、跨进程接管和报告内容需分别证明。这里没有假设 SDK、解释器或翻译器本身已获验证。</p>
@@ -379,9 +379,9 @@ figure{margin:1.3em 0}.flow td:nth-child(2){font-variant-numeric:tabular-nums}.f
 <tr><td>身份字段</td><td><code>fieldAgreement</code> 证明给定解析成功、有效、匹配及可接受替代值的分类后，Python 和 Lua 单字段更新逻辑一致。<code>probeGuardExact</code> 检查记录类型、冲突位、未完成标记、请求标识格式与匹配情况。尚未证明任意数值、编码或异常在两种语言中必然分类一致。</td></tr>
 <tr><td>执行表与归纳</td><td>文明、种子、玩家各 3 类，回合 4 类，既往冲突 2 类，3 种处理模式，共 648 项。每类取一个代表值。<code>scopeExact</code> 验证全表，<code>allPrefixes</code> 和 <code>contradictionBlocksSuffix</code> 证明按表组合任意多次观察和重启，已确认的矛盾不会自行清除。重启按已提交的冲突位建模。</td></tr>
 <tr><td>全局组合</td><td><code>forwardSimulation</code> 证明增加冲突位的账本模型投影到原事件模型保持阶段轨迹。<code>refinedAtMostOnce</code> 保留每个日志编号最多一次进入提交。<code>conflictedBlocksDispatch</code> 证明有冲突且无所有者的未决请求在没有验证恢复时，经历任意多次崩溃、其他请求和签收后，仍阻止普通写入。领域证据、事件分类与数据库映射为前提。</td></tr>
-<tr><td>故障注入</td><td>197 项源码、观测值或生成表达式变异均在预期定理处失败。包括政体身份、开窗、重复令牌、城市编号范围、回合核对、二次枚举、劳动力人口检查、知识库别名、分页、外部结果比较及快照复核。另注入一个与标准公理同名的自定义公理，验证器按全名拒绝。权限检查覆盖 106 个操作和 8 类未决状态的 848 种组合。</td></tr>
+<tr><td>故障注入</td><td>199 项源码、观测值或生成表达式变异均在预期定理处失败。包括反间谍回执中的任务类型和原生参数下界、政体身份、开窗、重复令牌、城市编号范围、回合核对、二次枚举、劳动力人口检查、知识库别名、分页、外部结果比较及快照复核。另注入一个与标准公理同名的自定义公理，验证器按全名拒绝。权限检查覆盖 106 个操作和 8 类未决状态的 848 种组合。</td></tr>
 </table>
-<p><a href="sources.csv">源码清单</a>记录 504 个 Python 文件与 42 个 Lua 文件的散列，另列 Python 函数数，含 <code>src</code> 下 123 个文件、脚本、知识库、测试及本机验证工具。运行时的 Lua 片段嵌在 Python 中。第一季独立制图与核验脚本仅列入清单，未计入业务证明。286 个 Lua 模块导出包括类型、构造器与解析器。接口一致性检查没有证明每个导出的功能。清单中 <code>open</code> 表示文件整体语义仍待证。</p>
+<p><a href="sources.csv">源码清单</a>记录 514 个 Python 文件与 45 个 Lua 文件的散列，另列 Python 函数数，含 <code>src</code> 下 127 个文件、脚本、知识库、测试及本机验证工具。运行时的 Lua 片段嵌在 Python 中。第一季独立制图与核验脚本仅列入清单，未计入业务证明。286 个 Lua 模块导出包括类型、构造器与解析器。接口一致性检查没有证明每个导出的功能。清单中 <code>open</code> 表示文件整体语义仍待证。</p>
 
 <h2>此前修复的两条 CLI 故障路径</h2>
 <ol>

@@ -164,6 +164,12 @@ def parser() -> Parser:
             log_parser.add_argument("--contains", help="Literal substring in result")
             log_parser.add_argument("--since", help="Inclusive ISO-8601 time with timezone")
             log_parser.add_argument("--until", help="Inclusive ISO-8601 time with timezone")
+    spies = log_commands.add_parser("spies", help="Replay structured spy observations from debug.jsonl",
+        description="Rebuild separate game branches from recorded decision frames. No game queries.")
+    common(spies)
+    spies.add_argument("--file", required=True, help="Session debug.jsonl starting at session_ready")
+    spies.add_argument("--through", type=int, help="Stop at this inclusive debug sequence")
+    spies.add_argument("--preferences", help="Estimate JSON file for advice at the selected ready frame")
     turns = log_commands.add_parser("turns", help="Export per-turn timing from existing CLI relay receipts",
         description="Read a fixed snapshot of CLI relay requests; export turn and command JSON in this command's evidence directory. No game queries.")
     common(turns)
@@ -237,6 +243,14 @@ def execute(args: argparse.Namespace, evidence: Evidence, extra: list[str], data
                 raise CommandError("INVALID_ARGUMENT", "Choose a test domain or --list")
             options = ["--collect-only"] if args.collect_only else []
             return run_tests(evidence, args.domain, [*options, *extra], args.timeout, data)
+    elif args.command == "logs" and args.view == "spies":
+        from civ_mcp.devtools.debug import strict_json
+        from civ_mcp.devtools.spy_history import read_spy_log
+        try:
+            config = strict_json(Path(args.preferences).expanduser().read_text(encoding="utf-8")) if args.preferences else None
+            data.update(read_spy_log(Path(args.file).expanduser(), through=args.through, preferences=config))
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError, ArithmeticError, OSError) as exc:
+            raise CommandError("SPY_HISTORY_INVALID", str(exc)) from exc
     elif args.command == "logs" and args.view == "turns":
         from civ_mcp.devtools.turn_timing import read_relay
         try:

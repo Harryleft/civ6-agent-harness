@@ -94,6 +94,7 @@ def test_bound_reopened_turn_requires_explicit_confirmation_then_unit_choice_and
     confirmed=asyncio.run(state.end_turn())
     assert 'REOPENED_LOCAL' in confirmed and 'no turn advanced' in confirmed
     assert 'ENDTURN_BLOCKING_UNITS' in confirmed and '262146' in confirmed
+    assert "interrupted_spy" not in confirmed.outcome["data"]
     assert not state.turn_pending and conn.native.lua.eval('requests')==1
     assert 'SKIPPED|' in asyncio.run(state.skip_unit(262146))
     assert conn.native.lua.eval('unit_requests')==1
@@ -241,12 +242,14 @@ GameInfo.UnitOperations[15]=op
 GameInfo.Units={[1]={UnitType='UNIT_SPY'},[2]={UnitType='UNIT_SCOUT'}}
 unit.GetType=function()return %d end
 unit.GetSpyOperation=function()return %d end
+unit.GetSpyOperationEndTurn=function()return 64 end
 """ % (1 if spy else 2, mission))
     state = GameState(conn)
     asyncio.run(state.end_turn())
     conn.native.lua.execute("""
 Events.LocalPlayerTurnEnd.Fire()
 unit.GetSpyOperation=function()return -1 end
+unit.GetSpyOperationEndTurn=function()return -1 end
 Events.UnitOperationDeactivated.Fire(0,262146,-2005926703,1)
 Events.UnitOperationsCleared.Fire(0,262146,0,0)
 Events.LocalPlayerTurnBegin.Fire()
@@ -254,7 +257,18 @@ unit.ready=true;first_ready=unit;blocker=23669119
 Events.EndTurnBlockingChanged.Fire(0,23669119)
 Events.GameCoreEventPlaybackComplete.Fire()
 """)
-    assert ("REOPENED_LOCAL" in asyncio.run(state.end_turn())) is expected
+    result = asyncio.run(state.end_turn())
+    assert ("REOPENED_LOCAL" in result) is expected
+    if expected:
+        assert "COUNTERSPY before its expected end on turn 64" in result
+        data = result.outcome["data"]
+        assert data["from_turn"] == data["to_turn"] == 57 and data["next_command"] == "spy list"
+        assert data["interrupted_spy"] == {
+            "player_id": 0, "unit_id": 262146, "mission": "COUNTERSPY", "turn": 57, "expected_end_turn": 64,
+            "evidence": "native_operation_deactivated_and_cleared", "deactivation_data1": 1, "cause": "unknown",
+        }
+    else:
+        assert "interrupted_spy" not in result.outcome["data"]
     assert state.turn_pending is not expected
     assert conn.native.lua.eval("requests") == 1
 
@@ -284,19 +298,27 @@ unit.GetSpyOperation=function()return 47 end
     conn.native.lua.execute("""
 Events.LocalPlayerTurnEnd.Fire()
 unit.GetSpyOperation=function()return %d end
-Events.UnitOperationDeactivated.Fire(0,262146,%d,1)
+Events.UnitOperationDeactivated.Fire(0,262146,%d)
 Events.UnitOperationsCleared.Fire(0,262146,0,0)
 Events.LocalPlayerTurnBegin.Fire()
 unit.ready=true;first_ready=unit;blocker=23669119
 Events.EndTurnBlockingChanged.Fire(0,23669119)
 Events.GameCoreEventPlaybackComplete.Fire()
 """ % (current, hash_value))
-    assert ("REOPENED_LOCAL" in asyncio.run(state.end_turn())) is expected
+    result = asyncio.run(state.end_turn())
+    assert ("REOPENED_LOCAL" in result) is expected
+    if expected:
+        interruption = result.outcome["data"]["interrupted_spy"]
+        assert interruption["mission"] == opname.removeprefix("SPY_")
+        assert interruption["expected_end_turn"] is interruption["deactivation_data1"] is None
+        assert "before its expected end" not in result
     assert state.turn_pending is not expected
     assert conn.native.lua.eval("requests") == 1
 
 
-@pytest.mark.parametrize("damage", ["error", "unicode", "too_large", "negative_y", "no_x", "partial_owner"])
+@pytest.mark.parametrize("damage", ["error", "unicode", "too_large", "negative_y", "no_x", "partial_owner",
+                                    "|SPY|TRAVEL|64|1", "|SPY|UNKNOWN|64|1", "|SPY|COUNTERSPY|64",
+                                    "|SPY|COUNTERSPY|-1|1", "|SPY|COUNTERSPY|64|bad"])
 def test_corrupt_reopen_cannot_retire_attempt(clock, damage):
     conn = ReopenedConn()
     gs = GameState(conn)
@@ -313,6 +335,7 @@ def test_corrupt_reopen_cannot_retire_attempt(clock, damage):
         if damage == "error": return rows + ["ERR:PARTIAL"]
         if damage == "unicode": return [rows[0].replace("262146", "２６２１４６")]
         if damage == "too_large": return [rows[0].replace("262146", "4294967296")]
+        if damage.startswith("|"): return [rows[0] + damage]
         return rows
 
     conn.execute_write = broken

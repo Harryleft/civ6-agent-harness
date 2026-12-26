@@ -114,11 +114,12 @@ def parse_trade_resources(value: str) -> dict[str, int]:
     return result
 
 
-def trade_items(gold: int, gpt: int, resources: str, favor: int, open_borders: bool) -> list[dict]:
+def trade_items(gold: int, gpt: int, resources: str, favor: int, open_borders: bool, captive: int | None = None) -> list[dict]:
     items = ([{"type": "GOLD", "amount": gold, "duration": 0}] if gold > 0 else []) + ([{"type": "GOLD", "amount": gpt, "duration": 30}] if gpt > 0 else [])
     items.extend({"type": "RESOURCE", "name": name, "amount": n} for name, n in parse_trade_resources(resources).items())
     if favor > 0: items.append({"type": "FAVOR", "amount": favor})
     if open_borders: items.append({"type": "AGREEMENT", "subtype": "OPEN_BORDERS"})
+    if captive is not None: items.append({"type": "CAPTIVE", "name_index": captive})
     return items
 
 
@@ -170,9 +171,15 @@ def validate_arguments(tool: str, arguments: dict) -> list[dict]:
         if not isinstance(category, str) or category.lower() not in ("tech", "civic"):
             return _issue("category", "enum", "Research category must be tech or civic.")
     if tool == "propose_trade":
-        if arguments.get("mode", "send") not in ("send", "test"):
+        if arguments.get("mode", "send") not in ("send", "test", "send_non_captive"):
             return _issue("mode", "enum", "Trade mode must be send or test.")
         for side in ("offer", "request"):
+            field = f"{side}_captive"
+            if (idx := arguments.get(field)) is not None:
+                if type(idx) is not int or not 0 <= idx <= 2147483647:
+                    return _issue(field, "range", f"{field} requires a captive name index (0..2147483647).")
+                if arguments.get("mode") not in ("send", "test"):
+                    return _issue("mode", "required", "A captive trade requires an explicit mode (test or send).")
             field = f"{side}_resources"
             raw = arguments.get(field, "")
             try:

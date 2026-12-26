@@ -719,7 +719,7 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
         res_sec("Their", opts.their_luxuries, opts.their_strategics, opts.their_resource_offers_known),
         fragment("For multiple units use RESOURCE_NAME:amount. A bare name means one unit.",
                  bool(opts.our_strategics or opts.their_strategics or opts.our_luxuries or opts.their_luxuries)),
-        "\nCaptured spies (read only):",
+        "\nCaptured spies (use --offer-captive or --request-captive with the name index and --mode test or send):" if opts.our_captive_offers or opts.their_captive_offers else "\nCaptured spies (read only):",
         "  Our captive eligibility unknown" if opts.our_captive_offers is None else "  We can return: " + (", ".join(opts.our_captive_offers) or "none"),
         "  Their captive eligibility unknown" if opts.their_captive_offers is None else "  They can return: " + (", ".join(opts.their_captive_offers) or "none"),
         city_sec("Our", opts.our_cities, opts.our_city_offers_known),
@@ -729,6 +729,8 @@ def narrate_deal_options(opts: lq.DealOptions) -> str:
 
 
 def _describe_trade_item(item: lq.TestTradeItem) -> str:
+    if item.item_type == "CAPTIVE":
+        return f"Captive spy (name index {item.value_id})"
     if item.item_type == "GOLD":
         return f"{item.amount} gold/turn ({item.duration} turns)" if item.duration > 0 else f"{item.amount} gold"
     if item.item_type == "RESOURCE":

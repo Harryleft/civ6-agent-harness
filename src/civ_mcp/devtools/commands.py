@@ -49,7 +49,7 @@ SHORT_HELP = {
 
 
 @dataclass(frozen=True)
-class Intent: tool: str; arguments: dict; dry_run: bool = False; execute: bool = False; changes: bool = False; since: str | None = None; preferences: dict | None = None
+class Intent: tool: str; arguments: dict; dry_run: bool = False; execute: bool = False; changes: bool = False; since: str | None = None; preferences: dict | None = None; spy_view: str | None = None
 class HelpRequested(Exception):
     def __init__(self, document): self.document = document
 
@@ -82,8 +82,10 @@ _SAVE_HELP = "Exact save name; keep baselines and retained checkpoints unchanged
 _EXTRA_ACTS = ("cancel-move", "pillage", "excavate", "found-city", "repair", "remove-improvement", "remove-feature", "build-route",
                "automate", "alert", "sleep", "wake", "delete", "activate", "sacrifice-charges", "spread-religion", "launch-inquisition",
                "condemn-heretic", "remove-heresy", "trade-route", "teleport", "religious-attack")
-_TRADE_PROPOSE_ARGS = (_EP, _A("--mode", choices=("test", "send"), default="send"),
+_TRADE_PROPOSE_ARGS = (_EP, _A("--mode", choices=("test", "send"), action="append", default=S, help="Required for captive trades. Other trades default to send."),
     *(x for side in ("offer", "request") for x in (
+        _A(f"--{side}-captive", type=int, action="append", default=S, metavar="NAME_INDEX",
+           help=("Return their spy" if side == "offer" else "Ask for our spy back") + " by name index from trade options (one per side)."),
         *(_A(f"--{side}-{f.replace('_', '-')}", dest=f"{side}_{f}", type=int, default=0) for f in ("gold", "gold_per_turn", "favor")),
         _A(f"--{side}-resources", dest=f"{side}_resources", default="", help="Comma-separated resources with optional quantity, e.g. RESOURCE_OIL:5,RESOURCE_JADE. Defaults to one each. Check trade options for limits."), _A(f"--{side}-open-borders", dest=f"{side}_open_borders", action="store_true"))),
     _A("--joint-war-target", type=int, default=S), _A("--joint-war-type", type=int, default=S))
@@ -181,7 +183,15 @@ _SPECS: dict[str, tuple] = {
               ("respond", "respond_to_trade", "Explicitly accept or reject current verified terms; unknown retains the original terms.", (_EP, _XOR(_A("--accept", dest="accept", action="store_true"), _A("--reject", dest="accept", action="store_false")), _A("--fingerprint", dest="expected_fingerprint", default=S, help="Reviewed fingerprint from trade pending, required with --accept"))),
               ("negotiate", "negotiate_incoming_trade", "Evaluate/edit existing incoming gold entries; never concludes a deal.", (_EP, _A("--fingerprint", dest="expected_fingerprint", required=True), _A("--mode", choices=("inspect", "equalize"), default="inspect"), *(_A(f"--{n.replace('_', '-')}", dest=n, type=int, default=S) for n in ("our_gold", "their_gold", "our_gpt", "their_gpt")))),
               ("propose", "propose_trade", "Explicitly preview or send a complete AI-country deal; human seats are unsupported.", _TRADE_PROPOSE_ARGS)),
-    "spy": (("list", "get_spies", "Read spies and their current missions."), ("action", "spy_action", "Explicitly assign a native spy action and destination.", (_EU, _A("action", help="Native mission/action from spy list"), _A("target_x", type=int), _A("target_y", type=int)))),
+    "spy": (("list", "get_spies", "Read spies and their current missions. Use spy status for tracking."),
+            ("status", "get_decision_context", "Read the current roster, capacity and latest assignment per spy.",
+             (), {"include": ["spies"], "view": "structured", "spy_view": "status"}),
+            ("history", "get_decision_context", "Refresh the roster and show observed transitions in this game branch.",
+             (), {"include": ["spies"], "view": "structured", "spy_view": "history"}),
+            ("plan", "get_decision_context", "Compare listed spy assignments with your estimates. No orders submitted.",
+             (_A("--preferences", default="{}", help="JSON keyed by operation with value, success_pct, loss, loss_pct integers"),),
+             {"include": ["spies"], "view": "structured", "spy_view": "plan"}),
+            ("action", "spy_action", "Explicitly assign a native spy action and destination.", (_EU, _A("action", help="Native mission/action from spy list"), _A("target_x", type=int), _A("target_y", type=int)))),
     "popup": (("dismiss", "dismiss_popup", "Close a verified popup, or read the original close receipt when pending."),),
     "developer": (("lua", "run_lua", "Run arbitrary diagnostic Lua only in an explicitly enabled developer session.", (_A("code"), _A("--context", choices=("gamecore", "ingame", "mainmenu"), default="gamecore"))),),
     "hotseat": (("begin", "begin_hotseat_turn", "Explicitly confirm the bound native human seat's PlayerChange."), ("end", "end_hotseat_turn", "Submit/confirm native handoff for the bound seat; does not use normal end_turn."), ("actions", "hotseat_actions", "Execute a quoted JSON list of independent explicit actions; inspect every receipt.", (_A("actions_json"),))),
@@ -302,13 +312,32 @@ def parse_command(line: str) -> Intent:
             del values[key]
     tool, dry_run, execute = values.pop("tool"), values.pop("dry_run", False), values.pop("execute", False)
     if tool == "restart_run": dry_run, values["abandon_current_run"] = not execute, True
+    spy_view = values.pop("spy_view", None)
     changes, since, preferences = False, None, None
     if tool == "get_decision_context":
         changes, since = values.get("view") == "changes", values.pop("since", None)
         if since is not None and not changes: raise CommandError("INVALID_DEBUG_ARGUMENT", "--since requires --view changes")
         if changes: values["view"] = "compact"
-        if "preferences" in values:
+        if spy_view == "plan":
+            from civ_mcp.devtools.debug import strict_json
+            from civ_mcp.spy_advice import validate_preferences
+            preferences = strict_json(values.pop("preferences"))
+            try:
+                validate_preferences(preferences)
+            except ValueError as exc:
+                raise CommandError("INVALID_DEBUG_ARGUMENT", str(exc)) from exc
+        elif "preferences" in values:
             preferences = _plan_inputs(values)
+    if tool == "propose_trade":
+        captives = ("offer_captive", "request_captive")
+        if any(key in values for key in captives):
+            for key in (*captives, "mode"):
+                if key in values:
+                    if len(values[key]) != 1:
+                        raise CommandError("INVALID_DEBUG_ARGUMENT", f"Specify --{key.replace('_', '-')} at most once.")
+                    values[key] = values[key][0]
+        else:
+            values["mode"] = values.get("mode", ["send"])[-1]
     if issues := validate_arguments(tool, values):
         raise CommandError("INVALID_DEBUG_ARGUMENT", issues[0]["message"], hint=f"Use {words[0]} COMMAND --help and correct the fields in details.issues.", details={"tool": tool, "issues": issues})
     if ("target_x" in values) != ("target_y" in values):
@@ -320,4 +349,4 @@ def parse_command(line: str) -> Intent:
             raise CommandError("INVALID_DEBUG_ARGUMENT", str(exc), hint="Assign each policy slot only once using SLOT=POLICY_ID.") from exc
         values["assignments"] = ",".join(f"{slot}={policy}" for slot, policy in assignments.items())
     if tool == "patronize_great_person": values["yield_type"] = "YIELD_" + values.pop("currency").upper()
-    return Intent(tool, values, dry_run, execute, changes, since, preferences)
+    return Intent(tool, values, dry_run, execute, changes, since, preferences, spy_view)

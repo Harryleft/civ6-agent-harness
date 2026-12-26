@@ -378,6 +378,9 @@ class ActionLifecycle:
                         confirmed = self._confirmed_action(pending)
                     if confirmed is not None:
                         data = {"action": pending.kind, "entity": list(pending.entity), "request_id": pending.request_id, "submitted": True}
+                        if pending.kind == "promote_unit" and pending.identity is not None:
+                            data["scope"] = dict(civilization=pending.identity[0], seed=pending.identity[1],
+                                                 turn=pending.turn, player_id=pending.owner)
                         if isinstance(confirmed, ResultText) and confirmed.outcome["data"].get("noop") is True: data.update(submitted=False, noop=True)
                         if pending.kind == "city_focus":
                             data["focus"] = pending.details["item"]

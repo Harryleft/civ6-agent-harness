@@ -96,6 +96,10 @@ if args.snapshot == "decision":
     async def decision_write(code, **kwargs):
         if "DECISION_BEGIN|" in code:
             observed.append("get_decision_context")
+            if "DECISION_BEGIN|spies" in code and "DECISION_BEGIN|research" not in code:
+                return response({"spies": _json_frame("SPY_JSON", [
+                    ["SPY_OWNER", 0], ["CAPTIVE", 0, 1, "Femi", 24, 1], ["CAPTIVE_COUNT", 1],
+                ])})
             if "DECISION_BEGIN|research" in code:
                 return response({"research": _json_frame("TECH_JSON", [
                     ["CURRENT", "None", -1, "None", -1, None, "unknown"],

@@ -6,6 +6,7 @@ from civ_mcp import lua as lq, narrate as nr
 from civ_mcp.actions import _ActionScope
 from civ_mcp.connection import LuaError
 from civ_mcp.lua._json_wire import decode_rows
+from civ_mcp.lua.espionage import _spy_history
 from civ_mcp.lua.notifications import LUA_TURN_WORLD
 from civ_mcp.snapshot import pending_facts
 from civ_mcp.observation import observed
@@ -218,7 +219,29 @@ def _check_standings(overview, victory, diplomacy):
             raise ValueError("Military comparison differs from victory progress")
 
 
-def _check_spies(parsed, rows, player):
+def _source_turns(records, spies, sites, owned):
+    sources, cities = {}, {}
+    for row in records:
+        if row[0] != "SPY_SOURCE":
+            continue
+        if len(row) != 4 or any(type(v) is not int or v < 0 for v in row[1:]):
+            return None
+        _, uid, city_id, turns = row
+        spy = spies.get(uid)
+        if not spy or spy.city_owner < 0 or uid in sources:
+            return None
+        center = sites.get((spy.x, spy.y))
+        if center is not None and owned[center] != city_id:
+            return None
+        # One player-wide bonus per city, even when spies share a station.
+        value = (spy.city_name, turns)
+        if cities.setdefault((spy.city_owner, city_id), value) != value:
+            return None
+        sources[uid] = dict(unit_id=uid, city_id=city_id, turns=turns)
+    return list(sources.values())
+
+
+def _check_spies(parsed, rows, player, turn):
     # Even an empty roster needs an owner and an explicit captive count.
     records = decode_rows(rows, "SPY_JSON")
     if ([r for r in records if r[0] == "SPY_OWNER"] != [["SPY_OWNER", player]]
@@ -232,10 +255,11 @@ def _check_spies(parsed, rows, player):
     # A counterspy may stand on a district, away from the city center.
     centers = {(c.x, c.y): (civ.player_id, c.name) for civ in parsed.get("diplomacy", [])
                for c in civ.visible_cities or []}
-    sites = {}
+    sites, owned = {}, {}
     for city in parsed["cities"][0] if "cities" in parsed else ():
         point = (city.x, city.y)
         centers[point] = (city.owner_id, city.name)
+        owned[point] = city.city_id
         sites[point] = point
         for district in city.districts:
             location = district.split("@")[1]
@@ -268,6 +292,15 @@ def _check_spies(parsed, rows, player):
             raise ValueError("Spy promotion differs from unit roster")
         if spy.name != unit.name:
             raise ValueError("Spy name differs from unit roster")
+
+    # Optional evidence is independent of the census. No reports differs
+    # from an unavailable history, and zero turns differs from unknown.
+    facts = {}
+    if (history := _spy_history(records, turn)) is not None:
+        facts["recent_missions"] = history
+    if sources := _source_turns(records, spies, sites, owned):
+        facts["source_turns"] = sources
+    return facts
 
 
 def _city_label(name):
@@ -408,7 +441,9 @@ async def read_context(game, include=(), city_ids=(), view="brief"):
             reject("trade", str(exc))
     if "spies" in parsed:
         try:
-            _check_spies(parsed, framed["spies"]["rows"], player_id if stable else None)
+            facts = _check_spies(parsed, framed["spies"]["rows"], player_id if stable else None, turn)
+            if view == "structured":
+                result["sections"]["spies"].update(facts)
         except ValueError as exc:
             reject("spies", str(exc))
     if "congress" in parsed:

@@ -11,6 +11,7 @@ from civ_mcp.connection import GameConnection, LuaError
 from civ_mcp.game_lifecycle import visible_information_popups
 from civ_mcp.lua._helpers import native_integer
 from civ_mcp.lua.congress import build_congress_phase_query, parse_congress_phase
+from civ_mcp.lua.espionage import SPY_OPERATIONS
 from civ_mcp.lua.notifications import LUA_TURN_WORLD, build_interturn_receipts_query, build_turn_reopened_query, observe_end_turn_blocking, turn_event_history_lua
 from civ_mcp.lua.turn_readiness import build_turn_readiness_query
 from civ_mcp.pending import ObserverTiming, WorldIdentity, latch_scope_invalidation, scope_conflicts, world_conflict, world_identity
@@ -53,14 +54,43 @@ def _early_poll_delays():
     yield max(0.0, deadline - time.monotonic())
 
 
-def _reopened_unit(rows: list[str], token: str, turn: int) -> int | None:
+def _parse_reopened(rows: list[str], token: str, turn: int) -> tuple[int, str | None, int | None, int | None] | None:
     if len(rows) != 1:
         return None
     fields = rows[0].split("|")
-    if len(fields) != 5 or fields[:4] != ["TURN_REOPENED", token, str(turn), "ENDTURN_BLOCKING_UNITS"]:
+    if len(fields) not in (5, 9) or fields[:4] != ["TURN_REOPENED", token, str(turn), "ENDTURN_BLOCKING_UNITS"]:
         return None
     uid = native_integer(fields[4], minimum=0, maximum=2**32 - 1)
-    return uid if str(uid) == fields[4] else None
+    if str(uid) != fields[4]:
+        return None
+    # Legacy receipts and automated exploration have no mission evidence.
+    if len(fields) == 5:
+        return uid, None, None, None
+    tag, mission, finish, data1 = fields[5:]
+    if tag != "SPY" or mission == "TRAVEL" or mission not in SPY_OPERATIONS:
+        return None
+    due = None if finish == "?" else native_integer(finish, minimum=0, maximum=2**31 - 1)
+    raw = None if data1 == "?" else native_integer(data1, minimum=-(2**31), maximum=2**31 - 1)
+    return uid, mission, due, raw
+
+
+def _reopened_outcome(rows: list[str], token: str, turn: int, owner: int) -> ResultText | None:
+    parsed = _parse_reopened(rows, token, turn)
+    if parsed is None:
+        return None
+    uid, mission, due, raw = parsed
+    data = {"reopened": True, "from_turn": turn, "to_turn": turn, "submitted": True, "next_command": "unit list"}
+    detail = ""
+    if mission is not None:
+        data["interrupted_spy"] = {
+            "player_id": owner, "unit_id": uid, "mission": mission, "turn": turn, "expected_end_turn": due,
+            "evidence": "native_operation_deactivated_and_cleared", "deactivation_data1": raw, "cause": "unknown",
+        }
+        data["next_command"] = "spy list"
+        timing = f" before its expected end on turn {due}" if due is not None and turn < due else ""
+        detail = f" The game deactivated and cleared {mission}{timing}. Cause unknown. Check spy list."
+    return ResultText(f"REOPENED_LOCAL|Turn {turn} remains active; no turn advanced. ENDTURN_BLOCKING_UNITS: unit {uid} is ready.{detail} This attempt is confirmed and retired; choose a unit action, then request end_turn separately.",
+                      kind="action", status="confirmed", data=data)
 
 
 def _native_turn_refusal(rows: list[str]) -> str | None:
@@ -625,11 +655,10 @@ class TurnProgress:
                         if confirming and self.attempt_token is not None:
                             try:
                                 rows = await gs.conn.execute_write(build_turn_reopened_query(self.attempt_token, turn_before, self.world))
-                                unit = _reopened_unit(rows, self.attempt_token, turn_before)
-                                if unit is not None:
+                                result = _reopened_outcome(rows, self.attempt_token, turn_before, self.world[2])
+                                if result is not None:
                                     complete_submission(self.journal_id); self.reset()
-                                    return ResultText(f"REOPENED_LOCAL|Turn {turn_before} remains active; no turn advanced. ENDTURN_BLOCKING_UNITS: unit {unit} is ready. This attempt is confirmed and retired; choose a unit action, then request end_turn separately.",
-                                                      kind="action", status="confirmed", data={"reopened": True, "from_turn": turn_before, "to_turn": turn_before, "submitted": True, "next_command": "unit list"})
+                                    return result
                             except (OSError, TimeoutError, LuaError, ValueError): self.read_failures += 1
                         return self._outcome("Turn paused — local action required while native turn completion remains unconfirmed. " + self.describe(status) + "\nThe existing request is preserved and was not resent. Run turn status; use explicit recovery if completion cannot be confirmed.", status="pending")
                     # Readiness can precede a queued interaction. A cached clear

@@ -126,7 +126,7 @@ def _journal_intent(tool: str, supplied: dict, schema: dict) -> tuple[str, dict]
         return "propose_trade", args
     elif tool == "propose_trade":
         def items(side):
-            return trade_items(*(args[f"{side}_{key}"] for key in ("gold", "gold_per_turn", "resources", "favor", "open_borders")))
+            return trade_items(*(args[f"{side}_{key}"] for key in ("gold", "gold_per_turn", "resources", "favor", "open_borders")), captive=args.get(f"{side}_captive"))
         offer, request = items("offer"), items("request")
         if args["joint_war_target"] is not None:
             war = {"type": "WAR_AGREEMENT", "target": args["joint_war_target"]}
@@ -209,6 +209,8 @@ class DebugSession:
         self.transport_unknown = self.saved_write_delivery = self.saved_query_delivery = self.command_events = None
         self.identity_lost = False
         from civ_mcp.devtools.decision_display import DecisionDisplay
+        from civ_mcp.spy_lifecycle import SpyTimeline
+        self.spy_timeline = SpyTimeline()
         from civ_mcp.devtools.turn_timing import TurnTiming
         self.timing, self.decision_display = TurnTiming(), DecisionDisplay(evidence.summary["run_id"])
 
@@ -365,7 +367,7 @@ class DebugSession:
                    next_command="pending", **({"evidence_error": evidence_error} if evidence_error is not None else {}),
                    hint="Run pending in this session and inspect the original request. A confirming query may have confirmed an earlier action; a write may have run. Do not replay the original action blindly.")
 
-    async def call(self, tool: str, arguments: dict, *, dry_run: bool = False, changes: bool = False, since: str | None = None, preferences: dict | None = None, help_command: str = "help"):
+    async def call(self, tool: str, arguments: dict, *, dry_run: bool = False, changes: bool = False, since: str | None = None, preferences: dict | None = None, spy_view: str | None = None, help_command: str = "help"):
         self._validate_call(tool, arguments, help_command); cap = operation(tool)
         readonly = cap.readonly if tool in OPERATIONS else bool(self.tools[tool].annotations and self.tools[tool].annotations.readOnlyHint is True)
         abandonment = tool == "restart_run" and arguments.get("abandon_current_run") is True
@@ -383,6 +385,9 @@ class DebugSession:
         self.decision_display.before_call(tool)
         if cap.reject_shared_pending and runtime.get("shared_pending"): raise CommandError("VERIFY_PENDING", "A shared hotseat request still owns this run", hint="Inspect pending and confirm its original intent; a snapshot cannot retire or bypass the shared request.")
         binding = {"client_request_id": uuid4().hex} if (not readonly and cap.game_io and tool in OPERATIONS and runtime.get("supports_client_request_id") is True) else {}
+        from civ_mcp.devtools.decision_display import REPLACEMENT_TOOLS
+        if tool in REPLACEMENT_TOOLS:
+            self.spy_timeline.reset()
         request = self.event("tool_started", tool=tool, arguments=arguments, **binding)
         if "event_log_error" in request and cap.may_confirm_pending: raise CommandError("EVIDENCE_UNAVAILABLE", "The operation was stopped before sending because its start could not be recorded.", hint="Restore write access to debug.jsonl, then use pending to check the same session.")
         if abandonment and self.transport_unknown:
@@ -403,7 +408,14 @@ class DebugSession:
             from civ_mcp.devtools.decision_display import project_result
             displayed = project_result(self.decision_display, displayed, arguments=arguments, owner=self.identity, since=since)
         extra = {}
-        if preferences is not None and tool == "get_decision_context":
+        if (tool == "get_decision_context" and arguments.get("view") == "structured"
+                and "spies" in (arguments.get("include") or [])):
+            from civ_mcp.devtools.spy_history import project_spies
+            blocked = (transport_blocked or error or evidence_error or disposition["status"] != "ready"
+                       or runtime.get("has_pending") or runtime.get("shared_pending") or runtime.get("crash_recovery"))
+            extra.update(project_spies(self.spy_timeline, displayed, sequence=self.sequence + 1,
+                                       view=spy_view, preferences=preferences, blocked=blocked))
+        if preferences is not None and tool == "get_decision_context" and not spy_view:
             from civ_mcp.planning import optimize, frame_from_result
             try:
                 if (transport_blocked or error or evidence_error or disposition["status"] != "ready"
@@ -417,6 +429,9 @@ class DebugSession:
         if self.compact: displayed = compact_result(displayed)
         event = self.event("tool_result", request=request["sequence"], tool=tool, is_error=error is not None, protocol_is_error=bool(result.isError), error=error,
                            result=displayed, disposition=disposition, hint=disposition["hint"], **extra, **({"evidence_error": evidence_error} if evidence_error is not None else {}))
+        from civ_mcp.devtools.spy_history import SPY_RECEIPTS, record_spy_order
+        if tool in SPY_RECEIPTS:
+            record_spy_order(self.spy_timeline, request, event)
         receipt_id = (result.structuredContent or {}).get("runtime_receipt")
         if abandonment and self.transport_unknown:
             if receipt_id is None and outcome and outcome["status"] == "not_submitted" and outcome["data"].get("submitted") is False:
@@ -525,7 +540,7 @@ class DebugSession:
             except HelpRequested as req: self.event("help", topic=head, **req.document)
             else:
                 if intent.execute: await self.call(intent.tool, intent.arguments, dry_run=True, help_command=_command_help(line))
-                await self.call(intent.tool, intent.arguments, dry_run=intent.dry_run, changes=intent.changes, since=intent.since, preferences=intent.preferences, help_command=_command_help(line))
+                await self.call(intent.tool, intent.arguments, dry_run=intent.dry_run, changes=intent.changes, since=intent.since, preferences=intent.preferences, spy_view=intent.spy_view, help_command=_command_help(line))
         elif head == "verify" and parts == ["verify", "state"]: await self.verify_state()
         elif head == "timing" and parts == ["timing", "export"]:
             try: report = self.timing.checkpoint(self.evidence.path, force=True)

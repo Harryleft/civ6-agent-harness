@@ -47,7 +47,8 @@ docs/acceptance/2026-12-12-prince-seven/runtime.md,3134,3134,3b2976b94b27c5a3e2a
 docs/acceptance/2026-12-12-prince-seven/sampling.md,7784,7784,f7860c00ef98f501053c10a1ade71883d96883e97e0bac082492da6b06fc916c,historical_evidence,,31,1,12
 docs/acceptance/2026-12-13-planning-live/README.md,2926,2926,4fd94fb8db8cfa525ad288a7b343422bd003b999b8272a2e4969511850c82da2,historical_evidence,,7,2,21
 docs/acceptance/README.md,4213,4213,4f10698d2a6b59cfdb3d1623b2de8c77eae4f18d87348034153fe6368d9e6816,historical_evidence,,17,9,2
-docs/cli.md,2318,2318,bcacf44c6e3b632dcfc8b8cad08c2c73b90587a4a85efdcc20de8723e1721270,reference,,16,2,11
+docs/cli.md,2729,2729,d738cb48bc55f29efd5f5309050be80d49b7cf63fe28e7fcc3ebc1a648e455de,reference,,21,2,11
+docs/cli/spies.md,10703,10703,6255555f3b4abcf6018b555537f0d393ad6392e80da6b84954b9ebc3bae86cc1,reference,,50,16,44
 docs/installation.md,3757,3757,94991a4231cc43b4343cc62a6e378c15ed4f4099260f27213dcfb90f70ee716a,reference,,17,7,10
 docs/planning/README.md,14562,14562,11819026fd1d05eb1e09f14413c81f916be92fc15c8173ce019a6b0f5914d0fb,architecture_spec,,45,15,70
 docs/planning/victory.md,9709,9709,f0a719cebd41d2a6c711198c09f61eab9ecfd494ff42373dddb827618eb5fc08,architecture_spec,,18,12,40

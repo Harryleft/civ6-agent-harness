@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 import json
 import uuid
 
@@ -94,7 +95,7 @@ print("{SENTINEL}")
 def build_end_turn(expected_turn: int | None = None, expected_world: tuple[str, int, int] | None = None,
                    *, request_token: str | None = None) -> str:
     token = json.dumps(request_token or uuid.uuid4().hex)
-    missions = ",".join(f"{op}=true" for action, op in SPY_OPERATIONS.items() if action != "TRAVEL")
+    missions = ",".join(f"{op}={json.dumps(action)}" for action, op in SPY_OPERATIONS.items() if action != "TRAVEL")
     expected = "Game.GetCurrentGameTurn()" if expected_turn is None else str(int(expected_turn))
     world = "nil" if expected_world is None else repr("|".join(map(str, expected_world)))
     return LUA_TURN_WORLD + LUA_TURN_READINESS + """
@@ -207,7 +208,9 @@ pcall(function()
             local index=u:GetSpyOperation()
             local op=integer(index) and index>=0 and GameInfo.UnitOperations[index]
             if op and op.Index==index and missions[op.OperationType] and integer(op.Hash) then
-                spyOps[u:GetID()]=op.Hash
+                local seen,finish=pcall(function() return u:GetSpyOperationEndTurn() end)
+                spyOps[u:GetID()]={hash=op.Hash,mission=missions[op.OperationType],
+                    finish=seen and integer(finish) and finish>=0 and finish<=2147483647 and finish or nil}
             end
         end
     end
@@ -216,7 +219,7 @@ for _,name in ipairs({"LocalPlayerTurnEnd","UnitOperationDeactivated","UnitOpera
     "LocalPlayerTurnBegin","EndTurnBlockingChanged","GameCoreEventPlaybackComplete",
     "LocalPlayerTurnUnready","LocalPlayerChanged"}) do
     local event=Events and Events[name]
-    local function capture(a,b,c)
+    local function capture(a,b,c,data1)
         if __civmcpTurnAttempt~=attempt or attempt.entered~=true or attempt.invalid then return end
         local stage=attempt.stage
         local scope=turnWorld()
@@ -233,9 +236,14 @@ for _,name in ipairs({"LocalPlayerTurnEnd","UnitOperationDeactivated","UnitOpera
         elseif name=="LocalPlayerTurnEnd" then
             if stage=="ENTERED" then attempt.stage="ENDED" else attempt.invalid=true end
         elseif name=="UnitOperationDeactivated" and stage=="ENDED" then
-            if a==attempt.owner and integer(b) and b>=0 and (c==attempt.op or (integer(c) and spyOps[b]==c)) then
-                attempt.spyHash=spyOps[b]
-                if attempt.spyHash and attempt.spyHash~=c then attempt.invalid=true end
+            local spy=spyOps[b]
+            if a==attempt.owner and integer(b) and b>=0 and (c==attempt.op or (spy and spy.hash==c)) then
+                if spy then
+                    if spy.hash~=c then attempt.invalid=true end
+                    attempt.spyHash,attempt.mission,attempt.finish=spy.hash,spy.mission,spy.finish
+                    -- UnitPanel.lua calls this iData1. Its meaning isn't specified.
+                    if integer(data1) and data1>=-2147483648 and data1<=2147483647 then attempt.data1=data1 end
+                end
                 attempt.unit=b;attempt.stage="DEACTIVATED"
             end
         elseif name=="UnitOperationsCleared" and stage=="DEACTIVATED" then
@@ -364,7 +372,7 @@ def build_turn_reopened_query(token: str, expected_turn: int, expected_world: tu
     scope=json.dumps("|".join(map(str, (*expected_world, expected_turn))))
     return LUA_TURN_WORLD + f'''
 local r=__civmcpTurnAttempt
-local ok,id=pcall(function()
+local ok,id,detail=pcall(function()
     assert(type(r)=="table" and r.schema==2 and r.token=={json.dumps(token)} and r.scope=={scope}
         and r.owner=={expected_world[2]} and r.turn=={expected_turn})
     local function sameAttemptScope()
@@ -387,16 +395,22 @@ local ok,id=pcall(function()
         and first:GetOwner()==r.owner and first:GetID()==uid and unit:IsReadyToMove()==true)
     local x,y=unit:GetX(),unit:GetY()
     assert(type(x)=="number" and x>=0 and x%1==0 and type(y)=="number" and y>=0 and y%1==0)
+    local suffix=""
     if r.spyHash then
         local info=GameInfo.Units[unit:GetType()]
         assert(info and info.UnitType=="UNIT_SPY" and unit:GetSpyOperation()==-1)
+        if r.mission then
+            local finish=r.finish and string.format("%.0f",r.finish) or "?"
+            local raw=r.data1 and string.format("%.0f",r.data1) or "?"
+            suffix="|SPY|"..r.mission.."|"..finish.."|"..raw
+        end
     end
     assert(sameAttemptScope() and not r.uncertain and r==__civmcpTurnAttempt
         and r.unit==uid and r.token=={json.dumps(token)} and r.stage=="SETTLED")
-    return uid
+    return uid,suffix
 end)
 if ok then
-    print("TURN_REOPENED|{token}|{expected_turn}|ENDTURN_BLOCKING_UNITS|"..id)
+    print("TURN_REOPENED|{token}|{expected_turn}|ENDTURN_BLOCKING_UNITS|"..id..detail)
 else print("TURN_REOPENED|UNKNOWN") end
 print("{SENTINEL}")
 '''
@@ -487,6 +501,20 @@ if complete then
                         if type(hash)=="number" and hash%1==0 then target,unknownHead=id,hash==0 end
                     end)
                     emit("NOTIF", typeName, msg, turn, x, y, summary, blocking, target, unknownHead)
+                elseif typeName:match("^NOTIFICATION_SPY_") and not typeName:match("^NOTIFICATION_SPY_ENEMY_") then
+                    -- An agent may have left the map by delivery time. Preserve a valid
+                    -- original local target, never reconstruct one from a reused unit slot.
+                    local ok,id=pcall(function()
+                        if entry:IsTargetValid()~=true then return end
+                        local owner,target,kind=entry:GetTarget()
+                        if type(owner)=="number" and owner==me and owner%1==0 and owner>=0 and owner<=62
+                            and type(kind)=="number" and kind==PlayerComponentTypes.UNIT
+                            and type(target)=="number" and target>=0 and target<=4294967295 and target%1==0 then
+                            return target
+                        end
+                    end)
+                    if ok and id then emit("NOTIF", typeName, msg, turn, x, y, summary, blocking, id)
+                    else emit("NOTIF", typeName, msg, turn, x, y, summary, blocking) end
                 else
                     emit("NOTIF", typeName, msg, turn, x, y, summary, blocking)
                 end
@@ -503,6 +531,12 @@ print("{SENTINEL}")
 """.replace("{SENTINEL}", SENTINEL)
 
 
+@dataclass(kw_only=True)
+class _SpyNotification(GameNotification):
+    """Only a valid local UNIT target adds an identity to the notification."""
+    spy_unit_id: int
+
+
 def _notification(parts: list) -> GameNotification:
     if (len(parts) not in (7, 8, 9, 10) or not parts[1]
             or (len(parts) >= 8 and parts[7] is not None and type(parts[7]) is not bool)
@@ -512,6 +546,7 @@ def _notification(parts: list) -> GameNotification:
     type_name, message, turn, x, y, summary = parts[1:7]
     blocking = parts[7] if len(parts) >= 8 else None
     present = available = unknown_head = None
+    spy_target = {}
     hint = NOTIFICATION_TOOL_MAP.get(type_name)
     if type_name == "NOTIFICATION_CITY_RANGE_ATTACK":
         hint = "city list" if blocking else None
@@ -531,9 +566,14 @@ def _notification(parts: list) -> GameNotification:
                 raise ValueError("invalid production observation")
             if unknown_head:
                 hint = f"city production {target}"
+        elif len(parts) == 9 and type_name.startswith("NOTIFICATION_SPY_") and not type_name.startswith("NOTIFICATION_SPY_ENEMY_"):
+            if type(parts[8]) is not int or not 0 <= parts[8] <= 0xFFFFFFFF:
+                raise ValueError("invalid local spy target")
+            spy_target["spy_unit_id"] = parts[8]
         else:
             raise ValueError("unexpected notification observation")
-    return GameNotification(
+    model = _SpyNotification if spy_target else GameNotification
+    return model(
         type_name=type_name,
         message=message,
         turn=turn,
@@ -545,6 +585,7 @@ def _notification(parts: list) -> GameNotification:
         promotion_available=available,
         production_head_unknown=unknown_head,
         summary=summary,
+        **spy_target,
     )
 
 

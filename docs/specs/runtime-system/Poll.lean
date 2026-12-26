@@ -88,23 +88,37 @@ theorem emptyPopup (rows : List String) :
       rfl
   · rintro (rfl|rfl) <;> rfl
 
-theorem reopenExact (number : String → Option Nat) (token turn : String)
+def ValidSuffix (signed : String → Option Int) (missions : List String) (xs : List String) : Prop :=
+  xs = [] ∨ ∃ op due raw, xs = ["SPY",op,due,raw] ∧ op ≠ "TRAVEL" ∧ op ∈ missions ∧
+    (due = "?" ∨ ∃ i, signed due = some i ∧ 0 ≤ i ∧ i ≤ 2147483647) ∧
+    (raw = "?" ∨ ∃ i, signed raw = some i ∧ -2147483648 ≤ i ∧ i ≤ 2147483647)
+
+theorem reopenExact (number : String → Option Nat) (signed : String → Option Int)
+    (missions : List String) (token turn : String)
     (rows : List (List String)) (unit : Nat) :
-    reopened number token turn rows = some unit ↔
-      rows = [["TURN_REOPENED",token,turn,"ENDTURN_BLOCKING_UNITS",toString unit]] ∧
+    reopened number signed missions token turn rows = some unit ↔
+      ∃ extra, rows = [["TURN_REOPENED",token,turn,"ENDTURN_BLOCKING_UNITS",toString unit] ++ extra] ∧
+      ValidSuffix signed missions extra ∧
       number (toString unit) = some unit ∧ unit ≤ 4294967295 := by
+  have valid (xs : List String) : reopenSuffix signed missions xs = true ↔ ValidSuffix signed missions xs := by
+    unfold reopenSuffix
+    split
+    · simp [ValidSuffix]
+    · simp [ValidSuffix,Option.any_eq_true,and_assoc]
+    · simp [ValidSuffix]
+      grind
   constructor
   · unfold reopened
     split
     · split
       · simp
       · rename_i fields
-        simp at fields
+        simp [valid] at fields
         simp [Option.filter_eq_some_iff]
         grind
     · intro h; contradiction
-  · rintro ⟨rfl,parse,bound⟩
-    simp [reopened,bound]
+  · rintro ⟨extra,rfl,suffix,parse,bound⟩
+    simp [reopened,bound,(valid extra).mpr suffix]
     exact parse
 
 def Good (s : Sample) : Prop :=

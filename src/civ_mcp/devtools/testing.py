@@ -9,6 +9,9 @@ from civ_mcp.devtools.evidence import CommandError, Evidence
 
 
 DOMAINS = {
+    "spies": ("test_spy_lifecycle.py", "test_spy_advice.py", "test_spy_evidence.py", "test_captive_trade.py",
+              "test_spy_assignments.py", "test_spy_escape.py", "test_spy_colocation.py", "test_spy_station_scope.py",
+              "test_spy_assignment_boundaries.py", "test_espionage_json_wire.py"),
     "planning": ("test_planning.py", "test_victory.py", "test_runtime_lint.py", "test_codex_hooks.py"),
     "runtime": ("test_runtime_lint.py", "test_runtime_invariants.py", "test_p1_recovery.py", "test_anomaly_regressions.py",
                 "test_runtime_crash_recovery.py", "test_native_action_recovery.py", "test_crash_gameplay_effects.py",

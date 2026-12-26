@@ -1085,6 +1085,16 @@
       "symbol": "tests/test_spy_escape.py::quick_escape"
     },
     {
+      "name": "egypt",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_spy_evidence.py::egypt"
+    },
+    {
+      "name": "base",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_spy_lifecycle.py::base"
+    },
+    {
       "name": "save_environment",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_terminal_boundary_lua.py::save_environment"

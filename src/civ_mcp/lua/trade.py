@@ -364,6 +364,75 @@ end
 '''
 
 
+_CAPTIVE_CHECK = '''local function heldBy(holder,owner,idx)
+ local dip=Players[holder]:GetDiplomacy()
+ local n,found=dip:GetNumSpiesCaptured(),false
+ if not integer(n) or n<0 then return false end
+ for j=0,n-1 do
+  local spy=dip:GetNthCapturedSpy(holder,j)
+  local original=spy and spy.OwningPlayer
+  if not integer(original) or original<0 or original>=64 or original==holder then return false end
+  -- EspionageOverview filters by owner first. Other players' name indices
+  -- are private and may overlap with a name in this bilateral deal.
+  if original==owner then
+   local nameIndex=spy.NameIndex
+   if not integer(nameIndex) or nameIndex<0 then return false end
+   if nameIndex==idx then
+    if found then return false end
+    found=true
+   end
+  end
+ end
+ return found and dip:GetNumSpiesCaptured()==n
+end
+local function checkCustody(holder,idx)
+ local owner=holder==me and target or me
+ assert((holder==me or holder==target) and holder~=owner,"CAPTIVE_HOLDER_UNKNOWN")
+ assert(integer(idx) and idx>=0 and idx<=2147483647,"CAPTIVE_INDEX_INVALID")
+ local ok,held=pcall(heldBy,holder,owner,idx)
+ if not ok or not held then error("CAPTIVE_CUSTODY_UNCONFIRMED",0) end
+ return owner
+end
+local function checkCaptives(deal,terms)
+ local seen={}
+ assert(integer(DealItemTypes.CAPTIVE) and type(terms)=="table" and next(terms),"CAPTIVE_TERMS_UNKNOWN")
+ for item in deal:Items() do
+  if item:GetType()==DealItemTypes.CAPTIVE then
+   local holder,idx=item:GetFromPlayerID(),item:GetValueType()
+   assert(not seen[holder] and terms[holder]==idx and item:IsValid()==true,"CAPTIVE_ITEM_UNCONFIRMED")
+   checkCustody(holder,idx)
+   seen[holder]=true
+  end
+ end
+ for holder in pairs(terms) do assert(seen[holder],"CAPTIVE_ITEM_MISSING") end
+end
+'''
+
+_CAPTIVE_QUOTE = _CAPTIVE_CHECK + '''local captiveTerms={}
+local function quoteCaptive(holder,idx)
+ local kind=DealItemTypes.CAPTIVE
+ assert(integer(kind) and not captiveTerms[holder],"CAPTIVE_KIND_UNKNOWN_OR_DUPLICATE")
+ local owner=checkCustody(holder,idx)
+ local selected
+ for _,v in ipairs(nativeDealItems("CAPTIVE_OPTIONS_UNKNOWN",holder,owner,kind,deal)) do
+  assert(v.Type==kind and integer(v.ForType) and v.ForType>=0 and type(v.IsValid)=="boolean","CAPTIVE_OPTIONS_UNKNOWN")
+  if v.ForType==idx then
+   assert(not selected,"CAPTIVE_OPTIONS_AMBIGUOUS")
+   selected=v
+  end
+ end
+ assert(selected and selected.IsValid==true,"CAPTIVE_NOT_TRADABLE")
+ captiveTerms[holder]=idx
+ return function()
+  local item=deal:AddItemOfType(kind,holder)
+  assert(item,"CAPTIVE_ITEM_UNAVAILABLE")
+  item:SetValueType(idx)
+  return 1
+ end
+end
+'''
+
+
 def _war_agreements() -> str:
     return '''local function nativeWarItems(...) return nativeDealItems("WAR_OPTIONS_UNREADABLE",...) end
 local function quoteWarAgreement(from,enemy,selectedType)
@@ -419,17 +488,22 @@ def build_trade_send(scope: str, target: int, sid: int, token: str, offer: list[
                 stage(f"quoteResource({owner},{name},{amount},{duration})")
             elif kind == "AGREEMENT" and item.get("subtype") == "OPEN_BORDERS":
                 stage(f"quoteOpenBorders({owner})")
+            elif kind == "CAPTIVE":
+                idx = item.get("name_index")
+                stage(f"quoteCaptive({owner},{idx if type(idx) is int else 'nil'})")
             else:
                 parts.append("expectedItems=expectedItems+1\n" + _lua_deal_item(owner, item))
     has_money = any(i["type"].upper() in ("GOLD", "FAVOR") for i in offer + request)
     has_resources = any(i["type"].upper() == "RESOURCE" for i in offer + request)
     has_war = any(i["type"].upper() == "WAR_AGREEMENT" for i in offer + request)
+    has_captives = any(i["type"].upper() == "CAPTIVE" for i in offer + request)
     has_borders = any(i["type"].upper() == "AGREEMENT" and i.get("subtype") == "OPEN_BORDERS" for i in offer + request)
     borders_check = "if prepared then prepared,prepareError=pcall(checkOpenBorders) end" if has_borders else ""
+    captive_check = "if prepared then receipt.captives=captiveTerms; prepared,prepareError=pcall(checkCaptives,deal,captiveTerms) end" if has_captives else ""
     return _deal_guard(scope, target, sid) + _fingerprint() + LUA_TOKEN_RECEIPT + f'''local deal=DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target)
 if not deal or deal:GetItemCount()~=0 then print("TRADE|NOT_SUBMITTED|NOT_EMPTY"); return end
 __civmcp_trade_deal={{token={json.dumps(token)},sid=sid,target=target,sent=false}}
-{_native_items() if limits else ""}{_money_items() if has_money else ""}{_resource_items() if has_resources else ""}{_war_agreements() if has_war else ""}{_open_borders() if has_borders else ""}local expectedItems=0
+{_native_items() if limits else ""}{_money_items() if has_money else ""}{_resource_items() if has_resources else ""}{_war_agreements() if has_war else ""}{_open_borders() if has_borders else ""}{_CAPTIVE_QUOTE if has_captives else ""}local expectedItems=0
 {_partner_check()}
 local prepared,prepareError=pcall(function()
  local known,finished=pcall(gameTerminal,me)
@@ -444,6 +518,7 @@ end)
 local receipt=receiptToken(__civmcp_trade_deal,{json.dumps(token)}); receipt.original=fingerprint(deal)
 local valid,isValid=pcall(function() return deal:GetItemCount()>0 and deal:Validate()==DealValidationResult.VALID and deal:IsValid()==true end)
 {borders_check}
+{captive_check}
 local count=deal:GetItemCount()
 local gOK,still=pcall(ready)
 local known,partner=pcall(eligible)
@@ -470,7 +545,7 @@ local function describe(v)
  local owner,t,value,sub,amount,duration=v[1],v[2],v[3],v[4],v[5],v[6]
  if owner~=me and owner~=target then return false end
  local kind="UNKNOWN"
- if t==DealItemTypes.GOLD then kind="GOLD" elseif t==DealItemTypes.RESOURCES then kind="RESOURCE" elseif t==DealItemTypes.AGREEMENTS then kind="AGREEMENT" elseif t==DealItemTypes.FAVOR then kind="FAVOR" elseif t==DealItemTypes.CITIES then kind="CITY" elseif t==DealItemTypes.GREATWORK then kind="GREAT_WORK" end
+ if t==DealItemTypes.GOLD then kind="GOLD" elseif t==DealItemTypes.RESOURCES then kind="RESOURCE" elseif t==DealItemTypes.AGREEMENTS then kind="AGREEMENT" elseif t==DealItemTypes.FAVOR then kind="FAVOR" elseif t==DealItemTypes.CITIES then kind="CITY" elseif t==DealItemTypes.GREATWORK then kind="GREAT_WORK" elseif DealItemTypes.CAPTIVE and t==DealItemTypes.CAPTIVE then kind="CAPTIVE" end
  if kind=="AGREEMENT" and DealAgreementTypes and sub~=nil and sub==DealAgreementTypes.OPEN_BORDERS then
   sub="OPEN_BORDERS"
  elseif kind=="RESOURCE" and type(value)=="number" then
@@ -507,12 +582,14 @@ local r=receiptToken(__civmcp_trade_deal,{json.dumps(token)}); if not r or (r.se
 if r.failed and r.sent==false then print("TRADE_PREPARE|NOT_SUBMITTED|"..(r.reason or "TERMS_UNAVAILABLE")) end; if r.original and not r.preserve then print("TRADE_ORIGINAL|"..r.original) end; print(ContextPtr:IsHidden() and "TRADE_VIEW|HIDDEN" or "TRADE_VIEW|VISIBLE")
 '''
 
-def build_trade_accept(scope: str, target: int, sid: int, token: str, signature: str) -> str:
+def build_trade_accept(scope: str, target: int, sid: int, token: str, signature: str, *, captives: bool = False) -> str:
     return _deal_guard(scope, target, sid) + _refuse_final("TRADE_ACCEPT") + _partner_check() + _fingerprint() + LUA_TOKEN_RECEIPT + f'''local receipt,inc,out=receiptToken(__civmcp_trade_deal,{json.dumps(token)}),DealManager.GetWorkingDeal(DealDirection.INCOMING,me,target),DealManager.GetWorkingDeal(DealDirection.OUTGOING,me,target)
 if not receipt or fingerprint(inc)~={json.dumps(signature)} or fingerprint(out)~={json.dumps(signature)} or DealManager.AreWorkingDealsEqual(me,target)~=true then print("TRADE_ACCEPT|NOT_SUBMITTED|TERMS_CHANGED"); return end
 if not Controls.AcceptDeal or Controls.AcceptDeal:IsHidden()~=false or Controls.AcceptDeal:IsDisabled()~=false then print("TRADE_ACCEPT|NOT_SUBMITTED|NATIVE_NOT_READY"); return end
 if type(OnProposeOrAcceptDeal)~="function" then print("TRADE_ACCEPT|NOT_SUBMITTED|CALLBACK_UNKNOWN"); return end
+{LUA_INT + _CAPTIVE_CHECK if captives else ""}
 local function unchanged()
+ {"checkCaptives(out,receipt.captives)" if captives else ""}
  return eligible() and ready() and receipt==receiptToken(__civmcp_trade_deal,{json.dumps(token)})
   and receipt.sid==sid and receipt.target==target and receipt.sent==true and not receipt.acceptEntered
   and fingerprint(DealManager.GetWorkingDeal(DealDirection.INCOMING,me,target))=={json.dumps(signature)}

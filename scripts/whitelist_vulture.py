@@ -659,6 +659,8 @@ quick  # tests/test_spread_pressure.py::quick
 quick  # tests/test_spread_target_binding.py::quick
 quick_confirmation  # tests/test_spy_assignments.py::quick_confirmation
 quick_escape  # tests/test_spy_escape.py::quick_escape
+egypt  # tests/test_spy_evidence.py::egypt
+base  # tests/test_spy_lifecycle.py::base
 save_environment  # tests/test_terminal_boundary_lua.py::save_environment
 log_tool_call  # tests/test_terminal_capture_queries.py::Logger.log_tool_call
 quick_confirmation  # tests/test_tile_actions.py::quick_confirmation

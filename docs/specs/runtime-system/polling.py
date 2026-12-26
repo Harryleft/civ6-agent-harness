@@ -239,13 +239,25 @@ def noPopup (rows : List String) :=
         + """" then rows.dropLast else rows
   packet.getLast? == some "INFORMATION_POPUPS|DONE" && packet.dropLast.isEmpty
 
+-- A spy receipt carries a non-travel operation and two optional native
+-- integers. The signed event payload has no documented causal meaning.
+def reopenSuffix (signed : String → Option Int) (missions : List String) : List String → Bool
+  | [] => true
+  | [tag,op,due,raw] =>
+    tag == "SPY" && op != "TRAVEL" && missions.contains op &&
+      (due == "?" || (signed due).any fun i => decide (0 ≤ i ∧ i ≤ 2147483647)) &&
+      (raw == "?" || (signed raw).any fun i => decide (-2147483648 ≤ i ∧ i ≤ 2147483647))
+  | _ => false
+
 -- The lexer splits the sole row at every pipe. An unreadable or
--- non-native integer is none. A decimal rendering must round-trip.
-def reopened (number : String → Option Nat) (token turn : String)
+-- non-native integer is none. The unit ID must round-trip.
+def reopened (number : String → Option Nat) (signed : String → Option Int)
+    (missions : List String) (token turn : String)
     (rows : List (List String)) : Option Nat :=
   match rows with
-  | [[tag,t,n,reason,unit]] =>
-    if [tag,t,n,reason] != ["TURN_REOPENED",token,turn,"ENDTURN_BLOCKING_UNITS"] then none
+  | [tag :: t :: n :: reason :: unit :: extra] =>
+    if [tag,t,n,reason] != ["TURN_REOPENED",token,turn,"ENDTURN_BLOCKING_UNITS"] ||
+       !reopenSuffix signed missions extra then none
     else (number unit).filter fun i => decide (i ≤ 4294967295) && toString i == unit
   | _ => none
 
@@ -364,13 +376,27 @@ if observed == ["DIPLOMACY_NONE"]:
     assert ast.unparse(d.body[5]).startswith("lines = ['Turn paused")
     assert ast.unparse(d.body[-1]) == r"return ('\n'.join(lines), False)"
     match(
-        method("end_turn.py", "_reopened_unit").body,
+        method("end_turn.py", "_parse_reopened").body,
         """
 if len(rows)!=1:return None
 fields=rows[0].split("|")
-if len(fields)!=5 or fields[:4]!=["TURN_REOPENED",token,str(turn),"ENDTURN_BLOCKING_UNITS"]:return None
+if len(fields) not in (5,9) or fields[:4]!=["TURN_REOPENED",token,str(turn),"ENDTURN_BLOCKING_UNITS"]:return None
 uid=native_integer(fields[4],minimum=0,maximum=2**32-1)
-return uid if str(uid)==fields[4] else None
+if str(uid)!=fields[4]:return None
+if len(fields)==5:return uid,None,None,None
+tag,mission,finish,data1=fields[5:]
+if tag!="SPY" or mission=="TRAVEL" or mission not in SPY_OPERATIONS:return None
+due=None if finish=="?" else native_integer(finish,minimum=0,maximum=2**31-1)
+raw=None if data1=="?" else native_integer(data1,minimum=-(2**31),maximum=2**31-1)
+return uid,mission,due,raw
+""",
+    )
+    match(
+        method("end_turn.py", "_reopened_outcome").body[:3],
+        """
+parsed=_parse_reopened(rows,token,turn)
+if parsed is None:return None
+uid,mission,due,raw=parsed
 """,
     )
 
@@ -609,6 +635,8 @@ def mutations(work, lean, generated):
             ),
             ("packet.dropLast.isEmpty", "true", "emptyPopup"),
             ("i ≤ 4294967295", "i ≤ 4294967296", "reopenExact"),
+            ('op != "TRAVEL"', 'op == "TRAVEL"', "reopenExact"),
+            ("-2147483648 ≤ i", "-2147483649 ≤ i", "reopenExact"),
             (
                 "r.last.ready == .flag true",
                 "r.initial.ready == .flag true",

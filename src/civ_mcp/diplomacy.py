@@ -60,6 +60,10 @@ class TradeAttempt:
     evaluation: tuple[str, str, str] | None = None
     trade_status: str | None = None
 
+    @property
+    def has_captives(self) -> bool:
+        return any(item["type"].upper() == "CAPTIVE" for item in self.offer + self.request)
+
     def receipt(self, text: str, submitted: bool, *, closed: bool = False, empty: bool = False) -> str:
         if self.trade_status is None:
             return text
@@ -70,6 +74,9 @@ class TradeAttempt:
             data["next_command"] = "diplomacy pending" if self.phase == "DIALOGUE" else "trade pending"
         if self.evaluation:
             data["evaluation"] = self.evaluation[0]
+        if self.has_captives:
+            data["captive_release"] = "unverified"
+            text += "\nCaptive release unverified. Check spy list after the negotiation closes."
         return ResultText(text, kind="action", status="confirmed", data=data)
 
 class DiplomacyProgress:
@@ -411,7 +418,9 @@ class DiplomacyProgress:
                                 return "ERR:NOT_SUBMITTED|Native war confirmation could not be prepared. Use trade pending to review or decline the evaluation."
                             if await cont_act(native.build_trade_arm_action(self.nonce, attempt.token, "ACCEPTED")) != ["TRADE|ARMED"]: return self.trade_summary()
                             attempt.phase = "ACCEPT_ENTERED"
-                            if _is_not_ready(await cont_deal(native.build_trade_accept(self.observer_scope, attempt.target, attempt.sid, attempt.token, attempt.counter)), "TRADE_ACCEPT|NOT_SUBMITTED|"): attempt.phase = "ACCEPT_NOT_SUBMITTED"
+                            accept = native.build_trade_accept(self.observer_scope, attempt.target, attempt.sid, attempt.token,
+                                                               attempt.counter, captives=attempt.has_captives)
+                            if _is_not_ready(await cont_deal(accept), "TRADE_ACCEPT|NOT_SUBMITTED|"): attempt.phase = "ACCEPT_NOT_SUBMITTED"
                             else: submitted = True
                         if attempt.phase != "ACCEPT_NOT_SUBMITTED": attempt.phase = "ACCEPT_WAIT"; continue
                     if attempt.phase == "ACCEPT_NOT_SUBMITTED":
