@@ -38,7 +38,7 @@ end
 def defend(event, setup=""):
     game = sam_turn(event)
     game.native.lua.execute(ICBM + """
-GameInfo.WMDs={WMD_NUCLEAR_DEVICE={Index=0}}
+GameInfo.WMDs={WMD_NUCLEAR_DEVICE={Index=0},WMD_THERMONUCLEAR_DEVICE={Index=7}}
 Map={GetPlot=function(x,y) return {GetIndex=function() return 24 end,
  GetX=function()return x end,GetY=function()return y end} end}
 fallout=0
@@ -61,6 +61,7 @@ def test_sam_interception_requires_no_status_message(clock):
 
 @pytest.mark.parametrize("event", [
     "shot[14][15].id=-1;intercept()", "shot[13][15].type=ComponentType.UNIT;intercept()",
+    "shot[12]=7;intercept()", "shot[12]=11;start.wmdType=11;intercept()",
     "shot[11]=28;intercept()", "shot[12]=-1;intercept()", "shot[14][16]=20;intercept()",
     "shot[14][15].player=-1;intercept()", "shot[14][15].id=327682;intercept()",
     "start.x=34;intercept()", "stop[3]={playerID=0,componentType=7,componentID=327682};intercept()",
@@ -72,7 +73,13 @@ def test_sam_rejects_partial_or_conflicting_evidence(event, clock):
     assert "intercepted an ICBM" not in defend(event)
 
 
-def launch(conn, change=""):
+def test_interturn_distinguishes_two_device_types_with_same_sam_and_target(clock):
+    report = defend("intercept();shot[12]=7;start.wmdType=7;intercept()")
+    assert report.count("intercepted an ICBM at (35,18)") == 2
+    assert "WMD_NUCLEAR_DEVICE" in report and "WMD_THERMONUCLEAR_DEVICE" in report
+
+
+def launch(conn, change="", action="nuclear_strike"):
     conn.lua.execute(ICBM + """
 local lookup=UnitManager.GetUnit
 local vehicle={GetID=function()return 262146 end,GetOwner=function()return 2 end,
@@ -85,26 +92,28 @@ district=65546
 function finish()
  Events.Combat.fire(shot)
  Events.CombatVisBegin.fire(start)
- if not unspent then stock[0]=stock[0]-1 end
+ local k=submissions[1].weapon
+ if not unspent then stock[k]=stock[k]-1 end
  if exploded then Events.WMDDetonated.fire(9,8,0,0);fallout=10 end
  Events.CityCommandStarted.fire(0,131075,0,district,99,0)
  if not delayed then Events.CombatVisEnd.fire(stop) end
 end
 """ + change)
-    return conn.strike("silo")
+    return conn.strike("silo", action)
 
 
-def test_silo_interception_binds_district_not_city_and_reconciles_once(conn):
-    assert "OUTCOME_UNKNOWN" in launch(conn, "delayed=true")
+@pytest.mark.parametrize("action,k,balance", [("nuclear_strike", 0, "3->2"), ("thermonuclear_strike", 5, "2->1")])
+def test_silo_interception_binds_district_not_city_and_reconciles_once(conn, action, k, balance):
+    assert "OUTCOME_UNKNOWN" in launch(conn, f"delayed=true;shot[12]={k};start.wmdType={k}", action)
     conn.lua.execute("Events.CombatVisEnd.fire(stop)")
-    result = conn.strike("silo")
-    assert "WMD_INTERCEPTED" in result and "stock:3->2" in result
+    result = conn.strike("silo", action)
+    assert f"WMD_INTERCEPTED|{action}|" in result and f"stock:{balance}" in result
     assert "UNIT_MOBILE_SAM" in result and "262146" in result and "WMD_CONFIRMED" not in result
     assert conn.game.pending_action_summary is None and conn.lua.eval("#submissions")==1
 
 
 @pytest.mark.parametrize("change", [
-    "delayed=true", "unspent=true", "district=131075", "shot[18].x=6", "shot[17].y=7", "shot[12]=5",
+    "delayed=true", "unspent=true", "district=131075", "shot[18].x=6", "shot[17].y=7", "shot[12]=5;start.wmdType=5",
     "shot[14][16]=0", "shot[14][15].id=327682", "fallout=12",
     "PlayersVisibility[0].IsUnitVisible=function()return false end", "GameInfo.Units[19].UnitType='UNIT_ANTIAIR_GUN'",
 ])

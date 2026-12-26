@@ -24,7 +24,16 @@ local function watchIcbm(handlers,me,active,launch)
   local t=CombatResultParameters
   if type(CombatTypes.ICBM)~="number" or data[t.COMBAT_TYPE]~=CombatTypes.ICBM then return end
   local weapon=data[t.WMD_TYPE]
-  if not index(weapon) or weapon~=GameInfo.WMDs.WMD_NUCLEAR_DEVICE.Index then return end
+  if not index(weapon) then return end
+  local device
+  for _,name in ipairs({"WMD_NUCLEAR_DEVICE","WMD_THERMONUCLEAR_DEVICE"}) do
+   local row=GameInfo.WMDs[name]
+   if row and row.Index==weapon then
+    if device then return end
+    device=name
+   end
+  end
+  if not device then return end
   local a,b=data[t.ATTACKER][t.ID],data[t.ANTI_AIR]
   local id,pos=b[t.ID],data[t.LOCATION]
   local damage=b[t.DAMAGE_FROM]
@@ -34,10 +43,10 @@ local function watchIcbm(handlers,me,active,launch)
    or not index(a.type) or a.type~=ComponentType.DISTRICT or not index(id.type) or id.type~=ComponentType.UNIT then return end
   if launch then
    local src=data[t.ALT_SOURCE_LOCATION]
-   if a.player~=me or weapon~=launch.k or pos.x~=launch.x or pos.y~=launch.y
+   if a.player~=me or device~=launch.name or weapon~=launch.k or pos.x~=launch.x or pos.y~=launch.y
     or src.x~=launch.sx or src.y~=launch.sy then return end
   elseif id.player~=me then return end
-  local v={attacker=a.player,district=a.id,owner=id.player,id=id.id,x=pos.x,y=pos.y,weapon=weapon}
+  local v={attacker=a.player,district=a.id,owner=id.player,id=id.id,x=pos.x,y=pos.y,weapon=weapon,device=device}
   if not vehicle(v) then return end
   v.plot=clearPlot(v.x,v.y)
   if v.plot then return v end

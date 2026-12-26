@@ -2067,8 +2067,8 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
     def _diff_snapshots(before: lq.TurnSnapshot, after: lq.TurnSnapshot, notices=()) -> list[lq.TurnEvent]:
         events: list[lq.TurnEvent] = []
         add = lambda p, cat, msg: events.append(lq.TurnEvent(priority=p, category=cat, message=msg))
-        for uid, x, y in before.sam_interceptions:
-            add(1, "combat", f"Your {before.units[uid].name} (UNIT_MOBILE_SAM, id:{uid}) intercepted an ICBM at ({x},{y}).")
+        for uid, x, y, device in before.sam_interceptions:
+            add(1, "combat", f"Your {before.units[uid].name} (UNIT_MOBILE_SAM, id:{uid}) intercepted an ICBM at ({x},{y}) carrying {device}.")
         if before.icbm_notice_after:
             detail = "No unit ID in message." if before.sam_interceptions else "Intercepting unit unknown."
             add(2, "combat", f"Combat message: ICBM intercepted and destroyed. {detail}")

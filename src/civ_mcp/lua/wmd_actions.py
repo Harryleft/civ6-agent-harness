@@ -159,7 +159,7 @@ class Strike:
         if before - after != 1 or after < 0:
             return None
         source = f"city:{self.actor_id}|silo:{sx},{sy}" if self.silo else f"unit:{self.actor_id}"
-        if row[0] == "WMD_INTERCEPTED" and self.silo and self.action == "nuclear_strike" and len(row) == 12:
+        if row[0] == "WMD_INTERCEPTED" and self.silo and len(row) == 12:
             if (not all(s.isascii() and s.isdecimal() and len(s) <= 10 for s in row[10:])
                     or int(row[10]) > 63 or int(row[11]) > 2**31 - 1):
                 return None

@@ -16,6 +16,7 @@ from civ_mcp.lua.great_engineer import engineer_relocations
 from civ_mcp.lua.missile_cruiser import cruiser_defenses
 from civ_mcp.lua.notifications import LUA_TURN_WORLD, build_interturn_receipts_query, build_turn_reopened_query, observe_end_turn_blocking, turn_event_history_lua
 from civ_mcp.lua.turn_readiness import build_turn_readiness_query
+from civ_mcp.operations import WMD_TYPES
 from civ_mcp.pending import ObserverTiming, WorldIdentity, latch_scope_invalidation, scope_conflicts, world_conflict, world_identity
 from civ_mcp.results import ResultText
 from civ_mcp.runtime_journal import NativeWatch, watch_scope
@@ -568,14 +569,14 @@ class TurnProgress:
                 previous.icbm_notice_after = f"ICBM_NOTICE|{token}" in rows
                 interceptions = set()
                 for row in tagged_parts(rows, "SAM_ICBM|"):
-                    if len(row) != 5 or row[1] != token:
+                    if len(row) != 6 or row[1] != token or row[5] not in WMD_TYPES.values():
                         continue
                     try:
-                        uid, x, y = (native_integer(field, minimum=0, maximum=2**31 - 1) for field in row[2:])
+                        uid, x, y = (native_integer(field, minimum=0, maximum=2**31 - 1) for field in row[2:5])
                     except ValueError:
                         continue
                     if uid in previous.units and previous.units[uid].unit_type == "UNIT_MOBILE_SAM":
-                        interceptions.add((uid, x, y))
+                        interceptions.add((uid, x, y, row[5]))
                 previous.sam_interceptions = sorted(interceptions)
                 detonations = set()
                 for row in tagged_parts(rows, "VISIBLE_WMD|"):
