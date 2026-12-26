@@ -96,12 +96,6 @@ def clocks(victory):
 
 
 def science_window(data, deadline, cap):
-    """Exact for one persistent +1 station per included city at listed ETA.
-
-    For a fixed number of stations, exchanging a later completion for an
-    earlier one never decreases distance at any time. Thus an earliest prefix
-    also minimizes station count at the optimal arrival time.
-    """
     victory = data["victory"]
     if not victory["enabled_known"] or "VICTORY_TECHNOLOGY" not in victory["enabled_victories"]:
         return None
@@ -111,45 +105,63 @@ def science_window(data, deadline, cap):
     if not 0 < current < needed or not rate:
         return None
     projects = {"PROJECT_ORBITAL_LASER", "PROJECT_TERRESTRIAL_LASER"}
-    stations, missing = [], []
+    groups, missing, stocks, unpriced = [], [], set(), set()
     for city in data["cities"]["cities"]:
         cid = city["city_id"]
         key = f"production_{cid}"
         candidates = []
         if key not in data:
             missing.append(cid)
+        current_project = city["currently_building"]
+        if current_project in projects and integer(city["production_turns_left"]) > 0:
+            candidates.append((city["production_turns_left"], cid, current_project, 0))
         for row in data.get(key, []):
-            if (row["item_name"] in projects and row["can_produce"] is True
-                    and type(row["turns"]) is int and row["turns"] > 0):
-                candidates.append((row["turns"], cid, row["item_name"]))
-        if city["currently_building"] in projects and integer(city["production_turns_left"]) > 0:
-            candidates.append((city["production_turns_left"], cid, city["currently_building"]))
+            material = row.get("strategic_cost") or {}
+            aluminum = material.get("resource") == "RESOURCE_ALUMINUM"
+            if aluminum and material.get("available") is not None:
+                stocks.add(integer(material["available"]))
+            name = row["item_name"]
+            if (name not in projects or name == current_project or row["can_produce"] is not True
+                    or type(row["turns"]) is not int or row["turns"] <= 0):
+                continue
+            cost = 0
+            if name == "PROJECT_ORBITAL_LASER" and not positive_amount(row.get("production_progress") or 0):
+                if aluminum and material.get("amount") is not None:
+                    cost = integer(material["amount"])
+                else:
+                    unpriced.add(cid)
+            candidates.append((row["turns"], cid, name, cost))
         if candidates:
-            stations.append(min(candidates))
-    stations.sort()
-    stations = stations[:cap]
-    coast = math.ceil((needed-current)/rate)
-
-    def reaches(t, count):
-        return current + rate*t + sum(max(0, t-eta) for eta, _, _ in stations[:count]) >= needed
-
-    def minimum(t):
-        return next((k for k in range(len(stations)+1) if reaches(t, k)), None)
-
-    lo, hi = 0, coast
-    while hi-lo > 1:
-        mid = (lo+hi)//2
-        if reaches(mid, len(stations)):
-            hi = mid
-        else:
-            lo = mid
-    prefix = minimum(hi)
-    return dict(scope="one persistent +1 per selected city at listed ETA, constant speed, independent projects",
-                lower=hi, upper=hi, gap=0, metric="earliest crossing in elapsed turns",
-                coast=coast, station_cap=cap, min_stations_for_earliest=prefix,
-                min_stations_for_horizon=minimum(deadline), missing_city_ids=missing,
-                for_earliest=[dict(eta=t, city_id=cid, project=item) for t, cid, item in stations[:prefix]],
-                caution="Check power, resources and native outcome. Missing cities and other speedups excluded.")
+            groups.append(candidates)
+    require(len(stocks) <= 1, "Conflicting strategic stockpiles")
+    stock = next(iter(stocks), None)
+    schedules = {(0, 0): (0, ())}
+    for candidates in groups:
+        previous = schedules.copy()
+        for eta, cid, name, cost in candidates:
+            if cost and stock is None:
+                unpriced.add(cid)
+            for (count, spent), (eta_sum, path) in previous.items():
+                if count >= cap or (stock is not None and spent + cost > stock):
+                    continue
+                key = count + 1, spent + cost
+                plan = eta_sum + eta, path + ((eta, cid, name),)
+                if key not in schedules or plan < schedules[key]:
+                    schedules[key] = plan
+    arrivals = [(math.ceil((needed - current + eta_sum) / (rate + count)), count, spent, path)
+                for (count, spent), (eta_sum, path) in schedules.items()]
+    earliest, count, spent, stations = min(arrivals)
+    minimum = min((n for t, n, _, _ in arrivals if t <= deadline), default=None)
+    caution = "Terrestrial lasers assume sufficient power. Check native outcome. Missing cities and other speedups excluded."
+    if unpriced:
+        caution += " This optimistic estimate assumes enough aluminum when stock or starting cost is unknown."
+    return dict(scope="one persistent +1 per selected city at listed ETA, constant speed, shared quoted aluminum",
+                lower=earliest, upper=earliest, gap=0, metric="earliest crossing in elapsed turns",
+                coast=math.ceil((needed-current)/rate), station_cap=cap, min_stations_for_earliest=count,
+                min_stations_for_horizon=minimum, missing_city_ids=missing, aluminum_available=stock,
+                quoted_aluminum_spend=spent, unpriced_aluminum_city_ids=sorted(unpriced),
+                for_earliest=[dict(eta=t, city_id=cid, project=item) for t, cid, item in sorted(stations)],
+                caution=caution)
 
 
 def new_trader_slots(trade, cities):
