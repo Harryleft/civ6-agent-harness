@@ -163,6 +163,7 @@ class GameState:
     def _clear_world_caches(self) -> None:
         self._archaeology_history = archaeology.SessionHistory()
         self._admiral_samples = {}
+        self._unit_history_scope: _ActionScope | None = None
         self._last_snapshot: lq.TurnSnapshot | None = None
         self._game_identity: tuple[str, int] | None = None
         self._local_player_id = 0
@@ -431,6 +432,13 @@ end
 
     # ── Read Queries ──────────────────────────────────────────────────────────
 
+    def _observe_unit_history(self, scope: _ActionScope) -> None:
+        prior = self._unit_history_scope
+        if prior and (prior.identity != scope.identity or prior.owner != scope.owner or prior.turn > scope.turn):
+            self._admiral_samples.clear()
+        self._unit_history_scope = scope
+        self._archaeology_history.observe(scope)
+
     async def get_game_identity(self) -> tuple[str, int]:
         pending = self._actions.pending
         with watch_scope(pending.invalidate_witness if pending else None), watch_scope(self._turn_progress._invalidate_witness):
@@ -444,7 +452,7 @@ end
             if len(scopes) != 1 or len(scopes[0]) != 5:
                 raise ValueError("missing or ambiguous native scope")
             if scope_known:
-                self._archaeology_history.observe(_ActionScope.from_fields(*scopes[0][1:]))
+                self._observe_unit_history(_ActionScope.from_fields(*scopes[0][1:]))
         if not (rows := [line.split("|") for line in lines if line.startswith("GAMESEED|")]):
             return ("unknown", 0)
         if len(rows) != 1 or len(rows[0]) != 3:
@@ -597,7 +605,7 @@ end
             scope = _ActionScope.from_fields(*scope_rows[0].split("|")[1:])
         except (TypeError, ValueError):
             return "ERR:ARTIFACT_CHOICES_UNKNOWN|Scope unavailable"
-        self._archaeology_history.observe(scope)
+        self._observe_unit_history(scope)
         report = []
         for line in lines:
             if line.startswith("ARCHAEOLOGY_SCOPE|"):
@@ -635,6 +643,8 @@ end
     async def get_public_report(self, section: str, **options) -> dict:
         report = await self._guarded_report(lambda: public_reports.build(section, **options), lambda l: public_reports.parse(l, section=section), state="InGame")
         if section == "great-people-history" and report.get("data"):
+            identity = report["identity"]
+            self._observe_unit_history(_ActionScope(identity["civilization"], identity["seed"], identity["turn"], identity["player_id"]))
             await admiral_effects.observe(self, report)
         return report
     async def get_air_targets(self, unit_id: int, action: str) -> dict:
@@ -701,7 +711,7 @@ end
                                             lambda rows: unit_status.parse(rows, unit_id), state="InGame")
         data = report["data"]
         if data and data["unit_type"] == "UNIT_ARCHAEOLOGIST":
-            self._archaeology_history.observe(_ActionScope(data["civ"], data["seed"], data["turn"], data["owner"]))
+            self._observe_unit_history(_ActionScope(data["civ"], data["seed"], data["turn"], data["owner"]))
             data.update(self._archaeology_history.counts(unit_id))
             report["unknown_fields"].append("remaining_digs")
             report["status"] = "partial"

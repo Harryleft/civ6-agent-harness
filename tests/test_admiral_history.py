@@ -62,6 +62,9 @@ GameEffects={GetModifiers=function()return instances end,
         self.lua.execute(code)
         return list(self.rows)
 
+    async def execute_write(self, code):
+        return await self.execute_in_named_state("InGame", code)
+
 
 def history(game, **kwargs):
     return asyncio.run(game.get_public_report("great-people-history", **kwargs))
@@ -72,6 +75,23 @@ def effect(report):
     assert 'admiral_effects' not in foreign
     entry, = person['admiral_effects']
     return entry
+
+
+@pytest.mark.parametrize("probe", ["identity", "empty_page"])
+def test_rewind_before_recruitment_invalidates_future_effects_even_when_no_admiral_is_queried(probe):
+    conn = History()
+    game = GameState(conn)
+    first = effect(history(game))
+    assert first["naval_unit_ids"] == [65537]
+    conn.lua.execute("turn=103")
+    if probe == "identity":
+        assert asyncio.run(game.get_game_identity()) == ("sumeria", 7)
+    else:
+        conn.lua.execute("original=Game.GetGreatPeople;Game.GetGreatPeople=function() return {GetPastTimeline=function()return {} end} end")
+        assert not history(game)["data"]["people"]
+        conn.lua.execute("Game.GetGreatPeople=original")
+    conn.lua.execute("turn=105")
+    assert "previous" not in effect(history(game))
 
 
 def test_public_history_reobserves_player_modifier_and_actual_naval_ability_across_turns():
