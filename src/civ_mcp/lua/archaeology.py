@@ -13,13 +13,19 @@ class SessionHistory:
         self._scope: _ActionScope | None = None
         self._digs: dict[int, set[str]] = {}
         self._deposits: dict[int, set[str]] = {}
+        self._removed: set[int] = set()
 
     def observe(self, scope: "_ActionScope") -> None:
         last = self._scope
+        if last != scope:
+            self._removed.clear()
         if last and (last.identity != scope.identity or last.owner != scope.owner or scope.turn < last.turn):
             self._digs.clear()
             self._deposits.clear()
         self._scope = scope
+
+    def confirmed_removal(self, unit_id: int) -> bool:
+        return unit_id in self._removed
 
     def counts(self, unit_id: int) -> dict[str, int | None]:
         return {
@@ -40,6 +46,8 @@ class SessionHistory:
         self.observe(scope)
         seen = self._digs if kind == "excavate" else self._deposits
         seen.setdefault(unit_id, set()).add(token)
+        if result.endswith("|unit_state:removed"):
+            self._removed.add(unit_id)
         return result + self.summary(unit_id)
 
 

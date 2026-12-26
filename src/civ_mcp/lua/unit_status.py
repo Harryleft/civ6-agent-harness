@@ -43,7 +43,13 @@ local function kind(u) if u.GetUnitType then return u:GetUnitType() end;return u
 local ok,data=pcall(function()
  local d=wScope(nil,{unit_id=id})
  assert(sameScope(d) and UI.IsGameCoreBusy()==false,"WORLD_UNAVAILABLE_OR_BUSY")
- local u=wUnit(d.owner,id,nil,true)
+ local u=UnitManager.GetUnit(d.owner,id%65536)
+ if u==nil and Players[d.owner]:GetUnits():FindID(id)==nil then
+  assert(sameScope(d) and UI.IsGameCoreBusy()==false,"UNIT_OR_WORLD_CHANGED")
+  d.unit_state="absent"
+  return d
+ end
+ assert(u and u:GetOwner()==d.owner and u:GetID()==id,"UNIT_ID_CHANGED")
  local index=wInt(kind(u),0)
  d.x,d.y=wInt(u:GetX(),0),wInt(u:GetY(),0)
  local info=GameInfo.Units[index]
@@ -87,14 +93,19 @@ if ok then print("UNIT_STATUS|"..encode(data)) else print("ERR:"..tostring(data)
 
 def parse(lines: list[str], unit_id: int) -> dict:
     d = decode_frame(lines, "UNIT_STATUS")
-    identity = {"owner", "turn", "unit_id", "seed", "civ", "x", "y", "unit_type"}
+    identity = {"owner", "turn", "unit_id", "seed", "civ"}
     optional = {*_COUNTS, *_MOVEMENT, *_FLAGS, "activity", "lifespan", "abilities"}
     if isinstance(d, dict) and d.get("unit_type") == "UNIT_ARCHAEOLOGIST":
         optional.update(_ARCHAEOLOGY)
-    if (type(d) is not dict or d.keys() != identity | optional or d["unit_id"] != unit_id
-            or any(type(d[k]) is not int or d[k] < 0 for k in ("owner", "turn", "unit_id", "x", "y"))
+    if (type(d) is not dict or not identity <= d.keys() or d["unit_id"] != unit_id
+            or any(type(d[k]) is not int or d[k] < 0 for k in ("owner", "turn", "unit_id"))
             or d["owner"] > 63 or type(d["seed"]) is not int
-            or not isinstance(d["civ"], str) or not re.fullmatch(r"CIVILIZATION_[A-Z0-9_]+", d["civ"])
+            or not isinstance(d["civ"], str) or not re.fullmatch(r"CIVILIZATION_[A-Z0-9_]+", d["civ"])):
+        raise ValueError("Unit or world identity unavailable")
+    if d.keys() == identity | {"unit_state"} and d["unit_state"] == "absent":
+        return {"status": "partial", "data": d, "unknown_fields": []}
+    if (d.keys() != identity | {"x", "y", "unit_type"} | optional
+            or any(type(d[k]) is not int or d[k] < 0 for k in ("x", "y"))
             or not isinstance(d["unit_type"], str) or not re.fullmatch(r"UNIT_[A-Z0-9_]+", d["unit_type"])):
         raise ValueError("Unit or world identity unavailable")
     for field in optional:

@@ -710,7 +710,7 @@ end
         report = await self._guarded_report(lambda: unit_status.build(unit_id),
                                             lambda rows: unit_status.parse(rows, unit_id), state="InGame")
         data = report["data"]
-        if data and data["unit_type"] == "UNIT_SCOUT":
+        if data and data.get("unit_type") == "UNIT_SCOUT":
             operation = await self._guarded_report(lambda: unit_status.build_scout_operation(data),
                                                    lambda rows: unit_status.parse_scout_operation(rows, data),
                                                    state="GameCore_Tuner")
@@ -718,8 +718,12 @@ end
             if data["auto_exploring"] is None:
                 report["unknown_fields"].append("auto_exploring")
                 report["status"] = "partial"
-        if data and data["unit_type"] == "UNIT_ARCHAEOLOGIST":
+        if data and (data.get("unit_type") == "UNIT_ARCHAEOLOGIST" or data.get("unit_state") == "absent"):
             self._observe_unit_history(_ActionScope(data["civ"], data["seed"], data["turn"], data["owner"]))
+            if data.get("unit_state") == "absent":
+                if not self._archaeology_history.confirmed_removal(unit_id):
+                    return {"status": "unknown", "data": None, "error": "UNIT_ABSENT"}
+                data.update(unit_type="UNIT_ARCHAEOLOGIST", unit_state="removed", can_excavate_here=False)
             data.update(self._archaeology_history.counts(unit_id))
             report["unknown_fields"].append("remaining_digs")
             report["status"] = "partial"

@@ -689,3 +689,54 @@ def test_only_the_carried_ordinary_work_can_confirm_a_deposit(work, confirmed):
         assert 'OUTCOME_UNKNOWN' in result
         assert 'OUTCOME_UNKNOWN' in asyncio.run(state.choose_artifact(196608, 8, 1))
     assert conn.lua.eval('#submissions') == 1
+
+
+def test_third_deposit_preserves_confirmed_removal_on_same_turn_status_read():
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('''
+local b=city:GetBuildings()
+city.GetBuildings=function()return b end
+works={[0]=-1,[1]=-1,[2]=-1}
+b.GetNumGreatWorkSlots=function()return 3 end
+b.GetGreatWorkInSlot=function(_,_,slot)return works[slot] end
+b.GetGreatWorkTypeFromIndex=function()return 5 end
+Game.GetGreatWorkPlayer=function()return selectedPlayer end
+u.GetGreatWorkIndex=function()return extracting and work or -1 end
+function applyChoice()
+ extracting=false;works[slot]=work
+ Events.GreatWorkCreated.Fire(0,u.id,city.x,city.y,20,work)
+ if consume then removeUnit() end
+end''')
+    for slot, work in enumerate((65, 66, 70)):
+        conn.lua.execute(f'turn={186+slot};slot={slot};work={work};consume=slot==2;u.moves=2-slot')
+        data = asyncio.run(state.get_unit_status(196608))['data']
+        assert data['can_excavate_here'] is True and data['moves'] == 2-slot
+        assert 'EXCAVATED|' in asyncio.run(state.excavate_unit(196608))
+        result = asyncio.run(state.choose_artifact(196608, 8, 1))
+        assert f'|work:{work}|' in result and f'|slot:{slot}|' in result
+        assert ('unit_state:removed' if slot == 2 else 'unit_state:present') in result
+    assert asyncio.run(state.get_artifact_choices()) == 'NO_ARTIFACT_CHOICE'
+    report = asyncio.run(state.get_unit_status(196608))
+    assert report['status'] == 'partial'
+    data = report['data']
+    assert data['unit_state'] == 'removed' and data['can_excavate_here'] is False
+    assert data['session_digs'] == data['session_deposits'] == 3
+    assert data['remaining_digs'] is None and 'remaining_digs' in report['unknown_fields']
+    assert conn.lua.eval('#submissions') == 6
+
+
+@pytest.mark.parametrize('change', [
+    'turn=42', 'seed=123', 'busy=true', 'reset', 'addUnit(262144,true,0)',
+    'Players[0].GetUnits=function()return {FindID=function()return u end}end',
+])
+def test_removed_status_requires_current_scope_and_both_absence_reads(change):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('extracting=true;consume=true')
+    assert 'unit_state:removed' in asyncio.run(state.choose_artifact(196608, 8, 1))
+    if change == 'reset':
+        state.reset_session()
+    else:
+        conn.lua.execute(change)
+    assert asyncio.run(state.get_unit_status(196608))['data'] is None
