@@ -415,6 +415,7 @@ if yieldType then pcall(function() yieldIdx = GameInfo.Yields[yieldType].Index e
 local isCultural = gpClass == "GREAT_PERSON_CLASS_WRITER" or gpClass == "GREAT_PERSON_CLASS_ARTIST" or gpClass == "GREAT_PERSON_CLASS_MUSICIAN"
 -- Capacity is compatibility with this individual's collection, not readiness
 -- or a remaining-work count. Native highlights remain separate evidence.
+local writerDetails
 local writerInstances=gpClass=="GREAT_PERSON_CLASS_WRITER" and {{}} or nil
 local isArtist=gpClass=="GREAT_PERSON_CLASS_ARTIST"
 local artistName
@@ -425,8 +426,13 @@ if isCultural then
         assert(culturalUnits[uInfo.UnitType]==gpClass and unit:GetOwner()==me)
         local command=GameInfo.UnitCommands["UNITCOMMAND_ACTIVATE_GREAT_PERSON"]
         assert(type(command.Hash)=="number")
-        local allowed=UnitManager.CanStartCommand(unit,command.Hash,false,true)
-        if type(allowed)=="boolean" then canCreate=allowed end
+        local allowed,results=UnitManager.CanStartCommand(unit,command.Hash,false,true)
+        if type(allowed)=="boolean" then
+            canCreate=allowed
+            if allowed and writerInstances and type(results)=="table" then
+                writerDetails=results[UnitOperationResults.ADDITIONAL_DESCRIPTION]
+            end
+        end
     end)
     emit("GP_CREATE_NOW",canCreate)
     compatibleSlotsKnown,compatibleSlots=pcall(function()
@@ -451,6 +457,13 @@ if isCultural then
         for object in pairs(objects) do assert(matched[object]) end
         return allowed
     end)
+end
+local function slotCompatible(bldgs,building,slot)
+    local typ=bldgs:GetGreatWorkSlotType(building,slot)
+    assert(type(typ)=="number" and typ>=0 and typ<math.huge and typ==math.floor(typ), "GREAT_WORK_SLOT_TYPE_UNKNOWN")
+    local info=GameInfo.GreatWorkSlotTypes[typ]
+    assert(info and type(info.GreatWorkSlotType)=="string", "GREAT_WORK_SLOT_TYPE_UNKNOWN")
+    return compatibleSlots[info.GreatWorkSlotType]==true
 end
 -- A work elsewhere in the city does not affect this building's theme.
 local function displaysArtist(bldgs,works)
@@ -512,7 +525,8 @@ for i, city in Players[me]:GetCities():Members() do
             local cityWorks=writerInstances and {{}}
             if isCultural then
                 pcall(function()
-                    assert(compatibleSlotsKnown, "GREAT_WORK_COMPATIBILITY_UNKNOWN")
+                    local capacityKnown=compatibleSlotsKnown
+                    if not capacityKnown and not cityWorks then return end
                     local bldgs = city:GetBuildings()
                     local free = 0
                     local total = 0
@@ -525,20 +539,20 @@ for i, city in Players[me]:GetCities():Members() do
                             local count=bldgs:GetNumGreatWorkSlots(bld.Index)
                             assert(type(count)=="number" and count>=0 and count<math.huge and count==math.floor(count), "GREAT_WORK_SLOT_COUNT_UNKNOWN")
                             for slot=0,count-1 do
-                                local typ=bldgs:GetGreatWorkSlotType(bld.Index,slot)
                                 local work=bldgs:GetGreatWorkInSlot(bld.Index,slot)
-                                assert(type(typ)=="number" and typ>=0 and typ<math.huge and typ==math.floor(typ), "GREAT_WORK_SLOT_TYPE_UNKNOWN")
                                 assert(type(work)=="number" and work>=-1 and work<math.huge and work==math.floor(work), "GREAT_WORK_SLOT_UNKNOWN")
                                 if cityWorks and work>=0 then
                                     local ok,wt=pcall(function()return bldgs:GetGreatWorkTypeFromIndex(work)end)
                                     if ok and type(wt)=="number" then cityWorks[work]=wt end
                                 end
                                 if isArtist and work>=0 then stored[#stored+1]=work end
-                                local slotInfo=GameInfo.GreatWorkSlotTypes[typ]
-                                assert(slotInfo and type(slotInfo.GreatWorkSlotType)=="string", "GREAT_WORK_SLOT_TYPE_UNKNOWN")
-                                if compatibleSlots[slotInfo.GreatWorkSlotType] then
-                                    total=total+1
-                                    if work==-1 then free=free+1 end
+                                if capacityKnown then
+                                    local compatible
+                                    capacityKnown,compatible=pcall(slotCompatible,bldgs,bld.Index,slot)
+                                    if capacityKnown and compatible then
+                                        total=total+1
+                                        if work==-1 then free=free+1 end
+                                    end
                                 end
                             end
                             if isArtist and free>priorFree and repeatFree>=0 then
@@ -548,6 +562,7 @@ for i, city in Players[me]:GetCities():Members() do
                             end
                         end
                     end
+                    if not capacityKnown then return end
                     if isArtist then sameArtistFree=repeatFree end
                     slotsFree = free
                     slotsTotal = total
@@ -650,7 +665,7 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
                 raise ValueError('Malformed GP advisor scan marker')
             cities_known = row[1]
         elif tag == "GP_WRITER_WORKS":
-            if (len(row) != 3 or type(row[1]) is not int or row[1] < 0
+            if (len(row) != 4 or type(row[1]) is not int or row[1] < 0
                     or type(row[2]) is not list or not row[2]):
                 raise ValueError("Malformed writer catalog")
             works, indices = {}, set()
@@ -666,6 +681,14 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
                 else:
                     works[key] = (index, turn)
                     indices.add(index)
+            preview = row[3]
+            if preview is not None:
+                if (type(preview) is not list or not preview
+                        or any(type(key) is not str or key not in works for key in preview)
+                        or len(set(preview)) != len(preview)):
+                    raise ValueError("Invalid writer command preview")
+                if all(works[key] is None for key in preview):
+                    profile["writer_preview"] = tuple(preview)
             profile.update(individual_id=row[1], writer_works=works)
         elif tag == "GP_CREATE_NOW":
             if len(row) != 2 or row[1] is not None and type(row[1]) is not bool:
@@ -707,6 +730,8 @@ def parse_gp_advisor_response(lines: list[str]) -> GPAdvisorResult | None:
         expected.add("GP_CREATE_NOW")
         if gp_class == "GREAT_PERSON_CLASS_WRITER" and "GP_WRITER_WORKS" in seen:
             expected.add("GP_WRITER_WORKS")
+            if can_create_now is not True:
+                profile.pop("writer_preview", None)
     elif any(city.city_center_reference for city in cities):
         raise ValueError("Only a cultural advisor can use a city-center reference")
     if "GP_TRANSFERS" in seen and gp_class.replace("GREAT_PERSON_CLASS_", "UNIT_GREAT_", 1) not in PERSON_UNITS:

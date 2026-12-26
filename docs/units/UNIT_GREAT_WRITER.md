@@ -4,16 +4,18 @@
 
 首批单位　·　伟人　·　`UNIT_GREAT_WRITER`
 
-按作家作品集核对著作槽和宫殿槽。顾问分别报告当前格许可、城市高亮、已核实的创作下限和待核作品。
+按作家作品集核对著作槽和宫殿槽。顾问分别报告当前格许可、城市高亮、已核实的创作下限和原生命令预告的剩余作品。
 
 **确认边界**
 
+- 当前位置允许激活时，读取同一次命令检查的附加说明。用游戏本地化模板逐行匹配本人著作，整份明细唯一匹配且与已核实的实例无重叠，才按列出的作品数报告余次。只剩一部时确认下一件，多部时按原文顺序展示，生成先后仍未知。
+- 禁用、明细缺失、重复、译名冲突或有未识别内容时，下一件和余次均未知。每次重查，不沿用旧预告。槽位兼容性不可读时，仍可独立核对已入槽的作品实例。
 - 同一局、同一玩家和作家单位下，按本方槽位或已确认创作取得实例编号，每次重查作品类型、作者与创作回合。按作品类型去重，缺证时数量未知。售出、换馆、转让或失城后仅在实例仍可核实时计入，不据此宣称仍归本方。
 - 记录只在当前 Lua 环境中保留。此前已转出且从未观察、重载后丢失或无法回读的作品可能漏计。未核实的标题不代表未创作，静态排序、通用行动次数和现有馆藏都不能证明下一件或精确余次。
 - 旧对局中托尔斯泰的通用行动次数为零，仍能成功创作。另一条时间线在 T239 和 T240 先后生成两部作品。回合倒退时清理旧作品记录，不能跨时间线累计。
 - 新作入槽只证明创作完成，不测算文化、旅游业绩或主题收益。
 
-实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。图中结论未经实机验证。
+实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。托尔斯泰的命令明细与两次入槽有实机记录，本次顾问改动经离线回放验证。
 
 ```mermaid
 flowchart TD
@@ -27,12 +29,15 @@ flowchart TD
     s7["原身份或回合失效"]
     s8["本人新作已入本方槽"]
     s9["作家仍在场"]
-    s10["下一件与余次未知"]
+    s10["下一件未知"]
     s11["作家消耗离场"]
     s12["著作产生文化与旅游业绩"]
     s13["按作者回查作品实例"]
     s14["已证创作下限"]
     s15["作品待核"]
+    s16["按命令明细确认余次"]
+    s17["余一部，确认下一件"]
+    s18["余次未知"]
     s0 -.->|"招募或赞助后核对本方单位"| s1
     s1 -->|"按作者匹配作品与兼容槽"| s2
     s1 -->|"完整单位 ID 或<br/>作者不符，拒绝提交"| s7
@@ -52,14 +57,22 @@ flowchart TD
     s13 -->|"类型、作者与创作回合匹配"| s14
     s13 -->|"未曾观察或实例无法核实"| s15
     s14 -->|"移馆或离馆后重新核实"| s13
-    s14 ==>|"缺少创作顺序与余次证据"| s10
+    s4 -->|"完整匹配本人著作"| s16
+    s16 -->|"唯一作品"| s17
+    s16 ==>|"多部作品先后未证实"| s10
+    s3 -->|"激活禁用或许可未知"| s18
+    s4 -->|"明细缺失或无法唯一匹配"| s18
+    s14 -->|"已创作实例与预告冲突"| s18
+    s18 -->|"不沿用上次预告"| s10
     s15 -->|"新槽位可读时重新核对"| s13
     s8 -->|"原单位移除事件且双查缺席"| s11
     s8 -.->|"按作品与当前规则结算"| s12
 ```
 
+实机样本　主会话在 T186 用 Tuner 创建托尔斯泰，激活前列出两部。《战争与和平》以实例 64 入槽后，单位仍在场，当回合命令禁用、明细消失。T187 静态作品集仍有两部，激活明细只列《安娜·卡列尼娜》，随后实例 67 入槽，单位离场。两回合通用次数均为 0。见本地 `phaseA/debug.jsonl` 序号 126、138、141、144、147、231、258。
+
 历史对局　奥斯汀 T142、T144 分别创作实例 32、33，T143 原地激活被拒。苏美尔 T153 记录歌德通用次数为 0，首都同馆陈列《浮士德》和议和所得《哀郢》。[成交记录](../../games/benchmark-sumeria-719665280/runs/2026-10-18-t233/reports/2026-10-19-incoming-counteroffer.md#L18)可核对实例 5。离馆后继续回读仅经离线模拟。
 
-游戏规则与界面　`GreatPeople_Writers.xml:46–47` · `GreatWorks.xml:274–277` · `CivilopediaPage_GreatPerson.lua:48–50` · `GreatWorkShowcase.lua:268,286` · `GreatWorksSupport.lua:16–20` · `UnitPanel.lua:2282`
+游戏规则与界面　`GreatPeople_Writers.xml:46–47` · `GreatWorks.xml:274–277` · `CivilopediaPage_GreatPerson.lua:48–50` · `GreatWorkShowcase.lua:268,286` · `GreatWorksSupport.lua:16–20` · `UnitPanel.lua:471,508–511,2282` · `GreatPeople_Text.xml:126–127` · `Vanilla_zh_Hans_CN.xml:50288–50289`
 
-仓库实现与验证　[great_person_pool.py](../../src/civ_mcp/lua/great_person_pool.py) · [great_people.py](../../src/civ_mcp/lua/great_people.py) · [great_works.py](../../src/civ_mcp/lua/great_works.py) · [test_great_writer_lifecycle.py](../../tests/test_great_writer_lifecycle.py)
+仓库实现与验证　[great_person_pool.py](../../src/civ_mcp/lua/great_person_pool.py) · [great_people.py](../../src/civ_mcp/lua/great_people.py) · [great_works.py](../../src/civ_mcp/lua/great_works.py) · [models.py](../../src/civ_mcp/lua/models.py) · [narrate.py](../../src/civ_mcp/narrate.py) · [test_great_writer_lifecycle.py](../../tests/test_great_writer_lifecycle.py)

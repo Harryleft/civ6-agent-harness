@@ -1199,7 +1199,8 @@ def narrate_gp_advisor(result: lq.GPAdvisorResult) -> str:
     artist = result.gp_class == "GREAT_PERSON_CLASS_ARTIST"
     artistic = result.gp_class in {"GREAT_PERSON_CLASS_WRITER", "GREAT_PERSON_CLASS_ARTIST", "GREAT_PERSON_CLASS_MUSICIAN"}
     charges = "charges unknown" if result.charges < 0 else f"{result.charges} charge(s)"
-    charge_note = (f" [action charges:{result.charges if result.charges >= 0 else 'unknown'}; remaining creations unknown]"
+    remaining = f":{result.writer_remaining} (native preview)" if result.writer_remaining is not None else " unknown"
+    charge_note = (f" [action charges:{result.charges if result.charges >= 0 else 'unknown'}; remaining creations{remaining}]"
                    if artistic or result.general and result.general.creates_work else f" [{charges}]")
     if result.gp_class == "GREAT_PERSON_CLASS_COMANDANTE_GENERAL":
         return render_lines(
@@ -1217,11 +1218,13 @@ def narrate_gp_advisor(result: lq.GPAdvisorResult) -> str:
 
     def writing_progress():
         works = result.writer_works or {}
+        preview = result.writer_preview or ()
         confirmed = [f"{key} #{proof[0]} T{proof[1]}" for key, proof in works.items() if proof]
-        missing = [key for key, proof in works.items() if proof is None]
+        missing = [key for key, proof in works.items() if proof is None and key not in preview]
         count = f"at least {len(confirmed)} created" if confirmed else "created count unknown"
         return render_lines(
-            f"Writer {number(result.individual_id)}: {count}, next work unknown.",
+            f"Writer {number(result.individual_id)}: {count}, next work {result.writer_next_work or 'unknown'}.",
+            fragment("Native command preview: " + ", ".join(preview), len(preview) > 1),
             fragment("Verified titles: " + ", ".join(confirmed), bool(confirmed)),
             fragment("Unverified titles: " + ", ".join(missing), bool(missing)),
         )

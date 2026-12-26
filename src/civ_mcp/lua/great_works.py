@@ -30,6 +30,24 @@ end
 '''
 
 LUA_WRITER_ADVICE = '''
+local function writerPreview(catalog,details)
+ if _denseLen(details)~=1 or type(details[1])~="string" then return end
+ local kind=GameInfo.GreatWorkObjectTypes.GREATWORKOBJECT_WRITING
+ local lines,preview={},A()
+ for wt,key in pairs(catalog) do
+  local work=GameInfo.GreatWorks[wt]
+  local line=Locale.Lookup("LOC_GREATPERSON_ACTION_EFFECT_GREAT_WORK_OBJECT",
+   Locale.Lookup(work.Name),kind.IconString,Locale.Lookup(kind.Name))
+  if type(line)~="string" or line=="" or lines[line] then return end
+  lines[line]=key
+ end
+ for line in (details[1].."[NEWLINE]"):gmatch("(.-)%[NEWLINE%]") do
+  if not lines[line] then return end
+  preview[#preview+1]=lines[line]
+  lines[line]=nil
+ end
+ return preview
+end
 local function writerEvidence(me,unit,individual,stored)
  local ind=GameInfo.GreatPersonIndividuals[individual]
  assert(unit:GetOwner()==me and GameInfo.Units[unit:GetType()].UnitType=="UNIT_GREAT_WRITER")
@@ -76,11 +94,12 @@ local function writerEvidence(me,unit,individual,stored)
   works[#works+1]=A({key,found and found.index or NULL,found and found.turn or NULL})
  end
  table.sort(works,function(a,b)return a[1]<b[1]end)
- return works
+ local ok,preview=pcall(writerPreview,catalog,writerDetails)
+ return works,ok and preview or nil
 end
 if gpClass=="GREAT_PERSON_CLASS_WRITER" then
- local ok,works=pcall(writerEvidence,me,unit,individualId,writerInstances)
- if ok then emit("GP_WRITER_WORKS",individualId,works) end
+ local ok,works,preview=pcall(writerEvidence,me,unit,individualId,writerInstances)
+ if ok then emit("GP_WRITER_WORKS",individualId,works,preview) end
 end
 '''
 

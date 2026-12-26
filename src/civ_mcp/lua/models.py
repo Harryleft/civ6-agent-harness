@@ -30,6 +30,14 @@ def _choice_keys(self) -> list[str]:
     return [c.key for c in self.choices]
 
 
+def _writer_remaining(self) -> int | None:
+    return len(self.writer_preview) if self.writer_preview else None
+
+
+def _writer_next_work(self) -> str | None:
+    return self.writer_preview[0] if self.writer_remaining == 1 else None
+
+
 def _no_current_match(self) -> bool | None:
     return self.matched == 0 if self.scan_complete else None
 
@@ -375,8 +383,8 @@ GPAdvisorResult = _dto('GPAdvisorResult', (
     'admiral_individual: int | None = None; admiral_passive: str | None = None; admiral_can_retire: bool | None = None; '
     'admiral_area: list[tuple[int, int]] | None = None; transfer_plots: list[tuple[int, int]] | None = None; '
     'can_retire: bool | None = None; retirement_effect: str | None = None; can_create_now: bool | None = None; '
-    'writer_works: dict[str, tuple[int, int] | None] | None = None'
-))
+    'writer_works: dict[str, tuple[int, int] | None] | None = None; writer_preview: tuple[str, ...] | None = None'
+), methods={"writer_remaining": property(_writer_remaining), "writer_next_work": property(_writer_next_work)})
 TradeDestination = _dto('TradeDestination', (
     'city_name: str; owner_name: str; x: int; y: int; is_domestic: bool; is_city_state: bool | None = False; has_quest: bool | None = False; '
     "has_trading_post: bool | None = False; origin_yields: str | None = ''; dest_yields: str | None = ''; pressure_out: float | None = None; religion_out: str = ''; "

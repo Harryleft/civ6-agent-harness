@@ -334,3 +334,129 @@ workData[99]={GreatWorkType=38,CreatorName='OTHER',TurnCreated=42}
     assert asyncio.run(state.get_gp_advisor(196608)).writer_works['GREATWORK_TEST_1'] is None
     conn.lua.execute("slots[0]=-1")
     assert asyncio.run(state.get_gp_advisor(196608)).writer_works['GREATWORK_TEST_1'] is None
+
+
+def writer_with_preview():
+    conn = writer_with_catalog()
+    conn.lua.execute("""
+GameInfo.GreatWorks[38].Name='LOC_A'
+GameInfo.GreatWorks[39].Name='LOC_B'
+GameInfo.GreatWorkObjectTypes={GREATWORKOBJECT_WRITING={Name='LOC_WRITING',IconString='[icon]'}}
+local names={LOC_A='《甲》',LOC_B='《乙》',LOC_WRITING='著作'}
+Locale.Lookup=function(key,title,icon,kind)
+ if key=='LOC_GREATPERSON_ACTION_EFFECT_GREAT_WORK_OBJECT' then
+  return title..'（'..icon..' '..kind..'）.'
+ end
+ return names[key] or key
+end
+UnitOperationResults.ADDITIONAL_DESCRIPTION=72
+a='《甲》（[icon] 著作）.'
+b='《乙》（[icon] 著作）.'
+details={a..'[NEWLINE]'..b}
+local original=UnitManager.CanStartCommand
+UnitManager.CanStartCommand=function(actor,cmd,visible,wantDetails)
+ local allowed=original(actor,cmd,visible,wantDetails)
+ return allowed,details and {[72]=details}
+end
+""")
+    return conn
+
+
+def test_writer_command_preview_is_fresh_and_independent_of_slot_history():
+    conn = writer_with_preview()
+    state, ctx = public_state(conn)
+    before = asyncio.run(state.get_gp_advisor(196608))
+    assert before.charges == 0 and before.writer_remaining == 2
+    assert before.writer_next_work is None
+    assert before.writer_preview == ('GREATWORK_TEST_1', 'GREATWORK_TEST_2')
+    assert 'GREAT_WORK_CREATED|' in asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    conn.lua.execute('u.allowed=false;details=nil')
+    after = asyncio.run(state.get_gp_advisor(196608))
+    assert after.writer_preview is None and after.can_create_now is False
+    assert after.writer_remaining is None and after.writer_next_work is None
+    assert after.writer_works['GREATWORK_TEST_1'] == (98, 41)
+    conn.lua.execute('turn=42;u.allowed=true;slots[0]=-1;workData[98]=nil;details={b}')
+    result = asyncio.run(state.get_gp_advisor(196608))
+    assert result.writer_preview == ('GREATWORK_TEST_2',)
+    assert result.writer_remaining == 1 and result.writer_next_work == 'GREATWORK_TEST_2'
+    report = asyncio.run(server.get_gp_advisor(ctx, 196608))
+    assert 'created count unknown' in report
+    assert 'action charges:0; remaining creations:1' in report
+    assert 'next work GREATWORK_TEST_2' in report
+    assert 'Unverified titles: GREATWORK_TEST_1' in report
+    conn.lua.execute("""
+u.moves=5
+function applyCulturalEffect()
+ slots[1]=99
+ workData[99]={GreatWorkType=39,CreatorName='LOC_CREATOR',TurnCreated=turn}
+ Events.UnitGreatPersonActivated.Fire(0,196608,6,42)
+ Events.GreatWorkCreated.Fire(0,196608,20,17,14,99)
+ removeUnit()
+end
+""")
+    receipt = asyncio.run(server.unit_action(ctx, 196608, 'activate'))
+    assert 'work:GREATWORK_TEST_2 index:99' in receipt and 'unit_state:removed' in receipt
+    assert conn.lua.eval('#submissions') == 2
+
+
+def test_writer_command_order_is_not_title_or_catalog_order():
+    conn = writer_with_preview()
+    conn.lua.execute("details={b..'[NEWLINE]'..a}")
+    state, ctx = public_state(conn)
+    result = asyncio.run(state.get_gp_advisor(196608))
+    assert result.writer_preview == ('GREATWORK_TEST_2', 'GREATWORK_TEST_1')
+    report = asyncio.run(server.get_gp_advisor(ctx, 196608))
+    assert 'Native command preview: GREATWORK_TEST_2, GREATWORK_TEST_1' in report
+    assert 'remaining creations:2' in report and 'next work unknown' in report
+    assert conn.lua.eval('#submissions') == 0
+
+
+@pytest.mark.parametrize('change', [
+    'details={}', 'details={a,b}', 'details={a.."[NEWLINE]"..a}', 'details={a.."[NEWLINE]other"}',
+    'details={a.."[NEWLINE]"}', 'details={a,[3]=b}', 'details={42}',
+    'GameInfo.GreatWorks[39].Name="LOC_A"', 'GameInfo.GreatWorkObjectTypes=nil',
+])
+def test_writer_invalid_preview_does_not_erase_independent_evidence(change):
+    conn = writer_with_preview()
+    conn.lua.execute(change)
+    state, ctx = public_state(conn)
+    result = asyncio.run(state.get_gp_advisor(196608))
+    assert result.writer_preview is None and result.can_create_now is True
+    assert result.writer_works == {'GREATWORK_TEST_1': None, 'GREATWORK_TEST_2': None}
+    report = asyncio.run(server.get_gp_advisor(ctx, 196608))
+    assert 'remaining creations unknown' in report and 'next work unknown' in report
+
+
+@pytest.mark.parametrize('change', [
+    'GameInfo.GreatWork_ValidSubTypes=nil',
+    'GameInfo.GreatWorkSlotTypes[4]=nil',
+    'city.GetBuildings().GetGreatWorkSlotType=nil',
+])
+def test_writer_preexisting_creation_is_readable_without_slot_compatibility(change):
+    conn = writer_with_catalog()
+    conn.lua.execute("""
+slots[1]=98
+workData[98]={GreatWorkType=38,CreatorName='LOC_CREATOR',TurnCreated=41}
+""" + change)
+    state, ctx = public_state(conn)
+    result = asyncio.run(state.get_gp_advisor(196608))
+    assert result.writer_works['GREATWORK_TEST_1'] == (98, 41)
+    assert not result.cities_known and not result.cities
+    assert 'remaining creations unknown' in asyncio.run(server.get_gp_advisor(ctx, 196608))
+
+
+@pytest.mark.parametrize('change', [
+    'u.allowed=false;details={b}', 'u.allowed=nil;details={b}', 'details={a}', 'details={a.."[NEWLINE]"..b}',
+])
+def test_writer_disabled_or_conflicting_preview_cannot_claim_a_remaining_work(change):
+    conn = writer_with_preview()
+    conn.lua.execute("""
+slots[0]=98
+workData[98]={GreatWorkType=38,CreatorName='LOC_CREATOR',TurnCreated=41}
+""" + change)
+    state, ctx = public_state(conn)
+    result = asyncio.run(state.get_gp_advisor(196608))
+    assert result.writer_remaining is None and result.writer_next_work is None
+    report = asyncio.run(server.get_gp_advisor(ctx, 196608))
+    assert 'remaining creations unknown' in report and 'next work unknown' in report
+    assert 'GREATWORK_TEST_1 #98 T41' in report
