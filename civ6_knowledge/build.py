@@ -8,11 +8,12 @@ from pathlib import Path
 import shutil
 import sys
 
+from cities import SUPPLEMENT, installed_cities
 from reader import CORE_RELATIONSHIPS, PRIMARY, TOPIC_NAMES, VERSION_KEYS, check_snapshot, has_schema_v1
 
 UNLOCKS = {'Units': 'UnitType', 'Buildings': 'BuildingType', 'Districts': 'DistrictType', 'Improvements': 'ImprovementType', 'Projects': 'ProjectType', 'Policies': 'PolicyType', 'Governments': 'GovernmentType', 'Resources': 'ResourceType', 'Routes': 'RouteType'}
 OPTIONAL_TABLES = tuple(UNLOCKS) + ('Districts_XP2', 'District_RequiredFeatures', 'District_ValidTerrains', 'DistrictReplaces', 'District_CitizenYieldChanges', 'GovernmentSlots', 'Government_SlotCounts', 'ResolutionEffects', 'CivilizationTraits', 'LeaderTraits', 'CivilopediaPages', 'CivilopediaPageChapterParagraphs', 'GlobalParameters')
-BASE_SUPPORT_FILES = ('README.md', 'NEXT.md', 'capture.py', 'build.py', 'query.py', 'brief.py', 'reader.py', 'topics/civics.md', 'topics/technologies.md', 'topics/districts.md', 'topics/congress.md')
+BASE_SUPPORT_FILES = ('README.md', 'NEXT.md', 'capture.py', 'cities.py', 'build.py', 'query.py', 'brief.py', 'reader.py', 'topics/civics.md', 'topics/technologies.md', 'topics/districts.md', 'topics/congress.md')
 
 TOPIC_PRIMARY = {
     'civilizations': {'Civilizations': 'CivilizationType', 'Leaders': 'LeaderType', 'Traits': 'TraitType'},
@@ -390,6 +391,8 @@ def installed_civilizations(topics, cards, snapshot):
     candidates = {}
     installed_index, cached_index = {}, {}
     for index, record in enumerate(installed):
+        if record['table'] in SUPPLEMENT:
+            continue
         for key, value in (record['facts'] | record.get('where', {})).items():
             if isinstance(value, (str, int, float)):
                 key = 'ModifierId' if key == 'ModifierID' else key
@@ -878,6 +881,7 @@ def generate(snapshot, root=None):
         if leader and labels and labels != leader['names']:
             ref = attach(leader, 'InstalledRuleRows', index)
             leader.setdefault('aliases', []).append({'names': labels, 'source_ref': ref})
+    installed_cities(snapshot, topics, cards, names, name_fallbacks)
     return {topic: {'schema_version': 1, 'topic': topic, 'cards': sorted(values, key=lambda c: c['id'])} for topic, values in topics.items()}
 
 

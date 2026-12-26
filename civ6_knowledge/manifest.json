@@ -5,11 +5,11 @@
     "combat": 562,
     "congress": 60,
     "diplomacy": 79,
-    "districts": 28,
-    "economy": 411,
+    "districts": 36,
+    "economy": 454,
     "resources": 87,
     "technologies": 77,
-    "victory": 530
+    "victory": 534
   },
   "coverage": {
     "complete_for_snapshot_tables": [
@@ -464,7 +464,7 @@
       ],
       "ownership_verified": false,
       "packages": 34,
-      "records": 21249
+      "records": 21605
     },
     "missing_optional_tables": [
       "Improvement_BonusYieldChanges"
@@ -478,15 +478,15 @@
   },
   "files": {
     "rules/civics.json": "14b6012c2fc6434cae56ad329d29f2073071a9835deac976834aee48db5fb7e9",
-    "rules/civilizations.json": "6941ad131b0a1eed85819a319c9a7edbb3b63c508e63bd6112eb0a4be9c4c78c",
+    "rules/civilizations.json": "c1c03b6da0b17b6f571c2defc9193d33cd5de0104079ad4a73929d6259536fb1",
     "rules/combat.json": "3cd736f191ca13d4fcd427c84ef66c83f985d00241d4cd72bfb80c88d8b2533f",
     "rules/congress.json": "7f88fb06b025fc5635541fb0c3537c9d926c62a3f232095974c3e1e6bff3cd5b",
     "rules/diplomacy.json": "7e9b5cc88ba5ceb7e072edb43b523af5967599e8744f0b569ddfa26f800d696a",
-    "rules/districts.json": "61263b9e25397bece7f0b1b1c5d76398c33eaad75d08186e02dae7052b686b8c",
-    "rules/economy.json": "3469405a077fd30c821bfc4afc025bc8d862578de377b9e9c873ca38ba97b7e1",
+    "rules/districts.json": "980dafdb69a13edd179f1dc8feaf8795828d8e7bb4c1ff5fc369013047023799",
+    "rules/economy.json": "5c91bae695ba50bd8a1722ea47a19250dad7064953ddb2675290f75000d27c82",
     "rules/resources.json": "81a96c4c59b8cd26de6ea2ca57f89ca76c22020cb9acecee5ca7ebfb0300a4db",
     "rules/technologies.json": "e8078089b7810d6aaf17e5676682c8b975a123e8c6059a6048426bafb588a8de",
-    "rules/victory.json": "5ffe96f6d7608e6aefc1c5534b6c14d1db30f2e448474db089e94127c610b736"
+    "rules/victory.json": "998e80a8158c0a25b6c174afcbd91ce76b308fc18f6b4704e8966565220727c4"
   },
   "profile": {
     "active_modes_verified": false,
@@ -1058,14 +1058,15 @@
   },
   "schema_version": 1,
   "snapshot": "sources/snapshot.json",
-  "snapshot_sha256": "c20382c1155611410ff6fe606ba58faa8bbf139282e4b692e1dffb60c1071962",
+  "snapshot_sha256": "c3b93c097c06ddd42038ff2794640263459be05c7b43ecacb4171a31e03caa3c",
   "support_files": {
     "NEXT.md": "a1522fee076436cde445bffb42757f1a567ca6ba15147e492f9ca678cfcc0665",
-    "README.md": "165c301bd575746fddea9988febd5683b5ca2acb31c79587aec83f1a6a41e86c",
+    "README.md": "f76fa3aeca6450a70aa086b177e660a8d2c967d91d8fbf14cd02dec8ac2e2372",
     "brief.py": "d8771aec51da1a46e88065ff3a0b5d6c9a90af145df2bb26f896321dd8c3957e",
-    "build.py": "4f9f4f8566d3ae317dd7fc6fa27511f055c91e9cf59944f1f54bf756e5bf66a7",
-    "capture.py": "ec1e281c096ed231c9d68c9be78884270ac91f25a2bcea5a6e2de2e10bc8f992",
-    "query.py": "1d8113bfc0bf25bfb0c3407b13ca3613d93b954a1a1f67fdc48252533b9739e6",
+    "build.py": "97c3cb9fcec5f2aee2326bb8c8ef1800e6bcc14004567df8f5ad421c8e635be7",
+    "capture.py": "12d2b9a2d1cb5c5de513d1fa593eb23011205a95b873726a5db2dfe6e82c1c9b",
+    "cities.py": "7599a6e1dae82d87efcdc28b507ae9c72445d9b5ac27ba50dbcfe56c1ddf8056",
+    "query.py": "a583fb3df3b2cdfabc9fc45571e172ec6bdf4257e31fd3a005866f2033b214de",
     "reader.py": "78623daa6f19d467e2ac28194f67c1225d3fd385565c6a8083078f8b707e7a1a",
     "topics/civics.md": "55dea2e99d9df7f606335c5fd454df79b57d22907cfb7ce2d7d68162a732ff61",
     "topics/civilizations.json": "5a2af9f4d149f40a4b2a3497fdae2056f08015e28e83cf280d40905de8ba4d2c",

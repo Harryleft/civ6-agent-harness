@@ -4008,7 +4008,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 266,
             "table": "InstalledRuleRows"
@@ -7100,7 +7100,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 743,
             "table": "InstalledRuleRows"
@@ -18205,7 +18205,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 1825,
             "table": "InstalledRuleRows"
@@ -29630,7 +29630,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7157,
             "table": "InstalledRuleRows"
@@ -35965,7 +35965,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 3093,
             "table": "InstalledRuleRows"
@@ -39128,7 +39128,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 1824,
             "table": "InstalledRuleRows"
@@ -41631,7 +41631,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7153,
             "table": "InstalledRuleRows"
@@ -45217,7 +45217,7 @@
           "type": "unique_content"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 14780,
             "table": "InstalledRuleRows"
@@ -53754,7 +53754,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 16262,
             "table": "InstalledRuleRows"
@@ -58543,7 +58543,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 16267,
             "table": "InstalledRuleRows"
@@ -64386,7 +64386,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7154,
             "table": "InstalledRuleRows"
@@ -66059,7 +66059,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18163,
             "table": "InstalledRuleRows"
@@ -66068,7 +66068,7 @@
           "type": "unique_content"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18378,
             "table": "InstalledRuleRows"
@@ -66077,7 +66077,7 @@
           "type": "unique_content"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18601,
             "table": "InstalledRuleRows"
@@ -78227,7 +78227,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7156,
             "table": "InstalledRuleRows"
@@ -80708,7 +80708,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 14777,
             "table": "InstalledRuleRows"
@@ -82000,7 +82000,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7150,
             "table": "InstalledRuleRows"
@@ -84040,7 +84040,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7158,
             "table": "InstalledRuleRows"
@@ -87815,7 +87815,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18830,
             "table": "InstalledRuleRows"
@@ -87824,7 +87824,7 @@
           "type": "unique_content"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18957,
             "table": "InstalledRuleRows"
@@ -87833,7 +87833,7 @@
           "type": "unique_content"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 19085,
             "table": "InstalledRuleRows"
@@ -98675,7 +98675,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18164,
             "table": "InstalledRuleRows"
@@ -98684,7 +98684,7 @@
           "type": "unique_content"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18379,
             "table": "InstalledRuleRows"
@@ -98693,7 +98693,7 @@
           "type": "unique_content"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18602,
             "table": "InstalledRuleRows"
@@ -105846,7 +105846,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 19938,
             "table": "InstalledRuleRows"
@@ -106949,7 +106949,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 20149,
             "table": "InstalledRuleRows"
@@ -106958,7 +106958,7 @@
           "type": "unique_content"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 20145,
             "table": "InstalledRuleRows"
@@ -114550,7 +114550,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7155,
             "table": "InstalledRuleRows"
@@ -127659,7 +127659,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 17248,
             "table": "InstalledRuleRows"
@@ -132813,7 +132813,7 @@
           "type": "leader"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7141,
             "table": "InstalledRuleRows"
@@ -627750,7 +627750,7 @@
           "type": "civilization"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 20996,
             "table": "InstalledRuleRows"
@@ -655033,7 +655033,7 @@
           "type": "civilization"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 14779,
             "table": "InstalledRuleRows"
@@ -687311,7 +687311,7 @@
           "type": "civilization"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 20995,
             "table": "InstalledRuleRows"
@@ -756974,7 +756974,7 @@
           "type": "civilization"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 744,
             "table": "InstalledRuleRows"
@@ -1344939,7 +1344939,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 20996,
             "table": "InstalledRuleRows"
@@ -1350287,7 +1350287,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 14779,
             "table": "InstalledRuleRows"
@@ -1358512,7 +1358512,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 20995,
             "table": "InstalledRuleRows"
@@ -1373781,7 +1373781,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 744,
             "table": "InstalledRuleRows"
@@ -1459698,7 +1459698,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18163,
             "table": "InstalledRuleRows"
@@ -1459707,7 +1459707,7 @@
           "type": "unique_content"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18378,
             "table": "InstalledRuleRows"
@@ -1459716,7 +1459716,7 @@
           "type": "unique_content"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18601,
             "table": "InstalledRuleRows"
@@ -1462972,7 +1462972,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 20149,
             "table": "InstalledRuleRows"
@@ -1463408,7 +1463408,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7150,
             "table": "InstalledRuleRows"
@@ -1464072,7 +1464072,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 743,
             "table": "InstalledRuleRows"
@@ -1464441,7 +1464441,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 16267,
             "table": "InstalledRuleRows"
@@ -1466480,7 +1466480,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 19938,
             "table": "InstalledRuleRows"
@@ -1467715,7 +1467715,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7153,
             "table": "InstalledRuleRows"
@@ -1471261,7 +1471261,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 1825,
             "table": "InstalledRuleRows"
@@ -1471700,7 +1471700,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7141,
             "table": "InstalledRuleRows"
@@ -1473903,7 +1473903,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 14777,
             "table": "InstalledRuleRows"
@@ -1474119,7 +1474119,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 1824,
             "table": "InstalledRuleRows"
@@ -1474336,7 +1474336,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7154,
             "table": "InstalledRuleRows"
@@ -1474785,7 +1474785,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 17248,
             "table": "InstalledRuleRows"
@@ -1487881,7 +1487881,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7156,
             "table": "InstalledRuleRows"
@@ -1488116,7 +1488116,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 20145,
             "table": "InstalledRuleRows"
@@ -1488585,7 +1488585,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7155,
             "table": "InstalledRuleRows"
@@ -1489542,7 +1489542,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 14780,
             "table": "InstalledRuleRows"
@@ -1490307,7 +1490307,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 16262,
             "table": "InstalledRuleRows"
@@ -1491383,7 +1491383,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7157,
             "table": "InstalledRuleRows"
@@ -1493207,7 +1493207,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 266,
             "table": "InstalledRuleRows"
@@ -1493459,7 +1493459,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18164,
             "table": "InstalledRuleRows"
@@ -1493468,7 +1493468,7 @@
           "type": "unique_content"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18379,
             "table": "InstalledRuleRows"
@@ -1493477,7 +1493477,7 @@
           "type": "unique_content"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18602,
             "table": "InstalledRuleRows"
@@ -1493974,7 +1493974,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 7158,
             "table": "InstalledRuleRows"
@@ -1494267,7 +1494267,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18830,
             "table": "InstalledRuleRows"
@@ -1494276,7 +1494276,7 @@
           "type": "unique_content"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 18957,
             "table": "InstalledRuleRows"
@@ -1494285,7 +1494285,7 @@
           "type": "unique_content"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 19085,
             "table": "InstalledRuleRows"
@@ -1495007,7 +1495007,7 @@
           "type": "owned_by"
         },
         {
-          "coverage": "external",
+          "coverage": "internal",
           "source_ref": {
             "row": 3093,
             "table": "InstalledRuleRows"

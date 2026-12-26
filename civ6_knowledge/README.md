@@ -24,6 +24,8 @@ knowledge search 克拉拉·舒曼 --limit 1
 knowledge read GOVERNOR_PROMOTION_REINFORCED_INFRASTRUCTURE related_records
 knowledge read WC_EMERGENCY_CITY_STATE relations
 knowledge read IMPROVEMENT_FARM related_records
+knowledge read BUILDING_CHANCERY prerequisites
+knowledge show IMPROVEMENT_KAMPUNG --level brief
 knowledge read PROJECT_LAUNCH_EXOPLANET_EXPEDITION facts
 knowledge read TECH_WRITING prerequisites
 knowledge search 写作 --topic technologies --limit 5
@@ -73,6 +75,7 @@ python3 query.py show TECH_WRITING --level evidence
 
 - 目标规则集为《风云变幻》。内部版本、包版本、Steam Build 和来源指纹以 [manifest.json](manifest.json) 为准。
 - 文明资料区分 `local_cached_rules_snapshot` 与 `installed_definition_catalog`。后者只补充缓存缺少的身份，保留包内 XML、modinfo 条件及未应用的更新，不模拟加载／SQL，不覆盖缓存。各层均标记来源范围与未应用状态；缺失、继承环或冲突显式报错／未知。
+- 常规《风云变幻》城市候选优先用缓存。缓存缺少的建筑、区域、项目和改良设施用 `installed_definition_catalog` 单独建卡，按安装 XML 中的规则集筛选和明确匹配的 Update／Delete 推导，排除情景及可选模式。数值、布尔值保留 XML 字符串。查 `facts` 看对象，查 `related_records` 看地形、执行单位、互斥及直接修正等，`evidence` 另含被覆盖和被删除的原始行。未模拟完整载入顺序、脚本、SQL 和条件求值。
 - 安装目录或缓存中存在资料不证明购买、启用或当前对局适用。缺失文本补自带指纹的安装文件，缺少译文保留 fallback；对手隐藏议程和意图不由静态特性推断。
 - 外部关联未独立建卡。Modifier 与需求集合仅保留关联，不求值；脚本条件和活动随机树未完整解释。百科与规则表冲突时，数值以规则表为准，差异随相关卡保留。
 
@@ -87,5 +90,7 @@ python3 query.py validate
 ```
 
 `capture.py` 只读采集本机来源，其他安装位置用 `--help` 指定。来源变化、缺失或缓存早于真实启动时间时保留旧快照并报错。修改指南后从构建步骤开始，刷新文件指纹；独立重建时将 `--output` 指向新目录。
+
+仅补充旧快照中已有指纹的安装文件时，可将采集步骤改为 `python3 capture.py --extend-installed sources/snapshot.json`。此路径核对已采集的安装记录和文件指纹，只追加缺失的安装 XML 行和译文，不重采游戏缓存。
 
 后续覆盖见 [整理优先级](NEXT.md)。

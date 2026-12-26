@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from build import ADDITIONAL_PRIMARY, ENTITY_RECORDS, OPTIONAL_TABLES, REFERENCE_TABLES, TOPIC_PRIMARY
+from cities import SUPPLEMENT, supplement
 from reader import CORE_RELATIONSHIPS, PRIMARY, TOPIC_NAMES
 
 PRIMARY_TABLES = tuple(PRIMARY)
@@ -56,6 +57,7 @@ def xml_fields(node):
 
 def installed_inputs(game_root):
     inputs, rows, gaps, text_inputs, captured_hashes = {}, [], [], [], {}
+    extra = []
     for manifest in sorted((game_root / 'Assets/DLC').glob('*/*.modinfo')):
         logical_manifest = 'game/Contents/' + manifest.relative_to(game_root).as_posix()
         inputs[logical_manifest] = (manifest, logical_manifest)
@@ -88,15 +90,16 @@ def installed_inputs(game_root):
                     gaps.append(context | {'status': 'unsupported_sql_not_applied' if file.suffix.lower() == '.sql' else 'unsupported_format_not_applied'})
                     continue
                 for table in ET.parse(file).getroot():
-                    if table.tag not in INSTALLED_TABLES:
+                    if table.tag not in INSTALLED_TABLES | SUPPLEMENT:
                         continue
                     for index, operation in enumerate(table):
                         facts = xml_fields(operation.find('Set')) if operation.tag == 'Update' and operation.find('Set') is not None else xml_fields(operation)
                         where = xml_fields(operation.find('Where')) if operation.find('Where') is not None else {}
-                        rows.append(context | {'table': table.tag, 'operation': operation.tag, 'row': index,
+                        target = rows if table.tag in INSTALLED_TABLES else extra
+                        target.append(context | {'table': table.tag, 'operation': operation.tag, 'row': index,
                                                 'facts': facts, 'where': where,
                                                 'raw_xml': ET.tostring(operation, encoding='unicode')})
-    return inputs, ordered(rows), ordered(gaps), sorted(set(text_inputs)), captured_hashes
+    return inputs, ordered(rows), ordered(gaps), sorted(set(text_inputs)), captured_hashes, ordered(extra)
 
 
 def digest(path: Path) -> str:
@@ -157,6 +160,11 @@ def read_text(path: Path, tables: dict, xml_inputs: list) -> tuple[dict, dict]:
     # literals from installed Expansion2 text, without overriding cached entries.
     # BaseGameText is an English source group too; configuration translations
     # supply some in-game names, such as Diplomatic Victory.
+    fill_text(tags, prefixes, xml_inputs, result, origins)
+    return dict(sorted(result.items())), origins
+
+
+def fill_text(tags, prefixes, xml_inputs, result, origins):
     for file, logical_path in xml_inputs:
         document = ET.parse(file)
         for group in document.getroot():
@@ -167,11 +175,26 @@ def read_text(path: Path, tables: dict, xml_inputs: list) -> tuple[dict, dict]:
                 text = row.find('Text')
                 # Additional DLC text supplies referenced civilization literals;
                 # keep the existing concept-body corpus stable across packages.
-                relevant = tag in tags or ('/Expansion2/Text/' in logical_path and wanted(tag))
+                relevant = tag in tags or ('/Expansion2/Text/' in logical_path and prefixes and tag and tag.startswith(prefixes))
                 if tag and language in ('en_US', 'zh_Hans_CN') and text is not None and relevant and language not in result.get(tag, {}):
                     result.setdefault(tag, {})[language] = ''.join(text.itertext())
                     origins.setdefault(tag, {})[language] = logical_path
-    return dict(sorted(result.items())), origins
+
+
+def extend_installed(game_root, source):
+    data = json.loads(source.read_text(encoding='utf-8'))
+    inputs, rows, gaps, text, hashes, extra = installed_inputs(game_root.resolve())
+    known = {row['path']: row['sha256'] for row in data['sources']}
+    tables = data['tables']
+    added = supplement(rows, extra, tables)
+    if gaps != data['profile'].get('installed_catalog_gaps', []) or tables['InstalledRuleRows'] not in (rows, rows + added):
+        raise ValueError('installed catalog differs from snapshot')
+    tables['InstalledRuleRows'] = rows + added
+    tags = {value for row in added for value in row['facts'].values() if value.startswith('LOC_')}
+    fill_text(tags, (), text, data['localization'], data['localization_sources'])
+    if any(known.get(key) != value or digest(inputs[key][0]) != value for key, value in hashes.items()):
+        raise ValueError('installed source differs from snapshot')
+    return data
 
 
 def startup_version(path: Path) -> tuple[str, datetime]:
@@ -221,7 +244,7 @@ def capture(game_root: Path, user_root: Path, steam_manifest: Path) -> dict:
     text_root = game_root / 'Assets/DLC/Expansion2/Text'
     xml_paths = sorted((text_root / 'en_US').glob('*.xml')) + [p for p in [text_root / 'Expansion2_Translations_Text.xml', text_root / 'Expansion2_Translations_ConfigText.xml'] if p.is_file()]
     xml_inputs = [(p, 'game/Contents/' + p.relative_to(game_root).as_posix()) for p in xml_paths]
-    installed_files, installed_rows, installed_gaps, installed_text, installed_hashes = installed_inputs(game_root)
+    installed_files, installed_rows, installed_gaps, installed_text, installed_hashes, extra = installed_inputs(game_root)
     inputs.update(installed_files)
     # Preserve the established Expansion2 fallback before supplementing other
     # packages; installation order must not silently replace existing literals.
@@ -244,7 +267,7 @@ def capture(game_root: Path, user_root: Path, steam_manifest: Path) -> dict:
     if not version or not build or not bundle.get('CFBundleShortVersionString') or not bundle.get('CFBundleVersion'):
         raise ValueError('missing game, bundle or Steam version evidence')
     tables, missing = read_tables(inputs['gameplay'][0])
-    tables['InstalledRuleRows'] = installed_rows
+    tables['InstalledRuleRows'] = installed_rows + supplement(installed_rows, extra, tables)
     profile = {
         'game_version': version,
         'startup_started_at': started.isoformat(),
@@ -301,6 +324,7 @@ def main() -> int:
     p.add_argument('--game-root', type=Path, default=home / "Library/Application Support/Steam/steamapps/common/Sid Meier's Civilization VI/Civ6.app/Contents")
     p.add_argument('--user-root', type=Path, default=home / "Library/Application Support/Sid Meier's Civilization VI/Firaxis Games/Sid Meier's Civilization VI")
     p.add_argument('--steam-manifest', type=Path, default=home / 'Library/Application Support/Steam/steamapps/appmanifest_289070.acf')
+    p.add_argument('--extend-installed', type=Path, help='Extend a snapshot only from matching installed source hashes')
     p.add_argument('--output', type=Path, default=Path(__file__).resolve().parent / 'sources/snapshot.json')
     args = p.parse_args()
     try:
@@ -310,7 +334,8 @@ def main() -> int:
                 raise ValueError('output must be outside game and user data directories')
         if output == args.steam_manifest.resolve():
             raise ValueError('output cannot replace Steam manifest')
-        data = capture(args.game_root, args.user_root, args.steam_manifest)
+        data = (extend_installed(args.game_root, args.extend_installed) if args.extend_installed
+                else capture(args.game_root, args.user_root, args.steam_manifest))
         output.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=output.parent) as stage:
             temp = Path(stage) / output.name
@@ -318,7 +343,7 @@ def main() -> int:
             temp.replace(output)
         print(json.dumps({'status': 'captured', 'tables': len(data['tables']), 'game_version': data['profile']['game_version']}, ensure_ascii=False))
         return 0
-    except (OSError, ValueError, sqlite3.Error, plistlib.InvalidFileException, ET.ParseError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, plistlib.InvalidFileException, ET.ParseError) as exc:
         print(json.dumps({'status': 'error', 'message': str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 2
 

@@ -90,7 +90,8 @@ def test_explicit_native_district_and_era_requirements_reach_entity_prerequisite
         assert applicable
         for card in applicable:
             target = card['rule']['facts'][field]
-            assert any(item['id'] == target and item['source_ref']['table'] == table
+            origin = 'InstalledRuleRows' if card['summary'].get('source_scope') == 'installed_definition_catalog' else table
+            assert any(item['id'] == target and item['source_ref']['table'] == origin
                        for item in card['rule']['prerequisites'])
 
 

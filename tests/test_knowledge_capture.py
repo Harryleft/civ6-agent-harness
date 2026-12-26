@@ -87,3 +87,30 @@ def test_capture_keeps_existing_sibling_file_and_publishes_complete_output(tmp_p
     assert result.returncode == 0
     assert sibling.read_bytes() == b'independent capture in progress'
     assert json.loads(output.read_text(encoding='utf-8'))['tables']['Technologies']
+
+
+def test_extend_installed_preserves_cache_and_rejects_changed_project_xml(tmp_path):
+    game, user, manifest = setup_inputs(tmp_path)
+    dlc = game / 'Assets/DLC/Test'
+    dlc.mkdir(parents=True)
+    (dlc / 'Sample.modinfo').write_text('''<Mod id="sample">
+        <ActionCriteria><Criteria id="xp2"><RuleSetInUse>RULESET_EXPANSION_2</RuleSetInUse></Criteria></ActionCriteria>
+        <InGameActions><UpdateDatabase id="test" criteria="xp2"><File>Projects.xml</File></UpdateDatabase></InGameActions>
+        </Mod>''')
+    definition = dlc / 'Projects.xml'
+    definition.write_text('<GameInfo><Projects><Row ProjectType="PROJECT_DEMO" Cost="50"/></Projects></GameInfo>')
+    result, output = capture(tmp_path, game, user, manifest)
+    assert result.returncode == 0
+    full = output.read_bytes()
+    previous = json.loads(full)
+    assert previous['tables'].pop('InstalledRuleRows')[0]['facts']['Cost'] == '50'
+    previous['tables']['InstalledRuleRows'] = []
+    output.write_text(json.dumps(previous), encoding='utf-8')
+    command = [sys.executable, str(SCRIPT), '--game-root', str(game), '--extend-installed', str(output), '--output', str(output)]
+    (user / 'Cache/DebugGameplay.sqlite').unlink()
+    assert subprocess.run(command, capture_output=True).returncode == 0
+    assert output.read_bytes() == full
+    definition.write_text(definition.read_text() + '\n')
+    result = subprocess.run(command, capture_output=True)
+    assert result.returncode == 2 and b'installed source differs' in result.stderr
+    assert output.read_bytes() == full

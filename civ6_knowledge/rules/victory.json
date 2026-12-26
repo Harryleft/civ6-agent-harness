@@ -96446,6 +96446,289 @@
       "topic": "victory"
     },
     {
+      "id": "PROJECT_COURT_FESTIVAL",
+      "names": {
+        "en_US": "Court Festival",
+        "zh_Hans_CN": "宫廷盛会"
+      },
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 21297,
+            "table": "InstalledRuleRows"
+          },
+          "target": "DISTRICT_THEATER",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 2154,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_CATHERINE_DE_MEDICI_ALT",
+          "type": "LeaderType"
+        }
+      ],
+      "rule": {
+        "activation_verified": false,
+        "adjacencies": [],
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "current_facts_needed": [
+          "本局规则集、模式、包启用情况及文明或领袖特性",
+          "城市或执行单位、地块、实际费用与原生许可"
+        ],
+        "facts": {
+          "AdvisorType": "ADVISOR_CULTURE",
+          "Cost": "65",
+          "CostProgressionModel": "COST_PROGRESSION_GAME_PROGRESS",
+          "CostProgressionParam1": "1500",
+          "Description": "LOC_PROJECT_ECOURT_FESTIVAL_DESCRIPTION",
+          "Name": "LOC_PROJECT_COURT_FESTIVAL_NAME",
+          "PrereqDistrict": "DISTRICT_THEATER",
+          "ProjectType": "PROJECT_COURT_FESTIVAL",
+          "ShortName": "LOC_PROJECT_COURT_FESTIVAL_SHORT_NAME",
+          "UnlocksFromEffect": "true"
+        },
+        "limitations": [
+          "按常规风云变幻安装定义及匹配的 XML Update／Delete 推导，保留 XML 字符串；未模拟载入、SQL、脚本或完整修正链。",
+          "不含情景和可选模式。证据含覆盖前和删除的行，缓存相邻定义仅作参考。"
+        ],
+        "localized_fields": {
+          "Description": {
+            "en_US": "When complete, this project awards 50 [ICON_CULTURE] Culture and 50  [ICON_TOURISM] Tourism (on Standard speed) based on the number of excess copies of Luxury resources France possesses.",
+            "zh_Hans_CN": "此项目完成时，将根据法国所拥有多余奢侈品资源的数量提供50点 [ICON_CULTURE] 文化值和50点 [ICON_TOURISM] 旅游业绩（标准速度下）。"
+          },
+          "Name": {
+            "en_US": "Court Festival",
+            "zh_Hans_CN": "宫廷盛会"
+          },
+          "ShortName": {
+            "en_US": "Court Festival",
+            "zh_Hans_CN": "宫廷盛会"
+          }
+        },
+        "ownership_verified": false,
+        "prerequisites": [
+          {
+            "id": "DISTRICT_THEATER",
+            "source_ref": {
+              "row": 21297,
+              "table": "InstalledRuleRows"
+            }
+          }
+        ],
+        "related_records": [
+          {
+            "facts": {
+              "ModifierId": "PROJECT_COMPLETION_GRANT_CULTURE_BASED_ON_EXCESS_LUXURIES",
+              "ProjectType": "PROJECT_COURT_FESTIVAL"
+            },
+            "source_ref": {
+              "row": 21298,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ProjectCompletionModifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "PROJECT_COMPLETION_GRANT_TOURISM_BASED_ON_EXCESS_LUXURIES",
+              "ProjectType": "PROJECT_COURT_FESTIVAL"
+            },
+            "source_ref": {
+              "row": 21299,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ProjectCompletionModifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "MAGNIFICENCES_ALLOW_PROJECT",
+              "TraitType": "TRAIT_LEADER_MAGNIFICENCES"
+            },
+            "source_ref": {
+              "row": 2160,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "TraitModifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "PROJECT_COMPLETION_GRANT_CULTURE_BASED_ON_EXCESS_LUXURIES",
+              "ModifierType": "MODIFIER_PLAYER_GRANT_YIELD_PER_EXCESS_LUXURIES",
+              "Permanent": "true",
+              "RunOnce": "true"
+            },
+            "source_ref": {
+              "row": 2165,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Modifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "PROJECT_COMPLETION_GRANT_CULTURE_BASED_ON_EXCESS_LUXURIES",
+              "Name": "Amount",
+              "Value": "50"
+            },
+            "source_ref": {
+              "row": 2166,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          },
+          {
+            "facts": {
+              "ModifierId": "PROJECT_COMPLETION_GRANT_CULTURE_BASED_ON_EXCESS_LUXURIES",
+              "Name": "YieldType",
+              "Value": "YIELD_CULTURE"
+            },
+            "source_ref": {
+              "row": 2167,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          },
+          {
+            "facts": {
+              "ModifierId": "PROJECT_COMPLETION_GRANT_TOURISM_BASED_ON_EXCESS_LUXURIES",
+              "ModifierType": "MODIFIER_PLAYER_GRANT_TOURISM_PER_EXCESS_LUXURIES",
+              "Permanent": "true",
+              "RunOnce": "true"
+            },
+            "source_ref": {
+              "row": 2168,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Modifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "PROJECT_COMPLETION_GRANT_TOURISM_BASED_ON_EXCESS_LUXURIES",
+              "Name": "Amount",
+              "Value": "50"
+            },
+            "source_ref": {
+              "row": 2169,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          },
+          {
+            "facts": {
+              "LeaderType": "LEADER_CATHERINE_DE_MEDICI_ALT",
+              "TraitType": "TRAIT_LEADER_MAGNIFICENCES"
+            },
+            "source_ref": {
+              "row": 2154,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "LeaderTraits"
+          },
+          {
+            "facts": {
+              "ModifierId": "MAGNIFICENCES_ALLOW_PROJECT",
+              "ModifierType": "MODIFIER_PLAYER_ALLOW_PROJECT_CATHERINE"
+            },
+            "source_ref": {
+              "row": 2158,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Modifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "MAGNIFICENCES_ALLOW_PROJECT",
+              "Name": "ProjectType",
+              "Value": "PROJECT_COURT_FESTIVAL"
+            },
+            "source_ref": {
+              "row": 2159,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          }
+        ],
+        "source_scope": "installed_definition_catalog"
+      },
+      "source_refs": [
+        {
+          "row": 21297,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21298,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21299,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2160,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2165,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2166,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2167,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2168,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2169,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2154,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2158,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2159,
+          "table": "InstalledRuleRows"
+        }
+      ],
+      "summary": {
+        "activation_verified": false,
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "description": "此项目完成时，将根据法国所拥有多余奢侈品资源的数量提供50点 [ICON_CULTURE] 文化值和50点 [ICON_TOURISM] 旅游业绩（标准速度下）。",
+        "entity_type": "Projects",
+        "name_fallbacks": {},
+        "ownership_verified": false,
+        "source_scope": "installed_definition_catalog"
+      },
+      "topic": "victory"
+    },
+    {
       "id": "PROJECT_DECOMMISSION_COAL_POWER_PLANT",
       "names": {
         "en_US": "Decommission Coal Power Plant",
@@ -98024,6 +98307,492 @@
         "description": "发射火箭让人类登陆月球的太空竞赛项目。赠予一次等同于您每回合 [ICON_Science] 科技值10倍的 [ICON_Culture] 文化值加成，标志着科技胜利的第二步。",
         "entity_type": "Projects",
         "name_fallbacks": {}
+      },
+      "topic": "victory"
+    },
+    {
+      "id": "PROJECT_LIJIA_FAITH",
+      "names": {
+        "en_US": "Lijia (Faith)",
+        "zh_Hans_CN": "里甲（信仰值）"
+      },
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20314,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_YONGLE",
+          "type": "LeaderType"
+        }
+      ],
+      "rule": {
+        "activation_verified": false,
+        "adjacencies": [],
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "current_facts_needed": [
+          "本局规则集、模式、包启用情况及文明或领袖特性",
+          "城市或执行单位、地块、实际费用与原生许可"
+        ],
+        "facts": {
+          "Cost": "1000",
+          "CostProgressionModel": "COST_PROGRESSION_GAME_PROGRESS",
+          "CostProgressionParam1": "1500",
+          "Description": "LOC_PROJECT_LIJIA_FAITH_DESCRIPTION",
+          "Name": "LOC_PROJECT_LIJIA_FAITH_NAME",
+          "ProjectType": "PROJECT_LIJIA_FAITH",
+          "ShortName": "LOC_PROJECT_LIJIA_FAITH_SHORT_NAME",
+          "UnlocksFromEffect": "true"
+        },
+        "limitations": [
+          "按常规风云变幻安装定义及匹配的 XML Update／Delete 推导，保留 XML 字符串；未模拟载入、SQL、脚本或完整修正链。",
+          "不含情景和可选模式。证据含覆盖前和删除的行，缓存相邻定义仅作参考。"
+        ],
+        "localized_fields": {
+          "Description": {
+            "en_US": "Project which provides [ICON_Faith] Faith every turn equal to 50% of this city's production.",
+            "zh_Hans_CN": "此项目每回合提供等同于此城市生产力50%的 [ICON_Faith] 信仰值。"
+          },
+          "Name": {
+            "en_US": "Lijia (Faith)",
+            "zh_Hans_CN": "里甲（信仰值）"
+          },
+          "ShortName": {
+            "en_US": "Lijia (Faith)",
+            "zh_Hans_CN": "里甲（信仰值）"
+          }
+        },
+        "ownership_verified": false,
+        "prerequisites": [],
+        "related_records": [
+          {
+            "facts": {
+              "PercentOfProductionRate": "50",
+              "ProjectType": "PROJECT_LIJIA_FAITH",
+              "YieldType": "YIELD_FAITH"
+            },
+            "source_ref": {
+              "row": 21525,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Project_YieldConversions"
+          },
+          {
+            "facts": {
+              "ModifierId": "YONGLE_FAITH_PROJECT",
+              "TraitType": "TRAIT_LEADER_YONGLE"
+            },
+            "source_ref": {
+              "row": 20376,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "TraitModifiers"
+          },
+          {
+            "facts": {
+              "LeaderType": "LEADER_YONGLE",
+              "TraitType": "TRAIT_LEADER_YONGLE"
+            },
+            "source_ref": {
+              "row": 20314,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "LeaderTraits"
+          },
+          {
+            "facts": {
+              "ModifierId": "YONGLE_FAITH_PROJECT",
+              "ModifierType": "MODIFIER_PLAYER_ALLOW_PROJECT_CHINA"
+            },
+            "source_ref": {
+              "row": 20374,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Modifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "YONGLE_FAITH_PROJECT",
+              "Name": "ProjectType",
+              "Value": "PROJECT_LIJIA_FAITH"
+            },
+            "source_ref": {
+              "row": 20375,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          }
+        ],
+        "source_scope": "installed_definition_catalog"
+      },
+      "source_refs": [
+        {
+          "row": 21521,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21525,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20376,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20314,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20374,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20375,
+          "table": "InstalledRuleRows"
+        }
+      ],
+      "summary": {
+        "activation_verified": false,
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "description": "此项目每回合提供等同于此城市生产力50%的 [ICON_Faith] 信仰值。",
+        "entity_type": "Projects",
+        "name_fallbacks": {},
+        "ownership_verified": false,
+        "source_scope": "installed_definition_catalog"
+      },
+      "topic": "victory"
+    },
+    {
+      "id": "PROJECT_LIJIA_FOOD",
+      "names": {
+        "en_US": "Lijia (Food)",
+        "zh_Hans_CN": "里甲（食物）"
+      },
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20314,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_YONGLE",
+          "type": "LeaderType"
+        }
+      ],
+      "rule": {
+        "activation_verified": false,
+        "adjacencies": [],
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "current_facts_needed": [
+          "本局规则集、模式、包启用情况及文明或领袖特性",
+          "城市或执行单位、地块、实际费用与原生许可"
+        ],
+        "facts": {
+          "Cost": "1000",
+          "CostProgressionModel": "COST_PROGRESSION_GAME_PROGRESS",
+          "CostProgressionParam1": "1500",
+          "Description": "LOC_PROJECT_LIJIA_FOOD_DESCRIPTION",
+          "Name": "LOC_PROJECT_LIJIA_FOOD_NAME",
+          "ProjectType": "PROJECT_LIJIA_FOOD",
+          "ShortName": "LOC_PROJECT_LIJIA_FOOD_SHORT_NAME",
+          "UnlocksFromEffect": "true"
+        },
+        "limitations": [
+          "按常规风云变幻安装定义及匹配的 XML Update／Delete 推导，保留 XML 字符串；未模拟载入、SQL、脚本或完整修正链。",
+          "不含情景和可选模式。证据含覆盖前和删除的行，缓存相邻定义仅作参考。"
+        ],
+        "localized_fields": {
+          "Description": {
+            "en_US": "Project which provides [ICON_Food] Food every turn equal to 50% of this city's production.",
+            "zh_Hans_CN": "此项目每回合提供等同于此城市生产力50%的 [ICON_Food] 食物。"
+          },
+          "Name": {
+            "en_US": "Lijia (Food)",
+            "zh_Hans_CN": "里甲（食物）"
+          },
+          "ShortName": {
+            "en_US": "Lijia (Food)",
+            "zh_Hans_CN": "里甲（食物）"
+          }
+        },
+        "ownership_verified": false,
+        "prerequisites": [],
+        "related_records": [
+          {
+            "facts": {
+              "PercentOfProductionRate": "50",
+              "ProjectType": "PROJECT_LIJIA_FOOD",
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 21526,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Project_YieldConversions"
+          },
+          {
+            "facts": {
+              "ModifierId": "YONGLE_FOOD_PROJECT",
+              "TraitType": "TRAIT_LEADER_YONGLE"
+            },
+            "source_ref": {
+              "row": 20379,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "TraitModifiers"
+          },
+          {
+            "facts": {
+              "LeaderType": "LEADER_YONGLE",
+              "TraitType": "TRAIT_LEADER_YONGLE"
+            },
+            "source_ref": {
+              "row": 20314,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "LeaderTraits"
+          },
+          {
+            "facts": {
+              "ModifierId": "YONGLE_FOOD_PROJECT",
+              "ModifierType": "MODIFIER_PLAYER_ALLOW_PROJECT_CHINA"
+            },
+            "source_ref": {
+              "row": 20377,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Modifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "YONGLE_FOOD_PROJECT",
+              "Name": "ProjectType",
+              "Value": "PROJECT_LIJIA_FOOD"
+            },
+            "source_ref": {
+              "row": 20378,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          }
+        ],
+        "source_scope": "installed_definition_catalog"
+      },
+      "source_refs": [
+        {
+          "row": 21522,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21526,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20379,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20314,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20377,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20378,
+          "table": "InstalledRuleRows"
+        }
+      ],
+      "summary": {
+        "activation_verified": false,
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "description": "此项目每回合提供等同于此城市生产力50%的 [ICON_Food] 食物。",
+        "entity_type": "Projects",
+        "name_fallbacks": {},
+        "ownership_verified": false,
+        "source_scope": "installed_definition_catalog"
+      },
+      "topic": "victory"
+    },
+    {
+      "id": "PROJECT_LIJIA_GOLD",
+      "names": {
+        "en_US": "Lijia (Gold)",
+        "zh_Hans_CN": "里甲（金币）"
+      },
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 20314,
+            "table": "InstalledRuleRows"
+          },
+          "target": "LEADER_YONGLE",
+          "type": "LeaderType"
+        }
+      ],
+      "rule": {
+        "activation_verified": false,
+        "adjacencies": [],
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "current_facts_needed": [
+          "本局规则集、模式、包启用情况及文明或领袖特性",
+          "城市或执行单位、地块、实际费用与原生许可"
+        ],
+        "facts": {
+          "Cost": "1000",
+          "CostProgressionModel": "COST_PROGRESSION_GAME_PROGRESS",
+          "CostProgressionParam1": "1500",
+          "Description": "LOC_PROJECT_LIJIA_GOLD_DESCRIPTION",
+          "Name": "LOC_PROJECT_LIJIA_GOLD_NAME",
+          "ProjectType": "PROJECT_LIJIA_GOLD",
+          "ShortName": "LOC_PROJECT_LIJIA_GOLD_SHORT_NAME",
+          "UnlocksFromEffect": "true"
+        },
+        "limitations": [
+          "按常规风云变幻安装定义及匹配的 XML Update／Delete 推导，保留 XML 字符串；未模拟载入、SQL、脚本或完整修正链。",
+          "不含情景和可选模式。证据含覆盖前和删除的行，缓存相邻定义仅作参考。"
+        ],
+        "localized_fields": {
+          "Description": {
+            "en_US": "Project which provides [ICON_Gold] Gold every turn equal to 100% of this city's production.",
+            "zh_Hans_CN": "此项目每回合提供等同于此城市生产力100%的 [ICON_Gold] 金币。"
+          },
+          "Name": {
+            "en_US": "Lijia (Gold)",
+            "zh_Hans_CN": "里甲（金币）"
+          },
+          "ShortName": {
+            "en_US": "Lijia (Gold)",
+            "zh_Hans_CN": "里甲（金币）"
+          }
+        },
+        "ownership_verified": false,
+        "prerequisites": [],
+        "related_records": [
+          {
+            "facts": {
+              "PercentOfProductionRate": "100",
+              "ProjectType": "PROJECT_LIJIA_GOLD",
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 21524,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Project_YieldConversions"
+          },
+          {
+            "facts": {
+              "ModifierId": "YONGLE_GOLD_PROJECT",
+              "TraitType": "TRAIT_LEADER_YONGLE"
+            },
+            "source_ref": {
+              "row": 20382,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "TraitModifiers"
+          },
+          {
+            "facts": {
+              "LeaderType": "LEADER_YONGLE",
+              "TraitType": "TRAIT_LEADER_YONGLE"
+            },
+            "source_ref": {
+              "row": 20314,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "LeaderTraits"
+          },
+          {
+            "facts": {
+              "ModifierId": "YONGLE_GOLD_PROJECT",
+              "ModifierType": "MODIFIER_PLAYER_ALLOW_PROJECT_CHINA"
+            },
+            "source_ref": {
+              "row": 20380,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Modifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "YONGLE_GOLD_PROJECT",
+              "Name": "ProjectType",
+              "Value": "PROJECT_LIJIA_GOLD"
+            },
+            "source_ref": {
+              "row": 20381,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          }
+        ],
+        "source_scope": "installed_definition_catalog"
+      },
+      "source_refs": [
+        {
+          "row": 21523,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21524,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20382,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20314,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20380,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 20381,
+          "table": "InstalledRuleRows"
+        }
+      ],
+      "summary": {
+        "activation_verified": false,
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "description": "此项目每回合提供等同于此城市生产力100%的 [ICON_Gold] 金币。",
+        "entity_type": "Projects",
+        "name_fallbacks": {},
+        "ownership_verified": false,
+        "source_scope": "installed_definition_catalog"
       },
       "topic": "victory"
     },

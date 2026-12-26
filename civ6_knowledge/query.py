@@ -100,7 +100,7 @@ def show_card(source, ident, level, compact_card):
         return compact_card(card, source.profile)
     snapshot = source.snapshot
     evidence = [{'source_ref': ref, 'facts': snapshot['tables'][ref['table']][ref['row']]} for ref in card['source_refs']]
-    if card['topic'] == 'civilizations':
+    if card['topic'] == 'civilizations' or card['summary'].get('source_scope') == 'installed_definition_catalog':
         for entry in evidence:
             entry['source_scope'] = ('installed_definition_catalog' if entry['source_ref']['table'] == 'InstalledRuleRows'
                                      else 'cached_reference_only' if card['summary']['source_scope'] == 'installed_definition_catalog'

@@ -5872,6 +5872,379 @@
       "topic": "districts"
     },
     {
+      "id": "DISTRICT_DIPLOMATIC_QUARTER",
+      "names": {
+        "en_US": "Diplomatic Quarter",
+        "zh_Hans_CN": "外交区"
+      },
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 3090,
+            "table": "InstalledRuleRows"
+          },
+          "target": "TECH_MATHEMATICS",
+          "type": "prerequisite"
+        }
+      ],
+      "rule": {
+        "activation_verified": false,
+        "adjacencies": [],
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "current_facts_needed": [
+          "本局规则集、模式、包启用情况及文明或领袖特性",
+          "城市或执行单位、地块、实际费用与原生许可"
+        ],
+        "facts": {
+          "AdvisorType": "ADVISOR_GENERIC",
+          "Aqueduct": "false",
+          "CaptureRemovesBuildings": "false",
+          "CaptureRemovesCityDefenses": "false",
+          "CaptureRemovesDistrict": "true",
+          "CityStrengthModifier": "2",
+          "Cost": "30",
+          "CostProgressionModel": "COST_PROGRESSION_NUM_UNDER_AVG_PLUS_TECH",
+          "CostProgressionParam1": "25",
+          "Description": "LOC_DISTRICT_DIPLOMATIC_QUARTER_EXPANSION2_DESCRIPTION",
+          "DistrictType": "DISTRICT_DIPLOMATIC_QUARTER",
+          "InternalOnly": "false",
+          "Maintenance": "1",
+          "MaxPerPlayer": "1",
+          "MilitaryDomain": "NO_DOMAIN",
+          "Name": "LOC_DISTRICT_DIPLOMATIC_QUARTER_NAME",
+          "NoAdjacentCity": "false",
+          "PlunderAmount": "25",
+          "PlunderType": "PLUNDER_CULTURE",
+          "PrereqTech": "TECH_MATHEMATICS",
+          "RequiresPlacement": "true",
+          "RequiresPopulation": "true",
+          "ZOC": "false"
+        },
+        "limitations": [
+          "按常规风云变幻安装定义及匹配的 XML Update／Delete 推导，保留 XML 字符串；未模拟载入、SQL、脚本或完整修正链。",
+          "不含情景和可选模式。证据含覆盖前和删除的行，缓存相邻定义仅作参考。"
+        ],
+        "localized_fields": {
+          "Description": {
+            "en_US": "Your civilization receives +1 [ICON_FAVOR] Diplomatic Favor for each Delegation or Embassy from a foreign civilization through diplomacy. +1 [ICON_ENVOY] Envoy if built next to the city center. Enemy Spies operate at 2 levels below normal targeting this district and adjacent districts. Only 1 can exist in your empire at a time.",
+            "zh_Hans_CN": "通过外交，外国文明的每个代表团或大使馆将为您的文明提供+1 [ICON_FAVOR] 外交支持。如建在市中心旁，则+1 [ICON_ENVOY] 使者。敌方间谍将此区域和相邻区域当做目标时，其效果将降低2级。文明中一次仅限建造一座此区域。"
+          },
+          "Name": {
+            "en_US": "Diplomatic Quarter",
+            "zh_Hans_CN": "外交区"
+          }
+        },
+        "ownership_verified": false,
+        "prerequisites": [
+          {
+            "id": "TECH_MATHEMATICS",
+            "source_ref": {
+              "row": 3090,
+              "table": "InstalledRuleRows"
+            }
+          }
+        ],
+        "related_records": [
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_DIPLOMATIC_QUARTER",
+              "ModifierId": "DIPLOMATIC_QUARTER_AWARD_ONE_INFLUENCE_TOKEN"
+            },
+            "source_ref": {
+              "row": 21301,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "DistrictModifiers"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_DIPLOMATIC_QUARTER",
+              "ModifierId": "DIPLOMATIC_QUARTER_ESPIONAGE_BONUS"
+            },
+            "source_ref": {
+              "row": 21304,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "DistrictModifiers"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_DIPLOMATIC_QUARTER",
+              "YieldChangeAsDomesticDestination": "0",
+              "YieldChangeAsInternationalDestination": "1",
+              "YieldChangeAsOrigin": "0",
+              "YieldType": "YIELD_CULTURE"
+            },
+            "source_ref": {
+              "row": 21305,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_TradeRouteYields"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_DIPLOMATIC_QUARTER",
+              "YieldChangeAsDomesticDestination": "1",
+              "YieldChangeAsInternationalDestination": "0",
+              "YieldChangeAsOrigin": "0",
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 21306,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_TradeRouteYields"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_DIPLOMATIC_QUARTER",
+              "YieldChangeAsDomesticDestination": "1",
+              "YieldChangeAsInternationalDestination": "0",
+              "YieldChangeAsOrigin": "0",
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 21307,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_TradeRouteYields"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_DIPLOMATIC_QUARTER",
+              "ModifierId": "DIPLOMATIC_QUARTER_DELEGATION_FAVOR"
+            },
+            "source_ref": {
+              "row": 21327,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "DistrictModifiers"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_DIPLOMATIC_QUARTER",
+              "ModifierId": "DIPLOMATIC_QUARTER_EMBASSY_FAVOR"
+            },
+            "source_ref": {
+              "row": 21329,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "DistrictModifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "DIPLOMATIC_QUARTER_AWARD_ONE_INFLUENCE_TOKEN",
+              "ModifierType": "MODIFIER_PLAYER_GRANT_INFLUENCE_TOKEN",
+              "SubjectRequirementSetId": "DISTRICT_IS_ADJACENT_TO_CITY_CENTER"
+            },
+            "source_ref": {
+              "row": 3137,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Modifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "DIPLOMATIC_QUARTER_AWARD_ONE_INFLUENCE_TOKEN",
+              "Name": "Amount",
+              "Value": "1"
+            },
+            "source_ref": {
+              "row": 3138,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          },
+          {
+            "facts": {
+              "ModifierId": "DIPLOMATIC_QUARTER_ESPIONAGE_BONUS",
+              "ModifierType": "MODIFIER_DISTRICT_ADJUST_WITHIN_ONE_HEX_ESPIONAGE_DEFENSE_BONUS"
+            },
+            "source_ref": {
+              "row": 3145,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Modifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "DIPLOMATIC_QUARTER_ESPIONAGE_BONUS",
+              "Name": "Amount",
+              "Value": "2"
+            },
+            "source_ref": {
+              "row": 3146,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          },
+          {
+            "facts": {
+              "ModifierId": "DIPLOMATIC_QUARTER_DELEGATION_FAVOR",
+              "ModifierType": "MODIFIER_PLAYER_ADJUST_FAVOR_FROM_DELEGATIONS"
+            },
+            "source_ref": {
+              "row": 4230,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Modifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "DIPLOMATIC_QUARTER_DELEGATION_FAVOR",
+              "Name": "Amount",
+              "Value": "1"
+            },
+            "source_ref": {
+              "row": 4231,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          },
+          {
+            "facts": {
+              "ModifierId": "DIPLOMATIC_QUARTER_EMBASSY_FAVOR",
+              "ModifierType": "MODIFIER_PLAYER_ADJUST_FAVOR_FROM_EMBASSIES"
+            },
+            "source_ref": {
+              "row": 4232,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Modifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "DIPLOMATIC_QUARTER_EMBASSY_FAVOR",
+              "Name": "Amount",
+              "Value": "1"
+            },
+            "source_ref": {
+              "row": 4233,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          }
+        ],
+        "source_scope": "installed_definition_catalog"
+      },
+      "source_refs": [
+        {
+          "row": 3090,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 4223,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21301,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21302,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21326,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21303,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21328,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21304,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21305,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21306,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21307,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21327,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21329,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 3137,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 3138,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 3145,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 3146,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 4230,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 4231,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 4232,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 4233,
+          "table": "InstalledRuleRows"
+        }
+      ],
+      "summary": {
+        "activation_verified": false,
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "description": "通过外交，外国文明的每个代表团或大使馆将为您的文明提供+1 [ICON_FAVOR] 外交支持。如建在市中心旁，则+1 [ICON_ENVOY] 使者。敌方间谍将此区域和相邻区域当做目标时，其效果将降低2级。文明中一次仅限建造一座此区域。",
+        "entity_type": "Districts",
+        "name_fallbacks": {},
+        "ownership_verified": false,
+        "source_scope": "installed_definition_catalog"
+      },
+      "topic": "districts"
+    },
+    {
       "id": "DISTRICT_ENCAMPMENT",
       "names": {
         "en_US": "Encampment",
@@ -8557,6 +8930,204 @@
       "topic": "districts"
     },
     {
+      "id": "DISTRICT_HIPPODROME",
+      "names": {
+        "en_US": "Hippodrome",
+        "zh_Hans_CN": "跑马场"
+      },
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 1825,
+            "table": "InstalledRuleRows"
+          },
+          "target": "CIVIC_GAMES_RECREATION",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 1840,
+            "table": "InstalledRuleRows"
+          },
+          "target": "DISTRICT_ENTERTAINMENT_COMPLEX",
+          "type": "ReplacesDistrictType"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 21295,
+            "table": "InstalledRuleRows"
+          },
+          "target": "DISTRICT_WATER_ENTERTAINMENT_COMPLEX",
+          "type": "MutuallyExclusiveDistrict"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 1846,
+            "table": "InstalledRuleRows"
+          },
+          "target": "CIVILIZATION_BYZANTIUM",
+          "type": "CivilizationType"
+        }
+      ],
+      "rule": {
+        "activation_verified": false,
+        "adjacencies": [],
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "current_facts_needed": [
+          "本局规则集、模式、包启用情况及文明或领袖特性",
+          "城市或执行单位、地块、实际费用与原生许可"
+        ],
+        "facts": {
+          "AdvisorType": "ADVISOR_GENERIC",
+          "Appeal": "1",
+          "Aqueduct": "false",
+          "CaptureRemovesBuildings": "false",
+          "CaptureRemovesCityDefenses": "false",
+          "CityStrengthModifier": "2",
+          "Cost": "27",
+          "CostProgressionModel": "COST_PROGRESSION_NUM_UNDER_AVG_PLUS_TECH",
+          "CostProgressionParam1": "40",
+          "Description": "LOC_DISTRICT_HIPPODROME_EXPANSION2_DESCRIPTION",
+          "DistrictType": "DISTRICT_HIPPODROME",
+          "Entertainment": "3",
+          "InternalOnly": "false",
+          "Maintenance": "1",
+          "MilitaryDomain": "NO_DOMAIN",
+          "Name": "LOC_DISTRICT_HIPPODROME_NAME",
+          "NoAdjacentCity": "false",
+          "PlunderAmount": "50",
+          "PlunderType": "PLUNDER_HEAL",
+          "PrereqCivic": "CIVIC_GAMES_RECREATION",
+          "RequiresPlacement": "true",
+          "RequiresPopulation": "true",
+          "TraitType": "TRAIT_CIVILIZATION_DISTRICT_HIPPODROME",
+          "ZOC": "false"
+        },
+        "limitations": [
+          "按常规风云变幻安装定义及匹配的 XML Update／Delete 推导，保留 XML 字符串；未模拟载入、SQL、脚本或完整修正链。",
+          "不含情景和可选模式。证据含覆盖前和删除的行，缓存相邻定义仅作参考。"
+        ],
+        "localized_fields": {
+          "Description": {
+            "en_US": "A district unique to Byzantium. Replaces the Entertainment Complex district, provides +3 [ICON_Amenities] Amenities, and is cheaper to build. When the Hippodrome and buildings in this district are constructed, receive a Heavy Cavalry unit. Units granted from this district do not have a resource maintenance cost. Cannot be built in a city with a Water Park.",
+            "zh_Hans_CN": "拜占庭特色区域。替代“娱乐设施”区域，提供+3 [ICON_Amenities] 宜居度，且建造花费更低。在此区域中建成跑马场及建筑后，将获得1个重骑兵单位（此单位不消耗资源）。此区域提供的单位不消耗维护资源。无法建在拥有“水上乐园”的城市中。"
+          },
+          "Name": {
+            "en_US": "Hippodrome",
+            "zh_Hans_CN": "跑马场"
+          }
+        },
+        "ownership_verified": false,
+        "prerequisites": [
+          {
+            "id": "CIVIC_GAMES_RECREATION",
+            "source_ref": {
+              "row": 1825,
+              "table": "InstalledRuleRows"
+            }
+          }
+        ],
+        "related_records": [
+          {
+            "facts": {
+              "CivUniqueDistrictType": "DISTRICT_HIPPODROME",
+              "ReplacesDistrictType": "DISTRICT_ENTERTAINMENT_COMPLEX"
+            },
+            "source_ref": {
+              "row": 1840,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "DistrictReplaces"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_HIPPODROME",
+              "YieldChangeAsDomesticDestination": "1",
+              "YieldChangeAsInternationalDestination": "1",
+              "YieldChangeAsOrigin": "0",
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 21287,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_TradeRouteYields"
+          },
+          {
+            "facts": {
+              "District": "DISTRICT_HIPPODROME",
+              "MutuallyExclusiveDistrict": "DISTRICT_WATER_ENTERTAINMENT_COMPLEX"
+            },
+            "source_ref": {
+              "row": 21295,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "MutuallyExclusiveDistricts"
+          },
+          {
+            "facts": {
+              "CivilizationType": "CIVILIZATION_BYZANTIUM",
+              "TraitType": "TRAIT_CIVILIZATION_DISTRICT_HIPPODROME"
+            },
+            "source_ref": {
+              "row": 1846,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "CivilizationTraits"
+          }
+        ],
+        "source_scope": "installed_definition_catalog"
+      },
+      "source_refs": [
+        {
+          "row": 1825,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 2130,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 1840,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21287,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21295,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 1846,
+          "table": "InstalledRuleRows"
+        }
+      ],
+      "summary": {
+        "activation_verified": false,
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "description": "拜占庭特色区域。替代“娱乐设施”区域，提供+3 [ICON_Amenities] 宜居度，且建造花费更低。在此区域中建成跑马场及建筑后，将获得1个重骑兵单位（此单位不消耗资源）。此区域提供的单位不消耗维护资源。无法建在拥有“水上乐园”的城市中。",
+        "entity_type": "Districts",
+        "name_fallbacks": {},
+        "ownership_verified": false,
+        "source_scope": "installed_definition_catalog"
+      },
+      "topic": "districts"
+    },
+    {
       "id": "DISTRICT_HOLY_SITE",
       "names": {
         "en_US": "Holy Site",
@@ -9414,6 +9985,308 @@
         "description": "您城市里的宗教祭祀区。",
         "entity_type": "Districts",
         "name_fallbacks": {}
+      },
+      "topic": "districts"
+    },
+    {
+      "id": "DISTRICT_IKANDA",
+      "names": {
+        "en_US": "Ikanda",
+        "zh_Hans_CN": "伊坎达"
+      },
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 7141,
+            "table": "InstalledRuleRows"
+          },
+          "target": "TECH_BRONZE_WORKING",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 7212,
+            "table": "InstalledRuleRows"
+          },
+          "target": "DISTRICT_ENCAMPMENT",
+          "type": "ReplacesDistrictType"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 7241,
+            "table": "InstalledRuleRows"
+          },
+          "target": "CIVILIZATION_ZULU",
+          "type": "CivilizationType"
+        }
+      ],
+      "rule": {
+        "activation_verified": false,
+        "adjacencies": [],
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "current_facts_needed": [
+          "本局规则集、模式、包启用情况及文明或领袖特性",
+          "城市或执行单位、地块、实际费用与原生许可"
+        ],
+        "facts": {
+          "AdvisorType": "ADVISOR_CONQUEST",
+          "Appeal": "-1",
+          "Aqueduct": "false",
+          "CaptureRemovesBuildings": "true",
+          "CaptureRemovesCityDefenses": "false",
+          "CityStrengthModifier": "2",
+          "Cost": "27",
+          "CostProgressionModel": "COST_PROGRESSION_NUM_UNDER_AVG_PLUS_TECH",
+          "CostProgressionParam1": "40",
+          "Description": "LOC_DISTRICT_IKANDA_DESCRIPTION",
+          "DistrictType": "DISTRICT_IKANDA",
+          "HitPoints": "100",
+          "Housing": "1",
+          "InternalOnly": "false",
+          "Maintenance": "1",
+          "MilitaryDomain": "DOMAIN_LAND",
+          "Name": "LOC_DISTRICT_IKANDA_NAME",
+          "NoAdjacentCity": "true",
+          "PlunderType": "NO_PLUNDER",
+          "PrereqTech": "TECH_BRONZE_WORKING",
+          "RequiresPlacement": "true",
+          "RequiresPopulation": "true",
+          "TraitType": "TRAIT_CIVILIZATION_DISTRICT_IKANDA",
+          "ZOC": "true"
+        },
+        "limitations": [
+          "按常规风云变幻安装定义及匹配的 XML Update／Delete 推导，保留 XML 字符串；未模拟载入、SQL、脚本或完整修正链。",
+          "不含情景和可选模式。证据含覆盖前和删除的行，缓存相邻定义仅作参考。"
+        ],
+        "localized_fields": {
+          "Description": {
+            "en_US": "A district unique to Zulu which replaces the Encampment. Provides +1 [ICON_Housing] Housing. Once the Civic or Technology prerequisite is met, Corps and Armies can be built outright. Buildings in the Ikanda receive +2 [ICON_GOLD] Gold and +1 [ICON_SCIENCE] Science. Faster Corps and Army creation.",
+            "zh_Hans_CN": "祖鲁特色区域，替代军营。+1 [ICON_Housing] 住房。满足市政或科技先决条件后即可创建军团和军队。伊坎达中的建筑+2 [ICON_GOLD] 金币、+1 [ICON_SCIENCE] 科技值。可加快军团和军队的创建速度。"
+          },
+          "Name": {
+            "en_US": "Ikanda",
+            "zh_Hans_CN": "伊坎达"
+          }
+        },
+        "ownership_verified": false,
+        "prerequisites": [
+          {
+            "id": "TECH_BRONZE_WORKING",
+            "source_ref": {
+              "row": 7141,
+              "table": "InstalledRuleRows"
+            }
+          }
+        ],
+        "related_records": [
+          {
+            "facts": {
+              "CivUniqueDistrictType": "DISTRICT_IKANDA",
+              "ReplacesDistrictType": "DISTRICT_ENCAMPMENT"
+            },
+            "source_ref": {
+              "row": 7212,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "DistrictReplaces"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_IKANDA",
+              "GreatPersonClassType": "GREAT_PERSON_CLASS_GENERAL",
+              "PointsPerTurn": "1"
+            },
+            "source_ref": {
+              "row": 21349,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_GreatPersonPoints"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_IKANDA",
+              "ModifierId": "IKANDA_TRAINED_CORPS_ARMY_DISCOUNT"
+            },
+            "source_ref": {
+              "row": 21350,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "DistrictModifiers"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_IKANDA",
+              "YieldChange": "1",
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 21351,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_CitizenYieldChanges"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_IKANDA",
+              "YieldChange": "2",
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 21352,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_CitizenYieldChanges"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_IKANDA",
+              "YieldChangeAsDomesticDestination": "1",
+              "YieldChangeAsInternationalDestination": "1",
+              "YieldChangeAsOrigin": "0",
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 21353,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_TradeRouteYields"
+          },
+          {
+            "facts": {
+              "AttackRange": "2",
+              "DistrictType": "DISTRICT_IKANDA"
+            },
+            "source_ref": {
+              "row": 21419,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Districts_XP2"
+          },
+          {
+            "facts": {
+              "CivilizationType": "CIVILIZATION_ZULU",
+              "TraitType": "TRAIT_CIVILIZATION_DISTRICT_IKANDA"
+            },
+            "source_ref": {
+              "row": 7241,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "CivilizationTraits"
+          },
+          {
+            "facts": {
+              "ModifierId": "IKANDA_TRAINED_CORPS_ARMY_DISCOUNT",
+              "ModifierType": "MODIFIER_CITY_CORPS_ARMY_ADJUST_DISCOUNT"
+            },
+            "source_ref": {
+              "row": 7460,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Modifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "IKANDA_TRAINED_CORPS_ARMY_DISCOUNT",
+              "Name": "Amount",
+              "Value": "25"
+            },
+            "source_ref": {
+              "row": 7461,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          },
+          {
+            "facts": {
+              "ModifierId": "IKANDA_TRAINED_CORPS_ARMY_DISCOUNT",
+              "Name": "UnitDomain",
+              "Value": "DOMAIN_LAND"
+            },
+            "source_ref": {
+              "row": 7462,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          }
+        ],
+        "source_scope": "installed_definition_catalog"
+      },
+      "source_refs": [
+        {
+          "row": 7141,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 7212,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21349,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21350,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21351,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21352,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21353,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21419,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 7241,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 7460,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 7461,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 7462,
+          "table": "InstalledRuleRows"
+        }
+      ],
+      "summary": {
+        "activation_verified": false,
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "description": "祖鲁特色区域，替代军营。+1 [ICON_Housing] 住房。满足市政或科技先决条件后即可创建军团和军队。伊坎达中的建筑+2 [ICON_GOLD] 金币、+1 [ICON_SCIENCE] 科技值。可加快军团和军队的创建速度。",
+        "entity_type": "Districts",
+        "name_fallbacks": {},
+        "ownership_verified": false,
+        "source_scope": "installed_definition_catalog"
       },
       "topic": "districts"
     },
@@ -12007,6 +12880,1370 @@
       "topic": "districts"
     },
     {
+      "id": "DISTRICT_OBSERVATORY",
+      "names": {
+        "en_US": "Observatory",
+        "zh_Hans_CN": "天文台"
+      },
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 14777,
+            "table": "InstalledRuleRows"
+          },
+          "target": "TECH_WRITING",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 14793,
+            "table": "InstalledRuleRows"
+          },
+          "target": "DISTRICT_CAMPUS",
+          "type": "ReplacesDistrictType"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 14800,
+            "table": "InstalledRuleRows"
+          },
+          "target": "CIVILIZATION_MAYA",
+          "type": "CivilizationType"
+        }
+      ],
+      "rule": {
+        "activation_verified": false,
+        "adjacencies": [
+          {
+            "facts": {
+              "AdjacentImprovement": "IMPROVEMENT_FARM",
+              "Description": "LOC_DISTRICT_FARM_SCIENCE",
+              "ID": "Farm_Science",
+              "TilesRequired": "2",
+              "YieldChange": "1",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "id": "Farm_Science",
+            "source_ref": {
+              "row": 21583,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "facts": {
+              "AdjacentImprovement": "IMPROVEMENT_PLANTATION",
+              "Description": "LOC_DISTRICT_PLANTATION_SCIENCE",
+              "ID": "Plantation_Science",
+              "TilesRequired": "1",
+              "YieldChange": "2",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "id": "Plantation_Science",
+            "source_ref": {
+              "row": 21586,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "facts": {
+              "AdjacentDistrict": "DISTRICT_GOVERNMENT",
+              "Description": "LOC_DISTRICT_GOVERNMENT_SCIENCE",
+              "ID": "Government_Science",
+              "TilesRequired": "1",
+              "YieldChange": "1",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "id": "Government_Science",
+            "source_ref": {
+              "row": 21577,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "facts": {
+              "AdjacentFeature": "FEATURE_PAMUKKALE",
+              "Description": "LOC_DISTRICT_PAMUKKALE_SCIENCE",
+              "ID": "Pamukkale_Science",
+              "TilesRequired": "1",
+              "YieldChange": "2",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "id": "Pamukkale_Science",
+            "source_ref": {
+              "row": 21578,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "facts": {
+              "AdjacentDistrict": null,
+              "AdjacentFeature": null,
+              "AdjacentImprovement": null,
+              "AdjacentNaturalWonder": 0,
+              "AdjacentResource": 0,
+              "AdjacentResourceClass": "NO_RESOURCECLASS",
+              "AdjacentRiver": 0,
+              "AdjacentSeaResource": 0,
+              "AdjacentTerrain": null,
+              "AdjacentWonder": 0,
+              "Description": "LOC_DISTRICT_DISTRICT_SCIENCE",
+              "ID": "District_Science",
+              "ObsoleteCivic": null,
+              "ObsoleteTech": null,
+              "OtherDistrictAdjacent": 1,
+              "PrereqCivic": null,
+              "PrereqTech": null,
+              "Self": 0,
+              "TilesRequired": 2,
+              "YieldChange": 1,
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "id": "District_Science",
+            "source_ref": {
+              "row": 80,
+              "table": "Adjacency_YieldChanges"
+            },
+            "source_scope": "cached_reference_only"
+          },
+          {
+            "facts": {
+              "AdjacentDistrict": null,
+              "AdjacentFeature": "FEATURE_BARRIER_REEF",
+              "AdjacentImprovement": null,
+              "AdjacentNaturalWonder": 0,
+              "AdjacentResource": 0,
+              "AdjacentResourceClass": "NO_RESOURCECLASS",
+              "AdjacentRiver": 0,
+              "AdjacentSeaResource": 0,
+              "AdjacentTerrain": null,
+              "AdjacentWonder": 0,
+              "Description": "LOC_FEATURE_BARRIER_REEF_SCIENCE",
+              "ID": "GBR_Science",
+              "ObsoleteCivic": null,
+              "ObsoleteTech": null,
+              "OtherDistrictAdjacent": 0,
+              "PrereqCivic": null,
+              "PrereqTech": null,
+              "Self": 0,
+              "TilesRequired": 1,
+              "YieldChange": 2,
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "id": "GBR_Science",
+            "source_ref": {
+              "row": 25,
+              "table": "Adjacency_YieldChanges"
+            },
+            "source_scope": "cached_reference_only"
+          }
+        ],
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "current_facts_needed": [
+          "本局规则集、模式、包启用情况及文明或领袖特性",
+          "城市或执行单位、地块、实际费用与原生许可"
+        ],
+        "facts": {
+          "AdvisorType": "ADVISOR_TECHNOLOGY",
+          "Aqueduct": "false",
+          "CaptureRemovesBuildings": "false",
+          "CaptureRemovesCityDefenses": "false",
+          "CityStrengthModifier": "2",
+          "Cost": "27",
+          "CostProgressionModel": "COST_PROGRESSION_NUM_UNDER_AVG_PLUS_TECH",
+          "CostProgressionParam1": "40",
+          "Description": "LOC_DISTRICT_OBSERVATORY_DESCRIPTION",
+          "DistrictType": "DISTRICT_OBSERVATORY",
+          "InternalOnly": "false",
+          "Maintenance": "1",
+          "MilitaryDomain": "NO_DOMAIN",
+          "Name": "LOC_DISTRICT_OBSERVATORY_NAME",
+          "NoAdjacentCity": "false",
+          "PlunderAmount": "25",
+          "PlunderType": "PLUNDER_SCIENCE",
+          "PrereqTech": "TECH_WRITING",
+          "RequiresPlacement": "true",
+          "RequiresPopulation": "true",
+          "TraitType": "TRAIT_CIVILIZATION_DISTRICT_OBSERVATORY",
+          "ZOC": "false"
+        },
+        "limitations": [
+          "按常规风云变幻安装定义及匹配的 XML Update／Delete 推导，保留 XML 字符串；未模拟载入、SQL、脚本或完整修正链。",
+          "不含情景和可选模式。证据含覆盖前和删除的行，缓存相邻定义仅作参考。"
+        ],
+        "localized_fields": {
+          "Description": {
+            "en_US": "A district unique to the Maya for scientific endeavors. Replaces the Campus district and cheaper to build.[NEWLINE][NEWLINE]+2 [ICON_Science] Science bonus for adjacent Plantations. +1 [ICON_Science] Science bonus for every two adjacent Farm or district tiles.",
+            "zh_Hans_CN": "玛雅特色科学研究区域。替代“学院”区域，且建造花费更低。[NEWLINE][NEWLINE]与种植园相邻则+2 [ICON_Science] 科技值。每与2个农场或区域单元格相邻，则+1 [ICON_Science] 科技值。"
+          },
+          "Name": {
+            "en_US": "Observatory",
+            "zh_Hans_CN": "天文台"
+          }
+        },
+        "ownership_verified": false,
+        "prerequisites": [
+          {
+            "id": "TECH_WRITING",
+            "source_ref": {
+              "row": 14777,
+              "table": "InstalledRuleRows"
+            }
+          }
+        ],
+        "related_records": [
+          {
+            "facts": {
+              "CivUniqueDistrictType": "DISTRICT_OBSERVATORY",
+              "ReplacesDistrictType": "DISTRICT_CAMPUS"
+            },
+            "source_ref": {
+              "row": 14793,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "DistrictReplaces"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OBSERVATORY",
+              "GreatPersonClassType": "GREAT_PERSON_CLASS_SCIENTIST",
+              "PointsPerTurn": "1"
+            },
+            "source_ref": {
+              "row": 21420,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_GreatPersonPoints"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OBSERVATORY",
+              "YieldChange": "2",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 21421,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_CitizenYieldChanges"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OBSERVATORY",
+              "YieldChangeAsDomesticDestination": "0",
+              "YieldChangeAsInternationalDestination": "1",
+              "YieldChangeAsOrigin": "0",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 21422,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_TradeRouteYields"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OBSERVATORY",
+              "YieldChangeAsDomesticDestination": "1",
+              "YieldChangeAsInternationalDestination": "0",
+              "YieldChangeAsOrigin": "0",
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 21423,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_TradeRouteYields"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OBSERVATORY",
+              "YieldChangeId": "District_Science"
+            },
+            "source_ref": {
+              "row": 21424,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_Adjacencies"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OBSERVATORY",
+              "YieldChangeId": "Farm_Science"
+            },
+            "source_ref": {
+              "row": 21425,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_Adjacencies"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OBSERVATORY",
+              "YieldChangeId": "GBR_Science"
+            },
+            "source_ref": {
+              "row": 21426,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_Adjacencies"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OBSERVATORY",
+              "YieldChangeId": "Plantation_Science"
+            },
+            "source_ref": {
+              "row": 21427,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_Adjacencies"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OBSERVATORY",
+              "YieldChangeId": "Government_Science"
+            },
+            "source_ref": {
+              "row": 21448,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_Adjacencies"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OBSERVATORY",
+              "YieldChangeId": "Pamukkale_Science"
+            },
+            "source_ref": {
+              "row": 21449,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_Adjacencies"
+          },
+          {
+            "facts": {
+              "CivilizationType": "CIVILIZATION_MAYA",
+              "TraitType": "TRAIT_CIVILIZATION_DISTRICT_OBSERVATORY"
+            },
+            "source_ref": {
+              "row": 14800,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "CivilizationTraits"
+          },
+          {
+            "facts": {
+              "AdjacentImprovement": "IMPROVEMENT_FARM",
+              "Description": "LOC_DISTRICT_FARM_SCIENCE",
+              "ID": "Farm_Science",
+              "TilesRequired": "2",
+              "YieldChange": "1",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 21583,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacency_YieldChanges"
+          },
+          {
+            "facts": {
+              "AdjacentImprovement": "IMPROVEMENT_PLANTATION",
+              "Description": "LOC_DISTRICT_PLANTATION_SCIENCE",
+              "ID": "Plantation_Science",
+              "TilesRequired": "1",
+              "YieldChange": "2",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 21586,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacency_YieldChanges"
+          },
+          {
+            "facts": {
+              "AdjacentDistrict": "DISTRICT_GOVERNMENT",
+              "Description": "LOC_DISTRICT_GOVERNMENT_SCIENCE",
+              "ID": "Government_Science",
+              "TilesRequired": "1",
+              "YieldChange": "1",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 21577,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacency_YieldChanges"
+          },
+          {
+            "facts": {
+              "AdjacentFeature": "FEATURE_PAMUKKALE",
+              "Description": "LOC_DISTRICT_PAMUKKALE_SCIENCE",
+              "ID": "Pamukkale_Science",
+              "TilesRequired": "1",
+              "YieldChange": "2",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 21578,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacency_YieldChanges"
+          }
+        ],
+        "source_scope": "installed_definition_catalog"
+      },
+      "source_refs": [
+        {
+          "row": 14777,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 14793,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21420,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21421,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21422,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21423,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21424,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21425,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21426,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21427,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21448,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21449,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 14800,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21583,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21586,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21577,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21578,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 80,
+          "table": "Adjacency_YieldChanges"
+        },
+        {
+          "row": 25,
+          "table": "Adjacency_YieldChanges"
+        }
+      ],
+      "summary": {
+        "activation_verified": false,
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "description": "玛雅特色科学研究区域。替代“学院”区域，且建造花费更低。[NEWLINE][NEWLINE]与种植园相邻则+2 [ICON_Science] 科技值。每与2个农场或区域单元格相邻，则+1 [ICON_Science] 科技值。",
+        "entity_type": "Districts",
+        "name_fallbacks": {},
+        "ownership_verified": false,
+        "source_scope": "installed_definition_catalog"
+      },
+      "topic": "districts"
+    },
+    {
+      "id": "DISTRICT_OPPIDUM",
+      "names": {
+        "en_US": "Oppidum",
+        "zh_Hans_CN": "奥皮杜姆"
+      },
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 1824,
+            "table": "InstalledRuleRows"
+          },
+          "target": "TECH_IRON_WORKING",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 1841,
+            "table": "InstalledRuleRows"
+          },
+          "target": "DISTRICT_INDUSTRIAL_ZONE",
+          "type": "ReplacesDistrictType"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 1848,
+            "table": "InstalledRuleRows"
+          },
+          "target": "CIVILIZATION_GAUL",
+          "type": "CivilizationType"
+        }
+      ],
+      "rule": {
+        "activation_verified": false,
+        "adjacencies": [
+          {
+            "facts": {
+              "AdjacentImprovement": "IMPROVEMENT_QUARRY",
+              "Description": "LOC_DISTRICT_QUARRY_PRODUCTION",
+              "ID": "Quarry_Production2",
+              "TilesRequired": "1",
+              "YieldChange": "2",
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "id": "Quarry_Production2",
+            "source_ref": {
+              "row": 21561,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "facts": {
+              "AdjacentResourceClass": "RESOURCECLASS_STRATEGIC",
+              "Description": "LOC_DISTRICT_STRATEGIC2_PRODUCTION",
+              "ID": "Strategic_Production2",
+              "TilesRequired": "1",
+              "YieldChange": "2",
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "id": "Strategic_Production2",
+            "source_ref": {
+              "row": 21562,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "facts": {
+              "AdjacentDistrict": "DISTRICT_GOVERNMENT",
+              "Description": "LOC_DISTRICT_GOVERNMENT_PRODUCTION",
+              "ID": "Government_Production",
+              "TilesRequired": "1",
+              "YieldChange": "1",
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "id": "Government_Production",
+            "source_ref": {
+              "row": 21576,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "current_facts_needed": [
+          "本局规则集、模式、包启用情况及文明或领袖特性",
+          "城市或执行单位、地块、实际费用与原生许可"
+        ],
+        "facts": {
+          "AdvisorType": "ADVISOR_GENERIC",
+          "Appeal": "-1",
+          "Aqueduct": "false",
+          "CaptureRemovesBuildings": "true",
+          "CaptureRemovesCityDefenses": "false",
+          "CityStrengthModifier": "2",
+          "Cost": "27",
+          "CostProgressionModel": "COST_PROGRESSION_NUM_UNDER_AVG_PLUS_TECH",
+          "CostProgressionParam1": "40",
+          "Description": "LOC_DISTRICT_OPPIDUM_DESCRIPTION",
+          "DistrictType": "DISTRICT_OPPIDUM",
+          "HitPoints": "100",
+          "InternalOnly": "false",
+          "Maintenance": "1",
+          "MilitaryDomain": "NO_DOMAIN",
+          "Name": "LOC_DISTRICT_OPPIDUM_NAME",
+          "NoAdjacentCity": "false",
+          "PlunderType": "NO_PLUNDER",
+          "PrereqTech": "TECH_IRON_WORKING",
+          "RequiresPlacement": "true",
+          "RequiresPopulation": "true",
+          "TraitType": "TRAIT_CIVILIZATION_DISTRICT_OPPIDUM",
+          "ZOC": "true"
+        },
+        "limitations": [
+          "按常规风云变幻安装定义及匹配的 XML Update／Delete 推导，保留 XML 字符串；未模拟载入、SQL、脚本或完整修正链。",
+          "不含情景和可选模式。证据含覆盖前和删除的行，缓存相邻定义仅作参考。"
+        ],
+        "localized_fields": {
+          "Description": {
+            "en_US": "A district unique to Gaul that is cheaper and available earlier than the district it replaces, the Industrial Zone. The Oppidum district is defensible with a ranged attack. When the first Oppidum is constructed the Apprenticeship technology is unlocked.[NEWLINE][NEWLINE]+2 [ICON_Production] Production adjacency bonus from Quarries and strategic resources.",
+            "zh_Hans_CN": "高卢特色区域，替代“工业区”，建造花费更低，且出现时间更早。“奥皮杜姆”区域具有防御力且可执行远程攻击。建成此区域后，即可解锁“学徒”科技。[NEWLINE][NEWLINE]每与一个采石场改良设施或战略资源相邻，则+2 [ICON_Production] 生产力。"
+          },
+          "Name": {
+            "en_US": "Oppidum",
+            "zh_Hans_CN": "奥皮杜姆"
+          }
+        },
+        "ownership_verified": false,
+        "prerequisites": [
+          {
+            "id": "TECH_IRON_WORKING",
+            "source_ref": {
+              "row": 1824,
+              "table": "InstalledRuleRows"
+            }
+          }
+        ],
+        "related_records": [
+          {
+            "facts": {
+              "CivUniqueDistrictType": "DISTRICT_OPPIDUM",
+              "ReplacesDistrictType": "DISTRICT_INDUSTRIAL_ZONE"
+            },
+            "source_ref": {
+              "row": 1841,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "DistrictReplaces"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OPPIDUM",
+              "GreatPersonClassType": "GREAT_PERSON_CLASS_ENGINEER",
+              "PointsPerTurn": "1"
+            },
+            "source_ref": {
+              "row": 21288,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_GreatPersonPoints"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OPPIDUM",
+              "ModifierId": "OPPIDUM_GRANT_TECH_APPRENTICESHIP"
+            },
+            "source_ref": {
+              "row": 21289,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "DistrictModifiers"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OPPIDUM",
+              "YieldChange": "2",
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 21290,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_CitizenYieldChanges"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OPPIDUM",
+              "YieldChangeAsDomesticDestination": "1",
+              "YieldChangeAsInternationalDestination": "1",
+              "YieldChangeAsOrigin": "0",
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 21291,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_TradeRouteYields"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OPPIDUM",
+              "YieldChangeId": "Quarry_Production2"
+            },
+            "source_ref": {
+              "row": 21292,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_Adjacencies"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OPPIDUM",
+              "YieldChangeId": "Strategic_Production2"
+            },
+            "source_ref": {
+              "row": 21293,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_Adjacencies"
+          },
+          {
+            "facts": {
+              "AttackRange": "2",
+              "DistrictType": "DISTRICT_OPPIDUM"
+            },
+            "source_ref": {
+              "row": 21294,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Districts_XP2"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_OPPIDUM",
+              "YieldChangeId": "Government_Production"
+            },
+            "source_ref": {
+              "row": 21296,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_Adjacencies"
+          },
+          {
+            "facts": {
+              "CivilizationType": "CIVILIZATION_GAUL",
+              "TraitType": "TRAIT_CIVILIZATION_DISTRICT_OPPIDUM"
+            },
+            "source_ref": {
+              "row": 1848,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "CivilizationTraits"
+          },
+          {
+            "facts": {
+              "ModifierId": "OPPIDUM_GRANT_TECH_APPRENTICESHIP",
+              "ModifierType": "MODIFIER_PLAYER_GRANT_SPECIFIC_TECHNOLOGY_GAUL",
+              "Permanent": "true",
+              "RunOnce": "true"
+            },
+            "source_ref": {
+              "row": 1951,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Modifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "OPPIDUM_GRANT_TECH_APPRENTICESHIP",
+              "Name": "TechType",
+              "Value": "TECH_APPRENTICESHIP"
+            },
+            "source_ref": {
+              "row": 1952,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          },
+          {
+            "facts": {
+              "AdjacentImprovement": "IMPROVEMENT_QUARRY",
+              "Description": "LOC_DISTRICT_QUARRY_PRODUCTION",
+              "ID": "Quarry_Production2",
+              "TilesRequired": "1",
+              "YieldChange": "2",
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 21561,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacency_YieldChanges"
+          },
+          {
+            "facts": {
+              "AdjacentResourceClass": "RESOURCECLASS_STRATEGIC",
+              "Description": "LOC_DISTRICT_STRATEGIC2_PRODUCTION",
+              "ID": "Strategic_Production2",
+              "TilesRequired": "1",
+              "YieldChange": "2",
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 21562,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacency_YieldChanges"
+          },
+          {
+            "facts": {
+              "AdjacentDistrict": "DISTRICT_GOVERNMENT",
+              "Description": "LOC_DISTRICT_GOVERNMENT_PRODUCTION",
+              "ID": "Government_Production",
+              "TilesRequired": "1",
+              "YieldChange": "1",
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 21576,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacency_YieldChanges"
+          }
+        ],
+        "source_scope": "installed_definition_catalog"
+      },
+      "source_refs": [
+        {
+          "row": 1824,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 1841,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21288,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21289,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21290,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21291,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21292,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21293,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21294,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21296,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 1848,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 1951,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 1952,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21561,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21562,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21576,
+          "table": "InstalledRuleRows"
+        }
+      ],
+      "summary": {
+        "activation_verified": false,
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "description": "高卢特色区域，替代“工业区”，建造花费更低，且出现时间更早。“奥皮杜姆”区域具有防御力且可执行远程攻击。建成此区域后，即可解锁“学徒”科技。[NEWLINE][NEWLINE]每与一个采石场改良设施或战略资源相邻，则+2 [ICON_Production] 生产力。",
+        "entity_type": "Districts",
+        "name_fallbacks": {},
+        "ownership_verified": false,
+        "source_scope": "installed_definition_catalog"
+      },
+      "topic": "districts"
+    },
+    {
+      "id": "DISTRICT_PRESERVE",
+      "names": {
+        "en_US": "Preserve",
+        "zh_Hans_CN": "保护区"
+      },
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 17252,
+            "table": "InstalledRuleRows"
+          },
+          "target": "CIVIC_MYSTICISM",
+          "type": "prerequisite"
+        }
+      ],
+      "rule": {
+        "activation_verified": false,
+        "adjacencies": [],
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "current_facts_needed": [
+          "本局规则集、模式、包启用情况及文明或领袖特性",
+          "城市或执行单位、地块、实际费用与原生许可"
+        ],
+        "facts": {
+          "AdvisorType": "ADVISOR_GENERIC",
+          "Appeal": "1",
+          "Aqueduct": "false",
+          "CaptureRemovesBuildings": "false",
+          "CaptureRemovesCityDefenses": "false",
+          "Cost": "54",
+          "CostProgressionModel": "COST_PROGRESSION_GAME_PROGRESS",
+          "CostProgressionParam1": "1000",
+          "Description": "LOC_DISTRICT_PRESERVE_DESCRIPTION",
+          "DistrictType": "DISTRICT_PRESERVE",
+          "Housing": "1",
+          "InternalOnly": "false",
+          "MilitaryDomain": "NO_DOMAIN",
+          "Name": "LOC_DISTRICT_PRESERVE_NAME",
+          "NoAdjacentCity": "true",
+          "PlunderAmount": "50",
+          "PlunderType": "PLUNDER_GOLD",
+          "PrereqCivic": "CIVIC_MYSTICISM",
+          "RequiresPlacement": "true",
+          "RequiresPopulation": "true",
+          "ZOC": "true"
+        },
+        "limitations": [
+          "按常规风云变幻安装定义及匹配的 XML Update／Delete 推导，保留 XML 字符串；未模拟载入、SQL、脚本或完整修正链。",
+          "不含情景和可选模式。证据含覆盖前和删除的行，缓存相邻定义仅作参考。"
+        ],
+        "localized_fields": {
+          "Description": {
+            "en_US": "Grants up to 3 [ICON_Housing] Housing based on Appeal. Culture bombs adjacent neutral tiles, and increases their Appeal by 1.",
+            "zh_Hans_CN": "可基于魅力最高提供3点 [ICON_Housing] 住房。对相邻的中立单元格施放文化炸弹，并使其魅力增加1级。"
+          },
+          "Name": {
+            "en_US": "Preserve",
+            "zh_Hans_CN": "保护区"
+          }
+        },
+        "ownership_verified": false,
+        "prerequisites": [
+          {
+            "id": "CIVIC_MYSTICISM",
+            "source_ref": {
+              "row": 17252,
+              "table": "InstalledRuleRows"
+            }
+          }
+        ],
+        "related_records": [
+          {
+            "facts": {
+              "AppealChange": "-1",
+              "Description": "LOC_TOOLTIP_APPEAL_DISGUSTING",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MinimumValue": "-100"
+            },
+            "source_ref": {
+              "row": 21459,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "AppealHousingChanges"
+          },
+          {
+            "facts": {
+              "AppealChange": "-1",
+              "Description": "LOC_TOOLTIP_APPEAL_UNINVITING",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MinimumValue": "-3"
+            },
+            "source_ref": {
+              "row": 21460,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "AppealHousingChanges"
+          },
+          {
+            "facts": {
+              "AppealChange": "0",
+              "Description": "LOC_TOOLTIP_APPEAL_AVERAGE",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MinimumValue": "-1"
+            },
+            "source_ref": {
+              "row": 21461,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "AppealHousingChanges"
+          },
+          {
+            "facts": {
+              "AppealChange": "1",
+              "Description": "LOC_TOOLTIP_APPEAL_CHARMING",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MinimumValue": "2"
+            },
+            "source_ref": {
+              "row": 21462,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "AppealHousingChanges"
+          },
+          {
+            "facts": {
+              "AppealChange": "2",
+              "Description": "LOC_TOOLTIP_APPEAL_BREATHTAKING",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MinimumValue": "4"
+            },
+            "source_ref": {
+              "row": 21463,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "AppealHousingChanges"
+          },
+          {
+            "facts": {
+              "BuildingType": "BUILDING_GROVE",
+              "Description": "LOC_TOOLTIP_APPEAL_BREATHTAKING",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MaximumValue": "100",
+              "MinimumValue": "4",
+              "Unimproved": "true",
+              "YieldChange": "2",
+              "YieldType": "YIELD_CULTURE"
+            },
+            "source_ref": {
+              "row": 21464,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacent_AppealYieldChanges"
+          },
+          {
+            "facts": {
+              "BuildingType": "BUILDING_GROVE",
+              "Description": "LOC_TOOLTIP_APPEAL_BREATHTAKING",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MaximumValue": "100",
+              "MinimumValue": "4",
+              "Unimproved": "true",
+              "YieldChange": "2",
+              "YieldType": "YIELD_FAITH"
+            },
+            "source_ref": {
+              "row": 21465,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacent_AppealYieldChanges"
+          },
+          {
+            "facts": {
+              "BuildingType": "BUILDING_GROVE",
+              "Description": "LOC_TOOLTIP_APPEAL_BREATHTAKING",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MaximumValue": "100",
+              "MinimumValue": "4",
+              "Unimproved": "true",
+              "YieldChange": "2",
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 21466,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacent_AppealYieldChanges"
+          },
+          {
+            "facts": {
+              "BuildingType": "BUILDING_GROVE",
+              "Description": "LOC_TOOLTIP_APPEAL_CHARMING",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MaximumValue": "3",
+              "MinimumValue": "2",
+              "Unimproved": "true",
+              "YieldChange": "1",
+              "YieldType": "YIELD_FAITH"
+            },
+            "source_ref": {
+              "row": 21467,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacent_AppealYieldChanges"
+          },
+          {
+            "facts": {
+              "BuildingType": "BUILDING_GROVE",
+              "Description": "LOC_TOOLTIP_APPEAL_CHARMING",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MaximumValue": "3",
+              "MinimumValue": "2",
+              "Unimproved": "true",
+              "YieldChange": "1",
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 21468,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacent_AppealYieldChanges"
+          },
+          {
+            "facts": {
+              "BuildingType": "BUILDING_SANCTUARY",
+              "Description": "LOC_TOOLTIP_APPEAL_BREATHTAKING",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MaximumValue": "100",
+              "MinimumValue": "4",
+              "Unimproved": "true",
+              "YieldChange": "2",
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 21469,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacent_AppealYieldChanges"
+          },
+          {
+            "facts": {
+              "BuildingType": "BUILDING_SANCTUARY",
+              "Description": "LOC_TOOLTIP_APPEAL_BREATHTAKING",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MaximumValue": "100",
+              "MinimumValue": "4",
+              "Unimproved": "true",
+              "YieldChange": "2",
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 21470,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacent_AppealYieldChanges"
+          },
+          {
+            "facts": {
+              "BuildingType": "BUILDING_SANCTUARY",
+              "Description": "LOC_TOOLTIP_APPEAL_BREATHTAKING",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MaximumValue": "100",
+              "MinimumValue": "4",
+              "Unimproved": "true",
+              "YieldChange": "2",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 21471,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacent_AppealYieldChanges"
+          },
+          {
+            "facts": {
+              "BuildingType": "BUILDING_SANCTUARY",
+              "Description": "LOC_TOOLTIP_APPEAL_CHARMING",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MaximumValue": "3",
+              "MinimumValue": "2",
+              "Unimproved": "true",
+              "YieldChange": "1",
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 21472,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacent_AppealYieldChanges"
+          },
+          {
+            "facts": {
+              "BuildingType": "BUILDING_SANCTUARY",
+              "Description": "LOC_TOOLTIP_APPEAL_CHARMING",
+              "DistrictType": "DISTRICT_PRESERVE",
+              "MaximumValue": "3",
+              "MinimumValue": "2",
+              "Unimproved": "true",
+              "YieldChange": "1",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 21473,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacent_AppealYieldChanges"
+          }
+        ],
+        "source_scope": "installed_definition_catalog"
+      },
+      "source_refs": [
+        {
+          "row": 17252,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21459,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21460,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21461,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21462,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21463,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21464,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21465,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21466,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21467,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21468,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21469,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21470,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21471,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21472,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21473,
+          "table": "InstalledRuleRows"
+        }
+      ],
+      "summary": {
+        "activation_verified": false,
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "description": "可基于魅力最高提供3点 [ICON_Housing] 住房。对相邻的中立单元格施放文化炸弹，并使其魅力增加1级。",
+        "entity_type": "Districts",
+        "name_fallbacks": {},
+        "ownership_verified": false,
+        "source_scope": "installed_definition_catalog"
+      },
+      "topic": "districts"
+    },
+    {
       "id": "DISTRICT_ROYAL_NAVY_DOCKYARD",
       "names": {
         "en_US": "Royal Navy Dockyard",
@@ -12664,6 +14901,461 @@
         "description": "城市中的英国特色海军活动区域，取代港口。同时移除该单元格的上船、下船 [ICON_Movement] 移动力减益。必须建在与陆地相邻的海岸或湖泊地形上。[NEWLINE][NEWLINE]造船厂中建造的所有海军单位+1 [ICON_Movement] 移动力。[NEWLINE]修建在外国大陆上时+2 [ICON_Gold] 金币、每回合的忠诚度+4。无法建造在礁石上。",
         "entity_type": "Districts",
         "name_fallbacks": {}
+      },
+      "topic": "districts"
+    },
+    {
+      "id": "DISTRICT_SEOWON",
+      "names": {
+        "en_US": "Seowon",
+        "zh_Hans_CN": "书院"
+      },
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 7154,
+            "table": "InstalledRuleRows"
+          },
+          "target": "TECH_WRITING",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 7213,
+            "table": "InstalledRuleRows"
+          },
+          "target": "DISTRICT_CAMPUS",
+          "type": "ReplacesDistrictType"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 7226,
+            "table": "InstalledRuleRows"
+          },
+          "target": "CIVILIZATION_KOREA",
+          "type": "CivilizationType"
+        }
+      ],
+      "rule": {
+        "activation_verified": false,
+        "adjacencies": [
+          {
+            "facts": {
+              "Description": "LOC_DISTRICT_BASE_DISTRICT_SCIENCE",
+              "ID": "BaseDistrict_Science",
+              "Self": "true",
+              "YieldChange": "4",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "id": "BaseDistrict_Science",
+            "source_ref": {
+              "row": 21579,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "facts": {
+              "AdjacentDistrict": "DISTRICT_GOVERNMENT",
+              "Description": "LOC_DISTRICT_GOVERNMENT_SCIENCE",
+              "ID": "Government_Science",
+              "TilesRequired": "1",
+              "YieldChange": "1",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "id": "Government_Science",
+            "source_ref": {
+              "row": 21577,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog"
+          },
+          {
+            "facts": {
+              "Description": "LOC_DISTRICT_NEGATIVE_DISTRICT_SCIENCE",
+              "ID": "NegativeDistrict_Science",
+              "OtherDistrictAdjacent": "true",
+              "TilesRequired": "1",
+              "YieldChange": "-1",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "id": "NegativeDistrict_Science",
+            "source_ref": {
+              "row": 21580,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "current_facts_needed": [
+          "本局规则集、模式、包启用情况及文明或领袖特性",
+          "城市或执行单位、地块、实际费用与原生许可"
+        ],
+        "facts": {
+          "AdvisorType": "ADVISOR_TECHNOLOGY",
+          "Aqueduct": "false",
+          "CaptureRemovesBuildings": "false",
+          "CaptureRemovesCityDefenses": "false",
+          "CityStrengthModifier": "2",
+          "Cost": "27",
+          "CostProgressionModel": "COST_PROGRESSION_NUM_UNDER_AVG_PLUS_TECH",
+          "CostProgressionParam1": "40",
+          "Description": "LOC_DISTRICT_SEOWON_DESCRIPTION",
+          "DistrictType": "DISTRICT_SEOWON",
+          "InternalOnly": "false",
+          "Maintenance": "1",
+          "MilitaryDomain": "NO_DOMAIN",
+          "Name": "LOC_DISTRICT_SEOWON_NAME",
+          "NoAdjacentCity": "false",
+          "PlunderAmount": "25",
+          "PlunderType": "PLUNDER_SCIENCE",
+          "PrereqTech": "TECH_WRITING",
+          "RequiresPlacement": "true",
+          "RequiresPopulation": "true",
+          "TraitType": "TRAIT_CIVILIZATION_DISTRICT_SEOWON",
+          "ZOC": "false"
+        },
+        "limitations": [
+          "按常规风云变幻安装定义及匹配的 XML Update／Delete 推导，保留 XML 字符串；未模拟载入、SQL、脚本或完整修正链。",
+          "不含情景和可选模式。证据含覆盖前和删除的行，缓存相邻定义仅作参考。"
+        ],
+        "localized_fields": {
+          "Description": {
+            "en_US": "A district unique to Korea for scientific endeavors. Replaces the Campus district. +4 [ICON_SCIENCE] Science. -1 [ICON_Science] Science for every adjacent district tile. Must be built on Hills.",
+            "zh_Hans_CN": "朝鲜特色科技区域。替代学院区域。+4 [ICON_SCIENCE] 科技值。每有一个相邻区域便-1 [ICON_Science] 科技值。必须建造在丘陵上。"
+          },
+          "Name": {
+            "en_US": "Seowon",
+            "zh_Hans_CN": "书院"
+          }
+        },
+        "ownership_verified": false,
+        "prerequisites": [
+          {
+            "id": "TECH_WRITING",
+            "source_ref": {
+              "row": 7154,
+              "table": "InstalledRuleRows"
+            }
+          }
+        ],
+        "related_records": [
+          {
+            "facts": {
+              "CivUniqueDistrictType": "DISTRICT_SEOWON",
+              "ReplacesDistrictType": "DISTRICT_CAMPUS"
+            },
+            "source_ref": {
+              "row": 7213,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "DistrictReplaces"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SEOWON",
+              "GreatPersonClassType": "GREAT_PERSON_CLASS_SCIENTIST",
+              "PointsPerTurn": "1"
+            },
+            "source_ref": {
+              "row": 21354,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_GreatPersonPoints"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SEOWON",
+              "TerrainType": "TERRAIN_DESERT_HILLS"
+            },
+            "source_ref": {
+              "row": 21355,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_ValidTerrains"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SEOWON",
+              "TerrainType": "TERRAIN_GRASS_HILLS"
+            },
+            "source_ref": {
+              "row": 21356,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_ValidTerrains"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SEOWON",
+              "TerrainType": "TERRAIN_PLAINS_HILLS"
+            },
+            "source_ref": {
+              "row": 21357,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_ValidTerrains"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SEOWON",
+              "TerrainType": "TERRAIN_SNOW_HILLS"
+            },
+            "source_ref": {
+              "row": 21358,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_ValidTerrains"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SEOWON",
+              "TerrainType": "TERRAIN_TUNDRA_HILLS"
+            },
+            "source_ref": {
+              "row": 21359,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_ValidTerrains"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SEOWON",
+              "YieldChange": "2",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 21360,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_CitizenYieldChanges"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SEOWON",
+              "YieldChangeAsDomesticDestination": "0",
+              "YieldChangeAsInternationalDestination": "1",
+              "YieldChangeAsOrigin": "0",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 21361,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_TradeRouteYields"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SEOWON",
+              "YieldChangeAsDomesticDestination": "1",
+              "YieldChangeAsInternationalDestination": "0",
+              "YieldChangeAsOrigin": "0",
+              "YieldType": "YIELD_FOOD"
+            },
+            "source_ref": {
+              "row": 21362,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_TradeRouteYields"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SEOWON",
+              "YieldChangeId": "BaseDistrict_Science"
+            },
+            "source_ref": {
+              "row": 21363,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_Adjacencies"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SEOWON",
+              "YieldChangeId": "Government_Science"
+            },
+            "source_ref": {
+              "row": 21364,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_Adjacencies"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_SEOWON",
+              "YieldChangeId": "NegativeDistrict_Science"
+            },
+            "source_ref": {
+              "row": 21365,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_Adjacencies"
+          },
+          {
+            "facts": {
+              "CivilizationType": "CIVILIZATION_KOREA",
+              "TraitType": "TRAIT_CIVILIZATION_DISTRICT_SEOWON"
+            },
+            "source_ref": {
+              "row": 7226,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "CivilizationTraits"
+          },
+          {
+            "facts": {
+              "Description": "LOC_DISTRICT_BASE_DISTRICT_SCIENCE",
+              "ID": "BaseDistrict_Science",
+              "Self": "true",
+              "YieldChange": "4",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 21579,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacency_YieldChanges"
+          },
+          {
+            "facts": {
+              "AdjacentDistrict": "DISTRICT_GOVERNMENT",
+              "Description": "LOC_DISTRICT_GOVERNMENT_SCIENCE",
+              "ID": "Government_Science",
+              "TilesRequired": "1",
+              "YieldChange": "1",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 21577,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacency_YieldChanges"
+          },
+          {
+            "facts": {
+              "Description": "LOC_DISTRICT_NEGATIVE_DISTRICT_SCIENCE",
+              "ID": "NegativeDistrict_Science",
+              "OtherDistrictAdjacent": "true",
+              "TilesRequired": "1",
+              "YieldChange": "-1",
+              "YieldType": "YIELD_SCIENCE"
+            },
+            "source_ref": {
+              "row": 21580,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacency_YieldChanges"
+          }
+        ],
+        "source_scope": "installed_definition_catalog"
+      },
+      "source_refs": [
+        {
+          "row": 7154,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 7213,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21354,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21355,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21356,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21357,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21358,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21359,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21360,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21361,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21362,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21363,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21364,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21365,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 7226,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21579,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21577,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21580,
+          "table": "InstalledRuleRows"
+        }
+      ],
+      "summary": {
+        "activation_verified": false,
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "description": "朝鲜特色科技区域。替代学院区域。+4 [ICON_SCIENCE] 科技值。每有一个相邻区域便-1 [ICON_Science] 科技值。必须建造在丘陵上。",
+        "entity_type": "Districts",
+        "name_fallbacks": {},
+        "ownership_verified": false,
+        "source_scope": "installed_definition_catalog"
       },
       "topic": "districts"
     },
@@ -14300,6 +16992,344 @@
         "description": "马里特色区域，专精于经济与贸易，取代商业中心。使用 [ICON_GOLD] 金币和 [ICON_FAITH] 信仰值在此城中购买单位、建筑和区域时，费用减少20%。[NEWLINE][NEWLINE]每个相邻圣地获得+2 [ICON_Gold] 金币加成。每个包含河岸的单元格获得+2 [ICON_Gold] 金币加成。每两个相邻区域单元格获得+1 [ICON_Gold] 金币加成。",
         "entity_type": "Districts",
         "name_fallbacks": {}
+      },
+      "topic": "districts"
+    },
+    {
+      "id": "DISTRICT_THANH",
+      "names": {
+        "en_US": "Thành",
+        "zh_Hans_CN": "城池"
+      },
+      "relations": [
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 17248,
+            "table": "InstalledRuleRows"
+          },
+          "target": "TECH_BRONZE_WORKING",
+          "type": "prerequisite"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 17255,
+            "table": "InstalledRuleRows"
+          },
+          "target": "DISTRICT_ENCAMPMENT",
+          "type": "ReplacesDistrictType"
+        },
+        {
+          "coverage": "internal",
+          "source_ref": {
+            "row": 17257,
+            "table": "InstalledRuleRows"
+          },
+          "target": "CIVILIZATION_VIETNAM",
+          "type": "CivilizationType"
+        }
+      ],
+      "rule": {
+        "activation_verified": false,
+        "adjacencies": [
+          {
+            "facts": {
+              "Description": "LOC_DISTRICT_DISTRICT_CULTURE_MAJOR",
+              "ID": "District_Culture_Major",
+              "OtherDistrictAdjacent": "true",
+              "TilesRequired": "1",
+              "YieldChange": "2",
+              "YieldType": "YIELD_CULTURE"
+            },
+            "id": "District_Culture_Major",
+            "source_ref": {
+              "row": 21592,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog"
+          }
+        ],
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "current_facts_needed": [
+          "本局规则集、模式、包启用情况及文明或领袖特性",
+          "城市或执行单位、地块、实际费用与原生许可"
+        ],
+        "facts": {
+          "AdvisorType": "ADVISOR_CONQUEST",
+          "Appeal": "-1",
+          "Aqueduct": "false",
+          "CaptureRemovesBuildings": "true",
+          "CaptureRemovesCityDefenses": "false",
+          "CityStrengthModifier": "2",
+          "Cost": "27",
+          "CostProgressionModel": "COST_PROGRESSION_NUM_UNDER_AVG_PLUS_TECH",
+          "CostProgressionParam1": "40",
+          "Description": "LOC_DISTRICT_THANH_DESCRIPTION",
+          "DistrictType": "DISTRICT_THANH",
+          "HitPoints": "100",
+          "InternalOnly": "false",
+          "Maintenance": "1",
+          "MilitaryDomain": "DOMAIN_LAND",
+          "Name": "LOC_DISTRICT_THANH_NAME",
+          "NoAdjacentCity": "true",
+          "PlunderType": "NO_PLUNDER",
+          "PrereqTech": "TECH_BRONZE_WORKING",
+          "RequiresPlacement": "true",
+          "RequiresPopulation": "false",
+          "TraitType": "TRAIT_CIVILIZATION_DISTRICT_THANH",
+          "ZOC": "true"
+        },
+        "limitations": [
+          "按常规风云变幻安装定义及匹配的 XML Update／Delete 推导，保留 XML 字符串；未模拟载入、SQL、脚本或完整修正链。",
+          "不含情景和可选模式。证据含覆盖前和删除的行，缓存相邻定义仅作参考。"
+        ],
+        "localized_fields": {
+          "Description": {
+            "en_US": "A district unique to Vietnam which replaces the Encampment. +2 [ICON_CULTURE] Culture for each adjacent district. After Flight is researched receive [ICON_TOURISM] Tourism equal to the [ICON_CULTURE] Culture output. This district does not require population, is cheaper to build, cannot be built adjacent to the city center, does not provide [ICON_GreatPerson] Great People points, and is not a specialty district.",
+            "zh_Hans_CN": "越南特色区域，替代“军营”。每与1个区域相邻，则+2 [ICON_CULTURE] 文化值。研究完“飞行”科技后，将获得与 [ICON_CULTURE] 文化值产量相等的 [ICON_TOURISM] 旅游业绩。此区域不需要人口、建造花费更低、无法建在市中心旁，不提供 [ICON_GreatPerson] 伟人点数，也并非特色区域。"
+          },
+          "Name": {
+            "en_US": "Thành",
+            "zh_Hans_CN": "城池"
+          }
+        },
+        "ownership_verified": false,
+        "prerequisites": [
+          {
+            "id": "TECH_BRONZE_WORKING",
+            "source_ref": {
+              "row": 17248,
+              "table": "InstalledRuleRows"
+            }
+          }
+        ],
+        "related_records": [
+          {
+            "facts": {
+              "CivUniqueDistrictType": "DISTRICT_THANH",
+              "ReplacesDistrictType": "DISTRICT_ENCAMPMENT"
+            },
+            "source_ref": {
+              "row": 17255,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "DistrictReplaces"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_THANH",
+              "ModifierId": "THANH_TOURISM_CULTURE"
+            },
+            "source_ref": {
+              "row": 21474,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "DistrictModifiers"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_THANH",
+              "YieldChange": "1",
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 21475,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_CitizenYieldChanges"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_THANH",
+              "YieldChange": "2",
+              "YieldType": "YIELD_GOLD"
+            },
+            "source_ref": {
+              "row": 21476,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_CitizenYieldChanges"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_THANH",
+              "YieldChangeAsDomesticDestination": "1",
+              "YieldChangeAsInternationalDestination": "1",
+              "YieldChangeAsOrigin": "0",
+              "YieldType": "YIELD_PRODUCTION"
+            },
+            "source_ref": {
+              "row": 21477,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_TradeRouteYields"
+          },
+          {
+            "facts": {
+              "DistrictType": "DISTRICT_THANH",
+              "YieldChangeId": "District_Culture_Major"
+            },
+            "source_ref": {
+              "row": 21478,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "District_Adjacencies"
+          },
+          {
+            "facts": {
+              "AttackRange": "2",
+              "DistrictType": "DISTRICT_THANH"
+            },
+            "source_ref": {
+              "row": 21479,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Districts_XP2"
+          },
+          {
+            "facts": {
+              "CivilizationType": "CIVILIZATION_VIETNAM",
+              "TraitType": "TRAIT_CIVILIZATION_DISTRICT_THANH"
+            },
+            "source_ref": {
+              "row": 17257,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "CivilizationTraits"
+          },
+          {
+            "facts": {
+              "ModifierId": "THANH_TOURISM_CULTURE",
+              "ModifierType": "MODIFIER_PLAYER_DISTRICT_ADJUST_TOURISM_ADJACENCY_YIELD_MOFIFIER",
+              "SubjectRequirementSetId": "THANH_PLAYER_HAS_FLIGHT_REQUIREMENTS"
+            },
+            "source_ref": {
+              "row": 17287,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Modifiers"
+          },
+          {
+            "facts": {
+              "ModifierId": "THANH_TOURISM_CULTURE",
+              "Name": "Amount",
+              "Value": "100"
+            },
+            "source_ref": {
+              "row": 17288,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          },
+          {
+            "facts": {
+              "ModifierId": "THANH_TOURISM_CULTURE",
+              "Name": "YieldType",
+              "Value": "YIELD_CULTURE"
+            },
+            "source_ref": {
+              "row": 17289,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "ModifierArguments"
+          },
+          {
+            "facts": {
+              "Description": "LOC_DISTRICT_DISTRICT_CULTURE_MAJOR",
+              "ID": "District_Culture_Major",
+              "OtherDistrictAdjacent": "true",
+              "TilesRequired": "1",
+              "YieldChange": "2",
+              "YieldType": "YIELD_CULTURE"
+            },
+            "source_ref": {
+              "row": 21592,
+              "table": "InstalledRuleRows"
+            },
+            "source_scope": "installed_definition_catalog",
+            "table": "Adjacency_YieldChanges"
+          }
+        ],
+        "source_scope": "installed_definition_catalog"
+      },
+      "source_refs": [
+        {
+          "row": 17248,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 17255,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21474,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21475,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21476,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21477,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21478,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21479,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 17257,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 17287,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 17288,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 17289,
+          "table": "InstalledRuleRows"
+        },
+        {
+          "row": 21592,
+          "table": "InstalledRuleRows"
+        }
+      ],
+      "summary": {
+        "activation_verified": false,
+        "applicability": "RULESET_EXPANSION_2_xml_projection; current_session_and_action_unverified",
+        "applied": false,
+        "conditions_evaluated": false,
+        "description": "越南特色区域，替代“军营”。每与1个区域相邻，则+2 [ICON_CULTURE] 文化值。研究完“飞行”科技后，将获得与 [ICON_CULTURE] 文化值产量相等的 [ICON_TOURISM] 旅游业绩。此区域不需要人口、建造花费更低、无法建在市中心旁，不提供 [ICON_GreatPerson] 伟人点数，也并非特色区域。",
+        "entity_type": "Districts",
+        "name_fallbacks": {},
+        "ownership_verified": false,
+        "source_scope": "installed_definition_catalog"
       },
       "topic": "districts"
     },
