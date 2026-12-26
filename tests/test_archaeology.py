@@ -583,11 +583,13 @@ end
     assert 'EXCAVATED|' in asyncio.run(state.excavate_unit(196608))
     report = asyncio.run(state.get_artifact_choices())
     assert report.count('|home_archaeologists:196608,4915219|') == 2
+    assert report.count('conditional_digs:unknown|dig_capacity_basis:shared_unallocated') == 2
     for unit, digs, artifact, work in [(196608, 1, 8, 900), (4915219, 0, -1, -1)]:
         data = asyncio.run(state.get_unit_status(unit))['data']
         assert data['home_city'] == 65539 and data['home_archaeologists'] == [196608, 4915219]
         assert data['home_building'] == 20
         assert data['museum_free'] == 2 and data['museum_slots'] == 6
+        assert data['conditional_digs'] is None and data['dig_capacity_basis'] == 'shared_unallocated'
         assert data['artifact_index'] == artifact and data['carried_work'] == work
         assert data['session_digs'] == digs and data['remaining_digs'] is None
     assert 'ARTIFACT_CHOSEN|' in asyncio.run(state.choose_artifact(196608, 8, 1))
@@ -598,7 +600,7 @@ end
         assert data['remaining_digs'] is None
     conn.lua.execute('turn=42;peer.GetArchaeologyHomeCity=function()return 65540 end')
     data = asyncio.run(state.get_unit_status(196608))['data']
-    assert data['home_archaeologists'] == [196608]
+    assert data['home_archaeologists'] == [196608] and data['conditional_digs'] == 1
     assert data['remaining_digs'] is None
     assert conn.lua.eval('#submissions') == 2
 
@@ -691,15 +693,16 @@ def test_only_the_carried_ordinary_work_can_confirm_a_deposit(work, confirmed):
     assert conn.lua.eval('#submissions') == 1
 
 
-def test_third_deposit_preserves_confirmed_removal_on_same_turn_status_read():
+@pytest.mark.parametrize('initial,expand,expected', [(3, False, 3), (3, True, 8), (6, False, 6)])
+def test_solo_capacity_tracks_live_slots_pending_reservation_and_final_removal(initial, expand, expected):
     conn = ArchaeologyConn()
     state = GameState(conn)
     conn.lua.execute('''
 local b=city:GetBuildings()
 city.GetBuildings=function()return b end
-works={[0]=-1,[1]=-1,[2]=-1}
-b.GetNumGreatWorkSlots=function()return 3 end
-b.GetGreatWorkInSlot=function(_,_,slot)return works[slot] end
+works={}
+b.GetNumGreatWorkSlots=function()return capacity end
+b.GetGreatWorkInSlot=function(_,_,slot)return works[slot] or -1 end
 b.GetGreatWorkTypeFromIndex=function()return 5 end
 Game.GetGreatWorkPlayer=function()return selectedPlayer end
 u.GetGreatWorkIndex=function()return extracting and work or -1 end
@@ -708,22 +711,37 @@ function applyChoice()
  Events.GreatWorkCreated.Fire(0,u.id,city.x,city.y,20,work)
  if consume then removeUnit() end
 end''')
-    for slot, work in enumerate((65, 66, 70)):
-        conn.lua.execute(f'turn={186+slot};slot={slot};work={work};consume=slot==2;u.moves=2-slot')
+    capacity = initial
+    for dig in range(expected):
+        if expand and dig == 2:
+            conn.lua.execute('works={}')
+            capacity = 6
+        slot = dig - 2 if expand and dig >= 2 else dig
+        work = (65, 66, 70, 71, 72, 73, 74, 75)[dig]
+        conn.lua.execute(f'turn={min(186+dig, 188)};capacity={capacity};slot={slot};work={work};'
+                         'consume=slot==capacity-1;u.moves=math.max(0,2-slot)')
         data = asyncio.run(state.get_unit_status(196608))['data']
-        assert data['can_excavate_here'] is True and data['moves'] == 2-slot
+        assert data['can_excavate_here'] is True and data['moves'] == max(0, 2 - slot)
+        assert data['session_digs'] == dig and data['remaining_digs'] is None
+        assert data['conditional_digs'] == capacity - slot and data['pending_reserved'] == 0
+        assert data['dig_capacity_basis'] == 'solo_ordinary_no_other_museum_changes'
         assert 'EXCAVATED|' in asyncio.run(state.excavate_unit(196608))
+        pending = asyncio.run(state.get_unit_status(196608))['data']
+        assert pending['conditional_digs'] == capacity - slot - 1 and pending['pending_reserved'] == 1
+        assert pending['museum_free'] == capacity - slot and pending['remaining_digs'] is None
+        choices = asyncio.run(state.get_artifact_choices())
+        assert f'conditional_digs:{capacity-slot-1}|dig_capacity_basis:solo_ordinary_no_other_museum_changes|pending_reserved:1' in choices
         result = asyncio.run(state.choose_artifact(196608, 8, 1))
         assert f'|work:{work}|' in result and f'|slot:{slot}|' in result
-        assert ('unit_state:removed' if slot == 2 else 'unit_state:present') in result
+        assert ('unit_state:removed' if dig == expected - 1 else 'unit_state:present') in result
     assert asyncio.run(state.get_artifact_choices()) == 'NO_ARTIFACT_CHOICE'
     report = asyncio.run(state.get_unit_status(196608))
     assert report['status'] == 'partial'
     data = report['data']
     assert data['unit_state'] == 'removed' and data['can_excavate_here'] is False
-    assert data['session_digs'] == data['session_deposits'] == 3
+    assert data['session_digs'] == data['session_deposits'] == expected
     assert data['remaining_digs'] is None and 'remaining_digs' in report['unknown_fields']
-    assert conn.lua.eval('#submissions') == 6
+    assert conn.lua.eval('#submissions') == 2 * expected
 
 
 @pytest.mark.parametrize('change', [
@@ -740,3 +758,19 @@ def test_removed_status_requires_current_scope_and_both_absence_reads(change):
     else:
         conn.lua.execute(change)
     assert asyncio.run(state.get_unit_status(196608))['data'] is None
+
+
+@pytest.mark.parametrize('change', [
+    'extracting=true;artifact.Type=5', 'extracting=true;artifact.Type=6',
+    'extracting=true;Game.GetArtifactByIndex=nil', 'u.GetGreatWorkIndex=function()return 900 end',
+    'homeID=0', 'u.GetArchaeology=function()return nil end',
+    'units[196609]=setmetatable({id=196609,GetArchaeologyHomeCity=function()return nil end},{__index=u})',
+])
+def test_no_conditional_dig_count_for_hero_unknown_or_inconsistent_observations(change):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute(change)
+    data = asyncio.run(state.get_unit_status(196608))['data']
+    assert data['conditional_digs'] is None and data['pending_reserved'] is None
+    assert 'conditional_digs:unknown' in asyncio.run(state.get_artifact_choices())
+    assert conn.lua.eval('#submissions') == 0

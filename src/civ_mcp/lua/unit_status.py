@@ -22,7 +22,8 @@ _MOVEMENT = {"moves": "GetMovesRemaining", "movement_moves": "GetMovementMovesRe
              "max_moves": "GetMaxMoves", "formation_moves": "GetFormationMovesRemaining"}
 _FLAGS = {"ready": "IsReadyToMove", "entered_zoc": "HasMovedIntoZOC"}
 _ARCHAEOLOGY = {"home_city", "home_building", "home_archaeologists", "museum_free", "museum_slots",
-                "carried_work", "artifact_index", "can_excavate_here"}
+                "carried_work", "artifact_index", "can_excavate_here", "conditional_digs", "dig_capacity_basis",
+                "pending_reserved"}
 
 
 def build(unit_id: int) -> str:
@@ -72,15 +73,15 @@ local ok,data=pcall(function()
   return values
  end)
  if d.unit_type=="UNIT_ARCHAEOLOGIST" then
-  local facts=archaeologyFacts(d.owner,u,archaeologyHomes(d.owner))
+  local known,pending=pcall(selection,d.owner)
+  local facts=archaeologyFacts(d.owner,u,archaeologyHomes(d.owner),known,pending)
   d.home_city,d.home_building=facts.home_city or NULL,facts.home_building or NULL
   d.home_archaeologists=facts.home_archaeologists and A(facts.home_archaeologists) or NULL
   d.museum_free,d.museum_slots=facts.museum_free or NULL,facts.museum_slots or NULL
   d.carried_work,d.artifact_index=facts.carried_work or NULL,facts.artifact_index or NULL
-  d.can_excavate_here=observe(function()
-   return Players[d.owner]:GetUnits():GetNextExtractingArchaeologist()==nil
-    and canExcavate(u,GameInfo.UnitOperations.UNITOPERATION_EXCAVATE.Hash)
-  end)
+  d.can_excavate_here=facts.can_excavate_here==nil and NULL or facts.can_excavate_here
+  d.conditional_digs,d.pending_reserved=facts.conditional_digs or NULL,facts.pending_reserved or NULL
+  d.dig_capacity_basis=facts.dig_capacity_basis or NULL
  end
  local other=wUnit(d.owner,id,nil,true)
  assert(kind(other)==index and other:GetX()==d.x and other:GetY()==d.y
@@ -118,6 +119,10 @@ def parse(lines: list[str], unit_id: int) -> dict:
         elif field == "home_archaeologists":
             valid = (type(v) is list and all(type(a) is int and a >= 0 for a in v)
                      and unit_id in v and v == sorted(set(v)) and d["home_city"] is not None)
+        elif field == "dig_capacity_basis":
+            valid = v in ("solo_ordinary_no_other_museum_changes", "shared_unallocated")
+        elif field == "pending_reserved":
+            valid = type(v) is int and v in (0, 1)
         elif field in {"carried_work", "artifact_index"}:
             valid = type(v) is int and v >= -1
         elif field in _FLAGS or field == "can_excavate_here":
