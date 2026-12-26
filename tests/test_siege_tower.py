@@ -125,6 +125,14 @@ guard.GetOwner=owner;guard.GetX=x
     assert conn.lua.eval('#submissions') == 1
 
 
+def replace_guard(conn):
+    conn.lua.execute("""
+local newGuard={};for k,v in pairs(guard) do newGuard[k]=v end
+newGuard.id=196610;units[newGuard.id]=newGuard
+Events.UnitEnterFormation.Fire(0,tower.id,0,newGuard.id)
+""")
+
+
 @pytest.mark.parametrize('exit_observed', [True, False])
 def test_pending_link_cannot_be_confirmed_after_an_unrelated_relink(tower_pair, exit_observed):
     conn, game = tower_pair
@@ -132,12 +140,76 @@ def test_pending_link_cannot_be_confirmed_after_an_unrelated_relink(tower_pair, 
     assert 'OUTCOME_UNKNOWN' in asyncio.run(game.change_unit_formation(196608, 'link', 196609))
     if exit_observed:
         conn.lua.execute('Events.UnitExitFormation.Fire(0,tower.id,0,guard.id)')
-    conn.lua.execute("""
-local newGuard={};for k,v in pairs(guard) do newGuard[k]=v end
-newGuard.id=196610;units[newGuard.id]=newGuard
-Events.UnitEnterFormation.Fire(0,tower.id,0,newGuard.id)
-""")
+    replace_guard(conn)
     assert asyncio.run(game.get_unit_formations(196609))['data']['escort_partner']['id'] == 196610
     assert asyncio.run(game.get_unit_formations(196608))['data']['escort_partner'] is None
     assert 'OUTCOME_UNKNOWN' in asyncio.run(game.change_unit_formation(196608, 'link', 196609))
     assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('change', ['none', 'exit', 'switch', 'switch_only', 'rejoin', 'remove', 'unrelated'])
+def test_lost_confirmation_requires_the_same_uninterrupted_escort(tower_pair, change):
+    conn, game = tower_pair
+    execute = conn.execute_write
+    dropped = []
+
+    async def lose_first_confirmation(code):
+        rows = await execute(code)
+        if not dropped and any(row.startswith('UNIT_FORMATION_CONFIRMED|') for row in rows):
+            dropped.append(True)
+            raise OSError('lost formation confirmation')
+        return rows
+
+    conn.execute_write = lose_first_confirmation
+    assert 'OUTCOME_UNKNOWN' in asyncio.run(game.change_unit_formation(196608, 'link', 196609))
+    assert dropped and game.pending_action_summary is not None
+    if change in ('exit', 'switch', 'rejoin'):
+        conn.lua.execute('Events.UnitExitFormation.Fire(0,tower.id,0,guard.id)')
+    if change in ('switch', 'switch_only'):
+        replace_guard(conn)
+    elif change == 'rejoin':
+        conn.lua.execute('Events.UnitEnterFormation.Fire(0,tower.id,0,guard.id)')
+    elif change == 'remove':
+        conn.lua.execute('Events.UnitRemovedFromMap.Fire(0,guard.id)')
+    elif change == 'unrelated':
+        conn.lua.execute('Events.UnitExitFormation.Fire(1,tower.id,1,guard.id)')
+    partner = asyncio.run(game.get_unit_formations(196609))['data']['escort_partner']
+    expected_partner = {'exit': None, 'switch': 196610, 'switch_only': 196610, 'remove': None}.get(change, 196608)
+    assert (partner and partner['id']) == expected_partner
+    result = asyncio.run(game.change_unit_formation(196608, 'link', 196609))
+    if change in ('none', 'unrelated'):
+        assert result == 'FORMATION_CONFIRMED|link|unit:196608'
+        assert game.pending_action_summary is None
+    else:
+        assert 'OUTCOME_UNKNOWN' in result
+        assert game.pending_action_summary is not None
+    assert conn.lua.eval('#submissions') == 1
+
+
+@pytest.mark.parametrize('interrupted', [True, False])
+def test_escort_listeners_return_to_the_read_only_baseline(tower_pair, interrupted):
+    conn, game = tower_pair
+    conn.lua.execute("""
+listeners={}
+for name,ev in pairs(Events) do
+ local add,remove=ev.Add,ev.Remove
+ ev.Add=function(h) listeners[h]=name;return add(h) end
+ ev.Remove=function(h) listeners[h]=nil;return remove(h) end
+end
+function countListeners()
+ local n=0;for _ in pairs(listeners) do n=n+1 end;return n
+end
+""")
+    asyncio.run(game.get_unit_formations(196609))
+    baseline = conn.lua.eval('countListeners()')
+    assert baseline > 0
+    conn.lose_reply = interrupted
+    result = asyncio.run(game.change_unit_formation(196608, 'link', 196609))
+    if interrupted:
+        assert 'OUTCOME_UNKNOWN' in result
+        conn.lua.execute('Events.UnitExitFormation.Fire(0,tower.id,0,guard.id)')
+        assert 'OUTCOME_UNKNOWN' in asyncio.run(game.change_unit_formation(196608, 'link', 196609))
+    else:
+        assert 'FORMATION_CONFIRMED' in result
+    asyncio.run(game.get_unit_formations(196609))
+    assert conn.lua.eval('countListeners()') == baseline

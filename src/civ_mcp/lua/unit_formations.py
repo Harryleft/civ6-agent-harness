@@ -318,7 +318,15 @@ local ok,survivor=pcall(function()
   assert(actor:GetMilitaryFormation()==r.actor.military and other:GetMilitaryFormation()==r.target.military)
   local expected=math.max(1,r.actor.count)+math.max(1,r.target.count)
   assert(actor:GetFormationUnitCount()==expected and other:GetFormationUnitCount()==expected and actor:GetX()==other:GetX() and actor:GetY()==other:GetY())
-  assert(sameScope(r));return r.actor.id
+  assert(sameScope(r))
+  local pair=__civmcpEscorts and __civmcpEscorts.partners[r.actor.id]
+  if r.confirmed then
+   assert(pair and pair==r.confirmedPair,"ESCORT_CHANGED")
+  else
+   r.confirmed=true
+   if pair and pair.id==r.target.id and pair.turn==r.turn then r.confirmedPair=pair end
+  end
+  return r.actor.id
  elseif r.action=="unlink"then
   assert(actor and r.linked and actor:GetMilitaryFormation()==r.actor.military);local count=actor:GetFormationUnitCount();assert(scopeIndex(count) and count<=1);assert(sameScope(r));return r.actor.id
  else
@@ -328,7 +336,8 @@ local ok,survivor=pcall(function()
   assert(sameScope(r));return survivor:GetID()
  end
 end)
-if ok then wRetire(r);print("UNIT_FORMATION_CONFIRMED|{token}|{unit_id}|{action}|"..r.actor.id.."|"..(r.target and tostring(r.target.id) or "-").."|"..survivor)
+if r and (ok or r.invalid) then wRetire(r);r.handlers={{}} end
+if ok then print("UNIT_FORMATION_CONFIRMED|{token}|{unit_id}|{action}|"..r.actor.id.."|"..(r.target and tostring(r.target.id) or "-").."|"..survivor)
 else print("UNIT_FORMATION_OBSERVED|{token}|UNKNOWN")end''', _CTX)
 
 
