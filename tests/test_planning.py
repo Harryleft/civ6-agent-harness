@@ -753,3 +753,60 @@ def test_native_project_limit_or_starting_stock_is_shared(name, limit, stock):
     assert set(plan["proven_best"]) == {"produce:PROJECT:"+name, "produce:UNIT:UNIT_BUILDER"}
     prefs["caps"] = {name: 0}
     assert planning.optimize(frame, preferences=prefs)["upper"] == 2
+
+
+def laser_frame(stock):
+    frame = Egypt().read()
+    sections = frame["sections"]
+    sections["victory"]["data"]["players"][0].update(science_vp=1, science_vp_needed=31, science_rate=1)
+    for cid in (65536, 131073):
+        row = next(i for i in sections[f"production_{cid}"]["data"] if i["category"] == "PROJECT")
+        row.update(item_name="PROJECT_ORBITAL_LASER", turns=6, can_produce=True, production_progress=0,
+                   strategic_cost=dict(resource="RESOURCE_ALUMINUM", amount=30, available=stock))
+        sections[f"production_{cid}"]["data"] = [row]
+    return frame
+
+
+@pytest.mark.parametrize("stock,arrival,stations", [(0, 30, 0), (30, 18, 1), (60, 14, 2)])
+def test_science_window_uses_the_same_aluminum_as_production(stock, arrival, stations):
+    prefs = dict(replan=True, horizon=14, values={"PROJECT_ORBITAL_LASER": 10})
+    result = planning.optimize(laser_frame(stock), preferences=prefs)
+    window = result["context"]["science"]
+    assert window["lower"] == window["upper"] == arrival
+    assert window["min_stations_for_earliest"] == len(window["for_earliest"]) == len(result["first_decisions"]) == stations
+    assert window["min_stations_for_horizon"] == (2 if stock == 60 else None)
+
+
+def test_science_window_can_save_aluminum_for_the_city_without_a_good_fallback():
+    frame = laser_frame(30)
+    for cid, turns in ((65536, 7), (131073, 19)):
+        rows = frame["sections"][f"production_{cid}"]["data"]
+        rows.append(dict(rows[0], item_name="PROJECT_TERRESTRIAL_LASER", turns=turns, strategic_cost=None))
+    window = planning.optimize(frame, preferences=dict(horizon=15))["context"]["science"]
+    assert window["lower"] == window["upper"] == 15 and window["min_stations_for_horizon"] == 2
+    assert window["for_earliest"] == [
+        dict(eta=6, city_id=131073, project="PROJECT_ORBITAL_LASER"),
+        dict(eta=7, city_id=65536, project="PROJECT_TERRESTRIAL_LASER"),
+    ]
+    assert "power" in window["caution"]
+
+
+@pytest.mark.parametrize("active", [False, True])
+def test_science_window_does_not_charge_aluminum_again_for_work_underway(active):
+    frame = laser_frame(0)
+    sections = frame["sections"]
+    if active:
+        sections["cities"]["data"]["cities"][0].update(currently_building="PROJECT_ORBITAL_LASER", production_turns_left=6)
+    else:
+        sections["production_65536"]["data"][0]["production_progress"] = 4
+    window = planning.optimize(frame)["context"]["science"]
+    assert window["lower"] == window["upper"] == 18
+    assert window["for_earliest"] == [dict(eta=6, city_id=65536, project="PROJECT_ORBITAL_LASER")]
+
+
+def test_science_window_labels_unknown_aluminum_as_an_optimistic_assumption():
+    frame = laser_frame(None)
+    del frame["sections"]["production_65536"]["data"][0]["strategic_cost"]
+    window = planning.optimize(frame)["context"]["science"]
+    assert window["lower"] == window["upper"] == 14
+    assert "aluminum" in window["caution"] and "optimistic" in window["caution"]
