@@ -710,6 +710,14 @@ end
         report = await self._guarded_report(lambda: unit_status.build(unit_id),
                                             lambda rows: unit_status.parse(rows, unit_id), state="InGame")
         data = report["data"]
+        if data and data["unit_type"] == "UNIT_SCOUT":
+            operation = await self._guarded_report(lambda: unit_status.build_scout_operation(data),
+                                                   lambda rows: unit_status.parse_scout_operation(rows, data),
+                                                   state="GameCore_Tuner")
+            data["auto_exploring"] = operation.get("auto_exploring")
+            if data["auto_exploring"] is None:
+                report["unknown_fields"].append("auto_exploring")
+                report["status"] = "partial"
         if data and data["unit_type"] == "UNIT_ARCHAEOLOGIST":
             self._observe_unit_history(_ActionScope(data["civ"], data["seed"], data["turn"], data["owner"]))
             data.update(self._archaeology_history.counts(unit_id))

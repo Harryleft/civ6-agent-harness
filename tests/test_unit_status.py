@@ -1,10 +1,12 @@
 """Single-unit observations against an isolated native UI."""
 import asyncio
+import json
 
 import pytest
 
 from civ_api import GameState
 from test_unit_promotion_candidates import PromotionReadConn
+from test_unit_tasks import TaskConn
 
 
 def observe(patch="", requested=1441796):
@@ -59,3 +61,97 @@ def test_ability_list_is_complete_or_unknown(values, expected):
 @pytest.mark.parametrize("requested", [True, -1, 0.5, "4", 2**64])
 def test_bad_id_does_not_send_a_query(requested):
     assert observe(requested=requested)["status"] == "error"
+
+
+class ScoutConn(TaskConn):
+    def __init__(self):
+        super().__init__()
+        self.lua.execute("""
+GameInfo.Units={[1]={UnitType="UNIT_SCOUT"}}
+u.GetType=function() return 1 end
+u.IsAutomated=function() return false end
+""")
+        self.core = PromotionReadConn("""
+turn,seed,fullid,x,y=41,719665280,196608,19,17
+GameInfo.Units[7].UnitType="UNIT_SCOUT"
+GameInfo.UnitOperations={UNITOPERATION_AUTOMATE_EXPLORE={Hash=-1676983098,Index=1}}
+unit.GetType=unit.GetUnitType
+unit.GetOperationType=function() return op end
+unit.HasPendingOperations=function() return pending end
+op,pending=-1,false
+Players={[0]={GetUnits=function() return {FindID=function(_,id) assert(id==196608);return unit end} end}}
+""")
+
+    async def execute_in_named_state(self, context, source):
+        if context == "InGame":
+            return await self.execute_write(source)
+        assert context == "GameCore_Tuner"
+        self.core.rows.clear()
+        self.core.lua.execute(source)
+        return list(self.core.rows)
+
+
+def test_scout_active_operation_is_read_each_turn_independently_of_request_and_position():
+    conn = ScoutConn()
+    state = GameState(conn)
+
+    def active():
+        report = asyncio.run(state.get_unit_status(196608))
+        assert "auto_exploring" not in report["unknown_fields"]
+        return report["data"]["auto_exploring"]
+
+    assert active() is False
+    assert "request accepted" in asyncio.run(state.automate_explore(196608))
+    assert active() is False
+    conn.lua.execute("u.GetX=function() return 22 end;u.moves=0")
+    conn.core.lua.execute("x=22;op=-1676983098;pending=true")
+    assert active() is True
+    conn.lua.execute("turn=42")
+    conn.core.lua.execute("turn=42;GameInfo.UnitOperations.UNITOPERATION_AUTOMATE_EXPLORE.Hash=27;op=27")
+    assert active() is True
+    conn.core.lua.execute("op=10;GameInfo.UnitOperations[10]={Hash=10,OperationType='UNITOPERATION_MOVE_TO'}")
+    assert active() is False
+    conn.core.lua.execute("op=-1;pending=false")
+    assert active() is False
+    assert conn.lua.eval("#submissions") == 1 and conn.core.lua.eval("writes") == 0
+
+
+@pytest.mark.parametrize("change", [
+    "op=-1", "pending=false", "pending=1", "op=nil", "op=1", "op='-1676983098'",
+    "unit.GetOperationType=nil", "unit.HasPendingOperations=function() error('busy') end",
+    "turn=42", "seed=123", "owner=1", "fullid=262144", "x=20", "y=18",
+    "Game.GetLocalPlayer=function() return 1 end",
+    "PlayerConfigurations[0].GetCivilizationTypeName=function()return 'CIVILIZATION_CHINA' end",
+    "GameInfo.Units[7].UnitType='UNIT_SKIRMISHER'",
+    "unit.GetOperationType=function()turn=42;return op end",
+    "unit.HasPendingOperations=function() fullid=262144;return true end",
+])
+def test_scout_operation_conflict_or_changed_identity_preserves_only_ui_facts(change):
+    conn = ScoutConn()
+    conn.core.lua.execute("op=-1676983098;pending=true;" + change)
+    report = asyncio.run(GameState(conn).get_unit_status(196608))
+    assert report["status"] == "partial" and report["data"]["unit_id"] == 196608
+    assert report["data"]["auto_exploring"] is None and "auto_exploring" in report["unknown_fields"]
+    assert conn.lua.eval("#submissions") == conn.core.lua.eval("writes") == 0
+
+
+@pytest.mark.parametrize("failure", ["disconnected", "duplicate", "wrong_turn", "wrong_id", "non_boolean"])
+def test_scout_unavailable_or_unbound_core_reply_does_not_override_the_ui_report(failure):
+    class DamagedReply(ScoutConn):
+        async def execute_in_named_state(self, context, source):
+            rows = await super().execute_in_named_state(context, source)
+            if context != "GameCore_Tuner":
+                return rows
+            if failure == "disconnected":
+                raise OSError("core unavailable")
+            if failure == "duplicate":
+                return rows + rows
+            payload = json.loads(rows[0].split("|", 1)[1])
+            key, value = {"wrong_turn": ("turn", 40), "wrong_id": ("unit_id", 0),
+                          "non_boolean": ("auto_exploring", 1)}[failure]
+            payload[key] = value
+            return ["SCOUT_OPERATION|" + json.dumps(payload)]
+
+    report = asyncio.run(GameState(DamagedReply()).get_unit_status(196608))
+    assert report["status"] == "partial" and report["data"]["turn"] == 41
+    assert report["data"]["auto_exploring"] is None and "auto_exploring" in report["unknown_fields"]

@@ -3,7 +3,7 @@ import re
 
 from civ_mcp.lua._json_wire import LUA_JSON, decode_frame
 from civ_mcp.lua._query_lib import LUA_DENSE_LEN, end_lua
-from civ_mcp.lua._witness import W_CORE
+from civ_mcp.lua._witness import W_CORE, j
 
 
 # Keep a failed expansion-only getter independent of the rest of the panel.
@@ -97,3 +97,39 @@ def parse(lines: list[str], unit_id: int) -> dict:
             raise ValueError(f"Malformed unit status field {field}")
     missing = sorted(k for k in optional if d[k] is None)
     return {"status": "partial" if missing else "ok", "data": d, "unknown_fields": missing}
+
+
+def build_scout_operation(data: dict) -> str:
+    return end_lua(W_CORE + LUA_JSON + f'''
+local r={{owner={data["owner"]},civ={j(data["civ"])},seed={data["seed"]},turn={data["turn"]},
+ unit_id={data["unit_id"]},unit_type="UNIT_SCOUT",x={data["x"]},y={data["y"]}}}
+local function scout()
+ assert(sameScope(r))
+ local u=Players[r.owner]:GetUnits():FindID(r.unit_id)
+ assert(u:GetOwner()==r.owner and u:GetID()==r.unit_id and GameInfo.Units[u:GetType()].UnitType==r.unit_type)
+ assert(u:GetX()==r.x and u:GetY()==r.y)
+ return u
+end
+local ok=pcall(function()
+ local u=scout()
+ local explore=wInt(GameInfo.UnitOperations.UNITOPERATION_AUTOMATE_EXPLORE.Hash)
+ local operation=wInt(u:GetOperationType())
+ local pending=wBool(u:HasPendingOperations())
+ assert(explore~=-1 and pending==(operation~=-1))
+ if pending and operation~=explore then
+  assert(GameInfo.UnitOperations[operation].Hash==operation)
+ end
+ r.auto_exploring=operation==explore
+ scout()
+end)
+if ok then print("SCOUT_OPERATION|"..encode(r)) else print("ERR:SCOUT_OPERATION_UNKNOWN") end
+''')
+
+
+def parse_scout_operation(lines: list[str], data: dict) -> dict:
+    result = decode_frame(lines, "SCOUT_OPERATION")
+    identity = {k: data[k] for k in ("owner", "civ", "seed", "turn", "unit_id", "unit_type", "x", "y")}
+    if (type(result) is not dict or type(result.get("auto_exploring")) is not bool
+            or any(type(result.get(k)) is not type(v) or result[k] != v for k, v in identity.items())):
+        raise ValueError("Scout operation or identity unavailable")
+    return {"auto_exploring": result["auto_exploring"]}
