@@ -17,7 +17,7 @@ def observations():
     yield "CY251", capture()
     for path in [EIFFEL, *sorted(SAMPLE.parent.glob("domain-*.json")),
                  *(SAMPLE.with_name(f"{name}-mali.json") for name in ("ballot", "branch", "geneva", "two-routes", "voting", "reverse", "terminal"))]:
-        for entry in json.loads(path.read_text()):
+        for entry in json.loads(path.read_text(encoding="utf-8")):
             yield entry["source"], entry["frames"]
 
 

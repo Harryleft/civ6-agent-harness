@@ -254,7 +254,7 @@ def voting_lines():
     import json
     from test_domain_transitions import VOTING
 
-    point = json.loads(VOTING.read_text())[-1]
+    point = json.loads(VOTING.read_text(encoding="utf-8"))[-1]
     assert point["source"] == "EZ280"
     lines = point["frames"]["congress"]
     token, = {l.split("|")[1] for l in lines if l.startswith("WC_BALLOT|")}
@@ -330,7 +330,7 @@ def test_numeric_duplicate_with_broken_width_cannot_certify_diplomatic_points(da
     from civ_api import lua
     from test_domain_batch import SAMPLE, CITIES, readers, unpack
 
-    _, frames = unpack(SAMPLE.with_name("CT94.txt").read_text(), readers(CITIES))
+    _, frames = unpack(SAMPLE.with_name("CT94.txt").read_text(encoding="utf-8"), readers(CITIES))
     lines = frames["congress"]
     row, = [l for l in lines if l.startswith("WC_NUMERIC|")]
     lines.append(row.rsplit("|", 1)[0] if damage == "cut" else row + "|1")

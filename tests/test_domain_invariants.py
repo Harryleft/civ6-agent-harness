@@ -108,7 +108,7 @@ def audit(key, lines):
 
 
 def capture():
-    scope, frames = unpack(SAMPLE.with_name("CY251.txt").read_text(), readers(CITIES))
+    scope, frames = unpack(SAMPLE.with_name("CY251.txt").read_text(encoding="utf-8"), readers(CITIES))
     assert scope == (("CIVILIZATION_GRAN_COLOMBIA", -435812224, 0), 227)
     return frames
 
@@ -136,7 +136,7 @@ def test_same_size_corruptions_are_rejected(key):
 def test_transfer_rejects_contradictory_choices(source, key, tag, pos, value):
     from test_domain_batch import replace_json
 
-    points = json.loads(SAMPLE.with_name("domain-transfer.json").read_text())
+    points = json.loads(SAMPLE.with_name("domain-transfer.json").read_text(encoding="utf-8"))
     lines, = [p["frames"][key] for p in points if p["source"] == source]
     parse = readers([], [1], routes=True)[key][1]
     parse(lines)

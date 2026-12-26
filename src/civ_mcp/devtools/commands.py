@@ -123,7 +123,7 @@ _SPECS: dict[str, tuple] = {
                 (_EU, *(() if n == "unlink" else (_E("target_unit_id"),))), {"action": n}) for n in ("link", "unlink", "corps", "army"))),
     "city": (("list", "get_cities", "Read owned city IDs/status and each city's native majority religion; pressure is separate."),
              ("workforce", "get_city_workforce", "Read native working/locked citizens, plot capacity and yields for one city; no assignments.", (_ECID, _A("--view", choices=_VIEW3, default=S))),
-             *((n, t, d, (_A("city_id", nargs="?", type=int, default=S), _A("--view", choices=_VIEW3, default=S))) for n, t, d in (
+             *((n, t, d, (_A("city_id", nargs="?", type=int), _A("--view", choices=_VIEW3, default=S))) for n, t, d in (
                  ("growth", "get_city_growth", "Explain native growth turns, housing/amenities and modifier units; no city ID reads all owned cities."),
                  ("yields", "get_city_yields", "Read built-district native yields and current Rationalism conditions; no city ID reads all owned cities."))),
              ("production", "get_city_production", "Read production and currency-specific purchase prices, eligibility and reasons.", (_ECID, _A("--item-type", choices=("UNIT", "BUILDING"), default=S), _A("--item", dest="item_name", default=S, help="Inspect this exact item, including currently unavailable items; pair with --item-type"), _A("--view", choices=("brief", "structured"), default=S))),
@@ -215,7 +215,7 @@ def domain_parser(group: str):
                 for f in spec.required: target.add_argument(f, **({"type": int} if f.startswith("target_") else {}))
                 if item[2] == "improve": add_specs(target, (_COORDS,))
                 elif spec.optional_coordinates:
-                    for f in ("target_x", "target_y"): target.add_argument(f, type=int, nargs="?", default=S, help="Expected visible city coordinate; supply both coordinates")
+                    for f in ("target_x", "target_y"): target.add_argument(f, type=int, nargs="?", help="Expected visible city coordinate; supply both coordinates")
             else: target.add_argument(*item[0], **item[1])
 
     for name, target, desc, *rest in _SPECS[group]:
@@ -295,7 +295,11 @@ def _plan_inputs(values: dict) -> dict:
 def parse_command(line: str) -> Intent:
     try: words = shlex.split(line)
     except ValueError as exc: raise CommandError("INVALID_DEBUG_ARGUMENT", str(exc), hint="Close the quoted argument; use double quotes around names with spaces. No shell expansion is performed.") from exc
+    # 可选位置参数用 None 表示缺省，避免 argparse 把字符串哨兵交给 int 转换。
     values = vars(domain_parser(words[0]).parse_args(words[1:]))
+    for key in ("city_id", "target_x", "target_y"):
+        if key in values and values[key] is None:
+            del values[key]
     tool, dry_run, execute = values.pop("tool"), values.pop("dry_run", False), values.pop("execute", False)
     if tool == "restart_run": dry_run, values["abandon_current_run"] = not execute, True
     changes, since, preferences = False, None, None

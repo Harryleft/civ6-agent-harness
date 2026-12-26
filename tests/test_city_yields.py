@@ -15,7 +15,7 @@ from test_server import make_ctx
 
 @lru_cache
 def rationalism_rows():
-    cards = json.loads((Path(__file__).resolve().parents[1] / 'civ6_knowledge/rules/economy.json').read_text())
+    cards = json.loads((Path(__file__).resolve().parents[1] / 'civ6_knowledge/rules/economy.json').read_text(encoding='utf-8'))
     # Use the committed rule graph as native adapter input, never the product's
     # predicate implementation. Boundary cases below change the current rows.
     entries = cards['cards']

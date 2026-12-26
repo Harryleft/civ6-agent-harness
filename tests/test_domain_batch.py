@@ -102,7 +102,7 @@ CITIES = [65536, 131073, 196610]
 
 
 def sample():
-    return unpack(SAMPLE.read_text(), readers(CITIES))[1]
+    return unpack(SAMPLE.read_text(encoding="utf-8"), readers(CITIES))[1]
 
 
 def replace_json(rows, change):
@@ -225,7 +225,7 @@ def test_egypt_directed_trade_and_repair_transition():
     selected = readers([*CITIES, 262147], [1, 2, 3])
     snapshots = []
     for turn, file in [(213, "DJ151.txt"), (214, "DL156.txt")]:
-        scope, frames = unpack(SAMPLE.with_name(file).read_text(), selected)
+        scope, frames = unpack(SAMPLE.with_name(file).read_text(encoding="utf-8"), selected)
         assert scope == (("CIVILIZATION_EGYPT", 54122368, 0), turn)
         values = parse_sections(selected, frames)
         check_shared_facts(values)
@@ -252,7 +252,7 @@ def test_egypt_directed_trade_and_repair_transition():
 
 
 def verify(path, cities, first, repeats, packed, partners=(), json_call=False, routes=False, governors=False, queues=False):
-    events = {e["sequence"]: e for e in map(json.loads, path.read_text().splitlines())}
+    events = {e["sequence"]: e for e in map(json.loads, path.read_text(encoding="utf-8").splitlines())}
     selected = readers(cities, partners, routes=routes, governors=governors, queues=queues)
     scope, oracle, singles = None, {}, {}
     stride = 3 if json_call else 4
@@ -381,7 +381,7 @@ def test_congress_never_invents_resolution_outcomes(field, value):
 
 def test_post_congress_live_snapshot_rejects_every_single_record_loss_or_repeat():
     selected = readers(CITIES)
-    scope, frames = unpack(SAMPLE.with_name("CT94.txt").read_text(), selected)
+    scope, frames = unpack(SAMPLE.with_name("CT94.txt").read_text(encoding="utf-8"), selected)
     assert scope == (("CIVILIZATION_GRAN_COLOMBIA", -435812224, 0), 223)
     parsed = parse_sections(selected, frames)
     assert len(parsed["spies"]) == 3 and parsed["spies"][0].holder == 0
@@ -400,7 +400,7 @@ def test_post_congress_live_snapshot_rejects_every_single_record_loss_or_repeat(
     ("proposal_missing", "MATCH", 3),
 ])
 def test_diplomatic_points_combine_dedicated_resolution_and_all_winning_votes(damage, expected, bonus):
-    _, frames = unpack(SAMPLE.with_name("CT94.txt").read_text(), readers(CITIES))
+    _, frames = unpack(SAMPLE.with_name("CT94.txt").read_text(encoding="utf-8"), readers(CITIES))
     lines = frames['congress']
     token = next(row.split('|')[1] for row in lines if row.startswith("WC_NUMERIC|"))
     target = next(row for row in lines if row.startswith('WC_TARGET|') and '|1231809326|' in row)
@@ -444,7 +444,7 @@ if __name__ == "__main__":
 
 
 def test_queue_probe_rejects_missing_cities_and_preserves_unknown_orders():
-    points = json.loads(SAMPLE.with_name("domain-mali-queues.json").read_text())
+    points = json.loads(SAMPLE.with_name("domain-mali-queues.json").read_text(encoding="utf-8"))
     frame = next(p["frames"]["queues"] for p in points if p["source"] == "EC813")
     assert exercise({"queues": frame}) == {"queues": 8}
     queues = read_queues(frame)
@@ -459,7 +459,7 @@ def test_queue_probe_rejects_missing_cities_and_preserves_unknown_orders():
     ('["SPY_OWNER",0]', '["SPY_OWNER",1]'),
 ])
 def test_scope_cannot_be_overridden_by_a_single_clean_footer(old, new):
-    report = SAMPLE.with_name("CY251.txt").read_text()
+    report = SAMPLE.with_name("CY251.txt").read_text(encoding="utf-8")
     assert old in report
     with pytest.raises(ValueError):
         unpack(report.replace(old, new, 1), readers(CITIES))

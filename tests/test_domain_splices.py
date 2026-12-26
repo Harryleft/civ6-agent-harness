@@ -10,7 +10,7 @@ from test_domain_transitions import AMANI, EGYPT_CITIES, PARTNERS, TRANSFER
 
 
 def observations():
-    points = [point for path in (AMANI, TRANSFER) for point in json.loads(path.read_text())]
+    points = [point for path in (AMANI, TRANSFER) for point in json.loads(path.read_text(encoding="utf-8"))]
     assert all(p["world"] == ["CIVILIZATION_EGYPT", 54122368, 0] for p in points)
     return {p["source"]: p["frames"] for p in points}
 

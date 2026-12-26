@@ -35,17 +35,15 @@ def test_public_readmes_link_to_each_other_and_setup():
 def test_only_public_guides_and_historical_evidence_in_inventoried_directories():
     guides = set(POLICY["public_guides"])
     historical = tuple(POLICY["historical_markdown_prefixes"])
-    unexpected = []
-    for directory in POLICY["inventoried_directories"]:
-        base = ROOT / directory
-        if not base.exists():
-            continue
-        for path in base.rglob("*"):
-            if path.suffix not in {".md", ".mdc"} or not (path.is_file() or path.is_symlink()):
-                continue
-            relative = path.relative_to(ROOT).as_posix()
-            if relative not in guides and not relative.startswith(historical):
-                unexpected.append(relative)
+    # 同时检查已跟踪和待提交的文档，排除 Git 忽略的本地工作记录。
+    files = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+         "--", *POLICY["inventoried_directories"]], cwd=ROOT,
+    ).decode("utf-8")
+    unexpected = [
+        name for name in files.split("\0")
+        if name.endswith((".md", ".mdc")) and name not in guides and not name.startswith(historical)
+    ]
     assert unexpected == []
 
 

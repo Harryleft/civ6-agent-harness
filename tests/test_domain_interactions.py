@@ -14,7 +14,7 @@ def observations(*, late=False):
     # Different projections keep different production items. Do not mistake an
     # omitted item from another sample for a change in production eligibility.
     paths = (FLOOD,) if late else (INDONESIA, SESSION)
-    samples = [p for path in paths for p in json.loads(path.read_text())]
+    samples = [p for path in paths for p in json.loads(path.read_text(encoding="utf-8"))]
     assert all(p["world"] == ["CIVILIZATION_INDONESIA", 2064122368, 0] for p in samples)
     return {p["source"]: p["frames"] for p in samples}
 
@@ -186,6 +186,6 @@ def test_new_production_and_spy_combination_observed_in_later_live_game():
 
     earlier = observations()
     known = {pair(rows) for rows in earlier.values()}
-    later = {p["source"]: pair(p["frames"]) for p in json.loads(RETURN.read_text())}
+    later = {p["source"]: pair(p["frames"]) for p in json.loads(RETURN.read_text(encoding="utf-8"))}
     assert later["DV195"] not in known
     assert any(spies == later["DV195"][0] for spies, _ in known)

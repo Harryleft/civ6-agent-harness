@@ -34,7 +34,7 @@ def test_installed_runtime_uses_bundled_reader_with_external_data(monkeypatch, t
 def test_all_readers_reject_the_same_invalid_source(monkeypatch, tmp_path, corruption):
     root = build(tmp_path)
     path = root / 'manifest.json'
-    manifest = json.loads(path.read_text())
+    manifest = json.loads(path.read_text(encoding='utf-8'))
     if corruption in {'manifest_schema', 'manifest_boolean_version'}:
         manifest['schema_version'] = 999 if corruption == 'manifest_schema' else True
     elif corruption == 'profile':
@@ -48,7 +48,7 @@ def test_all_readers_reject_the_same_invalid_source(monkeypatch, tmp_path, corru
     else:
         snapshot = corruption in {'snapshot_schema', 'snapshot_float_version'}
         relative = 'sources/snapshot.json' if snapshot else 'rules/technologies.json'
-        content = json.loads((root / relative).read_text())
+        content = json.loads((root / relative).read_text(encoding='utf-8'))
         if corruption == 'duplicate_id':
             content['cards'].append(content['cards'][0])
         else:

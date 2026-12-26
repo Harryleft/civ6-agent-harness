@@ -6,7 +6,8 @@ if [ -x .venv/bin/python ]; then
 elif [ -x .venv/Scripts/python.exe ]; then
     exec .venv/Scripts/python.exe scripts/runtime_lint.py --staged
 fi
-if command -v python3 >/dev/null 2>&1; then
+# Windows 的应用执行别名可被找到，但不一定有可运行的解释器。
+if python3 --version >/dev/null 2>&1; then
     exec python3 scripts/runtime_lint.py --staged
 fi
 exec python scripts/runtime_lint.py --staged

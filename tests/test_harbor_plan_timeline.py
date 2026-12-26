@@ -81,7 +81,7 @@ def reorder(root):
     count = 0
     indexed = {}
     for path in (BASE / "live-receipts.jsonl", BASE / "live-followup.jsonl"):
-        for row in map(json.loads, path.read_text().splitlines()):
+        for row in map(json.loads, path.read_text(encoding="utf-8").splitlines()):
             if row.get("tool") == "get_decision_context" and row["disposition"] == "ready":
                 indexed.setdefault(row["session"], {})[row["sequence"]] = row["raw_line_sha256"]
     for key, entries in indexed.items():

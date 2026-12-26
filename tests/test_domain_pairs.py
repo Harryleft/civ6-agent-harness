@@ -95,13 +95,13 @@ def facts(key, value, lines, buildings=()):
 
 def timelines(*, terminal=False):
     for path in sorted(SAMPLE.parent.glob("domain-*.json")):
-        points = json.loads(path.read_text())
+        points = json.loads(path.read_text(encoding="utf-8"))
         assert len({tuple(p["world"]) for p in points}) == 1
         assert all(a["turn"] <= b["turn"] for a, b in zip(points, points[1:])), path
         if terminal and path.name == "domain-mali-spain.json":
             # ES10 and ES22 bracket this sample with native defeat receipts.
             # Do not infer completion from turn count or an old unmarked report.
-            final, = json.loads(path.with_name("terminal-mali.json").read_text())
+            final, = json.loads(path.with_name("terminal-mali.json").read_text(encoding="utf-8"))
             assert final["source"] == "ES15" and final["world"] == points[-1]["world"]
             assert final["turn"] > points[-1]["turn"]
             points.append(dict(final, final=True))
@@ -110,7 +110,7 @@ def timelines(*, terminal=False):
         # Same world, different checkpoint branches. Never pair a donor from
         # the T237 ballot replay with a target in the separate T250 reload.
         for name in ("ballot-mali.json", "branch-mali.json", "geneva-mali.json", "two-routes-mali.json", "eiffel-egypt.json"):
-            points = json.loads(SAMPLE.with_name(name).read_text())
+            points = json.loads(SAMPLE.with_name(name).read_text(encoding="utf-8"))
             if name == "branch-mali.json":
                 assert points[-1]["source"] == "EV211"
                 points[-1]["final"] = True  # EV203 and EV217
@@ -256,8 +256,8 @@ def audit(groups, *, reuse, higher=False):
 
 def test_final_result_invalidates_even_consistent_old_envoy_counts():
     from test_domain_transitions import SPAIN, FINAL_MALI
-    donor = json.loads(SPAIN.read_text())[-1]
-    target, = json.loads(FINAL_MALI.read_text())
+    donor = json.loads(SPAIN.read_text(encoding="utf-8"))[-1]
+    target, = json.loads(FINAL_MALI.read_text(encoding="utf-8"))
     assert donor["world"] == target["world"]
     assert donor["source"] == "EP1615" and target["source"] == "ES15"
     # A stale spy and envoy pair agrees on city, owner, mission and balances.
@@ -278,7 +278,7 @@ def test_two_stale_sections():
 
 def test_pledge_replay_detects_split_income_and_stale_training_time():
     from test_domain_transitions import PLEDGE
-    points = {p['source']: p for p in json.loads(PLEDGE.read_text())}
+    points = {p['source']: p for p in json.loads(PLEDGE.read_text(encoding="utf-8"))}
     groups = [[points[k] for k in pair] for pair in (("EM725", "EM744"), ("EN198", "EN224"))]
     for mode in (False, True):
         observations = audit(groups, reuse=mode)
@@ -291,7 +291,7 @@ def test_pledge_replay_detects_split_income_and_stale_training_time():
 
 def test_repair_quote_cannot_survive_replacement_by_a_gilded_vault():
     from test_domain_transitions import SPAIN
-    points = {p["source"]: p for p in json.loads(SPAIN.read_text())}
+    points = {p["source"]: p for p in json.loads(SPAIN.read_text(encoding="utf-8"))}
     groups = [[points["EP862"], points["EP917"]]]
     for reuse in (False, True):
         result = audit(groups, reuse=reuse)
@@ -302,7 +302,7 @@ def test_repair_quote_cannot_survive_replacement_by_a_gilded_vault():
 
 def test_joint_staleness_matches_direct_merge():
     from test_domain_transitions import SPAIN
-    points = {p["source"]: p for p in json.loads(SPAIN.read_text())}
+    points = {p["source"]: p for p in json.loads(SPAIN.read_text(encoding="utf-8"))}
     groups = [[points[k] for k in ("EN486", "EN517", "EO320", "EO388")]]
     expected = audit(groups, reuse=False, higher=True)
     assert expected == audit(groups, reuse=True, higher=True)
@@ -319,7 +319,7 @@ def test_joint_staleness_matches_direct_merge():
 
 def test_spy_station_must_match_the_observed_city_at_the_same_coordinates():
     from test_domain_transitions import PLEDGE
-    frames = next(p["frames"] for p in json.loads(PLEDGE.read_text()) if p["source"] == "EM744")
+    frames = next(p["frames"] for p in json.loads(PLEDGE.read_text(encoding="utf-8")) if p["source"] == "EM744")
     cities, _ = decision.observe_cities_response(frames["queues"], require_count=True).require_complete()
     spies = lua.parse_spies_response(frames["spies"])
     spy, = spies

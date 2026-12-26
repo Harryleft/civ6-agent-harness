@@ -55,7 +55,7 @@ def capture(root):
 
 
 def test_two_traders_congress_and_concurrent_spy_endings():
-    points = json.loads(TRACE.read_text())
+    points = json.loads(TRACE.read_text(encoding="utf-8"))
     assert [p["turn"] for p in points.values()] == list(range(228, 236))
     idle = ["", "", ""]
     first = ["亚历山大", "埃赫塔吞", "Food:2 Prod:4 Gold:4 Faith:1"]
@@ -125,7 +125,7 @@ def check_spy_capacity(root, fm):
 
 if __name__ == "__main__":
     root = Path(".scratch/civ6")
-    assert capture(root) == json.loads(TRACE.read_text())
+    assert capture(root) == json.loads(TRACE.read_text(encoding="utf-8"))
     fm = ledger(root, "FM")
     for n, received, granted in [(7, True, True), (25, False, False), (49, False, False),
                                   (79, False, True), (95, False, True)]:

@@ -10,6 +10,9 @@ from test_debug_cli import run_fake
 
 
 CASES = [
+    ('city growth','get_city_growth',{},False),
+    ('city growth 0','get_city_growth',{'city_id':0},False),
+    ('city yields','get_city_yields',{},False),
     ('unit rebase 42 3 4 --dry-run','unit_action',{'unit_id':42,'action':'rebase','target_x':3,'target_y':4},True),
     ('unit attack 42 3 4 --dry-run','unit_action',{'unit_id':42,'action':'attack','target_x':3,'target_y':4},True),
     ('unit skip 42 --dry-run','unit_action',{'unit_id':42,'action':'skip'},True),
@@ -66,6 +69,7 @@ def test_commands_map_to_real_mcp_contract(line, tool, arguments, dry_run):
 
 
 @pytest.mark.parametrize('line', ['map area 2 3 --radius 0','map area 2 3 --radius 5',
+    'city growth invalid','city yields invalid','unit spread-religion 42 invalid 3',
     'unit attack 42 3','unit spread-religion 42 3','unit improve 42','city buy 1 PROJECT PROJECT_TEST',
     'unit improve 42 IMPROVEMENT_MOUNTAIN_TUNNEL --x 3',
     'unit action 42 improve --improvement IMPROVEMENT_MOUNTAIN_TUNNEL --y 4',

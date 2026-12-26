@@ -7,7 +7,7 @@ import pytest
 from civ_api import GameState, lua
 from test_decision_domains import CITIES, SELECT, Egypt, SOURCE
 
-SAMPLES = json.loads(SOURCE.with_name("trade-egypt.json").read_text())
+SAMPLES = json.loads(SOURCE.with_name("trade-egypt.json").read_text(encoding="utf-8"))
 
 
 class TraderEgypt(Egypt):

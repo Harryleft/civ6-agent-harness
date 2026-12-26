@@ -3,8 +3,8 @@ path,bytes,content_bytes,sha256,role,symlink_to,restates_code,mechanically_enfor
 AGENTS.md,49,49,bb818301c7e313770d652c5e9954294b0bbb56829f5e7e26f3d811a249c4207d,operational,,0,1,0
 CLAUDE.md,9,49,bb818301c7e313770d652c5e9954294b0bbb56829f5e7e26f3d811a249c4207d,operational,AGENTS.md,0,0,0
 GEMINI.md,9,49,bb818301c7e313770d652c5e9954294b0bbb56829f5e7e26f3d811a249c4207d,operational,AGENTS.md,0,0,0
-README.en.md,5878,5878,a4f1017e4011eff19e85a2409ed5ccad5003f134b540919209fc1bd1ae0cee42,reference,,19,3,24
-README.md,5774,5774,8221b0ebbff9059bc26c62173f95107e5885d27c46f69f45642857608d0142ad,reference,,17,4,28
+README.en.md,6122,6122,1f73e9453af6aa1e5c4dead33918eca2c41de887b51f97637a88c1afc39d450c,reference,,19,4,26
+README.md,5955,5955,c72b0b2c9305d576bcd41b4aa9897147844513b81d4639ee6acab8b2ef25477d,reference,,17,4,31
 docs/acceptance/2026-10-17-architecture-deepening.md,4669,4669,6cf17bbf572bfb77c22d096f800e0d93f9e8b34ecac61a63eec7152ee2f793e4,historical_evidence,,4,10,18
 docs/acceptance/2026-10-17-civ6-knowledge.md,5158,5158,4098fdafe90cbd4c4d0b62f72a3337ea02ca2f26166aa898ff2e39a1472aece1,historical_evidence,,11,9,28
 docs/acceptance/2026-10-17-knowledge-expansion.md,3359,3359,60545514d9177b5af2dd7a3fb70cf34eef7d2bf1fb86474a62e9fd717f00eedc,historical_evidence,,12,2,15

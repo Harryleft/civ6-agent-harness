@@ -191,7 +191,7 @@ def test_final_decision_cannot_restore_ready_units_or_diplomatic_choices(view):
     unit = _unit_row()
     unit[1:7] = [1769476, 4, "Trader", "UNIT_TRADER", 20, 24]
     unit[21] = True
-    final, = json.loads(SAMPLE.with_name("terminal-mali.json").read_text())
+    final, = json.loads(SAMPLE.with_name("terminal-mali.json").read_text(encoding="utf-8"))
     rows = response({
         "units": _json_frame("UNITS_JSON", [unit]),
         "outcome": _json_frame("GAME_OVER", [["GAME_OVER", "DEFEAT", "Maya", "VICTORY_SCORE", "alive", "Lady Six Sky", 2]]),

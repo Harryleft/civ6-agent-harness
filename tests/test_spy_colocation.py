@@ -9,7 +9,7 @@ from test_domain_batch import SAMPLE
 
 
 def rows():
-    line = SAMPLE.with_name("FZ253-spies.txt").read_text()
+    line = SAMPLE.with_name("FZ253-spies.txt").read_text(encoding="utf-8")
     return json.loads(line.split("|", 1)[1])["rows"]
 
 
@@ -61,7 +61,7 @@ def test_partial_native_roster_is_not_a_complete_status(mutation):
 
 
 def handan(n):
-    line = SAMPLE.with_name(f"GA{n}-spies.txt").read_text()
+    line = SAMPLE.with_name(f"GA{n}-spies.txt").read_text(encoding="utf-8")
     return json.loads(line.split("|", 1)[1])["rows"]
 
 

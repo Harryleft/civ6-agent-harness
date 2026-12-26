@@ -262,7 +262,7 @@ class TurnTiming:
         for name, value in [("turn-timing.json", report),
                             ("command-timing.json", {"schema_version": 1, "commands": self.commands})]:
             temp = directory / (name + ".tmp")
-            temp.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+            temp.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             temp.replace(directory / name)
         return report
 
@@ -279,7 +279,7 @@ def read_relay(directory, actors=None):
     paths = list((Path(directory) / "requests").glob("*.json"))
     if not paths:
         raise ValueError("No relay request receipts found; supply its evidence directory")
-    records = [json.loads(p.read_text()) for p in paths]
+    records = [json.loads(p.read_text(encoding="utf-8")) for p in paths]
     order = "started_monotonic" if all(number(r.get("started_monotonic")) for r in records) else "started"
     for record in sorted(records, key=lambda value: value.get(order, math.inf)):
         timing.observe(record)

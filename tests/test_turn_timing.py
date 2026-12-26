@@ -89,18 +89,20 @@ def test_unavailable_rpc_time_is_null_not_a_zero_duration(problem):
 def test_backfill_exports_without_modifying_source_or_counting_invalid_frames(tmp_path):
     source = tmp_path/'requests'
     source.mkdir()
-    records = [anchor(), record("unit list", 10, 12),
+    records = [anchor(), record("unit list", 10, 12, actor="测试员"),
                record("turn end", 13, 14, tool="end_turn", text="Turn 1 -> 2\n")]
     for i, value in enumerate(records):
-        (source/f'{i}.json').write_text(json.dumps(value))
+        (source/f'{i}.json').write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
     before = {p.name: p.read_bytes() for p in source.iterdir()}
     timing = read_relay(tmp_path)
     export = tmp_path/'export'
     export.mkdir()
     timing.export(export)
-    rows = json.loads((export/'turn-timing.json').read_text())["rounds"]
+    rows = json.loads((export/'turn-timing.json').read_text(encoding="utf-8"))["rounds"]
     assert len(rows) == 1 and rows[0]["status"] == "completed"
-    assert len(json.loads((export/'command-timing.json').read_text())["commands"]) == 2
+    assert rows[0]["actors"][0] == "测试员"
+    commands = json.loads((export/'command-timing.json').read_text(encoding="utf-8"))["commands"]
+    assert len(commands) == 2 and commands[0]["actor"] == "测试员"
     assert not list(export.glob('*.csv'))
     assert before == {p.name: p.read_bytes() for p in source.iterdir()}
     invalid = record("unit list", 20, 22)

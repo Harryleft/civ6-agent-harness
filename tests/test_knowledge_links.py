@@ -17,7 +17,7 @@ def capture_fixture(tmp_path, game, user, manifest):
         '--user-root', str(user), '--steam-manifest', str(manifest), '--output', str(output),
     ], text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
-    return json.loads(output.read_text())
+    return json.loads(output.read_text(encoding='utf-8'))
 
 
 def test_capture_fills_config_translation_and_base_game_text_without_overwrite(tmp_path):
@@ -37,7 +37,7 @@ def test_capture_fills_config_translation_and_base_game_text_without_overwrite(t
     (text / 'Expansion2_Translations_ConfigText.xml').write_text('''<GameData><LocalizedText>
         <Replace Tag="LOC_VICTORY_DIPLOMATIC_NAME" Language="zh_Hans_CN"><Text>外交胜利</Text></Replace>
         <Replace Tag="LOC_VICTORY_DIPLOMATIC_NAME" Language="en_US"><Text>Do not replace cache</Text></Replace>
-        </LocalizedText></GameData>''')
+        </LocalizedText></GameData>''', encoding='utf-8')
     (text / 'en_US/Expansion2_Promotions_Text.xml').write_text('''<GameData><BaseGameText>
         <Row Tag="LOC_PROMOTION_GDR_AA_DEFENSE_NAME"><Text>Drone Air Defense</Text></Row>
         </BaseGameText></GameData>''')

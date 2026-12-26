@@ -79,7 +79,7 @@ def test_secret_society_cannot_be_stationed_in_a_city():
 
 def governor_snapshot():
     from test_domain_batch import SAMPLE
-    return json.loads(SAMPLE.with_name("DC313.txt").read_text().split("|", 1)[1])["rows"]
+    return json.loads(SAMPLE.with_name("DC313.txt").read_text(encoding="utf-8").split("|", 1)[1])["rows"]
 
 
 def test_governor_snapshot_permutations_preserve_ownership_and_progress():

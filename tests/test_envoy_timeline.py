@@ -82,12 +82,12 @@ def check_arrivals(fz, ga, gb):
     assert sorted(s["return_turn"] for s in frame(fz, 127)["spies"] if s["unit_id"] is None) == [228, 229]
     assert frame(fz, 245) == frame(ga, 7)
     assert {s["city_name"] for s in frame(ga, 7)["spies"]} == {"库马西"}
-    assert result(fz[253]) == (SAMPLES / "FZ253-spies.txt").read_text().strip()
+    assert result(fz[253]) == (SAMPLES / "FZ253-spies.txt").read_text(encoding="utf-8").strip()
     for n in (37, 70):
         assert {s["name"]: s["return_turn"] for s in frame(ga, n)["spies"] if s["unit_id"] is None} == {
             "哈马迪": 231, "费米": 231}
     for n in (114, 133, 152):
-        assert result(ga[n]) == (SAMPLES / f"GA{n}-spies.txt").read_text().strip()
+        assert result(ga[n]) == (SAMPLES / f"GA{n}-spies.txt").read_text(encoding="utf-8").strip()
     phases = [frame(ga, n) for n in (111, 130, 149)]
     assert [contact(p)["access_level"] for p in phases] == [1, 2, 2]
     assert [{s["unit_id"] for s in p["spies"] if "LISTENING_POST" in s["available_ops"]}

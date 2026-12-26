@@ -15,11 +15,11 @@ spec.loader.exec_module(brief)
 
 def test_every_committed_card_is_exactly_reconstructable_including_all_conditions():
     root = ROOT / 'civ6_knowledge'
-    manifest = json.loads((root/'manifest.json').read_text())
+    manifest = json.loads((root/'manifest.json').read_text(encoding='utf-8'))
     profile = manifest['profile']
     count = 0
     for path in (root/'rules').glob('*.json'):
-        for card in json.loads(path.read_text())['cards']:
+        for card in json.loads(path.read_text(encoding='utf-8'))['cards']:
             original = deepcopy(card)
             packed = brief.compact(card, profile)
             assert brief.expand(packed) == card, card['id']

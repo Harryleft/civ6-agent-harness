@@ -96,8 +96,8 @@ def capture_holdout(root):
 
 
 def test_independent_holdout_after_civic_and_early_counterspy_release():
-    initial = json.loads(TRACE.read_text())["FJ58"]
-    points = json.loads(HOLDOUT.read_text())
+    initial = json.loads(TRACE.read_text(encoding="utf-8"))["FJ58"]
+    points = json.loads(HOLDOUT.read_text(encoding="utf-8"))
     before, after, reopened, arrived, assigned = [points[k] for k in ("FJ106", "FJ123", "FJ164", "FJ183", "FJ194")]
     assert initial["envoys"] == [9, 17, 1] and before["envoys"] == [12, 17, 1]
     assert after["envoys"] == assigned["envoys"] == [11, 18, 1]
@@ -114,7 +114,7 @@ def test_independent_holdout_after_civic_and_early_counterspy_release():
 
 
 def test_egypt_simultaneous_orders_ballot_and_spy_turnover():
-    points = json.loads(TRACE.read_text())
+    points = json.loads(TRACE.read_text(encoding="utf-8"))
     assert [p["turn"] for p in points.values()] == sorted(p["turn"] for p in points.values())
     assert all(sum(p["envoys"][:2]) == 26 for p in points.values())
     for key, p in points.items():
@@ -163,7 +163,7 @@ def coverage(points, indexed, *, per_city=False):
 
 
 def test_exact_joint_coverage_matches_enumeration():
-    points = json.loads(TRACE.read_text())
+    points = json.loads(TRACE.read_text(encoding="utf-8"))
     for split in (False, True):
         assert coverage(points, True, per_city=split) == coverage(points, False, per_city=split)
 
@@ -172,11 +172,11 @@ if __name__ == "__main__":
     points = capture(Path(".scratch/civ6"))
     holdout = capture_holdout(Path(".scratch/civ6"))
     if not HOLDOUT.exists():
-        HOLDOUT.write_text(json.dumps(holdout, ensure_ascii=False, indent=2) + "\n")
-    assert holdout == json.loads(HOLDOUT.read_text())
+        HOLDOUT.write_text(json.dumps(holdout, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    assert holdout == json.loads(HOLDOUT.read_text(encoding="utf-8"))
     if not TRACE.exists():
-        TRACE.write_text(json.dumps(points, ensure_ascii=False, indent=2) + "\n")
-    assert points == json.loads(TRACE.read_text())
+        TRACE.write_text(json.dumps(points, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    assert points == json.loads(TRACE.read_text(encoding="utf-8"))
     for split in (False, True):
         samples = {False: [], True: []}
         for i in range(7):

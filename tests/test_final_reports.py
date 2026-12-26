@@ -10,7 +10,7 @@ from test_domain_batch import SAMPLE, readers
 from test_policy_lua_execution import PolicyConn
 
 run = asyncio.run
-FINAL = json.loads(SAMPLE.with_name('terminal-mali.json').read_text())[0]
+FINAL = json.loads(SAMPLE.with_name('terminal-mali.json').read_text(encoding='utf-8'))[0]
 QUERIES = readers([65536], [2], governors=True, routes=True)
 
 

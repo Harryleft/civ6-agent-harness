@@ -24,6 +24,8 @@ from test_server import make_ctx, make_overview
     ('research set CIVIC_CODE_OF_LAWS --category civic --dry-run', 'set_research',
      {'tech_or_civic':'CIVIC_CODE_OF_LAWS','category':'civic'}, True),
     ('turn end --dry-run', 'end_turn', {}, True),
+    ('technology search', 'search_research',
+     {'kind':'technology','query':'','filters':None,'match':'any','limit':20,'offset':0}, False),
     ('save create "new independent name" --dry-run', 'save_game', {'save_name':'new independent name'}, True),
     ('save reload checkpoint --dry-run', 'reload_game_save', {'save_name':'checkpoint'}, True),
     ('save load checkpoint --dry-run', 'load_game_save', {'save_name':'checkpoint'}, True),

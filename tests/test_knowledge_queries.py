@@ -64,13 +64,13 @@ def test_deterministic_rebuild_and_corruption_detection(tmp_path):
     build(tmp_path)
     assert first == {str(path.relative_to(root)): path.read_bytes() for path in root.rglob('*.json')}
     path = root / 'rules/technologies.json'
-    doc = json.loads(path.read_text())
+    doc = json.loads(path.read_text(encoding='utf-8'))
     doc['cards'][0]['source_refs'][0]['row'] = 99
     path.write_text(json.dumps(doc))
     assert 'fingerprint' in cli(root, 'validate', ok=False)['error']
     # Even if a caller updates the file checksum, invalid semantic references are rejected.
     import hashlib
-    manifest = json.loads((root / 'manifest.json').read_text())
+    manifest = json.loads((root / 'manifest.json').read_text(encoding='utf-8'))
     manifest['files']['rules/technologies.json'] = hashlib.sha256(path.read_bytes()).hexdigest()
     (root / 'manifest.json').write_text(json.dumps(manifest))
     assert 'source references' in cli(root, 'validate', ok=False)['error']

@@ -141,6 +141,9 @@ def build() -> tuple[list[dict], list[dict]]:
             link_name = path.readlink().as_posix() if path.is_symlink() else ""
             target = path.resolve()
         raw = target.read_bytes() if target.is_file() else b""
+        # 已有检出目录可能保留 CRLF，文本指纹按仓库的 LF 计算。
+        if target.suffix in TEXT_SUFFIXES or target.suffix == ".py":
+            raw = raw.replace(b"\r\n", b"\n")
         item = {
             "path": relative,
             "bytes": len(link_name.encode()) if link_name else len(raw),
@@ -212,7 +215,7 @@ def main(argv=None) -> int:
             if not path.is_file() or path.read_text(encoding="utf-8") != content:
                 stale.append(name)
         else:
-            path.write_text(content, encoding="utf-8")
+            path.write_text(content, encoding="utf-8", newline="\n")
     if stale:
         print("Stale agent-text inventory: " + ", ".join(stale), file=sys.stderr)
         return 1

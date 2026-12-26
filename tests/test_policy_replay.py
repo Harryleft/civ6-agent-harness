@@ -32,11 +32,11 @@ def replay(sample):
 
 
 def test_all_policy_projections_match_native_individual_queries():
-    replay(json.loads(DATA.read_text()))
+    replay(json.loads(DATA.read_text(encoding="utf-8")))
 
 
 def test_each_lost_or_duplicated_native_row_is_detected():
-    payload = json.loads(json.loads(DATA.read_text())["frame"].split("|", 1)[1])
+    payload = json.loads(json.loads(DATA.read_text(encoding="utf-8"))["frame"].split("|", 1)[1])
     rows = payload["rows"]
     for i, row in enumerate(rows):
         for variant in (rows[:i] + rows[i+1:], rows + [row]):
@@ -48,7 +48,7 @@ if __name__ == "__main__":
     samples = []
     for _ in range(101):
         start = perf_counter_ns()
-        data = json.loads(DATA.read_text())
+        data = json.loads(DATA.read_text(encoding="utf-8"))
         replay(data)
         samples.append((perf_counter_ns() - start) / 1000)
     batch = median(samples)

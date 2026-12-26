@@ -16,7 +16,7 @@ CITIES = [65536, 131073]
 
 class Egypt(Conn):
     def __init__(self):
-        super().__init__(json.loads(SOURCE.read_text())["rows"])
+        super().__init__(json.loads(SOURCE.read_text(encoding="utf-8"))["rows"])
         self.tail = ["ACTION_SCOPE|CIVILIZATION_EGYPT|54122368|215|0"]
         self.core = self.rows[self.rows.index("DECISION_BEGIN|envoys")+1:self.rows.index("DECISION_END|envoys")]
 

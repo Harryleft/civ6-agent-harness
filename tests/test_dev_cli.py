@@ -24,9 +24,9 @@ def cli(tmp_path, *arguments, code=0, env=None):
     assert summary["exit_code"] == code
     assert summary["mode"] == "offline" and summary["game_verification"] == "not_run"
     if summary["evidence"]:
-        stored = json.loads((output / "summary.json").read_text())
+        stored = json.loads((output / "summary.json").read_text(encoding="utf-8"))
         assert stored == summary
-        context = json.loads(Path(summary["context"]).read_text())
+        context = json.loads(Path(summary["context"]).read_text(encoding="utf-8"))
         assert context["source_sha256"]["src/civ_mcp/cli.py"] == hashlib.sha256(
             (ROOT / "src/civ_mcp/cli.py").read_bytes()).hexdigest()
     return summary, output
@@ -49,10 +49,11 @@ def test_doctor_and_real_knowledge_path_share_the_result_contract(tmp_path):
     data = verified["data"]
     assert verified["status"] == "PASS"
     assert data["knowledge_unchanged"] and data["scratch_removed"] and data["mcp_session_closed"]
-    calls = json.loads((output / "mcp-attempts.json").read_text())
+    calls = json.loads((output / "mcp-attempts.json").read_text(encoding="utf-8"))
     assert [call["tool"] for call in calls] == [*["search_knowledge"] * 3, *["get_knowledge"] * 4]
+    assert calls[0]["arguments"]["query"] == "写作"
     for level in ("summary", "brief", "rule", "evidence"):
-        result = json.loads((output / f"mcp-{level}.json").read_text())
+        result = json.loads((output / f"mcp-{level}.json").read_text(encoding="utf-8"))
         payload = json.loads(result["content"][0]["text"])
         assert payload["id"] == "TECH_WRITING"
         assert payload["applicability"]["current_session_verified"] is False

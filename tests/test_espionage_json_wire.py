@@ -70,7 +70,7 @@ def test_plot_choices_require_an_owner_and_exact_operation_bindings():
 def test_escapes_require_an_identifiable_agent_and_no_transit_coordinates(column, value):
     from test_domain_transitions import INDONESIA
 
-    capture = next(p for p in json.loads(INDONESIA.read_text()) if p["source"] == "DS715")
+    capture = next(p for p in json.loads(INDONESIA.read_text(encoding="utf-8")) if p["source"] == "DS715")
     prefix, raw = capture["frames"]["spies"][0].split("|", 1)
     envelope = json.loads(raw)
     row = next(r for r in envelope["rows"] if r[0] == "SPY" and r[12] == "escaping")

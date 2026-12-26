@@ -59,7 +59,7 @@ def test_json_majority_ambiguity_or_identity_mismatch_stays_unknown(tamper):
 def live_city_rows():
     from pathlib import Path
     file = Path(__file__).resolve().parents[1] / "docs/acceptance/2026-12-12-advanced-seven/CV78.txt"
-    return decode_rows([file.read_text()], "CITY_JSON")
+    return decode_rows([file.read_text(encoding="utf-8")], "CITY_JSON")
 
 
 def test_late_game_city_details_do_not_depend_on_parent_order():

@@ -114,7 +114,7 @@ def sweep():
     start = perf_counter()
     totals = Counter()
     for path in sorted(SAMPLE.parent.glob("*.json")):
-        for line in historical_panels(json.loads(path.read_text())):
+        for line in historical_panels(json.loads(path.read_text(encoding="utf-8"))):
             rows = json.loads(line.split("|", 1)[1])["rows"]
             original = parse_diplomacy_response([line])
             assert read(rows) == original

@@ -140,7 +140,7 @@ def project(index, sources=POINTS, item="UNIT_CULTIST", cities=CITIES, partners=
 
 def test_trajectory():
     selected = readers(CITIES)
-    points = json.loads(SERIES.read_text())
+    points = json.loads(SERIES.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{i}" for s, i in POINTS]
     assert all(p['world'] == points[0]['world'] for p in points)
     assert [p['turn'] for p in points] == [212, 212, 213, 213, 213]
@@ -181,7 +181,7 @@ def test_trajectory():
 
 def test_alliance_envoys_and_spy_overlap():
     selected = readers(CITIES)
-    points = json.loads(OVERLAP.read_text())
+    points = json.loads(OVERLAP.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{i}" for s, i in LATE_POINTS]
     assert all(p["world"] == ["CIVILIZATION_GRAN_COLOMBIA", -435812224, 0] for p in points)
     assert [p["turn"] for p in points] == [227, 227, 228, 228, 229, 229, 230, 231, 231]
@@ -226,7 +226,7 @@ def test_alliance_envoys_and_spy_overlap():
 
 
 def test_spy_training_and_concurrent_assignments():
-    points = json.loads(MISSIONS.read_text())
+    points = json.loads(MISSIONS.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{i}" for s, i in MISSION_POINTS]
     assert [p["turn"] for p in points] == [231, 233, 234, 235, 235, 236, 237, 238, 238, 239, 240, 241, 241]
     selected = readers(CITIES)
@@ -261,7 +261,7 @@ def test_spy_training_and_concurrent_assignments():
 
 
 def test_operation_escape_return_and_redeployment():
-    points = json.loads(ESCAPE.read_text())
+    points = json.loads(ESCAPE.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{i}" for s, i in ESCAPE_POINTS]
     assert [p["turn"] for p in points] == [243, 243, 246, 247, 247, 249, 249, 250]
     selected = readers(CITIES)
@@ -290,7 +290,7 @@ def test_operation_escape_return_and_redeployment():
 
 def test_congress_with_concurrent_arrival_and_spy_training():
     selected = readers(EGYPT_CITIES, PARTNERS)
-    points = json.loads(EGYPT.read_text())
+    points = json.loads(EGYPT.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{i}" for s, i in EGYPT_POINTS]
     assert all(p["world"] == ["CIVILIZATION_EGYPT", 54122368, 0] for p in points)
     assert [p["turn"] for p in points] == [221, 222, 223, 223]
@@ -323,7 +323,7 @@ def test_congress_with_concurrent_arrival_and_spy_training():
 
 def test_occupied_district_pauses_intelligence_agency_without_losing_progress():
     selected = readers(EGYPT_CITIES, PARTNERS, routes=True)
-    points = json.loads(INTEL.read_text())
+    points = json.loads(INTEL.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{i}" for s, i in INTEL_POINTS]
     assert all(p["world"] == ["CIVILIZATION_EGYPT", 54122368, 0] for p in points)
     assert [p["turn"] for p in points] == [229, 230, 231, 231, 232]
@@ -352,7 +352,7 @@ def test_occupied_district_pauses_intelligence_agency_without_losing_progress():
 
 def egypt_states(path, sources, turns):
     selected = readers(EGYPT_CITIES, PARTNERS, routes=True)
-    points = json.loads(path.read_text())
+    points = json.loads(path.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{i}" for s, i in sources]
     assert [p["turn"] for p in points] == turns
     states = []
@@ -412,7 +412,7 @@ def test_transfer_congress_production_and_spy_return():
 
 def test_hong_kong_governor_spies_and_congress():
     selected = readers(CITIES, [2], routes=True, governors=True)
-    points = json.loads(INDONESIA.read_text())
+    points = json.loads(INDONESIA.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{n}" for s, n in INDONESIA_POINTS]
     assert all(p["world"] == ["CIVILIZATION_INDONESIA", 2064122368, 0] for p in points)
     assert [p["turn"] for p in points] == [198, 198, 198, 198, 200, 201, 201, 202, 202, 203,
@@ -458,7 +458,7 @@ def test_hong_kong_governor_spies_and_congress():
 
 def test_congress_transition_with_two_active_spies():
     selected = readers(CITIES, [2], routes=True, governors=True)
-    points = json.loads(SESSION.read_text())
+    points = json.loads(SESSION.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{n}" for s, n in SESSION_POINTS]
     assert [p["turn"] for p in points] == [213, 215, 216, 216, 217, 218]
     states = [{key: selected[key][1](rows) for key, rows in p["frames"].items()} for p in points]
@@ -480,7 +480,7 @@ def test_congress_transition_with_two_active_spies():
 
 def test_first_contact_during_spy_return_and_third_spy_completion():
     selected = readers(CITIES, [2], routes=True, governors=True)
-    points = json.loads(RETURN.read_text())
+    points = json.loads(RETURN.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{n}" for s, n in RETURN_POINTS]
     assert [p["turn"] for p in points] == [219, 219, 220, 222, 223, 224, 225, 225]
     states = [{key: selected[key][1](rows) for key, rows in p["frames"].items()} for p in points]
@@ -505,7 +505,7 @@ def test_first_contact_during_spy_return_and_third_spy_completion():
 
 
 def test_flood_repairs_policy_income_and_request_aid():
-    points = json.loads(FLOOD.read_text())
+    points = json.loads(FLOOD.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{n}" for s, n in FLOOD_POINTS]
     selected = readers(CITIES, [2], routes=True, governors=True)
     states = {}
@@ -569,7 +569,7 @@ def test_flood_repairs_policy_income_and_request_aid():
 
 def test_mali_orders_are_independent_of_prices_and_keep_progress_after_occupation():
     selected = readers(CITIES, routes=True, governors=True, queues=True)
-    points = json.loads(MALI.read_text())
+    points = json.loads(MALI.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{n}" for s, n in MALI_POINTS]
     states = {}
     for point in points:
@@ -642,7 +642,7 @@ def test_mali_orders_are_independent_of_prices_and_keep_progress_after_occupatio
 
 def mali_states(path, sources, partners=()):
     selected = readers(CITIES, partners, routes=True, governors=True, queues=True)
-    points = json.loads(path.read_text())
+    points = json.loads(path.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{n}" for s, n in sources]
     states = {}
     for p in points:
@@ -865,7 +865,7 @@ def test_final_trade_replacement_and_mission_beyond_terminal_turn():
     assert lost["trade_1"].our_gold - bought["trade_1"].our_gold == 225
     assert [s["routes"].active_count for s in (lost, bought, started)] == [1, 1, 3]
     final = mali_states(FINAL_MALI, FINAL_POINTS, [1, 2, 3])["ES15"]
-    assert json.loads(FINAL_MALI.read_text())[0]["turn"] == 251
+    assert json.loads(FINAL_MALI.read_text(encoding="utf-8"))[0]["turn"] == 251
     assert not started["envoys"].game_over and final["envoys"].game_over
     assert started["envoys"].tokens_available == final["envoys"].tokens_available == 15
     assert {c.player_id: (c.effective_envoys, c.can_send_envoy)
@@ -986,7 +986,7 @@ def test_same_budget_does_not_prove_same_favor_debit_or_ballot():
     assert after["queues"][131073] == ("PROJECT_SEND_AID", 7)
     assert before["congress"].favor == 73
     for path, balance, counts in [(REVERSE, 10, [2, 1, 4, 5]), (VOTING, 74, [1, 2, 6, 2])]:
-        lines = json.loads(path.read_text())[-1]["frames"]["congress"]
+        lines = json.loads(path.read_text(encoding="utf-8"))[-1]["frames"]["congress"]
         token, = {l.split("|")[1] for l in lines if l.startswith("WC_BALLOT|")}
         report = lua.parse_world_congress_response(lines, vote_tokens={token})
         assert report.favor == balance
@@ -1020,7 +1020,7 @@ def replay_spy_notice(index):
 
 def test_wonder_resume_preserves_envoys_counterspy_and_congress():
     selected = readers(EGYPT_CITIES, [1, 2, 3], routes=True, governors=True, queues=True)
-    points = json.loads(EIFFEL.read_text())
+    points = json.loads(EIFFEL.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{n}" for s, n in EIFFEL_POINTS]
     stock, queues, suzerains = [], [], []
     for p in points:
@@ -1047,7 +1047,7 @@ def test_wonder_resume_preserves_envoys_counterspy_and_congress():
 
 def test_egypt_repair_then_resume_after_reload_and_turn_change():
     selected = readers(EGYPT_CITIES, [1, 2, 3], routes=True, governors=True, queues=True)
-    points = json.loads(RELOAD_EGYPT.read_text())
+    points = json.loads(RELOAD_EGYPT.read_text(encoding="utf-8"))
     assert [p["source"] for p in points] == [f"{s}{n}" for s, n in RELOAD_POINTS]
     assert [p["turn"] for p in points] == [213, 214, 214, 214]
     orders = []
@@ -1073,7 +1073,7 @@ def test_egypt_repair_then_resume_after_reload_and_turn_change():
 
 if __name__ == "__main__":
     index = {(r['session'], r['sequence']): r["raw_line_sha256"]
-             for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text().splitlines())}
+             for r in map(json.loads, SAMPLE.with_name("live-receipts.jsonl").read_text(encoding="utf-8").splitlines())}
     total = 0
     for path, points in ((SERIES, project(index)), (OVERLAP, project(index, LATE_POINTS, "UNIT_SPY")),
                          (INDONESIA, project(index, INDONESIA_POINTS, SESSION_ITEMS, CITIES, [2], routes=True, governors=True)),
@@ -1103,9 +1103,9 @@ if __name__ == "__main__":
                          (ESCAPE, project(index, ESCAPE_POINTS, "DISTRICT_THEATER"))):
         total += len(points)
         if path.exists():
-            assert json.loads(path.read_text()) == points
+            assert json.loads(path.read_text(encoding="utf-8")) == points
         else:
-            path.write_text(json.dumps(points, ensure_ascii=False, indent=2) + "\n")
+            path.write_text(json.dumps(points, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     # Replay the same four turns after changing the governor report. The duplicate
     # endpoint verifies determinism and does not enlarge the benchmark corpus.
     original, replay = project(index, [("EI", 353), ("EJ", 152)], REPAIR_ITEMS, CITIES, [2],
