@@ -9,11 +9,12 @@
 **确认边界**
 
 - 破城槌须与目标城相邻、具备破墙能力，进攻者为近战或抗骑兵，目标为远古墙。编队并非判据。城市防御会使支援失效，仅凭墙体容量不符不能认定已启用城市防御。
-- 预览与提交各自核对模拟前后状态。己方名册须包含进攻者且人数吻合。战报分列相邻破城槌、具备资格的候选、相邻攻城塔与己方阿卡德宗主身份。缺项保留未知。攻城塔可绕墙，阿卡德也可提供全额破墙效果。
+- 预览的 `battering_ram.candidate_unit_ids` 与战报的 `ram_candidates_at_submit` 只列已核实的己方候选。名册须包含进攻者且人数吻合，待移除的槌不列入候选。最终模拟期间支援变化时，撤下候选和估计值，保留能独立核对的墙伤事件。
+- `candidate_context` 和 `ram_context_at_submit` 区分单台、多台、其他支援、不适用和未知。单台须排除其他相邻己方槌、攻城塔与阿卡德全额破墙奖励。己方为阿卡德宗主时另查奖励是否禁用，未读到开关不当作已禁用。多台只列编号，不分摊墙伤。
 - 未易主时，`wall_damage_estimate` 来自最终模拟。城心外防变化与 `DistrictDamageChanged` 一致才记 `wall_damage_event`。另用 `Combat` 核对双方身份、外防上限、本次与累计伤害，吻合才记 `combat_wall_damage`。两条事件独立核对，缺失或冲突不作零伤处理。
 - T37 固定存档，勇士 `786438` 在 (16,12) 攻击 (17,12) 的城市 `262147`，远古墙初始 100，驻军 200。每次从同一基线开始，破城槌 `851975` 分别放在 (15,12)、(16,12)、(15,12)，无其他相邻破城槌或己方攻城塔。
 - 三次预计墙伤为 3、26、3，实伤为 4、27、4。城心 `393221` 两类事件与回读吻合，驻军每次损失 1，勇士受反伤 36。两组差值均为 +23，仅适用于本次对照。见 `phaseC/debug.jsonl` 第 13–28、31–55、58–82 条。
-- 三次 `DAMAGE_FROM` 均为勇士 0、城心 36，`DEFENSE_DAMAGE_TO` 给出城心总墙伤。事件未列破城槌编号，单场 `ram_bonus` 和 `ram_contribution` 仍未知。
+- 单场加成与逐台贡献，**引擎未提供独立证据**。`Combat` 三次的 `DAMAGE_FROM` 均为勇士 0、城心 36，`DEFENSE_DAMAGE_TO` 只给出城心总墙伤。`DistrictDamageChanged` 只有城心身份、防御类型与前后损伤值。两者均未列破城槌来源，`ram_bonus` 与 `ram_contribution` 保留未知。
 - 第 85 条记录有两座未接触城邦，原回执宗主身份未知。后续按游戏资源报告核对己方宗主关系，仅在已接触且己方为宗主时读取领袖。复测时（phaseG #127–133）确认己方不是阿卡德宗主，仅有破城槌 851975 符合条件。两类事件仍为 27 点。此处不推断阿卡德是否在场。
 - 历史记录另见第 41 回合造出破城槌，另一局第 71 回合升级，第 72 回合名册出现攻城塔。
 
@@ -40,6 +41,8 @@ flowchart TD
     s16["无相邻破城槌"]
     s17["战斗墙伤与回读一致"]
     s18["本次单台对照墙伤 +23"]
+    s19["仅一台已核实候选"]
+    s20["多台候选或其他支援"]
     s0 -->|"名册核对完整编号、<br/>类型与行动状态"| s1
     s1 -->|"同格合法护卫，事件与<br/>人数吻合"| s2
     s2 -->|"解编事件与人数回读一致"| s1
@@ -54,21 +57,26 @@ flowchart TD
     s6 -->|"再次读取己方支援位置"| s3
     s1 -->|"己方名册完整，槌在远处"| s16
     s16 -->|"无槌也记录预计墙伤"| s13
-    s4 -->|"核对其他槌、攻城塔<br/>及阿卡德宗主身份"| s13
+    s4 -->|"排除其他槌、攻城塔<br/>及阿卡德奖励"| s19
+    s4 -->|"多台、邻塔或阿卡德奖励可用"| s20
+    s4 -->|"另一台能力或宗主奖励待核"| s6
+    s19 -->|"最终模拟前后候选一致"| s13
+    s20 -->|"并列候选和干扰因素"| s13
+    s7 -->|"支援变化，独立核对墙伤"| s14
     s13 -->|"由进攻单位下令"| s7
     s7 -->|"战斗事件和两类生命值回读"| s8
     s8 -->|"唯一外防事件匹配原城心"| s14
     s8 -->|"交战双方、本次与累计墙伤吻合"| s17
     s8 -->|"事件缺失、重复或数值冲突"| s15
     s17 -->|"T37 重载，远、近、远<br/>实伤 4、27、4"| s18
-    s17 ==>|"单场战斗未列支援来源"| s12
-    s14 ==>|"墙伤事件未标明支援来源"| s12
+    s17 ==>|"战斗总墙伤<br/>引擎未提供独立证据"| s12
+    s14 ==>|"城心外防变化<br/>引擎未提供独立证据"| s12
     s1 -->|"升级目标与费用核准，<br/>提交后回执丢失"| s9
     s1 -->|"破城槌直接攻城被拒，<br/>未提交"| s1
     s9 -->|"替换事件、目标类型与<br/>扣款核实"| s10
     s1 -->|"删除事件与原编号消失吻合"| s11
 ```
 
-游戏规则与界面　`Units.xml` · `Expansion2_UnitAbilities.xml` · `Expansion2_Leaders.xml` · `WorldTracker.lua` · `ReportScreen.lua` · `UnitPanel.lua` · `CityBannerManager.lua` · `UnitFlagManager.lua`
+游戏规则与界面　`Units.xml` · `Expansion2_UnitAbilities.xml` · `Expansion2_Leaders.xml` · `WorldTracker.lua` · `ReportScreen.lua` · `CityStates_Expansion2.lua` · `UnitPanel.lua` · `CityBannerManager.lua` · `UnitFlagManager.lua`
 
 仓库实现与验证　[combat_preview.py](../../src/civ_mcp/lua/combat_preview.py) · [siege.py](../../src/civ_mcp/lua/siege.py) · [units.py](../../src/civ_mcp/lua/units.py) · [test_battering_ram_preview.py](../../tests/test_battering_ram_preview.py)

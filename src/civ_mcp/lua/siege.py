@@ -265,10 +265,10 @@ __CONTEXT__
   assert(captured or completion~="" or s.pillaged or s.wall<r.city.wall or s.garrison<r.city.garrison or a and a.hp<r.actor.hp or r.removed,"CITY_EFFECT_UNCONFIRMED")
   assert(sameScope(r),"FINAL_SCOPE_CHANGED")
   local ram=""
-  if r.ramFacts and not captured and completion=="" and s.wallMax==r.city.wallMax then
+  if (r.watchWall or r.ramFacts) and not captured and completion=="" and s.wallMax==r.city.wallMax then
    local event=r.wallObserver and r.wallEvent==r.city.wall-s.wall and r.wallEvent
    local combat=r.combatObserver and r.combatWall==r.city.wall-s.wall and r.combatWall
-   ram="|ram_context:"..r.actor.id..":"..r.ramFacts..":"..(event or "-")..":"..(combat or "-")
+   ram="|ram_context:"..r.actor.id..":"..(r.ramFacts or "unknown")..":"..(event or "-")..":"..(combat or "-")
   end
   return "target:"..r.city.owner..":"..r.city.id.."|wall:"..r.city.wall.."->"..s.wall.."|garrison:"..r.city.garrison.."->"..s.garrison.."|owner:"..r.city.owner.."->"..s.owner.."|attacker_hp:"..r.actor.hp.."->"..(a and a.hp or 0)..vampire..(s.district and "|district:"..s.district.."|pillaged:"..tostring(s.pillaged) or completion)..ram
  end)
@@ -282,6 +282,28 @@ end
 '''.replace('__CONTEXT__', _CONTEXT + LUA_VAMPIRE_STATE).replace('__TOKEN__', j(token)).replace('__UNIT__', str(unit_id)).replace('__END__', SENTINEL))
 
 
+def _ram_report(binding: dict, events: str) -> str:
+    def roster(ids):
+        return "unknown" if ids is None else ",".join(map(str, ids)) or "none"
+
+    def flag(value):
+        return str(value).lower() if value is not None else "unknown"
+
+    support = binding["battering_ram"]
+    value = binding["damage_to_walls"]
+    estimate = f"{value:g}" if value is not None else "unknown"
+    report = (f"|adjacent_rams_at_submit:{roster(support['adjacent_unit_ids'])}"
+              f"|adjacent_siege_towers_at_submit:{roster(support['adjacent_siege_tower_ids'])}"
+              f"|akkad_suzerain_at_submit:{flag(support['akkad_suzerain'])}")
+    if support["akkad_suzerain"]:
+        report += f"|akkad_unique_bonus_disabled_at_submit:{flag(support['akkad_unique_bonus_disabled'])}"
+    report += f"|ram_context_at_submit:{support['candidate_context']}|wall_damage_estimate:{estimate}" + events
+    if support["candidate_unit_ids"]:
+        report += (f"|ram_candidates_at_submit:{roster(support['candidate_unit_ids'])}"
+                   "|ram_bonus:unknown|ram_contribution:unknown")
+    return report
+
+
 def parse_city_attack(lines: list[str], unit_id: int, token: str) -> str | None:
     row = one_row(lines, 'UNIT_CITY_ATTACK_CONFIRMED|', (8, 9, 10, 11), forbidden=("UNIT_CITY_ATTACK_OBSERVED|",))
     if not row or row[1:3] != [token, str(unit_id)]:
@@ -293,36 +315,26 @@ def parse_city_attack(lines: list[str], unit_id: int, token: str) -> str | None:
         if len(row) not in (9, 10) or len(row) == 10 and not valid_vampire_state(row[8], unit_id):
             return None
         fields = row.pop().split(":")
-        if len(fields) != 13 or not fields[1].isdecimal():
+        if len(fields) not in (5, 13) or not fields[1].isdecimal():
             return None
         actor = int(fields[1])
         if (actor if unit_id >= 65536 else actor % 65536) != unit_id:
             return None
-        binding = {"attacker": {"id": actor}, "target": {}, "mode": "MELEE"}
-        if not bind_siege(binding, *fields[2:-2]):
-            return None
         before, after = map(int, row[4][5:].split("->"))
         event, combat = fields[-2:]
-        if (binding["target"]["wall_hp"] not in (None, before)
-                or event != "-" and (before <= after or event != str(before - after))
+        if (event != "-" and (before <= after or event != str(before - after))
                 or combat != "-" and (before < after or combat != str(before - after))):
             return None
-        support = binding["battering_ram"]
-
-        def roster(ids):
-            return "unknown" if ids is None else ",".join(map(str, ids)) or "none"
-
-        value = binding["damage_to_walls"]
-        estimate = f"{value:g}" if value is not None else "unknown"
-        akkad = support["akkad_suzerain"]
-        ram = (f"|adjacent_rams_at_submit:{roster(support['adjacent_unit_ids'])}"
-               f"|adjacent_siege_towers_at_submit:{roster(support['adjacent_siege_tower_ids'])}"
-               f"|akkad_suzerain_at_submit:{str(akkad).lower() if akkad is not None else 'unknown'}"
-               f"|wall_damage_estimate:{estimate}|wall_damage_event:{event if event != '-' else 'unknown'}"
-               f"|combat_wall_damage:{combat if combat != '-' else 'unknown'}")
-        if support["eligibility"] == "candidate":
-            ram += (f"|ram_candidates_at_submit:{roster(support['units_with_wall_attack_ability'])}"
-                    "|ram_bonus:unknown|ram_contribution:unknown")
+        events = (f"|wall_damage_event:{event if event != '-' else 'unknown'}"
+                  f"|combat_wall_damage:{combat if combat != '-' else 'unknown'}")
+        if fields[2:-2] == ["unknown"]:
+            ram = "|ram_context_at_submit:unknown" + events
+        else:
+            binding = {"attacker": {"id": actor}, "target": {}, "mode": "MELEE"}
+            if (len(fields) != 13 or not bind_siege(binding, *fields[2:-2])
+                    or binding["target"]["wall_hp"] not in (None, before)):
+                return None
+            ram = _ram_report(binding, events)
     air = ""
     if row[-1] in {"interceptor:observed", "interceptor:unknown"}:
         before, after = map(int, row[7].removeprefix("attacker_hp:").split("->"))

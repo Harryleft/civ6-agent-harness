@@ -16,7 +16,8 @@ unitInfo.RangedCombat=0;unitInfo.Range=0
 GameInfo.Units[3]={UnitType='UNIT_BATTERING_RAM'}
 GameInfo.UnitAbilities={[4]={UnitAbilityType='ABILITY_ENABLE_WALL_ATTACK_PROMOTION_CLASS'}}
 abilities={4}
-ram={GetAbility=function()return {GetAbilities=function()return abilities end}end,
+ram={IsDead=function()return false end,IsDelayedDeath=function()return false end,
+ GetAbility=function()return {GetAbilities=function()return abilities end}end,
  GetOwner=function()return 0 end,GetID=function()return 131073 end,
  GetX=function()return 18 end,GetY=function()return 16 end,GetType=function()return 3 end}
 roster={unit,ram}
@@ -327,7 +328,10 @@ def test_changed_competing_support_invalidates_preview_and_final_source_snapshot
     conn.lua.execute(MIXED_SUPPORT + 'change=function() ' + change + ' end')
     assert preview(conn)['status'] == 'unknown'
     setup = MIXED_SUPPORT + 'local n=0;change=function() n=n+1;if n==3 then ' + change + ' end end'
-    assert 'ram_candidates_at_submit' not in wall_attack(setup=setup)
+    result = wall_attack(setup=setup)
+    assert 'ram_candidates_at_submit' not in result
+    assert 'ram_context_at_submit:unknown' in result
+    assert 'wall_damage_event:30' in result and 'wall_damage_estimate:27' not in result
 
 
 def test_missing_member_cannot_be_mistaken_for_an_empty_support_list():
@@ -463,3 +467,44 @@ end
     inside = run(True, 26, 27)
     assert run(False, 3, 4) == outside
     assert inside[0] - outside[0] == inside[1] - outside[1] == 23
+
+
+@pytest.mark.parametrize("setup,candidates,context", [
+    ("PlayerManager={GetAliveMinors=function()return {}end}", [131073], "single_candidate"),
+    ("", [131073], "unknown"),
+    ("ram.IsDelayedDeath=function()return true end", None, "unknown"),
+    ("built[11]=true", [], "ineligible"),
+    (MIXED_SUPPORT + "roster[3].GetAbility=ram.GetAbility", [65539, 131073], "multiple_candidates"),
+    (MIXED_SUPPORT + "PlayerManager.GetAliveMinors=function()return {}end", [131073], "competing_support"),
+    (MIXED_SUPPORT + "table.remove(roster);PlayerManager.GetAliveMinors=function()return {}end", [131073], "unknown"),
+])
+def test_preview_and_confirmation_distinguish_verified_candidates_from_other_sources(setup, candidates, context):
+    conn = siege()
+    conn.lua.execute(setup)
+    support = preview(conn)["battering_ram"]
+    assert support["candidate_unit_ids"] == candidates
+    assert support["candidate_context"] == context
+    result = wall_attack(setup=setup)
+    assert f"ram_context_at_submit:{context}|" in result
+    if candidates:
+        assert "ram_bonus:unknown|ram_contribution:unknown" in result
+
+
+@pytest.mark.parametrize("disabled,expected", [
+    ("true", "single_candidate"), ("false", "competing_support"), ("nil", "unknown")
+])
+def test_akkad_bonus_can_be_disabled_independently_of_suzerainty(disabled, expected):
+    setup = MIXED_SUPPORT + """
+roster={unit,ram}
+Players[7].GetInfluence=function()return {GetSuzerain=function()return 0 end,
+ IsSuzerainUniqueBonusDisabled=function()return """ + disabled + """ end}end
+"""
+    conn = siege()
+    conn.lua.execute(setup)
+    support = preview(conn)["battering_ram"]
+    assert support["akkad_suzerain"] is True
+    assert support["akkad_unique_bonus_disabled"] is {"true": True, "false": False, "nil": None}[disabled]
+    assert support["candidate_context"] == expected
+    result = wall_attack(setup=setup)
+    assert f"akkad_unique_bonus_disabled_at_submit:{disabled if disabled != 'nil' else 'unknown'}|" in result
+    assert f"ram_context_at_submit:{expected}|" in result

@@ -52,7 +52,11 @@ local function akkadSuzerain(owner)
    assert(scopePlayer(id) and id~=owner and Players[owner]:GetDiplomacy():HasMet(id)==true)
    local leader=PlayerConfigurations[id]:GetLeaderTypeName()
    assert(type(leader)=="string" and leader:match("^LEADER_"))
-   if leader=="LEADER_MINOR_CIV_AKKAD" then return "true" end
+   if leader=="LEADER_MINOR_CIV_AKKAD" then
+    local ok,disabled=pcall(function() return minor:GetInfluence():IsSuzerainUniqueBonusDisabled() end)
+    if ok and type(disabled)=="boolean" then return disabled and "disabled" or "enabled" end
+    return "true"
+   end
   end
  end
  return "false"
@@ -99,6 +103,7 @@ local function siegeFacts(owner,actorID,actorType,city)
       others[#others+1]=id
      else
       local read,known=pcall(function()
+       if u:IsDead()~=false or u:IsDelayedDeath()~=false then return end
        for _,index in ipairs(u:GetAbility():GetAbilities()) do
         if GameInfo.UnitAbilities[index].UnitAbilityType=="ABILITY_ENABLE_WALL_ATTACK_PROMOTION_CLASS" then return true end
        end
@@ -272,7 +277,7 @@ def bind_siege(binding: dict, hp: str, cap: str, building: str, ancient: str,
             or (hp == "-") != (cap == "-") or (hp != "-" and int(hp) > int(cap))
             or building not in {"-", "none", "BUILDING_WALLS", "BUILDING_CASTLE", "BUILDING_STAR_FORT"}
             or promotion != "-" and not re.fullmatch(r"PROMOTION_CLASS_[A-Z0-9_]+", promotion)
-            or akkad not in {"-", "true", "false"} or (rams == "-") != (towers == "-")
+            or akkad not in {"-", "true", "false", "enabled", "disabled"} or (rams == "-") != (towers == "-")
             or towers not in {"-", "none"} and not re.fullmatch(r"[0-9]+(?:,[0-9]+)*", towers)
             or rams not in {"-", "none"} and not re.fullmatch(r"[0-9]+[+?](?:,[0-9]+[+?])*", rams)):
         return False
@@ -297,16 +302,29 @@ def bind_siege(binding: dict, hp: str, cap: str, building: str, ancient: str,
         # prevents a positive hint but does not identify the cause of the difference.
         elif promotion != "-" and building == "BUILDING_WALLS" and cap != "-" and cap == ancient:
             eligibility = "candidate"
+    context = eligibility
+    if eligibility == "candidate":
+        if len(xp2_ids) > 1:
+            context = "multiple_candidates"
+        elif tower_ids or akkad == "enabled":
+            context = "competing_support"
+        elif ids != xp2_ids or akkad not in {"false", "disabled"}:
+            context = "unknown"
+        else:
+            context = "single_candidate"
     binding["target"].update(wall_hp=None if hp == "-" else int(hp),
                              wall_max_hp=None if cap == "-" else int(cap),
                              wall_building=None if building == "-" else building)
     binding["damage_to_walls"] = wall_damage
     binding["battering_ram"] = {
         "adjacent_unit_ids": ids, "units_with_wall_attack_ability": xp2_ids,
-        "adjacent_siege_tower_ids": tower_ids, "akkad_suzerain": None if akkad == "-" else akkad == "true",
+        "candidate_unit_ids": None if eligibility == "unknown" else xp2_ids if eligibility == "candidate" else [],
+        "candidate_context": context, "adjacent_siege_tower_ids": tower_ids,
+        "akkad_suzerain": None if akkad == "-" else akkad != "false",
+        "akkad_unique_bonus_disabled": {"disabled": True, "enabled": False}.get(akkad),
         "attacker_promotion_class": None if promotion == "-" else promotion,
         "eligibility": eligibility,
-        "limitations": "Local Expansion 2 candidates only. Urban Defenses negate support. "
+        "limitations": "Local Expansion 2 candidates only. Single candidate excludes other adjacent local rams, towers and an enabled Akkad bonus. Urban Defenses negate support. "
                        "DEFENSE_DAMAGE_TO estimates wall damage without attributing a bonus.",
     }
     return True
