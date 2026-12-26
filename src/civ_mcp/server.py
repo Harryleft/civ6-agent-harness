@@ -759,7 +759,7 @@ async def city_action(ctx: Context, city_id: EntityId, action: str, target_x: Op
 
 
 _UNIT_SIMPLE_ACTIONS = {
-    "cancel_move": "cancel_unit_move", "pillage": "pillage_unit", "pillage_route": "pillage_route", "excavate": "excavate_unit", "fortify": "fortify_unit",
+    "cancel_move": "cancel_unit_move", "cancel_explore": "cancel_explore", "pillage": "pillage_unit", "pillage_route": "pillage_route", "excavate": "excavate_unit", "fortify": "fortify_unit",
     "skip": "skip_unit", "found_city": "found_city", "repair": "repair_improvement", "remove_improvement": "remove_improvement",
     "remove_feature": "remove_feature", "build_route": "build_route", "automate": "automate_explore", "heal": "heal_unit",
     "alert": "alert_unit", "sleep": "sleep_unit", "wake": "wake_unit", "delete": "delete_unit", "activate": "activate_great_person",
@@ -794,7 +794,7 @@ async def unit_action(ctx: Context, unit_id: EntityId, action: str, target_x: Op
         if act in AIR_ACTIONS: return await gs.air_action(unit_id, act, target_x, target_y)
         if act in MODE_ACTIONS: return await gs.mode_action(unit_id, act, target_x, target_y)
         if (getattr(gs, "pending_action_tool", None) != "unit_action"
-                and act not in {"move", "rebase", "coastal_raid", "air_pillage", "attack", "priority_target", "immortal_melee", "found_city", "cancel_move", "pillage", "pillage_route", "sacrifice_charges", "delete"}
+                and act not in {"move", "rebase", "coastal_raid", "air_pillage", "attack", "priority_target", "immortal_melee", "found_city", "cancel_move", "cancel_explore", "pillage", "pillage_route", "sacrifice_charges", "delete"}
                 and (getattr(gs, "pending_action_entity", None) == ("unit", uid) or getattr(gs, "pending_action_kind", None) in ("pillage", "contribution"))):
             conf = await gs.confirm_pending_action()
             if gs.pending_action_entity == ("unit", uid) or getattr(gs, "pending_action_kind", None) in ("pillage", "contribution"): return conf

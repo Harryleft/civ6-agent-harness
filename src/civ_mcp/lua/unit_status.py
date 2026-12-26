@@ -158,6 +158,7 @@ local ok=pcall(function()
   assert(GameInfo.UnitOperations[operation].Hash==operation)
  end
  r.auto_exploring=operation==explore
+ r.has_pending_operations=pending
  scout()
 end)
 if ok then print("SCOUT_OPERATION|"..encode(r)) else print("ERR:SCOUT_OPERATION_UNKNOWN") end
@@ -168,6 +169,8 @@ def parse_scout_operation(lines: list[str], data: dict) -> dict:
     result = decode_frame(lines, "SCOUT_OPERATION")
     identity = {k: data[k] for k in ("owner", "civ", "seed", "turn", "unit_id", "unit_type", "x", "y")}
     if (type(result) is not dict or type(result.get("auto_exploring")) is not bool
+            or type(result.get("has_pending_operations")) is not bool
+            or (result["auto_exploring"] and not result["has_pending_operations"])
             or any(type(result.get(k)) is not type(v) or result[k] != v for k, v in identity.items())):
         raise ValueError("Scout operation or identity unavailable")
-    return {"auto_exploring": result["auto_exploring"]}
+    return {"auto_exploring": result["auto_exploring"], "has_pending_operations": result["has_pending_operations"]}

@@ -134,6 +134,7 @@ _SPECS: dict[str, tuple] = {
              _ua("attack", "Attack a visible hostile unit or city; city combat confirms defense damage or capture."),
              *((n, "unit_action", f"{n.capitalize()} one unit." if n != "heal" else "Fortify one unit until healed.", (_EU, _ACT("unit_action", n)), {"action": n}) for n in ("skip", "fortify", "heal")),
              _ua("improve", "Build on the unit's tile, or supply --x and --y for adjacent construction such as a mountain tunnel."),
+             _ua("cancel-explore", "Stop a Scout's verified auto-exploration without a queued destination. Use the full unit ID."),
              _ua("designate-park", "Designate a National Park from a current legal candidate on this tile."),
              ("skip-remaining", "skip_remaining_units", "Skip current ready units; preserve standing orders and inspect each native outcome."),
              ("status", "get_unit_status", "Read active abilities, charges, lifespan, combat and movement for one unit.", (_EU,)),

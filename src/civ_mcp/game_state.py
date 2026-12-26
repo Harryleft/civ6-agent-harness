@@ -30,7 +30,7 @@ from civ_mcp.lua import (
     admiral_effects, air_actions, archaeology, cities, city_decisions, coastal_raid, combat_preview, contribution, convert_barbarians, diplomacy_close, espionage, formation_production,
     gdr_sacrifice, great_people, inquisition, map as map_queries, mode_actions, mode_reports, national_parks, notifications, pillage, priority_target, public_reports, rebase,
     guru, relationships, scenario_actions, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, rock_band_name, route_pillage, spread_followers,
-    military_engineer, spy_assignments, tile_actions, trade_origins, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
+    military_engineer, scout_cancel, spy_assignments, tile_actions, trade_origins, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
 )
 from civ_mcp.lua._helpers import LUA_GAME_TERMINAL
 from civ_mcp.lua.carrier import aircraft_notice, carrier_deck_history
@@ -59,7 +59,7 @@ UNREGISTERED_CHECKPOINT_HINT = (
 _AUDITED_GAME_METHODS = frozenset({
     "scenario_unit_action", "sacrifice_to_gdr", "crippled_gdr_melee", "activate_great_person", "air_action", "add_belief", "air_pillage", "alert_unit", "appoint_governor", "assign_governor", "attack_unit", "automate_explore",
     "repair_route", "clear_contamination", "district_production", "building_production", "wonder_production", "harvest_resource", "plant_forest",
-    "build_route", "cancel_unit_move", "change_government", "change_unit_formation", "choose_artifact", "choose_dedication",
+    "build_route", "cancel_explore", "cancel_unit_move", "change_government", "change_unit_formation", "choose_artifact", "choose_dedication",
     "choose_pantheon", "city_attack", "close_diplomacy_session", "coastal_raid_unit", "concert", "condemn_heretic", "convert_barbarians", "delete_unit", "designate_park", "diplomacy_respond",
     "evangelize_belief", "excavate_unit", "execute_lua", "form_alliance", "fortify_unit", "found_city", "found_religion", "heal_unit",
     "immortal_melee", "improve_tile", "kill_game", "launch_game", "launch_inquisition", "load_game_save", "load_save", "make_trade_route",
@@ -1143,6 +1143,35 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             build_submit=lambda t: lq.build_cancel_unit_move(unit_index, t),
             confirm=lambda r, s, t: units.confirm_cancel_move(r, unit_index, s.owner, t),
         )
+
+    @_guard_pending_mutation
+    async def cancel_explore(self, unit_id: int) -> str:
+        if _bad_ints(unit_id, hi=2147483647):
+            return preparation_refusal(["ERR:INVALID_UNIT_ID|Expected a full native unit ID"])
+        entity = ("unit", unit_id)
+
+        async def setup(scope, token):
+            rows = await self._query(scope.guard(scout_cancel.prepare(unit_id, token)))
+            data = scout_cancel.prepared(rows, scope, unit_id, token)
+            if data is None:
+                return preparation_refusal(rows)
+            core = unit_status.build_scout_operation(data)
+            try:
+                observed = unit_status.parse_scout_operation(await self._query(core, context="read"), data)
+                if observed["auto_exploring"] and observed["has_pending_operations"]:
+                    return _plan(
+                        "cancel_explore", entity, scout_cancel.query(unit_id, token),
+                        lambda lines, _: scout_cancel.confirm(lines, data, token), tool="unit_action",
+                        entrypoint="cancel_explore", tag="CANCEL_EXPLORE", gamecore_query=core,
+                        details={"witness_token": token},
+                    ), scout_cancel.submit(unit_id, token)
+                reason = "ERR:NOT_EXPLORING|Current operation is not auto-exploration"
+            except (OSError, LuaError, ValueError):
+                reason = "ERR:EXPLORATION_UNKNOWN|Could not verify current Scout operation"
+            await self._query(scout_cancel.release(token))
+            return preparation_refusal([reason])
+
+        return await self._submit_witness("cancel_explore", entity, setup=setup)
 
     async def _prepared_unit_action(self, kind: str, entrypoint: str, unit_id: int, preflight_lua: str, prefix: str, ncols: int, accepted: str, build_plan) -> str:
         async def setup(scope, token):

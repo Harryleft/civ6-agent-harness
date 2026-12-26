@@ -12,9 +12,10 @@
 - `unit status` 的 `auto_exploring` 只表示读取时的状态。在同局、同回合，按本方完整 ID、类型和坐标核对单位。核心层 `GetOperationType()` 匹配探索哈希且 `HasPendingOperations()` 为真时返回 `true`。无操作且无待处理任务，或核实为其他操作时返回 `false`。冲突、身份变化或读取失败时返回 `null`，列入 `unknown_fields`。
 - 实机观察中，侦察兵 1245192 在 T186 受理探索后和 T187 开始时都位于 (18,9)，剩余移动力从 0 恢复到 6。T188 未再次下令，单位移至 (14,6)。三次核心层操作哈希均为 `-1676983098`，与当局探索哈希相同，且都有待处理任务。三次界面 `IsAutomated()` 均为假。换回合须重新核实操作，原地不动也可能仍在探索。
 - 相邻回合坐标变化时，单独报告起止位置和就绪状态。历史对局 `2026-10-22-gold-v2` T9 受理探索，T10、T11 坐标变化。位移不能证明终止原因或新探明的格子。
-- `cancel_move` 只取消已核实的排队移动。`2026-10-20-windows-full-game-01` T121 无目的地，返回 `NO_QUEUED_MOVE`。无法核实当前探索身份时保留原活动，不能定向取消探索。
+- `unit cancel-explore <完整ID>` 仅用于当前正在自动探索、无排队目的地的本方侦察兵。核心层核实操作后，界面再次核对单位、队列和取消资格。预检后任务改变则不提交。`cancel_move` 仍只取消排队移动，无目的地时返回 `NO_QUEUED_MOVE`。
+- 另一次 T186 实测中，侦察兵 1245192 的原生取消请求返回 `nil`。随后收到同一单位的探索停用和取消命令启动事件，核心操作变为 `-1`，待处理标志为假。单位仍在 (18,9)，移动力为 0，未就绪。事件或回读不完整时，重复原请求只核实结果。
 
-实线为离线验证，虚线为静态规则或引擎结算，粗线为证据不足。T186 至 T188 的探索状态另有实机原生读数佐证。
+实线为离线验证，虚线为静态规则或引擎结算。T186 至 T188 的探索状态及另一次 T186 的取消过程均有实机原生读数佐证。
 
 ```mermaid
 flowchart TD
@@ -38,6 +39,8 @@ flowchart TD
     s17["排队移动已取消"]
     s18["当前未自动探索"]
     s19["当前操作未知"]
+    s20["已请求取消探索"]
+    s21["取消结果待核实"]
     s0 -->|"本方完整 ID、坐标与<br/>就绪可读"| s1
     s1 -->|"路径与回读位置一致，<br/>含环绕接缝"| s2
     s2 -->|"对比移动前地图，<br/>现可见且有规则标记"| s3
@@ -60,7 +63,12 @@ flowchart TD
     s6 -->|"次回合再核实探索操作<br/>T187 原地、T188 移动后仍在探索"| s6
     s6 -->|"无操作且无待处理任务，<br/>或核实为其他操作"| s18
     s8 -->|"身份不符、读数冲突或缺失"| s19
-    s16 ==>|"缺定向取消探索证据"| s9
+    s6 -->|"无目的地且允许取消，<br/>身份和任务未变"| s20
+    s6 -->|"任务改变或资格不明，<br/>不发取消命令"| s19
+    s20 -->|"探索停用、取消启动，<br/>原地无待处理操作"| s9
+    s20 -->|"回包或证据不全"| s21
+    s21 -->|"只回读，事件与核心状态齐全"| s9
+    s9 -->|"取消时移动力为零，<br/>仍未就绪"| s11
     s2 -->|"剩余行动力为零"| s11
     s11 -->|"下一回合重新读到就绪"| s1
     s1 -->|"升级后类型改变，或<br/>原单位离开名册"| s12
@@ -68,4 +76,4 @@ flowchart TD
 
 游戏规则与界面　`Units.xml` · `UnitAbilities.xml` · `UnitOperations.xml` · `UnitCommands.xml` · `UnitPanel.lua` · `WorldTracker.lua` · `WorldInput.lua`
 
-仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_tasks.py](../../src/civ_mcp/lua/unit_tasks.py) · [unit_status.py](../../src/civ_mcp/lua/unit_status.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_scout_stop.py](../../tests/test_scout_stop.py) · [test_unit_tasks.py](../../tests/test_unit_tasks.py) · [test_unit_status.py](../../tests/test_unit_status.py) · [test_cancel_move.py](../../tests/test_cancel_move.py)
+仓库实现与验证　[units.py](../../src/civ_mcp/lua/units.py) · [unit_tasks.py](../../src/civ_mcp/lua/unit_tasks.py) · [unit_status.py](../../src/civ_mcp/lua/unit_status.py) · [notifications.py](../../src/civ_mcp/lua/notifications.py) · [end_turn.py](../../src/civ_mcp/end_turn.py) · [game_state.py](../../src/civ_mcp/game_state.py) · [test_scout_stop.py](../../tests/test_scout_stop.py) · [test_unit_tasks.py](../../tests/test_unit_tasks.py) · [test_unit_status.py](../../tests/test_unit_status.py) · [test_cancel_move.py](../../tests/test_cancel_move.py) · [scout_cancel.py](../../src/civ_mcp/lua/scout_cancel.py) · [test_scout_cancel.py](../../tests/test_scout_cancel.py)

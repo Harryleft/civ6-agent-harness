@@ -108,7 +108,7 @@ _UNIT_OVERRIDES = {
     "teleport": ActionArguments(("target_x", "target_y"), False, "teleport requires target_x and target_y of the destination city"),
 }
 UNIT_ACTIONS = MappingProxyType({n: _UNIT_OVERRIDES.get(n, _NONE) for n in (
-    "move rebase coastal_raid air_pillage cancel_move pillage pillage_route attack priority_target immortal_melee fortify skip found_city improve repair remove_improvement remove_feature build_route repair_route clear_contamination district_production building_production wonder_production harvest_resource plant_forest "
+    "move rebase coastal_raid air_pillage cancel_move cancel_explore pillage pillage_route attack priority_target immortal_melee fortify skip found_city improve repair remove_improvement remove_feature build_route repair_route clear_contamination district_production building_production wonder_production harvest_resource plant_forest "
     "automate heal alert sleep wake delete trade_route excavate concert activate sacrifice_charges sacrifice_to_gdr crippled_gdr_melee teleport spread_religion evangelize_belief launch_inquisition "
     "condemn_heretic remove_heresy religious_attack convert_barbarians religious_heal designate_park").split()} | dict.fromkeys((*AIR_ACTIONS, *WMD_TYPES), _XY) | MODE_ACTIONS | {
     n: _XY if spec.targeted else _NONE for n, spec in SCENARIO_COMMANDS.items()
