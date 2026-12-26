@@ -665,7 +665,7 @@ async def get_cities(ctx: Context) -> str:
 
 
 @_tool("get_city_production")
-async def get_city_production(ctx: Context, city_id: EntityId, item_type: Literal['UNIT', 'BUILDING'] | None = None,
+async def get_city_production(ctx: Context, city_id: EntityId, item_type: Literal['UNIT', 'BUILDING', 'DISTRICT', 'PROJECT'] | None = None,
                               item_name: str | None = None, view: Literal['brief', 'structured'] = 'brief') -> str:
     gs, params = _get_game(ctx), {"city_id": city_id, "item_type": item_type, "item_name": item_name, "view": view}
     async def _run():

@@ -567,7 +567,12 @@ def narrate_city_production(options: list[lq.ProductionOption]) -> str:
             prod += f", invested {number(o.production_progress)}, current cost {number(o.cost)}"
         if o.strategic_cost:
             cost = o.strategic_cost
-            prod += f", new unit requires {number(cost['amount'])} {cost['resource']} (stock {number(cost['available'])})"
+            subject = "project start" if o.category == "PROJECT" else "new unit"
+            prod += f", {subject} requires {number(cost['amount'])} {cost['resource']} (stock {number(cost['available'])})"
+        if o.max_player_instances is not None:
+            prod += f", player limit {o.max_player_instances}"
+        if o.rule_prerequisites:
+            prod += ", rule prerequisites (check status) " + " / ".join(o.rule_prerequisites)
         if o.resource_upkeep:
             prod += f", upkeep {o.resource_upkeep['amount']} {o.resource_upkeep['resource']}/turn"
         if o.population_rule:

@@ -364,6 +364,31 @@ local function resumeSite(item)
   return "|RESUME@"..x..","..y
  end
 end
+local function projectFacts(item)
+ local facts=""
+ if integer(item.MaxPlayerInstances) and item.MaxPlayerInstances>0 then
+  facts="|LIMIT="..item.MaxPlayerInstances
+ end
+ if GameInfo.Project_ResourceCosts then
+  for row in GameInfo.Project_ResourceCosts() do
+   if row.ProjectType==item.ProjectType and integer(row.StartProductionCost) and row.StartProductionCost>0 then
+    local stock=productionNumber(function() return Players[me]:GetResources():GetResourceAmount(GameInfo.Resources[row.ResourceType].Index) end,true)
+    return facts.."|MATERIALS="..row.ResourceType..":"..row.StartProductionCost..":"..(stock or "?")..","
+   end
+  end
+ end
+ return facts
+end
+local function rulePrerequisites(kind,item)
+ if not filterName then return "" end
+ local ids={{}}
+ local function add(key) if key and key~="" then ids[#ids+1]=key end end
+ add(item.PrereqTech);add(item.PrereqCivic);add(item.PrereqDistrict)
+ if kind=="PROJECT" and GameInfo.ProjectPrereqs then
+  for row in GameInfo.ProjectPrereqs() do if row.ProjectType==item.ProjectType then add(row.PrereqProjectType) end end
+ end
+ return #ids>0 and "|PREREQS="..table.concat(ids,",") or ""
+end
 local function printProduction(kind,item,canProduce,goldCost,repair,x,y)
  optionCount=optionCount+1
  local pfx,name=pPfx[kind],item[pNam[kind]]
@@ -379,6 +404,8 @@ local function printProduction(kind,item,canProduce,goldCost,repair,x,y)
    placement='|'..model
   end
   placement=placement..janissaryPopulation(item)..unitMaterials(item)
+ elseif kind=='PROJECT' then
+  placement=projectFacts(item)
  elseif kind=='DISTRICT' and not repair and canProduce==true then
   local ok,site=pcall(resumeSite,item)
   if ok and site then placement=site end
@@ -389,7 +416,7 @@ local function printProduction(kind,item,canProduce,goldCost,repair,x,y)
    if ok and type(placed)=='boolean' then placement=placed and '|placed' or '|unplaced' end
   end
  end
- print('PRODUCTION_FACTS|'..kind..'|'..name..'|'..productionWire(base)..'|'..productionWire(progress)..placement)
+ print('PRODUCTION_FACTS|'..kind..'|'..name..'|'..productionWire(base)..'|'..productionWire(progress)..placement..rulePrerequisites(kind,item))
 end
 local function candidate(kind,item)
  local name=kind=="UNIT" and item.UnitType or item.BuildingType
@@ -402,12 +429,14 @@ local function candidate(kind,item)
  printProduction(kind,item,canProduce,gold.cost or -1,repair); print("PRODUCIBLE|"..kind.."|"..name.."|"..tostring(canProduce)..(#blocked>0 and "|"..table.concat(blocked,";") or ""))
  printPurchase(kind,name,gold); printPurchase(kind,name,faith)
 end
+local target
 if filterName then
- local item=(filterKind=="UNIT" and GameInfo.Units or GameInfo.Buildings)[filterName]
- if not item then print("ERR:ITEM_UNAVAILABLE"); print("{SENTINEL}"); return end; candidate(filterKind,item)
+ target=({{UNIT=GameInfo.Units,BUILDING=GameInfo.Buildings,DISTRICT=GameInfo.Districts,PROJECT=GameInfo.Projects}})[filterKind][filterName]
+ if not target or target[pNam[filterKind]]~=filterName then print("ERR:ITEM_UNAVAILABLE"); print("{SENTINEL}"); return end
+ if filterKind=="UNIT" or filterKind=="BUILDING" then candidate(filterKind,target) end
 else for u in GameInfo.Units() do candidate("UNIT",u) end; for b in GameInfo.Buildings() do candidate("BUILDING",b) end end
 if productionReadUnknown then print("ERR:PRODUCTION_OPTIONS_INCOMPLETE"); print("{SENTINEL}"); return end
-if not filterName then
+if not filterName or filterKind=="DISTRICT" or filterKind=="PROJECT" then
  local function repairFlag(value)
   if type(value)~="boolean" then productionReadUnknown=true; return false end
   return value
@@ -415,11 +444,12 @@ if not filterName then
  -- CanProduce by hash includes repairs. A unique damaged site cannot
  -- simultaneously be a new build; repeatable districts can have both.
  local uniqueRepair={{}}
+ if filterKind~="PROJECT" then
  print("DISTRICTS:")
- for _,d in pCity:GetDistricts():Members() do if repairFlag(d:IsPillaged()) then local di=GameInfo.Districts[d:GetType()]
+ for _,d in pCity:GetDistricts():Members() do if (not target or d:GetType()==target.Index) and repairFlag(d:IsPillaged()) then local di=GameInfo.Districts[d:GetType()]
   if not di then productionReadUnknown=true
   elseif di.DistrictType~="DISTRICT_CITY_CENTER" then
-   if di.OnePerCity==true then uniqueRepair[di.Hash]=true end
+   if di.OnePerCity==true or di.OnePerCity==1 then uniqueRepair[di.Hash]=true end
    local x,y=d:GetX(),d:GetY()
    local ok,allowed,details=pcall(buildPermission,pCity,CityOperationTypes.PARAM_DISTRICT_TYPE,di.Hash,x,y)
    if not ok or type(allowed)~="boolean" then productionReadUnknown=true;allowed=nil end
@@ -428,21 +458,31 @@ if not filterName then
    print("PRODUCIBLE|DISTRICT|"..di.DistrictType.."|"..tostring(allowed)..(#blocked>0 and "|"..table.concat(blocked,";") or ""))
   end
  end end
- local function listOrders(kind,items)
-  for item in items() do
-   local visible=bq:CanProduce(item.Hash,true)
-   if type(visible)~="boolean" then error("Native production visibility unavailable") end
-   if visible and not (kind=="DISTRICT" and uniqueRepair[item.Hash]) then
-    local ok,allowed=pcall(function() return bq:CanProduce(item.Hash,false,true) end)
-    if not ok or type(allowed)~="boolean" then allowed=nil end
-    printProduction(kind,item,allowed,-1)
-    print("PRODUCIBLE|"..kind.."|"..item[pNam[kind]].."|"..tostring(allowed))
-   end
-  end
  end
- listOrders("DISTRICT",GameInfo.Districts)
- print("PROJECTS:")
- listOrders("PROJECT",GameInfo.Projects)
+ local function order(kind,item)
+  if kind=="DISTRICT" and uniqueRepair[item.Hash] then return end
+  local visible=bq:CanProduce(item.Hash,true)
+  if type(visible)~="boolean" then error("Native production visibility unavailable") end
+  if not visible and not target then return end
+  local allowed,blocked=false,{{}}
+  if visible then
+   local ok,val=pcall(function() return bq:CanProduce(item.Hash,false,true) end)
+   if ok and type(val)=="boolean" then allowed=val else allowed=nil end
+  end
+  if kind=="PROJECT" then
+   local ok,val,details=pcall(buildPermission,pCity,CityOperationTypes.PARAM_PROJECT_TYPE,item.Hash)
+   if allowed==true and (not ok or type(val)~="boolean") then allowed=nil
+   elseif ok and val==false then allowed=false;blocked=productionReasons(details,purchaseEscape) end
+  end
+  printProduction(kind,item,allowed,-1)
+  print("PRODUCIBLE|"..kind.."|"..item[pNam[kind]].."|"..tostring(allowed)..(#blocked>0 and "|"..table.concat(blocked,";") or ""))
+ end
+ if target then order(filterKind,target)
+ else
+  for item in GameInfo.Districts() do order("DISTRICT",item) end
+  print("PROJECTS:")
+  for item in GameInfo.Projects() do order("PROJECT",item) end
+ end
  if productionReadUnknown then print("ERR:PRODUCTION_OPTIONS_INCOMPLETE"); print("{SENTINEL}"); return end
 end
 print("PRODUCTION_COUNT|"..pCity:GetID().."|"..optionCount)""")
@@ -1067,16 +1107,27 @@ def parse_city_production_response(lines: list[str], *, expected_city: int | Non
         if line.startswith(("UNITS:", "BUILDINGS:", "DISTRICTS:", "PROJECTS:", "REPAIRS:")): continue
         parts = line.split("|")
         if parts[0] == "PRODUCTION_FACTS":
+            prerequisites = parts.pop().removeprefix("PREREQS=").split(",") if parts[-1].startswith("PREREQS=") else []
             materials = parts.pop().removeprefix("MATERIALS=") if parts[-1].startswith("MATERIALS=") else None
+            limit = parts.pop().removeprefix("LIMIT=") if parts[-1].startswith("LIMIT=") else None
             population = parts.pop().removeprefix("POPULATION=") if parts[-1].startswith("POPULATION=") else None
             if len(parts) not in (5, 6) or not options or (options[-1].category, options[-1].item_name) != (parts[1], parts[2]):
                 raise ValueError("Malformed or unbound production facts")
+            if any(not re.fullmatch(r"(?:TECH|CIVIC|PROJECT|DISTRICT)_[A-Z0-9_]+", key) for key in prerequisites):
+                raise ValueError("Invalid production prerequisite")
+            options[-1].rule_prerequisites = prerequisites
+            if limit is not None:
+                if parts[1] != "PROJECT" or not re.fullmatch(r"[1-9][0-9]*", limit):
+                    raise ValueError("Invalid project limit")
+                options[-1].max_player_instances = int(limit)
             if population is not None:
                 options[-1].population_rule = parse_janissary_population(parts[1], parts[2], population)
             if materials is not None:
-                if parts[1] != "UNIT" or materials.count(",") != 1 or materials == ",":
-                    raise ValueError("Invalid unit material detail")
+                if parts[1] not in ("UNIT", "PROJECT") or materials.count(",") != 1 or materials == ",":
+                    raise ValueError("Invalid production material detail")
                 start, upkeep = materials.split(",")
+                if parts[1] == "PROJECT" and upkeep:
+                    raise ValueError("Unexpected project upkeep")
                 options[-1].strategic_cost = parse_resource_cost(start)
                 options[-1].resource_upkeep = parse_resource_cost(upkeep, upkeep=True)
             if len(parts) == 6:

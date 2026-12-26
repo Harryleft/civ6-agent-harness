@@ -246,9 +246,9 @@ def validate_arguments(tool: str, arguments: dict) -> list[dict]:
         it, name = arguments.get("item_type"), arguments.get("item_name")
         if (it is None) != (name is None):
             return _issue("item_type" if it is None else "item_name", "dependentRequired", "Provide both item_type and item_name to inspect a production item.")
-        if it is not None and it not in ("UNIT", "BUILDING"):
-            return _issue("item_type", "enum", "Use UNIT or BUILDING for the production quote.")
-        if name is not None and (not isinstance(name, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]*", name)):
+        if it is not None and it not in ("UNIT", "BUILDING", "DISTRICT", "PROJECT"):
+            return _issue("item_type", "enum", "Use UNIT, BUILDING, DISTRICT or PROJECT.")
+        if name is not None and (not isinstance(name, str) or not re.fullmatch(it + r"_[A-Z0-9_]+", name)):
             return _issue("item_name", "pattern", "Use the full native production item name.")
         return []
     if tool == "spy_action":

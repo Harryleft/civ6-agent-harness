@@ -720,13 +720,15 @@ end
 
     async def list_city_production(self, city_id: int, item_type: str | None = None, item_name: str | None = None) -> list[lq.ProductionOption]:
         if (_bad_ints(city_id) or (item_type is None) != (item_name is None)
-                or (item_type is not None and (item_type not in {"UNIT", "BUILDING"} or not isinstance(item_name, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]*", item_name)))):
-            raise ValueError("Provide a full city ID; item_type UNIT/BUILDING and item_name must be paired.")
+                or (item_type is not None and (item_type not in {"UNIT", "BUILDING", "DISTRICT", "PROJECT"}
+                                               or not isinstance(item_name, str) or not re.fullmatch(item_type + r"_[A-Z0-9_]+", item_name)))):
+            raise ValueError("Provide a full city ID; item_type UNIT/BUILDING/DISTRICT/PROJECT and item_name must be paired.")
         rows, final = await self._gameplay_rows(lq.build_city_production_query(city_id, item_type, item_name))
         options = lq.parse_city_production_response(rows, expected_city=city_id)
         if final:
             decision.close_production(options)
-        if item_name is not None and [(o.category, o.item_name) for o in options] != [(item_type, item_name)]:
+        if item_name is not None and (not options or (item_type != "DISTRICT" and len(options) != 1)
+                                     or any((o.category, o.item_name) != (item_type, item_name) for o in options)):
             raise ValueError("Mismatched production item")
         return options
 

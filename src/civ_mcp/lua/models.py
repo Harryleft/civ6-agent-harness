@@ -110,7 +110,8 @@ ProductionOption = _dto('ProductionOption', (
     'repair_x: int | None = None; repair_y: int | None = None; can_produce: bool | None = True; purchases: list[PurchaseQuote] = []; '
     'base_cost: float | None = None; production_progress: float | None = None; production_reasons: list[str] = []; '
     'building_placement: str | None = None; purchase_cost_model: str | None = None; resume_site: str | None = None; '
-    'strategic_cost: dict | None = None; resource_upkeep: dict | None = None; population_rule: dict | None = None'
+    'strategic_cost: dict | None = None; resource_upkeep: dict | None = None; population_rule: dict | None = None; '
+    'max_player_instances: int | None = None; rule_prerequisites: list[str] = []'
 ))
 TileInfo = _dto('TileInfo', (
     'x: int; y: int; terrain: str; feature: str | None; resource: str | None; is_hills: bool; is_river: bool; is_coastal: bool; '
