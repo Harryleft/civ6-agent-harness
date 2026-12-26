@@ -57,7 +57,7 @@ UnitInfo = _dto('UnitInfo', (
     "religious_heal_charges: int | None = None; base_anti_air_strength: int | None = None; spread_charges: int | None = None; native_can_spread: bool | None = None; priority_targets: list[dict] | None = None; air_status: dict | None = None; siege: dict | None = None; upgrade_reasons: list[str] = []; "
     "park_candidates: list[dict] | None = None; can_designate_park: bool | None = None; "
     "rebase_targets: list[list[int]] = []; rebase_targets_known: bool | None = None; "
-    "naval_raider_passives: dict[str, bool | None] | None = None; movement_passives: dict | None = None; "
+    "naval_raider_passives: dict[str, bool | None] | None = None; movement_passives: dict | None = None; embarked: bool | None = None; "
     "lifespan_remaining: int | None = None; "
     "advanced_coastal_raid_cost: int | None = None; adjacent_levied_units: int | None = None; "
     "activity: str | None = None; fortify_turns: int | None = None; attacks_remaining: int | None = None; "

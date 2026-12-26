@@ -58,6 +58,7 @@ async def confirm_original_effect(game, record, intent):
     from civ_mcp.end_turn import read_turn_status
     from civ_mcp.game_lifecycle import visible_information_popups
     from civ_mcp.lua.siege import parse_city_attack
+    from civ_mcp.lua.slinger import slinger_kill
 
     if not isinstance(record, dict) or not isinstance(record.get("args"), list):
         return None
@@ -126,8 +127,13 @@ async def confirm_original_effect(game, record, intent):
             message = parse_city_attack(await read_scoped(conn, scope, native.siege_receipt(actor, x, y, token)), actor, token) if kind in {"attack", "immortal_melee", "crippled_gdr_melee"} else None
             if message is None:
                 rows = await read_scoped(conn, scope, native.attack_receipt(kind, actor, x, y, token))
-                if (damage := _witness_value(rows, "DETACHED_DAMAGE", token, args)) is None:
+                kill = slinger_kill(rows, token, scope.owner, actor, (x, y)) if kind == "attack" and len(rows) == 1 else None
+                if kill:
+                    data["target_killed"] = True
+                    message = f"COMBAT_CONFIRMED|source:{actor}|target:{x},{y}|{kill}"
+                elif (damage := _witness_value(rows, "DETACHED_DAMAGE", token, args)) is not None:
+                    data["damage"] = damage
+                    message = f"COMBAT_CONFIRMED|source:{actor}|target:{x},{y}|damage:{damage}"
+                else:
                     return None
-                data["damage"] = damage
-                message = f"COMBAT_CONFIRMED|source:{actor}|target:{x},{y}|damage:{damage}"
     return ResultText(message, kind="action", status="confirmed", data=data)

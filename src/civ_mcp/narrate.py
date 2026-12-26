@@ -222,6 +222,8 @@ def narrate_units(units: list[lq.UnitInfo], threats: list[lq.ThreatInfo] | None 
         raid_cost = (f" coastal raid base move cost:{number(u.advanced_coastal_raid_cost)}"
                      if u.unit_type == "UNIT_OTTOMAN_BARBARY_CORSAIR" else "")
         levies = (f" adjacent levied units:{number(u.adjacent_levied_units)}" if u.unit_type == "UNIT_HUNGARY_BLACK_ARMY" else "")
+        if u.embarked or u.unit_type == "UNIT_HELICOPTER":
+            charge_text += " embarked:" + ("unknown" if u.embarked is None else str(u.embarked).lower())
         heal_charges = ""
         if u.unit_type == "UNIT_GURU":
             remaining = u.religious_heal_charges

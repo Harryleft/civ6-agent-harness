@@ -725,6 +725,7 @@ quick_confirmation  # tests/test_scope_observation_recovery.py::quick_confirmati
 log_tool_call  # tests/test_server.py::FakeLogger.log_tool_call
 isolated_server  # tests/test_server.py::isolated_server
 raid  # tests/test_sinbad.py::raid
+slinger  # tests/test_slinger_kill.py::slinger
 quick  # tests/test_soothsayer.py::quick
 quick  # tests/test_spread_core_followers.py::quick
 quick  # tests/test_spread_pressure.py::quick

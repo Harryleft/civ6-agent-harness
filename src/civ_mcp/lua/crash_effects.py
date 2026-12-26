@@ -4,8 +4,9 @@ from civ_mcp.lua._witness import W_CORE, j
 from civ_mcp.lua.prize_ships import PRIZE_WATCH
 from civ_mcp.lua.notifications import LUA_TURN_WORLD
 from civ_mcp.lua.units import LUA_CLEARED_MOVE
+from civ_mcp.lua.slinger import SLINGER_WITNESS
 
-UNIT_ATTACK_WITNESS = W_CORE + LUA_AIR_INTERCEPTOR + PRIZE_WATCH + r'''
+UNIT_ATTACK_WITNESS = W_CORE + LUA_AIR_INTERCEPTOR + PRIZE_WATCH + SLINGER_WITNESS + r'''
 local function trackedAttack(token,owner,actor,defender,x,y,operation,params)
  wRetire(__civmcpUnitAttack)
  local r=wScope(owner,{token=token,actor=actor:GetID(),defender=defender:GetID(),targetOwner=defender:GetOwner(),x=x,y=y,preHP=defender:GetMaxDamage()-defender:GetDamage(),handlers={}})
@@ -33,6 +34,22 @@ local function trackedAttack(token,owner,actor,defender,x,y,operation,params)
  end)
  if not armed then wRetire(r);return nil end
  pcall(watchPrize,r,actor,defender)
+ if operation==UnitOperationTypes.RANGE_ATTACK and unitInfo.UnitType=="UNIT_SLINGER" then
+  -- The optional Eureka query can dispatch events before submission.
+  pcall(observeSlinger,r,actor)
+  local valid=pcall(function()
+   local current=wUnit(owner,r.actor,nil,true)
+   assert(GameInfo.Units[current:GetType()].UnitType=="UNIT_SLINGER" and current:GetX()==ux and current:GetY()==uy)
+   assert(current:GetMovesRemaining()>0 and current:GetAttacksRemaining()==attacksRemaining and current:GetRange()>=dist)
+   assert(UnitManager.CanStartOperation(current,operation,nil,params)==true)
+   assert(attackTargetVisibility(owner,x,y)==true and (r.targetOwner==63 or Players[owner]:GetDiplomacy():IsAtWarWith(r.targetOwner)==true))
+   local target=visibleCombatTarget(owner,x,y)
+   assert(target and target:GetID()==r.defender and target:GetOwner()==r.targetOwner and target:GetMaxDamage()-target:GetDamage()==r.preHP)
+   assert(sameScope(r) and UI.IsGameCoreBusy()==false)
+   actor=current
+  end)
+  if not valid then wRetire(r);return nil,"changed" end
+ end
  r.armed,r.entered=armed,true;r.returned=UnitManager.RequestOperation(actor,operation,params)~=false;return r.returned
 end
 '''
@@ -79,7 +96,8 @@ def attack_receipt(kind: str, actor: int, x: int, y: int, token: str) -> str:
     source = (f'local city=wCity(r.owner,{actor});assert(city:GetID()==r.cityId);local found=0;for _,d in city:GetDistricts():Members() do '
               f'if d:GetType()==GameInfo.Districts.DISTRICT_CITY_CENTER.Index and d:GetOwner()==r.districtOwner and d:GetID()==r.districtId then found=found+1 end end;'
               f'assert(found==1 and r.started==true and r.command==CityCommandTypes.RANGE_ATTACK)' if city else
-              f'local u=wUnit(r.owner,r.actor,nil,true);assert(r.actor%65536=={actor}%65536 and ({actor}<65536 or r.actor=={actor}) and r.armed==true and r.combat==true and not r.invalid)')
+              f'local u=wUnit(r.owner,r.actor,nil,true);assert(r.actor%65536=={actor}%65536 and ({actor}<65536 or r.actor=={actor}) and r.armed==true and r.combat==true and not r.invalid);'
+              'if r.slingerKill then local hit=r.slingerKill(u);if hit then return hit end end')
     defender = "r.targetId" if city else "r.defender"
     close = "r.closed=true;pcall(function() Events.CityCommandStarted.Remove(r.handler) end)" if city else "wRetire(r);pcall(function() Events.CombatVisEnd.Remove(r.handler) end)"
     return W_CORE + LUA_VISIBLE_RETREAT + f'''
@@ -95,7 +113,10 @@ local ok,damage=pcall(function()
  assert(PlayersVisibility[r.owner]:IsUnitVisible(tgt)==true)
  local after=tgt:GetMaxDamage()-tgt:GetDamage();assert(scopeIndex(after) and scopeIndex(r.preHP) and after<r.preHP and sameScope(r));return r.preHP-after
 end)
-if ok then {close};print("DETACHED_DAMAGE|{token}|{actor}|{x}|{y}|"..damage) end'''
+if ok then
+ {close}
+ if type(damage)=="string" then print(damage) else print("DETACHED_DAMAGE|{token}|{actor}|{x}|{y}|"..damage) end
+end'''
 
 
 def siege_receipt(unit: int, x: int, y: int, token: str) -> str:

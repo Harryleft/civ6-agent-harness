@@ -24,12 +24,15 @@ from civ_mcp.lua.vampire import LUA_VAMPIRE_STATE
 from civ_mcp.lua.turn_readiness import LUA_TURN_READINESS
 from civ_mcp.observation import Observation
 
-_LUA_ATTACK_MODE = LUA_IMMORTAL + """
+_LUA_ATTACK_COUNT = """
 local function unitAttacksRemaining(unit)
  local ok,value=pcall(function() return unit:GetAttacksRemaining() end)
  if ok and type(value)=="number" and value>=0 and value<math.huge and value==math.floor(value) then return value end
  return nil
 end
+"""
+
+_LUA_ATTACK_MODE = LUA_IMMORTAL + _LUA_ATTACK_COUNT + """
 local function gdrCityCapture(unitType,wall,garrison,distance)
  return unitType=="UNIT_GIANT_DEATH_ROBOT" and wall==0 and garrison==0 and distance==1
 end
@@ -543,6 +546,10 @@ for _,u in Players[id]:GetUnits():Members() do
   if flags then
    extra.movement={clear_terrain_start=flags.ABILITY_HEAVY_CHARIOT==true,ignore_zoc=flags.ABILITY_IGNORE_ZOC==true}
   end
+  if entry and entry.Domain=="DOMAIN_LAND" then
+   local embarked=observed(function() return u:IsEmbarked() end)
+   if type(embarked)=="boolean" then extra.embarked=embarked end
+  end
   if entry and entry.PromotionClass=="PROMOTION_CLASS_NAVAL_RAIDER" then
    extra.raider=flags and {stealth=flags.ABILITY_STEALTH==true,see_hidden=flags.ABILITY_SEE_HIDDEN==true,
                           ignore_zoc=flags.ABILITY_IGNORE_ZOC==true} or {stealth=NULL,see_hidden=NULL,ignore_zoc=NULL}
@@ -610,6 +617,24 @@ end
 """
 
 
+def _move_city_guard(target_x: int, target_y: int) -> str:
+    return f"""
+if CityManager and CityManager.GetCityAt then
+ local known,hostile=pcall(function()
+  local visible=PlayersVisibility[me]:IsVisible({target_x},{target_y})
+  assert(type(visible)=="boolean")
+  if not visible then return false end
+  local city=CityManager.GetCityAt({target_x},{target_y})
+  if not city then return false end
+  local owner=city:GetOwner()
+  assert(integer(owner) and owner>=0 and owner<=63)
+  return owner~=me and Players[me]:GetDiplomacy():IsAtWarWith(owner)
+ end)
+ if not known or type(hostile)~="boolean" then {_bail("ERR:MOVE_TARGET_UNKNOWN|City eligibility unavailable.")} end
+ if hostile then {_bail("ERR:ENEMY_CITY_MOVE|An enemy city requires an eligible attacker. For siege support, choose a legal adjacent tile.")} end
+end"""
+
+
 def build_move_unit(unit_index: int, target_x: int, target_y: int, *, witness_token: str | None = None,
                     seed_visibility: bool = False) -> str:
     visibility = ""
@@ -663,12 +688,7 @@ q.moveCapable=partialArmed
 if not partialArmed then for name,handler in pairs(q.moveHandlers) do pcall(function() Events[name].Remove(handler) end) end end"""
     return end_lua(f"""{_LUA_ACTION_SCOPE}{LUA_INT}{LUA_DENSE_LEN}{LUA_READ_SAFE}{_LUA_MOVE_OCCUPANTS}
 {_lua_get_unit(unit_index)}
-if CityManager and CityManager.GetCityAt then
- if not pcall(function() if PlayersVisibility[me]:IsVisible({target_x},{target_y})==true then
-  local city=CityManager.GetCityAt({target_x},{target_y})
-  if city and city:GetOwner()~=me and Players[me]:GetDiplomacy():IsAtWarWith(city:GetOwner())==true then error("ENEMY_CITY_MOVE") end
- end end) then {_bail("ERR:ENEMY_CITY_MOVE|Enemy city or city eligibility unknown; use unit attack with the same coordinates. No move submitted.")} end
-end
+{_move_city_guard(target_x, target_y)}
 if unit:GetMovesRemaining()<=0 then
  local count=observed(function() return unit:GetFormationUnitCount() end)
  if type(count)=="number" and count>1 then
@@ -839,7 +859,8 @@ def build_attack_unit(unit_index: int, target_x: int, target_y: int, *, siege_to
     attack_witness = UNIT_ATTACK_WITNESS if siege_token else ""
     def send(op):
         if siege_token:
-            return f'''local sent=trackedAttack("{siege_token}",me,unit,enemy,{target_x},{target_y},UnitOperationTypes.{op},params)
+            return f'''local sent,reason=trackedAttack("{siege_token}",me,unit,enemy,{target_x},{target_y},UnitOperationTypes.{op},params)
+ if reason=="changed" then {_bail("ERR:ATTACK_SCOPE_CHANGED|Original attacker or turn changed or unavailable; no attack submitted.")} end
  if sent==nil then {_bail("ERR:ATTACK_OBSERVER_UNAVAILABLE|Native combat observer unavailable; no attack submitted.")} end
  if not sent then {_bail("ERR:OUTCOME_UNKNOWN|Native attack returned false after entry.")} end'''
         return f'UnitManager.RequestOperation(unit,UnitOperationTypes.{op},params)'
@@ -904,7 +925,7 @@ def build_attack_followup_query(target_x: int, target_y: int, attacker_index: in
     from civ_mcp.lua.prize_ships import PRIZE_OBSERVATION
     from civ_mcp.lua.siege import build_city_attack_observation
     siege_probe = build_city_attack_observation(attacker_index, siege_token) if attacker_index is not None and siege_token else ""
-    attacker_probe = ""
+    attacker_probe = final_guard = ""
     if attacker_index is not None:
         # A short slot is only a selector; evidence belongs to the submitted full ID.
         identity_guard = ""
@@ -916,45 +937,75 @@ if not original or original.token~="{siege_token}" or original.entered~=true or 
  or original.actor%65536~={attacker_index}%65536 or ({attacker_index}>=65536 and original.actor~={attacker_index}) then
  print("ATTACK_WITNESS_UNAVAILABLE");print("{SENTINEL}");return
 end
-if original.interceptor then print("AIR_INTERCEPTOR|{siege_token}") end
+if original.interceptor then record("AIR_INTERCEPTOR|{siege_token}") end
 if attacker and (attacker:GetOwner()~=me or attacker:GetID()~=original.actor) then attacker=nil end
 if original.vampire and attacker and attacker:GetType()~=original.vampire.unitType then attacker=nil end
 vampire=vampireState(original,attacker)
-{PRIZE_OBSERVATION}
+{PRIZE_OBSERVATION.replace('print(', 'record(')}
 {LUA_VISIBLE_RETREAT}
 if original.hussar and original.combat then pcall(function()
  local u=Players[original.targetOwner]:GetUnits():FindID(original.defender)
  local px,py=visibleRetreat(original,u)
  if px then
   local e=GameInfo.Units[u:GetType()]
-  print("UNIT|"..e.UnitType.."|"..(u:GetMaxDamage()-u:GetDamage()).."/"..u:GetMaxDamage().."|owner:"..u:GetOwner().."|id:"..u:GetID().."|now_at:"..px..","..py)
+  record("UNIT|"..e.UnitType.."|"..(u:GetMaxDamage()-u:GetDamage()).."/"..u:GetMaxDamage().."|owner:"..u:GetOwner().."|id:"..u:GetID().."|now_at:"..px..","..py)
  end
-end) end"""
-        attacker_probe = f"""local me=Game.GetLocalPlayer(); local attacker=Players[me]:GetUnits():FindID({attacker_index})
+end) end
+if original.slingerKill then
+ local ok,hit=pcall(original.slingerKill,attacker)
+ if ok and hit then record(hit) end
+end"""
+            # A getter may advance the turn. Release the observations only
+            # after both the attacker and target have been read in this scope.
+            final_guard = f"""
+if attacker then
+ local ok,matched=pcall(function()
+  local current=Players[me]:GetUnits():FindID({attacker_index})
+  return current and current:GetOwner()==me and current:GetID()==original.actor
+ end)
+ if not ok or not matched then actorRow="ATTACKER|gone" end
+end
+if original~=__civmcpUnitAttack or original.token~="{siege_token}" or not sameScope(original) then
+ print("ATTACK_WITNESS_UNAVAILABLE");print("{SENTINEL}");return
+end"""
+        attacker_probe = _LUA_ATTACK_COUNT + f"""local me=Game.GetLocalPlayer(); local attacker=Players[me]:GetUnits():FindID({attacker_index})
 if attacker and {attacker_index}>=65536 and attacker:GetID()~={attacker_index} then attacker=nil end
 local vampire=""
 {identity_guard}
 if attacker then local busy=coreBusyText()
- print("ATTACKER|hp:"..(attacker:GetMaxDamage()-attacker:GetDamage()).."|moves:"..attacker:GetMovesRemaining().."|attacks:"..attacker:GetAttacksRemaining().."|busy:"..busy.."|x:"..attacker:GetX().."|y:"..attacker:GetY()..vampire)
-else print("ATTACKER|gone"..vampire) end"""
+ {LUA_READ_SAFE}{LUA_FINITE_NN}
+ local function movement(method)
+  local value=observed(function() return attacker[method](attacker) end)
+  return finiteNonnegative(value) and value or "unknown"
+ end
+ local moves,actual=movement("GetMovesRemaining"),movement("GetMovementMovesRemaining")
+ local attacks=unitAttacksRemaining(attacker) or "unknown"
+ actorRow="ATTACKER|hp:"..(attacker:GetMaxDamage()-attacker:GetDamage()).."|moves:"..moves.."|attacks:"..attacks.."|busy:"..busy.."|x:"..attacker:GetX().."|y:"..attacker:GetY().."|movement_moves:"..actual..vampire
+else actorRow="ATTACKER|gone"..vampire end"""
     return end_lua(_LUA_CORE_BUSY + f"""{LUA_CITY_CENTER}{LUA_COMBAT_VISIBILITY}{siege_probe}
+local rows,actorRow={{}},nil
+local function record(row) rows[#rows+1]=row end
 {attacker_probe}
-print("CORE_BUSY|"..coreBusyText())
 local found,visible=false,false
 pcall(function() local vis,p=PlayersVisibility[Game.GetLocalPlayer()],Map.GetPlot({target_x},{target_y}); visible=vis and p and vis:IsVisible(p:GetIndex()) end)
 if visible then for i=0,63 do if Players[i] and Players[i]:IsAlive() then
  for _,u in Players[i]:GetUnits():Members() do if u:GetX()=={target_x} and u:GetY()=={target_y} and combatUnitVisible(Game.GetLocalPlayer(),u) and u:GetOwner()==i then
-  local e=GameInfo.Units[u:GetType()]; print("UNIT|"..(e and e.UnitType or "UNKNOWN").."|"..(u:GetMaxDamage()-u:GetDamage()).."/"..u:GetMaxDamage().."|owner:"..i.."|id:"..u:GetID()); found=true
+  local e=GameInfo.Units[u:GetType()]; record("UNIT|"..(e and e.UnitType or "UNKNOWN").."|"..(u:GetMaxDamage()-u:GetDamage()).."/"..u:GetMaxDamage().."|owner:"..i.."|id:"..u:GetID()); found=true
  end end
  pcall(function() for _,c in Players[i]:GetCities():Members() do if c:GetX()=={target_x} and c:GetY()=={target_y} then
   local d=_cityCenter(c); if d then
    local wM,gM=(d:GetMaxDamage(DefenseTypes.DISTRICT_OUTER) or 0),(d:GetMaxDamage(DefenseTypes.DISTRICT_GARRISON) or 0)
    local wH,gH=(wM-(d:GetDamage(DefenseTypes.DISTRICT_OUTER) or 0)),(gM-(d:GetDamage(DefenseTypes.DISTRICT_GARRISON) or 0))
-   if wM>0 or gM>0 then print("CITY_DEF|wall:"..wH.."/"..wM.."|garrison:"..gH.."/"..gM) end
+   if wM>0 or gM>0 then record("CITY_DEF|wall:"..wH.."/"..wM.."|garrison:"..gH.."/"..gM) end
   end
  end end end)
 end end end
-if not visible then print("TARGET_NOT_VISIBLE") elseif not found then print("EMPTY") end""")
+if not visible then record("TARGET_NOT_VISIBLE") elseif not found then record("EMPTY") end
+local finalBusy=coreBusyText()
+{final_guard}
+if actorRow then print(actorRow) end
+print("CORE_BUSY|"..finalBusy)
+for _,row in ipairs(rows) do print(row) end""")
 
 
 def parse_blocked_diagnostic(lines: list[str]) -> str:
@@ -1354,7 +1405,7 @@ def _json_unit(row: list) -> UnitInfo:
     extra = {}
     if len(row) == len(_UNIT_SCHEMA) + 8:
         extra, row = row[-1], row[:-1]
-        if not isinstance(extra, dict) or extra.keys() - {"upgrade_reasons", "siege", "park", "air", "bases", "raider", "priority", "hero", "raid_cost", "levies", "condition", "ranged", "upkeep", "movement"}:
+        if not isinstance(extra, dict) or extra.keys() - {"upgrade_reasons", "siege", "park", "air", "bases", "raider", "priority", "hero", "raid_cost", "levies", "condition", "ranged", "upkeep", "movement", "embarked"}:
             raise ValueError("Malformed unit observation")
     resource = heal_charges = base_anti_air_strength = spread_charges = lifespan = raid_cost = levies = None
     native_can_spread = None
@@ -1407,6 +1458,7 @@ def _json_unit(row: list) -> UnitInfo:
                                  or resource["amount"] is None or resource["available"] is None
                                  or (unit.can_upgrade and resource["amount"] > resource["available"])):
         raise ValueError("Invalid upgrade resource balance")
+    unit.embarked = _wire_value(extra.get("embarked"), "bool?")
     _read_tactical_options(unit, extra)
     unit.spread_charges = spread_charges
     unit.native_can_spread = native_can_spread
@@ -1466,6 +1518,7 @@ def observe_threat_scan_response(lines: list[str]) -> Observation[list[ThreatInf
 
 def build_pathing_estimate_query(unit_index: int, target_x: int, target_y: int) -> str:
     return LUA_JSON + LUA_FINITE_NN + LUA_INT + LUA_DENSE_LEN + _LUA_MOVE_OCCUPANTS + f"""{_lua_get_unit(unit_index)}
+{_move_city_guard(target_x, target_y)}
 local rows,emit=rowSink()
 local function read(fn,valid) local ok,v=pcall(fn); if ok and valid(v) then return v end end
 local function boolean(v) return type(v)=="boolean" end

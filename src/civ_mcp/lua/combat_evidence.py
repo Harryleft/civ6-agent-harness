@@ -3,10 +3,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
-from civ_mcp.lua._witness import finite_num
+from civ_mcp.lua._witness import finite_num, fmt_num
 from civ_mcp.lua.vampire import valid_vampire_state
 from civ_mcp.lua.siege import parse_city_attack
 from civ_mcp.lua.prize_ships import observed_prize
+from civ_mcp.lua.slinger import slinger_kill
 
 
 @dataclass(frozen=True)
@@ -81,7 +82,12 @@ class CombatEvidence:
                 pass
         if civilian_entry:
             return receipt + "|CIVILIAN_TILE_ENTERED|Target fate unknown; no kill or capture reward measured."
-        if (damaged or consumed or city_started) and core_status == "false":
+        kill = None
+        if (self.entity[0] == "unit" and self.siege_token and core_rows == ["CORE_BUSY|false"]
+                and not target_line and (not receipt or (receipt.startswith("RANGE_ATTACK|") and consumed))):
+            victim = (metadata_before.get("target_owner"), metadata_before.get("target_id")) if receipt else None
+            kill = slinger_kill(rows, self.siege_token, self.owner, self.entity[1], self.target, victim)
+        if (damaged or consumed or city_started or kill) and core_status == "false":
             damage = ""
             if pre_hp is not None and post_hp is not None and 0 <= post_hp <= pre_hp:
                 damage = f"|damage dealt:{pre_hp-post_hp}"
@@ -92,9 +98,16 @@ class CombatEvidence:
                 health = "|attacker_hp:unknown"
                 if before and hp.isdecimal() and metadata.get("busy") == "false":
                     health = f"|attacker_hp:{before[1]}->{hp}"
+                # Movement and additional attacks are independent observations.
+                idle = metadata.get("busy") == "false"
+                health += (f"|moves_remaining:{_points(metadata.get('moves')) if idle else 'unknown'}"
+                           f"|movement_moves_remaining:{_points(metadata.get('movement_moves')) if idle else 'unknown'}"
+                           f"|attacks_remaining:{remaining if idle and remaining.isdecimal() else 'unknown'}")
                 if "vampire" in metadata:
                     state = "vampire:" + metadata["vampire"]
                     health += "|" + (state if valid_vampire_state(state, self.entity[1]) else "vampire:unknown")
+            if kill:
+                return (receipt or "RANGE_ATTACK|UNIT_SLINGER") + health + "|" + kill
             interception = ""
             if receipt.startswith("AIR_ATTACK|"):
                 events = [line for line in rows if line.startswith("AIR_INTERCEPTOR|")]
@@ -138,6 +151,11 @@ class CombatEvidence:
             return True
         except ValueError:
             return False
+
+
+def _points(raw: str | None) -> str:
+    value = finite_num(raw or "", minimum=0)
+    return fmt_num(value) if value is not None else "unknown"
 
 
 def _format_attack_followup(lines: list[str], attacker_owner: int = 0) -> str:

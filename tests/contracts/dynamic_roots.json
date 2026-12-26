@@ -1220,6 +1220,11 @@
       "symbol": "tests/test_sinbad.py::raid"
     },
     {
+      "name": "slinger",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_slinger_kill.py::slinger"
+    },
+    {
       "name": "quick",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_soothsayer.py::quick"
