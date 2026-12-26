@@ -21,7 +21,7 @@ _COUNTS = {
 _MOVEMENT = {"moves": "GetMovesRemaining", "movement_moves": "GetMovementMovesRemaining",
              "max_moves": "GetMaxMoves", "formation_moves": "GetFormationMovesRemaining"}
 _FLAGS = {"ready": "IsReadyToMove", "entered_zoc": "HasMovedIntoZOC"}
-_ARCHAEOLOGY = {"home_city", "home_building", "home_archaeologists", "museum_free", "museum_slots",
+_ARCHAEOLOGY = {"home_city", "home_building", "home_source", "home_archaeologists", "museum_free", "museum_slots",
                 "carried_work", "artifact_index", "can_excavate_here", "conditional_digs", "dig_capacity_basis",
                 "pending_reserved", "museum_unreserved"}
 
@@ -76,6 +76,7 @@ local ok,data=pcall(function()
   local known,pending=pcall(selection,d.owner)
   local facts=archaeologyFacts(d.owner,u,archaeologyHomes(d.owner),known,pending)
   d.home_city,d.home_building=facts.home_city or NULL,facts.home_building or NULL
+  d.home_source=facts.home_source or NULL
   d.home_archaeologists=facts.home_archaeologists and A(facts.home_archaeologists) or NULL
   d.museum_free,d.museum_slots=facts.museum_free or NULL,facts.museum_slots or NULL
   d.carried_work,d.artifact_index=facts.carried_work or NULL,facts.artifact_index or NULL
@@ -120,6 +121,8 @@ def parse(lines: list[str], unit_id: int) -> dict:
         elif field == "home_archaeologists":
             valid = (type(v) is list and all(type(a) is int and a >= 0 for a in v)
                      and unit_id in v and v == sorted(set(v)) and d["home_city"] is not None)
+        elif field == "home_source":
+            valid = v in ("component", "unit", "unit_city_museum")
         elif field == "dig_capacity_basis":
             valid = v in ("solo_ordinary_no_other_museum_changes", "shared_unallocated")
         elif field == "pending_reserved":

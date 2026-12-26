@@ -814,3 +814,152 @@ end
         assert data['pending_reserved'] == (1 if available == 0 else None)
         assert data['conditional_digs'] is None and data['remaining_digs'] is None
     assert conn.lua.eval('#submissions') == 0
+
+
+def test_invalid_new_component_keeps_direct_owned_home_until_first_extraction_repairs_it():
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    conn.lua.execute('''
+local native=u.GetArchaeology
+units[196609]=setmetatable({id=196609,GetArchaeology=native},{__index=u})
+u.GetArchaeology=function(self)
+ local a=native(self)
+ if not extracting and storedWork==-1 then
+  a.GetHomeCityID=function()return 82 end
+  a.GetHomeBuilding=function()return 73 end
+  a.GetArtifactIndex=function()return -920 end
+  a.GetGreatWorkIndex=function()return 700 end
+ end
+ return a
+end
+''')
+    choices = asyncio.run(state.get_artifact_choices())
+    assert choices.count('|home_city:65539|museum_free:1/1|') == 2
+    assert choices.count('|home_archaeologists:196608,196609|') == 2
+    data = asyncio.run(state.get_unit_status(196608))['data']
+    assert data['home_city'] == 65539 and data['home_building'] == 20
+    assert data['home_source'] == 'unit_city_museum' and data['can_excavate_here'] is True
+    assert data['carried_work'] is None and data['artifact_index'] is None
+    assert data['conditional_digs'] is None and data['museum_unreserved'] is None
+    assert 'EXCAVATED|' in asyncio.run(state.excavate_unit(196608))
+    data = asyncio.run(state.get_unit_status(196608))['data']
+    assert data['home_source'] == 'component' and data['artifact_index'] == 8
+    assert data['pending_reserved'] == 1 and data['museum_unreserved'] == 0
+    assert 'ARTIFACT_CHOSEN|' in asyncio.run(state.choose_artifact(196608, 8, 1))
+
+
+@pytest.mark.parametrize('change', [
+    'a.GetUnit=function()return setmetatable({owner=1},{__index=u}) end',
+    'city.owner=1', 'city.GetBuildings=function()return {HasBuilding=function()return false end}end',
+    'homeID=65540', 'a.GetHomeCityID=function()return city.id end',
+    'a.GetArtifactIndex=function()return -1 end',
+    'local cities=Players[0].GetCities();Players[0].GetCities=function()return cities end;'
+    'cities.FindID=function(_,id)return id==city.id and city or setmetatable({id=id},{__index=city}) end',
+])
+def test_direct_home_requires_valid_identity_museum_and_no_other_real_city(change):
+    conn = ArchaeologyConn()
+    conn.lua.execute('''
+a=u:GetArchaeology()
+u.GetArchaeology=function()return a end
+a.GetHomeCityID=function()return 72 end
+a.GetHomeBuilding=function()return 98 end
+a.GetArtifactIndex=function()return -37 end
+a.GetGreatWorkIndex=function()return 500 end
+''' + change)
+    data = asyncio.run(GameState(conn).get_unit_status(196608))['data']
+    assert data['home_city'] is None and data['museum_free'] is None
+    assert data['conditional_digs'] is None
+
+
+def setup_last_slot_peer(conn):
+    conn.lua.execute('''
+extracting=true;consume=true
+peer={}
+for k,v in pairs(u) do peer[k]=v end
+peer.id=196609;peer.x=21;units[peer.id]=peer
+local original=applyChoice
+function applyChoice()
+ original()
+ if not keepPeer then units[peer.id]=nil end
+ if not noEvent then Events.UnitRemovedFromMap.Fire(0,peer.id) end
+end
+''')
+
+
+def test_shared_final_deposit_confirms_both_removals_but_only_one_deposit():
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    setup_last_slot_peer(conn)
+    conn.lua.execute('''
+extracting=false
+local b=city:GetBuildings()
+city.GetBuildings=function()return b end
+works={}
+b.GetNumGreatWorkSlots=function()return 6 end
+b.GetGreatWorkInSlot=function(_,_,slot)return works[slot] or -1 end
+b.GetGreatWorkTypeFromIndex=function()return 5 end
+Game.GetGreatWorkPlayer=function()return selectedPlayer end
+UnitManager.CanStartOperation=function()return true end
+u.GetGreatWorkIndex=function(self)return extracting and self==u and 900+slot or -1 end
+peer.GetGreatWorkIndex=u.GetGreatWorkIndex
+function applyExcavation()
+ Events.UnitOperationStarted.Fire(0,u.id,70);extracting=true
+end
+function applyChoice()
+ extracting=false;works[slot]=900+slot
+ Events.GreatWorkCreated.Fire(0,u.id,city.x,city.y,20,works[slot])
+ if slot==5 then
+  removeUnit()
+  units[peer.id]=nil
+  Events.UnitRemovedFromMap.Fire(0,peer.id)
+ end
+end''')
+    for slot, unit in enumerate([196609] + [196608] * 5):
+        conn.lua.execute(f'u=units[{unit}];slot={slot}')
+        if slot == 5:
+            assert asyncio.run(state.get_artifact_choices()).count('can_excavate_here:true') == 2
+        assert 'EXCAVATED|' in asyncio.run(state.excavate_unit(unit))
+        if slot == 5:
+            choices = asyncio.run(state.get_artifact_choices())
+            assert choices.count('can_excavate_here:false') == 2
+            assert choices.count('museum_unreserved:0') == 2
+            assert 'ARTIFACT_CHOICE_ALREADY_PENDING' in asyncio.run(state.excavate_unit(196609))
+        result = asyncio.run(state.choose_artifact(unit, 8, 1))
+        if slot < 5:
+            assert 'unit_state:present' in result
+    assert 'unit_state:removed|removed_peers:196609' in result
+    assert asyncio.run(state.get_artifact_choices()) == 'NO_ARTIFACT_CHOICE'
+    for unit, deposits in [(196608, 5), (196609, 1)]:
+        data = asyncio.run(state.get_unit_status(unit))['data']
+        assert data['unit_state'] == 'removed' and data['can_excavate_here'] is False
+        assert data['session_deposits'] == data['session_digs'] == deposits
+    assert conn.lua.eval('#submissions') == 12
+
+
+@pytest.mark.parametrize('change', [
+    'noEvent=true', 'keepPeer=true', 'peer.GetArchaeologyHomeCity=function()return 65540 end',
+    'noEvent=true;local apply=applyChoice;applyChoice=function()apply();Events.UnitRemovedFromMap.Fire(1,peer.id) end',
+    'local b=city:GetBuildings();city.GetBuildings=function()return b end;'
+    'b.GetNumGreatWorkSlots=function()return storedWork==-1 and 1 or 2 end;'
+    'b.GetGreatWorkInSlot=function(_,_,i)return i==0 and storedWork or 899 end',
+    'peer.owner=1', 'peer.kind=1',
+    'local get=UnitManager.GetUnit;UnitManager.GetUnit=function(o,i)if i~=1 then return get(o,i) end end',
+    'local roster=Players[0].GetUnits;Players[0].GetUnits=function()local t=roster();'
+    't.FindID=function(_,id)if id~=peer.id then return units[id] end end;return t end',
+    'local b=city:GetBuildings();city.GetBuildings=function()return b end;'
+    'b.GetNumGreatWorkSlots=function()return 2 end;'
+    'b.GetGreatWorkInSlot=function(_,_,i)return i==0 and storedWork or -1 end',
+    'local apply=applyChoice;applyChoice=function()apply();addUnit(262145,true,0) end',
+    'local apply=applyChoice;applyChoice=function()apply();local roster=Players[0].GetUnits;'
+    'Players[0].GetUnits=function()local t=roster();t.FindID=function(_,id)if id==peer.id then return peer end end;'
+    'return t end end',
+])
+def test_unverified_peer_never_gets_removal_from_someone_elses_deposit(change):
+    conn = ArchaeologyConn()
+    state = GameState(conn)
+    setup_last_slot_peer(conn)
+    conn.lua.execute(change)
+    result = asyncio.run(state.choose_artifact(196608, 8, 1))
+    assert 'unit_state:removed' in result and 'removed_peers:' not in result
+    data = asyncio.run(state.get_unit_status(196609))['data']
+    assert data is None or data.get('unit_state') != 'removed'

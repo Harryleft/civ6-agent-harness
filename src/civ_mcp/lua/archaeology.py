@@ -46,8 +46,11 @@ class SessionHistory:
         self.observe(scope)
         seen = self._digs if kind == "excavate" else self._deposits
         seen.setdefault(unit_id, set()).add(token)
-        if result.endswith("|unit_state:removed"):
+        receipt, _, peers = result.partition("|removed_peers:")
+        if receipt.endswith("|unit_state:removed"):
             self._removed.add(unit_id)
+            if peers:
+                self._removed.update(map(int, peers.split(",")))
         return result + self.summary(unit_id)
 
 
@@ -81,11 +84,14 @@ local function assignment(u)
  end
  return id,building
 end
-local function homeCity(owner,u)
- local id,building=assignment(u)
+local function ownedCity(owner,id)
  local city=Players[owner]:GetCities():FindID(id)
  assert(city and city:GetID()==id and city:GetOwner()==owner,"HOME_CITY_CHANGED")
- return city,building
+ return city
+end
+local function homeCity(owner,u)
+ local id=assignment(u)
+ return ownedCity(owner,id)
 end
 local function museumSpace(city)
  local b=city:GetBuildings()
@@ -116,6 +122,18 @@ end
 '''
 
 LUA_ARCHAEOLOGY_STATUS = '''
+local function observedHome(owner,u)
+ local ok,id,building=pcall(assignment,u)
+ if ok then return id,building,building and "component" or "unit" end
+ local a=component(u)
+ local native=wInt(u:GetArchaeologyHomeCity(),1)
+ local other=wInt(a:GetHomeCityID(),0)
+ local museum=GameInfo.Buildings.BUILDING_MUSEUM_ARTIFACT.Index
+ assert(a:GetUnit() and wInt(a:GetArtifactIndex()) < -1 and u:GetGreatWorkIndex()==-1)
+ assert(other~=native and Players[owner]:GetCities():FindID(other)==nil)
+ assert(wInt(a:GetHomeBuilding())~=museum and ownedCity(owner,native):GetBuildings():HasBuilding(museum)==true)
+ return native,museum,"unit_city_museum"
+end
 local function archaeologyHomes(owner)
  local homes,seen={},{}
  local ok=pcall(function()
@@ -124,7 +142,7 @@ local function archaeologyHomes(owner)
    assert(kind and unit:GetOwner()==owner)
    if kind=="UNIT_ARCHAEOLOGIST" then
     local id=wInt(unit:GetID(),0)
-    local home=assignment(unit)
+    local home=observedHome(owner,unit)
     assert(not seen[id])
     seen[id]=true
     homes[home]=homes[home] or {}
@@ -158,8 +176,9 @@ end
 local function archaeologyFacts(owner,u,homes,known,pending)
  local d={}
  pcall(function()
-  local city,building=homeCity(owner,u)
-  d.home_city,d.home_building=city:GetID(),building
+  local home,building,source=observedHome(owner,u)
+  local city=ownedCity(owner,home)
+  d.home_city,d.home_building,d.home_source=home,building,source
   local ids=homes and homes[d.home_city]
   for _,id in ipairs(ids or {}) do
    if id==u:GetID() then d.home_archaeologists=ids;break end
@@ -203,6 +222,40 @@ local function slots(owner)
   end end
  end
  return result
+end
+local function museumPeers(r)
+ local function matches(unit)
+  local city,building=assignment(unit)
+  return city==r.home and building==r.building
+ end
+ local peers={}
+ local units=Players[r.owner]:GetUnits()
+ for _,unit in units:Members() do
+  local id=unit:GetID()
+  if id~=r.id and unit:GetType()==r.unitType then
+   local live=actor(r.owner,id)
+   local expected={id=id,owner=r.owner,unitType=r.unitType,x=live:GetX(),y=live:GetY()}
+   local owned=units:FindID(id)
+   if wEntity(expected,unit,expected,actorSpec) and wEntity(expected,owned,expected,actorSpec)
+    and matches(live) and matches(owned) then
+    peers[id]=false
+   end
+  end
+ end
+ return peers
+end
+local function removedPeers(r,city)
+ if not r.removed or not r.peers then return "" end
+ local free,total,building=museumSpace(city)
+ if free~=0 or total~=r.slotCount or building~=r.building then return "" end
+ local ids={}
+ for id,removed in pairs(r.peers) do
+  if removed and UnitManager.GetUnit(r.owner,id%65536)==nil and Players[r.owner]:GetUnits():FindID(id)==nil then
+   ids[#ids+1]=id
+  end
+ end
+ table.sort(ids)
+ return #ids>0 and "|removed_peers:"..table.concat(ids,",") or ""
 end
 local function sameActor(r)
  local ok,u=pcall(function() return UnitManager.GetUnit(r.owner,r.id%65536) end);local ownOK,owned=pcall(function() return Players[r.owner]:GetUnits():FindID(r.id) end)
@@ -249,7 +302,8 @@ local function report(u)
   .."|carried_work:"..work.."|can_excavate_here:"..can.."|revealed_highlights:"..sites
   .."|home_building:"..(d.home_building or "unknown").."|home_archaeologists:"..team.."|artifact_index:"..(d.artifact_index or "unknown")
   .."|conditional_digs:"..(d.conditional_digs or "unknown").."|dig_capacity_basis:"..(d.dig_capacity_basis or "unknown")
-  .."|pending_reserved:"..(d.pending_reserved or "unknown").."|museum_unreserved:"..(d.museum_unreserved or "unknown"))
+  .."|pending_reserved:"..(d.pending_reserved or "unknown").."|museum_unreserved:"..(d.museum_unreserved or "unknown")
+  .."|home_source:"..(d.home_source or "unknown"))
 end
 local known=pcall(function()
  for _,u in Players[owner]:GetUnits():Members() do
@@ -288,7 +342,10 @@ if not ok then print("ERR:ARCHAEOLOGY_REFUSED|"..tostring(r));print("{SENTINEL}"
 if __civmcpArchaeology~=nil and type(__civmcpArchaeology)~="table" then print("ERR:ARCHAEOLOGY_REFUSED|RECEIPT_STORAGE_UNKNOWN");print("{SENTINEL}");return end
 wRetire(__civmcpArchaeology);__civmcpArchaeology=r
 r.handlers.UnitOperationStarted=function(p,uid,op) if wEvent(r,__civmcpArchaeology,p,uid) then if kind=="excavate" and op==r.operation then r.started=true else r.invalid=true end end end
-r.handlers.UnitRemovedFromMap=function(p,uid) if wEvent(r,__civmcpArchaeology,p,uid) then r.removed=true end end
+r.handlers.UnitRemovedFromMap=function(p,uid)
+ if uid==r.id and wEvent(r,__civmcpArchaeology,p,uid) then r.removed=true
+ elseif r.peers and r.peers[uid]~=nil and wOwnerEvent(r,__civmcpArchaeology,p) then r.peers[uid]=true end
+end
 r.handlers.GreatWorkCreated=function(p,creator,x,y,building,index)
  if not wEvent(r,__civmcpArchaeology,p,creator) then return end;if r.work and r.work.index~=index then r.invalid=true end;r.work={{x=x,y=y,building=building,index=index}}
 end
@@ -307,9 +364,13 @@ local ready,prepared=pcall(function()
    local city=homeCity(owner,u)
    assert(city:GetID()==r.home,"HOME_CITY_CHANGED")
    assert(carriedWork(u)==r.carried,"CARRIED_WORK_CHANGED")
-   local free,_,index=museumSpace(city)
+   local free,total,index=museumSpace(city)
    assert(free>0,"HOME_MUSEUM_FULL")
    r.building=index
+   if free==1 then
+    local known,peers=pcall(museumPeers,r)
+    if known and next(peers) then r.peers,r.slotCount=peers,total end
+   end
   end
   r.before=slots(owner)
   local cur=selection(owner);assert(cur,"ARTIFACT_CHOICE_CHANGED");for _,k in ipairs({{"id","index","acting","target","era","kind","x","y"}}) do assert(cur[k]==r.selection[k],"ARTIFACT_CHOICE_CHANGED") end
@@ -368,10 +429,11 @@ local ok,result=pcall(function()
   assert(era and era.EraType and info.EraType==era.EraType,"ARTIFACT_ERA_UNCONFIRMED")
   if not r.removed then assert(homeCity(r.owner,actor(r.owner,r.id)):GetID()==r.home,"HOME_CITY_CHANGED") end
  end
+ local known,peers=pcall(removedPeers,r,city)
  assert(sameScope(r) and sameActor(r),"SCOPE_OR_ACTOR_UNKNOWN")
  assert(UI.IsGameCoreBusy()==false,"CORE_BUSY_OR_UNKNOWN")
  return status.."|unit:"..r.id.."|artifact:"..r.artifact.."|player:"..r.player.."|work:"..w.index.."|city:"..found.city.."|building:"..found.building.."|slot:"..found.slot
-  .."|unit_state:"..(r.removed and "removed" or "present")
+  .."|unit_state:"..(r.removed and "removed" or "present")..(known and peers or "")
 end)
 if ok then wRetire(r);print("ARCHAEOLOGY_CONFIRMED|"..r.token.."|"..r.kind.."|"..r.id.."|"..result)
 else print("ARCHAEOLOGY_PENDING|"..tostring(result)) end''', _CTX)
@@ -379,14 +441,24 @@ else print("ARCHAEOLOGY_PENDING|"..tostring(result)) end''', _CTX)
 
 def parse_confirmation(rows: list[str], kind: str, unit_id: int, token: str,
                        artifact_index: int, player_id: int) -> str | None:
-    row = one_row(rows, "ARCHAEOLOGY_CONFIRMED|", 13 if kind == "choose_artifact" else 12, forbidden=("ARCHAEOLOGY_PENDING|", "ERR:"))
+    row = one_row(rows, "ARCHAEOLOGY_CONFIRMED|", (13, 14) if kind == "choose_artifact" else 12, forbidden=("ARCHAEOLOGY_PENDING|", "ERR:"))
     if not row or row[1:4] != [token, kind, str(unit_id)]:
         return None
     result = "|".join(row[4:])
     if kind == "choose_artifact":
         pattern = (rf"(?:ARTIFACT|HEROIC_SYMBOL)_CHOSEN\|unit:{unit_id}\|artifact:{artifact_index}\|player:{player_id}"
                    r"\|work:[0-9]+\|city:[0-9]+\|building:[0-9]+\|slot:[0-9]+\|unit_state:(?:present|removed)")
-        return result if re.fullmatch(pattern, result) else None
+        receipt, sep, peers = result.partition("|removed_peers:")
+        if not re.fullmatch(pattern, receipt):
+            return None
+        if sep:
+            if (not receipt.startswith("ARTIFACT_CHOSEN|") or not receipt.endswith("|unit_state:removed")
+                    or not re.fullmatch(r"[0-9]{1,10}(?:,[0-9]{1,10})*", peers)):
+                return None
+            ids = list(map(int, peers.split(",")))
+            if unit_id in ids or ids != sorted(set(ids)) or ids[-1] > 2147483647:
+                return None
+        return result
     if kind != "excavate":
         return None
     match = re.fullmatch(
