@@ -179,6 +179,16 @@ Events.UnitDamageChanged={Add=function(f) damage=f end,Remove=function() damage=
 function start(target,battery)
  begin({[0]=plane,[1]=target,[2]=empty,[3]=battery,combatType=CombatTypes.AIR})
 end
+function intercept(amount)
+ fighter.componentType=1
+ result[14]={[15]={player=0,id=fighter.componentID,type=1},[16]=amount}
+ local jet=setmetatable({id=fighter.componentID,GetType=function() return 10 end},{__index=unit})
+ local previous=UnitManager.GetUnit
+ UnitManager.GetUnit=function(owner,slot)
+  if owner==0 and slot==4 then return jet end
+  return previous(owner,slot)
+ end
+end
 function cover()
  result[13]=defender
  result[12]={[15]={player=0,type=1,id=ship.id},[16]=0,[17]=48}
@@ -244,14 +254,7 @@ strike();start(carrier,aa);hpLoss=49;playback(carrier,aa)
 def test_visible_interceptor_amount_cannot_be_used_to_solve_for_cruiser_damage(clock):
     report = asyncio.run(GameState(visible_raid("""
 cover();result[13][16]=nil
-fighter.componentType=1
-result[14]={[15]={player=0,id=fighter.componentID,type=1},[16]=14}
-local jet=setmetatable({id=fighter.componentID,GetType=function() return 10 end},{__index=unit})
-local previous=UnitManager.GetUnit
-UnitManager.GetUnit=function(owner,slot)
- if owner==0 and slot==4 then return jet end
- return previous(owner,slot)
-end
+intercept(14)
 strike()
 local pass={[0]=plane,[1]=carrier,[2]=fighter,[3]=aa,combatType=CombatTypes.AIR}
 begin(pass);damage(1,plane.componentID,49,17);combat(pass)
@@ -338,3 +341,73 @@ strike();start(aa,empty);damage(1,plane.componentID,49,17);playback(aa,empty)
     assert ("dealt 13 damage in air self-defense" in report) is confirmed
     assert ("引擎未提供独立证据" in report) is not confirmed
     assert "dealt 32 damage" not in report
+
+
+@pytest.mark.parametrize("finish", [
+    "playback(aa,aa)",
+    "carrier.playerID=2;playback(carrier,aa)",
+    "carrier.componentType=2;playback(carrier,aa)",
+    "carrier.componentID=393219;playback(carrier,aa)",
+    "playback(nil,aa)",
+    "plane.componentID=196609;playback(carrier,aa)",
+    "combat({[0]=plane,[1]=carrier,[2]=aa,[3]=aa})",
+])
+def test_cruiser_cannot_pair_a_changed_or_conflicting_playback(finish, clock):
+    conn = visible_raid("cover();strike();start(carrier,aa);hpLoss=49;" + finish)
+    report = asyncio.run(GameState(conn).end_turn())
+    assert "It covered" not in report and "also the defender" not in report, report
+    assert "Incoming aircraft" not in report and "anti_air_damage:32" not in report, report
+
+
+@pytest.mark.parametrize("before", [
+    "hidden=true;start(carrier,aa);hidden=false;carrier=aa",
+    "start(carrier,aa);damage(1,plane.componentID,49,17);carrier=aa",
+    "begin({[0]=plane,[1]=carrier,[2]=aa,[3]=aa})",
+    "start(carrier,empty);carrier=aa",
+    "start(carrier,aa);start(aa,aa)",
+])
+def test_conflicting_begin_cannot_be_replaced_by_end_only_cover(before, clock):
+    report = asyncio.run(GameState(visible_raid(before + ";playback(carrier,aa)")).end_turn())
+    assert "It covered" not in report and "also the defender" not in report
+    assert "Incoming aircraft" not in report and "took 32 damage" not in report
+
+
+@pytest.mark.parametrize("defense,other,change,confirmed", [
+    (21, 12, "", False),
+    (21, 12, "attacker[17]=nil", False),
+    (21, 11, "", True),
+    (0, 32, "", True),
+    (21, 12, "result[13][15].id=393219", True),
+    (21, 12, "result[13][15].player=-1", True),
+])
+def test_defender_and_other_role_values_must_fit_the_observed_total(defense, other, change, confirmed, clock):
+    conn = visible_raid(f"""
+defender[16]={defense}
+result[13]={{[15]={{player=0,id=ship.id,type=1}},[16]={other}}}
+{change}
+strike();start(aa,carrier);damage(1,plane.componentID,49,17);playback(aa,carrier)
+""")
+    report = asyncio.run(GameState(conn).end_turn())
+    assert "took 32 damage in total" in report
+    credit = f"dealt {defense} damage in air self-defense" if defense else "defender_damage:0"
+    assert (credit in report) is confirmed, report
+    assert ("引擎未提供独立证据" in report) is not confirmed
+
+
+@pytest.mark.parametrize("support,confirmed", [(9, True), (10, False)])
+def test_cruiser_checks_all_three_independent_roles_together(support, confirmed, clock):
+    report = asyncio.run(GameState(visible_raid(f'''
+defender[16]=12
+result[13]={{[15]={{player=0,id=ship.id,type=1}},[16]={support}}}
+intercept(11)
+strike()
+''')).end_turn())
+    assert "took 32 damage in total" in report
+    assert ("dealt 12 damage in air self-defense" in report) is confirmed
+    assert ("引擎未提供独立证据" in report) is not confirmed
+
+
+def test_end_only_playback_with_the_same_cruiser_in_conflicting_roles_cannot_credit_cover(clock):
+    conn = visible_raid("combat({[0]=plane,[1]=carrier,[2]=aa,[3]=aa})")
+    report = asyncio.run(GameState(conn).end_turn())
+    assert "It covered" not in report and "also the defender" not in report

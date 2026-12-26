@@ -310,6 +310,10 @@ local function inDefenseWindow()
     local scope=turnWorld()
     return scope==advance.original or scope==nextScope
 end
+local function interceptorConflict(data,id)
+    local other=data[CombatVisType.INTERCEPTOR]
+    return type(other)=="table" and other.playerID==me and other.componentID==id
+end
 local function participant(data,role,records)
     local key=CombatVisType[role]
     if key==nil or CombatVisType.ANTI_AIR==CombatVisType.INTERCEPTOR
@@ -317,7 +321,7 @@ local function participant(data,role,records)
     local side=data[key]
     if type(side)~="table" or side.playerID~=me or ComponentType.UNIT==nil or side.componentType~=ComponentType.UNIT then return end
     local id=side.componentID
-    if not integer(id) or id<0 then return end
+    if not integer(id) or id<0 or role=="ANTI_AIR" and interceptorConflict(data,id) then return end
     local u=UnitManager.GetUnit(me,id%65536)
     if not u or u:GetOwner()~=me or u:GetID()~=id then return end
     local info=GameInfo.Units[u:GetType()]
@@ -333,9 +337,8 @@ end
 local function incoming(data,battery)
     local key=CombatVisType.ATTACKER
     if key==nil or key==CombatVisType.DEFENDER or key==CombatVisType.INTERCEPTOR then return end
-    local side,other=data[key],data[CombatVisType.INTERCEPTOR]
-    if type(side)~="table" or side.componentType~=ComponentType.UNIT then return end
-    if other and other.playerID==me and other.componentID==battery then return end
+    local side=data[key]
+    if type(side)~="table" or side.componentType~=ComponentType.UNIT or interceptorConflict(data,battery) then return end
     local owner,id=side.playerID,side.componentID
     if integer(owner) and owner>=0 and owner<=63 and owner~=me and integer(id) and id>=0 then return owner,id end
 end
@@ -365,6 +368,13 @@ local function onCombatResult(data)
         pendingAir=false
     else pendingAir=e end
 end
+local function playbackDefender(data)
+    local target=data[CombatVisType.DEFENDER]
+    if target==nil then return false end
+    if type(target)=="table" and integer(target.playerID) and integer(target.componentType) and integer(target.componentID) then
+        return target.playerID.."|"..target.componentType.."|"..target.componentID
+    end
+end
 local function startRaid(data,result,direct)
     local battery,kind=participant(data,"ANTI_AIR")
     local cruiser
@@ -373,13 +383,12 @@ local function startRaid(data,result,direct)
     end
     if not battery and not cruiser then return end
     local owner,id=incoming(data,battery or cruiser)
+    raid={owner=owner,id=id,cruiser=cruiser,battery=battery,kind=kind,defender=playbackDefender(data)}
     if not owner then return end
     local ok,plane=pcall(visibleAircraft,owner,id)
-    if not cruiser and (not ok or not plane) then return end
-    raid={owner=owner,id=id,cruiser=cruiser}
     if direct and direct.ship==cruiser and direct.owner==owner and direct.aircraft==id then raid.direct=direct end
     if not ok or not plane then return end
-    raid.battery,raid.kind,raid.history=battery,kind,aircraftHistory(owner,id)
+    raid.history=aircraftHistory(owner,id)
     if cruiser or kind=="UNIT_MISSILE_CRUISER" then
         local readable,initial=pcall(visibleDamage,plane)
         if readable then raid.initial=initial end
@@ -394,8 +403,10 @@ end
 local function onCombatBegin(data)
     local result,direct=pendingAir,pendingCruiser
     pendingAir,pendingCruiser=nil,nil
-    if raid then raid=nil; return end
-    if inDefenseWindow() and type(data)=="table" then pcall(startRaid,data,result,direct) end
+    if not inDefenseWindow() then return end
+    local overlap=raid~=nil
+    raid=false
+    if not overlap and type(data)=="table" then pcall(startRaid,data,result,direct) end
 end
 local function onAircraftDamage(owner,id,new,old)
     if not raid or not raid.history or owner~=raid.owner or id~=raid.id or not inDefenseWindow() then return end
@@ -438,10 +449,16 @@ local function onAirDefense(data)
     if not inDefenseWindow() or type(data)~="table" then return end
     pcall(participant,data,"INTERCEPTOR",production.interceptors)
     local ok,battery,kind,domain=pcall(participant,data,"ANTI_AIR",production.airDefense)
-    if ok and battery and domain=="DOMAIN_SEA" then pcall(navalDefender,data,battery,kind) end
+    if r==false then return end
+    if r then
+        if not r.owner or r.defender==nil or r.defender~=playbackDefender(data) then return end
+        local matched,owner,id=pcall(incoming,data,r.battery or r.cruiser)
+        if not matched or owner~=r.owner or id~=r.id then return end
+    end
+    if ok and battery and domain=="DOMAIN_SEA" and (not r or battery==r.battery and kind==r.kind) then
+        pcall(navalDefender,data,battery,kind)
+    end
     if not r then return end
-    local matched,owner,id=pcall(incoming,data,r.battery or r.cruiser)
-    if not matched or owner~=r.owner or id~=r.id then return end
     if r.cruiser or r.initial then pcall(finishCruiserRaid,r,data,battery,kind) end
     if not ok or not battery or battery~=r.battery or kind~=r.kind then return end
     if r.kill or r.old and not r.ambiguous then

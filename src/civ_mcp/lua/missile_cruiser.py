@@ -39,6 +39,17 @@ local function defendingCruiser(data,allowLost)
     local id=side.componentID
     if fleet[id]=="UNIT_MISSILE_CRUISER" and shipType(id,allowLost)==fleet[id] then return id end
 end
+local function supportingDamage(data,key)
+    local p=CombatResultParameters
+    local side=data[key]
+    if type(side)~="table" then return 0 end
+    local c,amount=side[p.ID],side[p.DAMAGE_FROM]
+    if type(c)~="table" or c.player~=me or c.type~=ComponentType.UNIT or not integer(c.id) or c.id<0
+        or not integer(amount) or amount<=0 then return 0 end
+    local unit=airSourceUnit(c,me)
+    if not unit or key==p.INTERCEPTOR and GameInfo.Units[unit:GetType()].Domain~="DOMAIN_AIR" then return 0 end
+    return amount
+end
 local function cruiserCombat(data)
     local p=CombatResultParameters
     if not integer(CombatTypes.AIR) or data[p.COMBAT_TYPE]~=CombatTypes.AIR then return end
@@ -54,9 +65,10 @@ local function cruiserCombat(data)
     local damage,received,maximum=defense[p.DAMAGE_FROM],attack[p.DAMAGE_TO],attack[p.MAX_HIT_POINTS]
     local final=attack[p.FINAL_DAMAGE_TO]
     hit.received,hit.final=received,final
+    hit.support=supportingDamage(data,p.ANTI_AIR)+supportingDamage(data,p.INTERCEPTOR)
     if integer(received) and received>=0 and integer(maximum) and maximum>0 and received<=maximum
         and (final==nil or integer(final) and received<=final and final<=maximum) then
-        if integer(damage) and damage>=0 and damage<=received then hit.damage=damage end
+        if integer(damage) and damage>=0 and damage+hit.support<=received then hit.damage=damage end
         local ok,plane=pcall(visibleAircraft,attacker.player,attacker.id)
         if ok and plane then hit.total=received end
     elseif (received==nil or maximum==nil) and integer(final) and integer(damage) and damage>=0
@@ -92,7 +104,7 @@ local function finishCruiserRaid(r,data,battery,kind)
         local total=new-old
         if (hit.received~=nil and hit.received~=total) or (hit.final~=nil and hit.final~=new) then
             hit.damage=nil
-        elseif hit.candidate and hit.candidate<=total then
+        elseif hit.candidate and hit.candidate+hit.support<=total then
             hit.damage=hit.candidate
         end
         hit.total=total
