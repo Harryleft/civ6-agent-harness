@@ -107,7 +107,7 @@ def _client_request_id(ctx: Context) -> str | None:
 
 
 def _pending_purchase_record(app: AppContext, records: list[dict], tool_name: str, params: dict) -> dict | None:
-    if tool_name not in {"purchase_tile", "purchase_item"} or app.game.pending_action_tool != tool_name: return None
+    if tool_name not in {"purchase_tile", "purchase_item", "purchase_district"} or app.game.pending_action_tool != tool_name: return None
     req_id = app.game.pending_recovery_facts["action"]["request_id"]
     for row in records:
         if row["tool"] == tool_name and row["session_id"] == app.session_id and row.get("action_request_id") == req_id:
@@ -333,7 +333,7 @@ async def get_runtime_status(ctx: Context) -> str:
                     cand = None
                     if _probe_available(pending, records):
                         cand = next((r for r in detached if r["controller_epoch"] != app.journal.epoch
-                                     and (r["tool"] in {"purchase_tile", "purchase_item", "end_turn", "city_attack"}
+                                     and (r["tool"] in {"purchase_tile", "purchase_item", "purchase_district", "end_turn", "city_attack"}
                                           or (r["tool"] == "unit_action" and str(r["arguments"].get("action")).lower() in UNIT_EFFECT_INTENTS))
                                      and r["journal_id"] in witnesses
                                      and _can_probe_witness(decode_witness(witnesses[r["journal_id"]]), r)), None)
@@ -377,7 +377,7 @@ async def probe_runtime_action(ctx: Context, journal_id: Annotated[int, Field(st
                         journal.begin_probe(journal_id, witness)
                         try:
                             res = await (confirm_original_purchase(app.game.conn, witness, orig)
-                                         if orig["tool"] in {"purchase_tile", "purchase_item"} else confirm_original_effect(app.game, witness, orig))
+                                         if orig["tool"] in {"purchase_tile", "purchase_item", "purchase_district"} else confirm_original_effect(app.game, witness, orig))
                         except ScopeConflict:
                             journal.invalidate_native_action(journal_id)
                         else:
@@ -459,6 +459,8 @@ def _promotion_report(report):
 
 
 _CITY_ERR = (LuaError, OSError, ValueError, KeyError, TimeoutError)
+_DISTRICT_PURCHASE_PARAMS = ('city_id: EntityId, district_type: Annotated[str, Field(pattern=r"^DISTRICT_[A-Z0-9_]+$")], '
+                             'x: EntityId, y: EntityId, yield_type: Literal["YIELD_GOLD", "YIELD_FAITH"] = "YIELD_GOLD"')
 _PLAIN_TOOLS = [
     ("get_settle_advisor", "unit_id: EntityId"),
     ("review_governor_idle", "expected_titles: EntityId | None = None"), ("appoint_governor", "governor_type: str"), ("promote_governor", "governor_type: str, promotion_type: str"),
@@ -506,6 +508,8 @@ _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
     ("get_coastal_raid_targets", "unit_id: EntityId", {"json_dump": True}),
     ("get_heroes", "city_id: EntityId", {"json_dump": True}),
     ("get_mode_actions", "unit_id: EntityId", {"json_dump": True}),
+    ("get_district_purchase_quote", _DISTRICT_PURCHASE_PARAMS, {"json_read": True}),
+    ("purchase_district", _DISTRICT_PURCHASE_PARAMS, {}),
     ("get_formation_production", 'city_id: EntityId, unit_type: Annotated[str, Field(pattern=r"^UNIT_[A-Z0-9_]+$")]', {"json_read": True}),
     ("train_formation", 'city_id: EntityId, unit_type: Annotated[str, Field(pattern=r"^UNIT_[A-Z0-9_]+$")], '
      'formation: Literal["corps", "army", "fleet", "armada"], '

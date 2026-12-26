@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass
 
 from civ_mcp import lua
+from civ_mcp.lua import district_purchase
 from civ_mcp._runtime_helpers import is_hex32, is_int
 from civ_mcp.lua._helpers import SENTINEL, _LUA_ACTION_SCOPE
 from civ_mcp.results import ResultText
@@ -38,6 +39,9 @@ class NativePurchaseWitness:
     def command_matches(self, tool: str, arguments: dict) -> bool:
         if tool != self.kind or not isinstance(arguments, dict):
             return False
+        if tool == "purchase_district":
+            values = tuple(arguments.get(k) for k in ("city_id", "district_type", "x", "y", "yield_type"))
+            return district_purchase.valid(*values) and values == self.args
         fields = ("city_id", "x", "y") if tool == "purchase_tile" else ("city_id", "item_type", "item_name", "yield_type")
         values = tuple(arguments.get(f) for f in fields)
         if tool == "purchase_tile":
@@ -51,6 +55,8 @@ class NativePurchaseWitness:
         kind, args, token = record.get("kind"), record.get("args"), record.get("token")
         if not is_hex32(token) or not isinstance(args, list):
             raise ValueError("Invalid stored native purchase witness")
+        if kind == "purchase_district" and len(args) == 5 and district_purchase.valid(*args):
+            return cls(kind, tuple(args), token)
         if kind == "purchase_tile" and len(args) == 3 and all(is_int(v, 0, 4294967295) for v in args):
             return cls(kind, tuple(args), token)
         if (kind == "purchase_item" and len(args) == 4 and is_int(args[0], 0, 4294967295)
@@ -60,6 +66,9 @@ class NativePurchaseWitness:
         raise ValueError("Unsupported stored native purchase witness")
 
     async def read_effect(self, conn, scope):
+        if self.kind == "purchase_district":
+            rows = await read_scoped(conn, scope, district_purchase.confirmation(*self.args, self.token))
+            return district_purchase.confirm(rows, *self.args, self.token)
         if self.kind == "purchase_tile":
             city, x, y = self.args
             rows = await read_scoped(conn, scope, lua.build_tile_purchase_query(city, x, y, self.token))

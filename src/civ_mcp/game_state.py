@@ -27,7 +27,7 @@ from civ_mcp.end_turn import TurnProgress
 from civ_mcp.gate import Gate
 from civ_mcp.game_lifecycle import DiplomacyViewCleanup, PopupAttempt
 from civ_mcp.lua import (
-    admiral_effects, air_actions, archaeology, cities, city_decisions, coastal_raid, combat_preview, contribution, convert_barbarians, diplomacy_close, espionage, formation_production,
+    admiral_effects, air_actions, archaeology, cities, city_decisions, coastal_raid, combat_preview, contribution, convert_barbarians, diplomacy_close, district_purchase, espionage, formation_production,
     gdr_sacrifice, great_people, inquisition, map as map_queries, mode_actions, mode_reports, national_parks, notifications, pillage, priority_target, public_reports, rebase,
     guru, relationships, scenario_actions, religion_defense, religion_plan, religious_combat, remove_heresy, rock_band, rock_band_name, route_pillage, spread_followers,
     military_engineer, military_name, scout_cancel, spy_assignments, tile_actions, trade_origins, unit_formations, unit_promotions, unit_status, unit_tasks, unit_transforms, units, wmd_actions,
@@ -66,7 +66,7 @@ _AUDITED_GAME_METHODS = frozenset({
     "evangelize_belief", "excavate_unit", "execute_lua", "form_alliance", "fortify_unit", "found_city", "found_religion", "heal_unit",
     "immortal_melee", "improve_tile", "kill_game", "launch_game", "launch_inquisition", "load_game_save", "load_save", "make_trade_route",
     "mode_action", "move_unit", "name_rock_band", "name_unit", "negotiate_incoming_trade", "open_world_congress", "patronize_great_person", "pillage_route", "pillage_unit", "priority_target",
-    "promote_governor", "promote_unit", "propose_peace", "propose_trade", "purchase_item", "purchase_tile",
+    "promote_governor", "promote_unit", "propose_peace", "propose_trade", "purchase_item", "purchase_tile", "purchase_district",
     "queue_wc_votes", "rebase_unit", "recruit_great_person", "reject_great_person", "religious_attack", "religious_heal", "review_governor_idle",
     "reload_game_save", "remove_feature", "remove_heresy", "remove_improvement", "repair_improvement",
     "resolve_city_capture", "respond_to_deal", "return_to_main_menu", "sacrifice_builder_charges",
@@ -278,6 +278,9 @@ class GameState:
                 cmd = f"unit {name.replace('_', '-')} {i}" + (f" {x} {y}" if x is not None else "")
             elif a.kind == "sacrifice_to_gdr" and a.intent:
                 cmd = f"unit sacrifice-to-gdr {i} {a.intent[0]} {a.intent[1]}"
+            elif a.kind == "purchase_district" and a.intent:
+                district, x, y, currency = a.intent
+                cmd = f"city district-purchase {i} {district} --x {x} --y {y} --yield {currency}"
             elif a.kind == "train_formation" and a.intent:
                 cmd = f"city train-formation {i} " + " ".join(a.intent)
             elif a.kind == "set_policies" and a.intent:
@@ -695,6 +698,13 @@ end
     async def get_global_settle_scan(self, **region) -> list[lq.SettleCandidate]:
         lines = await self._query(lq.build_global_settle_scan(**region), err_mode="raise")
         return lq.parse_settle_advisor_response(lines)
+
+    async def get_district_purchase_quote(self, city_id: int, district_type: str, x: int, y: int, yield_type: str = "YIELD_GOLD") -> dict:
+        args = (city_id, district_type, x, y, yield_type)
+        return await self._guarded_report(
+            lambda: district_purchase.options(*args),
+            lambda rows: district_purchase.parse_options(rows, *args),
+        )
 
     async def get_formation_production(self, city_id: int, unit_type: str) -> dict:
         return await self._guarded_report(
@@ -1509,6 +1519,22 @@ if not known then print("GAME_OUTCOME_UNKNOWN") elseif over then print("GAMEPLAY
             build_submit=lambda t: formation_production.submit(*args, t),
             confirm=lambda rows, t: formation_production.confirm(rows, *args, t),
             guidance="Repeat train_formation with the original city, unit, formation and method to confirm only. ",
+        )
+
+    @_guard_pending_mutation
+    async def purchase_district(self, city_id: int, district_type: str, x: int, y: int, yield_type: str = "YIELD_GOLD") -> str:
+        args = (city_id, district_type, x, y, yield_type)
+        if not district_purchase.valid(*args):
+            return ResultText("Error: INVALID_DISTRICT_PURCHASE|Expected a city, DISTRICT_* type, plot and gold or faith.",
+                              kind="action", status="not_submitted", code="INVALID_DISTRICT_PURCHASE", data={"submitted": False})
+        return await self._submit_witness(
+            "purchase_district", ("city", city_id), tag="DISTRICT_PURCHASE", intent=args[1:], explicit_confirmation=True,
+            details={"item": district_type, "target": (x, y), "currency": yield_type}, token_detail=True,
+            recovery=lambda t: NativePurchaseWitness("purchase_district", args, t),
+            build_query=lambda t: district_purchase.confirmation(*args, t),
+            build_submit=lambda t: district_purchase.submit(*args, t),
+            confirm=lambda rows, t: district_purchase.confirm(rows, *args, t),
+            guidance="Repeat purchase_district with the original city, district, plot and currency to confirm only. ",
         )
 
     @_guard_pending_mutation

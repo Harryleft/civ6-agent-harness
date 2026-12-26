@@ -159,7 +159,7 @@ def _matches_write_delivery(receipt, unknown: dict, session_id: str, schema: dic
     stored = orig.get("arguments")
     if route != orig.get("tool") or not isinstance(stored, dict): return False
     if token != orig.get("client_request_id"):
-        if route not in {"purchase_item", "purchase_tile"}: return False
+        if route not in {"purchase_item", "purchase_tile", "purchase_district"}: return False
         if route == "purchase_item":
             # A repeat confirmation uses the original purchase's spelling.
             args, stored = ({k: v.upper() if isinstance(v, str) else v for k, v in a.items()} for a in (args, stored))

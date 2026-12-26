@@ -84,6 +84,8 @@ _EXTRA_ACTS = ("cancel-move", "pillage", "excavate", "found-city", "repair", "re
                "repair-route", "clear-contamination", "district-production", "building-production", "wonder-production", "harvest-resource", "plant-forest",
                "automate", "alert", "sleep", "wake", "delete", "activate", "sacrifice-charges", "spread-religion", "launch-inquisition",
                "condemn-heretic", "remove-heresy", "trade-route", "teleport", "religious-attack")
+_DISTRICT_PURCHASE_ARGS = (_ECID, _A("district_type", help="Native DISTRICT_* type"), _A("--x", type=int, required=True),
+                           _A("--y", type=int, required=True), _A("--yield", dest="yield_type", choices=("YIELD_GOLD", "YIELD_FAITH"), default="YIELD_GOLD"))
 _TRADE_PROPOSE_ARGS = (_EP, _A("--mode", choices=("test", "send"), action="append", default=S, help="Required for captive trades. Other trades default to send."),
     *(x for side in ("offer", "request") for x in (
         _A(f"--{side}-captive", type=int, action="append", default=S, metavar="NAME_INDEX",
@@ -178,6 +180,8 @@ _SPECS: dict[str, tuple] = {
               (_ECID, _A("source_x", type=int), _A("source_y", type=int), _A("action", choices=tuple(WMD_TYPES)), _A("target_x", type=int), _A("target_y", type=int))),
              ("decision", "city_action", "Explicitly keep, reject, raze or liberate a city with a current native decision.", (_ECID, _A("action", choices=tuple(n for n in CITY_ACTIONS if n != "attack")))),
              ("district", "get_district_advisor", "Read native district placement candidates and adjacency.", (_ECID, _A("district_type", help="Native district type, for example DISTRICT_CAMPUS"))),
+             ("district-quote", "get_district_purchase_quote", "Check a district's plot, prerequisites, currency, native permission and cost.", _DISTRICT_PURCHASE_ARGS),
+             ("district-purchase", "purchase_district", "Spend gold or faith on a district at this city's exact plot. Repeat only while pending to confirm.", _DISTRICT_PURCHASE_ARGS),
              ("focus", "set_city_focus", "Change citizen yield priority; default clears focus.", (_ECID, _A("focus", choices=("food", "production", "gold", "science", "culture", "faith", "default")))),
              ("buy", "purchase_item", "Purchase an item immediately; spends gold or faith.", (_ECID, _A("item_type", choices=("UNIT", "BUILDING")), _A("item_name", help="Native item ID from city production"), _A("--yield", dest="yield_type", choices=("YIELD_GOLD", "YIELD_FAITH"), default="YIELD_GOLD"))),
              ("wonder", "get_wonder_advisor", "Read native placement candidates for one wonder.", (_ECID, _A("wonder_name"))),

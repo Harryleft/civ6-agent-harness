@@ -151,7 +151,7 @@ def _refusal_details(receipt: str, code: str | None) -> tuple[str, dict]:
         if re.fullmatch(r"[A-Z][A-Z0-9_]*", why):
             return clean, {"reason": why, "next_command": "policy show"}
     envoy = code in {"ENVOY_REFUSED", "KEEP_ENVOYS_REFUSED"}
-    if envoy or code in {"ITEM_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED", "UNIT_NAME_REFUSED", "RELATIONSHIP_REFUSED", "TRADER_REFUSED", "TILE_PURCHASE_REFUSED"}:
+    if envoy or code in {"ITEM_PURCHASE_REFUSED", "DISTRICT_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED", "UNIT_NAME_REFUSED", "RELATIONSHIP_REFUSED", "TRADER_REFUSED", "TILE_PURCHASE_REFUSED"}:
         # Preserve the native tag before localization or a Lua traceback.
         reason = re.match(r'(?:\[string "[^"]*"\]:\d+: )?([A-Z][A-Z0-9_]*)(?=[|:\r\n]|$)',
                           receipt.partition("|")[2])
@@ -281,6 +281,10 @@ class ActionLifecycle:
                 self._retire(pending, complete=evidence.completes_journal_request)
                 details = dict(action=pending.kind, entity=list(pending.entity), noop=noop)
                 receipt, extra = _refusal_details(receipt, refusal_code)
+                if refusal_code == "DISTRICT_PURCHASE_REFUSED" and pending.kind == "purchase_district":
+                    district, x, y, currency = pending.intent
+                    extra["next_command"] = ("city list" if extra.get("reason") == "CITY_ID_CHANGED" else
+                                             f"city district-quote {pending.entity[1]} {district} --x {x} --y {y} --yield {currency}")
                 if refusal_code == "TILE_PURCHASE_REFUSED" and pending.kind == "purchase_tile":
                     why = extra.get("reason")
                     if why == "CITY_ID_CHANGED":
