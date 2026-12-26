@@ -386,8 +386,9 @@ end
     assert conn.lua.eval("#submissions==1")
 
 
-def alternate_delivery(conn):
+def alternate_delivery(conn, birth=(22, 18)):
     fleet(conn)
+    conn.lua.globals().birthX, conn.lua.globals().birthY = birth
     conn.lua.execute("""
 local baseHash=DB.MakeHash
 DB.MakeHash=function(name)if name=="BRING_HER_HOME_TARGET" then return 15 end;return baseHash(name)end
@@ -411,10 +412,10 @@ function performOther(name)
  Events.UnitAddedToMap.Fire(2,131079,24,18)
  Events.UnitActivate.Fire(1,marked or 131077,20,17,15,true)
  if displaced then Events.UnitMoved.Fire(1,131077,21,17) end
- if early then Events.UnitAddedToMap.Fire(2,131078,22,18) end
+ if early then Events.UnitAddedToMap.Fire(2,131078,birthX,birthY) end
  enemy=nil;Events.UnitRemovedFromMap.Fire(1,131077)
- prize=setmetatable({id=131078,x=22,y=18,owner=2,damage=70,kind=8,moves=0},{__index=u})
- if not early and not late then Events.UnitAddedToMap.Fire(2,131078,22,18) end
+ prize=setmetatable({id=131078,x=birthX,y=birthY,owner=2,damage=70,kind=8,moves=0},{__index=u})
+ if not early and not late then Events.UnitAddedToMap.Fire(2,131078,birthX,birthY) end
  if another then Events.UnitAddedToMap.Fire(2,131080,23,18) end
  Events.UnitDamageChanged.Fire(2,hurt or 131078,70,oldDamage or 0)
  Events.UnitMovementPointsCleared.Fire(2,131078)
@@ -422,10 +423,60 @@ function performOther(name)
  Events.WorldTextMessage.Fire(0,0,atX or 19,17,message or Locale.Lookup(label),1,-1)
  u.LastPrivateerActive=turn;gold=1100
  Events.UnitActivate.Fire(0,196608,19,17,14,true)
- if late then Events.UnitAddedToMap.Fire(2,131078,22,18) end
+ if late then Events.UnitAddedToMap.Fire(2,131078,birthX,birthY) end
  Events.UnitAddedToMap.Fire(2,131080,25,18)
 end
 """)
+
+
+@pytest.mark.parametrize("birth", [(20, 17), (22, 18)])
+@pytest.mark.parametrize("after", [
+    "Events.UnitRemovedFromMap.Fire(2,131078)",
+    "Events.UnitMoved.Fire(2,131078,23,18)",
+    "Events.UnitTeleported.Fire(2,131078,23,18)",
+    "Players[0].PrivateerPatron=3",
+    "Players[2]:GetUnits().FindID=function()return nil end",
+    "Players[2]:GetUnits().FindID=function()return setmetatable({id=196614},{__index=prize})end",
+])
+def test_privateer_rejects_stale_cached_prize(scenario, birth, after):
+    conn, ctx, _ = scenario
+    alternate_delivery(conn, birth)
+    assert "OUTCOME_UNKNOWN" in act(ctx, "privateer_active", 20, 17)
+    conn.lua.execute("perform();" + after)
+    assert "OUTCOME_UNKNOWN" in act(ctx, "privateer_active", 20, 17)
+    assert conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("setup", ["", "Events.WorldTextMessage.Fire=function()end"])
+def test_privateer_original_delivery_uses_the_birth_plot_without_requiring_a_message(scenario, setup):
+    conn, ctx, _ = scenario
+    alternate_delivery(conn, (20, 17))
+    conn.lua.execute(setup)
+    assert "OUTCOME_UNKNOWN" in act(ctx, "privateer_active", 20, 17)
+    conn.lua.execute("perform()")
+    result = act(ctx, "privateer_active", 20, 17)
+    assert result.startswith("SCENARIO_CONFIRMED|") and "patron:2|patron_ship:131078" in result
+    assert "alternate_spawn" not in result and conn.lua.eval("#submissions") == 1
+
+
+@pytest.mark.parametrize("setup,after", [
+    ("Players[2]:GetUnits().Members=nil", "Events.UnitRemovedFromMap.Fire(2,131078)"),
+    ("Players[2]:GetUnits().Members=nil", "Players[0].PrivateerPatron=3"),
+    ("", "Events.UnitDamageChanged.Fire(2,131078,80,70)"),
+    ("marked=196613", ""),
+    ("Locale.Lookup=function(k)return k end", "Events.UnitDamageChanged.Fire(2,131078,80,70)"),
+    ("Players[2]:GetUnits().Members=nil;marked=196613", ""),
+])
+def test_original_delivery_conflicts_survive_repeated_readback(scenario, setup, after):
+    conn, ctx, _ = scenario
+    alternate_delivery(conn, (20, 17))
+    conn.lua.execute(setup)
+    assert "OUTCOME_UNKNOWN" in act(ctx, "privateer_active", 20, 17)
+    conn.lua.execute("perform();" + after)
+    assert "OUTCOME_UNKNOWN" in act(ctx, "privateer_active", 20, 17)
+    conn.lua.execute("Players[0].PrivateerPatron=2")
+    assert "OUTCOME_UNKNOWN" in act(ctx, "privateer_active", 20, 17)
+    assert conn.lua.eval("#submissions") == 1
 
 
 def test_privateer_alternate_delivery_requires_the_original_order(scenario):
@@ -462,17 +513,25 @@ def test_privateer_alternate_delivery_does_not_guess_from_another_ship(scenario,
     assert "OUTCOME_UNKNOWN" in act(ctx, "privateer_active", 20, 17)
     assert conn.lua.eval("#submissions") == 1
 
+
+@pytest.mark.parametrize("birth", [(20, 17), (22, 18)])
 @pytest.mark.parametrize("change,expected", [
     (None, "confirmed"),
     ("Events.UnitMoved.Fire(2,131078,21,18)", "unknown"),
+    ("Events.UnitRemovedFromMap.Fire(2,131078)", "unknown"),
+    ("Players[0].PrivateerPatron=3", "unknown"),
 ])
-def test_privateer_alternate_recovery_does_not_resend(tmp_path, scenario, change, expected):
+def test_privateer_delivery_recovery_does_not_resend(tmp_path, scenario, birth, change, expected):
     from test_crash_gameplay_effects import run_restarted
 
     conn, _, _ = scenario
-    alternate_delivery(conn)
+    alternate_delivery(conn, birth)
     conn.lua.execute("deferred=false")
     result = run_restarted(tmp_path, conn, lambda ctx: server.unit_action(ctx, 196608, "privateer_active", 20, 17),
                            lambda: conn.lua.eval("#submissions"), change, expected=expected)
     if expected == "confirmed":
-        assert "patron_ship:131078" in result and "alternate_spawn:22,18" in result
+        assert "patron_ship:131078" in result
+        if birth == (20, 17):
+            assert "alternate_spawn" not in result
+        else:
+            assert "alternate_spawn:22,18" in result
