@@ -25,8 +25,8 @@ local function shipType(id,allowLost)
     if not ship or ship:GetOwner()~=me or ship:GetID()~=id then return end
     return warship(GameInfo.Units[ship:GetType()])
 end
-local function recordCruiser(id)
-    local hit={ship=id}
+local function recordCruiser(id,owner,aircraft)
+    local hit={ship=id,owner=owner,aircraft=aircraft}
     production.cruiserDefense=production.cruiserDefense or {}
     table.insert(production.cruiserDefense,hit)
     return hit
@@ -50,18 +50,26 @@ local function supportingDamage(data,key)
     if not unit or key==p.INTERCEPTOR and GameInfo.Units[unit:GetType()].Domain~="DOMAIN_AIR" then return 0 end
     return amount
 end
-local function cruiserCombat(data)
+local function cruiserAttacker(data)
     local p=CombatResultParameters
-    if not integer(CombatTypes.AIR) or data[p.COMBAT_TYPE]~=CombatTypes.AIR then return end
+    if not p or not ComponentType or not CombatTypes or not integer(CombatTypes.AIR) or type(data)~="table"
+        or data[p.COMBAT_TYPE]~=CombatTypes.AIR then return end
+    local side=data[p.ATTACKER]
+    local actor=type(side)=="table" and side[p.ID]
+    if type(actor)=="table" and integer(ComponentType.UNIT) and actor.type==ComponentType.UNIT
+        and integer(actor.player) and actor.player>=0 and actor.player<=63 and actor.player~=me
+        and integer(actor.id) and actor.id>=0 and actor.id<4294967296 then return actor end
+end
+local function cruiserCombat(data)
+    local attacker=cruiserAttacker(data)
+    if not attacker then return end
+    local p=CombatResultParameters
     local attack,defense=data[p.ATTACKER],data[p.DEFENDER]
-    local attacker,defender=attack[p.ID],defense[p.ID]
-    if not integer(ComponentType.UNIT) or defender.type~=ComponentType.UNIT or defender.player~=me
-        or attacker.type~=ComponentType.UNIT or not integer(attacker.player) or attacker.player<0
-        or attacker.player>63 or attacker.player==me or not integer(attacker.id) or attacker.id<0 then return end
+    local defender=defense[p.ID]
+    if defender.type~=ComponentType.UNIT or defender.player~=me then return end
     local id=defender.id
     if fleet[id]~="UNIT_MISSILE_CRUISER" or shipType(id)~=fleet[id] then return end
-    local hit=recordCruiser(id)
-    hit.owner,hit.aircraft=attacker.player,attacker.id
+    local hit=recordCruiser(id,attacker.player,attacker.id)
     local damage,received,maximum=defense[p.DAMAGE_FROM],attack[p.DAMAGE_TO],attack[p.MAX_HIT_POINTS]
     local final=attack[p.FINAL_DAMAGE_TO]
     hit.received,hit.final=received,final
@@ -108,7 +116,7 @@ local function finishCruiserRaid(r,data,battery,kind)
         end
     end
     if not self then return end
-    local hit=r.direct or recordCruiser(r.cruiser)
+    local hit=r.direct or recordCruiser(r.cruiser,r.owner,r.id)
     if old and not r.ambiguous then
         local total=new-old
         if (hit.received~=nil and hit.received~=total) or (hit.final~=nil and hit.final~=new) then

@@ -232,6 +232,35 @@ def test_cruiser_keeps_its_role_with_an_invisible_attacker(clock):
     assert "131073" not in report and "32 damage" not in report
 
 
+@pytest.mark.parametrize("event", ["", "attacker[17]=nil;strike();"])
+def test_cruiser_cover_rechecks_visibility_even_without_a_complete_combat_result(event, clock):
+    conn = visible_raid(f"cover();{event}start(carrier,aa);hpLoss=49;playback(carrier,aa);hidden=true")
+    report = asyncio.run(GameState(conn).end_turn())
+    assert "It covered UNIT_AIRCRAFT_CARRIER" in report
+    assert "131073" not in report and "32 damage" not in report
+
+
+@pytest.mark.parametrize("event,credit", [
+    ("strike()", "dealt 32 damage in air self-defense"),
+    ("defender[16]=0;strike()", "defender_damage:0"),
+    ("", "引擎未提供独立证据"),
+])
+@pytest.mark.parametrize("lost", ["hidden=true", "aircraft=nil", "aircraft.GetID=function() return 196609 end"])
+def test_self_defense_hides_unobservable_total_but_keeps_own_evidence(event, credit, lost, clock):
+    conn = visible_raid(f"{event} start(aa,empty);hpLoss=49;playback(aa,empty);{lost}")
+    report = asyncio.run(GameState(conn).end_turn())
+    assert credit in report
+    assert "Incoming aircraft" not in report and "131073" not in report
+
+
+@pytest.mark.parametrize("lost", ["hidden=true", "aircraft=nil", "aircraft.GetID=function() return 196609 end"])
+def test_dual_role_damage_does_not_expose_a_plane_lost_after_playback(lost, clock):
+    conn = visible_raid(f"start(aa,aa);damage(1,plane.componentID,49,17);playback(aa,aa);{lost}")
+    report = asyncio.run(GameState(conn).end_turn())
+    assert "This ship was also the defender" in report
+    assert "131073" not in report and "32 damage" not in report and "shot down" not in report
+
+
 def test_cruiser_damage_without_its_own_receipt_is_never_inferred_from_the_remainder(clock):
     report = asyncio.run(GameState(visible_raid("""
 cover();result[13][16]=nil;result[12][16]=8
@@ -411,6 +440,27 @@ def test_end_only_playback_with_the_same_cruiser_in_conflicting_roles_cannot_cre
     conn = visible_raid("combat({[0]=plane,[1]=carrier,[2]=aa,[3]=aa})")
     report = asyncio.run(GameState(conn).end_turn())
     assert "It covered" not in report and "also the defender" not in report
+
+
+@pytest.mark.parametrize("identity,distinct", [
+    ("player=1,type=1,id=196613", True),
+    ("player=2,type=1,id=131073", True),
+    ("player=1,type=1,id=131073", False),
+    ("player=1,type=2,id=196613", False),
+    ("player=1,type=1", False),
+    ("player=-1,type=1,id=196613", False),
+    ("player=1,type=1,id=4294967296", False),
+])
+def test_incomplete_overlapping_result_must_identify_a_distinct_attacker(identity, distinct, clock):
+    conn = visible_raid(f"""
+cover();strike();start(carrier,aa);hpLoss=49;damage(1,plane.componentID,49,17)
+result[11]={{[15]={{{identity}}},[17]=49,[19]=100}}
+strike();playback(carrier,aa)
+""")
+    report = asyncio.run(GameState(conn).end_turn())
+    assert report.count("Incoming aircraft") == 1 and "id:131073) took 32 damage" in report
+    assert ("anti_air_damage:32" in report) is distinct, report
+    assert "196613" not in report and "49 damage" not in report
 
 
 def deck_raids(tail, setup=""):

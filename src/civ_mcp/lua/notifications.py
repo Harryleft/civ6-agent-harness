@@ -360,8 +360,13 @@ local function onCombatResult(data)
     if not inDefenseWindow() then return end
     local ok,result=pcall(airResult,data)
     if not ok then result=nil end
-    if raid and (not result or result.actor.player==raid.owner and result.actor.id==raid.id) then
-        raid.hit=nil;raid.initial=nil;raid.cruiser=nil;return
+    if raid then
+        local actor=result and result.actor
+        if not actor and (raid.cruiser or raid.kind=="UNIT_MISSILE_CRUISER") then actor=cruiserAttacker(data) end
+        if not actor or actor.player==raid.owner and actor.id==raid.id then
+            raid.hit=nil;raid.initial=nil;raid.cruiser=nil;return
+        end
+        if not result then return end
     end
     local direct
     if hasCruiser then
@@ -447,7 +452,7 @@ local function onCombatDeath(owner,id,killer,source)
     local scope=turnWorld()
     if scope==advance.original or scope==nextScope then production.combatDeaths[id]=true end
 end
-local function navalDefender(data,id,kind)
+local function navalDefender(data,id,kind,r)
     local key=CombatVisType.DEFENDER
     if key==nil or key==CombatVisType.ATTACKER or key==CombatVisType.INTERCEPTOR then return end
     local side=data[key]
@@ -457,6 +462,9 @@ local function navalDefender(data,id,kind)
     if not targetType or shipType(id)~=kind then return end
     production.navalDefense=production.navalDefense or {}
     production.navalDefense[id.."|"..kind.."|"..target.."|"..targetType]=true
+    if r and r.old and target==id and kind=="UNIT_MISSILE_CRUISER" then
+        r.lostDuringSelfDefense=UnitManager.GetUnit(r.owner,r.id%65536)==nil
+    end
 end
 local function onAirDefense(data)
     local r=raid
@@ -472,7 +480,7 @@ local function onAirDefense(data)
         if not matched or owner~=r.owner or id~=r.id then return end
     end
     if ok and battery and domain=="DOMAIN_SEA" and (not r or battery==r.battery and kind==r.kind) then
-        pcall(navalDefender,data,battery,kind)
+        pcall(navalDefender,data,battery,kind,r)
     end
     if not r then return end
     if r.cruiser or r.initial then pcall(finishCruiserRaid,r,data,battery,kind) end
@@ -598,21 +606,27 @@ if r and r.token=={json.dumps(token)} and r.scope=={scope} and turnWorld()==r.sc
     for id in pairs(r.combatDeaths or {{}}) do print("COMBAT_DEATH|"..r.token.."|"..id) end
     if advance.began then
         for id,kind in pairs(r.airDefense or {{}}) do if kind then print("AIR_DEFENSE|"..r.token.."|"..id.."|"..kind) end end
+        local function aircraftVisible(owner,id)
+            local ok,plane=pcall(r.visibleAircraft,owner,id)
+            return ok and plane~=nil
+        end
         for _,hit in ipairs(r.cruiserDefense or {{}}) do
-            print(table.concat({{"CRUISER_DEFENSE",r.token,hit.ship,hit.total or "?",hit.damage or "?"}},"|"))
+            local total=hit.total and aircraftVisible(hit.owner,hit.aircraft) and hit.total
+            print(table.concat({{"CRUISER_DEFENSE",r.token,hit.ship,total or "?",hit.damage or "?"}},"|"))
         end
         for pair in pairs(r.navalDefense or {{}}) do print("NAVAL_DEFENSE|"..r.token.."|"..pair) end
         for _,raid in ipairs(r.airResults or {{}}) do
             if r.airDefense[raid.battery]==raid.kind then
-                local killed=false
-                if raid.kill and raid.history.source==raid.battery then
+                local credited=raid.kill and raid.history.source==raid.battery
+                local removed=false
+                if credited or raid.lostDuringSelfDefense then
                     local ok,unit=pcall(UnitManager.GetUnit,raid.owner,raid.id%65536)
-                    killed=ok and unit==nil
+                    removed=ok and unit==nil
                 end
+                local killed=credited and removed
                 local damage=raid.old and not raid.ambiguous
-                if damage and raid.result and raid.kind=="UNIT_MISSILE_CRUISER" and not killed then
-                    local ok,plane=pcall(r.visibleAircraft,raid.owner,raid.id)
-                    damage=ok and plane~=nil
+                if damage and raid.kind=="UNIT_MISSILE_CRUISER" and not removed then
+                    damage=aircraftVisible(raid.owner,raid.id)
                 end
                 if killed or damage then
                     local row={{"AIR_RESULT",r.token,raid.battery,raid.kind,raid.owner,raid.id,damage and raid.old or "?",damage and raid.new or "?",killed and "1" or "0",raid.aa or "?",raid.interceptor or "?"}}
