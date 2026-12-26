@@ -414,6 +414,8 @@ def narrate_cities(cities: list[lq.CityInfo], distances: list[str] | None = None
         prod = f"Building: {bldg}{_w(bldg != 'nothing' and c.production_turns_left > 0, f' ({c.production_turns_left} turns)')}"
         if bldg == "UNIT_TRADER" and c.production_turns_left < 0:
             prod = "Queued: UNIT_TRADER (ETA unconfirmed, check trade capacity)"
+        if c.queue_size is not None and c.queue_size > 1:
+            prod += f" | {c.queue_size} orders (city queue {c.city_id})"
         strength = number(c.defense_strength)
         defense = match(
             (c.wall_max_hp > 0, f" | Walls {c.wall_hp}/{c.wall_max_hp} Garrison {c.garrison_hp}/{c.garrison_max_hp} Def:{strength}"),

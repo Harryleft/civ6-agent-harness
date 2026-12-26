@@ -167,6 +167,8 @@ def command_disposition(tool: str, arguments: dict, payload: dict, error: dict |
                              "PROMOTION_UNAVAILABLE") else "unit list")
         elif code in {"CITY_ID_CHANGED", "CITY_NOT_FOUND", "CITY_NOT_OWNED"}:
             next_command = "city list"
+        elif code == "QUEUE_REPLACEMENT_REQUIRED" and tool == "set_city_production":
+            next_command = f"city queue {arguments['city_id']}" if is_int(arguments.get("city_id"), 65536, 0xFFFFFFFF) else "city list"
         elif (tool == "set_city_production" and code in {"CANNOT_START", "MISSING_COORDS", "ALREADY_PLACED"}
               and is_int(arguments.get("city_id"), 65536, 0xFFFFFFFF)
               and isinstance(arguments.get("item_name"), str)

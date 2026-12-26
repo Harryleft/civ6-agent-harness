@@ -219,3 +219,61 @@ def test_duplicate_units_are_preserved_by_position(queue):
     assert edit(game, revision, "remove 3").outcome["status"] == "confirmed"
     assert read(game)[1] == items[:2]
     assert c.lua.eval("#submissions==1 and submissions[1].at==2")
+
+
+@pytest.mark.parametrize("change", [
+    "inspectOrder=function()Cities.GetPlotPurchaseCity=function()return nil end end",
+    "CityManager.GetOperationTargets=function()return {plots={1012}} end",
+    "Cities.GetPlotPurchaseCity=function()return {GetID=function()return 131073 end,GetOwner=function()return 0 end} end",
+])
+def test_wrong_city_or_missing_target_never_submits(queue, change):
+    c, game = queue
+    revision, _ = read(game)
+    c.lua.execute(change)
+    result = edit(game, revision, "append DISTRICT_CAMPUS --x 11 --y 10")
+    assert result.outcome["status"] == "not_submitted" and c.lua.eval("#submissions") == 0
+
+
+def test_site_lost_after_request_is_not_confirmed(queue):
+    c, game = queue
+    revision, _ = read(game)
+    c.lua.execute("local request=CityManager.RequestOperation;CityManager.RequestOperation=function(...)request(...); Cities.GetPlotPurchaseCity=function()return nil end end")
+    request = "append BUILDING_PYRAMIDS --x 11 --y 10"
+    assert "OUTCOME_UNKNOWN" in edit(game, revision, request)
+    assert "OUTCOME_UNKNOWN" in edit(game, revision, request)
+    assert c.lua.eval("#submissions") == 1
+
+
+def test_placed_wonder_replacement_is_not_a_new_order(queue):
+    c, game = queue
+    c.lua.execute("orders={entry(108,11,10),entry(101)};q.HasBeenPlaced=function()return true end")
+    assert edit(game, read(game)[0], "replace 1 BUILDING_PYRAMIDS").outcome["status"] == "not_submitted"
+    assert c.lua.eval("#submissions") == 0
+
+
+@pytest.mark.parametrize("change,confirmed", [("", True), ("damaged=false", False), ("allowed=false", False),
+                                              ("inspectOrder=function()damaged=false end", False)])
+def test_hidden_repair_keeps_tail_and_checks_permission(queue, change, confirmed):
+    c, game = queue
+    c.lua.execute("""
+canProduce=false;damaged=true
+city.GetBuildings=function()return {HasBuilding=function(_,id)return id==5 end,IsPillaged=function()return damaged end}end
+""" + change)
+    result = edit(game, read(game)[0], "replace 1 BUILDING_MONUMENT")
+    assert result.outcome["status"] == ("confirmed" if confirmed else "not_submitted")
+    assert c.lua.eval("#submissions") == int(confirmed)
+    assert read(game)[1][1:] == ["UNIT_SCOUT", "UNIT_ARCHER"]
+
+
+def test_city_summary_exposes_multiple_orders_before_an_edit():
+    from test_city_religion_majority import MajorityConn, read
+    from civ_api import narrate
+
+    cities = read(MajorityConn("""
+owned[2].GetBuildQueue=function()return {
+ GetSize=function()return 3 end,GetTurnsLeft=function()return 7 end,GetCurrentProductionTypeHash=function()return 321 end
+}end
+"""))
+    text = narrate.narrate_cities(cities)
+    assert "3 orders (city queue 131073)" in text
+    assert text.count("city queue ") == 1

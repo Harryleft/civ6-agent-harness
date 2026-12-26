@@ -28,6 +28,7 @@ compact
 compare
 digest
 dismiss_popup
+edit_city_queue
 end_turn
 execute
 expand
@@ -41,6 +42,7 @@ get_builder_tasks
 get_cities
 get_city_growth
 get_city_production
+get_city_queue
 get_city_states
 get_city_workforce
 get_city_yields
@@ -50,6 +52,7 @@ get_decision_context
 get_dedications
 get_diplomacy
 get_district_advisor
+get_district_purchase_quote
 get_empire_resources
 get_formation_production
 get_game_overview
@@ -117,6 +120,7 @@ promote_governor
 promote_unit
 propose_peace
 propose_trade
+purchase_district
 purchase_item
 purchase_tile
 queue_wc_votes
@@ -490,6 +494,7 @@ _GameState.designate_park
 _GameState.diplomacy_respond
 _GameState.dismiss_popup
 _GameState.district_production
+_GameState.edit_city_queue
 _GameState.end_turn
 _GameState.evangelize_belief
 _GameState.excavate_unit
@@ -504,6 +509,7 @@ _GameState.get_artifact_choices
 _GameState.get_builder_tasks
 _GameState.get_cities
 _GameState.get_city_growth
+_GameState.get_city_queue
 _GameState.get_city_states
 _GameState.get_city_workforce
 _GameState.get_city_yields
@@ -515,6 +521,7 @@ _GameState.get_dedications
 _GameState.get_diplomacy
 _GameState.get_diplomacy_sessions
 _GameState.get_district_advisor
+_GameState.get_district_purchase_quote
 _GameState.get_empire_resources
 _GameState.get_formation_production
 _GameState.get_game_identity
@@ -588,6 +595,7 @@ _GameState.promote_governor
 _GameState.promote_unit
 _GameState.propose_peace
 _GameState.propose_trade
+_GameState.purchase_district
 _GameState.purchase_item
 _GameState.purchase_tile
 _GameState.queue_wc_votes
@@ -670,6 +678,7 @@ sortie  # tests/test_carrier_attack.py::sortie
 fast_confirmation  # tests/test_city_attack_confirmation.py::fast_confirmation
 quick_confirmation  # tests/test_city_decisions.py::quick_confirmation
 quick_focus  # tests/test_city_focus.py::quick_focus
+queue  # tests/test_city_queue.py::queue
 settimeout  # tests/test_cli_relay.py::test_framing_failure_retains_owner_and_refuses_next_submission.Client.settimeout
 accept  # tests/test_cli_relay.py::test_framing_failure_retains_owner_and_refuses_next_submission.Listener.accept
 listen  # tests/test_cli_relay.py::test_framing_failure_retains_owner_and_refuses_next_submission.Listener.listen
@@ -680,6 +689,7 @@ request_tokens  # tests/test_connection.py::request_tokens
 memory_client  # tests/test_contribution_popup_progress.py::memory_client
 quick  # tests/test_diplomacy_close.py::quick
 fast_confirmation  # tests/test_diplomacy_response_confirmation.py::fast_confirmation
+city  # tests/test_district_purchase.py::city
 clock  # tests/test_end_turn.py::clock
 quick_confirmation  # tests/test_envoy_confirmation.py::quick_confirmation
 short_confirmation  # tests/test_envoy_interleavings.py::short_confirmation

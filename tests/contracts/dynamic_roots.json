@@ -80,6 +80,7 @@
     "diplomacy_respond",
     "dismiss_popup",
     "district_production",
+    "edit_city_queue",
     "end_turn",
     "evangelize_belief",
     "excavate_unit",
@@ -94,6 +95,7 @@
     "get_builder_tasks",
     "get_cities",
     "get_city_growth",
+    "get_city_queue",
     "get_city_states",
     "get_city_workforce",
     "get_city_yields",
@@ -105,6 +107,7 @@
     "get_diplomacy",
     "get_diplomacy_sessions",
     "get_district_advisor",
+    "get_district_purchase_quote",
     "get_empire_resources",
     "get_formation_production",
     "get_game_identity",
@@ -178,6 +181,7 @@
     "promote_unit",
     "propose_peace",
     "propose_trade",
+    "purchase_district",
     "purchase_item",
     "purchase_tile",
     "queue_wc_votes",
@@ -537,6 +541,7 @@
     "choose_pantheon": "choose_pantheon",
     "close_diplomacy_session": "close_diplomacy_session",
     "dismiss_popup": "dismiss_popup",
+    "edit_city_queue": "edit_city_queue",
     "end_turn": "end_turn",
     "form_alliance": "form_alliance",
     "found_religion": "found_religion",
@@ -544,6 +549,7 @@
     "get_artifact_choices": "get_artifact_choices",
     "get_builder_tasks": "get_builder_tasks",
     "get_city_growth": "get_city_growth",
+    "get_city_queue": "get_city_queue",
     "get_city_states": "get_city_states",
     "get_city_workforce": "get_city_workforce",
     "get_city_yields": "get_city_yields",
@@ -553,6 +559,7 @@
     "get_dedications": "get_dedications",
     "get_diplomacy": "get_diplomacy",
     "get_district_advisor": "get_district_advisor",
+    "get_district_purchase_quote": "get_district_purchase_quote",
     "get_formation_production": "get_formation_production",
     "get_governors": "get_governors",
     "get_great_people": "get_great_people_report",
@@ -599,6 +606,7 @@
     "promote_governor": "promote_governor",
     "promote_unit": "promote_unit",
     "propose_peace": "propose_peace",
+    "purchase_district": "purchase_district",
     "purchase_item": "purchase_item",
     "purchase_tile": "purchase_tile",
     "queue_wc_votes": "queue_wc_votes",
@@ -634,6 +642,7 @@
     "city_action",
     "close_diplomacy_session",
     "dismiss_popup",
+    "edit_city_queue",
     "end_turn",
     "form_alliance",
     "found_religion",
@@ -643,6 +652,7 @@
     "get_cities",
     "get_city_growth",
     "get_city_production",
+    "get_city_queue",
     "get_city_states",
     "get_city_workforce",
     "get_city_yields",
@@ -652,6 +662,7 @@
     "get_dedications",
     "get_diplomacy",
     "get_district_advisor",
+    "get_district_purchase_quote",
     "get_empire_resources",
     "get_formation_production",
     "get_game_overview",
@@ -713,6 +724,7 @@
     "promote_unit",
     "propose_peace",
     "propose_trade",
+    "purchase_district",
     "purchase_item",
     "purchase_tile",
     "queue_wc_votes",
@@ -773,7 +785,7 @@
         "positive",
         "main"
       ],
-      "sha256": "1d8113bfc0bf25bfb0c3407b13ca3613d93b954a1a1f67fdc48252533b9739e6",
+      "sha256": "a583fb3df3b2cdfabc9fc45571e172ec6bdf4257e31fd3a005866f2033b214de",
       "source": "civ6_knowledge/query.py",
       "wheel_path": "_civ6_knowledge_query.py"
     },
@@ -896,6 +908,11 @@
       "symbol": "tests/test_city_focus.py::quick_focus"
     },
     {
+      "name": "queue",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_city_queue.py::queue"
+    },
+    {
       "name": "settimeout",
       "reason": "socket listener/client protocol or monkeypatch callback",
       "symbol": "tests/test_cli_relay.py::test_framing_failure_retains_owner_and_refuses_next_submission.Client.settimeout"
@@ -944,6 +961,11 @@
       "name": "fast_confirmation",
       "reason": "pytest fixture collection and injection",
       "symbol": "tests/test_diplomacy_response_confirmation.py::fast_confirmation"
+    },
+    {
+      "name": "city",
+      "reason": "pytest fixture collection and injection",
+      "symbol": "tests/test_district_purchase.py::city"
     },
     {
       "name": "clock",

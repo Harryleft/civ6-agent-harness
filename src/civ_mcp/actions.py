@@ -151,12 +151,12 @@ def _refusal_details(receipt: str, code: str | None) -> tuple[str, dict]:
         if re.fullmatch(r"[A-Z][A-Z0-9_]*", why):
             return clean, {"reason": why, "next_command": "policy show"}
     envoy = code in {"ENVOY_REFUSED", "KEEP_ENVOYS_REFUSED"}
-    if envoy or code in {"ITEM_PURCHASE_REFUSED", "DISTRICT_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED", "UNIT_NAME_REFUSED", "RELATIONSHIP_REFUSED", "TRADER_REFUSED", "TILE_PURCHASE_REFUSED"}:
+    if envoy or code in {"ITEM_PURCHASE_REFUSED", "DISTRICT_PURCHASE_REFUSED", "UNIT_PROMOTION_REFUSED", "UNIT_NAME_REFUSED", "RELATIONSHIP_REFUSED", "TRADER_REFUSED", "TILE_PURCHASE_REFUSED", "QUEUE_EDIT_REFUSED", "FORMATION_ORDER_REFUSED"}:
         # Preserve the native tag before localization or a Lua traceback.
         reason = re.match(r'(?:\[string "[^"]*"\]:\d+: )?([A-Z][A-Z0-9_]*)(?=[|:\r\n]|$)',
                           receipt.partition("|")[2])
         if reason:
-            if code == "TILE_PURCHASE_REFUSED":
+            if code in {"TILE_PURCHASE_REFUSED", "DISTRICT_PURCHASE_REFUSED", "QUEUE_EDIT_REFUSED", "FORMATION_ORDER_REFUSED"}:
                 return f"ERR:{code}|{reason[1]}", {"reason": reason[1]}
             if code == "TRADER_REFUSED":
                 person = re.search(r"\|great_person:([0-9]+)$", receipt)
@@ -281,6 +281,8 @@ class ActionLifecycle:
                 self._retire(pending, complete=evidence.completes_journal_request)
                 details = dict(action=pending.kind, entity=list(pending.entity), noop=noop)
                 receipt, extra = _refusal_details(receipt, refusal_code)
+                if refusal_code == "QUEUE_EDIT_REFUSED" and pending.kind == "edit_city_queue":
+                    extra["next_command"] = f"city queue {pending.entity[1]}"
                 if refusal_code == "DISTRICT_PURCHASE_REFUSED" and pending.kind == "purchase_district":
                     district, x, y, currency = pending.intent
                     extra["next_command"] = ("city list" if extra.get("reason") == "CITY_ID_CHANGED" else

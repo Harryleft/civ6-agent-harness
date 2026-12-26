@@ -508,6 +508,11 @@ _SIMPLE_SPECS: list[tuple[str, str, dict[str, Any]]] = [
     ("get_coastal_raid_targets", "unit_id: EntityId", {"json_dump": True}),
     ("get_heroes", "city_id: EntityId", {"json_dump": True}),
     ("get_mode_actions", "unit_id: EntityId", {"json_dump": True}),
+    ("get_city_queue", "city_id: EntityId", {"json_read": True}),
+    ("edit_city_queue", 'city_id: EntityId, action: Literal["append", "replace", "move", "swap", "remove"], '
+                        'expected: Annotated[str, Field(pattern=r"^[a-f0-9]{16}$")], item_name: str | None = None, '
+                        'position: EntityId | None = None, destination: EntityId | None = None, '
+                        'target_x: EntityId | None = None, target_y: EntityId | None = None', {}),
     ("get_district_purchase_quote", _DISTRICT_PURCHASE_PARAMS, {"json_read": True}),
     ("purchase_district", _DISTRICT_PURCHASE_PARAMS, {}),
     ("get_formation_production", 'city_id: EntityId, unit_type: Annotated[str, Field(pattern=r"^UNIT_[A-Z0-9_]+$")]', {"json_read": True}),

@@ -39,8 +39,8 @@ end
 local cityCoords,cityCount={},0
 for _,c in Players[me]:GetCities():Members() do
  cityCount=cityCount+1; local nm=_cleanBar(Locale.Lookup(c:GetName())); local bq=c:GetBuildQueue()
- local producing,turnsLeft="nothing",0
- if bq:GetSize()>0 then local h=bq:GetCurrentProductionTypeHash(); producing=(h==0 and "QUEUE_CURRENT_ITEM_UNKNOWN" or (hashName[h] or "UNKNOWN")); turnsLeft=bq:GetTurnsLeft() end
+ local producing,turnsLeft,queueSize="nothing",0,bq:GetSize()
+ if queueSize>0 then local h=bq:GetCurrentProductionTypeHash(); producing=(h==0 and "QUEUE_CURRENT_ITEM_UNKNOWN" or (hashName[h] or "UNKNOWN")); turnsLeft=bq:GetTurnsLeft() end
  -- A same-city purchase can leave the queued trader and its old ETA
  -- visible until the next turn, even when all unit slots are occupied.
  if producing=="UNIT_TRADER" and traderCapacity(me).full~=false then turnsLeft=-1 end
@@ -147,6 +147,7 @@ for _,c in Players[me]:GetCities():Members() do
   producing,turnsLeft,defStr,garHP,garMax,wallHP,wallMax,A(cityTargets),A(pillDistricts),A(distLocs),
   loy,loyMax,loyPT,loyFlip,g:GetFoodSurplus(),g:GetFood(),g:GetGrowthThreshold(),A(pillBuildings),garrisonUnit,observed(function() return g:GetTurnsUntilStarvation() end),
   observed(function() return g:GetOverallGrowthModifier() end))
+ if queueSize>1 then emit("CITYQUEUE",c:GetID(),queueSize) end
  emit("CITYATTACKS",c:GetID(),cityTargetsKnown); emit("CITYRESOURCES",c:GetID(),resourceVisibilityKnown)
  -- Project supply may change a turn after a queue edit. Read it independently.
  pcall(function()
@@ -878,7 +879,7 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
     try: records = decode_rows(lines, "CITY_JSON")
     except (ValueError, TypeError, OverflowError): return Observation(([], []), ("City response contains an invalid JSON frame",))
     cities, problems, city_by_id, counts = [], [], {}, []
-    details = {"CITYATTACKS", "CITYRESOURCES", "CITYSITES", "CITYTILES", "CITYBLDG", "CITYCONVERSION", "CITYFACTS", "CITYPOWER"}
+    details = {"CITYATTACKS", "CITYRESOURCES", "CITYSITES", "CITYTILES", "CITYBLDG", "CITYCONVERSION", "CITYFACTS", "CITYPOWER", "CITYQUEUE"}
     occurrences = Counter((r[0], _city_id(r)) for r in records if r[0] in details)
     # A missing world identity is optional. If all copies lack one, keep the basic census.
     located = {_city_id(r) for r in records if r[0] == "CITYFACTS" and len(r) in (6, 7) and r[4] is not None}
@@ -920,6 +921,9 @@ def observe_cities_response(lines: list[str], *, require_count: bool = False) ->
                     city.buildings = buildings
                     city.building_damage_known = len(parts) == 4 and parts[3] is True
             except ValueError: pass
+        elif tag == "CITYQUEUE":
+            if len(parts) == 3 and type(parts[2]) is int and parts[2] > 1:
+                city_by_id[cid].queue_size = parts[2]
         elif tag == "CITYPOWER":
             if len(parts) == 7 and type(parts[5]) is bool and type(parts[6]) is bool:
                 try:

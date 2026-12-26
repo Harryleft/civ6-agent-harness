@@ -13,6 +13,9 @@ class QuoteConn(PurchaseConn):
     def __init__(self):
         super().__init__()
         self.lua.execute('''
+Map.GetPlot=function(x,y)
+ return {x=x,y=y,GetX=function()return x end,GetY=function()return y end,GetOwner=function()return city:GetOwner() end}
+end
 local warrior=GameInfo.Units.UNIT_WARRIOR
 warrior.Cost=40;warrior.PurchaseYield='YIELD_GOLD'
 local apostle={Hash=1003,Index=13,UnitType='UNIT_APOSTLE',Cost=200,MustPurchase=1,PurchaseYield='YIELD_FAITH'}
