@@ -59,4 +59,8 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 timeout = 120
+markers = [
+    "contract: verify the agreement between a producer and its consumer",
+]
