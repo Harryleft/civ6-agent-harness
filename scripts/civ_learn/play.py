@@ -121,7 +121,7 @@ def start(socket, transcript, ledger, version, holdout=None, city=65536):
 
 
 def loop(
-    do, ledger, version, *, frame=frame, first=180, last=200, decline_offers=False
+    do, ledger, version, *, frame=frame, first=180, last=200, decline_offers=False, strategy=None
 ):
     for _ in range(128):
         n, f = frame(do)
@@ -145,7 +145,8 @@ def loop(
         )
         if not first <= s["turn"] < last:
             return
-        if s["current"] == "nothing":
+        selection = strategy(n, f) if strategy else None
+        if selection or s["current"] == "nothing":
             area = None
             if version == "v4":
                 require(tactical.fingerprint() == V4, "Changed V4")
@@ -157,7 +158,9 @@ def loop(
                 area = msg(probe)
                 n, f = frame(do)
                 require(situation(f) == s, "State changed during survey")
-            plan = record(ledger, n, f, version, area=area)
+            plan = selection if strategy else record(ledger, n, f, version, area=area)
+            if not plan:
+                return
             a = do(plan["command"])
             print(a["sequence"], msg(a)[:130], flush=True)
             if a["disposition"]["status"] != "confirmed":
